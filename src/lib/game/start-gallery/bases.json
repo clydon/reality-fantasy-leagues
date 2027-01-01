@@ -896,6 +896,52 @@
    }
   },
   {
+   "id": "winners",
+   "cat": "predict",
+   "name": "Pick the winners",
+   "aka": [
+    "ballot",
+    "award ballot",
+    "awards ballot",
+    "who will win",
+    "who wins",
+    "predict the winners",
+    "award show",
+    "nominees"
+   ],
+   "plain": "Who wins each award",
+   "line": "Pick who wins each award.",
+   "about": "Pick who wins each award before the show starts. Most right wins.",
+   "effort": "Once, before the show",
+   "len": "1 episode",
+   "ref": "PLAN-award-shows.md section 6: an award show's alone",
+   "spec": {
+    "get": {
+     "by": "none"
+    },
+    "score": {
+     "by": "answers"
+    },
+    "rank": {
+     "by": "total"
+    },
+    "ask": [
+     {
+      "id": "see",
+      "ask": "Pick the winners",
+      "answer": "see",
+      "points": 1,
+      "asked": "each",
+      "closes": "start",
+      "awards": true,
+      "settle": {
+       "by": "see"
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "see",
    "cat": "predict",
    "name": "What happens next?",
@@ -1501,7 +1547,7 @@
    ],
    "plain": "Bet points on your guesses",
    "line": "Bet points, never money. The biggest bank wins.",
-   "about": "Everyone starts with 500 points and gets 100 bonus bets each episode: use them or lose them. The less likely a bet, the more it pays. Points, never money.",
+   "about": "Everyone starts with 500 points and gets 100 free chips to bet each episode: use them or lose them. The less likely a bet, the more it pays. Points, never money.",
    "effort": "Bets each episode",
    "len": "Season",
    "ref": "p26",

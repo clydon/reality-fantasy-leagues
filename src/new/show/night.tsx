@@ -5,7 +5,7 @@ import { EpisodeGames } from "./game-week";
 import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 import { kindOf } from "@/lib/game/spans";
-import { epName, type GameLabel } from "@/lib/game/show-words";
+import { epName, isOneNight, type GameLabel, epTitle } from "@/lib/game/show-words";
 import { nightRowOf, type NightChange, type NightLine } from "@/lib/game/night-rows";
 import { nightKind, type Square } from "@/lib/game/game-plays";
 import { useCouchGames, useCouchOthers, useEpisodeBingo, useSeasonArchive, useSeasonGame, useTrivia, type ArchivedGame, type GameView, type JoinGame, type TableRow } from "../data";
@@ -43,6 +43,7 @@ export const countedYet = (g: GameView) => g.from !== null && g.through >= g.fro
 export function yourLine(g: GameView, names?: Record<number, GameLabel> | null): string {
   const me = g.you;
   if (!me) return "Not on the table yet";
+  if (!countedYet(g) && names?.[1]?.long === "the show") return g.gameType === "questions" ? (g.players === 1 ? "Just you" : `${g.players} playing`) : "Nothing counted yet";
   if (!countedYet(g)) return g.draftSoon ? "No team yet" : g.from === null ? "Starts with its phase" : `Starts with ${epName({ episode: "Episode", ep: "Episode", names }, g.from, "short")}`;
   // Last one standing (round e3p): still in with lives, or when you went out, never "streak 0" for a seat that's out.
   if (g.gameType === "pickem" && me.lives !== undefined) return me.outAt != null ? `Out Ep ${me.outAt}${me.total ? ` · best streak ${me.total}` : ""}` : [`Still in`, me.lives != null ? `${me.lives} ${me.lives === 1 ? "life" : "lives"}` : null, me.week ? `${me.week} in a row` : null].filter(Boolean).join(" · ");
@@ -745,7 +746,7 @@ export function EpisodeExtras({ show, n, part }: { show: ShowData; n: number; pa
         <div data-episode-extras-body className="mb-3 rounded-[4px] bg-card px-3 py-3 [&>section+section]:mt-3 [&>section+section]:border-t [&>section+section]:border-border [&>section+section]:pt-3">
           {cards.length > 0 && (
             <section data-episode-bingo-hits>
-              {label(`Bingo · ${epName(show.words, n, "tag")}`)}
+              {label(`Bingo · ${epTitle(show.words, n, "tag")}`)}
               {hit.length ? (
                 <ul className="flex flex-wrap gap-1.5" aria-label="Moments that hit">
                   {hit.map((h) => (
@@ -912,7 +913,7 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
       <div data-your-night={n} className="flex flex-col">
         {short && (
           <div data-night-group="one-episode">
-            {ordered.length > 0 && <GroupLabel>One-episode games</GroupLabel>}
+            {ordered.length > 0 && <GroupLabel>{isOneNight(show.words) ? "On the night" : "One-episode games"}</GroupLabel>}
             <QuickResults quick={quick} show={show} n={n} open={open} />
           </div>
         )}
@@ -1029,7 +1030,7 @@ export function JoinRows({ show, ep }: { show: ShowData; ep: number }) {
             data={{ "data-join-row": g.leagueId }}
             dot={quickOne ? undefined : gameColour(g.gameName)}
             name={quickOne ? quickName(g.name) : ownName(g)}
-            length={quickOne ? null : g.span ? `${show.words.ep}s ${g.span.from}–${g.span.to}` : "Season"}
+            length={quickOne ? null : g.span ? `${show.words.ep}s ${g.span.from}–${g.span.to}` : isOneNight(show.words) ? null : "Season"}
             href={paths.gamePage(seasonId, g.leagueId)}
             second={
               <>

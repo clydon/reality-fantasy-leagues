@@ -8,7 +8,7 @@ import { compileGame } from "@/lib/game/game-page/compile";
 import { tableOf } from "@/lib/game/game-view";
 import { finaleTimesOf, leadOf, matchOf } from "@/lib/game/modules";
 import { asksWords, isBank } from "@/lib/game/first-night";
-import { showWords } from "@/lib/game/show-words";
+import { inShowWords, isOneNight, showWords } from "@/lib/game/show-words";
 import { spanName } from "@/lib/game/spans";
 import { openSeats } from "@/lib/game/still-to-watch";
 import type { CutStand } from "@/lib/game/cut-stand";
@@ -306,6 +306,7 @@ export async function finalStandingAt(leagueId: string, state: LeagueState, me: 
 
 /** A game's standing as the hub serves it: the standing, with what the read knows of the game and its season. */
 export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeader, s: HubStanding): GameStanding {
+  const words = showWords(header.show.terms);
   return {
     leagueId: g.leagueId,
     name: g.name,
@@ -332,7 +333,9 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     ...(s.pool ? { pool: true } : {}),
     ...(s.matchups ? { matchups: true } : {}),
     ...(s.teams ? { teams: true } : {}),
-    ...(s.lead ? { lead: s.lead } : {}),
+    // An award show is one night: "5 questions", never "5 questions an episode".
+    ...(isOneNight(words) ? { oneNight: true as const } : {}),
+    ...(s.lead ? { lead: isOneNight(words) && s.lead.asks ? { ...s.lead, asks: inShowWords(s.lead.asks, words) } : s.lead } : {}),
     ...(s.cut ? { cut: s.cut } : {}),
     ...(s.counts ? { counts: s.counts } : {}),
     ...(s.match ? { match: s.match } : {}),

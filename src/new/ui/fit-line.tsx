@@ -6,8 +6,9 @@ import { useLayoutEffect, useRef, type CSSProperties } from "react";
  *  runs over its box rather than lose a letter or, with `two`, goes on two lines, broken at its space or its hyphen, at the largest
  *  size its longest word fits. For a name or a mark in a fixed small space (the watch along's cast rail). `two="first"`: it wraps at
  *  the full size, and only a word too long for the box steps it down (a name over a picture, as big as the others beside it).
- *  `least`: how much further than `sizes` one word too long for the box may go, before it runs over. `leading`: between its lines. */
-export function FitLine({ sizes, two = false, least, leading = 1.1, className = "", style, children }: { sizes: number[]; two?: boolean | "first"; least?: number; leading?: number; className?: string; style?: CSSProperties; children: string }) {
+ *  `least`: how much further than `sizes` one word too long for the box may go, before it runs over. `leading`: between its lines.
+ *  `lines`: it steps down to stay in this many, where a size does it. `tall`: and to stay inside its box's own height (a box that has one). */
+export function FitLine({ sizes, two = false, least, leading = 1.1, lines, tall = false, className = "", style, children }: { sizes: number[]; two?: boolean | "first"; least?: number; leading?: number; lines?: number; tall?: boolean; className?: string; style?: CSSProperties; children: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const key = sizes.join(",");
   useLayoutEffect(() => {
@@ -23,10 +24,13 @@ export function FitLine({ sizes, two = false, least, leading = 1.1, className = 
         // (Unset for one line, the class's own: a page of names that all fit is measured in one go, nothing written between.)
         el.style.whiteSpace = wrap ? "normal" : "";
         el.style.lineHeight = wrap ? String(leading) : "";
-        for (const s of wrap === wraps ? further : all) {
-          el.style.fontSize = `${s}px`;
-          if (el.offsetWidth <= box.clientWidth) return;
-        }
+        const sizesHere = wrap === wraps ? further : all;
+        // (First inside the lines or the height it's given; where no size is, the largest its longest word fits.)
+        for (const held of wrap && (lines || tall) ? [true, false] : [false])
+          for (const s of sizesHere) {
+            el.style.fontSize = `${s}px`;
+            if (el.offsetWidth <= box.clientWidth && (!held || el.offsetHeight <= (tall ? box.clientHeight : lines! * s * leading) + 1)) return;
+          }
       }
     };
     fit();
@@ -40,7 +44,7 @@ export function FitLine({ sizes, two = false, least, leading = 1.1, className = 
       on = false;
       shown?.disconnect();
     };
-  }, [children, key, two, least, leading]);
+  }, [children, key, two, least, leading, lines, tall]);
   return (
     // (Whatever's around it may break a word anywhere, a sheet's head among them: here that would pass for fitting.)
     <span ref={ref} className={`inline-block whitespace-nowrap [overflow-wrap:normal] ${className}`} style={{ fontSize: sizes[0], ...style }}>

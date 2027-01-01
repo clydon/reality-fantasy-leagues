@@ -24,8 +24,8 @@ export function factOf(plays: Play[], v: CallView, s: Standing, off: boolean, ca
 }
 
 /** Why one was called off, in a few words: what happened, and nothing about points (whoever draws it says whose came back). `who`: the surname of whoever's hurt; `team`: whose drive it was to
- *  be. Null where it wasn't, and only counts for nobody. */
-export const whyWords = (why: OffWhy | undefined, o: { who?: string | null; team?: string | null }): string | null =>
-  why === "hurt" ? `${o.who ?? "He"}\u2019s hurt` : why === "back" ? "The play before it was taken back" : why === "none" ? `The ${o.team ?? "other side"} never got the ball` : why === "late" ? "The ball was snapped before anybody could answer" : null;
+ *  be; `snap`: whether what begins a play there is a snap. Null where it wasn't, and only counts for nobody. */
+export const whyWords = (why: OffWhy | undefined, o: { who?: string | null; team?: string | null; snap: boolean }): string | null =>
+  why === "hurt" ? `${o.who ?? "He"}\u2019s hurt` : why === "back" ? "The play before it was taken back" : why === "none" ? `The ${o.team ?? "other side"} never got the ball` : why === "late" ? `${o.snap ? "The ball was snapped" : "Play started again"} before anybody could answer` : null;
 /** And that nobody's lost anything by it, which is the first thing anybody wonders. `bet`: what was yours on it. */
 export const backWords = (bet: number | null | undefined): string => (bet ? `Everybody\u2019s chips go back, your ${bet} too` : "Everybody\u2019s chips go back");

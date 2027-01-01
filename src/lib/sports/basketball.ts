@@ -1,4 +1,4 @@
-import { TeamSport, addStats, cleanDeltas, count as stat, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type SheetShape, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, cleanDeltas, count as stat, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, numberIn, pair, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type SheetShape, type StatDef, type Stats } from "./sport";
 import { RATE_GAMES, perGame, rateCol, total, type SportLeaders } from "./leaders";
 
 // Basketball (the NBA and the WNBA; college basketball, its own feed, below): its vocabulary and ESPN's readers.
@@ -258,7 +258,7 @@ export class Basketball extends TeamSport {
         for (const row of table.athletes ?? []) {
           const id = idOf(row.athlete?.id);
           if (!id) continue;
-          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", ...(str(row.athlete?.lastName) ? { last: str(row.athlete?.lastName)! } : {}), team, position: this.positionKey(row.athlete?.position?.abbreviation ?? row.position?.abbreviation), stats: {} });
+          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", ...(str(row.athlete?.lastName) ? { last: str(row.athlete?.lastName)! } : {}), ...numberIn(row), team, position: this.positionKey(row.athlete?.position?.abbreviation ?? row.position?.abbreviation), stats: {} });
           const v = row.stats ?? [];
           // Someone who didn't play has no numbers at all, not zeros.
           if (!v.length) continue;

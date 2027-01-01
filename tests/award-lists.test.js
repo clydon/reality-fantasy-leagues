@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { merge, problems, askable, alike } = require('../src/lib/game/awards/lists.js');
-const { same, sameTitle, samePeople } = require('../src/lib/game/awards/names.js');
+const { same, sameTitle, samePeople, shortNames } = require('../src/lib/game/awards/names.js');
 
 const p = (name, film) => ({ name, for: film || '' });
 const PAGE = () => [
@@ -164,4 +164,17 @@ test('two people up for one award together are one nominee, whoever said them ap
   assert.deepEqual([inn(on), on.changes, on.list[0].nominees.find((n) => n.name.startsWith('Cy')).key], [inn(bot), [], 'cy-dunn']);
   // Two people for two films are two.
   assert.equal(inn(hear(hear([], [both], 'page').list, [{ ...apart, nominees: [p('Ada Quill', 'Salt'), p('Cy Dunn', 'Hollow Hill'), p('Di Dunn', 'Low Tide')] }], 'bot')).length, 2);
+});
+
+test('an award nobody has said how to call fits a small square, and no two come down to one', () => {
+  const long = [
+    'Best Motion Picture – Drama', 'Best Motion Picture – Musical or Comedy', 'Best Motion Picture – Non-English Language', 'Best Female Actor in a Motion Picture – Drama', 'Best Performance by a Male Actor in a Motion Picture – Musical or Comedy',
+    'Best Supporting Female Actor in a Motion Picture', 'Best Performance by a Female Actor in a Supporting Role on Television', 'Best Director – Motion Picture', 'Best Television Series – Musical or Comedy', 'Best Television Series – Drama',
+    'Best Female Actor in a Television Series – Musical or Comedy', 'Best Limited Series, Anthology Series, or Motion Picture Made for Television', 'Best Male Actor in a Limited Series, Anthology Series, or Motion Picture Made for Television',
+    'Best Cinematic and Box Office Achievement', 'Best Podcast',
+  ];
+  assert.deepEqual(shortNames(long), ['Film, Drama', 'Film, Comedy', 'Film, Non-English', 'Actress, Drama', 'Actor, Comedy', 'Supporting Actress', 'Supporting Actress, TV', 'Director', 'TV Comedy', 'TV Drama', 'Actress, TV Comedy', 'Limited Series', 'Actor, Limited Series', 'Cinematic and Box Office', 'Podcast']);
+  assert.deepEqual(shortNames(['Best Actress in a Leading Role', 'Best Actress in a Supporting Role', 'Best Writing (Adapted Screenplay)', 'Album of the Year', 'Worst Picture', 'Best']), ['Actress', 'Supporting Actress', 'Adapted Screenplay', 'Album of the Year', 'Worst Picture', 'Best']);
+  // Two that would be one keep their own.
+  assert.deepEqual(shortNames(['Best Actor', 'Best Actor in a Leading Role', 'Best Score']), ['Actor', 'Actor in a Leading Role', 'Score']);
 });

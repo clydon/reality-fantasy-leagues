@@ -2,7 +2,7 @@
 
 import { dayOnly } from "@/lib/game/day-only";
 import { useState } from "react";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { useWatchCard, type GameView } from "../data";
 import { dayDiff, hourOf, lockOf, lockTime } from "../clock";
 import { airedWords } from "./tonight/words";
@@ -158,7 +158,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
                 {sit.kind === "several" ? "" : ` · ${kicker}`}
               </span>
             </p>
-            <h2 className="type-caption mt-1 text-[40px] leading-[.9]">{epName(show.words, sit.n)}</h2>
+            <h2 className="type-caption mt-1 text-[40px] leading-[.9]">{epTitle(show.words, sit.n)}</h2>
           </div>
         </div>
         )}
@@ -209,7 +209,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
           </button>
         )}
         {behindCalls && callsOpen && (
-          <CallsBeforeSheet open onClose={() => setCallsOpen(false)} seasonId={header.seasonId} couchId={couchId} n={sit.n} title={epName(show.words, sit.n)} before={calls} />
+          <CallsBeforeSheet open onClose={() => setCallsOpen(false)} seasonId={header.seasonId} couchId={couchId} n={sit.n} title={epTitle(show.words, sit.n)} before={calls} />
         )}
         {/* Show calls: a game on the episode once it's aired (a call needs your point in it: the live view opens with the sheet). */}
         {sit.kind !== "early" && (
@@ -281,7 +281,7 @@ export function UpNextCard({ show }: { show: ShowData }) {
             {card.today ? "Tonight" : "Up next"}
             {when ? ` · ${when}` : ""}
           </p>
-          <h2 className="type-caption mt-1 text-[40px] leading-[.9]">{epName(show.words, card.n)}</h2>
+          <h2 className="type-caption mt-1 text-[40px] leading-[.9]">{epTitle(show.words, card.n)}</h2>
         </div>
       </div>
       <button
@@ -342,7 +342,7 @@ export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: 
       const by = !a ? "" : a.locksAt ? `by ${lockTime(Date.parse(a.locksAt))}` : "before it airs";
       groups.push(
         ...(a && later
-          ? mine.map((x, i) => (i ? x : { ...x, ahead: { must: !a.has, verb: later.verb, at: a.locksAt, words: a.has ? `${epName(show.words, a.episode, "short")}’s ${later.is} is in. Change it ${by}` : `${later.verb === "Set" ? "Set your lineup" : "Pick"} for ${epName(show.words, a.episode, "short")} ${by}` }, go: () => open.game(g.leagueId) }))
+          ? mine.map((x, i) => (i ? x : { ...x, ahead: { must: !a.has, verb: later.verb, at: a.locksAt, words: a.has ? `${epTitle(show.words, a.episode, "short")}’s ${later.is} is in. Change it ${by}` : `${later.verb === "Set" ? "Set your lineup" : "Pick"} for ${epName(show.words, a.episode, "short")} ${by}` }, go: () => open.game(g.leagueId) }))
           : mine)
       );
       continue;
@@ -374,6 +374,6 @@ export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: 
   // By when, while it's still to air; after that it waits for you to start, which is what the plate's name says.
   const later = groups.find((g) => g.ahead?.must)?.ahead?.at;
   const by = sit.kind === "early" && up?.airAt && !(show.play ?? []).every((g) => g.ownPace) ? `by ${lockTime(lockOf(up)!)}` : later ? `by ${lockTime(Date.parse(later))}` : undefined;
-  return { tone, by, tag: epName(show.words, sit.n, "tag"), title: "Before you watch", line: null, night: { groups, episode: sit.n, onAir: !!up?.live && up.number === sit.n, name: epName(show.words, sit.n) } };
+  return { tone, by, tag: epTitle(show.words, sit.n, "tag"), title: "Before you watch", line: null, night: { groups, episode: sit.n, onAir: !!up?.live && up.number === sit.n, name: epTitle(show.words, sit.n) } };
 }
 

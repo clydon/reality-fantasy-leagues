@@ -710,7 +710,7 @@ const BONUS_LINE = '$bonus';
  *  for the pool's (its share isn't known before the stakes are in) and for a question with no stake. */
 const oddsTimes = (q) => (!isObj(q) || q.wager === undefined || q.odds === 'pool' || q.odds === 'likely' ? null : isNum(q.odds) ? q.odds : 2);
 /**
- * A split bet (the user, 2026-12-12: "Can't decide? Pick two."): a stake on a person or group shared evenly between up to `most`
+ * A split bet (the user, 2026-12-12: "Can't decide? Pick two."): a stake on a person or group shared between up to `most` (a pile on each, or evenly where a bet was made without)
  * picks (2 to MAX_SPLIT), each share paying `odds` (what a right share returns, times: less than the single bet's, so one pick is
  * always worth more; the betting pool's 2.5, "wins 1½× each" beside a single's 3, "wins 2×"). Each share at least SPLIT_LEAST (a
  * win under 10 is never offered: the user's floor), in SPLIT_STEP's (10: at 1½× each a share wins a whole number). The question's `split`: { most, odds }.
@@ -1218,19 +1218,19 @@ function bankProblems(b, s) {
   if (!isObj(b)) return [['', `A bank is { start: 1 to ${top}, out?: true, bonus?: 1 to ${MAX_BONUS.toLocaleString('en-US')}, most?: 1 to ${top}, one?: fewer than the bonus }`]];
   const out = [];
   const bonus = b.bonus !== undefined;
-  if (bonus && !(isInt(b.bonus, 1) && b.bonus <= MAX_BONUS)) out.push(['.bonus', `Bonus bets each episode are a whole number, 1 to ${MAX_BONUS.toLocaleString('en-US')} (leave it out for none)`]);
+  if (bonus && !(isInt(b.bonus, 1) && b.bonus <= MAX_BONUS)) out.push(['.bonus', `Free chips each episode are a whole number, 1 to ${MAX_BONUS.toLocaleString('en-US')} (leave it out for none)`]);
   if (b.most !== undefined && !(isInt(b.most, 1) && b.most <= MAX_BANK)) out.push(['.most', `The most from a bank each episode is a whole number, 1 to ${top} (leave it out for no limit)`]);
   if (b.one !== undefined) {
-    if (!bonus) out.push(['.one', 'The most bonus bets on one bet needs bonus bets each episode']);
-    else if (!(isInt(b.one, 1) && isInt(b.bonus, 1) && b.one < b.bonus)) out.push(['.one', `The most bonus bets on one bet is a whole number, 1 to ${isInt(b.bonus, 2) ? b.bonus - 1 : 1} (leave it out for any of them)`]);
+    if (!bonus) out.push(['.one', 'The most free chips on one bet needs free chips each episode']);
+    else if (!(isInt(b.one, 1) && isInt(b.bonus, 1) && b.one < b.bonus)) out.push(['.one', `The most free chips on one bet is a whole number, 1 to ${isInt(b.bonus, 2) ? b.bonus - 1 : 1} (leave it out for any of them)`]);
   }
   // A bank of nothing is only a game with bonus bets to play (the pure use-or-lose game).
   if (!(isInt(b.start, bonus ? 0 : 1) && b.start <= MAX_BANK)) out.push(['.start', `A bank starts with ${bonus ? 0 : 1} to ${top}`]);
   if (b.out !== undefined && typeof b.out !== 'boolean') out.push(['.out', 'A bank at zero is out (true), or plays on (false)']);
-  else if (bonus && b.out === true) out.push(['.out', "With bonus bets nobody's bank is ever out of play"]);
+  else if (bonus && b.out === true) out.push(['.out', "With free chips each episode nobody's bank is ever out of play"]);
   if (!(Array.isArray(s.ask) && s.ask.some((q) => isObj(q) && q.wager !== undefined))) out.push(['', 'A bank is for stakes: stake on at least one question (a wager)']);
   // Bonus bets are an episode's: a stake asked once has none (the wallet's: outside any period).
-  else if (bonus && !s.ask.some((q) => isObj(q) && q.wager !== undefined && q.asked !== undefined && q.asked !== 'once')) out.push(['.bonus', 'Bonus bets are for each episode: stake on a question asked each episode']);
+  else if (bonus && !s.ask.some((q) => isObj(q) && q.wager !== undefined && q.asked !== undefined && q.asked !== 'once')) out.push(['.bonus', 'Free chips are for each episode: stake on a question asked each episode']);
   const rank = isObj(s.rank) ? s.rank : {};
   if (rank.by === 'matchups' || rank.by === 'weeks') out.push(['', "Head to head and weeks won read what each episode adds, and a bank's start is there before any: rank by the total"]);
   if (rank.by === 'coop') out.push(['', "Co-op plays for lives together: a bank has nothing to rank there"]);
@@ -3472,9 +3472,14 @@ function questionProblems(q, at, s, ids, league) {
     if (q.awards !== undefined && q.awards !== true) add('awards', 'awards is true, or leave it out');
     if (q.awards && q.book) add('awards', "An award show's awards don't come out of a book");
     if (q.awards && q.closes !== undefined && q.closes !== 'start') add('closes', 'A ballot closes as the show starts');
+    // How a ballot goes (awards/ballot.js wayOf): a point each, or long shots worth more; and what an award somebody leaves goes to, a guess by the chances (left out) or its favorite.
+    if (q.longShots !== undefined && (q.longShots !== true || !q.awards)) add('longShots', q.awards ? 'longShots is true, or leave it out' : "Only a ballot's long shots pay more");
+    if (q.left !== undefined && (!q.awards || !['guess', 'favorite'].includes(q.left))) add('left', q.awards ? 'left is guess or favorite' : 'Only a ballot fills in what you leave');
   } else {
     if (q.book !== undefined) add('book', "Only an episode's questions can come out of the book");
     if (q.awards !== undefined) add('awards', "Only an episode's questions can be its awards");
+    if (q.longShots !== undefined) add('longShots', "Only a ballot's long shots pay more");
+    if (q.left !== undefined) add('left', 'Only a ballot fills in what you leave');
   }
   // The show's calls: Weekly Calls' one question.
   if (q.answer === 'calls') {
@@ -3544,7 +3549,7 @@ const KEYS = {
   windows: ['schedule', 'every', 'swaps'],
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
-  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'usual', 'teams', 'split', 'share', 'rollover', 'shrink', 'book', 'awards', 'opens', 'early', 'since', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
+  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'usual', 'teams', 'split', 'share', 'rollover', 'shrink', 'book', 'awards', 'longShots', 'left', 'opens', 'early', 'since', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
   settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about', 'ways', 'points', 'byPosition'],
   beat: ['by', 'none'],
 };
@@ -5103,6 +5108,8 @@ function settleProblems(s, ctx, opts) {
     // docs/PLAN-story-games.md: any show with episodes. A sport's are games, asked about their own way (ctx.stats: what its players are counted by).
     if (st.by === 'see' && Array.isArray(ctx.stats) && ctx.stats.length) out.push([`ask[${i}].settle`, "A sport's games are asked about their own way: who wins, a stat, the total"]);
     if (q.book && ctx.book === false) out.push([`ask[${i}].book`, "This show isn't from a book"]);
+    // What a long shot pays, and who the favorite is, come from how likely each of them is. (A guess needs neither: with nobody saying, it's any of them.)
+    if ((q.longShots || q.left === 'favorite') && ctx.chances === false) out.push([`ask[${i}].${q.longShots ? 'longShots' : 'left'}`, "Nobody's said how likely any of the nominees is, so there are no long shots and no favorites yet"]);
     // A13 part 2: an episode fact only where research says it reliably on the show (ctx.facts: what it returned there, the season
     // tapes' measure and the show's stored episodes: episode-facts.js ratingOf); at the bar (BAR, reliable only until the user says
     // usually too). Left out (a reader that didn't say), not checked, as ctx.trivia.

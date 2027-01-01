@@ -15,8 +15,10 @@ import { eventOf, partsOf, unitsOf, whoOf, type Moment, type Unit } from "./mome
 import { Faces, LinkField, NoteForm, Outcome, PickMoment, PickWho } from "./moment-sheet";
 import type { Ctx } from "./pieces";
 import type { ScoreIt } from "@/lib/server/score-it";
+import { useSay } from "../say";
 
 export function AddSheet({ ctx, seed, type, onClose }: { ctx: Ctx; seed?: string; /** What's known to be missing (a gap's own Add): only who is asked. */ type?: string; onClose: () => void }) {
+  const say = useSay();
   const { sc, ep } = ctx;
   const [text, setText] = useState(seed ?? "");
   const [telling, setTelling] = useState(false);
@@ -44,7 +46,7 @@ export function AddSheet({ ctx, seed, type, onClose }: { ctx: Ctx; seed?: string
   );
   const known = type && text === seed ? choiceOf(type, sc) : null;
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title={telling ? "What happened?" : "Add something missing"} subtitle={`Episode ${ep}`} tall back={telling ? { label: "Back", onClick: () => setTelling(false) } : undefined}>
+    <Sheet open onOpenChange={(o) => !o && onClose()} title={telling ? "What happened?" : "Add something missing"} subtitle={`${say.Ep(ep)}`} tall back={telling ? { label: "Back", onClick: () => setTelling(false) } : undefined}>
       {telling ? (
         <NoteForm ctx={ctx} start={text.trim()} onDone={onClose} />
       ) : (

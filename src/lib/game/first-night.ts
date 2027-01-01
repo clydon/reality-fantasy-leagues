@@ -20,6 +20,9 @@ export function asksWords(draft: LeagueState): string | null {
   const sport = ofSport(draft);
   // (An episode's questions are five: docs/PLAN-story-games.md.)
   const n = each.reduce((k, q) => k + (q.answer === "see" ? 5 : 1), 0);
+  // (A ceremony's are its awards, and how it's won is what there is to say of it.)
+  const ballot = each.find((q) => (q as { awards?: boolean }).awards) as { longShots?: boolean } | undefined;
+  if (ballot) return ballot.longShots ? "long shots pay more" : "most right wins";
   if (each.length) return `${n} ${n === 1 ? "question" : "questions"} ${sport ? "a week" : "an episode"}`;
   const pieces = StateLogic.piecesOf(draft);
   if (pieces.hasWeeklyPicks && StateLogic.PickEmLogic.byMoments(draft)) {

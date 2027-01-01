@@ -6,7 +6,7 @@
 // its edge, and a plus stands there by itself.
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type TouchEvent, type UIEvent } from "react";
 import { Plus } from "lucide-react";
-import { isShow, type Chan, type Person, type Watch } from "@/lib/hub/channels";
+import { epIn, isShow, type Chan, type Person, type Watch } from "@/lib/hub/channels";
 import { names } from "@/lib/hub/words";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
@@ -250,7 +250,7 @@ const Tile = memo(function Tile({ c, here, on, by, gap, onTile }: { c: Chan; her
       data-tile={c.id}
       data-lit={c.lit || undefined}
       aria-current={on || undefined}
-      aria-label={[isShow(c) ? c.w.full : c.kind === "team" ? c.full : c.name, c.tag, due && "your move", watching?.length ? (w ? `${names(watching)} in it` : `${names(watching)} watching`) : c.hot && w ? `${c.hot.p.name} ${c.hot.verb} ${w.ep} ${c.hot.n}` : others.length > 0 && `${names(others)} on it`, on && "open it"].filter(Boolean).join(", ")}
+      aria-label={[isShow(c) ? c.w.full : c.kind === "team" ? c.full : c.name, c.tag, due && "your move", watching?.length ? (w ? `${names(watching)} in it` : `${names(watching)} watching`) : c.hot && w ? `${c.hot.p.name} ${c.hot.verb} ${epIn(w, c.hot.n, "short")}` : others.length > 0 && `${names(others)} on it`, on && "open it"].filter(Boolean).join(", ")}
       onClick={() => onTile(c.id)}
       className={`relative w-[70px] flex-none text-center ${gap ? "ml-3.5" : ""}`}
     >

@@ -4,7 +4,7 @@ import { weekFor } from "@/lib/sports/categories-view";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { timesWords } from "@/lib/game/game-plays";
 import { rowsShown } from "@/lib/game/people-named";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, Hourglass, Minus } from "lucide-react";
 import { LATE_SET, LateMark } from "./lineup-sheet";
@@ -289,7 +289,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
     landed.current = true;
     if (new URLSearchParams(window.location.search).get("to") === "move") requestAnimationFrame(() => document.getElementById("gp-move")?.scrollIntoView({ block: "start" }));
   }, [d]);
-  // (A pool's bets say themselves what's placed: bet-flow.tsx.)
+  // (A pool's bets say themselves what's on them: bets.tsx.)
   if (d && !d.bank && done && editing !== true && (editing === false || doneAtStart === true)) {
     const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
     return (
@@ -644,14 +644,14 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
           <div style={{ width: many ? "max-content" : undefined }}>
             <div className={`grid ${HH}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
               {eps.map((n) => (
-                <button key={n} type="button" data-door-episode={n} aria-label={`${epName(words, n)}${times?.[n] ? `, ${timesWords(times[n]).toLowerCase()}` : ""}`} onClick={() => drill.open({ kind: "episode", episode: n })} className={tiles ? `relative grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold ${n === latest ? "text-foreground" : "text-muted-foreground"}` : `type-caption grid ${HH} content-center justify-items-center rounded-t-[3px] text-detail ${n === latest ? "bg-secondary/60 text-foreground" : "text-muted-foreground"}`}>
+                <button key={n} type="button" data-door-episode={n} aria-label={`${epTitle(words, n)}${times?.[n] ? `, ${timesWords(times[n]).toLowerCase()}` : ""}`} onClick={() => drill.open({ kind: "episode", episode: n })} className={tiles ? `relative grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold ${n === latest ? "text-foreground" : "text-muted-foreground"}` : `type-caption grid ${HH} content-center justify-items-center rounded-t-[3px] text-detail ${n === latest ? "bg-secondary/60 text-foreground" : "text-muted-foreground"}`}>
                   {/* Bare numbers once the row is busy (round e3r check: "Ep 10Ep 11" ran together at 390). */}
-                  {epName(words, n, tiles && eps.length < 5 ? "short" : "col")}
+                  {epTitle(words, n, tiles && eps.length < 5 ? "short" : "col")}
                   {turned.has(n) && <i aria-hidden data-col-turned className="absolute bottom-0 left-1/2 h-[3px] w-3 -translate-x-1/2 rounded-[1px] bg-muted-foreground" />}
                   {times?.[n] ? <span data-col-times className="text-badge font-extrabold not-italic text-foreground" aria-hidden>{`${times[n]}×`}</span> : null}
                 </button>
               ))}
-              {p.next && <span className={tiles ? "grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold text-muted-foreground" : `type-caption grid ${HH} place-items-center text-detail text-muted-foreground`}>{epName(words, p.next.episode, tiles ? "short" : "col")}</span>}
+              {p.next && <span className={tiles ? "grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold text-muted-foreground" : `type-caption grid ${HH} place-items-center text-detail text-muted-foreground`}>{epTitle(words, p.next.episode, tiles ? "short" : "col")}</span>}
             </div>
             {rows.map((s, i) => {
               const cut = g.season?.cutAt?.[s.playerId] ?? null;

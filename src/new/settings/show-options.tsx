@@ -222,12 +222,12 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
             </Under>
           )}
           {canKeep && (
-            <ValueRow data="new-episode" icon={CalendarClock} title="New episodes" value={keep.value} unfolds={choosing === "keep"} onClick={() => (setAsking(null), setChoosing(choosing === "keep" ? null : "keep"))} />
+            <ValueRow data="new-episode" icon={CalendarClock} title={show.header?.show.kind === "awards" ? "When it airs" : "New episodes"} value={keep.value} unfolds={choosing === "keep"} onClick={() => (setAsking(null), setChoosing(choosing === "keep" ? null : "keep"))} />
           )}
           {canKeep && choosing === "keep" && (
             <Under data="new-episode">
               <Segmented<KeepUp>
-                label="When a new episode airs"
+                label={show.header?.show.kind === "awards" ? "When it airs" : "When a new episode airs"}
                 options={KEEP.map(({ id, title }) => ({ id, title }))}
                 value={keep.id}
                 attrs={(id) => ({ "data-choice": `keep-${id}` })}
@@ -253,7 +253,7 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
           <Rows flat data="games" className="mt-3">
             {show.runs.length > 0 && <ValueRow data="runs" icon={KeyRound} title={show.runs.length === 1 ? "The game you run" : "Games you run"} value={needs.length ? null : String(show.runs.length)} due={needs.length > 0} href={paths.backstage(seasonId)} />}
             {!!show.couch && show.games.length > 0 && <ValueRow data="history" icon={History} title="Recent changes" href={paths.backstage(seasonId, "history")} />}
-            {me.isSuperAdmin && <ValueRow data="desk" icon={Tv} title="This season in Admin" href={paths.deskItem("season", seasonId)} />}
+            {me.isSuperAdmin && <ValueRow data="desk" icon={Tv} title={show.header?.show.kind === "awards" ? "This show in Admin" : "This season in Admin"} href={paths.deskItem("season", seasonId)} />}
           </Rows>
         )}
 

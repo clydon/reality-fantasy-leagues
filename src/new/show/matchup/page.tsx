@@ -6,7 +6,7 @@ import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { ord } from "@/lib/game/glance";
 import type { GameView, TableRow } from "@/lib/game/game-view";
 import { dress, levelSaid, num, onPaper, paperOf, room, rowsOf, said, seasonOf, type H2HRead, type Match, type MatchRead, type People, type Person, type Side } from "@/lib/game/h2h/match";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { useMatchups, useMatchupsNear } from "../../data";
 import type { ShowData } from "../../screens/show-space";
 import { Avatar } from "../../ui/bars";
@@ -187,7 +187,7 @@ function Bar({ n, round, step }: { n: number; round: string | null; step: Step |
   return (
     <div className="mt-1 flex h-12 items-center justify-between">
       <StepBtn dir="back" go={step.back} />
-      <b className="type-caption min-w-0 text-center text-body leading-none" data-h2h-ep={n}>{`${epName(words, n, "long")}${round ? ` · ${round}` : ""}`}</b>
+      <b className="type-caption min-w-0 text-center text-body leading-none" data-h2h-ep={n}>{`${epTitle(words, n, "long")}${round ? ` · ${round}` : ""}`}</b>
       <StepBtn dir="on" go={step.on} />
     </div>
   );
@@ -240,7 +240,7 @@ export function duelSheet(show: ShowData, wg: GameView & { h2h: H2HRead }, n: nu
   const ns = wg.h2h.weeks.map((w) => w.n).filter((x) => x <= newestOf(wg.h2h));
   const i = ns.indexOf(n);
   const round = wg.h2h.weeks.find((w) => w.n === n)?.round ?? null;
-  return { title: `${epName(show.words, n, "long")}${round ? ` · ${round}` : ""}`, prev: ns[i - 1] ?? null, next: i < 0 ? null : (ns[i + 1] ?? null) };
+  return { title: `${epTitle(show.words, n, "long")}${round ? ` · ${round}` : ""}`, prev: ns[i - 1] ?? null, next: i < 0 ? null : (ns[i + 1] ?? null) };
 }
 
 /** "On paper: Rose by 2" where you change who you start: the same line as the page's, from who you've starting this moment. */
@@ -322,7 +322,7 @@ export function SeasonTab({ show, wg, place, graph = null, more = null }: { show
               <div className="grid gap-4">
                 {rounds.map((r) => (
                   <div key={r.n}>
-                    <p className="type-label mb-1.5 text-muted-foreground">{`${r.name} · ${epName(show.words, r.n, "long")}`}</p>
+                    <p className="type-label mb-1.5 text-muted-foreground">{`${r.name} · ${epTitle(show.words, r.n, "long")}`}</p>
                     <Group>{r.list.map((m) => <MatchRow key={m.a.id} m={m} />)}</Group>
                   </div>
                 ))}

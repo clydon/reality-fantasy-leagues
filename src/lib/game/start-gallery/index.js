@@ -759,7 +759,7 @@ function aboutLeaving(spec) {
 const byDeeds = (s) => byMoments(s) || (s.preset === 'weekly-calls' && !asks(s).length) || (asks(s).length > 0 && asks(s).every((q) => isObj(q.settle) && ['moment', 'calls', 'legs'].includes(q.settle.by)));
 
 /** What plays on an award show (docs/PLAN-award-shows.md): one night with nobody in a cast, so nobody to draft, pick or vote on. */
-const AWARD_NIGHT = new Set(['see', 'bingo']);
+const AWARD_NIGHT = new Set(['winners', 'bingo']);
 
 /** Every base on this page, each as the gallery shows it: plays (its square), why not (left off the page), coming (dashed),
  *  needs (dashed, with what it needs); `gone`: it plays, and isn't led with (goneHere). `span` is the stretch a season game starts on (the rest of the season by default). */
@@ -773,6 +773,9 @@ function galleryFor(page, span) {
     if (b.coming) return { id: b.id, state: 'coming', why: `Coming: ${b.coming}` };
     if (!b.spec) return { id: b.id, state: 'needs', why: b.needs ? `Needs ${b.needs}` : 'Needs its own setup' };
     if (pg.ctx && pg.ctx.awards === true && !AWARD_NIGHT.has(b.id)) return { id: b.id, state: 'off', why: 'An award show has nobody in a cast' };
+    // (Its ballot: who's nominated has to be out.)
+    if (b.id === 'winners' && !(pg.ctx && pg.ctx.awards === true)) return { id: b.id, state: 'off', why: 'There are no awards here' };
+    if (b.id === 'winners' && pg.ctx.nominees === false) return { id: b.id, state: 'off', why: 'Who’s nominated isn’t out yet' };
     // ("Who's going home" is that one question: where nobody's voted out it would ask another under that name. The sheet has those.)
     if (b.id === 'out' && !pg.results && !pg.sport) return { id: b.id, state: 'off', why: 'Nobody goes home each episode here' };
     // (On any show with episodes: what might happen in the next one. A sport's are games.)
@@ -1389,7 +1392,7 @@ const CHANGES = [
       // With bonus bets a bank may start at nothing (the pure use-or-lose game), so 0 is offered only then.
       { ...chips('start', 'Everyone starts with', [[100, '100'], [500, '500'], [1000, '1,000']], { min: 1, max: S.MAX_BANK }, 100, field('score.bank.start', 100)), optionsFor: (pg, s) => (bankBonus(s) ? [[0, '0'], [250, '250'], [500, '500'], [1000, '1,000']] : [[100, '100'], [500, '500'], [1000, '1,000']]) },
       {
-        ...chips('bonus', 'Bonus bets each episode', [[0, 'Off'], [50, '50'], [100, '100'], [200, '200']], { min: 1, max: S.MAX_BONUS }, 0, {
+        ...chips('bonus', 'Free chips to bet each episode', [[0, 'Off'], [50, '50'], [100, '100'], [200, '200']], { min: 1, max: S.MAX_BONUS }, 0, {
           read: (s) => bankBonus(s),
           write: (s, v) => {
             const out = clone(s);
@@ -1422,7 +1425,7 @@ const CHANGES = [
       // bets; then loosened the same day: past it a bet is the bank's, as big as the bank's limit allows): a quarter or half of them,
       // or any. score.bank.one.
       {
-        ...chips('one', 'Most bonus bets on one bet', [[25, '25'], [50, '50'], ['none', 'No limit']], undefined, 'none', {
+        ...chips('one', 'Most free chips on one bet', [[25, '25'], [50, '50'], ['none', 'No limit']], undefined, 'none', {
           read: (s) => (isObj(s.score) && isObj(s.score.bank) && isInt(s.score.bank.one, 1) ? s.score.bank.one : 'none'),
           write: (s, v) => pathSet(clone(s), 'score.bank.one', isInt(v, 1) && v < bankBonus(s) ? v : undefined),
           when: (s) => bankBonus(s) > 1,
@@ -1445,11 +1448,11 @@ const CHANGES = [
         },
         write: (s, v) => ({ ...s, ask: asks(s).map((q) => (q.wager !== undefined ? { ...q, wager: v === 'cap' ? 50 : isInt(v, 1) ? v : S.WAGER_TOTAL } : q)) }),
       }),
-      // Split bets (the user, 2026-12-12: "Can't decide? Pick two."): a bet on a person or group at a fixed payout may be shared
+      // Bets on two (the user, 2026-12-12: "Can't decide? Pick two."; a pile of chips on each since 2027-01-01): at a fixed payout it's shared
       // between two picks, each paying half a times less (the betting pool's who-bets: 2.5 beside 3, "wins 1½× each" beside "wins
       // 2×"), so one pick is always worth more. On in the betting pool's base. ask[].split.
       {
-        ...segment('split', 'Split bets', null, [[true, 'On'], [false, 'Off']], false, {
+        ...segment('split', 'Bet on two at once', null, [[true, 'On'], [false, 'Off']], false, {
           read: (s) => asks(s).some((q) => isObj(q.split)),
           write: (s, v) => ({
             ...s,
@@ -1461,7 +1464,7 @@ const CHANGES = [
           }),
           when: (s) => asks(s).some(splittable),
         }),
-        sub: 'Pick two, each pays less',
+        sub: 'Chips on each, and one can win',
       },
       // Offered only while bonus bets are off (with them no bank is ever out of play). Set to You're out where it isn't offered (a
       // typed game's order sets a control straight: game-words/order), it turns the bonus bets off, as they turn it off.
@@ -2428,6 +2431,8 @@ const QUESTION_KINDS = [
 const atFinale = (q) => (q.asked || 'once') === 'once' && q.closes === 'finale';
 /** A question's own controls (its sheet under The questions): how it's asked, until when, from whom, about each, its points. */
 const QUESTION_CONTROLS = [
+  // A ceremony's ballot (game-spec/schema.js `awards`): a point each, or long shots worth more, where somebody's said how likely its nominees are.
+  { ...segment('way', 'How it’s won', null, [['right', 'Most right wins'], ['long', 'Long shots pay more']], 'right', { when: (q, pg) => q.awards === true && !(pg && pg.ctx && pg.ctx.chances === false), read: (q) => (q.longShots ? 'long' : 'right'), write: (q, v) => { const rest = { ...q }; delete rest.longShots; return v === 'long' ? { ...rest, longShots: true } : rest; } }), ballot: true },
   // One in their own words: what it says, and whether it's answered yes or no or with somebody. (Which of the show's moments settles it is `moment`, below.)
   text('words', 'What it asks', 199, '', { when: (q) => q.own === true, read: (q) => String(q.ask || ''), write: (q, v) => { const w = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 199); return w.length < 3 ? q : { ...q, ask: /[?.!]$/.test(w) ? w : `${w}?` }; } }),
   segment('answer', 'Answered with', 'ask.answer', [['yesNo', 'Yes or no'], ['person', 'Somebody']], 'yesNo', { when: (q) => q.own === true && isObj(q.settle) && q.settle.by === 'moment', read: (q) => q.answer, write: (q, v) => ({ ...q, answer: v, settle: { ...q.settle, take: OWN_TAKE[v] } }) }),
@@ -2593,7 +2598,7 @@ const askStat = (q, pg) => `Who leads: ${(statsIn(pg).find(([k]) => k === q.sett
 function questionControls(q, pg, spec) {
   const unit = unitOf(spec, pg);
   // (An episode's five are asked before it and answered yes or no: only what each is worth is anybody's to set.)
-  return QUESTION_CONTROLS.filter((k) => (q.answer === 'see' ? k.id === 'points' : !k.when || k.when(q, pg))).map((k) => ({ ...inPoints(k, unit), ...(k.optionsFor ? { options: k.optionsFor(pg, q) } : {}), value: k.read(q, pg) }));
+  return QUESTION_CONTROLS.filter((k) => (q.awards ? k.ballot && k.when(q, pg) : k.ballot ? false : q.answer === 'see' ? k.id === 'points' : !k.when || k.when(q, pg))).map((k) => ({ ...inPoints(k, unit), ...(k.optionsFor ? { options: k.optionsFor(pg, q) } : {}), value: k.read(q, pg) }));
 }
 /** One of a question's controls set, as a new spec: the question at `index` written and, unless it's in its own words, reworded. */
 function setQuestion(spec, index, controlId, value, pg) {

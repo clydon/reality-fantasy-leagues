@@ -9,6 +9,7 @@ import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face } from "./parts";
+import { useSay } from "./say";
 
 // The couch's own moments on an episode's page (docs/PLAN-new-design.md step 6b part 3; the mock's rulebook.js "The
 // couch answers"): the moments a couch added of its own, for anyone who plays here once they've seen the episode. Our AI looks for each
@@ -73,6 +74,7 @@ export function CouchMomentsCard({ seasonId, couchId, episode }: { seasonId: str
 }
 
 function AnswerSheet({ seasonId, couchId, episode, m, data, onClose }: { seasonId: string; couchId: string; episode: number; m: Moment; data: CouchMoments; onClose: () => void }) {
+  const say = useSay();
   const refresh = useAfterResults();
   const [picks, setPicks] = useState<Map<string, number>>(() => new Map((m.yours ?? (m.by === "ai" ? m.settled : [])).map((p) => [p.name, p.times ?? 1])));
   const [busy, setBusy] = useState(false);
@@ -99,7 +101,7 @@ function AnswerSheet({ seasonId, couchId, episode, m, data, onClose }: { seasonI
     }
   };
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title={m.label} subtitle={`Episode ${episode} · who did it?${each ? " Tap again for each time." : ""}`}>
+    <Sheet open onOpenChange={(o) => !o && onClose()} title={m.label} subtitle={`${say.Ep(episode)} · who did it?${each ? " Tap again for each time." : ""}`}>
       <div data-answer-sheet className="grid grid-cols-4 gap-2">
         {data.cast.map((c) => {
           const n = picks.get(c.name);

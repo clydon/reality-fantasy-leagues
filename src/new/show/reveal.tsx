@@ -29,7 +29,7 @@ import { WatchedSheet } from "./reveal-ask";
 import { SeenTeamsFirst, teamsFirst } from "./pace-plate";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle, isOneNight } from "@/lib/game/show-words";
 import { FateTag, Wedge } from "../ui/plate-parts";
 import { CaptainTag } from "../ui/captain";
 import { useStepEnd } from "./step-through";
@@ -58,6 +58,7 @@ import { PickBeat, PickBeatFoot } from "./replace/pick-beat";
 import { onlyStory, openStory } from "./story/open";
 import { saidOn, stillToCome } from "./story/reveal";
 import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
+import { useSay } from "./say";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
 // broadcast per episode for every game you play on the show. Tapping Reveal asks the server to reveal it in all of
@@ -215,7 +216,7 @@ export function useOpenMorning() {
 /** An episode's names for the end slides' pictures: "Ep 9", "the finale"; a sport's week by its own. */
 const endWords = (show: ShowData) => ({
   ep: (n: number) => epName(show.words, n, "short"),
-  last: show.header?.sportsLeague ? null : "the finale",
+  last: show.header?.sportsLeague || isOneNight(show.words) ? null : "the finale",
   each: show.words.episode.toLowerCase(),
   ...(show.header?.sportsLeague ? { final: "the championship" } : {}),
 });
@@ -224,9 +225,9 @@ const noop = () => () => {};
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
 
 /** "Up to 1st", "Down to 3rd", "Still T2". */
-export function headline(r: SeasonReveal): string {
+export function headline(r: SeasonReveal, show: ShowData): string {
   const me = r.table?.rows.find((x) => x.you);
-  if (!me) return r.lineup ? `${signed(r.lineup.total)} in ${r.lineup.gameName}` : `Episode ${r.episode}`;
+  if (!me) return r.lineup ? `${signed(r.lineup.total)} in ${r.lineup.gameName}` : epTitle(show.words, r.episode);
   const place = me.after.rank.startsWith("T") ? me.after.rank : ordinal(me.after.place);
   return me.after.place < me.before.place ? `Up to ${place}` : me.after.place > me.before.place ? `Down to ${place}` : `Still ${place}`;
 }
@@ -359,7 +360,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onPlace, onClose }: 
   // where you are (the server sends them only to someone who's seen it).
   const label = showLabel(show);
   // A sport's week by its own name ("Add your GIF for Week 4"), never the episode word's code ("G 4": lane 6 part 39's noticed).
-  const gifTarget: GifTarget = { seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo, goes: gifGoes(show), ...(show.header?.sportsLeague ? { name: epName(show.words, n, "long") } : {}) };
+  const gifTarget: GifTarget = { seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo, goes: gifGoes(show), ...(show.header?.sportsLeague ? { name: epTitle(show.words, n, "long") } : {}) };
   const gifRead = useEpisodeGifs(seasonId, couchId, n, !!r);
   // A watcher's next one is read while this one's on screen (it writes nothing), its GIFs with it.
   const ahead = show.plays || !r ? null : next;
@@ -501,9 +502,9 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onPlace, onClose }: 
         onNext={next != null && !stops ? goOn : undefined}
         onPrev={run && n > run.from ? () => askNext(seasonId, n - 1, { run, end: true }) : undefined}
         // A watcher's: the next one by name, beside the marks on every slide (on a show you play it's on the end, with what's yours to do).
-        nextUp={!show.plays && next != null ? epName(show.words, next, "long") : null}
+        nextUp={!show.plays && next != null ? epTitle(show.words, next, "long") : null}
         onSkipAll={!show.plays && next != null ? leave : undefined}
-        episodeName={show.header?.sportsLeague ? epName(show.words, n, "long") : null}
+        episodeName={show.header?.sportsLeague ? epTitle(show.words, n, "long") : null}
         league={show.header?.sportsLeague ?? null}
         cards={cardsOf(show, play)}
         stories={{ all: [...asksIt], open: open.map((s) => s.leagueId) }}
@@ -686,6 +687,7 @@ function Beats({
   /** Its last beat reached: an earlier left-early note for it goes. */
   onEnd?: () => void;
 }) {
+  const say = useSay();
   // The card to go back to, until what it's made from is here.
   const [going, setGoing] = useState(from?.card ?? null);
   const [k, setK] = useState(atEnd && !from?.card ? Infinity : 0);
@@ -703,7 +705,7 @@ function Beats({
   const nights = (r?.nights ?? []).filter((a) => !stories?.all.includes(a.leagueId));
   const nightIds = new Set(nights.map((a) => a.leagueId));
   const open = stories?.open ?? [];
-  const episode = episodeName ?? `Episode ${n}`;
+  const episode = episodeName ?? say.Ep(n);
   // (Nothing yet on the way back to another card; and its first card, come back to, is as it was: never "Final scores are in".)
   const opener = going && !error ? null : <Opener n={n} r={r} name={name} airAt={airAt} covers={covers} replay={replay || !!from} episode={episode} sport={!!league} next={!!run && !run.first} error={error} />;
   // The picks it ends on, and the ones done with: picked, or left for later.
@@ -1096,7 +1098,7 @@ export function PaceRevealScreen({ show, reveals, night = null, end, from = null
           podiums={podiumsOf(play, Math.max(...reveals.map((x) => x.episode)), endWords(show))}
           error={null}
           // (A sport's own word for its week, on every slide.)
-          episodeName={show.header?.sportsLeague ? epName(show.words, reveals[0].episode, "long") : null}
+          episodeName={show.header?.sportsLeague ? epTitle(show.words, reveals[0].episode, "long") : null}
           league={show.header?.sportsLeague ?? null}
           cards={cardsOf(show, play)}
           art={show.header ? { seasonId: show.header.seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
@@ -1153,7 +1155,8 @@ function Opener({ n, r, name, airAt, covers, replay, episode, sport, next, error
   const finalWords = useFinalLine(r?.stage, r?.finalAt);
   const games = r ? gamesIn(r) : covers;
   const title = sport ? null : boxTitle(r?.title);
-  const finale = !sport && !!r?.out.some((o) => finishedAs(o));
+  const say = useSay();
+  const finale = !sport && !say.one && !!r?.out.some((o) => finishedAs(o));
   const night = sport ? null : nightOf(airAt);
   const about = [finale ? "The finale" : null, title, night].filter(Boolean).join(" · ");
   const early = r?.stage === "early" ? `Early results: who went home. ${finalWords ? `${finalWords}.` : `${r.lineup?.gameName ?? "The game"}'s full scores come later.`}` : null;
@@ -1210,10 +1213,11 @@ function Opener({ n, r, name, airAt, covers, replay, episode, sport, next, error
  * reduced motion). No new colour: the lede in the foreground, the rest muted. `episode`: a sport's own name for its week ("In Week 14").
  */
 function Recap({ r, episode = null }: { r: SeasonReveal; episode?: string | null }) {
+  const say = useSay();
   const [lede = "", ...rest] = sentencesOf(r.summary ?? "");
   return (
     <div data-reveal-recap>
-      <Kicker>{episode ? `In ${episode}` : "In this episode"}</Kicker>
+      <Kicker>{episode ? `In ${episode}` : say.one ? "What happened" : "In this episode"}</Kicker>
       <p
         className={`nd-recap-line line-clamp-5 font-bold leading-[1.15] tracking-[-0.01em] [text-wrap:balance] ${lede.length > 110 ? "text-[23px]" : "text-[28px]"}`}
         style={{ ["--i" as string]: 0 }}
@@ -1501,13 +1505,14 @@ function NightPlate({ c, two, tag, data, children }: { c: { name: string; photo:
 
 /** Whoever came back into the game that night: their plate in colour, as who went home has theirs, and how long they were gone. */
 function BackCards({ r }: { r: SeasonReveal }) {
+  const say = useSay();
   const back = r.back!;
   const two = back.length > 1;
   return (
     <div className={two ? "grid grid-cols-2 gap-2.5" : ""}>
       {back.map((c) => (
         <NightPlate key={c.id} c={c} two={two} data={{ "data-back": c.name }} tag={<FateTag tone="good" big>Back in the game</FateTag>}>
-          <small className="mt-1 block text-sm text-plate-muted">{c.left === r.episode ? "Left and came back tonight" : `Out since Episode ${c.left}`}</small>
+          <small className="mt-1 block text-sm text-plate-muted">{c.left === r.episode ? "Left and came back tonight" : `Out since ${say.ep(c.left)}`}</small>
           {c.mine && <small data-back-mine className="mt-1 block text-sm font-semibold">Still on your team</small>}
         </NightPlate>
       ))}
@@ -1525,11 +1530,12 @@ function OnTeam({ c, many, className }: { c: SeasonReveal["out"][number]; many: 
 }
 
 function VoteCards({ r }: { r: SeasonReveal }) {
+  const say = useSay();
   const many = gamesIn(r).length > 1;
   if (!r.out.length) {
     return (
       <div>
-        <Kicker>Episode {r.episode}</Kicker>
+        <Kicker>{say.Ep(r.episode)}</Kicker>
         <h2 className="type-caption text-[48px] italic leading-[.95]">Nobody went home</h2>
       </div>
     );
@@ -1619,7 +1625,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
     const shown = sorted.length > 32 ? sorted.slice(0, 30) : sorted;
     return (
       <div data-out-crowd={r.out.length}>
-        <Kicker>Episode {r.episode}</Kicker>
+        <Kicker>{say.Ep(r.episode)}</Kicker>
         <h2 className="type-caption text-headline italic leading-[.95]">{r.out.length} went home</h2>
         {how && <p className="mt-1.5 text-body text-muted-foreground">{how}</p>}
         <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1">
@@ -1662,6 +1668,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
 /** Your lineup's night as data (data round 3's ledger): each starter's points as a bar on one signed scale (negatives to the left
  *  of zero, zero a dot, at least four points wide so one small week doesn't fill it), what they did under the name, the total big. */
 function LineupBeat({ r }: { r: SeasonReveal }) {
+  const say = useSay();
   const l = r.lineup!;
   const [drawn, setDrawn] = useState(false);
   useEffect(() => {
@@ -1679,7 +1686,7 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
       <Kicker>{l.gameName}</Kicker>
       <div data-reveal-total className="mb-4 flex items-end gap-3">
         <b className="type-num text-[96px] leading-[0.78]">{signed(l.total)}</b>
-        <small className="pb-1 text-row leading-tight text-muted-foreground">{l.soFar ? "so far · full scores to come" : `in Episode ${r.episode}`}</small>
+        <small className="pb-1 text-row leading-tight text-muted-foreground">{l.soFar ? "so far · full scores to come" : `in ${say.ep(r.episode)}`}</small>
       </div>
       <div className="flex flex-col gap-2">
         {l.starters.map((s, i) => {
@@ -1704,7 +1711,7 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
                 {/* The reason whole, on two lines; the biggest thing first (going home leads); a backup who came in says whom for. */}
                 <small className="line-clamp-2 text-detail leading-snug text-muted-foreground">
                   {s.captain ? `Captain ×${s.captain} · ` : ""}
-                  {s.cameInFor ? `In for ${first(s.cameInFor.name)}${s.cameInFor.episode ? `, gone Ep ${s.cameInFor.episode}` : ""} · ` : ""}
+                  {s.cameInFor ? `In for ${first(s.cameInFor.name)}${s.cameInFor.episode ? `, gone ${say.ep(s.cameInFor.episode, "short")}` : ""} · ` : ""}
                   {(() => {
                     const gone = r.out.find((o) => o.name === s.name);
                     // Each reason once: a label another one already says more of goes ("Finalist" beside "Finalist with no jury votes").
@@ -1738,7 +1745,7 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
         {/* Set without spoilers, every backup gone too (E3): the spot it left, said. */}
         {(l.empty ?? []).map((e) => (
           <p key={e.name} data-empty-spot className="rounded-[4px] bg-card px-3 py-2.5 text-detail text-muted-foreground">
-            {first(e.name)} went home{e.episode ? ` in Ep ${e.episode}` : ""}, and no backup was left: an empty spot.
+            {first(e.name)} went home{e.episode ? ` in ${say.ep(e.episode, "short")}` : ""}, and no backup was left: an empty spot.
           </p>
         ))}
       </div>
@@ -1749,13 +1756,14 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
 /** Round 3: the night's games in one beat (docs/design-round/round3-short-games-spec.md): what the night came to first, then a row each,
  *  its winners' faces and the result in words, your place at the right (teal when you came first), rising in one after another. */
 function NightBeat({ r, episode = null }: { r: SeasonReveal; episode?: string | null }) {
+  const say = useSay();
   const nights = r.nights ?? [];
   // One game alone says its own outcome by name (lane 6 part 54: night-words.ts).
   const sum = nightsHead(nights);
   return (
     <div data-reveal-nights>
       {/* A sport's own word for its week (lane 6 part 52: "Episode 12's games" on a football week). */}
-      <Kicker>{`${episode ?? `Episode ${r.episode}`}'s games`}</Kicker>
+      <Kicker>{`${episode ?? `${say.Ep(r.episode)}`}'s games`}</Kicker>
       <b className="type-caption block text-[30px] leading-[.95]">{sum}</b>
       <div className="mt-4 flex flex-col">
         {nights.slice(0, 5).map((a, i) => {
@@ -1911,6 +1919,7 @@ function PoolBeat({ g, f }: { g: FacedGame; f: GameFace }) {
 /** Outlast's team: the headline, then everyone you've had as plates (who went tonight first, greying as Out wipes on; who went
  *  before dim with their episode), then who else lost someone, with their faces. */
 function TeamBeat({ g }: { g: FacedGame }) {
+  const say = useSay();
   const faces = g.faces!;
   const shown = faces.slice(0, 10);
   const after = { ["--i" as string]: Math.min(shown.length, 6) };
@@ -1928,7 +1937,7 @@ function TeamBeat({ g }: { g: FacedGame }) {
             i={i}
             dense={faces.length > 8}
             fate={f.fate === "final" ? "in" : f.fate}
-            tag={f.fate === "won" ? "Won" : f.place != null ? ordinal(f.place) : f.fate === "out" ? "Out" : f.fate === "gone" && f.outEp ? `Ep ${f.outEp}` : f.back ? "Back" : undefined}
+            tag={f.fate === "won" ? "Won" : f.place != null ? ordinal(f.place) : f.fate === "out" ? "Out" : f.fate === "gone" && f.outEp ? `${say.Ep(f.outEp, "short")}` : f.back ? "Back" : undefined}
           />
         ))}
       </div>
@@ -2068,11 +2077,11 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
 /** The card's words: who it's from, the headline, and its line. */
 function cardWords(r: SeasonReveal, show: ShowData, withOut: boolean) {
   const showName = `${(show.header?.show.name ?? "").replace(/^The /, "")}${seasonTail(show.header)}`;
-  const line = [r.lineup ? `${signed(r.lineup.total)}${r.lineup.soFar ? " so far" : ""} in ${r.lineup.gameName}` : r.games[0]?.title, `${showName}, ${show.header?.sportsLeague ? epName(show.words, r.episode, "long") : `Episode ${r.episode}`}`]
+  const line = [r.lineup ? `${signed(r.lineup.total)}${r.lineup.soFar ? " so far" : ""} in ${r.lineup.gameName}` : r.games[0]?.title, `${showName}, ${show.header?.sportsLeague ? epName(show.words, r.episode, "long") : epName({ ...show.words, names: null }, r.episode)}`]
     .filter(Boolean)
     .join(" · ");
   const out = withOut && r.out.length ? `${r.out.map((c) => c.name).join(" and ")} ${r.out.length > 1 ? "went home" : (r.out[0].method ?? "went home").toLowerCase()}` : null;
-  return { tag: show.couch?.name ?? "On the couch", head: headline(r), line, out };
+  return { tag: show.couch?.name ?? "On the couch", head: headline(r, show), line, out };
 }
 
 function ShareSheet({ open, onOpenChange, r, show }: { open: boolean; onOpenChange: (o: boolean) => void; r: SeasonReveal; show: ShowData }) {
@@ -2230,6 +2239,7 @@ async function cardImage(show: ShowData, w: { tag: string; head: string; line: s
  * from where it stood that night to where it ends.
  */
 export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: string }) {
+  const say = useSay();
   // Its people and castaways open their sheets over it (the drill pass, 2026-11-17), through the one drill.
   const drill = useGameDrill(show);
   const n = useSyncExternalStore(
@@ -2271,7 +2281,7 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
       open={n != null}
       onOpenChange={(o) => !o && askMorning(null)}
       title="Final results"
-      subtitle={n != null ? `Episode ${n}${lineup ? ` · ${lineup.gameName}` : ""} · every point counted` : undefined}
+      subtitle={n != null ? `${say.Ep(n)}${lineup ? ` · ${lineup.gameName}` : ""} · every point counted` : undefined}
     >
       <div data-morning-sheet={n ?? undefined} className="pb-2">
         {error ? (
@@ -2298,7 +2308,7 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
                 <small className="text-sm text-muted-foreground">{lineup.gameName}, final</small>
               </div>
             ) : (
-              <p className="mt-1 text-row text-muted-foreground">Every game is final for Episode {r.episode}.</p>
+              <p className="mt-1 text-row text-muted-foreground">Every game is final for {say.ep(r.episode)}.</p>
             )}
             {lineup && soFar && (
               <div className="mt-3">
@@ -2390,7 +2400,7 @@ export function LeftRevealRow({ show }: { show: ShowData }) {
   return (
     <div data-left-reveal={n} data-left-through={to} className="mx-4 mt-3 flex items-center gap-2 rounded-[4px] bg-card py-1.5 pl-3.5 pr-1.5">
       <p className="min-w-0 flex-1 text-body-small leading-snug">
-        <b className="font-semibold">{to > n ? `${w.ep} ${n} to ${to}` : `${epName(w, n, "long")}’s ${show.plays ? "reveal" : "recap"}`}</b> <span className="text-muted-foreground">· you left {to > n ? "them" : "it"} early</span>
+        <b className="font-semibold">{to > n ? `${w.ep} ${n} to ${to}` : `${epTitle(w, n, "long")}’s ${show.plays ? "reveal" : "recap"}`}</b> <span className="text-muted-foreground">· you left {to > n ? "them" : "it"} early</span>
       </p>
       <button
         type="button"

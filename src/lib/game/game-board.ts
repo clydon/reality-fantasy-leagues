@@ -43,6 +43,8 @@ export interface BoardFacts {
   starts?: string | null;
   /** Everybody's moves close when it airs, watched or not. */
   strict?: boolean;
+  /** Each of them at their own pace. */
+  own?: boolean;
   /** How it ended, as whoever's looking has seen it: who won, by their seats, and that said ("Rose won"). */
   won?: { ids: string[]; says: string } | null;
   /** The season's stages as they're said ("the merge"), by id; and the episode each starts with, where that's known to whoever's looking. */
@@ -199,7 +201,7 @@ export type Draw =
   | { as: "team"; each: number; play: number; best: boolean; priced: boolean; /** One of them is captain: how many times over they score. */ captain?: number; lead: string; beside: Beside | null }
   | { as: "places"; tiles: { label: string; n: number }[]; start: number; lead: string; beside: Beside[] }
   | { as: "picks"; n: number; ask: string | null; lead: string }
-  | { as: "asks"; asks: BoardAsk[]; more: number; bank: { start: number; bonus: number; each: string } | null; n: number; lead: string | null }
+  | { as: "asks"; asks: BoardAsk[]; more: number; bank: { start: number; bonus: number; each: string } | null; n: number | null; lead: string | null }
   | { as: "games"; surest: boolean; games: number | null; lead: string }
   | { as: "lines"; lead: string }
   | { as: "squares"; n: number; lead: string }
@@ -285,14 +287,15 @@ function asksCell(s: Spec, se: BoardSeason, bank: any): Cell {
   const season = !first || first.asked === "once" || !first.asked;
   // (Calls are one line that's two of them, and an episode's questions one that's five: docs/PLAN-story-games.md.)
   const calls = first?.answer === "calls";
+  const ballot = (first as { awards?: boolean } | undefined)?.awards === true;
   const n = calls ? 2 : first?.answer === "see" ? 5 : asks.length;
-  const lead = bank ? null : `${calls ? "calls" : n === 1 ? "question" : "questions"}${once(s) ? "" : season ? ", once" : ` each ${se.part}`}`;
+  const lead = bank ? null : ballot ? ((first as { longShots?: boolean }).longShots ? "Long shots pay more" : "Most right wins") : `${calls ? "calls" : n === 1 ? "question" : "questions"}${once(s) ? "" : season ? ", once" : ` each ${se.part}`}`;
   return {
     id: "asks",
     w: 12,
     name: "",
     whole: true,
-    draw: { as: "asks", asks: asks.slice(0, ASKS), more: Math.max(0, asks.length - ASKS), bank: bank ? { start: bank.start ?? 0, bonus: bank.bonus ?? 0, each: se.part } : null, n, lead },
+    draw: { as: "asks", asks: asks.slice(0, ASKS), more: Math.max(0, asks.length - ASKS), bank: bank ? { start: bank.start ?? 0, bonus: bank.bonus ?? 0, each: se.part } : null, n: ballot ? null : n, lead },
   };
 }
 
@@ -359,13 +362,16 @@ export function winOf(s: Spec): { name: string; draw: Extract<Draw, { as: "win" 
     case "roto":
       return win("roto", "Best all round");
     default:
-      return s.score?.bank ? win("chips", "Most chips") : r.teams ? win("teams", `${r.teams.of === 2 ? "Two" : r.teams.of} teams`, { sides: r.teams.of }) : s.score?.by === "lines" ? win("lines", "Most lines") : win("points", "Most points");
+      return s.score?.bank ? win("chips", "Most chips") : r.teams ? win("teams", `${r.teams.of === 2 ? "Two" : r.teams.of} teams`, { sides: r.teams.of }) : s.score?.by === "lines" ? win("lines", "Most lines") : isBallot(s) && !(s.ask as { longShots?: boolean }[])[0].longShots ? win("points", "Most right") : win("points", "Most points");
   }
 }
 
 // ---------- when ----------
 
+/** An award show's ballot: shut whole as it starts, and on once. */
+const isBallot = (s: Spec): boolean => (s.ask as { awards?: boolean }[] | undefined)?.[0]?.awards === true;
 function dueSays(s: Spec, f: BoardFacts): string {
+  if (isBallot(s)) return f.own ? "Before you watch" : "Before it starts";
   if (s.part) return "Before it starts";
   const asks = (s.ask ?? []) as any[];
   if (!f.sport) return asks.length > 0 && kindOf(s) === "asks" && asks.every((q) => q.closes === "finale" && !q.early) ? "Till the finale" : f.strict ? "Before it airs" : "Before you watch";
@@ -475,7 +481,7 @@ export function cellsOf(s: Spec, se: BoardSeason, f: BoardFacts = {}): Cell[] {
   // Asked beside a team or a pick: who wins, who goes home.
   if ((kind === "draft" || kind === "pick") && asksOf(s).length) small.push(asksCell(s, se, null));
 
-  small.push(seasonCell(s, se, f));
+  if (!isBallot(s)) small.push(seasonCell(s, se, f));
   if (st.by === "stats" && Array.isArray(st.categories)) small.push({ id: "points", w: 12, name: "", whole: true, draw: { as: "stats", stats: f.stats ?? (st.categories as string[]) } });
   else if ((st.by === "moments" || st.by === "stats") && f.points) small.push({ id: "points", w: 12, name: "", whole: true, draw: { as: "points", points: f.points } });
   else if (st.by === "place") small.push({ id: "points", w: 12, name: st.reverse ? "Early exits pay" : "1 point a place", whole: true, draw: { as: "place" } });
@@ -522,7 +528,7 @@ export function saidOf(c: Cell): string[] {
   if (d.as === "team") out.push(`${d.play} ${d.lead}`, d.beside ? `${d.beside.n} ${d.beside.says}` : "");
   if (d.as === "places") out.push(`${d.start} ${d.lead}`, ...d.beside.map((b) => `${b.n} ${b.says}`));
   if (d.as === "picks") out.push(`${d.n} ${d.lead}`, d.ask ?? "");
-  if (d.as === "asks") out.push(d.lead ? `${d.n} ${d.lead}` : "", ...(d.bank ? [`${d.bank.start} chips`, d.bank.bonus ? `+${d.bank.bonus} each ${d.bank.each}` : ""] : []));
+  if (d.as === "asks") out.push(d.lead ? `${d.n === null ? "" : `${d.n} `}${d.lead}` : "", ...(d.bank ? [`${d.bank.start} chips`, d.bank.bonus ? `+${d.bank.bonus} each ${d.bank.each}` : ""] : []));
   if (d.as === "games") out.push(d.lead);
   if (d.as === "lines") out.push(`3 ${d.lead}`);
   if (d.as === "squares") out.push(`${d.n} ${d.lead}`);

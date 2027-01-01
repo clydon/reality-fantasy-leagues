@@ -42,6 +42,7 @@ import { madeGames, type MadeGame } from "./made-games";
 import { notifyGameStarted } from "./push-events";
 import { inRequest, wrote } from "./request-once";
 import { sportsGameNames } from "./sports/game-names";
+import { namedAfter } from "@/lib/game/show-words";
 import { seenTo } from "./sports/places";
 import { seasonHeaders } from "./show-space";
 import { applyPace, couchGamesOn, gameName, linkIn, locksByGame, paceAsked, startOptions, type StartOptions } from "./start-game";
@@ -326,7 +327,7 @@ async function startOn(user: SessionUser, seasonId: string, couchId: string | nu
     // A team's game by what it is ("Week 11 at Bengals": sports/game-names.ts), never "Game 10" (the user, 2026-11-23).
     // A league's slate by its own episode's name ("Week 13", "Sun, Dec 7", "Round 12": slate.ts episodeLabel), never the sport's word
     // and number ("Pick'em · Game 13": the user, 2026-12-03).
-    only ? sportsGameNames([seasonId], o.providers).then(async (names) => names.get(seasonId)?.[one as number]?.long ?? (await slateEpisodeName(seasonId, one as number))) : Promise.resolve(null),
+    only ? sportsGameNames([seasonId], o.providers).then(async (names) => namedAfter(names.get(seasonId)?.[one as number]) ?? (await slateEpisodeName(seasonId, one as number))) : Promise.resolve(null),
     copyOf(here.map((g) => g.leagueId)),
   ]);
   about.catch(() => {}); // awaited below

@@ -380,7 +380,7 @@ export async function storyPage(user: SessionUser, seasonId: string, leagueId: u
   return {
     ...(late.some(Boolean) ? {} : { shut: true as const }),
     leagueId: id, game: h.game.name, show: header?.name ?? "", art: header?.backdropUrl ?? header?.artUrl ?? null, title: seen ? (ep?.title ?? null) : null, still: seen ? (own.rows[0]?.still ?? null) : null, airAt: ep?.airAt ?? null,
-    done: (given?.rows ?? []).filter((r) => all.length && all.every((t) => r.answer?.[t.id])).map((r) => r.player_id), saw,
+    done: (given?.rows ?? []).filter((r) => all.length && (view?.ballot ? all.some((t) => r.answer?.[t.id]) : all.every((t) => r.answer?.[t.id]))).map((r) => r.player_id), saw,
     book: withBook, you: !h.readOnly, episode: n, moment: seen ? "after" : mark < n - 1 ? "behind" : "before", points: q.points, items,
     people: (view?.people.length ? view.people : seatsOf(h)).map((p) => ({ playerId: p.playerId, userId: p.userId, name: p.name, you: p.you })),
     accounts: Object.fromEntries(accounts.map((a) => [a.id, a.name])),

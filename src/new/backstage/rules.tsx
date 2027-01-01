@@ -15,6 +15,7 @@ import { Btn, CaptionPlate, EmptyState, Row } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
+import { isOneNight } from "@/lib/game/show-words";
 import { MOMENT_POINTS } from "@/lib/game/moment-points.js";
 import { Stepper } from "./waivers";
 
@@ -38,7 +39,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
   const [sheet, setSheet] = useState<"ours" | "follow" | "counts" | "add" | "scores" | "scoresPaste" | null>(null);
   // What scores on the couch's copy (stage two): research's answer, as far as you've seen; polls while our bot asks.
   const scores = useOurScores(seasonId, couchId, !!data.data?.ours.copy && data.data.ours.canChange && !frozenOf(data.data));
-  if (data.error) return <EmptyState icon={Trophy} title="This season's rules aren't yours to see here" line={(data.error as Error).message} />;
+  if (data.error) return <EmptyState icon={Trophy} title={`${isOneNight(show.words) ? "This show" : "This season"}'s rules aren't yours to see here`} line={(data.error as Error).message} />;
   if (!data.data || !couchId) return <div aria-busy className="mx-4 mt-6 h-64 animate-pulse rounded-[4px] bg-card" />;
   const { rulebook, games, frozen, freezes } = data.data;
   // Frozen (its switch is here: freeze.tsx): the rules stay as they are for the season, so nothing else here changes.

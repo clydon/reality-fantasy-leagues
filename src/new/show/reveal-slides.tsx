@@ -37,6 +37,7 @@ import { NightBars } from "./night-bars";
 import { saidOn } from "./story/reveal";
 import { DuelCard } from "./matchup/reveal-card";
 import { BackToYou } from "./cap/cost";
+import { useSay } from "./say";
 
 // The reveal's game slides (docs/design-round/l1-views-shape.md §6): a slide a game, every game in the page's order (each with its own
 // lineup, never only the first game's), then at a season's end a winner's slide a game and one "Your season". Full screen on Night;
@@ -113,7 +114,8 @@ export function GameSlide({
   /** Its end slide comes after (reveal.tsx podiums): a sport's says its week here, never who won the season twice. */
   ends?: boolean;
 }) {
-  const tail = episode ?? `Episode ${n}`;
+  const named = useSay();
+  const tail = episode ?? `${named.Ep(n)}`;
   // A sport's starters by surname and number (lane 6 part 55): the read's own stamp where the game's people are linked to the
   // season's roster, else the roster's by name, as the page's faces are (sports/faces.ts).
   const seasonId = useParams<{ seasonId?: string }>()?.seasonId ?? "";
@@ -262,7 +264,7 @@ export function GameSlide({
               {f.slot && <GroupTag word={f.slot.word} colour={f.slot.colour} />}
               <small className={`text-badge font-bold uppercase ${f.fate === "out" ? "text-live" : "text-muted-foreground"}`}>
                 {/* A finalist reached the end (lib/game/exits.ts): their place, never Out. */}
-                {f.fate === "out" ? "Out" : f.fate === "won" ? "Won" : f.fate === "final" ? (f.place ? ordinal(f.place) : "Finalist") : f.fate === "gone" ? `Out Ep ${f.outEp ?? "?"}` : league ? null : "In"}
+                {f.fate === "out" ? "Out" : f.fate === "won" ? "Won" : f.fate === "final" ? (f.place ? ordinal(f.place) : "Finalist") : f.fate === "gone" ? `Out ${named.ep(f.outEp ?? "?", "short")}` : league ? null : "In"}
               </small>
             </span>
           ))}
@@ -610,6 +612,7 @@ export function useRoom<E extends HTMLElement = HTMLDivElement>(slide: string, f
 /** Everyone, up to six rows of 36 px (place, face, name, the episode's change, total), yours lifted; it reorders once after 600 ms. As many as the
  *  stage has the height for, a little closer together before one goes: never a row cut by the marks at the foot. */
 function Ladder({ t, say = (x) => x, figures = false }: { t: NonNullable<RevealSlide["table"]>; /** Its words in a sport's own (GameSlide's). */ say?: (x: string) => string; /** By categories: the record in figures ("28–25–1" counts categories, not wins). */ figures?: boolean }) {
+  const named = useSay();
   const [moved, setMoved] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setMoved(true), 600);
@@ -665,8 +668,8 @@ function Ladder({ t, say = (x) => x, figures = false }: { t: NonNullable<RevealS
         </span>
       )}
       {GAP > 0 && (
-        <div data-reveal-cut aria-label={say(`Cut after Ep ${t.cut!.after}`)} className="absolute inset-x-0 flex items-end justify-end border-b border-live pb-0.5" style={{ top: y(line) - GAP, height: GAP - 4 }}>
-          <span className="text-badge font-bold uppercase leading-none text-live">{say(`Cut after Ep ${t.cut!.after}`)}</span>
+        <div data-reveal-cut aria-label={say(`Cut after ${named.ep(t.cut!.after, "short")}`)} className="absolute inset-x-0 flex items-end justify-end border-b border-live pb-0.5" style={{ top: y(line) - GAP, height: GAP - 4 }}>
+          <span className="text-badge font-bold uppercase leading-none text-live">{say(`Cut after ${named.ep(t.cut!.after, "short")}`)}</span>
         </div>
       )}
       {t.rows.map((x) => {

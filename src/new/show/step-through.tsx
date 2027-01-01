@@ -18,7 +18,7 @@ import { closeGif, showLabel } from "./react";
 import { useMe } from "../session";
 import { BusyYes } from "./reveal-ask";
 import { prefetchReveal } from "./reveal-prefetch";
-import { epName, type ShowWords } from "@/lib/game/show-words";
+import { epName, type ShowWords, epTitle } from "@/lib/game/show-words";
 
 /** A run of episodes in a sentence: "Ep 9 to 12", a team's games by name ("Chiefs at Bills to Jets at Bills"). */
 const runOf = (w: ShowWords, a: number, b: number) => (w.names ? `${epName(w, a, "short")} to ${epName(w, b, "short")}` : `${w.ep} ${a} to ${b}`);
@@ -122,11 +122,11 @@ export function StepLaterLine({ show, seen, play, primary, onYes, onWatch, groun
     <div className="flex items-center gap-2" data-step-later-line>
       <div className="min-w-0 flex-1">
         <b className="block text-[17px] font-bold leading-tight">Catching up</b>
-        <MarkDoor show={show} seen={seen} text={aired ? `${epName(show.words, next, "short")} aired ${aired}` : `Through ${epName(show.words, seen, "short")}`} />
+        <MarkDoor show={show} seen={seen} text={aired ? `${epTitle(show.words, next, "short")} aired ${aired}` : `Through ${epName(show.words, seen, "short")}`} />
       </div>
       <span className="flex flex-none gap-1.5">
         <button type="button" data-step-seen={next} onClick={onYes} className={`nd-press h-11 whitespace-nowrap rounded-[4px] px-2.5 text-row font-bold ${ground && !primary ? SOLID : onArt(primary ? "primary" : "plate")}`}>
-          {play ? "Reveal" : "Seen"} {epName(show.words, next, "tag")}
+          {play ? "Reveal" : "Seen"} {epTitle(show.words, next, "tag")}
         </button>
         <button type="button" data-ask-watch onClick={onWatch} className={`nd-press h-11 whitespace-nowrap rounded-[4px] px-2.5 text-row font-bold ${onArt("outline")}`}>
           Watch along
@@ -291,7 +291,7 @@ export function StepGuard({
             aired={latest}
             seen={draft}
             word={show.words.episode}
-            names={show.words.names ? Object.fromEntries(Object.keys(show.words.names).map((n) => [n, epName(show.words, Number(n), "long")])) : undefined}
+            names={show.words.names ? Object.fromEntries(Object.keys(show.words.names).map((n) => [n, epTitle(show.words, Number(n), "long")])) : undefined}
             people={[]}
             you={{ id: me.id, name: me.name }}
             from={Math.max(1, seen)}
@@ -304,7 +304,7 @@ export function StepGuard({
               <b className="font-bold text-foreground">
                 {show.words.episode} {draft}
               </b>
-              {[show.words.names?.[draft] ? epName(show.words, draft, "long") : null, dayOf(air.of(draft))].filter(Boolean).map((x) => `, ${x}`)}
+              {[show.words.names?.[draft] ? epTitle(show.words, draft, "long") : null, dayOf(air.of(draft))].filter(Boolean).map((x) => `, ${x}`)}
             </p>
           )}
           {missed.map((m) => (
@@ -339,8 +339,8 @@ export function StepGuard({
         <div data-step-guard={next} className="flex flex-col gap-2">
           <p className="text-row leading-normal text-muted-foreground">
             {play
-              ? `${epName(show.words, next, "short")}'s results play next, every game at once.${more ? ` ${epName(show.words, next + 1, "short")}'s are there after it, when you want them.` : ""}`
-              : `${epName(show.words, next, "short")}'s recap plays next: what happened, who left, the couch's GIFs.`}
+              ? `${epTitle(show.words, next, "short")}'s results play next, every game at once.${more ? ` ${epName(show.words, next + 1, "short")}'s are there after it, when you want them.` : ""}`
+              : `${epTitle(show.words, next, "short")}'s recap plays next: what happened, who left, the couch's GIFs.`}
           </p>
           {missed.map((m) => (
             <p key={m} className="text-row leading-normal">

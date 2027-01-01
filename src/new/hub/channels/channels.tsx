@@ -13,7 +13,7 @@
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Check, ChevronDown, ChevronRight, Mail, MessageCircle } from "lucide-react";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
-import { eps, fullOf, hubOf, isShow, lineOf, nameOf, nightOf, nowOf, rejoinAct, steady, stopsOf, type Act, type Chan, type Channel, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
+import { EpIn, epIn, eps, fullOf, hubOf, isShow, lineOf, nameOf, nightOf, nowOf, awardNight, rejoinAct, steady, stopsOf, type Act, type Chan, type Channel, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
 import type { Match, Sports } from "@/lib/hub/sports";
 import { cutAt, when } from "@/lib/hub/words";
 import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
@@ -49,6 +49,7 @@ import { OnBand, useLobbyDoor, useOnNow, type On } from "../../sports/lobbies";
 import { useSports } from "./sports";
 import { inTwo } from "./shares";
 import { Door, isShort, Lights, Pictures, useNamesAhead } from "./stage";
+import { epTitle } from "@/lib/game/show-words";
 import { AskPill, LockedFace, placeOf, SmallGif, useAsking, type Asking } from "./talk";
 import { SportSays } from "./team";
 import { BandLinks, SportPoster } from "./team-picture";
@@ -350,7 +351,7 @@ function useSeenIt() {
       setStepped({ id: w.id, from: w.mine ?? 0 });
       setTimeout(() => setStepped(null), 1500);
       const { saved, back } = mark(w.id, n);
-      toast(`You’ve seen ${w.word} ${n}`, {
+      toast(`You’ve seen ${epIn(w, n)}`, {
         undo: () => {
           stands();
           setStepped(null);
@@ -529,14 +530,15 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
         type="button"
         data-where="solo"
         onClick={() => open(c.id)}
-        aria-label={`How far you are in ${w.name}: ${w.mine} of ${eps(w, w.total)}. The story so far, and more`}
+        aria-label={awardNight(w) ? `${w.name}: ${w.mine ? "you’ve seen it" : "not seen yet"}. The story so far, and more` : `How far you are in ${w.name}: ${w.mine} of ${eps(w, w.total)}. The story so far, and more`}
         className="nd-press relative mt-3 flex w-full items-center gap-3 text-left before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-['']"
       >
         <span className="min-w-0 flex-1">
-          <Meter w={w} />
+          {/* One night has no way through it to draw. */}
+          {!awardNight(w) && <Meter w={w} />}
           <span className="mt-1.5 flex justify-between text-detail">
             <span className="font-semibold">
-              {w.mine} of {w.total}
+              {awardNight(w) ? (w.mine ? "You’ve seen it" : "Not seen yet") : `${w.mine} of ${w.total}`}
             </span>
             {c.pace && <span className="text-white/85">{c.pace}</span>}
           </span>
@@ -555,7 +557,7 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
       type="button"
       data-where={w.who.length}
       onClick={() => open(c.id)}
-      aria-label={`Where everyone is on ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${w.word} ${x.n}` : "not started"}${x.away ? ", not on since the last one came out" : ""}${sealed(x.p) ? ", with a note waiting for you" : ""}`).join(", ")}`}
+      aria-label={`Where everyone is on ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${epIn(w, x.n)}` : "not started"}${x.away ? ", not on since the last one came out" : ""}${sealed(x.p) ? ", with a note waiting for you" : ""}`).join(", ")}`}
       className="nd-press relative mt-3 flex min-h-[60px] w-full items-start justify-between focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
     >
       {(!alone || w.over) && <span aria-hidden className="absolute inset-x-4 top-[18px] h-[2px] bg-white/40" />}
@@ -592,7 +594,7 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
               <span className="type-num ch-ep w-0">&#8203;</span>
             ) : (
               <span className="text-white/80">
-                {w.ep} <span className="type-num ch-ep text-white">{s.ep}</span>
+                {awardNight(w) ? <span className="type-num ch-ep w-0">&#8203;</span> : <>{w.ep} <span className="type-num ch-ep text-white">{s.ep}</span></>}
               </span>
             )}
           </span>
@@ -681,7 +683,7 @@ const Do = memo(function Do({ c, seen: onSeen, couchId, leave }: { c: Chan; seen
             <Seen />
           </NavLink>
         ) : (
-          <button type="button" data-seen="here" aria-label={`I’ve seen ${c.w.word} ${a.n}`} onClick={() => onSeen(c.w, a.n)} className={SEEN}>
+          <button type="button" data-seen="here" aria-label={`I’ve seen ${epIn(c.w, a.n)}`} onClick={() => onSeen(c.w, a.n)} className={SEEN}>
             <Seen />
           </button>
         ))}
@@ -785,7 +787,7 @@ const Living = memo(function Living({ h, c, go, asking, opening, onNight, read, 
       <button type="button" data-living="night" onClick={() => onNight({ w: c.w, n: ep })} className="nd-press mt-1.5 flex min-h-[60px] w-full items-center gap-3 px-4 text-left">
         <span aria-hidden className="type-num ch-ep grid size-10 flex-none place-items-center rounded-full bg-white/15">{ep}</span>
         <span className="min-w-0 flex-1">
-          <Words title="What Reddit said that night" under={`${c.w.word} ${ep}, no further than you’ve seen`} />
+          <Words title="What Reddit said that night" under={`${EpIn(c.w, ep)}, no further than you’ve seen`} />
         </span>
         <ChevronRight className="size-5 flex-none text-white/75" aria-hidden />
       </button>
@@ -1023,7 +1025,7 @@ function JoinNight({ plan, word, join: on = false }: { plan: WatchPlan; word: st
       setPlans((await plansApi.answer(plan.id, "in")).plans);
       const at = Date.parse(plan.startsAt);
       if (at - (plan.how === "live" ? 0 : START_EARLY_MS) <= Date.now()) openTogether(plan);
-      else toast(`You’re in. ${word} ${plan.episode}, ${when(at, Date.now())}`);
+      else toast(`You’re in. ${epTitle({ episode: word }, plan.episode)}, ${when(at, Date.now())}`);
     });
   };
   return (

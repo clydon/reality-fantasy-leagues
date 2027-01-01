@@ -4,9 +4,9 @@
 // (game.tsx Plate, sports/midgame/parts.tsx Pair), which slides out, shuts, shows who said what and tells it as a question with points on it does. A
 // paper crown is where the two teams' marks go, and it says "No points" where the chips were. Between rounds, one line over the talk says who has the
 // crown and asks who'd have more; in the talk itself, one line of all of it and never one a question.
-import { useEffect, useState, type ReactNode } from "react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
 import { JUST_MS, type Who } from "../../../rooms/src/protocol";
-import { headshotOf } from "../../new/sports/midgame/parts";
+import { headshotOf, ShirtsContext } from "../../new/sports/midgame/parts";
 import { Table } from "../../new/sports/midgame/table";
 import { YOU } from "../alone";
 import { ordinal, textScale } from "../parts";
@@ -75,6 +75,7 @@ function Asked({ z, g, now, n }: { z: Extract<HalfCard, { phase: "ask" | "closed
   // Once it's shut, only what the room had in time.
   const mine = z.phase === "ask" ? z.mine : (said.find((x) => x[0] === n.me)?.[1] ?? null);
   const [ms] = useState(z.left);
+  const shirts = useContext(ShirtsContext);
   const people = said.map(([id, a]) => ({ who: id, name: n.of(id), userId: face(n, id), you: id === n.me, bot: false, answer: String(a) }));
   const [tight] = useState(() => roomFor() < 700);
   // Everybody's lands as its time's up (nobody's told what anybody said to one with a right answer till then: room.ts), and which it was is told as a question with points on it is.
@@ -98,7 +99,7 @@ function Asked({ z, g, now, n }: { z: Extract<HalfCard, { phase: "ask" | "closed
           </span>
         }
         league={LEAGUE}
-        answers={q.answers.map((a, i) => ({ value: String(i), label: a.label, pc: null, photo: headshotOf(LEAGUE, a.who), n: z.phase === "told" ? a.n : undefined }))}
+        answers={q.answers.map((a, i) => ({ value: String(i), label: a.label, pc: null, photo: headshotOf(LEAGUE, a.who), shirt: shirts(a.who), n: z.phase === "told" ? a.n : undefined }))}
         phase={z.shut && phase !== "told" ? "closed" : phase}
         bet={null}
         on={(z.phase === "ask" ? [] : people.filter((x) => !x.you)).concat(mine == null ? [] : [{ who: YOU, name: "You", userId: YOU, you: true, bot: false, answer: String(mine) }]).map((x) => ({ who: x.who, name: x.name, you: x.you, answer: x.answer, bet: null }))}

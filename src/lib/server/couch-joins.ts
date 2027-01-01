@@ -9,6 +9,8 @@ import { doesLine } from "@/lib/game/does-line";
 import { resolveFaces } from "@/lib/faces";
 import type { LeagueState } from "@/lib/game/types";
 import { asItStands } from "./answer-points";
+import { nomineeFaces } from "./award-facts";
+import { ballotAsk } from "./award-night";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { outPreview, takeOut } from "./backstage-members";
 import { plainChange, recordChange } from "./change-log";
@@ -205,6 +207,8 @@ export interface CouchSeason {
   wideUrl: string | null;
   /** The next episode to air, and the last that has. */
   next: number | null;
+  /** An award show: one night, so there's no episode that's next. */
+  oneNight?: true;
   aired: number;
   games: JoinGame[];
   /** A sport's season: its league ("football/nfl"). Nobody's asked how far they are in one: a sport is live. Absent for a show. */
@@ -350,6 +354,8 @@ export interface JoinGame {
   does?: string | null;
   /** Its questions come out of the book the show's from, so they can give away what's ahead ("Book spoilers"). */
   book?: boolean;
+  /** Who wins each award of an award show, on an invite: when it starts, how it's won, and its nominees' faces (in no order that says who's likely). */
+  ballot?: { startsAt: string | null; begun: boolean; longShots: boolean; faces: { name: string; photo: string }[] };
   /** A game of public picks (docs/PLAN-sports-couch.md C1, C2): a rivalry's or a fan's call, joined by picking on its card. */
   picked?: "rivalry" | "call" | null;
   /** A question on one game (src/lib/sports/game-asks.ts: the total, a part's winner, the most): its question's id, joined by answering. */
@@ -408,6 +414,13 @@ export interface JoinGame {
   /** A call (Make a game step 5; BACKLOG 308): its line in the game's chat once it's there (the sports game, who made it, its
    *  question, the game's moment it was made at, else when). Null for a call whose line isn't in yet; absent for any other game. */
   call?: { league: string; event: string; eventName: string | null; by: string; byId: string | null; text: string; at: number; /** What it was made of (its watch along reads how it stands). */ make?: MakeAsk | null } | null;
+}
+
+/** What an award show's ballot says of itself at its door. */
+async function ballotDoor(seasonId: string, s: LeagueState): Promise<NonNullable<JoinGame["ballot"]>> {
+  const [{ rows }, faces] = await Promise.all([pool.query<{ at: Date | null }>("SELECT min(air_at) AS at FROM season_episodes WHERE season_id = $1", [seasonId]), nomineeFaces(seasonId, 4)]);
+  const at = rows[0]?.at ?? null;
+  return { startsAt: at?.toISOString() ?? null, begun: !!at && at.getTime() <= Date.now(), longShots: !!ballotAsk(s)?.longShots, faces };
 }
 
 /** It's over: a winner, or nobody left, or its span's last episode is in (StateLogic.gameOver); for a game scored outside its
@@ -488,6 +501,7 @@ async function couchGameList(viewer: SessionUser | null, couchId: string, { says
       gameType: g.gameType,
       ...(says ? { does: doesLine(StateLogic.gameOf(s), g.on || StateLogic.endEpisode(s) === StateLogic.startEpisode(s) ? null : "episode") } : {}),
       ...(takesBook(s) ? { book: true } : {}),
+      ...(says && g.seasonId && G.isBallot(s) ? { ballot: await ballotDoor(g.seasonId, s) } : {}),
       picked: pickedKindOfGame(StateLogic.gameOf(s), StateLogic.AnswerLogic.questions(s)),
       ask: askIdOf(StateLogic.gameOf(s)),
       seasonId: g.seasonId,
@@ -568,6 +582,7 @@ async function bySeason(list: JoinGame[]): Promise<CouchSeason[]> {
       artUrl: h.show.artUrl,
       wideUrl: h.show.backdropUrl,
       next: next?.number ?? null,
+      ...(h.show.kind === "awards" ? { oneNight: true as const } : {}),
       aired: latestAired(sched),
       games: list.filter((g) => g.seasonId === id),
       ...(h.sportsLeague ? { sportsLeague: h.sportsLeague } : {}),

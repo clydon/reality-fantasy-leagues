@@ -25,7 +25,7 @@ import { groundOf } from "@/lib/face/draw";
 import { BOT_FACE } from "@/lib/faces";
 import { ord } from "@/lib/game/glance";
 import { ahead, brief, missed, num, reach, reasons, recordParts, room, roomOf, said, sum, threat, who, type Match, type Pair, type Person, type Rec, type Side } from "@/lib/game/h2h/match";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { Avatar } from "../../ui/bars";
 import { CaptainTag } from "../../ui/captain";
 import { faceUri } from "../../ui/face-art";
@@ -196,7 +196,7 @@ export function MatchHead({ m, locks = null, step }: { m: Match; locks?: [string
       {step ? (
         <div className="flex h-12 items-center justify-between px-1">
           <StepBtn dir="back" go={step.back} />
-          <b className="type-caption min-w-0 text-center text-body leading-none" data-h2h-ep={m.n}>{`${epName(words, m.n, "long")}${m.round ? ` · ${m.round}` : ""}`}</b>
+          <b className="type-caption min-w-0 text-center text-body leading-none" data-h2h-ep={m.n}>{`${epTitle(words, m.n, "long")}${m.round ? ` · ${m.round}` : ""}`}</b>
           <StepBtn dir="on" go={step.on} />
         </div>
       ) : <div className="h-4" />}
@@ -530,7 +530,7 @@ export function SeasonRow({ m, next, far = false }: { m: Match; next: boolean; /
   const word = res ?? (next ? "Next" : null);
   const they = m.b ? who(m.b) : m.middle ? "the middle score" : "nobody";
   return (
-    <button type="button" data-h2h-week={m.n} disabled={far} aria-label={`${epName(words, m.n, "long")}: ${res ? said(m) : `${who(m.a)} and ${they}`}`} onClick={() => onGame?.(m.a.id, m.n)} className={`nd-press block w-full border-t border-border px-3 text-left first:border-t-0 ${res ? "py-2" : "py-1.5"} ${next ? "chosen" : ""}`}>
+    <button type="button" data-h2h-week={m.n} disabled={far} aria-label={`${epTitle(words, m.n, "long")}: ${res ? said(m) : `${who(m.a)} and ${they}`}`} onClick={() => onGame?.(m.a.id, m.n)} className={`nd-press block w-full border-t border-border px-3 text-left first:border-t-0 ${res ? "py-2" : "py-1.5"} ${next ? "chosen" : ""}`}>
       <ScoreLine
         a={res ? m.a.total : null}
         b={res ? (m.b ?? m.middle)!.total : null}
@@ -538,7 +538,7 @@ export function SeasonRow({ m, next, far = false }: { m: Match; next: boolean; /
         dim={less}
         left={
           <span className={`min-w-0 flex-1 ${res ? "" : "self-center"}`}>
-            <span className="type-num block text-num-row leading-[19px] text-muted-foreground">{epName(words, m.n, "short")}</span>
+            <span className="type-num block text-num-row leading-[19px] text-muted-foreground">{epTitle(words, m.n, "short")}</span>
             {word && <b className={`block text-detail leading-[15px] ${m.winner === "a" || next ? "font-bold" : "font-normal text-muted-foreground"}`}>{word}</b>}
           </span>
         }

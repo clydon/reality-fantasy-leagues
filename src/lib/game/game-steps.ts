@@ -37,6 +37,7 @@ function first(s: Spec, part: string): string {
       if (summed(s)) return `Pick any ${summed(s)!.pick ?? 1}`;
       if (asks[0].answer === "bracket") return "Fill in a bracket";
       const named = Number((asks[0] as { pick?: number }).pick ?? 1);
+      if ((asks[0] as { awards?: boolean }).awards) return "Pick who wins";
       if (asks.length === 1 && asks[0].answer === "confidence" && named <= 10) return `Rank ${named}${often}`;
       if (asks.length === 1 && RANKED[asks[0].answer ?? ""]) return `${RANKED[asks[0].answer!]}${often}`;
       if (asks.length === 1 && asks[0].answer === "person" && named > 1) return `Name ${named}${often}`;

@@ -313,6 +313,7 @@ const SEES = 5;
 const isSee = (q) => isObj(q) && q.answer === 'see';
 /** A ceremony's ballot (docs/PLAN-award-shows.md, section 6): its questions are its awards. */
 const isBallot = (q) => isSee(q) && q.awards === true;
+const longShots = (q) => isBallot(q) && q.longShots === true;
 const onlySee = (asks) => asks.length > 0 && asks.every(isSee);
 function questionPhrase(q) {
   const text = askOf(q).replace(/\?$/, '');
@@ -789,7 +790,7 @@ function stakeWords(ask, bank) {
     const splits = ask.filter((q) => splitBet(q));
     const sp = splits.length ? splitBet(splits[0]) : null;
     const split = sp && splits.every((q) => splitBet(q).odds === sp.odds && splitBet(q).most === sp.most)
-      ? ` Can't decide? Split ${listOf(splits.map(questionPhrase))} between ${sp.most === 2 ? 'two' : `up to ${sp.most}`}: each pick pays ${sp.odds === 'likely' ? 'what it would alone' : `×${sp.odds}`} on its share, at least ${sp.least} on each.`
+      ? ` Can't decide? Bet on ${sp.most === 2 ? 'two' : `up to ${sp.most}`} for ${listOf(splits.map(questionPhrase))}: each pays ${sp.odds === 'likely' ? 'what it would alone' : `×${sp.odds}`} on what's on it.`
       : '';
     return `Bet ${same && Number.isInteger(w0) ? `up to ${pointsWord(w0)} ` : ''}on ${ask.length === 1 ? 'it' : 'each'}: right pays ${pays}; wrong, you lose your stake.${split}`;
   }
@@ -832,7 +833,7 @@ function ticketRule(q, all, bank, s) {
  *  bank each episode; a bank with neither, exactly as it was said. `part`: the show's word for an episode. */
 function bankWords(bank, part) {
   if (!bank.bonus && bank.most === null) return ` Everyone starts with a bank of ${pointsWord(bank.start)}.${bank.out ? " Run out and you're out." : ''}`;
-  const bonus = bank.bonus ? `${bank.bonus} bonus ${bank.bonus === 1 ? 'bet' : 'bets'} each ${part}: use them or lose them` : '';
+  const bonus = bank.bonus ? `${bank.bonus} free ${bank.bonus === 1 ? 'chip' : 'chips'} to bet each ${part}: use them or lose them` : '';
   const start = bank.start ? `Everyone starts with a bank of ${pointsWord(bank.start)}${bonus ? ` and gets ${bonus}` : ''}.` : `Everyone gets ${bonus}.`;
   // The most bonus bets on one bet (the user, 2026-12-12), said with the bank's part a bet may add.
   const one = bank.bonus && bank.one ? ` Up to ${bank.one} of them on one bet` : '';
@@ -846,11 +847,11 @@ function bankWords(bank, part) {
 function bankRules(bank, part) {
   const out = [];
   if (bank.bonus) {
-    const bonus = `${bank.bonus} bonus ${bank.bonus === 1 ? 'bet' : 'bets'} each ${part}: use them or lose them`;
+    const bonus = `${bank.bonus} free ${bank.bonus === 1 ? 'chip' : 'chips'} to bet each ${part}: use them or lose them`;
     out.push(bank.start ? `Everyone starts with a bank of ${pointsWord(bank.start)} and gets ${bonus}.` : `Everyone gets ${bonus}. Nobody starts with a bank: what you win goes into yours.`);
-    out.push(`A bet uses your bonus bets first${bank.one ? `, up to ${bank.one} of them on one bet,` : ','} then your bank${bank.most !== null ? `: up to ${bank.most} from your bank each ${part}` : ''}.`);
-    out.push(`A losing bet costs your bonus bets first: each ${part}, your bank only loses what you lost past them. A right bet wins the same either way.`);
-    out.push("You can't bet more of your bank than you have, less what's still riding on bets to be settled. An empty bank still gets its bonus bets.");
+    out.push(`A bet uses your free chips first${bank.one ? `, up to ${bank.one} of them on one bet,` : ','} then your bank${bank.most !== null ? `: up to ${bank.most} from your bank each ${part}` : ''}.`);
+    out.push(`A losing bet costs your free chips first: each ${part}, your bank only loses what you lost past them. A right bet wins the same either way.`);
+    out.push("You can't bet more of your bank than you have, less what's still riding on bets to be settled. With an empty bank you still get your free chips.");
   } else {
     out.push(`Everyone starts with a bank of ${pointsWord(bank.start)}, and every stake comes out of it: you can't stake more than you have left, less what's still riding on answers to be settled.${bank.out ? " Run out and you're out." : ' Run out and you can still answer, with nothing to stake.'}`);
     out.push(`You can stake up to ${bank.most} from your bank each ${part}.`);
@@ -871,7 +872,7 @@ function answersPhrases(given, parlays, put, bank, s, w) {
   // A9's ways of combining, as far as they're the whole game's.
   // G3 part 3: one question naming several (a podium's 3) scores each of them it gets.
   const several = (q) => namesSeveral(q) && q.share === undefined && q.wager === undefined && !isPlayers(q) && !isBeat(q);
-  let said = all((q) => isSum(q) && /\badds? up\b/.test(askOf(q))) ? '' : all(isBallot) ? ' Long shots are worth more.' : all(isSee) ? ' The harder one is to guess, the more it’s worth.' : all(isSum) ? ' What they do adds up.' : all(several) ? ` ${each} for each of them you get.` : ` ${each} for each right answer.`;
+  let said = all((q) => isSum(q) && /\badds? up\b/.test(askOf(q))) ? '' : all(longShots) ? ' Long shots are worth more.' : all(isBallot) ? ` ${each} for each one you get right.` : all(isSee) ? ' The harder one is to guess, the more it’s worth.' : all(isSum) ? ' What they do adds up.' : all(several) ? ` ${each} for each of them you get.` : ` ${each} for each right answer.`;
   // A14 part 1: the players' own answers settle every one, the same way.
   if (all((q) => isPlayers(q) && q.settle.take === ask[0].settle.take && q.share === undefined && q.wager === undefined)) said = ` ${each} when yours is the answer ${ask[0].settle.take === 'minority' ? 'fewest' : 'most'} of you give.`;
   // A14 part 2: every one played against the bot's own call.
@@ -940,7 +941,7 @@ function questionRule(q, w, each, ask, bank, s) {
     // A13: the round of trivia before each one, about the one before it.
     if (q.answer === 'trivia') earn = ` A few questions about the ${w.part} before it and the season so far, the same for everyone: ${pointsWord(pts)} for each one right.`;
     // docs/PLAN-story-games.md: an episode's questions.
-    if (isBallot(q)) earn = ' Pick who wins each award: a long shot is worth more.';
+    if (isBallot(q)) earn = longShots(q) ? ' Pick who wins each award: a long shot is worth more.' : ` Pick who wins each award: ${pointsWord(pts)} for each one right.`;
     else if (q.answer === 'see') earn = ' Five questions about it, the same for everyone, and everybody it could be is a choice.';
     // L4 part 2: a draw's bracket.
     if (q.answer === 'bracket') {
@@ -1926,9 +1927,14 @@ function rulesOf(s, w) {
     // A bracket alone is filled in, not answered (lane 6 part 27).
     const bracketOnly = s.ask.length === 1 && s.ask[0].answer === 'bracket';
     const sees = onlySee(s.ask);
+    // A ballot says what shows, when it shuts and who wins in its own lines.
+    const ballot = s.ask.every(isBallot) && s.ask.length > 0;
     if (s.ask.some(isBallot)) {
-      rules.push('Pick who wins each award. A right one is worth 1 to 10 points, and long shots are worth more.');
-      rules.push('Any number of picks is fine. One you leave out scores nothing. If two people win one award, both are right.');
+      const q = s.ask.find(isBallot);
+      rules.push(longShots(q) ? 'Pick who wins each award. A right one is worth 1 to 10 points, and long shots are worth more.' : `Pick who wins each award. ${cap(pointsWord(q.points))} for each one right, whoever it is, and the most right wins.`);
+      rules.push(`Any number of picks is fine. Once you've made one, the awards you leave ${q.left === 'favorite' ? 'go to their favorites' : 'are guessed for you'}, and you can change any of it until the show starts.`);
+      rules.push("You see who your friends picked for an award once you've picked it yourself, and all of it once the show starts.");
+      rules.push('If two people win one award, both are right.');
       rules.push('Level at the end? The last award that told you apart settles it. The same picks all the way share the win.');
     } else if (sees) {
       const q = s.ask[0];
@@ -1958,7 +1964,7 @@ function rulesOf(s, w) {
     // Picks asked `shown: 'picked'` (every sports pick game's since 2026-12-19: "Don't hide picks until kickoff") show as they're made.
     const shownAsMade = s.ask.length > 0 && s.ask.every((q) => q.shown === 'picked');
     if (s.ask.some((q) => q.each === 'game')) rules.push(shownAsMade ? `Change a game's pick until that game starts: each locks on its own. Everyone's picks show as they're made.` : `Change a game's pick until that game starts: each locks on its own, and everyone's pick for it shows then.`);
-    else if (shownAsMade) rules.push(each ? `Change an answer until ${its} ${w.part} starts. Everyone's answers show as they're made.` : `Change your answers until ${untilWords(s.ask, w)}. Everyone's answers show as they're made.`);
+    else if (ballot) { /* said above */ } else if (shownAsMade) rules.push(each ? `Change an answer until ${its} ${w.part} starts. Everyone's answers show as they're made.` : `Change your answers until ${untilWords(s.ask, w)}. Everyone's answers show as they're made.`);
     else rules.push(each ? `Change an answer until ${its} ${w.part} starts. Nobody sees them until then.` : `Change your answers until ${untilWords(s.ask, w)}. Nobody sees them until then.`);
     // A11 part 2b: a race, cuts and lives say who wins; part 4b, head to head.
     const asks = answerParts(s);
@@ -1971,7 +1977,7 @@ function rulesOf(s, w) {
     // C5: weeks won.
     else if (asks && asks.weeks) rules.push(...weekRules(s, w));
     else if (asks && (asks.race || asks.cuts.length || asks.lives !== null || asks.broke)) rules.push(...answerKnockoutRules(s, w));
-    else if (!(asks && asks.teams)) rules.push(s.rank.level === 'lasted' && lastedQuestion(s) ? `Most points wins. Level on points, whoever's ${w.castaways} lasted longest is ahead.` : 'Most points wins.');
+    else if (ballot && !longShots(s.ask[0])) { /* the most right: said first */ } else if (!(asks && asks.teams)) rules.push(s.rank.level === 'lasted' && lastedQuestion(s) ? `Most points wins. Level on points, whoever's ${w.castaways} lasted longest is ahead.` : 'Most points wins.');
   }
   if (guesses(s)) {
     at('each');
@@ -2011,7 +2017,7 @@ function rulesOf(s, w) {
   if (endPhase) {
     const name = phaseWord(endPhase, w);
     rules.push(end === null ? `It ends when ${name} starts: nothing from then on scores, and the table there is final.` : `It ends with ${w.Part} ${end}, before ${name}: nothing after it scores, and the table there is final.`);
-  } else if (end !== null) rules.push(end === spanStart(s.span) ? `It's one ${w.part}: ${w.Part} ${end}, then it's over.` : `It ends with ${w.Part} ${end}: nothing after it scores, and the table there is final.`);
+  } else if (end !== null && !(Array.isArray(s.ask) && s.ask.some(isBallot))) rules.push(end === spanStart(s.span) ? `It's one ${w.part}: ${w.Part} ${end}, then it's over.` : `It ends with ${w.Part} ${end}: nothing after it scores, and the table there is final.`);
   return tagRules(rules, marks);
 }
 
@@ -2296,7 +2302,7 @@ function twistShorts(s, w) {
     const bank = bankOf(s);
     // Round e3b: its bonus bets each episode beside it (a bank of nothing is only its bonus bets).
     if (bank && (bank.start || !bank.bonus)) out.push(`Bank of ${bank.start}`);
-    if (bank && bank.bonus) out.push(`${bank.bonus} bonus ${bank.bonus === 1 ? 'bet' : 'bets'} each ${w.part}`);
+    if (bank && bank.bonus) out.push(`${bank.bonus} free each ${w.part}`);
     if (asks.some((q) => q.share === 'split')) out.push('Split the pot');
     if (asks.some((q) => q.share === 'only')) out.push('Only unique answers score');
     if (asks.some((q) => q.rollover)) out.push('Unwon points roll over');
@@ -2338,7 +2344,7 @@ function titleShort(s, name) {
     else if (g.by === 'card') t = 'Weekly Bingo';
     else if (g.by === 'squares') t = 'Squares';
     // Lane 6 part 24: a game of one bracket is a Bracket.
-    else t = s.rank && s.rank.by === 'coop' ? 'Co-op' : Array.isArray(s.ask) && s.ask.length === 1 && s.ask[0] && s.ask[0].answer === 'bracket' ? 'Bracket' : 'Predictions';
+    else t = s.rank && s.rank.by === 'coop' ? 'Co-op' : Array.isArray(s.ask) && s.ask.length === 1 && s.ask[0] && s.ask[0].answer === 'bracket' ? 'Bracket' : Array.isArray(s.ask) && s.ask[0] && s.ask[0].awards === true ? 'Pick the winners' : 'Predictions';
   } else if (name === 'Outlast' && sc.reverse) t = 'Reverse Outlast';
   return capTo(t, SHORT_TITLE);
 }

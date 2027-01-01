@@ -5,7 +5,7 @@ import { ChevronDown, EyeOff } from "lucide-react";
 import { kickerOf, nextWords, allOut, pillOf, wideOf, type AddingSeason, type Wide } from "@/lib/game/adding";
 import { frameStyle, splitFrame, UNFRAMED } from "@/lib/art-frame";
 import { longOver, seasonChoiceLine } from "@/lib/game/listing";
-import { episodeWordFromTitles, epName } from "@/lib/game/show-words";
+import { episodeWordFromTitles, epName, epTitle } from "@/lib/game/show-words";
 import { useAiredEpisodes, useCurrentCouch, useHome, useListingSeason, type ListingHit } from "../data";
 import { paths } from "../routes";
 import { Switch } from "../settings/controls";
@@ -91,7 +91,7 @@ export function useAddIt(
   const word = own?.episodeWord ?? (hit?.kind === "sport" ? (episodeWordFromTitles((data?.episodes ?? []).map((e) => e.title)) ?? "Event") : "Episode");
   // A match by its name, aloud; an episode's title only where it gives nothing away (schedule.ts stepEpisodes).
   const titles = own ? (own.episodes ?? aired.data?.episodes ?? []) : (data?.episodes ?? []);
-  const names: Record<number, string> = Object.fromEntries(titles.filter((e) => e.title).map((e) => [e.number, e.title!.startsWith(word) ? e.title! : `${word} ${e.number}: ${e.title}`]));
+  const names: Record<number, string> = Object.fromEntries(titles.filter((e) => e.title).map((e) => [e.number, e.title!.startsWith(word) ? e.title! : `${epTitle({ episode: word }, e.number)}: ${e.title}`]));
   if (own?.names) for (const n of Object.keys(own.names).map(Number)) names[n] = epName({ episode: word, names: own.names }, n);
 
   const on = s?.id ?? null;

@@ -66,4 +66,31 @@ const KINDS = ['person', 'film', 'show', 'song', 'album', 'game', 'podcast', 'pl
 /** Names in the order of the alphabet, whoever's ahead or won: a list's own order says too much (a page puts the winner first). */
 const byName = (list) => [...list].sort((a, b) => plain(a.name).localeCompare(plain(b.name), 'en') || plain(a.for).localeCompare(plain(b.for), 'en'));
 
-module.exports = { text, plain, same, sameTitle, samePeople, together, slug, freeKey, KINDS, byName };
+/**
+ * Each award's name as short as a small square needs, worked out from its long one: for as long as nobody's said how people call it (ask.js wordsQuestion asks, once the nominees are in, and
+ * may leave one out). "Best Female Actor in a Television Series – Musical or Comedy" is "Actress, TV Comedy". All of a show's at once: two that come down to one name keep their own.
+ * @param {string[]} names
+ * @returns {string[]}
+ */
+function shortNames(names) {
+  const own = names.map((v) => text(v).replace(/^(?:best|outstanding) (?=.)/i, ''));
+  const made = own.map((v) => {
+    const t = v
+      .replace(/^[^()]+ \(([^()]+)\)$/, '$1')
+      .replace(/^(?:achievement|performance) (?:by|in) (?:an? )?/i, '').replace(/^(?=.{18})(.+) achievement$/i, '$1')
+      .replace(/\bfemale actor\b/gi, 'Actress').replace(/\bmale actor\b/gi, 'Actor')
+      .replace(/^(.+?) in an? (leading|supporting) role\b/i, (_, who, role) => (/^l/i.test(role) ? who : `Supporting ${who}`))
+      .replace(/^television (?=limited\b)/i, '').replace(/\blimited\b.*\b(?:series|movie|television)\b.*$/i, 'Limited Series')
+      .replace(/\bmusical or comedy\b/gi, 'Comedy').replace(/ language$/i, '')
+      .replace(/(.) (?:in|for) (?:an?|any) motion picture\b/gi, '$1').replace(/(.) [–—-] motion picture$/i, '$1')
+      .replace(/\bmotion picture\b/gi, 'Film').replace(/\bfeature film\b/gi, 'Film')
+      .replace(/\btelevision series(?: [–—-])?/gi, 'TV').replace(/ on television\b/gi, ', TV').replace(/\btelevision\b/gi, 'TV')
+      .replace(/ in (?:an?|any) /gi, ', ').replace(/ [–—-] /g, ', ').trim();
+    return t ? t[0].toUpperCase() + t.slice(1) : v;
+  });
+  const times = new Map();
+  for (const t of made) times.set(plain(t), (times.get(plain(t)) || 0) + 1);
+  return made.map((t, i) => (times.get(plain(t)) > 1 ? own[i] : t));
+}
+
+module.exports = { shortNames, text, plain, same, sameTitle, samePeople, together, slug, freeKey, KINDS, byName };

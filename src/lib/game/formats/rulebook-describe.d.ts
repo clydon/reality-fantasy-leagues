@@ -58,6 +58,8 @@ export interface HowItWorksOpts extends PointsOpts {
   castCount?: number;
   updates?: RulebookUpdate[];
   lineage?: string | null;
+  /** An award show: its kind by that name, and nothing of a season, regulars or an episode it starts with (one night a year). */
+  awards?: boolean;
 }
 
 export interface HowItWorks {
@@ -78,6 +80,7 @@ export interface HowItWorks {
       stake: { key: string; label: string } | null;
     }[];
   };
+  /** Null: one night, no season to show (an award show). */
   season: {
     label: string | null;
     unit: string;
@@ -87,7 +90,7 @@ export interface HowItWorks {
     cells: { n: number; seen: boolean; next: boolean; finale: boolean }[];
     phases: { id: string; name: string; when: string; started: boolean; summary: string | null; finale?: true }[];
     finale: string | null;
-  };
+  } | null;
   who: { label: string | null; count: number | null; line: string; groups: string | null };
   waysOut: { label: string; out: { id: string; name: string; means: string }[]; finish: { id: string; name: string; means: string }[]; end: string | null } | null;
   twists: { label: string; items: { id: string; name: string; type: string; typeLabel: string; line: string }[] } | null;

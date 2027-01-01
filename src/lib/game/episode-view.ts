@@ -733,8 +733,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const waits = !!mine && mine.settled < mine.answered;
     const covered = mine?.covered ?? 0;
     const title = !mine ? "No bets this time" : waits ? "Your bets wait" : mine.earned ? `${signed(Math.round(mine.earned * 10) / 10)} on your bets` : covered ? "Nothing lost" : "Your bets broke even";
-    const said = bank <= 0 ? (bonus ? "Bank 0 · your bonus bets still play" : "Bank 0 · your bank is empty") : `Bank ${bank}`;
-    part = { ...base, title, line: !bonus ? said : !mine ? `${bonus} bonus bets lapsed · ${said.replace(/^B/, "b")}` : !waits && covered ? `Your bonus bets covered ${Math.round(covered * 10) / 10} · ${said.replace(/^B/, "b")}` : said, ...(sheet.answers?.length ? { answers: sheet.answers } : {}) };
+    const said = bank <= 0 ? (bonus ? "Bank 0 · you still get your free chips" : "Bank 0 · your bank is empty") : `Bank ${bank}`;
+    part = { ...base, title, line: !bonus ? said : !mine ? `Your ${bonus} free chips went unused · ${said.replace(/^B/, "b")}` : !waits && covered ? `Your free chips covered ${Math.round(covered * 10) / 10} · ${said.replace(/^B/, "b")}` : said, ...(sheet.answers?.length ? { answers: sheet.answers } : {}) };
   } else if (pieces.hasCoop && sheet?.now?.walk?.coop?.nights && StateLogic.inPlay(after, n)) {
     // Co-op (lane 4, A27): the couch's night, the same for everyone: "Saved by Riley and you" or "The couch lost a life", its hearts.
     const c = sheet.now.walk.coop;
@@ -1043,7 +1043,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   // Cut before tonight: your people played for nothing here, so the slide says you're out over the ladder, never their points.
   if (table.outs?.includes(me) && !night?.night?.cost && !StateLogic.gameOver(after)) lineup = null;
   const last = StateLogic.gameOver(after) || StateLogic.lastEpisode(after) === n;
-  const note = ended || !StateLogic.inPlay(after, n) ? null : (ruleLine(after, ep, me) ?? sheet?.note ?? (bonus && sheet?.nights.get(n)?.covered ? `Your bonus bets covered ${Math.round(sheet.nights.get(n)!.covered! * 10) / 10}` : null) ?? (poolGame && !last ? extrasLeft(after, me, n + 1) : null));
+  const note = ended || !StateLogic.inPlay(after, n) ? null : (ruleLine(after, ep, me) ?? sheet?.note ?? (bonus && sheet?.nights.get(n)?.covered ? `Your free chips covered ${Math.round(sheet.nights.get(n)!.covered! * 10) / 10}` : null) ?? (poolGame && !last ? extrasLeft(after, me, n + 1) : null));
   const stages = stageTrack(after, n);
 
   const team = new Set(at(now, me)?.team ?? []);

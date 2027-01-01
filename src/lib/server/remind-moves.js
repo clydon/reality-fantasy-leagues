@@ -64,6 +64,8 @@ function remindMessage(moves, season, next, byName, now = new Date(), verb = "se
   const n = (next && next.number) || moves[0].episode || null;
   const paced = moves.every((m) => m.ownPace);
   const ep = season.ep || "Ep";
+  // (An award show's one night has no number: show-words.ts.)
+  const the = (k) => (ep === "Show" ? "the show" : `${ep} ${k}`);
   const lower = (t) => t.replace(/^./, (c) => c.toLowerCase());
   const first = moves[0];
   const many = moves.length > 1;
@@ -71,8 +73,8 @@ function remindMessage(moves, season, next, byName, now = new Date(), verb = "se
   const tag = `reminder-${season.id}`;
   if (first.after)
     return {
-      title: `Watch ${ep} ${first.after}, then ${many ? "make your moves" : lower(dueTitle(first.text))}`,
-      body: say(many ? null : first.leagueName, n ? `${many ? "They're" : "It's"} yours until you start ${ep} ${n}` : null),
+      title: `Watch ${the(first.after)}, then ${many ? "make your moves" : lower(dueTitle(first.text))}`,
+      body: say(many ? null : first.leagueName, n ? `${many ? "They're" : "It's"} yours until you start ${the(n)}` : null),
       next: `/show/${season.id}/tonight`,
       tag,
     };
@@ -92,7 +94,7 @@ function remindMessage(moves, season, next, byName, now = new Date(), verb = "se
   return {
     title: `${many ? `${moves.length} things to do` : dueTitle(first.text)}${when}`,
     // Already out, or with no time to give: said here, since the title can't.
-    body: say(many ? list : first.leagueName, many ? null : dueNote(first.text), n && bare && (days === 0 || days === 1) ? `${ep} ${n} is out ${days === 1 ? "tomorrow" : "today"}` : n && airAt && !ahead ? `${ep} ${n} is out` : !when ? "Still open" : null),
+    body: say(many ? list : first.leagueName, many ? null : dueNote(first.text), n && bare && (days === 0 || days === 1) ? `${ep === "Show" ? "The show" : the(n)} is out ${days === 1 ? "tomorrow" : "today"}` : n && airAt && !ahead ? `${ep === "Show" ? "The show" : the(n)} is out` : !when ? "Still open" : null),
     next: first.page ? `/show/${season.id}/game/${first.leagueId}` : tab ? `/show/${season.id}/tonight?moves=${tab}&game=${first.leagueId}` : `/show/${season.id}/tonight`,
     tag,
   };

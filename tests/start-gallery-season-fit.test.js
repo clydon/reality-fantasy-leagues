@@ -67,7 +67,8 @@ test("Survivor 51: every base's game is exactly the base's own, nothing taken fr
       assert.equal(s.__unfit, undefined, b.id);
     }
   }
-  assert.deepEqual(C.galleryFor(S51).filter((v) => v.state === "off" && !C.baseById(v.id).noScreen).map((v) => v.id), [], "every base plays on Survivor 51");
+  // (But an award show's own.)
+  assert.deepEqual(C.galleryFor(S51).filter((v) => v.state === "off" && v.id !== "winners" && !C.baseById(v.id).noScreen).map((v) => v.id), [], "every base plays on Survivor 51");
 });
 
 test("a team you play from each week starts with replacements on, whatever decides it: Head to head, Team battle, Race and Twist as Fantasy has them", () => {

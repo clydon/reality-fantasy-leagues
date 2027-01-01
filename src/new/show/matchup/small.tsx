@@ -5,7 +5,7 @@
 import { useMemo } from "react";
 import type { GameView } from "@/lib/game/game-view";
 import { dress, said, type H2HRead, type Match, type Person, type Side } from "@/lib/game/h2h/match";
-import { epName } from "@/lib/game/show-words";
+import { epTitle } from "@/lib/game/show-words";
 import type { ShowData } from "../../screens/show-space";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
@@ -40,7 +40,7 @@ export function DuelTile({ show, g }: { show: ShowData; g: GameView & { h2h: H2H
     <InPlace at={{ words: show.words }}>
       <Scaled page={[m]} whole={[m]}>
         <span data-h2h-tile={m.n} className="block">
-          <span className="block text-pretty text-detail text-muted-foreground">{[epName(show.words, m.n, "long"), m.round, m.phase === "after" ? said(m) : null].filter(Boolean).join(" · ")}</span>
+          <span className="block text-pretty text-detail text-muted-foreground">{[epTitle(show.words, m.n, "long"), m.round, m.phase === "after" ? said(m) : null].filter(Boolean).join(" · ")}</span>
           <MatchRow m={m} still className="mt-2" />
           {m.b && <span className="mt-2.5 grid grid-cols-2 gap-x-3"><Hand s={m.a} end={false} /><Hand s={m.b} end /></span>}
         </span>
@@ -56,7 +56,7 @@ export function TonightDuels({ show }: { show: ShowData }) {
   const ns = [...new Set(games.map((g) => g.h2h.next!.n))];
   return (
     <section className="px-4 pt-6" data-tonight-matchups={games.length}>
-      <Title aside={ns.length === 1 ? epName(show.words, ns[0], "long") : undefined}>{games.length === 1 ? "Your matchup" : "Your matchups"}</Title>
+      <Title aside={ns.length === 1 ? epTitle(show.words, ns[0], "long") : undefined}>{games.length === 1 ? "Your matchup" : "Your matchups"}</Title>
       <div className="grid gap-2">{games.map((g) => <TonightDuel key={g.leagueId} show={show} g={g} apart={ns.length > 1} />)}</div>
     </section>
   );
@@ -72,7 +72,7 @@ function TonightDuel({ show, g, apart }: { show: ShowData; g: GameView & { h2h: 
       <Group>
         <p className="type-small flex justify-between gap-3 px-3 pt-2.5 text-muted-foreground">
           <span className="min-w-0 [overflow-wrap:anywhere]">{g.name}</span>
-          {(apart || m.round) && <span className="flex-none">{[apart ? epName(show.words, m.n, "short") : null, m.round].filter(Boolean).join(" · ")}</span>}
+          {(apart || m.round) && <span className="flex-none">{[apart ? epTitle(show.words, m.n, "short") : null, m.round].filter(Boolean).join(" · ")}</span>}
         </p>
         <MatchRow m={m} className="!border-t-0 !pt-2" />
       </Group>

@@ -13,6 +13,8 @@ export function settingsSaid(fields: Record<string, unknown>, was: Record<string
   const out: string[] = [];
   const has = (k: string) => k in fields;
   const each: number = spec.get?.each ?? 0;
+  // (An award show's one night is the show, whichever number it has.)
+  const nth = (n: unknown) => (o.part === "show" ? "the show" : `${o.part} ${n}`);
   if (has("activeSlots")) out.push(`${fields.activeSlots} play${fields.activeSlots === 1 ? "s" : ""} each ${o.part}`);
   // (More who play come off the bench of a team that's no bigger for it: only a team of another size says its size.)
   const start: number = spec.count?.start ?? 0;
@@ -22,8 +24,8 @@ export function settingsSaid(fields: Record<string, unknown>, was: Record<string
   if (has("hideStartersUntilLock")) out.push(fields.hideStartersUntilLock ? "lineups hidden till they’re due" : "lineups shown as they’re set");
   if (has("joinMode")) out.push({ open: "anybody can join", ask: "new people ask first", locked: "nobody new" }[String(fields.joinMode)] ?? "who can join");
   const edge = (v: unknown, at: string) => (v && typeof v === "object" && "phase" in v ? `${at} ${o.phase(String(v.phase))}` : null);
-  if (has("startPhase") || has("startEpisode")) out.push(edge(spec.span?.from, "starts at") ?? `starts with ${o.part} ${fields.startEpisode ?? spec.span?.from ?? 1}`);
-  if (has("endPhase") || has("endEpisode")) out.push(edge(spec.span?.to, "runs to") ?? (typeof spec.span?.to === "number" ? `runs to ${o.part} ${spec.span.to}` : "runs to the end"));
+  if (has("startPhase") || has("startEpisode")) out.push(edge(spec.span?.from, "starts at") ?? `starts with ${nth(fields.startEpisode ?? spec.span?.from ?? 1)}`);
+  if (has("endPhase") || has("endEpisode")) out.push(edge(spec.span?.to, "runs to") ?? (typeof spec.span?.to === "number" ? `runs to ${nth(spec.span.to)}` : "runs to the end"));
   if (WAIVERS.some(has)) out.push(o.sport ? waiversSaid(fields) : replacedSaid(fields, was, spec, o));
   return cap(out.join(", ")) || "Settings";
 }

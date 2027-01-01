@@ -12,7 +12,8 @@ import { hourOf } from "@/new/clock";
 import { foldSports } from "@/new/couch/where";
 import type { Couch, Home } from "@/new/data";
 import { guidePlans, guideShows } from "@/new/hub/guide-shows";
-import { lineOf, type Hub, type Person, type Watch } from "./channels";
+import { epTitle, isOneNight } from "@/lib/game/show-words";
+import { EpIn, epIn, lineOf, awardNight, type Hub, type Person, type Watch } from "./channels";
 import { versus, type Match, type Sports } from "./sports";
 import { agoOf, cap, DAY, names } from "./words";
 
@@ -125,9 +126,9 @@ export function weekOn(h: Hub, home: Home, couch: Couch | null, listings: WeekLi
     const word = w?.word ?? "Episode";
     // A whole season's drop, or one whose listing gives the day and no hour (lib/game/day-only.js).
     const any = c.drop != null || dayOnly(c.at);
-    const ep = c.drop ? `All ${c.drop} ${word.toLowerCase()}s` : `${word} ${n}`;
+    const ep = c.drop ? `All ${c.drop} ${word.toLowerCase()}s` : epTitle({ episode: word }, n);
     return {
-      key: c.key, at: c.at, any, live: c.live, name: w?.name ?? c.name, line: any ? `${ep}, any time` : `${hourOf(c.at)}, ${ep}`, short: ep, art: w?.poster ?? c.artUrl,
+      key: c.key, at: c.at, any, live: c.live, name: w?.name ?? c.name, line: any ? `${ep}, any time` : isOneNight({ episode: word }) ? hourOf(c.at) : `${hourOf(c.at)}, ${ep}`, short: ep, art: w?.poster ?? c.artUrl,
       who: c.faces.map(person).filter((p) => !p.you), yours: c.tie !== "couch", starts: n === 1, w, listing: null, n,
       plan: c.plan && { id: c.plan.id, going: c.plan.faces.map(person), mine: c.plan.you === "host" || c.plan.you === "in" },
     };
@@ -258,10 +259,10 @@ const seenAll = ({ w, n }: Lately) => w.over && n >= w.total;
 export function saysOf(x: Lately, now: number): { does: string; under: string } {
   const { w, n, what, at } = x;
   const ago = at == null ? "" : cap(agoOf(at, now));
-  if (what === "started" || what === "watched") return { does: `${what} ${w.name}`, under: `${ago}, ${w.word} ${n}` };
+  if (what === "started" || what === "watched") return { does: `${what} ${w.name}`, under: `${ago}, ${epIn(w, n)}` };
   if (what === "finished") return { does: `finished ${w.name}`, under: ago };
-  if (seenAll(x)) return { does: `has seen all of ${w.name}`, under: `All ${w.total} ${w.word.toLowerCase()}s` };
-  return n ? { does: `is on ${w.name}`, under: `${w.word} ${n} of ${w.total}` } : { does: `is waiting for ${w.name}`, under: "Not started" };
+  if (seenAll(x)) return { does: `has seen all of ${w.name}`, under: awardNight(w) ? "All of it" : `All ${w.total} ${w.word.toLowerCase()}s` };
+  return n && awardNight(w) ? { does: `has seen ${w.name}`, under: ago } : n ? { does: `is on ${w.name}`, under: `${EpIn(w, n)} of ${w.total}` } : { does: `is waiting for ${w.name}`, under: "Not started" };
 }
 /** How far they are, under its poster. */
-export const farOf = (x: Lately) => (seenAll(x) ? "Finished" : !x.n ? "Not started" : `${x.w.word} ${x.n} of ${x.w.total}`);
+export const farOf = (x: Lately) => (seenAll(x) ? "Finished" : !x.n ? (awardNight(x.w) ? "Not seen yet" : "Not started") : awardNight(x.w) ? "Seen it" : `${EpIn(x.w, x.n)} of ${x.w.total}`);

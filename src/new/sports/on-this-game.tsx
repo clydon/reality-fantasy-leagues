@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import type { GameView } from "@/lib/game/game-view";
-import { epName, type ShowWords } from "@/lib/game/show-words";
+import { type ShowWords, epTitle } from "@/lib/game/show-words";
 import { weekOpponent } from "@/lib/sports/game-glance";
 import { useGameSeasons } from "../data";
 import { useNav } from "../nav";
@@ -64,7 +64,7 @@ export function PickemWeek({ seasonId, league, g, words, on }: { seasonId: strin
         against={them ? { id: them.playerId, name: them.name, userId: them.userId ?? null } : null}
         you={{ id: me.playerId, name: me.name, userId: me.userId ?? null }}
         first={on}
-        title={epName(words, episode, "long")}
+        title={epTitle(words, episode, "long")}
         onOpen={(event) => nav.push(paths.matchup(league, event))}
         otherwise={null}
       />

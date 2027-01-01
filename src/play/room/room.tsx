@@ -4,6 +4,7 @@
 // who won, and the pages for whoever isn't let in or is taken out. Loaded when there's a room to be in (app.tsx); playing alone never has it.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
+import { ShirtsContext, shirtsOf } from "../../new/sports/midgame/parts";
 import { CROWD, type No, type Who } from "../../../rooms/src/protocol";
 import { reachedAt } from "../../lib/sports/moment-read";
 import { forgetWith } from "../../lib/sports/lobbies";
@@ -134,6 +135,9 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const who = useMemo(() => (g ? g.people(now) : s.who), [g, now, s.who]);
   const faces = useMemo(() => new Map(s.who.filter((w) => w.id !== s.me).map((w) => [w.id, { face: faceOf(w), colour: w.colour }])), [s.who, s.me]);
   const names = useMemo(() => new Map(s.who.map((w) => [w.id, w])), [s.who]);
+  /** A player nobody has a picture of is his number on his team's color (sports/midgame/parts.tsx Shot). */
+  const [sidesIn, people] = [g?.facts.sides, g?.facts.people];
+  const shirts = useMemo(() => shirtsOf(sidesIn ?? [], people), [sidesIn, people]);
   const mine = s.me ? names.get(s.me) : null;
   // The room may have given you another colour: nobody's a twin here.
   const seenAs = useMemo<Me | null>(() => (mine && me ? { ...me, face: faceOf(mine), colour: mine.colour, name: mine.name } : me), [mine, me]);
@@ -419,6 +423,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
       <CrownContext value={crowns}>
       <AskingContext value={g?.up?.phase === "ask"}>
       <GifsContext value={!open}>
+      <ShirtsContext value={shirts}>
       <div data-room={code} data-way={link.way} data-behind={g?.behind ?? 0} className="relative h-[100dvh] min-h-[520px] overflow-hidden">
         {g && !g.finished && (
           <Game
@@ -497,6 +502,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
         {facing && mine && me && !g && m.started == null && <YourFace link={link} mine={mine} me={me} onMe={onMe} onClose={() => setFacing(false)} />}
         {here && !open && <GifSheet open={gifs} me={here} onClose={() => setGifs(false)} onSend={(x) => link.say(x)} />}
       </div>
+      </ShirtsContext>
       </GifsContext>
       </AskingContext>
       </CrownContext>
