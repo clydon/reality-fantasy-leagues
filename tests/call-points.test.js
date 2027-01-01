@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { SIZES, START, TAP, fits, ledgerOf, sizesOf, tableOf, topOf, winOf } = jiti("../src/lib/sports/call-points.ts");
+const { SIZES, START, TAP, fits, ledgerOf, sizesOf, tableOf, topOf, winOf, addChip, CHIPS, chipsFine, chipsOf, DOUBLE, handOf, mostOf, stakeIn, sumOf } = jiti("../src/lib/sports/call-points.ts");
 
 const MIN = 60_000;
 /** A call asked at a minute of the game; `came` at another. Answers: [who, answer, bet, the minute they were at]. */
@@ -135,8 +135,40 @@ test("computer players who sat in for a few are off the table once a friend's on
   assert.deepEqual(tableOf(with_(4, 2)).map((r) => r.who).sort(), ["bot:Ada", "sam", "you"]);
 });
 
+test("somebody with no chips on any of theirs has the 200 they came with: taken back off the first one, they'd be last with nothing till the next", () => {
+  const rows = tableOf([call(10, 50, [["you", "yes", 0], ["sam", "no", 20]], null, null)]);
+  assert.deepEqual(rows.map((r) => [r.who, r.bank, r.place]), [["you", START, null], ["sam", START, null]]);
+  assert.equal(tableOf([call(10, 50, [["you", "yes", null], ["sam", "no", 20]], null, null)]).find((r) => r.you).bank, null, "with no points to play for there's none to have");
+});
+
 test("the first few always have you", () => {
   const rows = Array.from({ length: 12 }, (_, i) => ({ who: `p${i}`, name: `P${i}`, you: i === 8, bank: 300 - i, right: 0, of: 1, place: i + 1 }));
   assert.deepEqual(topOf(rows).map((r) => r.who), ["p0", "p1", "p8"]);
   assert.deepEqual(topOf(rows.map((r, i) => ({ ...r, you: i === 1 }))).map((r) => r.who), ["p0", "p1", "p2"]);
+});
+
+test("chips add up to the most there is on one, and a chip there's less than room for is what's left of it", () => {
+  const make = { chips: CHIPS };
+  let pile = [];
+  for (const n of [20, 20]) pile = addChip(pile, n, 200, mostOf(make));
+  assert.deepEqual([pile, sumOf(pile)], [[20, 20], 40], "two 20s are 40");
+  assert.equal(addChip(pile, 5, 200, mostOf(make)), pile, "and that's the most");
+  assert.deepEqual(addChip([10, 20], 20, 200, 40), [10, 20, 10]);
+  assert.deepEqual(addChip([20], 20, 33, 40), [20, 13], "never more than they have");
+  assert.equal(mostOf({ chips: DOUBLE }), 80);
+  // One from before the last day of 2026 says nothing of chips, and goes by what it was.
+  assert.deepEqual([chipsOf({}), mostOf({})], [[10, 20, 40], 40]);
+  assert.ok(chipsFine({}) && chipsFine(make) && !chipsFine({ chips: [50, 100, 500] }));
+});
+
+test("one tap on an answer's the middle chip; what's in hand goes on whole; a page opened again knows what was on one", () => {
+  const make = { chips: CHIPS };
+  assert.equal(stakeIn([], false, 200, make), 10);
+  assert.equal(stakeIn([20, 20], false, 200, make), 40);
+  assert.equal(stakeIn([], true, 200, make), 0, "all of it taken back off: it still counts, for nothing");
+  assert.equal(stakeIn([], false, 4, make), 4);
+  assert.deepEqual(handOf({ key: "a", pile: [20, 10] }, "a", 30, make), [20, 10]);
+  assert.deepEqual(handOf({ key: "a", pile: [20, 10] }, "b", null, make), [], "another question's an empty hand");
+  assert.deepEqual(handOf(null, "a", 35, make), [20, 10, 5]);
+  assert.deepEqual(handOf({ key: "a", pile: [20] }, "a", 13, make), [10, 3], "the server had less for them than they put down");
 });

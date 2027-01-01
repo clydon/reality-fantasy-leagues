@@ -54,9 +54,9 @@ export function tossed(root: HTMLElement, was: Was | null, live: boolean): Was {
       if (Math.abs(had.x - at.x) + Math.abs(had.y - at.y) > 2) moves.push(() => el.animate([{ transform: `translate(${had.x - at.x}px, ${had.y - at.y}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.3,1)" }));
       continue;
     }
-    const mine = el.dataset.chipYou != null;
+    const mine = el.dataset.chipMine != null;
     const home = root.querySelector<HTMLElement>(mine ? `[data-chip-home="${el.dataset.chipOn ?? "face"}"]` : "[data-chip-from]");
-    // Changed to another size it's another chip, from the tray; to another side, the same one across.
+    // Another chip's from the tray, whoever's; to another side, the same one across.
     const from = had && had.to !== at.to ? had : home ? put(home, root) : { x: root.offsetWidth - 60, y: root.offsetHeight };
     const wait = mine ? 0 : n++ * 90;
     moves.push(() => toss(el, from, at, wait));
@@ -67,13 +67,13 @@ export function tossed(root: HTMLElement, was: Was | null, live: boolean): Was {
 
 /** The slant between the two goes over the side that wasn't, and whatever's on that side goes with it. Between four, each goes off its own edge. Given back: what takes it all away again. */
 export function sweep(root: HTMLElement, right: string, at: number): () => void {
-  const sides = [...root.querySelectorAll<HTMLElement>("[data-mid-answer]")];
+  const sides = [...root.querySelectorAll<HTMLElement>("[data-table-side]")];
   const all: Animation[] = [];
   const less = still();
   const rake = root.querySelector<HTMLElement>("[data-rake]");
   const width = root.offsetWidth;
   const mid = width / 2;
-  const dir = sides[0]?.dataset.midAnswer === right ? 1 : -1;
+  const dir = sides[0]?.dataset.tableSide === right ? 1 : -1;
   /** Pixels a millisecond. */
   const speed = 0.62;
   if (rake && !less) {
@@ -81,7 +81,7 @@ export function sweep(root: HTMLElement, right: string, at: number): () => void 
     const from = `translateX(${mid - 15}px) skewX(-6deg)`;
     all.push(rake.animate([{ transform: from, opacity: 0 }, { transform: from, opacity: 1, offset: 0.3 }, { transform: `translateX(${to}px) skewX(-6deg)`, opacity: 1 }], { duration: 160 + Math.abs(to - mid) / speed, delay: at - 160, fill: "both" }));
   }
-  for (const s of sides.filter((x) => x.dataset.midAnswer !== right)) {
+  for (const s of sides.filter((x) => x.dataset.tableSide !== right)) {
     const way = rake ? dir : s.offsetLeft > mid / 2 ? 1 : -1;
     for (const [k, el] of [...s.querySelectorAll<HTMLElement>("[data-chip-of],[data-side-pile]")].entries()) {
       if (less) {
@@ -130,5 +130,5 @@ export function flyHome(root: HTMLElement, all: boolean) {
     go(root.querySelector("[data-chip-you]"), pile, 0);
     return go(root.querySelector("[data-table-won]"), pile, 60, 0.4);
   }
-  for (const [k, el] of [...root.querySelectorAll<HTMLElement>("[data-chip-of]")].slice(0, 12).entries()) go(el, el.dataset.chipYou != null ? pile : host.querySelector(`[data-runner="${CSS.escape(el.dataset.chipOf!)}"]`), k * 50, 0.5);
+  for (const [k, el] of [...root.querySelectorAll<HTMLElement>("[data-chip-of]:not([data-chip-mine]),[data-chip-you]")].slice(0, 12).entries()) go(el, el.dataset.chipYou != null ? pile : host.querySelector(`[data-runner="${CSS.escape(el.dataset.chipOf!)}"]`), k * 50, 0.5);
 }

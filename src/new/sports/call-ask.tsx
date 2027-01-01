@@ -68,9 +68,10 @@ export function usePromptInput(o: { league: string; game: LiveGame | null; plays
       people: Object.values(game?.people ?? {}),
       injuries: game?.injuries ?? [],
       calls: calls.map((c) => ({ at: c.call!.at, text: c.call!.text })),
+      starts: game?.startsAt ?? null,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the game's a store: its plays, line and people move with its last play
-  }, [league, plays.length, last?.id, words, sides.length, matchup, made]);
+  }, [league, plays.length, last?.id, words, sides.length, matchup, made, game?.startsAt]);
 }
 
 /** A moment, never later than now. */

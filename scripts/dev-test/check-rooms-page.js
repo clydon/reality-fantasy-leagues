@@ -18,7 +18,7 @@
 //            nothing on the screen from its own future, read twice a second     away  ESPN gone, the rooms gone     sizes  320 to 412, 667 and 844
 //   clock    put away for two minutes of a live game with an ask in the air, back with no line for three seconds (--gone=120, --dark=3): never the old clock as if it were now, and how long
 //            till it's right; then the same thirty seconds behind (docs: the user, 2026-12-27, "the game clock read 7:32 even tho the TV clock was 5:12")
-//   minute   a live question's minute, counted where the next one's then counted to; everybody in and it shuts; the points settled, and the count beside them, at 412, 360 and 320; then one
+//   minute   a live question's minute, counted where the next one's then counted to; everybody in, and it's still theirs to change till the minute's up; the points settled, and the count beside them, at 412, 360 and 320; then one
 //            called off with somebody hurt (src/lib/sports/call-fair.ts). ESPN's game is made to say so: thirty more points on a play, a line on another
 // Reads and writes nothing of the app's. Prints what it checked, and fails with what was wrong.
 const fs = require("fs");
@@ -1063,7 +1063,18 @@ RUN.minute = async (T) => {
     const [yes, no] = Object.keys(c.body.odds);
     await p.locator("[data-mid-answer]").first().click();
     guests.forEach((g, i) => g.send({ k: "a", q: c.id, a: i % 2 ? yes : no, b: [40, 10, 20, 10][i], at: Date.now() }));
-    ok(await there(p, '[data-play="closed"]', 5_000), "everybody in, it shuts, with the minute hardly begun");
+    await wait(4_000);
+    ok((await p.locator('[data-play="mine"]').count()) === 1 && /^To answer 0:\d\d$/.test((await top(p)).clock), "everybody in, and it's yours to change till its minute's up");
+    const on = () => p.locator("[data-chip-you]").first().getAttribute("data-bet");
+    await p.locator("[data-pile-back]").first().click();
+    for (const n of [20, 20]) (await wait(350), await p.locator(`[data-mid-size="${n}"]`).click());
+    await wait(350);
+    ok((await on()) === "40", "two 20s are 40", await on());
+    await shot(p, `minute-${scene}-forty`);
+    await p.locator("[data-pile-back]").first().click();
+    await wait(1_500);
+    ok((await on()) === "20", "a tap on them takes one back", await on());
+    ok(await there(p, '[data-play="closed"]', 62_000), "and then it shuts");
     await p.waitForSelector('[data-play="watch"]', { timeout: 15_000 });
     const next = await top(p);
     ok(/^Next question \d+:\d\d$/.test(next.clock), "then the count to the next", next.clock);

@@ -1,0 +1,11 @@
+@import "../../../play/motion.css";
+/* The questions lab's own: the down by the clock (as the field's own build has it, score-clock.tsx), a line on the grass that somebody asked about, and the lab's caption under a film. */
+.ql-down { width: 101px; height: 25px; border-radius: 2px; text-align: center; font-size: 22px; line-height: 25px; font-weight: 800; font-stretch: 62%; text-transform: uppercase; white-space: nowrap; color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); }
+.ql-line { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; box-shadow: 0 0 0 1px rgba(5, 10, 8, 0.55); transform-origin: bottom; }
+@keyframes ql-up { from { transform: scaleY(0); } }
+@keyframes ql-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .ql-line { animation: ql-up 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .ql-in { animation: ql-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both; }
+}
+.play-sheet::backdrop { background: rgba(4, 6, 10, 0.62); }

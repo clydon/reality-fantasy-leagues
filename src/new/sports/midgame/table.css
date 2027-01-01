@@ -36,3 +36,9 @@
   .tb-gone { animation: tb-out 0.12s linear both; }
   .tb-tray, .tb-move, .tb-reel { transition: none; }
 }
+/* A line on the grass that's been asked about, while you've something on it (night-parts.tsx LineAt): it stands up once, and stays. */
+.tb-line { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: #dfe5ef; box-shadow: 0 0 0 1px rgba(5, 10, 8, 0.55); transform-origin: bottom; }
+@keyframes tb-up { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  .tb-line { animation: tb-up 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+}

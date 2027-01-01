@@ -145,16 +145,20 @@ function dice(seed) {
 }
 
 /** What somebody does with a question: { answer, bet, after (ms), change (the one they tapped first, by mistake), late } or null where they let it go.
- *  `q`: { odds: { <answer>: percent }, wins: (bet, answer) => points }, `left`: what they've got to bet with, `n`: which question it is to them. */
-function decide(p, q, { left = 200, n = 0, roll }) {
+ *  `q`: { odds: { <answer>: percent }, wins: (bet, answer) => points }, `left`: what they've got to bet with, `n`: which question it is to them,
+ *  `sizes`: the chips there are, `most`: what they can add up to on one (none: one chip's the bet). */
+function decide(p, q, { left = 200, n = 0, roll, sizes: all = [10, 20, 40], most = null }) {
   if (p.pick === "none" || (p.id === "tomas" && roll() < 0.35)) return null;
   const xs = Object.keys(q.odds);
   const [low, high] = [...xs].sort((a, b) => q.odds[a] - q.odds[b]);
   // Nobody's gut is a coin: the likelier one's a little likelier to be felt.
   const gut = roll() < 0.5 + (q.odds[high] - 50) / 200 ? high : low;
   const answer = { likely: high, long: low, yes: xs[0], gut, value: roll() < 0.55 ? low : high }[p.pick] ?? gut;
-  const sizes = [10, 20, 40].filter((x) => x <= left);
-  const bet = !sizes.length ? 0 : p.stake === "big" ? sizes.at(-1) : p.stake === "small" ? sizes[0] : p.stake === "vary" ? roll.of(sizes) : Math.min(20, left);
+  const sizes = all.filter((x) => x <= left);
+  // Chips that add up: whoever goes big goes all the way, and whoever changes it each time stops anywhere on the way there.
+  const top = most && all[0] * Math.floor(Math.min(most, left) / all[0]);
+  const vary = () => (top ? all[0] * (1 + Math.floor(roll() * (top / all[0]))) : roll.of(sizes));
+  const bet = !sizes.length ? 0 : p.stake === "big" ? top || sizes.at(-1) : p.stake === "small" ? sizes[0] : p.stake === "vary" ? vary() : sizes.filter((x) => x <= all[1]).at(-1);
   const late = roll() < (p.slips.late ?? 0);
   const after = late ? 27_500 : roll.between(p.think) * (n ? 1 : p.first);
   const change = roll() < (p.slips.change ?? 0) ? xs.find((x) => x !== answer) : null;
