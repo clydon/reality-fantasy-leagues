@@ -60,6 +60,16 @@ export async function chancesSaid(seasonId: string): Promise<boolean | undefined
   return rows[0]?.said;
 }
 
+/** Whether what an award show's for is films, shows or both (ctx.works), by most of who's up: themselves, or what they're in. Not a music night, or a games one: nothing there to be dealt. */
+export async function worksIn(seasonId: string): Promise<"films" | "shows" | "both" | false> {
+  const { rows } = await pool.query(
+    `SELECT CASE WHEN COALESCE(avg(CASE WHEN a.kind IN ('film', 'show') OR n.for_what <> '' THEN 1 ELSE 0 END), 0) > 0.5 THEN CASE WHEN NOT bool_or(a.kind = 'show') THEN 'films' WHEN bool_or(a.kind = 'film') THEN 'both' ELSE 'shows' END END AS said
+       FROM award_nominees n JOIN season_awards a ON a.season_id = n.season_id AND a.key = n.award_key WHERE n.season_id = $1 AND n.state = 'in' AND a.state = 'in'`,
+    [seasonId]
+  );
+  return rows[0]?.said ?? false;
+}
+
 /** Whether an award show's nominees are in (ctx.nominees): its ballot has nothing to pick from till they are. */
 export async function nomineesIn(seasonId: string): Promise<boolean> {
   const { rows } = await pool.query("SELECT EXISTS (SELECT 1 FROM award_nominees n JOIN season_awards a ON a.season_id = n.season_id AND a.key = n.award_key WHERE n.season_id = $1 AND n.state = 'in' AND a.state = 'in') AS said", [seasonId]);

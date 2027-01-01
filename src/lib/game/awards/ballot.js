@@ -7,7 +7,7 @@
 //   guessOf    one person's guess at an award they left, by the chances; drawOf, what it's drawn from
 //   expectedOf  who most critics expected to win one, for when it's been uncovered; favoritesOf, how the favorites did once it all has
 //   likeliest  an award's favorite, where that's who it goes to for whoever leaves it
-//   withLeft   somebody's ballot once it's shut: what they picked, and what was filled in where they left one
+//   withLeft   somebody's ballot once it's shut: what they picked, and what was filled in where they left one; or where they have films, what those are up for
 //   ballotOf   the awards as questions, in the order people care about, with what won where that's known to whoever's asking
 //   sheetOrder   the order somebody meets them in: the five most people have heard of, then the rest
 //   levelBy    what puts one of two people level on points ahead: the last award that told them apart
@@ -16,6 +16,9 @@
 
 /* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, like the formats */
 const { fnv1a } = require('../fnv.js');
+
+/** What each of an award show's games is called where nobody's named it: picks, or how you come by your films (wayOf). */
+const CALLED = { picks: 'Pick the winners', hat: 'Out of a hat' };
 
 /** A long shot's worth this at most: one right 100 to 1 shot mustn't be the whole night. */
 const MOST = 10;
@@ -163,17 +166,36 @@ function likeliest(nominees) {
 const leftTo = (q, who) => (q.left === 'guess' ? guessOf(q, who) : q.left === 'favorite' ? q.fill || null : null);
 
 /**
+ * Somebody's films as picks (works.js sheetOf): in each award, whichever nominee's theirs, or nobody. Two of theirs up for one: the one that won it, where that's known, and till then the likelier. `from`:
+ * they were given theirs after it had started, and an award read out before that isn't theirs.
+ * @param {{ id: string, right?: string[] | null, given?: number | null, films?: [string, string[]][] | null }[]} ballot
+ * @param {any} answer { films, from? }
+ * @returns {{ playing: boolean, picked: Record<string, string>, left: Record<string, string>, had: Record<string, string> }} */
+function filmsIn(ballot, answer) {
+  const mine = new Set(answer && Array.isArray(answer.films) ? answer.films : []);
+  /** @type {Record<string, string>} */
+  const picked = {};
+  for (const q of ballot) {
+    if (answer && answer.from && q.given && q.given < answer.from) continue;
+    const up = (q.films || []).filter(([, films]) => films.some((f) => mine.has(f))).map(([n]) => n);
+    if (up.length) picked[q.id] = up.find((n) => (q.right || []).includes(n)) || up[0];
+  }
+  return { playing: mine.size > 0, picked, left: {}, had: picked };
+}
+
+/**
  * Somebody's ballot as it counts. Once they've picked one, every award they haven't is filled in for them, as soon as it's shut to them; nothing of that is ever written down. Picked nothing: they aren't
  * playing it, and nothing's filled in. A pick on somebody who's since been withdrawn is nobody's, and that award counts as left.
  *   who    their seat in the game: a guess is theirs alone
  *   shut   whether an award's picks have closed (all of them, unless it's said)
  * -> { playing, picked: what they picked that stands, left: what was filled in, had: both }
- * @param {{ id: string, options?: any[] | null, left?: 'guess' | 'favorite' | null, fill?: string | null, draw?: Record<string, number> }[]} ballot
- * @param {Record<string, string> | null | undefined} picks
+ * @param {{ id: string, options?: any[] | null, left?: 'guess' | 'favorite' | null, fill?: string | null, draw?: Record<string, number>, right?: string[] | null, given?: number | null, films?: [string, string[]][] | null }[]} ballot
+ * @param {Record<string, any> | null | undefined} picks a pick an award; or, in a game played with films, { films }
  * @param {string} who
  * @param {(award: string) => boolean} [shut]
  * @returns {{ playing: boolean, picked: Record<string, string>, left: Record<string, string>, had: Record<string, string> }} */
 function withLeft(ballot, picks, who, shut = () => true) {
+  if (ballot.some((q) => q.films)) return filmsIn(ballot, picks);
   const playing = !!picks && typeof picks === 'object' && Object.keys(picks).length > 0;
   /** @type {Record<string, string>} */
   const picked = {};
@@ -191,10 +213,10 @@ function withLeft(ballot, picks, who, shut = () => true) {
 
 /**
  * How a game's ballot goes, from its question (game-spec). longShots: a pick is worth 1 to 10 by how likely it is, and the favorite's marked; otherwise it's a point each, most right wins, and nothing says
- * who's likely. left: what an award somebody leaves goes to, their own guess by the chances or its favorite.
- * @param {{ longShots?: boolean, left?: string } | null | undefined} q
- * @returns {{ longShots: boolean, left: 'guess' | 'favorite' }} */
-const wayOf = (q) => ({ longShots: !!q && q.longShots === true, left: q && q.left === 'favorite' ? 'favorite' : 'guess' });
+ * who's likely. left: what an award somebody leaves goes to, their own guess by the chances or its favorite. films: it isn't played with picks, but with films, and how each of you comes by yours.
+ * @param {{ longShots?: boolean, left?: string, films?: string } | null | undefined} q
+ * @returns {{ longShots: boolean, left: 'guess' | 'favorite', films: 'hat' | null }} */
+const wayOf = (q) => ({ longShots: !!q && q.longShots === true, left: q && q.left === 'favorite' ? 'favorite' : 'guess', films: q && q.films === 'hat' ? 'hat' : null });
 
 /**
  * awards: a ceremony's list (lists.js askable's), in order. won: { <award key>: [<nominee key>] }, only what whoever's asking has been told.
@@ -202,12 +224,12 @@ const wayOf = (q) => ({ longShots: !!q && q.longShots === true, left: q && q.lef
  * @param {any[]} awards
  * @param {Record<string, string[]>} [won]
  * @param {Record<string, number>} [given] when each was read out (ms), of those
- * @param {{ longShots: boolean, left: 'guess' | 'favorite' }} [way]
+ * @param {{ longShots: boolean, left: 'guess' | 'favorite', films?: string | null }} [way]
  */
 function ballotOf(awards, won = {}, given = {}, way = wayOf(null)) {
   return awards.map((a) => {
     const up = a.nominees.filter(isIn);
-    const { worth, favorite } = way.longShots ? worths(up) : { worth: plainly(up), favorite: null };
+    const { worth, favorite } = way.longShots ? worths(up) : { worth: plainly(up), favorite: way.films ? worths(up).favorite : null };
     const right = won[a.key];
     return {
       id: a.key,
@@ -268,4 +290,4 @@ function sheetOrder(awards, known = new Map()) {
   return [...first.sort((a, b) => rank(a) - rank(b) || all.indexOf(a) - all.indexOf(b)), ...all.slice(FIRST)];
 }
 
-module.exports = { FIRST, sheetOrder, MOST, FAVORITE_FROM, settleChances, worths, expectedOf, favoritesOf, likeliest, drawOf, guessOf, leftTo, withLeft, wayOf, ballotOf, levelBy };
+module.exports = { CALLED, FIRST, sheetOrder, MOST, FAVORITE_FROM, settleChances, worths, expectedOf, favoritesOf, likeliest, drawOf, guessOf, leftTo, withLeft, wayOf, ballotOf, levelBy };

@@ -1,5 +1,6 @@
 import { readWinners } from "@/lib/game/awards/ask.js";
-import { ballotOf, wayOf } from "@/lib/game/awards/ballot.js";
+import { wayOf } from "@/lib/game/awards/ballot.js";
+import { sheetOf } from "@/lib/game/awards/works.js";
 import { readPage } from "@/lib/game/awards/page.js";
 import { decide, givenAt, MOST_WINNERS, onPage, reached } from "@/lib/game/awards/winners.js";
 import * as Spec from "@/lib/game/game-spec/index.js";
@@ -211,7 +212,7 @@ export async function awardKeyFor(state: LeagueState, leagueId: string, mark: nu
   const { season, couch, user } = rows[0];
   const [awards, won, told] = await Promise.all([askableAwards(season), wonOf(season, couch, user), mark === null || mark >= 1 ? "all" as const : toldTo(user, season, mark)]);
   const known = [...won].filter(([k]) => told === "all" || told.has(k));
-  return new Map([[1, ballotOf(awards, Object.fromEntries(known.map(([k, w]) => [k, w.winners])), Object.fromEntries(known.map(([k, w]) => [k, w.given])), wayOf(ballotAsk(state)))]]);
+  return new Map([[1, sheetOf(awards, Object.fromEntries(known.map(([k, w]) => [k, w.winners])), Object.fromEntries(known.map(([k, w]) => [k, w.given])), wayOf(ballotAsk(state))) as SeeKeyItem[]]]);
 }
 
 // ---------- the reader ----------

@@ -755,7 +755,9 @@ function aboutLeaving(spec) {
 const byDeeds = (s) => byMoments(s) || (s.preset === 'weekly-calls' && !asks(s).length) || (asks(s).length > 0 && asks(s).every((q) => isObj(q.settle) && ['moment', 'calls', 'legs'].includes(q.settle.by)));
 
 /** What plays on an award show (docs/PLAN-award-shows.md): one night with nobody in a cast, so nobody to draft, pick or vote on. */
-const AWARD_NIGHT = new Set(['winners', 'bingo']);
+const AWARD_NIGHT = new Set(['winners', 'films-hat', 'bingo']);
+/** ...and of those, what's played with who's nominated. */
+const AWARD_GAMES = new Set(['winners', 'films-hat']);
 
 /** Every base on this page, each as the gallery shows it: plays (its square), why not (left off the page), coming (dashed),
  *  needs (dashed, with what it needs); `gone`: it plays, and isn't led with (goneHere). `span` is the stretch a season game starts on (the rest of the season by default). */
@@ -770,8 +772,11 @@ function galleryFor(page, span) {
     if (!b.spec) return { id: b.id, state: 'needs', why: b.needs ? `Needs ${b.needs}` : 'Needs its own setup' };
     if (pg.ctx && pg.ctx.awards === true && !AWARD_NIGHT.has(b.id)) return { id: b.id, state: 'off', why: 'An award show has nobody in a cast' };
     // (Its ballot: who's nominated has to be out.)
-    if (b.id === 'winners' && !(pg.ctx && pg.ctx.awards === true)) return { id: b.id, state: 'off', why: 'There are no awards here' };
-    if (b.id === 'winners' && pg.ctx.nominees === false) return { id: b.id, state: 'off', why: 'Who’s nominated isn’t out yet' };
+    if (AWARD_GAMES.has(b.id) && !(pg.ctx && pg.ctx.awards === true)) return { id: b.id, state: 'off', why: 'There are no awards here' };
+    if (AWARD_GAMES.has(b.id) && pg.ctx.nominees === false) return { id: b.id, state: 'off', why: 'Who’s nominated isn’t out yet' };
+    // (Dealt evenly, by how likely each film's awards are: where there are films, and somebody's said.)
+    if (b.id === 'films-hat' && pg.ctx.works === false) return { id: b.id, state: 'off', why: 'What’s nominated here isn’t films or shows' };
+    if (b.id === 'films-hat' && pg.ctx.chances === false) return { id: b.id, state: 'off', why: 'Nobody’s said who’s likely to win yet' };
     // ("Who's going home" is that one question: where nobody's voted out it would ask another under that name. The sheet has those.)
     if (b.id === 'out' && !pg.results && !pg.sport) return { id: b.id, state: 'off', why: 'Nobody goes home each episode here' };
     // (On any show with episodes: what might happen in the next one. A sport's are games.)
@@ -2416,7 +2421,7 @@ const atFinale = (q) => (q.asked || 'once') === 'once' && q.closes === 'finale';
 /** A question's own controls (its sheet under The questions): how it's asked, until when, from whom, about each, its points. */
 const QUESTION_CONTROLS = [
   // A ceremony's ballot (game-spec/schema.js `awards`): a point each, or long shots worth more, where somebody's said how likely its nominees are.
-  { ...segment('way', 'How it’s won', null, [['right', 'Most right wins'], ['long', 'Long shots pay more']], 'right', { when: (q, pg) => q.awards === true && !(pg && pg.ctx && pg.ctx.chances === false), read: (q) => (q.longShots ? 'long' : 'right'), write: (q, v) => { const rest = { ...q }; delete rest.longShots; return v === 'long' ? { ...rest, longShots: true } : rest; } }), ballot: true },
+  { ...segment('way', 'How it’s won', null, [['right', 'Most right wins'], ['long', 'Long shots pay more']], 'right', { when: (q, pg) => q.awards === true && !q.films && !(pg && pg.ctx && pg.ctx.chances === false), read: (q) => (q.longShots ? 'long' : 'right'), write: (q, v) => { const rest = { ...q }; delete rest.longShots; return v === 'long' ? { ...rest, longShots: true } : rest; } }), ballot: true },
   // One in their own words: what it says, and whether it's answered yes or no or with somebody. (Which of the show's moments settles it is `moment`, below.)
   text('words', 'What it asks', 199, '', { when: (q) => q.own === true, read: (q) => String(q.ask || ''), write: (q, v) => { const w = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 199); return w.length < 3 ? q : { ...q, ask: /[?.!]$/.test(w) ? w : `${w}?` }; } }),
   segment('answer', 'Answered with', 'ask.answer', [['yesNo', 'Yes or no'], ['person', 'Somebody']], 'yesNo', { when: (q) => q.own === true && isObj(q.settle) && q.settle.by === 'moment', read: (q) => q.answer, write: (q, v) => ({ ...q, answer: v, settle: { ...q.settle, take: OWN_TAKE[v] } }) }),

@@ -59,6 +59,9 @@
 @keyframes bal-riser { from { transform: translateY(var(--up)); } }
 .bal-riser { animation: bal-riser 620ms 1180ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .bal-ride { animation: bal-riser 620ms 1180ms cubic-bezier(0.16, 1, 0.3, 1) both; position: relative; z-index: 2; }
+/* Dealt: it flies in from under everybody, and straightens as it lands. */
+@keyframes bal-deal { from { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(0.7); opacity: 0; } 9% { opacity: 1; } }
+.bal-deal { animation: bal-deal 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 /* Looked at again: it's simply there. */
 .bal-still, .bal-still * { animation: none !important; }
 @keyframes bal-panel { from { transform: translateY(-9%); opacity: 0; } }

@@ -169,6 +169,7 @@ function dueOf(show: ShowData, announced: boolean) {
   const lead = show.moves.filter(isRequired)[0];
   if (lead?.kind === "questions") {
     const m = (show.play ?? []).find((g) => g.leagueId === lead.leagueId)?.sheet;
+    if (m?.see?.films) return { s, due: { title: "Nothing\u2019s been dealt yet", line: "One tap, and everybody has theirs", label: "Deal" } };
     if (m?.see?.ballot) return { s, due: { title: "Your picks", line: `${m.see.of} awards, as many as you like`, label: "Make your picks" } };
     const left = m ? Math.max(1, m.of - m.answered) : 1;
     const count = left === 1 ? "One" : `${left}`;

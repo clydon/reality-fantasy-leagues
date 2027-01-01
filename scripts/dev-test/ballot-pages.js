@@ -4,6 +4,7 @@
 // Needs a server on a throwaway database with ballot-copy.js's ceremony and game in it, and a folder of the pictures its nominees have (by their own file names): nothing outside is asked for one.
 //   BASE=http://localhost:3294 DB=<its address> BETTER_AUTH_SECRET=<its secret> node scripts/dev-test/ballot-pages.js --season=<id> --league=<id> --pics=<folder> --out=<folder>
 //     [--width=412] [--height=760] [--tag=6] [--as=zt_bal_you] [--scenes=fill,ballot,sheets,friend,menu,start,around] and, with winners in (ballot-copy.js night, told), [--scenes=night,tell,end,covered,send]
+//     a game played with films (ballot-copy.js --way=hat; --films=1, where who's likely is said from the start): [--scenes=hatstart,deal,films] and with winners in, [--scenes=filmnight,filmend]
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 const crypto = require("crypto");
 const fs = require("fs");
@@ -15,6 +16,7 @@ const { overlapsIn } = require("./overlaps");
 const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `=${d}`).split("=").slice(1).join("=");
 const [season, league, out, pics, W, H, tag] = [arg("season"), arg("league"), path.resolve(arg("out")), arg("pics"), Number(arg("width", "412")), Number(arg("height", "760")), arg("tag", "ballot")];
 const BASE = process.env.BASE;
+const FILMS = !!arg("films");
 const LIKELY = /"(likely|likelihood|draw|chance|chances|favorites?)":(?!false|null|true)/;
 
 /** Who was likely, said of an award that's still covered here. (Beside a winner you've uncovered it's what the page is for, and so is how the favorites did once it's over for you.) */
@@ -22,7 +24,7 @@ function likelyIn(o, in_ = null, top = o) {
   if (!o || typeof o !== "object") return null;
   for (const [k, v] of Object.entries(o)) {
     if (/^(likely|likelihood|draw|chances?)$/.test(k) && v !== null && typeof v !== "boolean") return [`${k}: ${JSON.stringify(v).slice(0, 60)}`];
-    if (k === "favorite" && typeof v === "string" && in_ !== "won") return [`favorite: ${v}`];
+    if (k === "favorite" && !FILMS && typeof v === "string" && in_ !== "won") return [`favorite: ${v}`];
     if (k === "favorites" && v && typeof v === "object" && !top.ended) return ["favorites before the end"];
     const deep = likelyIn(v, Array.isArray(o) ? in_ : k, top);
     if (deep) return deep;
@@ -100,7 +102,93 @@ function likelyIn(o, in_ = null, top = o) {
   const tap = (sel, o = {}) => page.locator(sel).locator("visible=true").nth(o.nth ?? 0).click({ timeout: 8000, ...o.click });
   const named = (name, o = {}) => page.getByRole("button", { name, exact: false }).locator("visible=true").nth(o.nth ?? 0).click({ timeout: 8000 });
 
+  /** You've seen yours dealt, on this phone. */
+  const saw = () => page.addInitScript((k) => localStorage.setItem(k, "1"), `gys_dealt:${league}`);
   const SCENES = {
+    // Out of a hat, from its own page at Start a game.
+    async hatstart() {
+      await go(`${BASE}/show/${season}/games`);
+      await shot("hat-games", { wait: 2500, inside: "body" });
+      await tap("button:has([data-cover=films-hat])");
+      await page.locator("[data-one-page=films-hat]").waitFor({ timeout: 60000 });
+      await shot("hat-start", { wait: 2500 });
+    },
+    // Dealt: the page with the one button (--wait=1: dealt already, by somebody else), on the way, and when they're down.
+    async deal() {
+      await go(at);
+      await page.locator("[data-at=hat],[data-at=dealing]").first().waitFor({ timeout: 60000 });
+      if (await page.locator("[data-deal]").count()) { await shot("hat", { wait: 1800 }); await tap("[data-deal]"); }
+      await page.locator("[data-at=dealing] [data-cell]").first().waitFor({ timeout: 20000 });
+      for (const [i, ms] of [700, 1500, 1800].entries()) { await page.waitForTimeout(ms); await page.screenshot({ path: path.join(out, `${tag}-${W}-dealing-${i + 1}.png`) }); }
+      await page.locator("[data-at=dealt]").waitFor({ timeout: 20000 });
+      await shot("dealt", { wait: 900 });
+      await tap("[data-at=dealt] button");
+      await page.locator("[data-hand],[data-table]").first().waitFor();
+      await shot("films", { wait: 1200 });
+    },
+    // Everything on your page, and what each thing on it opens.
+    async films() {
+      await saw();
+      await go(at);
+      await page.locator("[data-hand]").waitFor({ timeout: 60000 });
+      await shot("films", { wait: 1800 });
+      await named("By award");
+      await shot("films-awards", { wait: 900 });
+      await tap("[data-award]", { nth: 1 });
+      await page.locator("[data-award-page]").waitFor();
+      await shot("films-award", { wait: 1100 });
+      await tap("[data-nominee]");
+      await page.locator("[data-film-page]").waitFor();
+      await shot("films-card-from-award", { wait: 1500 });
+      await named("Close");
+      await page.locator("[data-award-page]").waitFor();
+      await page.goBack();
+      await page.locator("[data-paper]").waitFor();
+      await named("Everybody");
+      await shot("films-all", { wait: 900 });
+      await named("Your", { nth: 0 }).catch(() => {});
+      await page.evaluate(() => [...document.querySelectorAll("[data-at] .grid button")][0].click());
+      await page.locator("[data-hand]").waitFor();
+      await tap("[data-film]");
+      await page.locator("[data-film-page]").waitFor();
+      await shot("film", { wait: 1600 });
+      await tap("[data-along]", { nth: 2 });
+      await shot("film-along", { wait: 1200 });
+      await named("More");
+      await shot("film-more", { wait: 1800 });
+      await page.goBack();
+      await named("Close");
+      await page.locator("[data-hand]").waitFor();
+      await tap("button[data-who]");
+      await page.locator("[data-at=friend]").waitFor();
+      await shot("films-friend", { wait: 1200 });
+      await page.evaluate(() => [...document.querySelectorAll("[data-at=friend] .grid button")][1].click());
+      await shot("films-friend-theirs", { wait: 900 });
+    },
+    // It's on: one that's in, whose it was, your page after it, and saying one.
+    async filmnight() {
+      await saw();
+      await go(at);
+      await page.locator("[data-hand],[data-at=covered]").first().waitFor({ timeout: 60000 });
+      await shot("films-night", { wait: 1800 });
+      if (await page.locator("[data-at=covered]").count()) { await named("One at a time"); await page.locator("[data-at=winner]").waitFor(); await shot("films-winner-1", { wait: 2600 }); for (let i = 2; i < 7 && (await page.getByRole("button", { name: "Next one" }).count()); i++) { await named("Next one"); await shot(`films-winner-${i}`, { wait: 2600 }); } }
+      await go(at);
+      await page.locator("[data-hand]").waitFor({ timeout: 60000 });
+      await shot("films-night-after", { wait: 1500 });
+      await named("By award");
+      await shot("films-night-awards", { wait: 900 });
+      await tap("[data-mark=open]");
+      await page.locator("[data-at=tell]").waitFor();
+      await shot("films-tell", { wait: 1100 });
+      if (arg("say")) { await tap("[data-nominee]"); await page.locator("[data-at=winner]").waitFor(); await shot("films-said", { wait: 2600 }); await named("That\u2019s wrong"); await page.locator("[data-at=tell]").waitFor(); }
+    },
+    async filmend() {
+      await saw();
+      await go(`${at}?b=end`);
+      await page.locator("[data-at=end]").waitFor({ timeout: 60000 });
+      await shot("films-end", { wait: 1800 });
+      for (const [i, y] of [620, 1300, 2000].entries()) { await page.evaluate((to) => document.querySelector("[data-ballot]").scrollTo(0, to), y); await shot(`films-end-${i + 2}`, { wait: 500 }); }
+    },
     // From nothing picked: the first five, one of them changed, and the stop.
     async fill() {
       await go(at);

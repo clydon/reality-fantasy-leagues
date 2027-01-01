@@ -940,6 +940,50 @@
    }
   },
   {
+   "id": "films-hat",
+   "cat": "predict",
+   "name": "Out of a hat",
+   "aka": [
+    "deal the films",
+    "dealt films",
+    "film sweepstake",
+    "award sweepstake",
+    "oscars sweepstake"
+   ],
+   "plain": "We deal you what’s up for awards",
+   "line": "A point for every award yours win.",
+   "about": "Everybody’s dealt some of what’s nominated, as fair as we can make it. Nothing to pick and nothing to know: a point for every award yours win.",
+   "effort": "One tap",
+   "len": "1 episode",
+   "ref": "PLAN-award-shows.md section 6: an award show's alone, of films or shows",
+   "spec": {
+    "get": {
+     "by": "none"
+    },
+    "score": {
+     "by": "answers"
+    },
+    "rank": {
+     "by": "total"
+    },
+    "ask": [
+     {
+      "id": "see",
+      "ask": "Out of a hat",
+      "answer": "see",
+      "points": 1,
+      "asked": "each",
+      "closes": "start",
+      "awards": true,
+      "films": "hat",
+      "settle": {
+       "by": "see"
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "see",
    "cat": "predict",
    "name": "What happens next?",

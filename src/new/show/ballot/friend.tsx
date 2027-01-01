@@ -12,7 +12,7 @@ import { Face, FitLine, Lettering, Press, Small, Thumb, Top } from "./parts";
 import { Say } from "./say";
 
 /** One half of a split: whose it is, and who they've got. */
-function Half({ n, f, side, lit, pays }: { n: Nominee; f: Friend; side: "l" | "r"; /** it's been given, and this is who got it, or not */ lit: "won" | "lost" | null; /** what it's worth, where that's said */ pays: number | null }) {
+export function Half({ n, f, side, lit, pays }: { n: Nominee; f: Friend; side: "l" | "r"; /** it's been given, and this is who got it, or not */ lit: "won" | "lost" | null; /** what it's worth, where that's said */ pays: number | null }) {
   const l = side === "l";
   return (
     <span className={`absolute inset-y-0 block w-[53.5%] overflow-hidden bg-card ${l ? "left-0 [clip-path:polygon(0_0,100%_0,calc(100%_-_28px)_100%,0_100%)]" : "right-0 [clip-path:polygon(28px_0,100%_0,100%_100%,0_100%)]"}`}>
@@ -28,6 +28,7 @@ function Half({ n, f, side, lit, pays }: { n: Nominee; f: Friend; side: "l" | "r
   );
 }
 
+/** (In a game played with films, where one of yours meets one of theirs: films/friend.tsx.) */
 export function FriendPage({ f }: { f: Friend }) {
   const { b, seasonId, leagueId, go, up, shut, couch, hand } = useApp(), { begun } = b.page.night;
   const here = useHere(seasonId, leagueId);

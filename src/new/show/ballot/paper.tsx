@@ -98,7 +98,7 @@ export function Paper({ b, has, own, mark = () => "open", won = () => [], onTap,
 }
 
 /** Everybody, in a row: how much of theirs is the same as yours, before; how many points, once it's on, whoever has the most first. */
-export function Crowd({ list, onTap }: { list: { f: Friend; top: string | number; under: string; you?: boolean }[]; onTap?: (f: Friend) => void }) {
+export function Crowd({ list, onTap, even }: { /** as wide as what's under each of them: they stand over columns of their own */ even?: boolean; list: { f: Friend; top: string | number; under: string; you?: boolean }[]; onTap?: (f: Friend) => void }) {
   const box = useRef<HTMLDivElement>(null), at = useRef<Record<string, number>>({}), key = list.map((x) => x.f.id).join(), many = list.length;
   useLayoutEffect(() => {
     for (const el of box.current?.querySelectorAll<HTMLElement>("[data-who]") ?? []) {
@@ -108,7 +108,7 @@ export function Crowd({ list, onTap }: { list: { f: Friend; top: string | number
     }
   }, [key]);
   return (
-    <div ref={box} className={`bal-swipe flex overflow-x-auto pt-0.5 ${many === 6 ? "gap-0.5 px-2 min-[400px]:gap-1 min-[400px]:px-3" : "gap-1 px-3"}`}>
+    <div ref={box} className={`bal-swipe flex overflow-x-auto pt-0.5 ${even && many < 7 ? "gap-0.5 px-2 min-[400px]:gap-1 min-[400px]:px-3" : many === 6 ? "gap-0.5 px-2 min-[400px]:gap-1 min-[400px]:px-3" : "gap-1 px-3"}`}>
       {list.map((x) => {
         const inside = (
           <>
@@ -116,7 +116,7 @@ export function Crowd({ list, onTap }: { list: { f: Friend; top: string | number
             <span className={`type-small mt-1.5 block truncate font-semibold ${x.you ? "" : "text-[#c9d1e0]"}`}>{x.under}</span>
           </>
         );
-        const cls = `relative text-left ${many > 6 ? "w-[62px] flex-none" : many === 6 ? "min-w-0 flex-1" : "min-w-[57px] max-w-[76px] flex-1"}`;
+        const cls = `relative text-left ${many > 6 ? "w-[62px] flex-none" : even || many === 6 ? "min-w-0 flex-1" : "min-w-[57px] max-w-[76px] flex-1"}`;
         return x.you || !onTap ? <span key={x.f.id} data-who={x.f.id} className={cls}>{inside}</span> : <button key={x.f.id} type="button" data-who={x.f.id} onClick={() => onTap(x.f)} className={`nd-press ${cls}`}>{inside}</button>;
       })}
     </div>

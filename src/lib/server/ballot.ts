@@ -1,5 +1,7 @@
 import { saysNothing } from "@/lib/game/awards/ask.js";
 import { ballotOf, expectedOf, favoritesOf, FIRST, levelBy, sheetOrder, wayOf, withLeft } from "@/lib/game/awards/ballot.js";
+import { handOf } from "@/lib/game/awards/hat.js";
+import { sheetOf, worksOf } from "@/lib/game/awards/works.js";
 import { beside, couchAwards, deservedOf } from "@/lib/game/awards/deserved.js";
 import { knownTonight } from "@/lib/game/awards/facts.js";
 import { plain, shortNames } from "@/lib/game/awards/names.js";
@@ -10,10 +12,12 @@ import { storedAnswers, type AnswerRow } from "./answer-points";
 import { gameHere } from "./answers";
 import type { SessionUser } from "./auth-helpers";
 import { awardWords } from "./award-asks";
+import { filmsHeld, keepHands } from "./award-hands";
 import { ballotAsk, openAwards, ready, sayWon, toldTo, wonOf, type Won } from "./award-night";
 import { askableAwards, seasonOf, type Award } from "./awards";
 import { HttpError, pool, withLeagueLock } from "./db";
 import { lateMoment, tooLate, type Tap } from "./late-pick";
+import { worksIn } from "./outside-numbers";
 import { MAX_NAME } from "./person-name";
 import type { GameHere } from "./season-games";
 import { nameWontDo } from "./typed";
@@ -29,13 +33,17 @@ import { nameWontDo } from "./typed";
 //   sayDeserved   who should have, once you know who did: no guess, and no points
 //   ballotBeside  you and a friend: the same, and where you split
 //
+// Played with films and not with picks (awards/works.js): the same page, where what somebody "picked" is whichever of an award's nominees theirs are up for it with, and
+//   dealHands     they're dealt, once, by whoever's in it that presses it
+//
 //   What                       Who sees it
 //   a friend's pick            once you've picked that award yourself, or picks have closed. How many have picked is always there
 //   who won                    whoever's tapped it open or said so, and nobody by any other way. "There's a winner in" before that
 //   who somebody said deserved it   whoever's been told who won it and has said so themselves. Nobody with no account says
 //   what somebody left         who it was filled in with, once picks have closed on it: their own guess, or its favorite. Before that only they see it. It's worked out as it's read, and never written down
 //   who's likely               in what a pick is worth and who's the favorite, where the game has long shots pay more. In a plain count nothing says, till that award's uncovered: then, who most critics
-//                              expected (`won.favorite`), and how the favorites did once they all are (`favorites`)
+//                              expected (`won.favorite`), and how the favorites did once they all are (`favorites`). Played with films it's said from the start: it's what somebody has
+//   who has which films        everybody in it, from when they're dealt
 //   everybody's points         over the awards you've been told, and no more
 //   a guest's "who won"        their own screen (somebody in the game and not on its couch)
 
@@ -69,6 +77,33 @@ export interface BallotNominee {
   /** The same for every award they're up for, so "also up for" is one look: a person's, and their film's. */
   self: string;
   work: string | null;
+  /** Played with films: which this is (BallotFilm.key). Two, where a song is two artists'. */
+  films?: string[];
+}
+/** One of them, in a game played with films: a film, or a show. */
+export interface BallotFilm {
+  key: string;
+  /** Itself, as a card: its poster, its still, its lettering, who's in it, its trailer. */
+  look: BallotNominee;
+  /** One award it's up for and as whom, to ask everything about it by (nomineeMore). */
+  at: { award: string; nominee: string };
+  /** Every award it's up for, in the ballot's order, and those it's the favorite in. */
+  up: string[];
+  favorite: string[];
+}
+export interface BallotFilms {
+  how: "hat";
+  /** What they are, for what they're called. */
+  are: "films" | "shows" | "both";
+  /** How many each of you has, or will. */
+  each: number;
+  dealt: boolean;
+  /** All of them, the ones up for the most first. */
+  list: BallotFilm[];
+  /** Whose each is, by seat, in that order. */
+  hands: Record<string, string[]>;
+  /** Somebody who came once it had started: what was given out before this isn't theirs. */
+  from: Record<string, number>;
 }
 export interface BallotWon {
   winners: string[];
@@ -167,6 +202,8 @@ export interface BallotPage {
   longShots: boolean;
   /** What an award you leave goes to: a guess of your own by how likely each is, or its favorite. */
   leaves: "guess" | "favorite";
+  /** Played with films and not with picks: what there is, and who has which. */
+  films: BallotFilms | null;
   awards: BallotAward[];
   people: BallotPerson[];
   /** The award that put one of two level people ahead, once it's all in. */
@@ -249,14 +286,13 @@ async function factsIn(seasonId: string): Promise<Map<string, { scene: Scene | n
 /** The first sentence, where it's short enough to sit on a card and says something. */
 const oneLine = (about: string | null | undefined, name = ""): string | null => ((s) => (s && s.length <= 140 && !saysNothing(s, name) ? s : null))(/^.*?[.!?](?=\s|$)/.exec(about ?? "")?.[0]);
 
-async function nomineesOf(seasonId: string, awards: Award[], ballot: Map<string, SeeKeyItem>, words: Awaited<ReturnType<typeof awardWords>>): Promise<Map<string, BallotNominee[]>> {
-  const facts = await factsIn(seasonId);
+function nomineesOf(facts: Awaited<ReturnType<typeof factsIn>>, awards: Award[], ballot: Map<string, SeeKeyItem>, words: Awaited<ReturnType<typeof awardWords>>): Map<string, BallotNominee[]> {
   // What a person's up for tonight isn't what you'd know them from.
   const upFor = new Map<string, string[]>();
   for (const f of facts.values()) if (f.fact && f.work && f.fact !== f.work) upFor.set(f.fact, [...(upFor.get(f.fact) ?? []), f.work.replace(/^tmdb:/, "")]);
   return new Map(
     awards.map((a) => {
-      const q = ballot.get(a.key)!;
+      const q = ballot.get(a.key)!, films = q.films ? new Map(q.films) : null;
       return [
         a.key,
         a.nominees.filter((n) => n.state === "in").map((n): BallotNominee => {
@@ -278,7 +314,7 @@ async function nomineesOf(seasonId: string, awards: Award[], ballot: Map<string,
             stills: (film?.more?.still ?? []).slice(0, MORE_STILLS), as: (person && own?.tmdb && film?.cast?.find((c) => c.id === own.tmdb)?.part) || null,
             known: known.map((k) => ({ name: k.name, picture: k.picture ?? null })), cast: [...cast.filter((c) => c.picture), ...cast.filter((c) => !c.picture)].slice(0, CAST).map((c) => ({ name: c.name, picture: c.picture ?? null })),
             key: n.key, name: n.name, for: n.for ?? "", who: n.who ?? "", sings: (a.kind === "song" && words.songs.get(plain(n.name))) || null, worth: q.worth?.[n.key] ?? 1, favorite: q.favorite === n.key, line, picture: own?.picture ?? null, poster: film?.picture ?? null, still: film?.still ?? null,
-            lettering: film?.lettering ?? null, play, self: f?.fact ?? plain(n.name), work: f?.work ?? (person && n.for ? plain(n.for) : null),
+            lettering: film?.lettering ?? null, play, self: f?.fact ?? plain(n.name), work: f?.work ?? (person && n.for ? plain(n.for) : null), ...(films && { films: films.get(n.key) ?? [] }),
           };
         }),
       ];
@@ -286,11 +322,37 @@ async function nomineesOf(seasonId: string, awards: Award[], ballot: Map<string,
   );
 }
 
+/** What there is to be dealt, and who has which. `order`: the awards as the page has them. */
+async function filmsOf(r: Read, list: Award[], order: string[], rows: AnswerRow[], t: Told, facts: Awaited<ReturnType<typeof factsIn>>, nominees: Map<string, BallotNominee[]>, words: Awaited<ReturnType<typeof awardWords>>): Promise<BallotFilms> {
+  const works = worksOf(list, new Map([...words.awards].map(([k, w]) => [k, w.known]))), kind = new Map(list.map((a) => [a.key, a.kind])), at = new Map(order.map((k, i) => [k, i]));
+  const favorite = new Map(t.ballot.map((q) => [q.id, q.favorite]));
+  const films = works.map((w) => {
+    const ins = w.in as { award: string; nominee: string }[], itself = ins.find((x) => !["person", "song"].includes(kind.get(x.award) ?? "")) ?? ins[0];
+    const n = nominees.get(itself.award)!.find((x) => x.key === itself.nominee)!, f = facts.get(`${itself.award}/${itself.nominee}`);
+    const film = kind.get(itself.award) === "person" ? f?.film : null;
+    const look: BallotNominee = {
+      ...n, key: w.key, name: w.name, for: "", sings: null, favorite: false, as: null, known: [],
+      ...(kind.get(itself.award) === "person" && { who: "", line: words.works.get(plain(w.name)) || oneLine(film?.about, w.name), picture: film?.picture ?? null, cast: (film?.cast ?? []).filter((c) => c.picture).slice(0, CAST).map((c) => ({ name: c.name, picture: c.picture ?? null })), play: film?.trailer ? { is: "trailer" as const, youtube: film.trailer.youtube, title: film.trailer.title } : null, self: f?.work ?? plain(w.name) }),
+    };
+    const up = [...new Set(ins.map((x) => x.award))].sort((x, y) => at.get(x)! - at.get(y)!);
+    return { key: w.key as string, look, at: { award: itself.award, nominee: itself.nominee }, up, favorite: up.filter((k) => ins.some((x) => x.award === k && x.nominee === favorite.get(k))), likely: w.likely as number };
+  });
+  films.sort((x, y) => y.up.length - x.up.length || y.likely - x.likely || x.key.localeCompare(y.key));
+  const place = new Map(films.map((f, i) => [f.key, i])), held = filmsHeld(rows), inIt = seats(r).map((p) => p.id);
+  const hands = Object.fromEntries(inIt.flatMap((p) => (held[p] ? [[p, held[p].filter((k) => place.has(k)).sort((x, y) => place.get(x)! - place.get(y)!)]] : [])));
+  const dealt = Object.keys(held).length > 0;
+  return {
+    how: "hat", are: (await worksIn(r.seasonId)) || "films", dealt, each: dealt ? Math.max(0, ...Object.values(hands).map((h) => h.length)) : handOf(works, Math.max(2, inIt.length)),
+    list: films.map(({ key, look, at: as, up, favorite: fav }) => ({ key, look, at: as, up, favorite: fav })), hands,
+    from: Object.fromEntries(rows.flatMap((x) => ((f) => (typeof f === "number" && hands[x.playerId] ? [[x.playerId, f]] : []))((x.answer as { from?: unknown } | null)?.from))),
+  };
+}
+
 /** What of each award's winner somebody may have, and the ballot as they've been told it. */
 async function asTold(r: Read, awards: Award[], at: number | null) {
   const [won, told] = await Promise.all([wonOf(r.seasonId, r.couchId, r.user.id), toldTo(r.user.id, r.seasonId, r.h.mark)]);
   const known = new Map([...won].filter(([k]) => told === "all" || told.has(k)));
-  const ballot = ballotOf(awards, Object.fromEntries([...known].map(([k, w]) => [k, w.winners])), Object.fromEntries([...known].map(([k, w]) => [k, w.given])), r.way) as SeeKeyItem[];
+  const ballot = sheetOf(awards, Object.fromEntries([...known].map(([k, w]) => [k, w.winners])), Object.fromEntries([...known].map(([k, w]) => [k, w.given])), r.way) as SeeKeyItem[];
   return { won: known, told, covered: new Set(ready(won, at).filter((k) => !known.has(k))), ballot };
 }
 type Told = Awaited<ReturnType<typeof asTold>>;
@@ -330,7 +392,7 @@ function peopleOf(r: Read, picks: Map<string, Record<string, string>>, t: Told, 
   rows.sort((x, y) => sort(x, y) || x.row.name.localeCompare(y.row.name));
   rows.forEach((x, i) => (x.row.place = !x.row.playing ? null : i && !sort(rows[i - 1], x) ? rows[i - 1].row.place : i + 1));
   const at = rows[1] && rows[0].row.points > 0 && rows[0].row.points === rows[1].row.points ? apart(rows[0], rows[1]) : -1;
-  const favorites = ended ? favoritesOf(awards.filter((a) => t.won.has(a.key)).map((a) => ({ key: a.key, winners: t.won.get(a.key)!.winners, favorite: expectedOf(a.nominees) })), rows.filter((x) => x.row.playing).map((x) => ({ id: x.row.id, had: x.had }))) : null;
+  const favorites = ended && !r.way.films ? favoritesOf(awards.filter((a) => t.won.has(a.key)).map((a) => ({ key: a.key, winners: t.won.get(a.key)!.winners, favorite: expectedOf(a.nominees) })), rows.filter((x) => x.row.playing).map((x) => ({ id: x.row.id, had: x.had }))) : null;
   return { people: rows.map((x) => x.row), settledBy: at >= 0 ? (level!.on[at] ?? null) : null, ended, favorites };
 }
 const sharesOf = (r: Read, picks: Map<string, Record<string, string>>, award: string, up: string[], mine: string | null, closed: boolean) => {
@@ -338,6 +400,19 @@ const sharesOf = (r: Read, picks: Map<string, Record<string, string>>, award: st
   // (A friend's pick is theirs till you've made your own; whoever's only looking on waits for the start.)
   const on = mine || closed ? had.reduce<Record<string, string[]>>((o, [p, n]) => ((o[n] = [...(o[n] ?? []), p]), o), {}) : null;
   return { picked: had.length, on };
+};
+
+/** Played with films: whoever has one up for it, by which of its nominees that is. Nobody's is covered from anybody. */
+const filmShares = (r: Read, t: Told, picks: Map<string, Record<string, string>>, award: string): { picked: number; on: Record<string, string[]>; pick: string | null } => {
+  const on: Record<string, string[]> = {};
+  let pick: string | null = null;
+  for (const p of seats(r)) {
+    const n = ballotIn(r, t, picks, p.id).picked[award];
+    if (!n) continue;
+    (on[n] ??= []).push(p.id);
+    if (p.id === r.me) pick = n;
+  }
+  return { picked: Object.values(on).flat().length, on, pick };
 };
 
 /** An award whose winner whoever's asking has been told of, while or after it's on: who deserved it can be said, and what friends said can be shown. */
@@ -367,7 +442,8 @@ export async function ballotPage(user: SessionUser, seasonId: string, league: un
   const picks = picksOf(rows);
   const [t, said] = await Promise.all([asTold(r, list, at), saidOf(r)]);
   const q = new Map(t.ballot.map((x) => [x.id, x]));
-  const nominees = await nomineesOf(seasonId, list, q, words);
+  const facts = await factsIn(seasonId);
+  const nominees = nomineesOf(facts, list, q, words);
   const filled = seats(r).map((p) => [p.id, ballotIn(r, t, picks, p.id)] as const);
   // (Until our bot has said how people call them, or where it left one out.)
   const made = shortNames(list.map((a) => a.name)), brief = new Map(list.map((a, i) => [a.key, made[i]]));
@@ -375,9 +451,10 @@ export async function ballotPage(user: SessionUser, seasonId: string, league: un
     const w = words.awards.get(a.key);
     const up = nominees.get(a.key)!;
     const keys = up.map((n) => n.key);
+    const dealt = r.way.films ? filmShares(r, t, picks, a.key) : null;
     const had = r.me ? picks.get(r.me)?.[a.key] : undefined;
-    const pick = had && keys.includes(had) ? had : null;
-    const shares = sharesOf(r, picks, a.key, keys, pick, shut(r, t.told, a.key));
+    const pick = dealt ? dealt.pick : had && keys.includes(had) ? had : null;
+    const shares = dealt ? { picked: dealt.picked, on: dealt.on } : sharesOf(r, picks, a.key, keys, pick, shut(r, t.told, a.key));
     const guess = (r.me && withLeft([q.get(a.key)!], picks.get(r.me), r.me).left[a.key]) || null;
     const leftOn: Record<string, string[]> = {};
     for (const [p, b] of filled) if (b.left[a.key]) (leftOn[b.left[a.key]] ??= []).push(p);
@@ -390,7 +467,7 @@ export async function ballotPage(user: SessionUser, seasonId: string, league: un
   });
   const byWeight = list.map((a) => ({ key: a.key, won: t.won.get(a.key)?.winners ?? null, deserved: awards.find((x) => x.key === a.key)!.deserved }));
   return {
-    leagueId: r.leagueId, night: { name: s.show_name, startsAt: r.startsAt?.toISOString() ?? null, begun: r.begun }, open: r.ownPace ? awards.some((a) => !shut(r, t.told, a.key)) : !r.begun, ownPace: r.ownPace, you: r.me, ...(here && own.me && { holder: own.me }), guest: r.guest, longShots: r.way.longShots, leaves: r.way.left, awards,
+    leagueId: r.leagueId, night: { name: s.show_name, startsAt: r.startsAt?.toISOString() ?? null, begun: r.begun }, open: r.way.films ? false : r.ownPace ? awards.some((a) => !shut(r, t.told, a.key)) : !r.begun, ownPace: r.ownPace, you: r.me, ...(here && own.me && { holder: own.me }), guest: r.guest, longShots: r.way.longShots, leaves: r.way.left, films: r.way.films ? await filmsOf(r, list, awards.map((a) => a.key), rows, t, facts, nominees, words) : null, awards,
     ...peopleOf(r, picks, t, list), couchAwards: couchAwards(byWeight, seats(r).filter((p) => r.h.userOf(p.id)).length === 1),
   };
 }
@@ -463,6 +540,7 @@ export async function nomineeMore(user: SessionUser, seasonId: string, league: u
  */
 export async function pickAward(user: SessionUser, seasonId: string, body: { league?: unknown; award?: unknown; pick?: unknown; seat?: unknown } & Tap): Promise<Pick<BallotAward, "key" | "pick" | "picked" | "on"> & { guesses: Record<string, string> }> {
   const r = await readBallot(user, seasonId, body.league);
+  if (r.way.films) throw new HttpError(409, "Nobody picks in this one: they’re dealt");
   const list = await askableAwards(seasonId);
   const a = list.find((x) => x.key === body.award);
   if (!a) throw new HttpError(404, "No such award");
@@ -494,6 +572,19 @@ export async function pickAward(user: SessionUser, seasonId: string, body: { lea
   const picks = picksOf(await storedAnswers(r.leagueId));
   const mine = picks.get(seat.id)?.[a.key] ?? null;
   return { key: a.key, pick: picks.get(seat.id)?.[a.key] ?? null, ...sharesOf(r, picks, a.key, up, mine, false), guesses: withLeft(ballotOf(list, {}, {}, r.way), picks.get(seat.id), seat.id).left };
+}
+
+/** Out of a hat: everybody's films, dealt now. Once: whoever presses it second finds it done, and whoever comes in after is dealt theirs as they do. */
+export async function dealHands(user: SessionUser, seasonId: string, league: unknown): Promise<{ dealt: number }> {
+  const r = await readBallot(user, seasonId, league);
+  if (r.way.films !== "hat") throw new HttpError(409, "Nothing’s dealt in this one");
+  if (!r.me) throw new HttpError(403, "You’re not in this one");
+  let dealt = 0;
+  await withLeagueLock(r.leagueId, async (s, db) => {
+    dealt = await keepHands(db, r.leagueId, s, { by: user.id });
+  });
+  if (!dealt && !Object.keys(filmsHeld(await storedAnswers(r.leagueId))).length) throw new HttpError(409, seats(r).length < 2 ? "It takes two of you" : "There’s nothing to deal yet");
+  return { dealt };
 }
 
 // ---------- somebody in the room with no phone ----------
@@ -535,7 +626,7 @@ export async function dropHere(user: SessionUser, seasonId: string, league: unkn
 
 export interface Night {
   /** The awards this was about, as they stand for you now. */
-  awards: Pick<BallotAward, "key" | "covered" | "won" | "left" | "deserved">[];
+  awards: (Pick<BallotAward, "key" | "covered" | "won" | "left" | "deserved"> & Partial<Pick<BallotAward, "pick" | "picked" | "on">>)[];
   people: BallotPerson[];
   settledBy: string | null;
   ended: boolean;
@@ -546,7 +637,7 @@ async function nightFor(r: Read, keys: string[], at: number | null): Promise<Nig
   const picks = picksOf(rows);
   const [t, said] = await Promise.all([asTold(r, list, at), saidOf(r)]);
   const mine = ballotIn(r, t, picks, r.me ?? "");
-  const awards = t.ballot.filter((q) => keys.includes(q.id)).map((q) => ({ key: q.id, covered: t.covered.has(q.id), left: q.id in mine.left, won: wonBy(t.won.get(q.id), q, mine.had[q.id], list.find((a) => a.key === q.id)!), deserved: deservedFor(r, t, said, q.id) }));
+  const awards = t.ballot.filter((q) => keys.includes(q.id)).map((q) => ({ key: q.id, covered: t.covered.has(q.id), left: q.id in mine.left, ...(r.way.films && filmShares(r, t, picks, q.id)), won: wonBy(t.won.get(q.id), q, mine.had[q.id], list.find((a) => a.key === q.id)!), deserved: deservedFor(r, t, said, q.id) }));
   return { awards, ...peopleOf(r, picks, t, list) };
 }
 /** Who won one, as somebody in the room has just seen it, or taken back (none): for their couch, or for a guest's own screen. */

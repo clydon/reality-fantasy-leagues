@@ -288,8 +288,9 @@ function asksCell(s: Spec, se: BoardSeason, bank: any): Cell {
   // (Calls are one line that's two of them, and an episode's questions one that's five: docs/PLAN-story-games.md.)
   const calls = first?.answer === "calls";
   const ballot = (first as { awards?: boolean } | undefined)?.awards === true;
+  const films = ballot && !!(first as { films?: string }).films;
   const n = calls ? 2 : first?.answer === "see" ? 5 : asks.length;
-  const lead = bank ? null : ballot ? ((first as { longShots?: boolean }).longShots ? "Long shots pay more" : "Most right wins") : `${calls ? "calls" : n === 1 ? "question" : "questions"}${once(s) ? "" : season ? ", once" : ` each ${se.part}`}`;
+  const lead = bank ? null : films ? "A point for every award yours win" : ballot ? ((first as { longShots?: boolean }).longShots ? "Long shots pay more" : "Most right wins") : `${calls ? "calls" : n === 1 ? "question" : "questions"}${once(s) ? "" : season ? ", once" : ` each ${se.part}`}`;
   return {
     id: "asks",
     w: 12,
@@ -362,7 +363,7 @@ export function winOf(s: Spec): { name: string; draw: Extract<Draw, { as: "win" 
     case "roto":
       return win("roto", "Best all round");
     default:
-      return s.score?.bank ? win("chips", "Most chips") : r.teams ? win("teams", `${r.teams.of === 2 ? "Two" : r.teams.of} teams`, { sides: r.teams.of }) : s.score?.by === "lines" ? win("lines", "Most lines") : isBallot(s) && !(s.ask as { longShots?: boolean }[])[0].longShots ? win("points", "Most right") : win("points", "Most points");
+      return s.score?.bank ? win("chips", "Most chips") : r.teams ? win("teams", `${r.teams.of === 2 ? "Two" : r.teams.of} teams`, { sides: r.teams.of }) : s.score?.by === "lines" ? win("lines", "Most lines") : isBallot(s) && (s.ask as { films?: string }[])[0].films ? win("points", "Most awards") : isBallot(s) && !(s.ask as { longShots?: boolean }[])[0].longShots ? win("points", "Most right") : win("points", "Most points");
   }
 }
 

@@ -3,6 +3,7 @@
 // Where somebody is in a ballot: one page of it at a time, in the address (`?b=`), so the phone's Back goes from one to the last and a link opens on any of them. Its sheets have Back of their own
 // (ui/sheet-history.ts).
 // `&for=<seat>`: this phone's in the hands of somebody typed in on it (pass.tsx), and every page of it is theirs till it's handed back.
+// A game played with films has your-ballot as well (your films), and: deal   film.<key>   award.<award>
 //   here (who's it for?)   handed   your-ballot   pick.<award>   youre-in   friend.<seat>   tell.<award>   winner.<award>   covered   end   awards   send
 import { useCallback } from "react";
 import { useSearchParams } from "next/navigation";
@@ -49,10 +50,17 @@ export function usePlace() {
     if (behind() === to.href) window.history.back();
     else window.history.replaceState(null, "", to);
   }, []);
+  /** Back to whichever page of it this was opened from; `at`, where there isn't one behind. */
+  const back = useCallback((at: string) => {
+    settle();
+    const was = behind(), here = window.location.pathname;
+    if (was && new URL(was).pathname === here && new URL(was).searchParams.has(PARAM)) window.history.back();
+    else window.history.replaceState(null, "", addressOf({ at }));
+  }, []);
   /** Into somebody else's hands (their seat), or back in yours (null). Handed back, theirs isn't a Back away. */
   const hand = useCallback((seat: string | null, at: string, id?: string) => {
     settle();
     window.history[seat ? "pushState" : "replaceState"](null, "", addressOf({ at, id }, seat));
   }, []);
-  return { place, seat: params.get(FOR), go, instead, up, hand };
+  return { place, seat: params.get(FOR), go, instead, up, back, hand };
 }

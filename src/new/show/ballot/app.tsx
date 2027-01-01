@@ -14,6 +14,10 @@ export interface BallotApp {
   up: (at: string, id?: string) => void;
   /** Another page in this one's place. */
   instead: (at: string, id?: string) => void;
+  /** Out of a card, to whatever it was opened from; `at`, where that's gone. */
+  back: (at: string) => void;
+  /** What the page it's all on is called, for the way back to it. */
+  homeName: string;
   /** Whose hands this phone's in, where that's somebody typed in on it: every page is theirs, and ends with handing it back. */
   holder: Friend | null;
   hand: (seat: string | null, at: string, id?: string) => void;

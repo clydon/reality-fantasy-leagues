@@ -292,6 +292,18 @@ export async function refreshAwardFacts(most = 60): Promise<number> {
   return n;
 }
 
+/** Posters of what's up for something, a film or a show once each, the ones up for the most first: what a game played with them is drawn with. Never a word of who won. */
+export async function nomineePosters(seasonId: string, most = 48): Promise<string[]> {
+  const { rows } = await pool.query<{ photo: string }>(
+    `SELECT f.data->>'picture' AS photo
+       FROM award_nominees n JOIN season_awards a ON a.season_id = n.season_id AND a.key = n.award_key AND a.state = 'in' JOIN award_facts f ON f.key = COALESCE(n.work_fact, n.fact)
+      WHERE n.season_id = $1 AND n.state = 'in' AND n.out_at IS NULL AND f.data->>'is' IN ('film', 'show') AND f.data->>'picture' IS NOT NULL
+      GROUP BY f.key, f.data->>'picture' ORDER BY count(DISTINCT n.award_key) DESC, min(a.position), f.key LIMIT $2`,
+    [seasonId, most]
+  );
+  return rows.map((r) => r.photo);
+}
+
 /** Nominees to draw a game with: one from each award in turn, people before what they're in, each once, only with a picture of their own. In the order the awards are given, so never a word of who won. */
 export async function nomineeFaces(seasonId: string, most = 24): Promise<{ name: string; photo: string }[]> {
   const { rows } = await pool.query<{ name: string; photo: string }>(

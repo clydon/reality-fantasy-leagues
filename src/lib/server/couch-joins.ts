@@ -355,7 +355,7 @@ export interface JoinGame {
   /** Its questions come out of the book the show's from, so they can give away what's ahead ("Book spoilers"). */
   book?: boolean;
   /** Who wins each award of an award show, on an invite: when it starts, how it's won, and its nominees' faces (in no order that says who's likely). */
-  ballot?: { startsAt: string | null; begun: boolean; longShots: boolean; faces: { name: string; photo: string }[] };
+  ballot?: { startsAt: string | null; begun: boolean; longShots: boolean; faces: { name: string; photo: string }[]; /** played with films and not with picks: nobody picks, and somebody who comes late is dealt theirs */ films?: true };
   /** A game of public picks (docs/PLAN-sports-couch.md C1, C2): a rivalry's or a fan's call, joined by picking on its card. */
   picked?: "rivalry" | "call" | null;
   /** A question on one game (src/lib/sports/game-asks.ts: the total, a part's winner, the most): its question's id, joined by answering. */
@@ -420,7 +420,7 @@ export interface JoinGame {
 async function ballotDoor(seasonId: string, s: LeagueState): Promise<NonNullable<JoinGame["ballot"]>> {
   const [{ rows }, faces] = await Promise.all([pool.query<{ at: Date | null }>("SELECT min(air_at) AS at FROM season_episodes WHERE season_id = $1", [seasonId]), nomineeFaces(seasonId, 4)]);
   const at = rows[0]?.at ?? null;
-  return { startsAt: at?.toISOString() ?? null, begun: !!at && at.getTime() <= Date.now(), longShots: !!ballotAsk(s)?.longShots, faces };
+  return { startsAt: at?.toISOString() ?? null, begun: !!at && at.getTime() <= Date.now(), longShots: !!ballotAsk(s)?.longShots, faces, ...(ballotAsk(s)?.films && { films: true as const }) };
 }
 
 /** It's over: a winner, or nobody left, or its span's last episode is in (StateLogic.gameOver); for a game scored outside its

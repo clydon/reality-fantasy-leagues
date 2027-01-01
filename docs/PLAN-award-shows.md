@@ -283,7 +283,7 @@ How each place reads it: the count by a name (`picked`) is their own picks, with
 
 1, 2 and 3 are one game once the show starts, so they're never offered side by side.
 
-**Out of a hat: the rules are built, and it's offered nowhere** (`awards/hat.js`; `scripts/dev-test/award-hat.js` measures it). Two to thirty people. A film is in the hat once, with every award it or anybody in it is up for, and a win is a point to everybody who holds it. Every film up for a big award is somebody's. Up to eight films each, five at least. The deal tries thousands of swaps against 500 made-up nights until everybody's chance of coming first is as near to even as it gets, and nobody's left with only long shots where that can be helped. The night's biggest film is shared: one of 2 people has it, 3 of 6, 6 of 12.
+**Out of a hat: built (January 1)** (`awards/hat.js`; `scripts/dev-test/award-hat.js` measures it). Two to thirty people. A film is in the hat once, with every award it or anybody in it is up for, and a win is a point to everybody who holds it. Every film up for a big award is somebody's. Up to eight films each, five at least. The deal tries thousands of swaps against 500 made-up nights until everybody's chance of coming first is as near to even as it gets, and nobody's left with only long shots where that can be helped. The night's biggest film is shared: one of 2 people has it, 3 of 6, 6 of 12.
 
 How even, over 19 real ceremonies, dealt 12 times each and each night played 1,500 times. In 100 nights:
 
@@ -296,7 +296,13 @@ How even, over 19 real ceremonies, dealt 12 times each and each night played 1,5
 
 Dealt by plain chance, the best hand wins 82, 67 and 59 at two, six and twelve. With nobody's chances known it's 66, 36 and 27, so it's better not offered without them. These nights are made with the same numbers the deal is, so real ones will be a little less even.
 
-To live as a game it needs: the deal made by the server when the host says or at the start, and kept with the game; `picksOf` handed to the grader, so points, level and told work as the ballot's do; `known` (how well known each award is) passed in, since nobody marks a list's big ones; somebody late dealt in by `dealLate`, and the films of somebody who leaves let go.
+**How it's kept.** The game is a ballot's question with `films: "hat"` on it, and who has what is one answer each, `{ films, from? }` (`src/lib/server/award-hands.ts`). Somebody in it presses Deal; or nobody does, and the next read after the show starts deals. Once dealt it stays. Whoever comes in after that is given theirs by the write that seats them, and after the start `from` says when, so what was given out before then isn't their point. An award's "pick" is whichever nominee their films have there, so points, who's level, what's told and when are the ballot's own.
+
+**What it shows.** Who has which, to everybody in it, and the favorites from the start. Nothing about a winner until that award's uncovered, as on a ballot. Its pages are `src/new/show/ballot/films/`; the salary cap and the draft are two more ways onto the same pages (`films: "cap"`, `"draft"`).
+
+**Offered** in Start a game at an award show whose nominees are films or shows and have chances. Not at a music night, and not where nobody's chances are known.
+
+**Trying it:** `scripts/dev-test/ballot-copy.js game --way=hat [--dealt=1]`, then `ballot-pages.js --films=1`, scenes `hatstart`, `deal`, `films`, `filmnight`, `filmend`.
 
 Where the app already has the game, its name stays, with a line of its own for the night.
 

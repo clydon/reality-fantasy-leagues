@@ -2,7 +2,7 @@
 // whose ballots are as far along as you say. For the pages' pictures, and for walking them by hand.
 //
 //   DB=<a copy's address> node scripts/dev-test/ballot-copy.js ceremony --season=<id> --list=<json> --facts=<json> [--words=<json>] [--flat]
-//   DB=...                node scripts/dev-test/ballot-copy.js game --season=<id> --people=6 [--way=right|long] [--mine=none|five|all|<n>] [--bots=1] [--pace=live|own] [--none=1: no game yet]
+//   DB=...                node scripts/dev-test/ballot-copy.js game --season=<id> --people=6 [--way=right|long|hat [--dealt=1]] [--mine=none|five|all|<n>] [--bots=1] [--pace=live|own] [--none=1: no game yet]
 //   DB=...                node scripts/dev-test/ballot-copy.js night --season=<id> --at=before|on|over [--given=12]      when it starts, and how many winners are in (who won is made up: the favorite 6 in 10)
 //   DB=...                node scripts/dev-test/ballot-copy.js told --season=<id> [--opened=10]                          how many of those everybody here has uncovered
 //   DB=...                node scripts/dev-test/ballot-copy.js down                                                     the made-up people, their couch and games
@@ -96,14 +96,20 @@ async function game() {
   // --none=1: they all follow it, and nobody's started a game.
   if (arg("none")) return console.log(JSON.stringify({ leagueId: null, couch, you: "zt_bal_you", people }));
   const way = arg("way", "right");
-  const spec = { spec: 1, span: { from: 1, to: 1 }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "see", ask: "Pick the winners", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1, awards: true, ...(way === "long" ? { longShots: true } : {}) }] };
+  const spec = { spec: 1, span: { from: 1, to: 1 }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "see", ask: way === "hat" ? "Out of a hat" : "Pick the winners", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1, awards: true, ...(way === "long" ? { longShots: true } : way === "hat" ? { films: "hat" } : {}) }] };
   const before = (await q("SELECT air_at FROM season_episodes WHERE season_id = $1", [season]))[0]?.air_at;
   await q("UPDATE season_episodes SET air_at = now() + interval '9 days' WHERE season_id = $1", [season]);
-  const made = await lib("lib/server/start-spec.ts").startFromSpec({ id: "zt_bal_you", name: "Joss", username: "zt_bal_you" }, season, couch, { spec, name: "Pick the winners", pace: arg("pace", "live"), tell: false, another: true, ...(bots ? { bots } : {}) });
+  const made = await lib("lib/server/start-spec.ts").startFromSpec({ id: "zt_bal_you", name: "Joss", username: "zt_bal_you" }, season, couch, { spec, name: spec.ask[0].ask, pace: arg("pace", "live"), tell: false, another: true, ...(bots ? { bots } : {}) });
   // (Whoever starts it has a seat; everybody else taps in, as they would.)
   for (const p of who.slice(1)) await lib("lib/server/couch-joins.ts").joinGame({ id: p.id, name: p.name, username: p.id }, couch, made.leagueId, {}, { quiet: true });
   while (globalThis.__afterPending.length) await globalThis.__afterPending.shift();
   await q("UPDATE season_episodes SET air_at = $2 WHERE season_id = $1", [season, before]);
+  // (Dealt by somebody else, so you've yet to see it.)
+  if (way === "hat") {
+    const by = who[1] ?? who[0];
+    if (arg("dealt")) await lib("lib/server/ballot.ts").dealHands({ id: by.id, name: by.name, username: by.id }, season, made.leagueId);
+    return console.log(JSON.stringify({ leagueId: made.leagueId, couch, you: "zt_bal_you", people, way }));
+  }
   const awards = await sheet();
   const seats = await q("SELECT m.player_id, m.user_id FROM league_memberships m WHERE m.league_id = $1", [made.leagueId]);
   for (const s of seats) {
