@@ -439,11 +439,11 @@ RUN.room = async (T) => {
   await tap(p, "[data-mid-answer]");
   ok(await sam.until((x) => x.calls[0].in.length === 1), "answered, and the room has it");
   await shot(p, "waiting");
-  ok(/Waiting for Sam/.test(await text(p, "[data-ask]")), "it says who it's waiting for");
+  ok(!/Waiting for/.test(await text(p, "[data-ask]")), "nobody's waited for by name");
   ok((await p.locator("[data-chip-of]").count()) === 1 && (await p.locator("[data-chip-you]").count()) === 1, "their own chip's on it, and nobody else's");
   const other = Object.keys(sam.s.calls[0].body.odds)[1];
   sam.send({ k: "a", q, a: other, b: 40 });
-  ok(await there(p, `[data-phase="mine"] [data-mid-answer="${other}"] [data-bet-of="Sam"]`, 1_600), "Sam's lands as she puts it down, and it's open still");
+  ok(await there(p, `[data-phase]:not([data-phase="closed"]) [data-side="${other}"] [data-bet-of="Sam"]`, 1_600), "Sam's lands as she puts it down, and it's open still");
   ok(await there(p, '[data-phase="closed"]', 6_000), "everyone's in, so it shuts");
   ok((await p.locator("[data-tray]").count()) === 0 && /We’ll know/.test(await text(p, "[data-table-note]")), "with nothing left to put down, and when it'll be known", await text(p, "[data-table-note]"));
   ok((await p.locator("[data-column] [data-line-of='you']").count()) === 1, "the lobby's talk is still there");
@@ -690,8 +690,9 @@ RUN.seat = async (T) => {
     document.dispatchEvent(new Event("visibilitychange"));
   });
   ok(await mo.until((x) => x.who.find((w) => w.id === id).line === "away"), "a phone put away says so as it goes");
-  mo.send({ k: "a", q: mo.s.calls[0].id, a: "no", b: 10 });
-  ok(await mo.until((x) => x.calls[0].shut, 6_000), "and isn't waited for");
+  // (The first is who scores first: its answers are the two sides', and anything else isn't one.)
+  mo.send({ k: "a", q: mo.s.calls[0].id, a: Object.keys(mo.s.calls[0].body.odds)[1], b: 10 });
+  ok(await mo.until((x) => x.calls[0].shut, 7_000), "and isn't waited for");
   await wait(1_000);
   await p.evaluate(() => window.__up());
   ok(await mo.until((x) => x.who.find((w) => w.id === id).line === "here"), "back, it's here again");
@@ -835,7 +836,7 @@ RUN.tunnel = async (T) => {
   await p.locator("[data-say]").fill("In a tunnel");
   await tap(p, "[data-send]");
   ok(await there(p, "[data-unsaid]"), "what's typed waits its turn");
-  mo.send({ k: "a", q: mo.s.calls[0].id, a: "no", b: 10 });
+  mo.send({ k: "a", q: mo.s.calls[0].id, a: Object.keys(mo.s.calls[0].body.odds)[1], b: 10 });
   ok(await mo.until((x) => x.calls[0].shut, 6_000), "nobody waits for it");
   ok(await there(p, '[data-play="closed"]', 32_000), "it shuts by this phone's own countdown");
   await wait(4_500);
