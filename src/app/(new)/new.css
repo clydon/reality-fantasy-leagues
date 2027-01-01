@@ -3,6 +3,7 @@
 @import "../../new/show/scoring-page.css";
 @import "../../new/show/story/story.css";
 @import "../../new/manage/board/board.css";
+@import "../../new/show/ballot/ballot.css";
 
 /* The new design's own CSS (docs/PLAN-new-design.md step 0c). Its tokens are DESIGN.md's one palette, Night, the same
    variables classic sets (globals.css), so components use the usual utilities

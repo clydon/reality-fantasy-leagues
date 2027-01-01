@@ -12,6 +12,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Check, ChevronRight, ListChecks, X } from "lucide-react";
 import { calm, lockTime, ticks } from "../clock";
 import { answersApi, useAfterAnswers, useGameQuestions, useSeasonStats, type GameQuestions, type QuestionFace, type QuestionView, type SheetMove } from "../data";
+import { useNav } from "../nav";
+import { paths } from "../routes";
 import { Avatar, useNow } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { Btn } from "../ui/parts";
@@ -25,6 +27,7 @@ import { Answer, ANSWERED_HERE, shortNames } from "./answer-controls";
 import { PairsWent } from "./pairs";
 import { BetFlow } from "./bet-flow";
 import { RunBar, runClosed, runSaved } from "./moves-run-store";
+import { isBallot } from "./ballot/open";
 import { isStory, openStory } from "./story/open";
 import { someNamed } from "@/lib/game/people-named";
 import { useSay } from "./say";
@@ -51,6 +54,9 @@ export type SheetTarget = {
   finale?: boolean;
 };
 
+/** Goes to a ballot's page, while the host below is there. */
+let toBallot: ((target: SheetTarget) => void) | null = null;
+
 type Store = { target: SheetTarget | null; n: number };
 let store: Store = { target: null, n: 0 };
 const listeners = new Set<() => void>();
@@ -61,6 +67,8 @@ const SERVER: Store = { target: null, n: 0 };
 export function openSheet(target: SheetTarget) {
   // "What happens next?" has a page of its own (story/page.tsx).
   if (isStory(target.leagueId)) return openStory(target);
+  // A ballot's its game's page (ballot/page.tsx).
+  if (isBallot(target.leagueId)) return toBallot?.(target);
   store = { ...store, target: null };
   emit();
   setTimeout(() => {
@@ -87,6 +95,11 @@ export function QuestionSheets() {
     () => store,
     () => SERVER
   );
+  const nav = useNav();
+  useEffect(() => {
+    toBallot = (t) => nav.push(paths.gamePage(t.seasonId, t.leagueId));
+    return () => void (toBallot = null);
+  });
   return <QuestionSheet key={n} target={target} onOpenChange={(o) => !o && close()} />;
 }
 
