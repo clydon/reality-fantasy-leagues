@@ -3,7 +3,7 @@
 //
 //   const { stage, recorded } = require("./play-stage");
 //   const s = await stage({ games: [recorded("401873137")], now: <ms>, width: 390, height: 844 });
-//     before: (espn) => {} before the page is opened;  recorded("401809234", "basketball/nba"): another league's the page plays (src/play/sports.ts)
+//     before: (espn, context) => {} before the page is opened;  recorded("401809234", "basketball/nba"): another league's the page plays (src/play/sports.ts)
 //     games: { event, summary, state? }: as they stand at the phone's own clock, moved by `state`: "post" (over), "pre" (still to come), "live"
 //            (it began when the phone's clock says: `from`, ms of the game's timeline at `now`), "off" (called off)
 //   s.page, s.context, s.asked (every request the page made: [{ host, path, at }]), s.errors
@@ -109,7 +109,7 @@ async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), wid
     };
   };
 
-  before?.(espn);
+  await before?.(espn, context);
   const answerFor = (c) => c.route(/site(\.web)?\.api\.espn\.com/, async (route) => {
     const u = new URL(route.request().url());
     const cors = { "access-control-allow-origin": "*", "content-type": "application/json" };
