@@ -82,28 +82,3 @@ function teamsOf(sides: Side[], lines: [number[], number[]], score: Record<strin
     return { id: s.id, name: s.name, short: s.short, abbreviation: s.abbr ?? null, color: s.color, alt: s.alt, score: score[s.id] ?? null, lines: lines[i], winner: null };
   }) as [PanelTeam, PanelTeam];
 }
-
-/** Plays · Stats, under the watch along's overview in its top pane (the game page's connected strip): Plays opens first, every time. */
-export function LiveTabs({ on, onTab }: { on: "plays" | "stats"; onTab: (t: "plays" | "stats") => void }) {
-  // Under the watch along's pinned overview (wa-overview-shape.md), so it scrolls with the game: the bar's Plays and Stats doors are
-  // always in view, and a call waiting on you is the overview's Calls chip's dot.
-  return (
-    <div className="bg-background px-4 pb-2 pt-1">
-      <div role="tablist" aria-label="The game" className="flex gap-1 rounded-[3px] bg-card p-[3px]">
-        {(["plays", "stats"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={t === on}
-            data-live-tab={t}
-            onClick={() => onTab(t)}
-            className={`nd-press type-caption h-11 flex-1 rounded-[2px] px-2.5 text-body font-black italic ${t === on ? "chosen" : "text-muted-foreground"}`}
-          >
-            {t === "plays" ? "Plays" : "Stats"}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}

@@ -2,16 +2,15 @@
 
 import { called } from "@/lib/game/cast-name.js";
 import { useMemo, useState } from "react";
-import { Check, Info, MoreHorizontal, Plus, Undo2 } from "lucide-react";
+import { Check, Info, Plus, Undo2 } from "lucide-react";
 import type { Landing } from "@/lib/game/score-stages";
 import type { Entry } from "@/lib/game/formats/rulebook-entry.js";
 import { runtimeText } from "@/lib/game/watch-along";
-import type { CoveredRead, LiveSeen, ScoreAdd, ScoreIt } from "../data";
+import type { LiveSeen, ScoreAdd, ScoreIt } from "../data";
 import { Btn } from "../ui/parts";
 import { Avatar } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
-import { CoveredLine } from "./covered";
 
 // The live view's results and Score it (docs/PLAN-community-scoring.md slice 3), as the chosen designs draw them: Round 2b's feed
 // (tonight's results newest first, a friend's covered by a fake blur that names nothing), Round 2f's universal tap-through (one
@@ -112,160 +111,6 @@ export function GroupChip({ name, sc }: { name: string; sc: ScoreIt }) {
 }
 
 // ---- the feed ----
-
-/** Who added it, as a line says it: you, or their face and "from" their name. */
-const byText = (r: LiveSeen) => (r.mine ? (r.by.length > 1 ? `you and ${r.by.length - 1} more` : "you") : r.names.length > 1 ? `${r.names[0]} and ${r.names.length - 1} more` : r.names[0] ?? "");
-function By({ r }: { r: LiveSeen }) {
-  if (r.mine) return <>{byText(r)}</>;
-  return (
-    <span className="inline-flex min-w-0 items-center gap-1 align-middle font-semibold text-foreground">
-      <Avatar id={r.by[0]} name={r.names[0] ?? ""} size={16} />
-      <span className="truncate">from {byText(r)}</span>
-    </span>
-  );
-}
-
-/** A covered result's ways in (W5): which line is open, its tap's read, and the hold. */
-export interface CoverActs {
-  pos: number;
-  open: string | null;
-  onOpen: (id: string | null) => void;
-  ask: (id: string) => Promise<CoveredRead | null>;
-  reveal: (r: LiveSeen) => Promise<boolean>;
-}
-
-function Line({ r, sc, fresh, pts, onTap, cover, onAnother }: { r: LiveSeen; sc: ScoreIt; fresh: boolean; pts: number | null; onTap: (r: LiveSeen) => void; cover: CoverActs; onAnother?: (r: LiveSeen) => void }) {
-  const time = <span className="text-detail tabular-nums text-muted-foreground">{runtimeText(r.at)}</span>;
-  // Covered until you say (W5): "Tap to reveal" naming nothing; tapped, its part and who marked it, then the hold.
-  if (r.covered || !r.result) {
-    return <CoveredLine r={r} sc={sc} pos={cover.pos} open={cover.open === r.id} onOpen={(o) => cover.onOpen(o ? r.id : null)} ask={cover.ask} reveal={cover.reveal} />;
-  }
-  const x = r.result;
-  const { who, what } = whatOf(x, sc);
-  // No research words in the watch along (the user, 2026-12-02: research only confirms, and corrects silently at the final run;
-  // the game pages are research's): a result is a result, research's own named as who added it.
-  return (
-    <li data-result={r.id} data-mine={r.mine ? "1" : "0"} data-verdict={r.verdict} className={`border-t border-border first:border-t-0 ${fresh ? "-mx-4 bg-[rgba(244,242,248,.08)] px-4" : ""}`}>
-      <div className="grid min-h-14 grid-cols-[46px_1fr] items-center gap-x-2.5">
-        {time}
-        <button type="button" onClick={() => onTap(r)} disabled={r.research} className="flex min-w-0 items-center gap-2.5 py-2 text-left">
-          {groupWin(x, sc) ? <GroupChip name={groupWin(x, sc)!} sc={sc} /> : x.people[0] ? <CastFace name={x.people[0]} sc={sc} size={30} /> : null}
-          <span className="min-w-0 flex-1">
-            <b className="block truncate text-row font-semibold">{who}</b>
-            <small className="flex min-w-0 items-center gap-1 text-detail text-muted-foreground">
-              {what && <span className="min-w-0 shrink truncate">{what} ·</span>}
-              <span className="flex min-w-0 shrink-[0.2] items-center truncate">
-                {r.research ? <span>Research</span> : <By r={r} />}
-              </span>
-            </small>
-          </span>
-          {pts != null && <b data-pts className={`flex-none text-body-small tabular-nums ${pts > 0 ? "text-good" : "text-live"}`}>{pts > 0 ? "+" : ""}{Number.isInteger(pts) ? `${pts}.0` : pts}</b>}
-          {!r.research && <MoreHorizontal className="size-5 flex-none text-muted-foreground" aria-hidden />}
-        </button>
-      </div>
-      {fresh && r.mine && x.group && onAnother && (
-        <button type="button" data-another onClick={() => onAnother(r)} className="flex h-11 w-full items-center gap-2 border-t border-dashed border-border pl-[56px] text-[14.5px] font-bold">
-          <Plus className="size-4" aria-hidden />
-          Another {sc.words.group ?? "group"} won too
-        </button>
-      )}
-    </li>
-  );
-}
-
-/** Two answers for one: one line, a side each; a tap on either says which you saw (approach B). */
-function SplitLine({ sides, sc, onSide }: { sides: LiveSeen[]; sc: ScoreIt; onSide: (r: LiveSeen) => void }) {
-  const first = sides[0];
-  const found = first.result ? entriesOf(sc).get(first.result.entry) : null;
-  const q = found ? (first.result?.kind === "elimination" ? "Who's out?" : first.result?.group ? `Which ${sc.words.group ?? "group"} won ${found.seg ? shortSeg(found.seg.name) : ""}?` : `${found.entry.label}?`) : "Which is right?";
-  // The newest confirmed counts (community scoring): it goes first with a tick, the rest read as replaced (BACKLOG 569's check).
-  const ordered = [...sides].sort((a, b) => Number(b.counts) - Number(a.counts));
-  return (
-    <li data-result-split={sides.length} className="grid min-h-14 grid-cols-[46px_1fr] items-start gap-x-2.5 border-t border-border py-2 first:border-t-0">
-      <span className="pt-0.5 text-detail tabular-nums text-muted-foreground">{runtimeText(Math.max(...sides.map((s) => s.at)))}</span>
-      <div className="min-w-0">
-        <p className="flex items-baseline justify-between gap-2 text-body-small">
-          <span className="truncate">{q}</span>
-          <b className="flex-none font-semibold text-muted-foreground">{sides.length} answers</b>
-        </p>
-        <div className="mt-1.5 flex gap-2">
-          {ordered.map((s) => (
-            <button key={s.id} type="button" data-side={s.id} data-counts={s.counts ? "1" : "0"} onClick={() => onSide(s)} className={`flex min-w-0 flex-1 items-center gap-2 rounded-[3px] bg-secondary p-2 text-left ${s.mine ? "outline-2 -outline-offset-2 outline-foreground" : ""} ${s.counts ? "" : "opacity-60"}`}>
-              {s.result?.group ? <GroupChip name={s.result.group} sc={sc} /> : s.result?.people[0] ? <CastFace name={s.result.people[0]} sc={sc} size={30} /> : null}
-              <span className="min-w-0">
-                <b className="block text-row leading-tight">{s.result ? (s.result.group ?? s.result.people.map((n) => firstOf(sc, n)).join(", ")) : ""}</b>
-                <small className="block truncate text-detail text-muted-foreground">
-                  {s.counts ? (
-                    <span className="inline-flex items-center gap-0.5 font-bold text-good">
-                      <Check className="size-3" strokeWidth={3} aria-hidden />
-                      Counts
-                    </span>
-                  ) : (
-                    "Replaced"
-                  )}
-                  {" · "}
-                  {byText(s)}
-                </small>
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </li>
-  );
-}
-
-/** Tonight's results, newest first: five, the rest folded. One result per reveal (W5): no Reveal all, each covered line held to see. */
-export function ResultFeed({ results, sc, fresh, yours, onTap, cover, onSide, onAnother }: {
-  results: LiveSeen[];
-  sc: ScoreIt;
-  /** What each result is worth to you in your first game (the line's +1.5). */
-  yours: Record<string, number>;
-  /** The one you just scored: lit, with "Another tribe won too" under a group's win (Round 2g). */
-  fresh: string | null;
-  onAnother: (r: LiveSeen) => void;
-  onTap: (r: LiveSeen) => void;
-  cover: CoverActs;
-  onSide: (r: LiveSeen) => void;
-}) {
-  const [all, setAll] = useState(false);
-  // A split shows once, as one line, where its newest side would be.
-  const rows = useMemo(() => {
-    const byId = new Map(results.map((r) => [r.id, r]));
-    const done = new Set<string>();
-    const out: ({ kind: "one"; r: LiveSeen } | { kind: "split"; sides: LiveSeen[]; at: number })[] = [];
-    for (const r of [...results].sort((a, b) => b.at - a.at)) {
-      if (done.has(r.id)) continue;
-      if (r.split?.length && !r.covered) {
-        const sides = [r, ...r.split.map((id) => byId.get(id)).filter((s): s is LiveSeen => !!s && !s.covered)];
-        sides.forEach((s) => done.add(s.id));
-        if (sides.length > 1) {
-          out.push({ kind: "split", sides, at: r.at });
-          continue;
-        }
-      }
-      done.add(r.id);
-      out.push({ kind: "one", r });
-    }
-    return out;
-  }, [results]);
-  if (!results.length) return null;
-  const shown = all ? rows : rows.slice(0, 5);
-  return (
-    <div data-result-feed className="px-4 pt-1">
-      <ul>
-        {shown.map((row) =>
-          row.kind === "split" ? <SplitLine key={row.sides.map((s) => s.id).join("+")} sides={row.sides} sc={sc} onSide={onSide} /> : <Line key={row.r.id} r={row.r} sc={sc} fresh={row.r.id === fresh} pts={yours[row.r.id] ?? null} onTap={onTap} cover={cover} onAnother={onAnother} />
-        )}
-      </ul>
-      {rows.length > shown.length && (
-        <button type="button" onClick={() => setAll(true)} className="h-9 text-detail text-muted-foreground">
-          {rows.length - shown.length} earlier
-        </button>
-      )}
-    </div>
-  );
-}
 
 /** The first segment nothing's been scored in yet tonight (by what you can see). */
 function nextSegment(sc: ScoreIt, results: LiveSeen[]): Seg | null {

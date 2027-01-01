@@ -281,13 +281,6 @@ function personAnswer(key: string, x: { value: string; name: string; jersey: str
   return { key, label, second: shown, state, mark: { photo: x.photo, name }, opens: "stats", about: ask.replace(/\?$/, ""), rank: at.started && read && v > 0 ? rank : undefined, person: { name, number: x.jersey }, aria: `${ask.replace(/\?$/, "")}: ${name}${x.jersey ? `, number ${x.jersey}` : ""}${shown ? `, ${shown}` : ""}${said(state)}` };
 }
 
-/** Your answers in a game on this matchup: its pick of who wins, where it asks (a week's Pick'em, a pick). */
-export function gameAnswers(model: MatchupModel, leagueId: string, at: AtMoment): Answer[] {
-  const g = model.games.find((x) => x.leagueId === leagueId);
-  const side = g?.you.pick ? at.sides.find((s) => s.id === g.you.pick) : null;
-  return side ? [teamAnswer(`g:${leagueId}`, side, at)] : [];
-}
-
 /** A sheet of several questions on this game (a Prop sheet: lane 6 part 38), your calls in its order: who wins, its top player (the
  *  game's `named`), the total toward its line; the chip row's and the door's, so the two never disagree. */
 export function sheetAnswers(g: Pick<MatchupCouchGame, "leagueId" | "you" | "totals">, named: Named | null, at: AtMoment): Answer[] {
@@ -340,29 +333,6 @@ export function bankSaid(bank: MatchupBank, at: Pick<AtMoment, "sides" | "score"
   const moment = { sides: at.sides.map((x) => x.id), score: at.score, over: at.over, lines: at.lines };
   return bankWords((seat ? seatBetsAt(bank, seat.bets, moment) : []).map((b) => ({ stake: b.bet.stake, state: b.state, net: b.net })), bank.start);
 }
-
-/** Your players on this game in a team game (a draft, best ball), a chip each: their face, surname and number, and what they've
- *  scored so far ("12.4 points"; best ball's that count ticked "counts"). Held behind live, the faces alone: the points are the
- *  server's live ones, past your moment. Your team's players on either side here, in the game's order. */
-export function teamAnswers(g: Game, at: AtMoment, league: string | null = null): Answer[] {
-  const here = new Set(at.sides.map((s) => s.name));
-  return g.team
-    .filter((h) => h.team && here.has(h.team))
-    .map((h) => {
-      // An athlete by surname, a defense by its nickname (castName); the number beside it (athlete-last-name-number).
-      const short = castName({ name: h.name, role: h.role ?? "P", last: h.last }, { cast: g.team });
-      const label = h.number ? `${short} #${h.number}` : short;
-      const pts = g.held || h.points == null ? null : `${fmtPts(h.points)} ${Math.abs(h.points) === 1 ? "point" : "points"}`;
-      // Before they've a line: their position and side ("RB · NYJ"), so a face still says who it is.
-      const side = at.sides.find((x) => x.name === h.team);
-      const who = [h.role, side?.abbr ?? side?.short].filter(Boolean).join(" · ") || null;
-      // Behind live (lane 6 part 33): their best stat at your moment ("88 rec yds"), never live's points.
-      const line = g.held ? lineAt(h.id, at.lines, league, 1) : null;
-      const second = pts ? (h.counts ? `${pts} · counts` : pts) : (line ?? who);
-      return { key: `h:${g.leagueId}:${h.id}`, label, second, state: h.counts ? "right" : null, mark: { photo: h.photo, name: h.name }, opens: "stats", person: { name: short, number: h.number ?? null }, aria: `${h.name}${h.number ? `, number ${h.number}` : ""}${pts ? `, ${pts}` : line ? `, ${line}` : ""}${h.counts ? ", counts" : ""}` };
-    });
-}
-const fmtPts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /** A player's stat line at your moment in box words, yards and touchdowns first (box-words.ts leadLine), the first `most` of what's
  *  not 0 ("88 rec yds · 1 rec TD"), or null before they've any (lane 6 part 33: a team game's faces behind live). `id`: the cast's
@@ -724,21 +694,5 @@ export function SportsYoursRow({ id, kicker, answers, league, waiting, door, onD
         <ChevronRight className="size-4" aria-hidden />
       </button>
     </div>
-  );
-}
-
-/** The Yours panel's height held while your games are read (wordless blocks at the chips' and the row's sizes; never a guessed place). */
-export function YoursLoading() {
-  return (
-    <section data-wa-yours-loading aria-busy aria-label="Yours" className="mx-4 flex h-[101px] flex-none flex-col overflow-hidden rounded-[4px] bg-card">
-      <span className="flex h-12 flex-none items-center gap-2 px-3">
-        <i className="h-8 flex-1 rounded-[2px] bg-secondary" />
-        <i className="h-8 w-11 flex-none rounded-[2px] bg-secondary" />
-      </span>
-      <span className="flex flex-1 items-center gap-2 border-t border-border px-3">
-        <i className="h-7 w-[110px] rounded-[2px] bg-secondary" />
-        <i className="h-7 w-[110px] rounded-[2px] bg-secondary" />
-      </span>
-    </section>
   );
 }

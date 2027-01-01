@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight, VenetianMask } from "lucide-react";
 import { Avatar } from "../ui/bars";
 import { Hearts } from "../ui/hearts";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
-import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldItem, type FoldLineProps } from "../ui/fold";
+import { FoldButton, FoldMark, JustNow, gameMark, type FoldChange, type FoldLineProps } from "../ui/fold";
 import { CaptainTag } from "../ui/captain";
 import { FitLine, FitName } from "../ui/fit-line";
 import { Goals, GroupTag, MovedLine, StageTrack } from "./night-parts";
@@ -15,7 +15,7 @@ import { called } from "@/lib/game/cast-name.js";
 import { signed } from "@/lib/game/glance";
 import { cutLineAt } from "@/lib/game/cut-stand";
 import { benchLeft, compareOf, reasonsOf, splitOf, splitWords } from "@/lib/game/lineup-night";
-import { CastCard, momentsOf, tonightOf, type Going } from "./live-cast-card";
+import { momentsOf, tonightOf } from "./live-cast-card";
 import { BingoDoor } from "./bingo";
 import { SheetDoor } from "./questions";
 import { CallRows } from "./calls";
@@ -1009,18 +1009,6 @@ export function useGameChanges(games: Game[], sc: ScoreIt | null): Map<string, F
   return new Map(games.map((g) => [g.leagueId, now[g.leagueId]?.change ?? null]));
 }
 
-/** Someone you've just seen go home (tonight's leavers grew since the first read): who, with a new `n` each time. */
-function useGoing(left: Set<string> | null): Going | null {
-  const key = left ? [...left].sort().join(",") : null;
-  const [was, setWas] = useState<{ key: string | null; going: Going | null }>({ key, going: null });
-  if (was.key !== key) {
-    const before = new Set(was.key ? was.key.split(",") : []);
-    const names = key ? key.split(",").filter((x) => x && !before.has(x)) : [];
-    setWas({ key, going: names.length && was.key !== null ? { names, n: (was.going?.n ?? 0) + 1 } : was.going });
-  }
-  return was.going;
-}
-
 /** One game, opened: its own part (a bingo card, a sheet of questions, the show's calls), then its standings in the game's unit (lane 7 part 5). `fold`: back to its line; null in a sheet of its own (watch/night.tsx). */
 export function GameDoor({ g, sc, n, cast, fold }: { g: Game; sc: ScoreIt | null; n: number; cast: StackCast | null; fold: { onFold: () => void; just: boolean } | null }) {
   return (
@@ -1046,76 +1034,5 @@ export function GameDoor({ g, sc, n, cast, fold }: { g: Game; sc: ScoreIt | null
           ) : null
         }
       />
-  );
-}
-
-/** A call in the stack, as the watch along hands it over: its line, its card, whether it waits on you, and what changed. */
-export type StackCall = { id: string; line: FoldLineProps; waiting: boolean; change: FoldChange | null; card: (f: { onFold: () => void; just: boolean }) => React.ReactNode };
-
-/**
- * The watch along's top (docs/PLAN-watch-along-split.md W2): the cast card pinned first, tonight's calls (newest first: they're the
- * moment's, and folded they're a line each), then your games, each a fold line that opens to its card (four or more behind one line: FoldGroup). `night`: the season and episode, for what you open or fold yourself. `show`: the chat's call line asking for its card (a new
- * `n` each time): it opens and comes into view.
- */
-export function LiveStack({ night, n, games: all, sc, cast = null, calls, after, show, focus, lead = null, flat = false, deeper = false, tail = null }: { night: string; n: number; games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void; seasonId: string; couchId: string | null; at: string } | null; calls: StackCall[]; after?: React.ReactNode; show?: { id: string; n: number } | null; focus?: string | null; lead?: string | null; flat?: boolean; /** Under the overview: what comes before the cast card (Tonight's feed). */ tail?: React.ReactNode; /** Under the watch along's overview (wa-overview-shape.md): the cast is on its shelf, so the cast card comes last, a line when folded, never opening by itself. */ deeper?: boolean }) {
-  // A game opened on its own (the layout round's sheet): its card first, the rest as lines after it.
-  const games = lead ? [...all.filter((g) => g.leagueId === lead), ...all.filter((g) => g.leagueId !== lead)] : all;
-  const changes = useGameChanges(games, sc);
-  const castId = cast && sc ? "cast" : null;
-  const going = useGoing(cast && sc ? tonightOf(cast.results, sc).left : null);
-  const gameItems: FoldItem[] = games.map((g) => ({ id: `g:${g.leagueId}`, change: changes.get(g.leagueId) ?? null }));
-  const callItems: FoldItem[] = calls.map((c) => ({ id: `c:${c.id}`, waiting: c.waiting, change: c.change }));
-  // The cast card first, open for a watcher with no games; someone going home (once you've seen it) is its change: it opens itself.
-  const castItem: FoldItem | null = castId ? { id: castId, first: !games.length && !deeper, change: going && !deeper ? { key: `out:${going.names.join(",")}` } : null } : null;
-  const items: FoldItem[] = deeper ? [...callItems, ...gameItems, ...(castItem ? [castItem] : [])] : [...(castItem ? [castItem] : []), ...callItems, ...gameItems];
-  const folds = useFolds(night, items);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!show) return;
-    folds.open(`c:${show.id}`);
-    requestAnimationFrame(() =>
-      box.current?.querySelector(`[data-fold="c:${CSS.escape(show.id)}"]`)?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
-    );
-    // Only a new ask.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show?.n]);
-  // The watch along's layout round (wa-layout-shape.md): opened from a chip in a sheet, that card open and in view.
-  useEffect(() => {
-    if (!focus) return;
-    folds.open(focus);
-    requestAnimationFrame(() => box.current?.querySelector(`[data-fold="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: "nearest" }));
-    // Only a new focus.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus]);
-  if (!items.length && !after) return null;
-  const callEls = calls.map((c) => (
-    <FoldCard key={c.id} id={`c:${c.id}`} folds={folds} line={c.line} outline={c.waiting} attrs={{ "data-call-line": c.id }}>
-      {(f) => c.card({ onFold: f.fold, just: f.just })}
-    </FoldCard>
-  ));
-  const gameEls = games.map((g) => ({ id: `g:${g.leagueId}`, name: g.name, el: (
-    <FoldCard key={g.leagueId} id={`g:${g.leagueId}`} folds={folds} line={gameLine(g, sc, n)} attrs={{ "data-game-line": g.leagueId }}>
-      {(f) => <GameDoor g={g} sc={sc} n={n} cast={cast} fold={{ onFold: f.fold, just: f.just }} />}
-    </FoldCard>
-  ) }));
-  const castEl = castId ? (
-    <FoldCard
-      id={castId}
-      folds={folds}
-      line={{ mark: sc!.cast[0] ? <CastFace name={sc!.cast[0].name} sc={sc!} size={30} /> : <FoldMark color="var(--secondary)">{(sc!.words.people[0] ?? "C").toUpperCase()}</FoldMark>, name: sc!.words.people.charAt(0).toUpperCase() + sc!.words.people.slice(1), fact: "Faces · Stats", place: null }}
-      attrs={{ "data-cast-fold": "" }}
-    >
-      {(f) => <CastCard sc={sc!} results={cast!.results} n={n} at={cast!.at} seasonId={cast!.seasonId} couchId={cast!.couchId} onOpen={cast!.onOpen} onFold={f.fold} just={f.just} going={going} stats={focus === "cast"} />}
-    </FoldCard>
-  ) : null;
-  return (
-    <div ref={box} data-live-stack className="mx-4 mt-3 flex flex-col gap-1.5">
-      {!deeper && castEl}
-      {callEls}
-      {flat ? gameEls.map((g) => g.el) : <FoldGroup folds={folds} items={gameEls} />}
-      {after}
-      {deeper && tail}
-      {deeper && castEl}
-    </div>
   );
 }

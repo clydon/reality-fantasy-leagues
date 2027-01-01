@@ -2541,7 +2541,7 @@ function StartPanel({ plain = false, show, episode: n, e, sized, own, typed, ans
   const who = (
     <>
       <b className="type-title block whitespace-nowrap text-headline-card leading-none">{epName(show.words, n)}</b>
-      {!plain && <With who={signal ? [] : onIt.length ? onIt.map((w) => ({ id: w.userId, name: w.name })) : door?.on ? door.who.slice(0, 3) : []} words={signal ? [signal] : onIt.length ? [`${namesLine(onIt.map((w) => w.name))} ${onIt.length === 1 ? "is" : "are"} watching`, "Watching now"] : [!door ? "Just you" : door.on ? JOIN : ALONE]} />}
+      {!plain && <With who={signal ? [] : onIt.length ? onIt.map((w) => ({ id: w.userId, name: w.name })) : door?.on ? door.who.slice(0, 3) : []} words={signal ? [signal] : onIt.length ? [`${namesLine(onIt.map((w) => w.name))} ${onIt.length === 1 ? "is" : "are"} watching`, "Watching now"] : [!door ? "Just you" : door.on ? JOIN : ALONE]} signal={!!signal} />}
     </>
   );
   return (

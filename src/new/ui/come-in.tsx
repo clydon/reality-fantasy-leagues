@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, DoorOpen, Plus } from "lucide-react";
+import { ChevronRight, DoorOpen } from "lucide-react";
 import { useOneTap } from "../couch-sees";
 import { Switch } from "../settings/controls";
 import { Avatar } from "./bars";
@@ -15,34 +15,6 @@ import { toast } from "./toast";
 
 /** The letters, as whoever's watching has them. `can`: there's a couch in it for them to come in to (its switch is on). */
 export type LettersOn = { letters: string | null; open: boolean; can: boolean; turn: (on: boolean) => void; /** What goes with them when they're sent. */ say: { title: string; text: string } };
-
-/** Beside your face, on the talk's edge. */
-export function ComeInChip({ on, onOpen }: { on: LettersOn; onOpen: () => void }) {
-  const out = on.open && on.letters;
-  return (
-    <button
-      type="button"
-      data-invite={out ? "letters" : "ask"}
-      data-whole=""
-      aria-haspopup="dialog"
-      aria-label={out ? `The letters are ${on.letters!.split("").join(" ")}. Who can join` : "Invite somebody"}
-      onClick={() => {
-        if (!on.open) on.turn(true);
-        onOpen();
-      }}
-      className="nd-press relative flex h-[26px] flex-none items-center rounded-[3px] bg-foreground/[.14] text-foreground before:absolute before:-inset-x-1 before:-inset-y-[9px] before:content-['']"
-    >
-      {out ? (
-        <b className="type-num px-1.5 text-row leading-none tracking-[.05em]">{on.letters}</b>
-      ) : (
-        <span className="flex items-center gap-1 pl-1 pr-2 text-detail font-bold max-[359px]:pr-1">
-          <Plus className="size-4" strokeWidth={2.75} aria-hidden />
-          <span className="max-[359px]:hidden">Invite</span>
-        </span>
-      )}
-    </button>
-  );
-}
 
 const ROW = "nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0";
 

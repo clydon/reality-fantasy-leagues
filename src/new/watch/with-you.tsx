@@ -40,7 +40,6 @@ export function sayOf(here: Beside[], door: CouchDoor | null, coming: string | n
   if (minutes(far)) return [`${far.name} is ${apart(far)}`, apart(far)];
   return here.length === 1 ? [`${far.name} is with you`, "With you"] : ["With you"];
 }
-/** The line itself: whoever's stopped or somewhere else first, where there's one thing said and it's about them. */
 /** What the box you type in says: who hears it. */
 export function tellsWho(here: Beside[], alone: boolean): string {
   if (alone) return "Say something";
@@ -48,8 +47,9 @@ export function tellsWho(here: Beside[], alone: boolean): string {
   return near.length > 2 ? "Tell everybody" : near.length === 2 && near.join("").length < 15 ? `Tell ${near[0]} and ${near[1]}` : near.length === 1 && near[0].length < 15 ? `Tell ${near[0]}` : "Tell your friends";
 }
 
+/** The line itself. */
 export function WithLine({ here, door, coming, signal = null }: { here: Beside[]; door: CouchDoor | null; coming?: string | null; /** There's none, or something's waiting for it: then who's here isn't known. */ signal?: string | null }) {
-  return signal ? <With who={[]} words={[signal]} /> : <With who={here} words={sayOf(here, door, coming)} />;
+  return signal ? <With who={[]} words={[signal]} signal /> : <With who={here} words={sayOf(here, door, coming)} />;
 }
 
 export function WithYou({ at, on, here, door, onGo, onClose, more }: { /** The number on your television. */ at: number | null; /** "Episode 9". */ on: string; here: Beside[]; /** Your friends, as who can join you (ui/couch-door.ts). */ door: CouchDoor | null; /** Back to where somebody is; null on one clock for everybody. */ onGo: ((w: Beside) => void) | null; onClose: () => void; /** Under everybody, over the switch. */ more?: ReactNode }) {

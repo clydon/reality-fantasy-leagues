@@ -3,12 +3,11 @@
 import { called } from "@/lib/game/cast-name.js";
 import { chipWord } from "@/lib/game/chip-word";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, Plus, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 import { fullLines } from "@/lib/game/bingo";
 import { useEpisodeBingo, useEpisodeCalls, useGameQuestions, type CallQuestion, type GameQuestions, type LiveGames, type LiveSeen, type QuestionView, type ScoreIt } from "../data";
 import { FoldMark, gameMark } from "../ui/fold";
 import { Avatar } from "../ui/bars";
-import { Face } from "./parts";
 import { Hearts } from "../ui/hearts";
 import { CaptainTag } from "../ui/captain";
 import { CastFace, firstOf, whatOf } from "./live-view";
@@ -372,14 +371,6 @@ function DoorChip({ door, on, tab, fill, onChoose }: { door: ShelfDoor; on: bool
     </button>
   );
 }
-/** Who's behind a door that has the row to itself: the first few of them, as many as there's room for whole. */
-export const DoorFaces = ({ people }: { people: { name: string; photo: string | null }[] }) => (
-  <span aria-hidden className="flex h-7 min-w-0 flex-1 flex-wrap justify-end gap-1 overflow-hidden">
-    {people.slice(0, 6).map((p) => (
-      <Face key={p.name} src={p.photo} name={p.name} className="size-7 flex-none rounded-[3px] text-badge" />
-    ))}
-  </span>
-);
 /** A number with its word, as a door says it ("13 in"). */
 export const DoorCount = ({ n, unit }: { n: number; unit?: string }) => (
   <>
@@ -1042,54 +1033,6 @@ function RowFrame({ id, kicker, people, pinned = null, door, onDoor }: { id: str
       <button type="button" data-wa-door={id} aria-label={door} onClick={onDoor} className="nd-press grid w-11 flex-none place-items-center text-muted-foreground">
         <ChevronRight className="size-4" aria-hidden />
       </button>
-    </div>
-  );
-}
-
-/**
- * Tonight, on the shelf: your calls, what's happened at your moment (the newest first), your bingo card. A stand-in for a show's night
- * (docs/PLAN-show-night.md, branch `guests`: the guesses and the points on them), which takes its place: whatever's here is a panel's
- * worth, and its door says a number.
- */
-export function TonightPanel({ calls, bingo, results, sc, stages, onStage, onCovered, onFace, onAll }: { calls: React.ReactNode; bingo: React.ReactNode; results: LiveSeen[]; sc: ScoreIt; stages: { id: string; name: string }[]; onStage: (id: string) => void; onCovered: (id: string) => void; onFace: (name: string) => void; onAll: () => void }) {
-  const cell = (r: LiveSeen) => {
-    if (r.covered || !r.result)
-      return (
-        <button key={r.id} type="button" data-wa-result={r.id} onClick={() => onCovered(r.id)} aria-label="A result, covered. Opens it." className="nd-press flex h-11 flex-none items-center gap-1.5 pr-1 text-left">
-          <span aria-hidden className="held-hatch size-7 rounded-[4px]" />
-          <span className="text-detail text-muted-foreground">Covered</span>
-        </button>
-      );
-    const s = said(r, sc);
-    const out = r.result.kind === "elimination";
-    if (s.face) return <Person key={r.id} name={s.face} sc={sc} tone={out ? "out" : "rest"} second={<span className={`whitespace-nowrap ${out ? "font-bold text-live" : "text-muted-foreground"}`}>{out ? "Out" : s.stage}</span>} onOpen={() => onFace(s.face!)} label={`${s.line}. Opens their page.`} />;
-    return (
-      <button key={r.id} type="button" data-wa-result={r.id} onClick={onAll} className="nd-press flex h-11 flex-none items-center gap-1.5 pr-1 text-left">
-        <span aria-hidden className="type-caption grid size-7 place-items-center rounded-[4px] text-badge text-chyron-foreground" style={{ background: sc.groups.find((g) => g.name === s.group)?.color ?? "var(--secondary)" }}>
-          {(s.group ?? s.stage ?? "").slice(0, 2).toUpperCase()}
-        </span>
-        <span className="flex min-w-0 flex-col leading-tight">
-          <b className="whitespace-nowrap text-detail font-semibold">{s.group ?? s.line}</b>
-          <span className="whitespace-nowrap text-badge text-muted-foreground">{s.stage}</span>
-        </span>
-      </button>
-    );
-  };
-  const cells = results.length
-    ? [...results].sort((a, b) => b.at - a.at).slice(0, 12).map(cell)
-    : stages.map((s) => (
-        <span key={s.id} className="flex h-11 flex-none items-center">
-          <button type="button" data-result-slot={s.id} onClick={() => onStage(s.id)} className="nd-press relative flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 text-detail font-bold text-muted-foreground outline-1 -outline-offset-1 outline-border after:absolute after:-inset-1.5">
-            <Plus className="size-3.5" aria-hidden />
-            {s.name}
-          </button>
-        </span>
-      ));
-  return (
-    <div data-wa-tonight-panel className="[&>*+*]:border-t [&>*+*]:border-border">
-      {calls}
-      <RowFrame id="tonight" kicker={results.length ? `${results.length} ${results.length === 1 ? "result" : "results"}, the newest first` : stages.length ? "Nothing scored yet. Tap one when you see it" : "Nothing yet"} people={cells} door="Open everything tonight" onDoor={onAll} />
-      {bingo}
     </div>
   );
 }

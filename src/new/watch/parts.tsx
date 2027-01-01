@@ -21,7 +21,7 @@ export const Forward = ({ className = "size-[17px]" }: { className?: string }) =
 /** More faces than there's room for: one line, slid along, the last cut by the edge. */
 const SLIDE = "flex min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-width:none]";
 /** Who's with you, in the line under what's on: their faces, then the one thing worth saying about them, the fullest way there's room for. More than a few, and it's their faces. */
-export function With({ who, words }: { who: Who[]; words: string[] }) {
+export function With({ who, words, signal = false }: { who: Who[]; words: string[]; /** What's said is that there's none, or that something's waiting for it. */ signal?: boolean }) {
   if (who.length > 3)
     return (
       <span data-slides className={`-mr-2.5 mt-1 h-5 gap-1.5 self-stretch ${SLIDE}`}>
@@ -31,7 +31,7 @@ export function With({ who, words }: { who: Who[]; words: string[] }) {
   return (
     <span className="mt-1 flex h-5 min-w-0 items-center gap-1.5 self-stretch">
       {who.map((w) => <Face key={w.id} w={w} size={20} />)}
-      <span data-with-words className="min-w-0 flex-1 text-detail text-muted-foreground"><FitFirst>{words}</FitFirst></span>
+      <span data-with-words data-signal={signal || undefined} className={`min-w-0 flex-1 text-detail ${signal ? "font-semibold text-foreground" : "text-muted-foreground"}`}><FitFirst>{words}</FitFirst></span>
     </span>
   );
 }
