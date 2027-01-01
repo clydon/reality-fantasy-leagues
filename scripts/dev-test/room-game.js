@@ -457,7 +457,7 @@ async function main() {
         in: !!document.querySelector("[data-watch-along]"), lobby: !!document.querySelector("[data-lobby],[data-open-lobby]"), end: !!document.querySelector("[data-end]"), join: !!document.querySelector('[data-bar="join"]:not([disabled])'),
         play: document.querySelector("[data-play]")?.dataset.play ?? null, ask: d(document.querySelector("[data-ask]")), came: d(document.querySelector("[data-came]")), cameSays: document.querySelector("[data-came]")?.innerText ?? null,
         rows: [...document.querySelectorAll("[data-play-line]")].map((e) => e.dataset.playLine), score: document.querySelector("[data-score]")?.dataset.score ?? null, bank: document.querySelector("[data-bank]")?.dataset.bank ?? null,
-        tv: !!document.querySelector('[data-btn="tv-level"]'), words: [...document.querySelectorAll("dialog[open],[data-ask],[data-clock],[data-ask-said]")].map((e) => e.innerText).join(" "),
+        tv: !!document.querySelector('[data-btn="tv-level"]'), tells: document.querySelector("[data-tv]")?.innerText ?? null, words: [...document.querySelectorAll("dialog[open],[data-ask],[data-clock],[data-ask-said]")].map((e) => e.innerText).join(" "),
       };
     });
     if (!x.in) {
@@ -465,11 +465,15 @@ async function main() {
       return x;
     }
     s.in = true;
+    // (Said once it's been tapped: on a slow PC a tap can miss, and the page is right to show what it does to somebody who's never told it they're behind.)
+    if (s.told && s.behind && x.tells && !/behind/.test(x.tells)) bad(`${s.name} said it's on an app, and the page still says "${x.tells}"`);
     if (x.tv && !s.told) {
-      s.told = true;
-      await tap(p, s.behind ? '[data-btn="tv-behind"]' : '[data-btn="tv-level"]');
-      if (s.behind) await p.keyboard.press("Escape");
+      s.told = await tap(p, s.behind ? '[data-btn="tv-behind"]' : '[data-btn="tv-level"]');
+      if (s.told && s.behind) await p.keyboard.press("Escape");
+      if (s.behind) return x;
     }
+    // (Nor is she held to her television till she's said.)
+    if (s.behind && !s.told) return x;
     const t = clock - s.behind * 1000;
     const may = new Set(facts.plays.filter((q) => Date.parse(q.at) <= t).map((q) => q.id));
     for (const id of x.rows) if (!may.has(id)) bad(`${s.name}'s page, ${s.behind} s behind, has a play early: ${facts.plays.find((q) => q.id === id)?.text}`);
@@ -563,6 +567,7 @@ async function main() {
   tell(e);
   e.wrong.forEach((w) => wrong.push(w));
   for (const s of pages) {
+    if (s.behind && !s.told) bad(`${s.name} was never asked how they're watching`);
     const missed = e.calls.filter((q) => !q.off && !s.shown.has(q.id));
     if (!s.in) bad(`${s.name}'s page, ${s.width}, never got into the game: "${(await s.page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 120)}", and last asked for ${s.asked.slice(-3).map((a) => a.host + a.path).join(" ")}`);
     else if (missed.length) bad(`${s.name}'s page, ${s.width}, ${s.behind} s behind, was never asked: ${missed.map((q) => q.text).join(" / ")}`);
