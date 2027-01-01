@@ -33,7 +33,7 @@ import type { RevealAnswer } from "@/lib/game/episode-view";
 import { playedInSheet, triviaWritten } from "./trivia-key";
 import { pastOf } from "@/lib/game/story-rules";
 import { factContextForSeason } from "./episode-facts";
-import { fromBook, tvmazeLinked } from "./outside-numbers";
+import { chancesSaid, fromBook, tvmazeLinked } from "./outside-numbers";
 import { drawNow, sidesFor } from "./sports/score";
 import { keepLines } from "./question-lines";
 import { PLAYOFFS } from "@/lib/sports/playoffs";
@@ -154,9 +154,8 @@ export interface SeeItem {
   by: "results" | "gpt" | "couch" | "people" | "hand" | null;
   /** This game couldn't settle it: it counts for nobody. */
   none?: true;
-  /** An award's: what each of them is worth, by key, and who it goes to on a ballot that leaves it. */
+  /** An award's: what each of them is worth, by key. */
   worth?: Record<string, number>;
-  fill?: string;
 }
 
 export interface QuestionPerson {
@@ -171,8 +170,10 @@ export interface QuestionPerson {
   earned: number;
   /** It came late, tapped in time with no signal (a call on a part of a game). */
   late?: true;
-  /** An award they left, on a ballot they'd picked others on: its favorite, which is what paid or didn't. `answer` is null. */
+  /** An award they left, on a ballot they'd picked others on: who it was filled in with, which is what paid or didn't. `answer` is null. */
   left?: string;
+  /** On a whole ballot: every award they left, and who each was filled in with (awards/ballot.js withLeft). */
+  filled?: Record<string, string>;
 }
 
 export interface QuestionView {
@@ -294,7 +295,7 @@ export interface QuestionView {
   /** docs/PLAN-story-games.md: an episode's questions, answered { [id]: "yes" | "no" } for any of them ([]: nobody's written them yet); absent for any
    *  other question, or while you haven't seen the episode before. */
   see?: SeeItem[];
-  /** They're a ceremony's awards (docs/PLAN-award-shows.md, section 6): one pick is a ballot, and the awards somebody leaves go to their favorites. */
+  /** They're a ceremony's awards (docs/PLAN-award-shows.md, section 6): one pick is a ballot, and the awards somebody leaves are filled in for them. */
   ballot?: true;
   mine: unknown;
   /** How many have answered: a count, nobody named. */
@@ -677,8 +678,11 @@ async function readFrom(h: GameHere, seasonId: string, now: Date, rows?: AnswerR
 const seeItem = (t: Spec.SeeKeyItem, cast: { name: string; goesBy?: string | null; photoUrl?: string | null; seasonCastId?: string | null }[], teams: { name: string; color?: string | null }[]): SeeItem => ({
   id: t.id, question: t.question ?? "", shape: t.shape ?? null, choices: choicesOf(t, cast.map((c) => ({ id: c.seasonCastId, name: c.name, goesBy: c.goesBy, photo: c.photoUrl })), teams), points: t.points ?? 1,
   who: t.who ?? null, photo: (t.who && publicMediaSrc(cast.find((c) => c.name === t.who)?.photoUrl ?? null)) || null,
-  book: !!t.book, right: t.right, why: t.why ?? null, by: t.by ?? null, ...(t.none ? { none: true as const } : {}), ...(t.worth ? { worth: t.worth } : {}), ...(t.fill ? { fill: t.fill } : {}),
+  book: !!t.book, right: t.right, why: t.why ?? null, by: t.by ?? null, ...(t.none ? { none: true as const } : {}), ...(t.worth ? { worth: t.worth } : {}), 
 });
+
+/** A ballot's verdict as a page is sent it: nothing of how likely anybody was, which is only for working out a guess. */
+const toldOf = (v: Verdict | null): Verdict | null => (v?.state === "known" && v.each ? { ...v, each: Object.fromEntries(Object.entries(v.each).map(([id, one]) => [id, Object.assign({}, one, { award: undefined })])) } : v);
 
 /** A13: a trivia round's key at a window (facts.trivia: the batch written after the episode before it), [] when there's none. */
 const roundKey = (r: Read, ep: number) => r.facts.trivia?.get(ep) ?? [];
@@ -814,9 +818,10 @@ export function apart<T extends { questions: QuestionView[] }>(d: T): T {
         ...q, id: `${q.id}:${t.id}`, round: q.id, ask: pastOf(t.question), answer: yesNo ? ("yesNo" as const) : ("choice" as const), options: yesNo ? null : t.choices.map((c) => c.label), see: undefined, points: q.points * t.points, mine: say(said(q.mine, t.id)),
         verdict: t.right ? { state: "known" as const, right: t.right.map(say).filter((x): x is string => x !== null) } : { state: "waiting" as const },
         people: q.people.map((p) => {
-          const b = q.ballot ? withLeft([{ id: t.id, options: t.choices, fill: t.fill }], p.answer as Record<string, string> | null) : null;
-          const a = b ? (b.picked[t.id] ?? null) : said(p.answer, t.id);
-          const has = b ? (b.had[t.id] ?? null) : a;
+          // (A ballot's pick on somebody who's since been withdrawn is nobody's.)
+          const on = said(p.answer, t.id);
+          const a = q.ballot && !t.choices.some((c) => c.key === on) ? null : on;
+          const has = a ?? p.filled?.[t.id] ?? null;
           const right = has === null || !t.right ? null : t.right.includes(has);
           return { ...p, answer: say(a), ...(has !== a ? { left: say(has) ?? undefined } : {}), right, earned: right ? q.points * (t.worth?.[has!] ?? t.points) : 0 };
         }),
@@ -1097,7 +1102,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     if (closed) {
       // Locked: everyone's answers, and how each stands as far as you've seen (the view is cut at your mark).
       // Called off over a player who never got in (lane 6 part 63): who, by name.
-      view1.verdict = v?.state === "off" && v.sat ? { ...v, why: `${satWords(satNames(view as Parameters<typeof satNames>[0], v.sat))}: it doesn't count either way` } : v;
+      view1.verdict = v?.state === "off" && v.sat ? { ...v, why: `${satWords(satNames(view as Parameters<typeof satNames>[0], v.sat))}: it doesn't count either way` } : view1.ballot ? toldOf(v) : v;
       const list = theirs.map((a) => ({ playerId: a.playerId, answer: a.answer }));
       // What each earned there, A9's ways of combining in (a split pot, a rollover's jackpot, a parlay, a shrinking call).
       const earned = graded.earned.get(`${q.id}|${ep}`) ?? new Map<string, number>();
@@ -1111,6 +1116,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
           right: Spec.isRight(q, v as Verdict, { playerId: a.playerId, answer: a.answer }, list, facts),
           earned: earned.get(a.playerId) ?? 0,
           ...lateOf(a),
+          ...(view1.ballot ? { filled: withLeft(facts.see?.get(ep) ?? [], a.answer as Record<string, string> | null, a.playerId).left } : {}),
         }))
         .sort((x, y) => Number(y.you) - Number(x.you) || y.earned - x.earned || x.name.localeCompare(y.name));
       // A14 part 2: the bot's call, once it's closed for you (the grade's facts carry it from the game's lock: botCallsFor).
@@ -1549,8 +1555,8 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
 export async function questionContext(leagueId: string, seasonId: string, told = Infinity): Promise<SpecContext> {
   // A13: and whether the season's research writes the trivia a trivia question is settled by; part 2, what research has returned
   // of each episode fact on the show; A14 part 7, whether the season is linked to TVmaze (an episode's rating).
-  const [book, trivia, facts, tvmaze, written] = await Promise.all([leagueBook(leagueId, seasonId, told), triviaWritten(seasonId), factContextForSeason(seasonId), tvmazeLinked(seasonId), fromBook(seasonId)]);
-  return { ...contextOf(book), trivia, facts, tvmaze, book: written };
+  const [book, trivia, facts, tvmaze, written, chances] = await Promise.all([leagueBook(leagueId, seasonId, told), triviaWritten(seasonId), factContextForSeason(seasonId), tvmazeLinked(seasonId), fromBook(seasonId), chancesSaid(seasonId)]);
+  return { ...contextOf(book), trivia, facts, tvmaze, book: written, ...(chances === undefined ? {} : { chances }) };
 }
 
 /** The rules a game plays by: the couch's own copy (Make it ours), else the season's rulebook, else its show's format read back

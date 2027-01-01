@@ -101,6 +101,7 @@ const Bracket = require('../sequence/bracket.js');
 const Wallet = require('../wallet/index.js');
 const Likely = require('../likely.js');
 const { statLine } = require('../sequence/stats.js');
+const { withLeft } = require('../awards/ballot.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const WAITING = Object.freeze({ state: 'waiting' });
@@ -437,8 +438,8 @@ function seeVerdict(episode, facts) {
   if (!key.length) return facts.episodes.has(episode) ? off("There was nothing asked about it: it doesn't count either way") : WAITING;
   const each = {};
   // (Each by its own choices, more than one of them right where two did it; and worth what it was dealt at: story-shapes.ts pointsFor. An award's choices are each worth their own: awards/ballot.js.)
-  // (One somebody left goes to its favorite, where it has one: `fill`, and `up`, who can still be picked.)
-  for (const t of key) if (Array.isArray(t.right)) each[t.id] = { ...known(t.right), worth: isNum(t.points) ? t.points : 1, ...(isObj(t.worth) ? { worths: t.worth } : {}), ...(t.fill ? { fill: t.fill, up: (t.options || []).map((o) => o.key) } : {}) };
+  // (One somebody left is filled in for them: `award`, the question itself, for awards/ballot.js withLeft.)
+  for (const t of key) if (Array.isArray(t.right)) each[t.id] = { ...known(t.right), worth: isNum(t.points) ? t.points : 1, ...(isObj(t.worth) ? { worths: t.worth } : {}), ...(t.left ? { award: { id: t.id, options: t.options, left: t.left, fill: t.fill, draw: t.draw } } : {}) };
   if (Object.keys(each).length) return { state: 'known', right: [], each };
   return facts.over ? off("Nobody settled them: they don't count either way") : WAITING;
 }
@@ -933,8 +934,8 @@ function onTimeline(q, v, fg, facts) {
 /** Whether an answer is void (A6 on F3): a group answer whose every pick is a group that didn't play the episode as offered. A13:
  *  a trivia answer naming none of the key's questions (the batch was written again after it was answered, or every one it named
  *  was pulled). An episode's questions, one naming none that are settled yet. */
-function voided(q, v, a) {
-  if (isRound(q)) return !!v && isObj(v.each) && !triviaNamed(v, a).length;
+function voided(q, v, a, who) {
+  if (isRound(q)) return !!v && isObj(v.each) && !triviaNamed(v, a, who).length;
   if (q.answer !== 'group' || !v || !Array.isArray(v.held)) return false;
   const mine = picks(q, a);
   return mine.length > 0 && mine.every((x) => !v.held.includes(x));
@@ -1076,21 +1077,20 @@ function eachVerdict(q, episode, facts) {
 }
 
 /** A13: the key's questions a trivia answer ({ id: option }) named, by id; an episode's questions the same. */
-const triviaNamed = (v, a) => (isObj(a) ? Object.keys(v.each).filter((id) => hadIn(v, a, id) !== undefined) : []);
-/** What somebody has for one of them: their own, or an award's favorite where they left that one and picked others (awards/ballot.js withLeft). */
-function hadIn(v, a, id) {
+const triviaNamed = (v, a, who) => (isObj(a) ? Object.keys(v.each).filter((id) => hadIn(v, a, id, who) !== undefined) : []);
+/** What somebody has for one of them: their own, or what was filled in where they left an award and picked others (awards/ballot.js withLeft). `who`: their seat. */
+function hadIn(v, a, id, who) {
   const t = v.each[id];
-  const own = Object.prototype.hasOwnProperty.call(a, id) ? a[id] : undefined;
-  if (!t.fill) return own;
-  return own !== undefined && t.up.includes(own) ? own : Object.keys(a).length ? t.fill : undefined;
+  if (t.award) return withLeft([t.award], a, who).had[id];
+  return Object.prototype.hasOwnProperty.call(a, id) ? a[id] : undefined;
 }
 /** A13: which of a trivia answer's questions are right (one of the key's options; an episode's question can have more than one), and what they come to. */
-const roundRight = (v, a) => triviaNamed(v, a).filter((id) => v.each[id].right.includes(hadIn(v, a, id)));
-const triviaRight = (v, a) => roundRight(v, a).length;
-const roundWorth = (v, a) =>
-  roundRight(v, a).reduce((n, id) => {
+const roundRight = (v, a, who) => triviaNamed(v, a, who).filter((id) => v.each[id].right.includes(hadIn(v, a, id, who)));
+const triviaRight = (v, a, who) => roundRight(v, a, who).length;
+const roundWorth = (v, a, who) =>
+  roundRight(v, a, who).reduce((n, id) => {
     const t = v.each[id];
-    const own = isObj(t.worths) ? t.worths[hadIn(v, a, id)] : undefined;
+    const own = isObj(t.worths) ? t.worths[hadIn(v, a, id, who)] : undefined;
     return n + (isNum(own) ? own : isNum(t.worth) ? t.worth : 1);
   }, 0);
 
@@ -1255,7 +1255,7 @@ function pointsFor(q, v, answers, facts) {
     if (!isObj(v.each)) return out;
     const pts = isNum(q.points) ? q.points : 0;
     for (const a of answers) {
-      const n = roundWorth(v, a.answer);
+      const n = roundWorth(v, a.answer, a.playerId);
       if (n) out.set(a.playerId, (out.get(a.playerId) || 0) + n * pts);
     }
     return out;
@@ -1351,9 +1351,9 @@ function isRight(q, v, mine, answers, facts) {
     return o ? o.right : null;
   }
   // A void answer (A6 on F3: a group that didn't play the episode as it was offered) is neither right nor wrong.
-  if (voided(q, v, q.wager ? (betOf(q, mine.answer) || {}).answer : mine.answer)) return null;
+  if (voided(q, v, q.wager ? (betOf(q, mine.answer) || {}).answer : mine.answer, mine.playerId)) return null;
   // A13: trivia is right when any of its questions are (a life rides on getting one).
-  if (isRound(q)) return isObj(v.each) && triviaRight(v, mine.answer) > 0;
+  if (isRound(q)) return isObj(v.each) && triviaRight(v, mine.answer, mine.playerId) > 0;
   if (q.each || q.answer === 'pairs') {
     if (!isObj(v.each) || !isObj(mine.answer)) return false;
     const base = baseOf(q);

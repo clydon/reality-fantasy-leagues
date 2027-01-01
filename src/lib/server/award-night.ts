@@ -1,8 +1,10 @@
 import { readWinners } from "@/lib/game/awards/ask.js";
-import { ballotOf } from "@/lib/game/awards/ballot.js";
+import { ballotOf, wayOf } from "@/lib/game/awards/ballot.js";
 import { readPage } from "@/lib/game/awards/page.js";
 import { decide, givenAt, MOST_WINNERS, onPage, reached } from "@/lib/game/awards/winners.js";
-import type { SeeKeyItem } from "@/lib/game/game-spec/index.js";
+import * as Spec from "@/lib/game/game-spec/index.js";
+import StateLogic from "@/lib/game/state-logic.js";
+type SeeKeyItem = Spec.SeeKeyItem;
 import type { LeagueState } from "@/lib/game/types";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { askBot } from "./ask-bot";
@@ -191,6 +193,8 @@ export async function askWinners(seasonId: string, o: { bot?: string; budgetMs: 
 
 // ---------- the ballot's answers ----------
 
+/** The game's question that's its ballot, if it has one. */
+export const ballotAsk = (state: LeagueState) => StateLogic.AnswerLogic.questions(state).find((q) => Spec.isSee(q) && q.awards === true);
 /**
  * story-key.ts storyKeyFor's twin: the ballot's awards, in order, as the one episode's questions. An award's winner only where whoever's asking has been told it: `mark` null is the game as it stands,
  * 1 and on the whole show, and before that what this player's been told.
@@ -207,7 +211,7 @@ export async function awardKeyFor(state: LeagueState, leagueId: string, mark: nu
   const { season, couch, user } = rows[0];
   const [awards, won, told] = await Promise.all([askableAwards(season), wonOf(season, couch, user), mark === null || mark >= 1 ? "all" as const : toldTo(user, season, mark)]);
   const known = [...won].filter(([k]) => told === "all" || told.has(k));
-  return new Map([[1, ballotOf(awards, Object.fromEntries(known.map(([k, w]) => [k, w.winners])), Object.fromEntries(known.map(([k, w]) => [k, w.given])))]]);
+  return new Map([[1, ballotOf(awards, Object.fromEntries(known.map(([k, w]) => [k, w.winners])), Object.fromEntries(known.map(([k, w]) => [k, w.given])), wayOf(ballotAsk(state)))]]);
 }
 
 // ---------- the reader ----------

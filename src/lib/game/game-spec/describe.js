@@ -312,6 +312,7 @@ const SEES = 5;
 const isSee = (q) => isObj(q) && q.answer === 'see';
 /** A ceremony's ballot (docs/PLAN-award-shows.md, section 6): its questions are its awards. */
 const isBallot = (q) => isSee(q) && q.awards === true;
+const longShots = (q) => isBallot(q) && q.longShots === true;
 const onlySee = (asks) => asks.length > 0 && asks.every(isSee);
 function questionPhrase(q) {
   const text = askOf(q).replace(/\?$/, '');
@@ -865,7 +866,7 @@ function answersPhrases(given, parlays, put, bank, s, w) {
   // A9's ways of combining, as far as they're the whole game's.
   // G3 part 3: one question naming several (a podium's 3) scores each of them it gets.
   const several = (q) => namesSeveral(q) && q.share === undefined && q.wager === undefined && !isPlayers(q) && !isBeat(q);
-  let said = all((q) => isSum(q) && /\badds? up\b/.test(askOf(q))) ? '' : all(isBallot) ? ' Long shots are worth more.' : all(isSee) ? ' The harder one is to guess, the more it’s worth.' : all(isSum) ? ' What they do adds up.' : all(several) ? ` ${each} for each of them you get.` : ` ${each} for each right answer.`;
+  let said = all((q) => isSum(q) && /\badds? up\b/.test(askOf(q))) ? '' : all(longShots) ? ' Long shots are worth more.' : all(isBallot) ? ` ${each} for each one you get right.` : all(isSee) ? ' The harder one is to guess, the more it’s worth.' : all(isSum) ? ' What they do adds up.' : all(several) ? ` ${each} for each of them you get.` : ` ${each} for each right answer.`;
   // A14 part 1: the players' own answers settle every one, the same way.
   if (all((q) => isPlayers(q) && q.settle.take === ask[0].settle.take && q.share === undefined && q.wager === undefined)) said = ` ${each} when yours is the answer ${ask[0].settle.take === 'minority' ? 'fewest' : 'most'} of you give.`;
   // A14 part 2: every one played against the bot's own call.
@@ -934,7 +935,7 @@ function questionRule(q, w, each, ask, bank, s) {
     // A13: the round of trivia before each one, about the one before it.
     if (q.answer === 'trivia') earn = ` A few questions about the ${w.part} before it and the season so far, the same for everyone: ${pointsWord(pts)} for each one right.`;
     // docs/PLAN-story-games.md: an episode's questions.
-    if (isBallot(q)) earn = ' Pick who wins each award: a long shot is worth more.';
+    if (isBallot(q)) earn = longShots(q) ? ' Pick who wins each award: a long shot is worth more.' : ` Pick who wins each award: ${pointsWord(pts)} for each one right.`;
     else if (q.answer === 'see') earn = ' Five questions about it, the same for everyone, and everybody it could be is a choice.';
     // L4 part 2: a draw's bracket.
     if (q.answer === 'bracket') {
@@ -1915,8 +1916,10 @@ function rulesOf(s, w) {
     const bracketOnly = s.ask.length === 1 && s.ask[0].answer === 'bracket';
     const sees = onlySee(s.ask);
     if (s.ask.some(isBallot)) {
-      rules.push('Pick who wins each award. A right one is worth 1 to 10 points, and long shots are worth more.');
-      rules.push('Any number of picks is fine. One you leave out scores nothing. If two people win one award, both are right.');
+      const q = s.ask.find(isBallot);
+      rules.push(longShots(q) ? 'Pick who wins each award. A right one is worth 1 to 10 points, and long shots are worth more.' : `Pick who wins each award. ${cap(pointsWord(q.points))} for each one right, whoever it is, and the most right wins.`);
+      rules.push(`Any number of picks is fine. Once you've made one, the awards you leave ${q.left === 'favorite' ? 'go to their favorites' : 'are guessed for you'}, and you can change any of it until the show starts.`);
+      rules.push('If two people win one award, both are right.');
       rules.push('Level at the end? The last award that told you apart settles it. The same picks all the way share the win.');
     } else if (sees) {
       const q = s.ask[0];

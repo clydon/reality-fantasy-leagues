@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { settleChances, worths, ballotOf, likeliest, withLeft, levelBy, sheetOrder, FIRST } = require('../src/lib/game/awards/ballot.js');
+const { settleChances, worths, ballotOf, likeliest, drawOf, guessOf, withLeft, wayOf, levelBy, sheetOrder, FIRST } = require('../src/lib/game/awards/ballot.js');
 const Spec = require('../src/lib/game/game-spec/index.js');
 const Bots = require('../src/lib/game/bot-logic.js');
 const S = require('../src/lib/game/state-logic.js');
@@ -13,6 +13,7 @@ const { tableOf } = jiti('../src/lib/game/game-view.ts');
 const { aheadWords } = jiti('../src/lib/game/level-split.ts');
 
 const up = (...likely) => likely.map((l, i) => ({ key: 'abcdefgh'[i], name: `Name ${i}`, likely: l, state: 'in' }));
+const LONG = wayOf({ longShots: true });
 const points = (...likely) => Object.values(worths(up(...likely)).worth);
 
 test('a long shot is worth more: one over the chance, from 1 to 10', () => {
@@ -61,9 +62,10 @@ test('the favorite is the likeliest, where anybody is at 40 or more, and never t
 
 test("an award's a question: only who's in, and what won only where it's said", () => {
   const award = { key: 'best-picture', name: 'Best Picture', nominees: [...up(60, 40), { key: 'x', name: 'Out', likely: 50, state: 'out' }] };
-  const [q] = ballotOf([award]);
+  const [q] = ballotOf([award], {}, {}, LONG);
   assert.deepEqual(q.options.map((o) => o.key), ['a', 'b']);
   assert.deepEqual([q.right, q.worth, q.favorite], [null, { a: 2, b: 3 }, 'a']);
+  assert.deepEqual(((p) => [p.worth, p.favorite, p.fill])(ballotOf([award])[0]), [{ a: 1, b: 1 }, null, null], 'a plain count: a point each, and nobody called the favorite');
   assert.deepEqual(ballotOf([award], { 'best-picture': ['b'] })[0].right, ['b']);
 });
 
@@ -107,18 +109,50 @@ test('level: by when they were given and not by how big, and only once they all 
   assert.equal(levelBy([]), null);
 });
 
-const ASK = { id: 'see', ask: 'Pick the winners', answer: 'see', settle: { by: 'see' }, asked: 'each', closes: 'start', points: 1, awards: true };
+const PLAIN = { id: 'see', ask: 'Pick the winners', answer: 'see', settle: { by: 'see' }, asked: 'each', closes: 'start', points: 1, awards: true };
+/** Long shots pay more, and what's left goes to the favorite: both of a ballot's choices, the other way from how it comes. */
+const ASK = { ...PLAIN, longShots: true, left: 'favorite' };
 const GAME = (ask = ASK) => ({ spec: 1, span: { from: 1, to: 1 }, get: { by: 'none' }, score: { by: 'answers' }, rank: { by: 'total' }, ask: [ask] });
 const facts = (see) => ({ from: 1, to: 1, over: false, episodes: new Map(), names: new Map(), groupNames: new Map(), see: new Map([[1, see]]) });
 
 test('graded by the app: each right pick at its own worth, two winners both right, one not told yet for nobody', () => {
   const awards = [{ key: 'picture', name: 'Picture', nominees: up(60, 25, 15) }, { key: 'song', name: 'Song', nominees: up(50, 30, 20) }, { key: 'score', name: 'Score', nominees: up(90, 10) }];
-  const see = ballotOf(awards, { picture: ['b'], song: ['a', 'c'] });
+  const see = ballotOf(awards, { picture: ['b'], song: ['a', 'c'] }, {}, wayOf(ASK));
   const v = Spec.verdictOf(ASK, 1, facts(see));
   const said = (playerId, answer) => ({ playerId, answer });
   const got = Spec.pointsFor(ASK, v, [said('ann', { picture: 'b', song: 'a', score: 'b' }), said('bo', { picture: 'a', song: 'c' }), said('cy', { score: 'a' })], facts(see));
   // (Cy left Song: its favorite won, for 2.)
   assert.deepEqual([...got], [['ann', 6], ['bo', 5], ['cy', 2]]);
+  // The same night as a plain count: a point for each one right, a long shot or not. (Bo's Score and Cy's two are their own guesses.)
+  const count = ballotOf(awards, { picture: ['b'], song: ['a', 'c'] }, {}, wayOf(PLAIN));
+  const all = { picture: 'b', song: 'a', score: 'b' };
+  const plain = Spec.pointsFor(PLAIN, Spec.verdictOf(PLAIN, 1, facts(count)), [said('ann', all), said('bo', { ...all, picture: 'a' }), said('cy', { ...all, picture: 'a', song: 'b' })], facts(count));
+  assert.deepEqual([...plain], [['ann', 2], ['bo', 1]]);
+});
+
+const MANY = (n, of) => Array.from({ length: n }, (_, i) => of(`p_${i}`));
+test("a guess: by the chances, one person's own, the same every time, and it doesn't move when somebody else goes off the list", () => {
+  const award = { key: 'picture', name: 'Picture', nominees: up(60, 25, 15) };
+  const [q] = ballotOf([award]);
+  const of = (x, n = 4000) => MANY(n, (who) => guessOf(x, who));
+  const share = (x, k) => (100 * of(x).filter((g) => g === k).length) / 4000;
+  for (const [k, want] of [['a', 60], ['b', 25], ['c', 15]]) assert.ok(Math.abs(share(q, k) - want) < 3, `${k}: ${share(q, k)} in 100`);
+  assert.deepEqual(of(q), of(q));
+  // Two awards, or two people whose seats differ by a letter: nothing to do with each other.
+  const other = ballotOf([{ ...award, key: 'picturf' }])[0];
+  const same = MANY(4000, (who) => guessOf(q, who) === guessOf(other, who)).filter(Boolean).length / 40;
+  assert.ok(Math.abs(same - (36 + 6.25 + 2.25)) < 3, `${same} in 100 the same`);
+  // Withdrawn before it starts: only whoever had them has another.
+  const [less] = ballotOf([{ ...award, nominees: award.nominees.map((n) => (n.key === 'b' ? { ...n, state: 'out' } : n)) }]);
+  MANY(500, (who) => [guessOf(q, who), guessOf(less, who)]).forEach(([was, is]) => assert.ok(was === 'b' ? is === 'a' || is === 'c' : is === was));
+  // Withdrawn by hand once it's shut: whoever had them has nobody, and everybody else's stands.
+  const [late] = ballotOf([{ ...award, nominees: award.nominees.map((n) => (n.key === 'b' ? { ...n, state: 'out', late: true } : n)) }]);
+  MANY(500, (who) => [guessOf(q, who), guessOf(late, who)]).forEach(([was, is]) => assert.equal(is, was === 'b' ? null : was));
+  // No chances: any of them. Given none at all beside others who have: hardly ever, and never impossible.
+  const flat = ballotOf([{ ...award, nominees: up(null, null, null, null) }])[0];
+  for (const k of 'abcd') assert.ok(Math.abs(share(flat, k) - 25) < 3);
+  assert.deepEqual(drawOf(up(100, 0)), { a: 100, b: 0.5 });
+  assert.equal(guessOf({ id: 'x', options: [], draw: {} }, 'ann'), null);
 });
 
 test("an award's favorite: the likeliest, however likely; nobody with no chances; and shut, it's never anybody else", () => {
@@ -132,36 +166,65 @@ test("an award's favorite: the likeliest, however likely; nobody with no chances
   assert.equal(likeliest([a, { ...b, state: 'out', late: true }]), 'a');
 });
 
+const GOES = wayOf({ left: 'favorite' });
 const LEFT = [{ key: 'picture', name: 'Picture', nominees: up(60, 25, 15) }, { key: 'song', name: 'Song', nominees: up(20, 50, 30) }, { key: 'sound', name: 'Sound', nominees: up(null, null) }];
 
-test("an award you leave goes to its favorite once it's shut, if you've picked any; and which were picked and which weren't are kept apart", () => {
-  const ballot = ballotOf(LEFT);
+test("where an award you leave goes to its favorite: once it's shut, if you've picked any; and which were picked and which weren't are kept apart", () => {
+  const ballot = ballotOf(LEFT, {}, {}, GOES);
   const mine = { picture: 'b' };
-  assert.deepEqual(withLeft(ballot, mine), { playing: true, picked: { picture: 'b' }, left: { song: 'b' }, had: { picture: 'b', song: 'b' } });
+  assert.deepEqual(withLeft(ballot, mine, 'ann'), { playing: true, picked: { picture: 'b' }, left: { song: 'b' }, had: { picture: 'b', song: 'b' } });
   assert.deepEqual(mine, { picture: 'b' }, 'nothing is written into what they said');
-  for (const none of [null, undefined, {}]) assert.deepEqual(withLeft(ballot, none), { playing: false, picked: {}, left: {}, had: {} });
-  assert.deepEqual(withLeft(ballot, mine, () => false).left, {}, 'still open: still theirs to pick');
-  assert.deepEqual(withLeft(ballot, { picture: 'gone', song: 'a' }), { playing: true, picked: { song: 'a' }, left: { picture: 'a' }, had: { song: 'a', picture: 'a' } }, 'picked somebody who was withdrawn: left');
+  for (const none of [null, undefined, {}]) assert.deepEqual(withLeft(ballot, none, 'ann'), { playing: false, picked: {}, left: {}, had: {} });
+  assert.deepEqual(withLeft(ballot, mine, 'ann', () => false).left, {}, 'still open: still theirs to pick');
+  assert.deepEqual(withLeft(ballot, { picture: 'gone', song: 'a' }, 'ann'), { playing: true, picked: { song: 'a' }, left: { picture: 'a' }, had: { song: 'a', picture: 'a' } }, 'picked somebody who was withdrawn: left');
 });
 
-test("graded by the app: an award left is worth its favorite's points, and somebody who's picked nothing gets nothing", () => {
-  const see = ballotOf(LEFT, { picture: ['b'], song: ['b'], sound: ['a'] });
+test("where an award you leave is guessed: every one of them, chances or none, the same as it's graded by; and what you picked stays what you picked", () => {
+  const ballot = ballotOf(LEFT);
+  const g = withLeft(ballot, { picture: 'b' }, 'ann');
+  assert.deepEqual([g.playing, g.picked, Object.keys(g.left)], [true, { picture: 'b' }, ['song', 'sound']]);
+  assert.deepEqual(g.left, { song: guessOf(ballot[1], 'ann'), sound: guessOf(ballot[2], 'ann') });
+  assert.deepEqual(withLeft(ballot, { picture: 'b' }, 'ann', () => false).left, {});
+  assert.deepEqual(withLeft(ballot, {}, 'ann'), { playing: false, picked: {}, left: {}, had: {} });
+  assert.ok(new Set(MANY(40, (who) => JSON.stringify(withLeft(ballot, { picture: 'b' }, who).left))).size > 3, 'not the same for everybody');
+  // Told the night, each way: everybody's points are what they'd be had they tapped their guesses themselves.
+  for (const ask of [PLAIN, { ...PLAIN, longShots: true }]) {
+    const see = ballotOf(LEFT, { picture: ['b'], song: ['b'], sound: ['a'] }, {}, wayOf(ask));
+    const v = Spec.verdictOf(ask, 1, facts(see));
+    const people = MANY(60, (playerId) => ({ playerId, answer: { picture: 'b' } }));
+    const tapped = people.map((p) => ({ ...p, answer: withLeft(see, p.answer, p.playerId).had }));
+    const [a, b] = [people, tapped].map((x) => Spec.pointsFor(ask, v, x, facts(see)));
+    assert.deepEqual([...a], [...b]);
+    assert.ok(new Set(a.values()).size > 2, 'and they differ');
+    assert.ok(Spec.isRight(ask, v, { playerId: 'p_1', answer: { picture: 'b' } }, people, facts(see)));
+  }
+});
+
+test("graded by the app, the favorite: an award left is worth its favorite's points, and somebody who's picked nothing gets nothing", () => {
+  const see = ballotOf(LEFT, { picture: ['b'], song: ['b'], sound: ['a'] }, {}, wayOf(ASK));
   const v = Spec.verdictOf(ASK, 1, facts(see));
   const said = (playerId, answer) => ({ playerId, answer });
   const got = Spec.pointsFor(ASK, v, [said('ann', { picture: 'b' }), said('bo', { picture: 'b', song: 'b' }), said('cy', { song: 'a' }), said('di', {}), said('ed', { sound: 'a' })], facts(see));
   // (Picture's b is worth 4 and Song's b 2. Sound has no chances, so no favorite: a point to whoever picked it, and nothing to whoever left it.)
   assert.deepEqual(['ann', 'bo', 'cy', 'di', 'ed'].map((p) => got.get(p) ?? 0), [6, 6, 0, 0, 3]);
   const { key } = levelBy(see, true);
-  assert.deepEqual(key(withLeft(see, { picture: 'b' }).had), key(withLeft(see, { picture: 'b', song: 'b' }).had), 'level: by what each of them had, so these two share it');
+  assert.deepEqual(key(withLeft(see, { picture: 'b' }, 'ann').had), key(withLeft(see, { picture: 'b', song: 'b' }, 'bo').had), 'level: by what each of them had, so these two share it');
 });
 
 test("a ballot's a game we can play, closing as the show starts, and it's said as what it is", () => {
-  assert.deepEqual(Spec.specProblems(GAME()), []);
-  for (const bad of [{ closes: 'finale' }, { book: true }, { awards: 'yes' }]) assert.ok(Spec.specProblems(GAME({ ...ASK, ...bad })).length, JSON.stringify(bad));
+  for (const ok of [ASK, PLAIN, { ...PLAIN, left: 'guess' }]) assert.deepEqual(Spec.specProblems(GAME(ok)), []);
+  const ctx = (chances) => ({ awards: true, chances });
+  assert.deepEqual([Spec.specProblems(GAME(PLAIN), ctx(false)).length, Spec.specProblems(GAME(ASK), ctx(false)).length > 0, Spec.specProblems(GAME(ASK), ctx(true)).length], [0, true, 0], 'long shots and favorites want somebody to have said how likely they are');
+  for (const bad of [{ awards: undefined }, { longShots: false }, { left: 'nothing' }, { closes: 'finale' }, { book: true }, { awards: 'yes' }]) assert.ok(Spec.specProblems(GAME({ ...ASK, ...bad })).length, JSON.stringify(bad));
   const d = Spec.describeSpec(GAME(), { show: 'The Lantern Awards' });
   assert.match(d.sentence, /picks who wins each award.* Long shots are worth more\.$/);
   assert.ok(!/five|happens/i.test(d.sentence + d.rules.join(' ')), d.rules.join(' | '));
+  assert.ok(/go to their favorites/.test(d.rules.join(' ')));
   assert.equal(d.rules.length, d.ruleAt.length);
+  const p = Spec.describeSpec(GAME(PLAIN), { show: 'The Lantern Awards' });
+  assert.match(p.sentence, /picks who wins each award.* A point for each one you get right\.$/);
+  assert.ok(!/long shot|favorite|1 to 10/i.test(p.sentence + p.rules.join(' ')) && /are guessed for you/.test(p.rules.join(' ')), p.rules.join(' | '));
+  assert.equal(p.rules.length, p.ruleAt.length);
 });
 
 test('a bot fills in the whole ballot, on a show with no cast, by how likely each one is and never by who won', () => {
@@ -180,10 +243,11 @@ test('a bot fills in the whole ballot, on a show with no cast, by how likely eac
   const out = picks({});
   assert.equal(out.length, 200);
   const on = (award, k) => out.filter((a) => a.answer[award] === k).length;
-  // (Worth 1, 5 and 10: the favorite gets ten picks in thirteen.)
   assert.ok(on('picture', 'a') > 125 && on('picture', 'a') < 180 && on('picture', 'b') > on('picture', 'c'), `${on('picture', 'a')} ${on('picture', 'b')} ${on('picture', 'c')}`);
   assert.ok(on('song', 'a') > 60 && on('song', 'b') > 60);
   assert.deepEqual(picks({ picture: ['c'], song: ['b'] }), out, 'who won changes nothing');
+  const [q] = ballotOf(awards);
+  assert.ok(out.every((a) => a.answer.picture === guessOf(q, a.playerId)), 'the same draw as the guess a person is given');
 });
 
 test('the order of a ballot: the five most people know, faces first and the one everybody waits for last of them; then the rest', () => {

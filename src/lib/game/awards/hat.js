@@ -323,7 +323,7 @@ function dealLate(works, hands, seed) {
  * @param {any[]} awards
  * @param {Record<string, string[]>} [won] only what whoever's asking has been told
  * @param {Record<string, number>} [given] */
-const hatOf = (awards, won = {}, given = {}) => ballotOf(awards, won, given).map((q) => ({ ...q, worth: Object.fromEntries(Object.keys(q.worth).map((k) => [k, 1])), favorite: null, fill: null }));
+const hatOf = (awards, won = {}, given = {}) => ballotOf(awards, won, given).map((q) => ({ ...q, left: null }));
 
 /**
  * Somebody's films as a ballot's answer: for each award, whichever of its nominees are theirs (two, where both are). from: when they were dealt in, if that was after the start: an award given before isn't.

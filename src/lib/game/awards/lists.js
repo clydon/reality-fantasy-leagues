@@ -16,7 +16,7 @@
 /* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, like the formats */
 const { text, plain, same, sameTitle, samePeople, together, freeKey, KINDS } = require('./names.js');
 /* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose */
-const { settleChances, likeliest } = require('./ballot.js');
+const { settleChances, likeliest, drawOf } = require('./ballot.js');
 
 /** Fewer than this isn't an award to pick from; more, and it's likely two read as one. */
 const FEWEST = 2;
@@ -270,12 +270,12 @@ function problems(held) {
   }
   return out;
 }
-/** The awards a game can ask about, whole: in, and nothing wrong with them. `fill`: who each goes to on a ballot that leaves it (ballot.js likeliest).
+/** The awards a game can ask about, whole: in, and nothing wrong with them. `fill` and `draw`: its favorite, and what a guess at it is drawn from, for a ballot that leaves it (ballot.js likeliest, drawOf).
  * @param {any[]} held
  * @returns {any[]} */
 const askable = (held) => {
   const bad = new Set(problems(held).map((p) => p.award));
-  return held.filter((a) => a.state === 'in' && !bad.has(a.key)).map((a) => ({ ...a, fill: likeliest(a.nominees), nominees: a.nominees.filter((n) => n.state === 'in') }));
+  return held.filter((a) => a.state === 'in' && !bad.has(a.key)).map((a) => ({ ...a, fill: likeliest(a.nominees), draw: drawOf(a.nominees), nominees: a.nominees.filter((n) => n.state === 'in') }));
 };
 
 module.exports = { FEWEST, MOST, asList, alike, pairNominees, matchLists, merge, problems, askable };

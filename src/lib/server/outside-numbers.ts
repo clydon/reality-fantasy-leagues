@@ -50,6 +50,16 @@ export async function fromBook(seasonId: string): Promise<boolean> {
   return rows[0]?.from_book === true;
 }
 
+/** Whether anybody's said how likely an award show's nominees are (ctx.chances: a long shot's points and a favorite come from it). Undefined on any other show: not checked. */
+export async function chancesSaid(seasonId: string): Promise<boolean | undefined> {
+  const { rows } = await pool.query(
+    `SELECT EXISTS (SELECT 1 FROM award_nominees n JOIN season_awards a ON a.season_id = n.season_id AND a.key = n.award_key WHERE n.season_id = ss.id AND n.state = 'in' AND a.state = 'in' AND n.likely > 0) AS said
+       FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1 AND s.kind = 'awards'`,
+    [seasonId]
+  );
+  return rows[0]?.said;
+}
+
 /** Whether a season is linked to its TVmaze listing (our check's ctx.tvmaze: an outside number needs it). */
 export async function tvmazeLinked(seasonId: string): Promise<boolean> {
   const { rows } = await pool.query("SELECT listing_id FROM show_seasons WHERE id = $1", [seasonId]);

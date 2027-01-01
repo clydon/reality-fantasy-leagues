@@ -552,7 +552,7 @@ function ballotLevel(w: Walked): Right["level"] {
   const by = ballot && levelBy(ballot, w.facts.over);
   if (!q || !by) return undefined;
   const picks = new Map(w.rows.filter((r) => r.question === q.id && r.episode === n).map((r) => [r.playerId, r.answer as Record<string, string>]));
-  return { on: by.on, key: (p) => by.key(withLeft(ballot, picks.get(p)).had) };
+  return { on: by.on, key: (p) => by.key(withLeft(ballot, picks.get(p), p).had) };
 }
 
 /** Step C2 part 4c: a draft's own questions' lines as `playerId` sees it at `mark`, for a reader that carries them on its own copy (the
@@ -599,9 +599,9 @@ export async function sheetNights(o: { leagueId: string; state: LeagueState; pla
       const v = verdicts.get(`${q.id}|${ep}`) ?? Spec.verdictOf(q, ep, facts);
       // docs/PLAN-story-games.md: an episode's questions, counted one by one ("3 of 5 right").
       if (Spec.isSee(q)) {
-        // (A ballot's are all its awards: one they left went to its favorite, and counts for them as it does in their points.)
+        // (A ballot's are all its awards: one they left was filled in, and counts for them as it does in their points.)
         const ballot = q.awards === true ? (facts.see?.get(ep) ?? []) : null;
-        const said = Object.entries(ballot ? withLeft(ballot, mine.answer as Record<string, string> | null).had : ((mine.answer ?? {}) as Record<string, string>));
+        const said = Object.entries(ballot ? withLeft(ballot, mine.answer as Record<string, string> | null, mine.playerId).had : ((mine.answer ?? {}) as Record<string, string>));
         const each = v.state === "known" ? (v.each ?? {}) : {};
         n.answered += said.length;
         n.settled += v.state === "off" ? said.length : said.filter(([id]) => each[id]).length;
