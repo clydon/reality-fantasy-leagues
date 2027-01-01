@@ -233,7 +233,7 @@ test("at your own pace the plate names its game and what follows, in the order a
   // Home has Pick Two first.
   const s = stripState(showOf([a, b, c], { seenThrough: 3, moves: [move("b", "Pick Two"), move("a", "Pool Party"), move("c", "Called It")] }));
   assert.deepEqual([s.tone, s.todo.leagueId, s.todo.line, s.open.leagueId], ["due", "b", "Pick Two · until you start watching", "b"]);
-  assert.equal(thenWords(s.todo.rest), "Then 2 more: Pool Party and Called It");
+  assert.equal(thenWords(s.todo.rest), "Then 2 more games: Pool Party and Called It");
   const one = stripState(showOf([a], { seenThrough: 3, moves: [move("a", "Pool Party")] }));
   assert.equal(one.todo.line, undefined, "one game: nobody has to be told which");
 });

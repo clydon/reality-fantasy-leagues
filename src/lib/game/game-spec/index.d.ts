@@ -295,6 +295,8 @@ export interface SpecQuestion {
   /** Its key, for its answers (game_answers.question): letters, digits, ".", "_" or "-", up to 40. */
   id: string;
   ask: string;
+  /** Somebody's own words for it: never reworded (does-what.js). */
+  own?: boolean;
   /** group: a tribe or team (A6). order, confidence, chips, split, pairs (A8). side: sports. calls: the show's calls (Weekly
    *  Calls'). trivia (A13): the round before each episode, from its trivia key, answered { [trivia question id]: option }. */
   answer: "person" | "group" | "side" | "yesNo" | "number" | "overUnder" | "choice" | "calls" | "order" | "confidence" | "chips" | "split" | "pairs" | "trivia" | "see" | "bracket" | "ticket";

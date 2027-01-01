@@ -19,7 +19,7 @@ import { LINE_ROOM, PINNED_ROOM, watchLine } from "@/lib/game/watch-line";
 import { GroupTag } from "./night-parts";
 import { useGameChanges } from "./live-cards";
 import { CardMini, sipsOf, sipWord, squaresToLine, useSips } from "./bingo";
-import { answerWords, momentMark, openSheet, payTag } from "./questions";
+import { answerWords, momentMark, openSheet, payTag, shortAsk } from "./questions";
 import { levelWords } from "@/lib/game/level-split";
 
 // The watch along's overview (docs/design-round/wa-overview-intent.md, -pfd.md, -shape.md; its shelf: ui/shelf.tsx; the user, 2026-12-19: "a quick reference
@@ -526,16 +526,6 @@ function CardTonight({ n, night }: { n: number; night: OwnNight }) {
 
 const idList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" && v ? [v] : []);
 const ordinal = (k: number) => `${k}${k % 10 === 1 && k % 100 !== 11 ? "st" : k % 10 === 2 && k % 100 !== 12 ? "nd" : k % 10 === 3 && k % 100 !== 13 ? "rd" : "th"}`;
-/** A yes/no's ask, short for the row ("Is an idol found?" "Idol found?"). */
-const shortAsk = (ask: string) => {
-  const s = ask.replace(/^(is|are|will|does|do|did)\s+(an?\s+|the\s+)?/i, "");
-  return s.charAt(0).toUpperCase() + s.slice(1);
-};
-/** A yes or no question's tag on the row (the check: "Anyone find an idol?" was cut to "Anyone find"): "Find an idol?". */
-const tagOf = (ask: string) => {
-  const t = shortAsk(ask).replace(/^(does\s+)?any(one|body)\s+/i, "");
-  return t.charAt(0).toUpperCase() + t.slice(1);
-};
 
 /**
  * A game of questions' row (lane 5, C34), from its sheet for tonight as its page reads it: your answers (C34's W8: a face a person
@@ -613,7 +603,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
         if ((q.answer === "person" || q.answer === "group") && ids.length === 1 && nameOf(ids[0]))
           // What the bet is on with its stake (two bets on one face read the same: "Cristian 20" twice).
           return face(q.id, nameOf(ids[0])!, <span className="flex items-center gap-1 whitespace-nowrap text-muted-foreground">{tick(m)}<span className="type-num">{stake}</span> · {[shortAsk(q.ask).replace(/^Who\s+/i, "").replace(/\?$/, ""), m == null ? payTag(q) : null].filter(Boolean).join(" · ")}</span>, m, `Your bet: ${nameOf(ids[0])} ${shortAsk(q.ask).replace(/^Who\s+/i, "").replace(/\?$/, "")}, ${stake}`);
-        return words(q.id, q.answer === "yesNo" ? tagOf(q.ask) : q.ask, answerWords(q, pick, cast), m, stake);
+        return words(q.id, q.answer === "yesNo" ? shortAsk(q.ask) : q.ask, answerWords(q, pick, cast), m, stake);
       }),
     };
   }
@@ -676,7 +666,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
       const what = (q.settle as { by?: string }).by === "players" ? (pays ? null : "most of us") : shortAsk(q.ask).replace(/^Who\s+/i, "").replace(/\?$/, "");
       if ((q.answer === "person" || q.answer === "group") && ids.length === 1 && nameOf(ids[0]))
         return face(q.id, nameOf(ids[0])!, <span className="flex items-center gap-1 whitespace-nowrap text-muted-foreground">{tick(m)}{[what, pays].filter(Boolean).join(" · ")}</span>, m, `Your answer, ${q.ask} ${nameOf(ids[0])}${pays ? `, ${pays}` : ""}`);
-      return words(q.id, q.answer === "yesNo" ? tagOf(q.ask) : q.ask, answerWords(q, v, cast), m, pays ?? undefined);
+      return words(q.id, q.answer === "yesNo" ? shortAsk(q.ask) : q.ask, answerWords(q, v, cast), m, pays ?? undefined);
     }),
   };
 }

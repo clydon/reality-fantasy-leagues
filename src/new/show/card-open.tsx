@@ -23,7 +23,7 @@ import { ChangedPart, CoopNights, CutsPart, EpisodesWonPart, GoalsNext, GoalsNig
 import { Face } from "./parts";
 import { PersonTile } from "./people-look";
 import { bestLineup, slotsOf } from "./season-story";
-import { idList, shownAsks, stillIn, verdictLine, verdictWords } from "./questions";
+import { idList, nothingLeft, shownAsks, stillIn, verdictLine, verdictWords } from "./questions";
 import { someNamed, teamNamed } from "@/lib/game/people-named";
 
 // The Games tab's card opened in place (lane 7 part 16; docs/design-round/l7-p16-card-shape.md): one list, everyone in the order that wins
@@ -265,6 +265,8 @@ function useAsked({ show, g, gl, n }: Pick<Props, "show" | "g" | "gl" | "n">): {
     // Season calls before a point (A6): whom each picked to win, and the most each can still get.
     if (gl.field.some((p) => p.value !== 0)) return none;
     const s = stillIn(d, g.cast, gl.field);
+    // (Nothing left to win is said in words, never "up to 0".)
+    const values = Object.fromEntries(s.map((x) => [x.playerId, x.most > 0 ? `up to ${num(x.most)}` : ""]));
     const o = overUnderOf(g);
     const said = (pid: string) => d.questions.find((x) => x.id === o?.id)?.people.find((x) => x.playerId === pid)?.answer;
     if (o) {
@@ -272,16 +274,16 @@ function useAsked({ show, g, gl, n }: Pick<Props, "show" | "g" | "gl" | "n">): {
       return {
         ...none,
         line: count == null ? null : `${o.what ?? "The count"}: ${num(count)} so far`,
-        extras: Object.fromEntries(s.map((x) => [x.playerId, { words: typeof said(x.playerId) === "string" ? `${said(x.playerId)} ${num(o.line)}` : "no answer" }])),
-        values: Object.fromEntries(s.map((x) => [x.playerId, `up to ${num(x.most)}`])),
+        extras: Object.fromEntries(s.map((x) => [x.playerId, { words: typeof said(x.playerId) === "string" ? `${said(x.playerId)} ${num(o.line)}` : nothingLeft(x) }])),
+        values,
         order: s.map((x) => x.playerId),
       };
     }
     return {
       line: null,
       asked: [],
-      extras: Object.fromEntries(s.map((x) => [x.playerId, { plays: x.winner ? [{ id: x.winner.id, name: castName(g.cast.find((k) => k.id === x.winner!.id), g), photo: x.winner.photo, amount: null, up: false, gone: x.winner.gone, word: x.winner.gone ? "to win, gone home" : "to win", tag: null, why: null }] : [], words: x.winner ? null : "no pick to win" }])),
-      values: Object.fromEntries(s.map((x) => [x.playerId, `up to ${num(x.most)}`])),
+      extras: Object.fromEntries(s.map((x) => [x.playerId, { plays: x.winner ? [{ id: x.winner.id, name: castName(g.cast.find((k) => k.id === x.winner!.id), g), photo: x.winner.photo, amount: null, up: false, gone: x.winner.gone, word: x.winner.gone ? "to win, gone home" : "to win", tag: null, why: null }] : [], words: nothingLeft(x) ?? (x.winner ? null : "no pick to win") }])),
+      values,
       order: s.map((x) => x.playerId),
       pending: false,
     };

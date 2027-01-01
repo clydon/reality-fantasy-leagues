@@ -196,7 +196,7 @@ test("the engine's windows: where each opens, which an answer is for, phase wind
   const late2 = G.describeSpec(game([GONE, WITHIN, PHASE], { extras: { lateLock: { hours: 24 } } }));
   assert.deepEqual(late2.rules.slice(1, 4), [
     "Every two episodes, before the first: Who'll be gone in the next two? 2 points if you're right.",
-    "Before each episode, about it and the next two: An idol played in the next three? 1 point if you're right.",
+    "Before each episode, about it and the next two: Is an idol played in the next three? 1 point if you're right.",
     "Once a phase, as it begins: Who finds an idol this phase? Name two: 1 point for each one right.",
   ]);
   assert.ok(!late2.rules.some((r) => /Watching late|hours after it airs/.test(r)));

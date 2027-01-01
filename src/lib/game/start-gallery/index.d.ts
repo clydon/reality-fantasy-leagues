@@ -53,6 +53,8 @@ export interface Base {
   few?: { plain: string; line: string; about: string; effort: string; spec: Spec };
   /** The fewest it's a game with. */
   people?: number;
+  /** How many it asks an episode, where its name says so (Three guesses): it finds that many on any show that has them. */
+  asks?: number;
   /** Everybody's dealt out evenly; back up to three at the merge; the couch's misses go by how long it is. */
   deal?: true;
   refill?: true;
