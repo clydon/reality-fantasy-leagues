@@ -28,6 +28,7 @@ import { Roster } from "../show/roster";
 import { Games } from "../show/games";
 import { HowItWorksPage } from "../show/how-it-works";
 import { LeftRevealRow, MorningSheet, RevealScreen } from "../show/reveal";
+import { PaceRevealAgain } from "../show/pace-plate";
 import { ShowStatsPage } from "../show/stats";
 import { Tonight } from "../show/tonight";
 import { WaiverOverlays } from "../show/waivers";
@@ -272,6 +273,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           <PickHost show={show} seasonId={seasonId} />
           <RemindSheet show={show} />
           <RevealScreen show={show} seasonId={seasonId} />
+          <PaceRevealAgain show={show} seasonId={seasonId} />
           <MorningSheet show={show} seasonId={seasonId} />
           <GettingReadySheet seasonId={seasonId} />
           <EpisodeAskHost show={show} seasonId={seasonId} />

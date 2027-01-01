@@ -271,6 +271,21 @@ export function EpisodeGifStrip({ target, ep, cols = 3, onCard }: { target: GifT
   );
 }
 
+/** Your GIF, as a button beside Share (a reveal's end): the picture of yours once it's in. */
+export function EpisodeGifButton({ target }: { target: GifTarget }) {
+  const mine = useEpisodeGifs(target.seasonId, target.couchId, target.episode).data?.mine;
+  return (
+    <Btn wide className="px-2" data-gif-add={mine ? undefined : true} data-gif-mine={mine ? true : undefined} onClick={() => openGif(target)}>
+      {/* (One box for either: the words don't move as yours comes in.) */}
+      <span className="grid size-[22px] flex-none place-items-center overflow-hidden rounded-[3px]" aria-hidden>
+        {/* eslint-disable-next-line @next/next/no-img-element -- KLIPY's own picture */}
+        {mine ? <img src={mine.url} alt="" className="size-[22px] object-cover" /> : <Plus className="size-[18px]" />}
+      </span>
+      Your GIF
+    </Btn>
+  );
+}
+
 /** A row that opens React with a GIF (Tonight, the episode page): React, or yours and how many on the couch too. */
 export function GifRow({ target, line }: { target: GifTarget; line: EpisodeGifLine | undefined }) {
   const say = useSay();
