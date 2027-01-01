@@ -4,6 +4,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { codeFrom } from "./filter";
 import { FANS, LOBBY, type Area, type Came, type CameTo, type Desk, type GameOn, type Lobbies as Door, type Note, type Reddit, type Spent, type Trouble, type Want } from "./protocol";
+import { FOOTBALL, leagueOf } from "./sports";
 import { mark, type Env, type RoomObject } from "./worker";
 
 interface Kept {
@@ -13,6 +14,8 @@ interface Kept {
   teams: string[];
   starts: number;
   event: string;
+  /** Where it isn't football. */
+  league?: string;
   n: number;
   /** With whoever's only watching (room.ts `shown`); absent from one that hasn't said. */
   near?: number;
@@ -179,8 +182,11 @@ export class Lobbies extends DurableObject<Env> {
     if (!this.open) return { on: false, games: {} };
     const games: Door["games"] = {};
     for (const event of new Set(this.all.map((x) => x.event))) {
-      const x = pick(this.all.filter((y) => y.event === event && !y.closes));
-      if (x?.n) games[event] = { n: x.n, faces: x.faces };
+      const all = this.all.filter((y) => y.event === event && !y.closes);
+      // (One number's one game's. Somebody who says it's another sport's has a lobby to himself, and the door goes on counting the one everybody's in.)
+      const most = all.reduce<Kept | null>((a, b) => (a && a.n >= b.n ? a : b), null);
+      const x = pick(all.filter((y) => leagueOf(y) === leagueOf(most!)));
+      if (x?.n) games[event] = { ...(x.league && { league: x.league }), n: x.n, faces: x.faces };
     }
     const used = usedOf(this.day.spent, this.all, this.day.asked);
     return { on: true, ...(!this.spare() && { full: true }), ...(used >= 70 && { used }), games };
@@ -221,7 +227,7 @@ export class Lobbies extends DurableObject<Env> {
       return (this.keep(now), { id: to });
     }
     for (;;) {
-      const x = pick(this.all.filter((y) => y.event === game.event && !y.closes && !tried.has(y.id)));
+      const x = pick(this.all.filter((y) => y.event === game.event && leagueOf(y) === game.league && !y.closes && !tried.has(y.id)));
       if (!x) break;
       tried.add(x.id);
       const r = await this.room(x.id).hold(key, ip, from);
@@ -240,7 +246,7 @@ export class Lobbies extends DurableObject<Env> {
     const letters = await this.lettersFor(id, game);
     const dies = await this.room(id).lobby(id, game, Math.min(LOBBY.holds, Number(this.env.HOLDS) || LOBBY.holds), letters);
     await this.room(id).hold(key, ip, from);
-    this.all.push({ id, ...(letters && { letters }), event: game.event, teams: game.teams.map((t) => t[0]), starts: game.starts, n: 0, faces: [], full: false, at: now, dies, opened: now, spent: NONE });
+    this.all.push({ id, ...(letters && { letters }), event: game.event, ...(game.league !== FOOTBALL && { league: game.league }), teams: game.teams.map((t) => t[0]), starts: game.starts, n: 0, faces: [], full: false, at: now, dies, opened: now, spent: NONE });
     this.keep(now, true);
     return { id };
   }
@@ -412,7 +418,7 @@ export class Lobbies extends DurableObject<Env> {
     return {
       on: this.open,
       set: this.on != null,
-      lobbies: [...this.all].sort((a, b) => b.n - a.n).map(({ id, letters, event, teams, starts, n, near = n, full, opened, closes }) => ({ id, ...(letters && { letters }), event, teams, starts, n, near, full, opened, ...(closes && { closes }) })),
+      lobbies: [...this.all].sort((a, b) => b.n - a.n).map(({ id, letters, event, league, teams, starts, n, near = n, full, opened, closes }) => ({ id, ...(letters && { letters }), event, ...(league && { league }), teams, starts, n, near, full, opened, ...(closes && { closes }) })),
       // Never a connection's mark: it's nothing to anybody but here.
       trouble: [...this.trouble].reverse().map((x) => (({ mark: _, quieted: __, ...rest }) => (void _, void __, { ...rest, ...(this.silenced(x, now) && { silenced: true }) }))(x)),
       used: usedOf(this.day.spent, this.all, this.day.asked),

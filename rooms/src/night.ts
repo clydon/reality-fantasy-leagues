@@ -19,9 +19,17 @@ import type { Along, Body } from "./protocol";
 import type { RoomState } from "./room";
 
 /** The ones about the next few minutes, each with its sport's name in front (src/lib/sports/quick.ts), which are told by their kind, a side, somebody and a line; and what a sport's answers are called,
- *  where that isn't yes or no or a side. */
-export const QUICK = ["football-line", "football-first", "football-catch", "football-down", "football-before", "football-how", "football-ball", "football-opens"] as const;
-export const SAID = { football: ["run", "throw", "td", "fg"] } as const;
+ *  where that isn't yes or no, a side or somebody. (Every one basketball, hockey and baseball have is one of these, the long ones too.) */
+export const QUICK = [
+  "football-line", "football-first", "football-catch", "football-down", "football-before", "football-how", "football-ball", "football-opens",
+  "basketball-opens", "basketball-man", "basketball-trip", "basketball-three", "basketball-first", "basketball-run", "basketball-player", "basketball-quarter", "basketball-half", "basketball-margin", "basketball-back",
+  "hockey-opens", "hockey-draw", "hockey-shot", "hockey-goal", "hockey-two", "hockey-five", "hockey-penalty", "hockey-race", "hockey-man", "hockey-next", "hockey-shots", "hockey-total", "hockey-point", "hockey-saves", "hockey-more", "hockey-tie",
+  "baseball-opens", "baseball-hit", "baseball-k", "baseball-up", "baseball-two", "baseball-pitches", "baseball-first", "baseball-score", "baseball-walk", "baseball-back", "baseball-next", "baseball-man", "baseball-ks", "baseball-homer", "baseball-total", "baseball-more", "baseball-tie",
+] as const;
+export const SAID = { football: ["run", "throw", "td", "fg"], basketball: ["two", "three"], baseball: ["ball", "strike"] } as const;
+/** Where one of those is over with (src/lib/sports/ask-breaks.ts BreakAsk). */
+const BY = ["stop", "period", "half", "end"] as const;
+const HALF_OF = ["top", "bottom"] as const;
 /** What a question's about, as the app's own pickers make them (src/lib/sports/call-prompt.ts, ask-pace.ts). */
 export const KINDS = ["drive", "player", "pair", "points", "half", "touchdown", "again", "next", "ends", ...QUICK] as const;
 const CALLS = ["yes", "more", "outscores", "next", "drive", "quick"] as const;
@@ -49,6 +57,11 @@ export interface About {
   /** A quick one's line to get to, in yards from the end zone they're after, and the home side it's measured from. */
   line?: number;
   home?: string;
+  /** Where it's over with: the next timeout or the period's end; which period, and half of an inning; and how many seconds into it. */
+  by?: (typeof BY)[number];
+  period?: number;
+  half?: (typeof HALF_OF)[number];
+  clock?: number;
 }
 /** What everybody said to one thing: a letter a seat ("0" the first of its choices, "1" the second, "-" nothing), then for each that said something, in the seats' order, how much on it and how many seconds it took. */
 export interface SaidBy {
@@ -107,13 +120,17 @@ function aboutOf(b: Body): { about: About; choices: [string, string]; odds: [num
     if (quick && (a.of !== b.kind || !on(QUICK, a.of))) return null;
     if (quick && a.line !== undefined) if (small(a.line)) about.line = a.line; else return null;
     if (quick && a.home !== undefined) if (number(a.home)) about.home = a.home; else return null;
-    const of = more ? more.map((x) => bare(x?.id)) : quick ? (a.who !== undefined ? [bare(a.who)] : []) : a.of !== undefined ? [bare(a.of)] : [];
+    if (quick && a.by !== undefined) if (on(BY, a.by)) about.by = a.by; else return null;
+    if (quick && a.period !== undefined) if (small(a.period)) about.period = a.period; else return null;
+    if (quick && a.half !== undefined) if (on(HALF_OF, a.half)) about.half = a.half; else return null;
+    if (quick && a.clock !== undefined) if (small(a.clock)) about.clock = a.clock; else return null;
+    const of = more ? more.map((x) => bare(x?.id)) : quick ? [a.who, a.and].flatMap((x) => (x !== undefined ? [bare(x)] : [])) : a.of !== undefined ? [bare(a.of)] : [];
     if (of.length > 2 || !of.every(number)) return null;
     if (of.length) about.of = of as string[];
   }
   // One player against another is answered by a name on the phone: here it's their number.
   const word = (k: unknown) => k === "yes" || k === "no" || (quick && on(SAID[(b.kind as string).split("-")[0] as keyof typeof SAID] ?? [], k));
-  const all = Object.entries((b.odds ?? {}) as Record<string, number>).map(([k, n]) => [word(k) ? k : more ? bare(more.find((x) => x?.name === k)?.id) : k, n] as const);
+  const all = Object.entries((b.odds ?? {}) as Record<string, number>).map(([k, n]) => [word(k) ? k : more ? bare(more.find((x) => x?.name === k)?.id) : bare(k), n] as const);
   if (all.length !== 2 || !all.every(([k, n]) => (word(k) || number(k)) && small(n)) || all[0][0] === all[1][0]) return null;
   return { about, choices: all.map((x) => x[0]) as [string, string], odds: all.map((x) => x[1]) as [number, number] };
 }
