@@ -1,5 +1,5 @@
 import { saysNothing } from "@/lib/game/awards/ask.js";
-import { ballotOf, FIRST, levelBy, sheetOrder } from "@/lib/game/awards/ballot.js";
+import { ballotOf, FIRST, levelBy, sheetOrder, withLeft } from "@/lib/game/awards/ballot.js";
 import { beside, couchAwards, deservedOf } from "@/lib/game/awards/deserved.js";
 import { knownTonight } from "@/lib/game/awards/facts.js";
 import { plain } from "@/lib/game/awards/names.js";
@@ -33,6 +33,7 @@ import { nameWontDo } from "./typed";
 //   a friend's pick            once you've picked that award yourself, or picks have closed. How many have picked is always there
 //   who won                    whoever's tapped it open or said so, and nobody by any other way. "There's a winner in" before that
 //   who somebody said deserved it   whoever's been told who won it and has said so themselves. Nobody with no account says
+//   what somebody left         that it went to the favorite, once picks have closed on it. It's worked out as it's read, and never written down
 //   everybody's points         over the awards you've been told, and no more
 //   a guest's "who won"        their own screen (somebody in the game and not on its couch)
 
@@ -99,9 +100,15 @@ export interface BallotAward {
   flat: boolean;
   nominees: BallotNominee[];
   pick: string | null;
+  /** Who it goes to for whoever leaves it and has picked another: the likeliest. Null where nobody's said how likely any of them is. */
+  favorite: string | null;
+  /** Yours went there: you'd left it when picks closed. */
+  left: boolean;
   picked: number;
-  /** Who's on whom, by nominee; null while you haven't picked. */
+  /** Who's on whom, by nominee; null while you haven't picked. Only what each of you picked. */
   on: Record<string, string[]> | null;
+  /** Whose went to the favorite, once picks have closed. */
+  leftBy: string[];
   /** There's a winner to open. */
   covered: boolean;
   won: BallotWon | null;
@@ -118,13 +125,17 @@ export interface BallotPerson {
   /** Whose phone they're on ("Riley"), and whether it's yours, so they're yours to pick for till it starts. */
   phone: string | null;
   yours: boolean;
+  /** How many they've picked, and how many they left that went to the favorite, once picks have closed on those. */
   picked: number;
+  left: number;
+  /** They've picked at least one. Nobody else is on the table: no points and no place. */
+  playing: boolean;
   /** Of the awards you've both picked, how many the same. */
   same: number;
   both: number;
   points: number;
   right: number;
-  place: number;
+  place: number | null;
 }
 export interface BallotPage {
   leagueId: string;
@@ -247,44 +258,45 @@ async function asTold(r: Read, awards: Award[], at: number | null) {
 }
 type Told = Awaited<ReturnType<typeof asTold>>;
 const paidBy = (q: SeeKeyItem, pick: string | undefined): number => (pick && q.right?.includes(pick) ? (q.worth?.[pick] ?? 1) : 0);
+/** Everything of somebody's: what they picked, and what went to the favorite where it's closed (withLeft). */
+const ballotIn = (r: Read, t: Told, picks: Record<string, string> | undefined) => withLeft(t.ballot, picks, (k) => shut(r, t.told, k));
 function wonBy(w: Won | undefined, q: SeeKeyItem, pick: string | undefined): BallotWon | null {
   return w ? { winners: w.winners, final: w.final, ours: w.by.includes("couch"), mine: w.by.includes("self"), disputed: w.against.length > 0, given: w.given, right: pick ? w.winners.includes(pick) : null, paid: paidBy(q, pick) } : null;
 }
-/** Somebody's picks that still stand: one on somebody who's since been withdrawn is nobody's, and that award's open for them again. */
-const standing = (t: Told, picks: Record<string, string> | undefined): Record<string, string> => {
-  const open = new Map(t.ballot.map((q) => [q.id, (q.options ?? []).map((o) => (typeof o === "string" ? o : o.key))]));
-  return Object.fromEntries(Object.entries(picks ?? {}).filter(([a, n]) => open.get(a)?.includes(n)));
-};
-/** Everybody in it, the one ahead first, over the awards whoever's asking has been told. Level at the end, the last award that told two apart puts one ahead (levelBy); level before, they share the place. */
+/** Everybody in it, the one ahead first and whoever's picked nothing last, over the awards whoever's asking has been told. Level at the end, the last award that told two apart puts one ahead (levelBy); level before, they share the place. */
 function peopleOf(r: Read, picks: Map<string, Record<string, string>>, t: Told): { people: BallotPerson[]; settledBy: string | null } {
   const all = seats(r);
   const names = new Map<string, string>(all.flatMap((p) => ((u) => (u ? [[u, p.name] as [string, string]] : []))(r.h.userOf(p.id))));
-  const mine = r.me ? standing(t, picks.get(r.me)) : undefined;
+  const mine = r.me ? ballotIn(r, t, picks.get(r.me)).picked : undefined;
   const level = levelBy(t.ballot as Parameters<typeof levelBy>[0]);
   const rows = all.map((p) => {
-    const has = standing(t, picks.get(p.id));
-    const both = mine && p.id !== r.me ? Object.keys(has).filter((a) => mine[a]) : [];
-    const hit = t.ballot.filter((q) => paidBy(q, has[q.id]) > 0);
+    const b = ballotIn(r, t, picks.get(p.id));
+    // (How alike you are is by what each of you picked: two who left the same award agreed on nothing.)
+    const both = mine && p.id !== r.me ? Object.keys(b.picked).filter((a) => mine[a]) : [];
+    const hit = t.ballot.filter((q) => paidBy(q, b.had[q.id]) > 0);
     return {
-      key: level?.key(has) ?? [],
+      key: level?.key(b.had) ?? [],
       row: {
         id: p.id, userId: r.h.userOf(p.id), name: p.name, color: p.color, you: p.id === r.me, bot: !!p.automated, phone: p.phone ? (names.get(p.phone) ?? "somebody else") : null, yours: !!p.phone && p.phone === r.user.id,
-        picked: Object.keys(has).length, same: both.filter((a) => has[a] === mine![a]).length, both: both.length, points: hit.reduce((n, q) => n + paidBy(q, has[q.id]), 0), right: hit.length, place: 1,
+        picked: Object.keys(b.picked).length, left: Object.keys(b.left).length, playing: b.playing, same: both.filter((a) => b.picked[a] === mine![a]).length, both: both.length,
+        points: hit.reduce((n, q) => n + paidBy(q, b.had[q.id]), 0), right: hit.length, place: null as number | null,
       } satisfies BallotPerson,
     };
   });
   const apart = (x: (typeof rows)[number], y: (typeof rows)[number]) => x.key.findIndex((v, i) => v !== y.key[i]);
-  const sort = (x: (typeof rows)[number], y: (typeof rows)[number]) => y.row.points - x.row.points || ((i) => (i < 0 ? 0 : y.key[i] - x.key[i]))(apart(x, y));
+  const sort = (x: (typeof rows)[number], y: (typeof rows)[number]) => Number(y.row.playing) - Number(x.row.playing) || y.row.points - x.row.points || ((i) => (i < 0 ? 0 : y.key[i] - x.key[i]))(apart(x, y));
   rows.sort((x, y) => sort(x, y) || x.row.name.localeCompare(y.row.name));
-  rows.forEach((x, i) => (x.row.place = i && !sort(rows[i - 1], x) ? rows[i - 1].row.place : i + 1));
+  rows.forEach((x, i) => (x.row.place = !x.row.playing ? null : i && !sort(rows[i - 1], x) ? rows[i - 1].row.place : i + 1));
   const at = rows[1] && rows[0].row.points > 0 && rows[0].row.points === rows[1].row.points ? apart(rows[0], rows[1]) : -1;
   return { people: rows.map((x) => x.row), settledBy: at >= 0 ? (level!.on[at] ?? null) : null };
 }
-const sharesOf = (r: Read, picks: Map<string, Record<string, string>>, award: string, up: string[], mine: string | null, closed: boolean) => {
+const sharesOf = (r: Read, picks: Map<string, Record<string, string>>, award: string, up: string[], mine: string | null, closed: boolean, favorite: string | null) => {
   const had = seats(r).flatMap((p) => ((n) => (n && up.includes(n) ? [[p.id, n] as const] : []))(picks.get(p.id)?.[award]));
   // (A friend's pick is theirs till you've made your own; whoever's only looking on waits for the start.)
   const on = mine || closed ? had.reduce<Record<string, string[]>>((o, [p, n]) => ((o[n] = [...(o[n] ?? []), p]), o), {}) : null;
-  return { picked: had.length, on };
+  const picked = new Set(had.map(([p]) => p));
+  const leftBy = closed && favorite ? seats(r).filter((p) => !picked.has(p.id) && Object.keys(picks.get(p.id) ?? {}).length).map((p) => p.id) : [];
+  return { picked: had.length, on, leftBy };
 };
 
 /** An award whose winner whoever's asking has been told of, while or after it's on: who deserved it can be said, and what friends said can be shown. */
@@ -316,9 +328,12 @@ export async function ballotPage(user: SessionUser, seasonId: string, league: un
     const keys = up.map((n) => n.key);
     const had = r.me ? picks.get(r.me)?.[a.key] : undefined;
     const pick = had && keys.includes(had) ? had : null;
+    const favorite = q.get(a.key)!.fill ?? null;
+    const shares = sharesOf(r, picks, a.key, keys, pick, shut(r, t.told, a.key), favorite);
+    const left = !!r.me && shares.leftBy.includes(r.me);
     return {
-      key: a.key, name: a.name, called: w?.called || a.name, short: w?.short || w?.called || a.name, about: w?.about ?? "", kind: a.kind, onTv: a.onTv, first: i < FIRST, flat: a.nominees.every((n) => n.likely === null), nominees: up, pick,
-      ...sharesOf(r, picks, a.key, keys, pick, shut(r, t.told, a.key)), covered: t.covered.has(a.key), won: wonBy(t.won.get(a.key), q.get(a.key)!, pick ?? undefined),
+      key: a.key, name: a.name, called: w?.called || a.name, short: w?.short || w?.called || a.name, about: w?.about ?? "", kind: a.kind, onTv: a.onTv, first: i < FIRST, flat: a.nominees.every((n) => n.likely === null), nominees: up, pick, favorite, left,
+      ...shares, covered: t.covered.has(a.key), won: wonBy(t.won.get(a.key), q.get(a.key)!, pick ?? (left ? favorite! : undefined)),
       deserved: deservedFor(r, t, said, a.key),
     };
   });
@@ -338,6 +353,8 @@ export interface BallotBeside {
     is: string;
     yours: string | null;
     theirs: string | null;
+    /** Who it went to for whichever of you left it, once picks have closed on it. Never counted as the same, or as a split. */
+    left: { yours: string | null; theirs: string | null };
     /** Who won it and what it paid each of you, once you've been told. */
     won: { winners: string[]; yours: number; theirs: number } | null;
     /** Who each of you said deserved it, once you've been told who won; theirs once you've said. */
@@ -358,11 +375,12 @@ export async function ballotBeside(user: SessionUser, seasonId: string, league: 
   if (!you || !them) throw new HttpError(404, "They aren’t in this one");
   const q = new Map(t.ballot.map((x) => [x.id, x]));
   const order = (sheetOrder(list, new Map([...words.awards].map(([k, w]) => [k, w.known]))) as Award[]).map((a) => a.key);
-  const has = (id: string) => standing(t, picks.get(id));
-  const awards = beside(order, has(you.id), has(them.id), (k) => shut(r, t.told, k)).map((x) => {
+  const [mine, his] = [you, them].map((p) => ballotIn(r, t, picks.get(p.id)));
+  const awards = beside(order, mine.picked, his.picked, (k) => shut(r, t.told, k)).map((x) => {
     const [item, w, d] = [q.get(x.award)!, t.won.get(x.award), deservedFor(r, t, said, x.award)];
     return {
-      ...x, won: w ? { winners: w.winners, yours: paidBy(item, x.yours ?? undefined), theirs: paidBy(item, x.theirs ?? undefined) } : null,
+      ...x, left: { yours: mine.left[x.award] ?? null, theirs: his.left[x.award] ?? null },
+      won: w ? { winners: w.winners, yours: paidBy(item, mine.had[x.award]), theirs: paidBy(item, his.had[x.award]) } : null,
       deserved: d && { yours: d.mine, theirs: Object.entries(d.on ?? {}).find(([, ids]) => ids.includes(them.id))?.[0] ?? null },
     };
   });
@@ -391,7 +409,7 @@ export async function nomineeMore(user: SessionUser, seasonId: string, league: u
  * One award's pick, made, changed or (null) taken back, by itself: two taps one after the other never lose each other's. `seat`: somebody typed in on this phone, whose picks are only its holder's.
  * `tapped`: when it was, for one that had no signal and arrives after the start (answers.ts judges it, as any late pick).
  */
-export async function pickAward(user: SessionUser, seasonId: string, body: { league?: unknown; award?: unknown; pick?: unknown; seat?: unknown; tapped?: unknown }): Promise<Pick<BallotAward, "key" | "pick" | "picked" | "on">> {
+export async function pickAward(user: SessionUser, seasonId: string, body: { league?: unknown; award?: unknown; pick?: unknown; seat?: unknown; tapped?: unknown }): Promise<Pick<BallotAward, "key" | "pick" | "picked" | "on" | "leftBy">> {
   const r = await readBallot(user, seasonId, body.league);
   const list = await askableAwards(seasonId);
   const a = list.find((x) => x.key === body.award);
@@ -423,7 +441,7 @@ export async function pickAward(user: SessionUser, seasonId: string, body: { lea
   }
   const picks = picksOf(await storedAnswers(r.leagueId));
   const mine = (r.me && picks.get(r.me)?.[a.key]) || null;
-  return { key: a.key, pick: picks.get(seat.id)?.[a.key] ?? null, ...sharesOf(r, picks, a.key, up, mine, false) };
+  return { key: a.key, pick: picks.get(seat.id)?.[a.key] ?? null, ...sharesOf(r, picks, a.key, up, mine, false, null) };
 }
 
 // ---------- somebody in the room with no phone ----------
@@ -465,7 +483,7 @@ export async function dropHere(user: SessionUser, seasonId: string, league: unkn
 
 export interface Night {
   /** The awards this was about, as they stand for you now. */
-  awards: Pick<BallotAward, "key" | "covered" | "won" | "deserved">[];
+  awards: Pick<BallotAward, "key" | "covered" | "won" | "left" | "deserved">[];
   people: BallotPerson[];
   settledBy: string | null;
 }
@@ -473,7 +491,8 @@ async function nightFor(r: Read, keys: string[], at: number | null): Promise<Nig
   const [list, rows] = await Promise.all([askableAwards(r.seasonId), storedAnswers(r.leagueId)]);
   const picks = picksOf(rows);
   const [t, said] = await Promise.all([asTold(r, list, at), saidOf(r)]);
-  const awards = t.ballot.filter((q) => keys.includes(q.id)).map((q) => ({ key: q.id, covered: t.covered.has(q.id), won: wonBy(t.won.get(q.id), q, (r.me && picks.get(r.me)?.[q.id]) || undefined), deserved: deservedFor(r, t, said, q.id) }));
+  const mine = ballotIn(r, t, r.me ? picks.get(r.me) : undefined);
+  const awards = t.ballot.filter((q) => keys.includes(q.id)).map((q) => ({ key: q.id, covered: t.covered.has(q.id), left: q.id in mine.left, won: wonBy(t.won.get(q.id), q, mine.had[q.id]), deserved: deservedFor(r, t, said, q.id) }));
   return { awards, ...peopleOf(r, picks, t) };
 }
 /** Who won one, as somebody in the room has just seen it, or taken back (none): for their couch, or for a guest's own screen. */

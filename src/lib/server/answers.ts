@@ -4,6 +4,7 @@ import { finishOf, placeOf } from "@/lib/game/selectors";
 import StateLogic from "@/lib/game/state-logic.js";
 import { seatDone, type SeatDone } from "@/lib/game/seat-done.js";
 import { ownKindOf } from "@/lib/sports/own-calls";
+import { withLeft } from "@/lib/game/awards/ballot.js";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import * as Wallet from "@/lib/game/wallet/index.js";
 import { asKnown } from "./known-rules";
@@ -153,6 +154,9 @@ export interface SeeItem {
   by: "results" | "gpt" | "couch" | "people" | "hand" | null;
   /** This game couldn't settle it: it counts for nobody. */
   none?: true;
+  /** An award's: what each of them is worth, by key, and who it goes to on a ballot that leaves it. */
+  worth?: Record<string, number>;
+  fill?: string;
 }
 
 export interface QuestionPerson {
@@ -167,6 +171,8 @@ export interface QuestionPerson {
   earned: number;
   /** It came late, tapped in time with no signal (a call on a part of a game). */
   late?: true;
+  /** An award they left, on a ballot they'd picked others on: its favorite, which is what paid or didn't. `answer` is null. */
+  left?: string;
 }
 
 export interface QuestionView {
@@ -288,6 +294,8 @@ export interface QuestionView {
   /** docs/PLAN-story-games.md: an episode's questions, answered { [id]: "yes" | "no" } for any of them ([]: nobody's written them yet); absent for any
    *  other question, or while you haven't seen the episode before. */
   see?: SeeItem[];
+  /** They're a ceremony's awards (docs/PLAN-award-shows.md, section 6): one pick is a ballot, and the awards somebody leaves go to their favorites. */
+  ballot?: true;
   mine: unknown;
   /** How many have answered: a count, nobody named. */
   answered: number;
@@ -669,7 +677,7 @@ async function readFrom(h: GameHere, seasonId: string, now: Date, rows?: AnswerR
 const seeItem = (t: Spec.SeeKeyItem, cast: { name: string; goesBy?: string | null; photoUrl?: string | null; seasonCastId?: string | null }[], teams: { name: string; color?: string | null }[]): SeeItem => ({
   id: t.id, question: t.question ?? "", shape: t.shape ?? null, choices: choicesOf(t, cast.map((c) => ({ id: c.seasonCastId, name: c.name, goesBy: c.goesBy, photo: c.photoUrl })), teams), points: t.points ?? 1,
   who: t.who ?? null, photo: (t.who && publicMediaSrc(cast.find((c) => c.name === t.who)?.photoUrl ?? null)) || null,
-  book: !!t.book, right: t.right, why: t.why ?? null, by: t.by ?? null, ...(t.none ? { none: true as const } : {}),
+  book: !!t.book, right: t.right, why: t.why ?? null, by: t.by ?? null, ...(t.none ? { none: true as const } : {}), ...(t.worth ? { worth: t.worth } : {}), ...(t.fill ? { fill: t.fill } : {}),
 });
 
 /** A13: a trivia round's key at a window (facts.trivia: the batch written after the episode before it), [] when there's none. */
@@ -806,9 +814,11 @@ export function apart<T extends { questions: QuestionView[] }>(d: T): T {
         ...q, id: `${q.id}:${t.id}`, round: q.id, ask: pastOf(t.question), answer: yesNo ? ("yesNo" as const) : ("choice" as const), options: yesNo ? null : t.choices.map((c) => c.label), see: undefined, points: q.points * t.points, mine: say(said(q.mine, t.id)),
         verdict: t.right ? { state: "known" as const, right: t.right.map(say).filter((x): x is string => x !== null) } : { state: "waiting" as const },
         people: q.people.map((p) => {
-          const a = said(p.answer, t.id);
-          const right = a === null || !t.right ? null : t.right.includes(a);
-          return { ...p, answer: say(a), right, earned: right ? q.points * t.points : 0 };
+          const b = q.ballot ? withLeft([{ id: t.id, options: t.choices, fill: t.fill }], p.answer as Record<string, string> | null) : null;
+          const a = b ? (b.picked[t.id] ?? null) : said(p.answer, t.id);
+          const has = b ? (b.had[t.id] ?? null) : a;
+          const right = has === null || !t.right ? null : t.right.includes(has);
+          return { ...p, answer: say(a), ...(has !== a ? { left: say(has) ?? undefined } : {}), right, earned: right ? q.points * (t.worth?.[has!] ?? t.points) : 0 };
         }),
       };
     });
@@ -1034,6 +1044,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       offWhy: !behind ? (triviaOff ?? offWhy(q, facts.formatGroups?.get(ep))) : null,
       trivia: round,
       ...(five ? { see: five } : {}),
+      ...(five && q.awards === true ? { ballot: true as const } : {}),
       mine,
       answered: new Set(theirs.map((a) => a.playerId)).size,
       verdict: null,
@@ -1631,7 +1642,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
   if (picks && !picks.of && open.every((q) => q.each === "game") && open.some((q) => q.games?.some((x) => x.waits)) && !open.some((q) => answered(q.mine) && Object.keys(q.mine as object).length)) return null;
   // An episode's questions: how many of them, and how many you've said (docs/PLAN-story-games.md).
   const said = (q: QuestionView) => (q.see ?? []).filter((t) => (q.mine as Record<string, unknown> | null)?.[t.id]).length;
-  const done = (q: QuestionView) => (q.each === "game" && q.games ? gamePicks(q).picked >= gamePicks(q).of : q.see ? said(q) >= q.see.length : q.pairs?.length ? countPairs(q.pairs, q.mine).picked >= q.pairs.length : answered(q.mine));
+  const done = (q: QuestionView) => (q.each === "game" && q.games ? gamePicks(q).picked >= gamePicks(q).of : q.see ? (q.ballot ? said(q) > 0 : said(q) >= q.see.length) : q.pairs?.length ? countPairs(q.pairs, q.mine).picked >= q.pairs.length : answered(q.mine));
   const behind = questions.find((q) => q.status === "behind")?.catchUp ?? null;
   if (!open.length && behind === null) return null;
   const locks = open.map((q) => (q.closesAt ? Date.parse(q.closesAt) : Infinity));

@@ -437,7 +437,8 @@ function seeVerdict(episode, facts) {
   if (!key.length) return facts.episodes.has(episode) ? off("There was nothing asked about it: it doesn't count either way") : WAITING;
   const each = {};
   // (Each by its own choices, more than one of them right where two did it; and worth what it was dealt at: story-shapes.ts pointsFor. An award's choices are each worth their own: awards/ballot.js.)
-  for (const t of key) if (Array.isArray(t.right)) each[t.id] = { ...known(t.right), worth: isNum(t.points) ? t.points : 1, ...(isObj(t.worth) ? { worths: t.worth } : {}) };
+  // (One somebody left goes to its favorite, where it has one: `fill`, and `up`, who can still be picked.)
+  for (const t of key) if (Array.isArray(t.right)) each[t.id] = { ...known(t.right), worth: isNum(t.points) ? t.points : 1, ...(isObj(t.worth) ? { worths: t.worth } : {}), ...(t.fill ? { fill: t.fill, up: (t.options || []).map((o) => o.key) } : {}) };
   if (Object.keys(each).length) return { state: 'known', right: [], each };
   return facts.over ? off("Nobody settled them: they don't count either way") : WAITING;
 }
@@ -1075,14 +1076,21 @@ function eachVerdict(q, episode, facts) {
 }
 
 /** A13: the key's questions a trivia answer ({ id: option }) named, by id; an episode's questions the same. */
-const triviaNamed = (v, a) => (isObj(a) ? Object.keys(v.each).filter((id) => Object.prototype.hasOwnProperty.call(a, id)) : []);
+const triviaNamed = (v, a) => (isObj(a) ? Object.keys(v.each).filter((id) => hadIn(v, a, id) !== undefined) : []);
+/** What somebody has for one of them: their own, or an award's favorite where they left that one and picked others (awards/ballot.js withLeft). */
+function hadIn(v, a, id) {
+  const t = v.each[id];
+  const own = Object.prototype.hasOwnProperty.call(a, id) ? a[id] : undefined;
+  if (!t.fill) return own;
+  return own !== undefined && t.up.includes(own) ? own : Object.keys(a).length ? t.fill : undefined;
+}
 /** A13: which of a trivia answer's questions are right (one of the key's options; an episode's question can have more than one), and what they come to. */
-const roundRight = (v, a) => triviaNamed(v, a).filter((id) => v.each[id].right.includes(a[id]));
+const roundRight = (v, a) => triviaNamed(v, a).filter((id) => v.each[id].right.includes(hadIn(v, a, id)));
 const triviaRight = (v, a) => roundRight(v, a).length;
 const roundWorth = (v, a) =>
   roundRight(v, a).reduce((n, id) => {
     const t = v.each[id];
-    const own = isObj(t.worths) ? t.worths[a[id]] : undefined;
+    const own = isObj(t.worths) ? t.worths[hadIn(v, a, id)] : undefined;
     return n + (isNum(own) ? own : isNum(t.worth) ? t.worth : 1);
   }, 0);
 

@@ -526,6 +526,8 @@ export interface SeeKeyItem {
   worth?: Record<string, number>;
   /** An award's favorite, by its key; null: nobody's called that. */
   favorite?: string | null;
+  /** An award's likeliest, by its key: who it goes to for somebody who picked others and left it (awards/ballot.js withLeft). None elsewhere, or null: it stays empty. */
+  fill?: string | null;
   /** When an award was read out, once whoever's looking has been told it (ms). */
   given?: number | null;
   /** Whose picture it wears (their name in the cast), or null: the show's own. */

@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { settleChances, worths, ballotOf, levelBy, sheetOrder, FIRST } = require('../src/lib/game/awards/ballot.js');
+const { settleChances, worths, ballotOf, likeliest, withLeft, levelBy, sheetOrder, FIRST } = require('../src/lib/game/awards/ballot.js');
 const Spec = require('../src/lib/game/game-spec/index.js');
 const Bots = require('../src/lib/game/bot-logic.js');
 const S = require('../src/lib/game/state-logic.js');
@@ -111,13 +111,48 @@ const ASK = { id: 'see', ask: 'Pick the winners', answer: 'see', settle: { by: '
 const GAME = (ask = ASK) => ({ spec: 1, span: { from: 1, to: 1 }, get: { by: 'none' }, score: { by: 'answers' }, rank: { by: 'total' }, ask: [ask] });
 const facts = (see) => ({ from: 1, to: 1, over: false, episodes: new Map(), names: new Map(), groupNames: new Map(), see: new Map([[1, see]]) });
 
-test('graded by the app: each right pick at its own worth, two winners both right, one left out a zero, one not told yet for nobody', () => {
+test('graded by the app: each right pick at its own worth, two winners both right, one not told yet for nobody', () => {
   const awards = [{ key: 'picture', name: 'Picture', nominees: up(60, 25, 15) }, { key: 'song', name: 'Song', nominees: up(50, 30, 20) }, { key: 'score', name: 'Score', nominees: up(90, 10) }];
   const see = ballotOf(awards, { picture: ['b'], song: ['a', 'c'] });
   const v = Spec.verdictOf(ASK, 1, facts(see));
   const said = (playerId, answer) => ({ playerId, answer });
   const got = Spec.pointsFor(ASK, v, [said('ann', { picture: 'b', song: 'a', score: 'b' }), said('bo', { picture: 'a', song: 'c' }), said('cy', { score: 'a' })], facts(see));
-  assert.deepEqual([...got], [['ann', 6], ['bo', 5]]);
+  // (Cy left Song: its favorite won, for 2.)
+  assert.deepEqual([...got], [['ann', 6], ['bo', 5], ['cy', 2]]);
+});
+
+test("an award's favorite: the likeliest, however likely; nobody with no chances; and shut, it's never anybody else", () => {
+  assert.equal(likeliest(up(20, 30, 25)), 'b');
+  assert.equal(likeliest(up(30, 30, 40, 40)), 'c', 'two as likely: the first in the alphabet');
+  assert.equal(likeliest(up(null, null)), null);
+  assert.equal(likeliest([]), null);
+  const [a, b] = up(70, 30);
+  assert.equal(likeliest([{ ...a, state: 'out' }, b]), 'b', 'withdrawn before it starts: the next one is');
+  assert.equal(likeliest([{ ...a, state: 'out', late: true }, b]), null, "withdrawn once it's shut: nobody takes the place");
+  assert.equal(likeliest([a, { ...b, state: 'out', late: true }]), 'a');
+});
+
+const LEFT = [{ key: 'picture', name: 'Picture', nominees: up(60, 25, 15) }, { key: 'song', name: 'Song', nominees: up(20, 50, 30) }, { key: 'sound', name: 'Sound', nominees: up(null, null) }];
+
+test("an award you leave goes to its favorite once it's shut, if you've picked any; and which were picked and which weren't are kept apart", () => {
+  const ballot = ballotOf(LEFT);
+  const mine = { picture: 'b' };
+  assert.deepEqual(withLeft(ballot, mine), { playing: true, picked: { picture: 'b' }, left: { song: 'b' }, had: { picture: 'b', song: 'b' } });
+  assert.deepEqual(mine, { picture: 'b' }, 'nothing is written into what they said');
+  for (const none of [null, undefined, {}]) assert.deepEqual(withLeft(ballot, none), { playing: false, picked: {}, left: {}, had: {} });
+  assert.deepEqual(withLeft(ballot, mine, () => false).left, {}, 'still open: still theirs to pick');
+  assert.deepEqual(withLeft(ballot, { picture: 'gone', song: 'a' }), { playing: true, picked: { song: 'a' }, left: { picture: 'a' }, had: { song: 'a', picture: 'a' } }, 'picked somebody who was withdrawn: left');
+});
+
+test("graded by the app: an award left is worth its favorite's points, and somebody who's picked nothing gets nothing", () => {
+  const see = ballotOf(LEFT, { picture: ['b'], song: ['b'], sound: ['a'] });
+  const v = Spec.verdictOf(ASK, 1, facts(see));
+  const said = (playerId, answer) => ({ playerId, answer });
+  const got = Spec.pointsFor(ASK, v, [said('ann', { picture: 'b' }), said('bo', { picture: 'b', song: 'b' }), said('cy', { song: 'a' }), said('di', {}), said('ed', { sound: 'a' })], facts(see));
+  // (Picture's b is worth 4 and Song's b 2. Sound has no chances, so no favorite: a point to whoever picked it, and nothing to whoever left it.)
+  assert.deepEqual(['ann', 'bo', 'cy', 'di', 'ed'].map((p) => got.get(p) ?? 0), [6, 6, 0, 0, 3]);
+  const { key } = levelBy(see, true);
+  assert.deepEqual(key(withLeft(see, { picture: 'b' }).had), key(withLeft(see, { picture: 'b', song: 'b' }).had), 'level: by what each of them had, so these two share it');
 });
 
 test("a ballot's a game we can play, closing as the show starts, and it's said as what it is", () => {

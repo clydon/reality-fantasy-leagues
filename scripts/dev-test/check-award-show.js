@@ -318,7 +318,8 @@ async function main() {
   check(problems.length === 0, "the ballot: a game on a show with no cast", problems);
   // (Zoë Hale's at 10 in 100: 10 points. Edie Frost's at 60: 2. Paper Moons' at 25: 4.)
   const [whole, hers, his] = [await tableOf("p-ann", null), await tableOf("p-ann", 0), await tableOf("p-bo", 0)];
-  check(whole.join() === "10,6", "the ballot: everybody right at each pick's own worth, both halves of a tie whole", whole);
+  // (Neither of them picked Best Director, and its favorite won it: a point each.)
+  check(whole.join() === "11,7", "the ballot: everybody right at each pick's own worth, both halves of a tie whole", whole);
   check(hers.join() === "10,2" && his.join() === "0,0", "the ballot: everybody's picks, over the awards each of them has been told", [hers, his]);
   check((await N.openAwards(bo, lan, couch.id, picture)).join() === picture && (await tableOf("p-bo", 0)).join() === "0,4", "told: tapped open, that award's in his table and no other");
   // (As if the page had only just begun to say it.)
@@ -346,7 +347,7 @@ async function main() {
   check((await N.winnersDue())?.at > Date.now() + 19 * 3_600_000, "the morning after: it isn't asked again till tomorrow", await N.winnersDue());
   await q("UPDATE season_episodes SET air_at = now() - interval '20 minutes' WHERE season_id = $1", [lan]);
   await N.answerSaid(lan, "desk", { [picture]: [nom("Best Picture", "Hollow Hill")] }, ann.id);
-  check((await N.wonOf(lan, null)).get(picture).winners[0] === nom("Best Picture", "Hollow Hill") && (await tableOf("p-ann", null)).join() === "10,2", "put right at the desk: it's over everybody, and the points follow");
+  check((await N.wonOf(lan, null)).get(picture).winners[0] === nom("Best Picture", "Hollow Hill") && (await tableOf("p-ann", null)).join() === "11,3", "put right at the desk: it's over everybody, and the points follow");
   await N.deskUnsaid(lan, picture);
   await N.sayWon(bo, lan, couch.id, actress, []);
   check((await N.wonOf(lan, couch.id)).get(actress).against.length === 0, "a tap taken back, by anybody on the couch: the page's word stands alone");
@@ -402,9 +403,38 @@ async function main() {
   await q("INSERT INTO league_memberships (league_id, user_id, role, player_id) VALUES ($1, $2, 'member', 'p-cy')", [two.id, cy.id]);
   await pick(cy, actress, nom("Best Actress", "Zoë Hale"));
   check((await refused(B.sayAward(cy, lan, { league: two.id, award: actress, winners: [nom("Best Actress", "Zoë Hale")] }))) === 409, "before it starts: nobody says who won");
+  const before = await page(bo);
   await q("UPDATE season_episodes SET air_at = now() - interval '20 minutes' WHERE season_id = $1", [lan]);
   check((await refused(pick(ann, actress, nom("Best Actress", "Zoë Hale")))) === 409 && (await refused(B.dropHere(ann, lan, two.id, gran.id))) === 409 && (await refused(pick(ann, actress, nom("Best Actress", "Flo Garnet"), { seat: gran.id }))) === 409 && !(await page(ann)).open, "begun: nothing's picked or changed, for anybody");
   check((await award(bo, picture)).on !== null, "begun: everybody's picks are there, picked or not");
+  // What somebody left goes to the favorite, now it's shut; and before, nothing was said of it.
+  const unlikely = await q("SELECT key, likely FROM award_nominees WHERE season_id = $1 AND award_key = $2", [lan, keyOf("Best Original Song")]);
+  await q("UPDATE award_nominees SET likely = NULL WHERE season_id = $1 AND award_key = $2", [lan, keyOf("Best Original Song")]);
+  const fav = Object.fromEntries((await page(bo)).awards.map((x) => [x.key, x.favorite]));
+  const written = async () => JSON.stringify(await q("SELECT player_id, answer FROM game_answers WHERE league_id = $1 ORDER BY 1", [two.id]));
+  const wrote = await written();
+  let shutNow = await page(bo);
+  const seatOf = (x, id) => x.people.find((y) => y.id === id);
+  const named = Object.values(fav).filter(Boolean).length;
+  check(before.awards.every((x) => !x.left && !x.leftBy.length) && before.people.every((x) => x.left === 0), "left: nothing's said of it while it can still be picked", before.people);
+  check(named === 3 && Object.keys(fav).length === 4 && seatOf(shutNow, "p-bo").picked === 1 && seatOf(shutNow, "p-bo").left === named - 1 && seatOf(shutNow, "p-ann").picked === 2 && seatOf(shutNow, "p-ann").left === named - 2, "left: every award they didn't pick goes to its favorite, apart from what they picked; one nobody has chances for stays empty", [fav, shutNow.people]);
+  let mineNow = shutNow.awards.find((x) => x.key === picture);
+  check(mineNow.left && mineNow.pick === null && mineNow.favorite === nom("Best Picture", "The Long Ferry") && mineNow.leftBy.includes("p-bo") && !mineNow.leftBy.includes("p-ann") && !Object.values(mineNow.on).flat().includes("p-bo"), "left: said as left, and never among those who picked it", mineNow);
+  const gus = shutNow.people.find((x) => x.name === "Gus");
+  check(!gus.playing && gus.place === null && gus.left === 0 && gus.points === 0 && shutNow.people.findIndex((x) => !x.playing) >= shutNow.people.filter((x) => x.playing).length && !shutNow.awards.some((x) => x.leftBy.includes(gus.id)), "left: somebody who's picked nothing isn't playing: no favorites, no place, and last in the list", gus);
+  const alike = seatOf(shutNow, "p-ann");
+  check(alike.both === 1 && alike.same === 1 && seatOf(shutNow, "p-cy").both === 1, "left: how alike you are is by what each of you picked, however many you both left", shutNow.people);
+  const apartNow = rowOf(await two2(bo, "p-ann"), picture);
+  check(apartNow.left.yours === fav[picture] && apartNow.left.theirs === null && apartNow.yours === null && apartNow.is !== "same" && apartNow.is !== "split", "left: side by side, it's said as yours by default, and it's no split", apartNow);
+  // A person at the desk takes the favorite out, with the show on: what's shut stays as it is, and nobody takes its place.
+  const [held] = await q("SELECT state, out_at FROM award_nominees WHERE season_id = $1 AND award_key = $2 AND key = $3", [lan, picture, fav[picture]]);
+  await A.fixAwards(ann, lan, { do: "nominee", award: picture, nominee: fav[picture], state: "out" });
+  mineNow = (await page(bo)).awards.find((x) => x.key === picture);
+  check(held.state === "in" && held.out_at === null && mineNow.favorite === null && !mineNow.left && mineNow.leftBy.length === 0, "left: the favorite's taken out once it's begun: that one's empty, and goes to nobody else", mineNow);
+  await A.fixAwards(ann, lan, { do: "nominee", award: picture, nominee: fav[picture], state: "in" });
+  shutNow = await page(bo);
+  check(shutNow.awards.find((x) => x.key === picture).favorite === fav[picture] && (await written()) === wrote && !JSON.parse(wrote).find((x) => x.player_id === "p-bo").answer[picture], "left: put back, it's the favorite again; and nothing of any of it was written into what anybody said");
+  for (const n of unlikely) await q("UPDATE award_nominees SET likely = $4 WHERE season_id = $1 AND award_key = $2 AND key = $3", [lan, keyOf("Best Original Song"), n.key, n.likely]);
   let said = await B.sayAward(cy, lan, { league: two.id, award: actress, winners: [nom("Best Actress", "Zoë Hale")] });
   check(said.awards[0].won?.mine && said.awards[0].won.paid === 10 && said.people.find((x) => x.you).points === 10, "a guest says who won: it's on their own screen, points and all", said);
   check(!(await award(ann, actress)).covered && !(await award(ann, actress)).won && (await N.wonOf(lan, couch.id)).size === 0, "a guest says who won: nobody else hears of it");
