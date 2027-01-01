@@ -338,15 +338,17 @@ function startsQuestion({ show, date, channel = null }) {
 
 /** What a line's worth writing about: a podcast or a song says enough in its name, a film or a show doesn't. */
 const LINED = new Set(['film', 'show', 'game', 'play']);
-/** What has no words yet, in the order of the ballot: every award, the people, the films. People and films go by `plain` of their name. Null when it's all there.
+/** What has no words yet, in the order of the ballot: every award, the people, the films, and who sings a song from a film (a song of its own says so itself). People, films and songs go by `plain` of their name. Null when it's all there.
  * @param {{ key: string, name: string, kind?: string | null, nominees: { name: string, for?: string }[] }[]} list
- * @param {{ awards?: string[], works?: string[], people?: string[] }} have */
+ * @param {{ awards?: string[], works?: string[], people?: string[], songs?: string[] }} have */
 function wordsWanted(list, have = {}) {
   const works = new Map();
   const people = new Map();
+  const songs = new Map();
   for (const a of list)
     for (const n of a.nominees) {
       const k = plain(n.name);
+      if (a.kind === 'song' && n.for && !songs.has(k)) songs.set(k, { key: k, name: n.name, for: n.for });
       if (a.kind === 'person' && !people.has(k)) people.set(k, { key: k, name: n.name, for: n.for });
       const film = a.kind === 'person' ? n.for : LINED.has(a.kind || '') ? n.name : '';
       if (!film) continue;
@@ -357,8 +359,8 @@ function wordsWanted(list, have = {}) {
       works.set(w.key, w);
     }
   const left = (all, had = []) => all.filter((x) => !had.includes(x.key));
-  const out = { awards: left(list.map((a) => ({ key: a.key, name: a.name })), have.awards), people: left([...people.values()], have.people), works: left([...works.values()], have.works) };
-  return out.awards.length + out.people.length + out.works.length ? out : null;
+  const out = { awards: left(list.map((a) => ({ key: a.key, name: a.name })), have.awards), people: left([...people.values()], have.people), works: left([...works.values()], have.works), songs: left([...songs.values()], have.songs) };
+  return out.awards.length + out.people.length + out.works.length + out.songs.length ? out : null;
 }
 /** As many lines as one reply holds without hurrying the last of them: what's over waits for the next time it's asked. */
 const WORDS_AT_ONCE = 110;
@@ -369,9 +371,10 @@ const KNOWN = ['hardly anybody', 'people who follow awards', 'a lot of people', 
  *   awards   [{ key, name }]    its name as people say it and in two or three words, what it's for, how widely it's known
  *   works    [{ key, name, who? }]   a film, a show, a game: one plain line on it
  *   people   [{ key, name, for? }]   what most people would know them from
- * @param {{ awards?: { key: string, name: string }[], works?: { key: string, name: string, who?: string }[], people?: { key: string, name: string, for?: string }[], rand?: () => number }} o */
-function makeWords({ awards = [], works = [], people = [], rand = Math.random }) {
-  const all = [...awards.map((x) => ({ ...x, what: 'award' })), ...works.map((x) => ({ ...x, what: 'work' })), ...people.map((x) => ({ ...x, what: 'person' }))].slice(0, WORDS_AT_ONCE);
+ *   songs    [{ key, name, for? }]   who sings it, a song from a film
+ * @param {{ awards?: { key: string, name: string }[], works?: { key: string, name: string, who?: string }[], people?: { key: string, name: string, for?: string }[], songs?: { key: string, name: string, for?: string }[], rand?: () => number }} o */
+function makeWords({ awards = [], works = [], people = [], songs = [], rand = Math.random }) {
+  const all = [...awards.map((x) => ({ ...x, what: 'award' })), ...songs.map((x) => ({ ...x, what: 'song' })), ...works.map((x) => ({ ...x, what: 'work' })), ...people.map((x) => ({ ...x, what: 'person' }))].slice(0, WORDS_AT_ONCE);
   if (!all.length) throw new Error('awards/ask: no words to ask for');
   const cs = codes(LETTERS, 3, all.length, rand);
   return { of: all.map((x, i) => ({ code: cs[i], what: x.what, key: x.key, name: text(x.name), more: text(x.what === 'work' ? x.who : x.for) })) };
@@ -380,7 +383,7 @@ function makeWords({ awards = [], works = [], people = [], rand = Math.random })
  * @param {{ show: string, year: number, date?: string | null }} o */
 function wordsQuestion(book, { show, year, date = null }) {
   const some = (what) => book.of.filter((x) => x.what === what);
-  const [awards, works, people] = [some('award'), some('work'), some('person')];
+  const [awards, songs, works, people] = [some('award'), some('song'), some('work'), some('person')];
   const rows = (of) => of.map((x) => `${x.code} ${x.name}${x.more ? ` (${x.more})` : ''}`);
   const part = (of, head, tell) => (of.length ? ['', head, ...tell, ...rows(of)] : []);
   return [
@@ -398,6 +401,9 @@ function wordsQuestion(book, { show, year, date = null }) {
       `Each of the two names has to tell it from every other award here: "Best Actress, TV Comedy" and "Actress, TV Comedy" where there is one for films too. The number: ${KNOWN.map((w, i) => `${i + 1} ${w}`).join(', ')}.`,
       'For example: ABA | Best Score | Score | The music written for the film | 2',
     ]),
+    ...part(songs, 'THE SONGS. In brackets is the film each is from. Answer: CODE | who sings it in the film or on its record, the name alone', [
+      'The singer, not who wrote it. Two singers: both, with "and" between them. Where nobody sings, leave the line out. For example: UDA | Jo Vale and Kit Vale',
+    ]),
     ...part(works, 'THE FILMS, SHOWS AND THE REST. Answer: CODE | what it is about, one sentence, fourteen words at most', [
       'In brackets is what it is, or somebody it is up for an award for. Every one of them came out, or came back with new episodes, in the year or so before this show: take care not to write about an older one with the same name.',
       'Say who it is about and what they are up to. Of a comedian on a stage or a concert, say that and what it is about. For example: ECI | A widow takes a job on a river ferry and finds her brother aboard.',
@@ -408,10 +414,10 @@ function wordsQuestion(book, { show, year, date = null }) {
     ]),
   ].join('\n');
 }
-/** Its answer: { ok, awards: { <key>: { called, short, about, known } }, works: { <key>: line }, people: { <key>: title }, missing: how many, problems }. A line that runs on, or says more than it was asked, is left out. Never throws.
- * @returns {{ ok: boolean, awards: Record<string, { called: string, short: string, about: string, known: number | null }>, works: Record<string, string>, people: Record<string, string>, missing: number, problems: string[] }} */
+/** Its answer: { ok, awards: { <key>: { called, short, about, known } }, works: { <key>: line }, people: { <key>: title }, songs: { <key>: singer }, missing: how many, problems }. A line that runs on, or says more than it was asked, is left out. Never throws.
+ * @returns {{ ok: boolean, awards: Record<string, { called: string, short: string, about: string, known: number | null }>, works: Record<string, string>, people: Record<string, string>, songs: Record<string, string>, missing: number, problems: string[] }} */
 function readWords(book, reply) {
-  const out = { ok: false, awards: {}, works: {}, people: {}, missing: 0, problems: [] };
+  const out = { ok: false, awards: {}, works: {}, people: {}, songs: {}, missing: 0, problems: [] };
   const byCode = new Map(book.of.map((x) => [x.code, x]));
   const seen = new Set();
   for (const row of String(reply || '').split(/\r?\n/)) {
@@ -427,7 +433,7 @@ function readWords(book, reply) {
       if (a.length > 48 || (b || '').length > 28 || (c || '').length > 90) bad('too long');
       else out.awards[x.key] = { called: a, short: none(b || '') ? '' : b, about: none(c || '') ? '' : (c || '').replace(/\.$/, ''), known: /^[1-4]$/.test(d || '') ? Number(d) : null };
     } else if (a.length > (x.what === 'work' ? 140 : 60)) bad('too long');
-    else out[x.what === 'work' ? 'works' : 'people'][x.key] = x.what === 'work' ? a.replace(/([^.!?…])$/, '$1.') : a;
+    else out[{ work: 'works', person: 'people', song: 'songs' }[x.what]][x.key] = x.what === 'work' ? a.replace(/([^.!?…])$/, '$1.') : a;
     seen.add(x.code);
   }
   // Two awards by one short name tell nobody which is which: neither's used.
@@ -439,7 +445,7 @@ function readWords(book, reply) {
       out.problems.push(`${k}: a name another award has too`);
     }
   }
-  out.missing = book.of.length - Object.keys(out.awards).length - Object.keys(out.works).length - Object.keys(out.people).length;
+  out.missing = book.of.length - Object.keys(out.awards).length - Object.keys(out.works).length - Object.keys(out.people).length - Object.keys(out.songs).length;
   out.ok = out.missing < book.of.length;
   return out;
 }

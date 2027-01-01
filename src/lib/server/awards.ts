@@ -7,7 +7,7 @@ import { kindOf } from "@/lib/game/listing";
 import { readPage } from "@/lib/game/awards/page.js";
 import { HttpError, pool, tx } from "./db";
 import { askBot, tellBotClock } from "./ask-bot";
-import { refreshAwardFacts } from "./award-facts";
+import { notThisPicture, refreshAwardFacts } from "./award-facts";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { latestBegun, seasonSchedules } from "./schedule";
 import { zonedToUtc } from "@/lib/game/air-schedule.js";
@@ -398,24 +398,37 @@ export type Fix =
   | { do: "award"; award: string; name?: string; big?: boolean | null; onTv?: boolean | null; state?: "in" | "void" }
   | { do: "nominee"; award: string; nominee: string; name?: string; for?: string; who?: string; state?: "in" | "out" }
   | { do: "add"; award: string; name: string; for?: string; who?: string }
-  | { do: "picture"; award: string; nominee: string; wrong: boolean }
+  /** "Not this one": the next picture of theirs, or of what they're up for; `back`, the ones said no to may be used again. */
+  | { do: "picture"; award: string; nominee: string; of: "own" | "film"; which?: "picture" | "still"; back?: boolean }
+  /** It's somebody else, or another film of that name: everything we'd found out about it goes. */
+  | { do: "card"; award: string; nominee: string; wrong: boolean }
   | { do: "order"; awards: string[] };
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : undefined);
+interface DeskCard {
+  name: string | null;
+  year: number | null;
+  picture: string | null;
+  still: string | null;
+  /** How many of its pictures somebody here said no to. */
+  no: number;
+}
 /** The desk's page of it: the list, what wants looking at, and how each of them went. (Never who anybody thinks will win.) */
 export async function deskAwards(seasonId: string) {
   const s = await seasonOf(seasonId);
   const awards = await awardsOf(seasonId);
   const { rows } = await pool.query("SELECT source, page, awards, to_char(due_on, 'YYYY-MM-DD') AS due, message, tried_at AS tried, worked_at AS worked FROM award_reads WHERE season_id = $1 ORDER BY source", [seasonId]);
-  const { rows: seen } = await pool.query<{ award_key: string; key: string; picture: string | null; own: boolean; taken: boolean }>(
-    `SELECT n.award_key, n.key, COALESCE(f.data->>'picture', w.data->>'picture') AS picture, f.data->>'picture' IS NOT NULL AS own, COALESCE(n.facts_at = 'infinity', false) AS taken
+  // (Each card as it's shown, with how many of its pictures somebody's said no to.)
+  const CARD = (t: string) => `jsonb_build_object('name', ${t}.data->'name', 'year', ${t}.data->'year', 'picture', ${t}.data->'picture', 'still', ${t}.data->'still', 'no', cardinality(${t}.not_these))`;
+  const { rows: seen } = await pool.query<{ award_key: string; key: string; own: DeskCard | null; film: DeskCard | null; taken: boolean }>(
+    `SELECT n.award_key, n.key, CASE WHEN f.key IS NOT NULL THEN ${CARD("f")} END AS own, CASE WHEN w.key IS NOT NULL AND w.key IS DISTINCT FROM f.key THEN ${CARD("w")} END AS film, COALESCE(n.facts_at = 'infinity', false) AS taken
        FROM award_nominees n LEFT JOIN award_facts f ON f.key = n.fact LEFT JOIN award_facts w ON w.key = n.work_fact WHERE n.season_id = $1`,
     [seasonId]
   );
-  const pictures = new Map(seen.map((r) => [`${r.award_key}/${r.key}`, { picture: r.picture, own: r.own, taken: r.taken }]));
+  const pictures = new Map(seen.map((r) => [`${r.award_key}/${r.key}`, { own: r.own, film: r.film, taken: r.taken }]));
   return {
     night: nightOf(s),
     day: s.day,
-    awards: awards.map((a) => ({ ...a, nominees: a.nominees.map(({ likely, ...n }) => ({ ...n, guessed: likely !== null, ...(pictures.get(`${a.key}/${n.key}`) ?? { picture: null, own: false, taken: false }) })) })),
+    awards: awards.map((a) => ({ ...a, nominees: a.nominees.map(({ likely, ...n }) => ({ ...n, guessed: likely !== null, ...(pictures.get(`${a.key}/${n.key}`) ?? { own: null, film: null, taken: false }) })) })),
     look: [...awardProblems(awards), ...awards.flatMap((a) => a.nominees.filter((n) => n.state === "ask").map((n) => ({ why: "ask", award: a.key, nominee: n.key })))],
     reads: rows,
   };
@@ -448,8 +461,14 @@ export async function awardsInboxItems(): Promise<{ kind: "awards"; title: strin
   }
   return out;
 }
-/** A picture of somebody else taken off a nominee, for good (a film's or a show's poster with it, and the scene, which was matched by the same card); or looked for again. */
-async function wrongPicture(seasonId: string, fix: { award: string; nominee: string; wrong: boolean }) {
+/** The card that's theirs, or their film's. */
+async function pictureOf(seasonId: string, fix: Extract<Fix, { do: "picture" }>) {
+  const { rows } = await pool.query<{ key: string | null }>(`SELECT ${fix.of === "film" ? "work_fact" : "fact"} AS key FROM award_nominees WHERE season_id = $1 AND award_key = $2 AND key = $3`, [seasonId, fix.award, fix.nominee]);
+  if (!rows[0]?.key) throw new HttpError(404, "No such picture");
+  await notThisPicture(rows[0].key, fix.which === "still" ? "still" : "picture", fix.back === true);
+}
+/** A card of somebody else's taken off a nominee, for good (a film's or a show's poster with it, and the scene, which was matched by the same card); or looked for again. */
+async function wrongCard(seasonId: string, fix: { award: string; nominee: string; wrong: boolean }) {
   const { rowCount } = await pool.query(
     fix.wrong
       ? `UPDATE award_nominees n SET fact = NULL, scene = NULL, work_fact = CASE WHEN n.fact IS NULL OR n.fact = n.work_fact THEN NULL ELSE n.work_fact END, facts_at = 'infinity' WHERE season_id = $1 AND award_key = $2 AND key = $3`
@@ -461,8 +480,8 @@ async function wrongPicture(seasonId: string, fix: { award: string; nominee: str
 /** (The desk's alone: whoever calls it has checked.) One thing put right by hand at the desk: it stands whatever anybody else says after. Everybody's picks stay on the key they're on. */
 export async function fixAwards(user: SessionUser, seasonId: string, fix: Fix): Promise<Award[]> {
   await seasonOf(seasonId);
-  if (fix.do === "picture") {
-    await wrongPicture(seasonId, fix);
+  if (fix.do === "picture" || fix.do === "card") {
+    await (fix.do === "card" ? wrongCard(seasonId, fix) : pictureOf(seasonId, fix));
     return awardsOf(seasonId);
   }
   return tx(async (db) => {

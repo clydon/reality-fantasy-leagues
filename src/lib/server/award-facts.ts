@@ -1,6 +1,6 @@
-import { checkedScene, musicFrom, personFrom, personIn, personNamed, sceneIsTheirs, workFrom, workNamed } from "@/lib/game/awards/facts.js";
+import { checkedScene, fileOf, musicFrom, personFrom, personIn, personNamed, podcastFrom, sceneIsTheirs, without, workFrom, worksNamed, workSure } from "@/lib/game/awards/facts.js";
 import { plain } from "@/lib/game/awards/names.js";
-import { pool } from "./db";
+import { HttpError, pool, tx } from "./db";
 import { latestBegun, seasonSchedules } from "./schedule";
 import { askTmdb, tmdbOn } from "./show-art";
 
@@ -76,10 +76,25 @@ const WORK = (k: K) => `append_to_response=videos,credits,${k === "tv" ? "aggreg
 // What TMDB sends is read by facts.js, which takes nothing in it for granted.
 type Raw = Record<string, unknown>;
 const rawWork = (k: K, id: number) => askTmdb<Raw>(`/${k}/${id}?${WORK(k)}`);
-const rawPerson = (id: number) => askTmdb<Raw>(`/person/${id}?append_to_response=combined_credits,external_ids`);
+const rawPerson = (id: number) => askTmdb<Raw>(`/person/${id}?append_to_response=combined_credits,external_ids,images`);
 
+/** A card kept, without the pictures of it somebody here has said no to. */
 async function keep(key: string, data: unknown): Promise<void> {
-  await pool.query("INSERT INTO award_facts (key, data) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET data = $2, fetched_at = now()", [key, JSON.stringify(data)]);
+  const { rows } = await pool.query<{ not_these: string[] }>("SELECT not_these FROM award_facts WHERE key = $1", [key]);
+  await pool.query("INSERT INTO award_facts (key, data) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET data = $2, fetched_at = now()", [key, JSON.stringify(without(data as Record<string, unknown>, rows[0]?.not_these))]);
+}
+/** "Not this one": the next picture of that card in its place, or none; `back`, every one somebody said no to may be used again. For everybody, in every award show it's in. */
+export async function notThisPicture(key: string, which: "picture" | "still", back = false): Promise<void> {
+  await tx(async (db) => {
+    const { rows } = await db.query<{ data: Record<string, unknown>; not_these: string[] }>("SELECT data, not_these FROM award_facts WHERE key = $1 FOR UPDATE", [key]);
+    if (!rows[0]) throw new HttpError(404, "No such picture");
+    const now = rows[0].data[which];
+    const no = back ? [] : [...rows[0].not_these, ...(now ? [fileOf(now)] : [])];
+    // (What was first is among the rest of its own, all but Apple's one cover: kept beside them to come back to.)
+    const more = { picture: [], still: [], ...((rows[0].data.more as Record<string, string[]>) ?? {}) } as Record<string, string[]>;
+    if (now && !more[which].includes(now as string)) more[which] = [now as string, ...more[which]];
+    await db.query("UPDATE award_facts SET data = $2, not_these = $3 WHERE key = $1", [key, JSON.stringify(without({ ...rows[0].data, more, ...(back ? { picture: null, still: "still" in rows[0].data ? null : undefined } : {}) }, no)), no]);
+  });
 }
 
 interface Row {
@@ -96,6 +111,8 @@ interface Row {
 }
 /** Kinds TMDB has a page for, and nothing else. */
 const ON_TMDB = new Set(["film", "show"]);
+/** And what Apple has a cover of. */
+const APPLES = new Set(["song", "album", "podcast"]);
 
 /** A scene that's surely theirs: the one ChatGPT found if it passes, else one of the film's own. Each is asked of YouTube before it's ever shown. */
 async function sceneFor(asked: string | null, who: { name: string; part: string; from: string }, scenes: { youtube: string; title: string }[]) {
@@ -156,14 +173,19 @@ async function fill(seasonId: string, budgetMs: number): Promise<{ looked: numbe
     key?: string;
     raw?: Raw;
     scenes: { youtube: string; title: string }[];
+    /** Who's up for an award for it, and who's named beside it: what tells it from another of that name. */
+    people: Set<string>;
+    made: Set<string>;
   }
   const works = new Map<string, Work>();
   const workOf = new Map<Row, Work>();
   for (const r of rows) {
-    const isOne = r.kind !== "person" && r.kind !== "song" && r.kind !== "album";
+    const isOne = r.kind !== "person" && !APPLES.has(r.kind ?? "");
     const name = isOne ? (ON_TMDB.has(r.kind ?? "") ? r.name : "") : r.for_what;
     if (!name) continue;
-    const w = works.get(plain(name)) ?? { name, links: new Set<string>(), kind: isOne ? r.kind : null, scenes: [] };
+    const w = works.get(plain(name)) ?? { name, links: new Set<string>(), kind: isOne ? r.kind : null, scenes: [], people: new Set<string>(), made: new Set<string>() };
+    if (r.kind === "person") w.people.add(r.name);
+    else if (r.who) w.made.add(r.who);
     const link = isOne ? r.link : r.for_link;
     if (link) w.links.add(link);
     works.set(plain(name), w);
@@ -173,15 +195,18 @@ async function fill(seasonId: string, budgetMs: number): Promise<{ looked: numbe
     await each([...works.values()], 5, async (w) => {
       if (late()) return;
       const n = [...w.links].map((l) => numbers.get(l)).find((x) => x?.movie || x?.tv);
-      let hit: { k: K; id: number } | null = n?.movie ? { k: "movie", id: n.movie } : n?.tv ? { k: "tv", id: n.tv } : null;
-      if (!hit) {
+      const hit: { k: K; id: number } | null = n?.movie ? { k: "movie", id: n.movie } : n?.tv ? { k: "tv", id: n.tv } : null;
+      let it: { k: K; id: number; raw: Raw | null } | null = hit && { ...hit, raw: await rawWork(hit.k, hit.id) };
+      if (!it) {
         const found = await askTmdb<{ results?: unknown[] }>(`/search/multi?include_adult=false&query=${encodeURIComponent(w.name)}`);
-        hit = workNamed(found?.results ?? [], w.name, { year: rows[0].year, kind: w.kind }) as typeof hit;
+        const could = [];
+        for (const x of worksNamed(found?.results ?? [], w.name, { year: rows[0].year, kind: w.kind })) could.push({ ...x, raw: await rawWork(x.k, x.id) });
+        it = workSure(could, { year: rows[0].year, people: [...w.people], made: [...w.made] });
       }
-      const raw = hit && (await rawWork(hit.k, hit.id));
-      const data = raw && workFrom(hit!.k, raw);
+      const raw = it?.raw;
+      const data = raw && workFrom(it!.k, raw);
       if (!data) return;
-      w.key = `tmdb:${hit!.k}:${hit!.id}`;
+      w.key = `tmdb:${it!.k}:${it!.id}`;
       w.raw = raw;
       w.scenes = data.scenes;
       await keep(w.key, data);
@@ -215,7 +240,8 @@ async function fill(seasonId: string, budgetMs: number): Promise<{ looked: numbe
       [seasonId, r.award_key, r.key, fact, work, scene ? JSON.stringify(scene) : null, began]
     );
   };
-  const music = rows.filter((r) => r.kind === "song" || r.kind === "album");
+  const sings = new Map((await pool.query<{ key: string; words: string }>("SELECT key, words FROM award_words WHERE season_id = $1 AND what = 'song'", [seasonId])).rows.map((r) => [r.key, r.words]));
+  const music = rows.filter((r) => APPLES.has(r.kind ?? ""));
   await each(rows.filter((r) => !music.includes(r)), 5, async (r) => {
     if (late()) return;
     const w = workOf.get(r);
@@ -232,8 +258,11 @@ async function fill(seasonId: string, budgetMs: number): Promise<{ looked: numbe
     if (late()) break;
     const began = Date.now();
     const album = r.kind === "album";
-    const found = await get<{ results?: unknown[] }>(`https://itunes.apple.com/search?${new URLSearchParams({ media: "music", entity: album ? "album" : "song", limit: "15", term: `${r.name} ${r.who || r.for_what}`.slice(0, 200) })}`);
-    const data = musicFrom(found?.results ?? [], { name: r.name, who: r.for_what ? "" : r.who, from: r.for_what, album });
+    // (A song from a film goes by who sings it once we've been told; whoever's named beside it wrote it.)
+    const who = (r.kind === "song" && sings.get(plain(r.name))) || (r.for_what ? "" : r.who);
+    const podcast = r.kind === "podcast";
+    const found = await get<{ results?: unknown[] }>(`https://itunes.apple.com/search?${new URLSearchParams({ ...(podcast ? { media: "podcast", entity: "podcast" } : { media: "music", entity: album ? "album" : "song" }), limit: "15", term: (podcast ? r.name : `${r.name} ${who || r.who || r.for_what}`).slice(0, 200) })}`);
+    const data = podcast ? podcastFrom(found?.results ?? [], { name: r.name, who: r.who }) : musicFrom(found?.results ?? [], { name: r.name, who, from: r.for_what, album });
     const key = data?.apple ? `apple:${data.is}:${data.apple}` : null;
     if (key) await keep(key, data);
     await done(r, key, workOf.get(r)?.key ?? null, null);

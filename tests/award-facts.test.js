@@ -42,9 +42,9 @@ test("known from: their big parts, not one line in a bigger film, nor a talk sho
 });
 
 test("found by name only where it's sure: that title, that year, and one person of that name", () => {
-  const r = [{ id: 1, media_type: 'movie', title: 'Salt', release_date: '1999-01-01' }, { id: 2, media_type: 'movie', title: 'Salt', release_date: '2026-05-01' }, { id: 3, media_type: 'tv', name: 'Salt', first_air_date: '2027-09-01' }];
-  assert.deepEqual(F.workNamed(r, 'Salt', { year: 2027 }), { k: 'movie', id: 2 });
-  assert.equal(F.workNamed(r, 'Salt Lake', { year: 2027 }), null);
+  const r = [{ id: 1, media_type: 'movie', title: 'Salt', release_date: '1999-01-01' }, { id: 2, media_type: 'movie', title: 'Salt', release_date: '2026-05-01' }, { id: 3, media_type: 'tv', name: 'Salt', first_air_date: '2028-09-01' }];
+  assert.deepEqual(F.worksNamed(r, 'Salt', { year: 2027 }), [{ k: 'movie', id: 2, exact: true }]);
+  assert.deepEqual(F.worksNamed(r, 'Salt Lake', { year: 2027 }), []);
   assert.equal(F.personNamed([{ id: 1, name: 'Al Finn', popularity: 5 }, { id: 2, name: 'Al Finn', popularity: 4 }], 'Al Finn'), null);
   assert.equal(F.personNamed([{ id: 1, name: 'Al Finn', popularity: 50 }, { id: 2, name: 'Al Finn', popularity: 4 }], 'Al Finn'), 1);
 });
@@ -56,4 +56,30 @@ test("a song from Apple: that song by that artist, and never a cover", () => {
   assert.equal(F.musicFrom([s('Row Me Over', 'The Karaoke Crew')], { name: 'Row Me Over', who: 'Ira Stone' }), null);
   assert.equal(F.musicFrom([s('Row Me Over', 'Anybody', { collectionName: 'The Long Ferry (Soundtrack)' })], { name: 'Row Me Over', from: 'The Long Ferry' }).is, 'song');
   assert.equal(F.musicFrom([s('Row Me Over', 'Ira Stone', { previewUrl: 'https://evil.test/x' })], { name: 'Row Me Over', who: 'Ira Stone' }).play, null);
+});
+
+test("a show of a name two have: the one that was on lately with them in it, and nothing where that isn't sure", () => {
+  const tv = (id, name, first, last, cast, popularity) => ({ id, media_type: 'tv', name, first_air_date: first, last_air_date: last, popularity, aggregate_credits: { cast: cast.map((n, i) => ({ id: id * 10 + i, name: n, roles: [] })) } });
+  const all = [tv(1, 'Salt', '2013-01-01', '2016-01-01', ['Al Finn'], 90), tv(2, 'Salt', '2005-01-01', '2026-10-01', ['Edie Frost'], 5), tv(3, 'Salt: The Lake Years', '2026-02-01', '2026-04-01', ['Jo G. Vale'], 2)];
+  const could = F.worksNamed(all, 'Salt', { year: 2027, kind: 'show' }).map((x) => ({ ...x, raw: all.find((y) => y.id === x.id) }));
+  const sure = (o) => F.workSure(could, { year: 2027, ...o })?.id ?? null;
+  assert.equal(could.length, 3);
+  assert.equal(sure({ people: ['Edie Frost'] }), 2, 'an older one everybody searches for is never it');
+  assert.equal(sure({ people: ['Kit Vale and Jo Gray Vale'] }), 3, 'its whole name is longer than the list has it');
+  assert.equal(sure({ people: ['Al Finn'] }), null, "he's in the one that ended years ago");
+  assert.equal(sure({}), 2, 'the only one of that very name on lately');
+  assert.equal(F.workSure([...could, { ...could[1], id: 9 }], { year: 2027 }), null, 'two, and nobody to tell them apart');
+});
+
+test("not this one: the next of its own pictures, then none; a card read again keeps to it", () => {
+  const card = F.workFrom('movie', { id: 5, title: 'The Long Ferry', poster_path: '/a.jpg', backdrop_path: '/s.jpg', images: { posters: [{ file_path: '/a.jpg', vote_average: 9, vote_count: 9 }, { file_path: '/b.jpg', vote_average: 5, vote_count: 9 }], backdrops: [{ file_path: '/s.jpg', iso_639_1: null }] } });
+  const files = (no) => ((c) => [c.picture, c.still].map((u) => u && F.fileOf(u)))(F.without(card, no));
+  assert.deepEqual([files([]), files(['a.jpg']), files(['a.jpg', 'b.jpg', 's.jpg'])], [['a.jpg', 's.jpg'], ['b.jpg', 's.jpg'], [null, null]]);
+});
+
+test("a podcast from Apple: that very name, and its maker where two have it", () => {
+  const p = (id, collectionName, artistName) => ({ collectionId: id, collectionName, artistName, artworkUrl600: 'https://is1-ssl.mzstatic.com/a/600x600bb.jpg' });
+  assert.equal(F.podcastFrom([p(1, 'Small Talk', 'Jo Vale'), p(2, 'Small Talk Extra', 'x')], { name: 'Small Talk' }).apple, 1);
+  const two = [p(1, 'Small Talk', 'Jo Vale'), p(3, 'Small Talk', 'Reel Audio')];
+  assert.deepEqual([F.podcastFrom(two, { name: 'Small Talk' }), F.podcastFrom(two, { name: 'Small Talk', who: 'Jo Vale and Kit Vale' }).apple], [null, 1]);
 });

@@ -115,6 +115,8 @@ export interface AwardWords {
   /** A plain line on a film or a show, and what most people know somebody from: by `plain` of their name. */
   works: Map<string, string>;
   people: Map<string, string>;
+  /** Who sings a song from a film. */
+  songs: Map<string, string>;
 }
 export async function awardWords(seasonId: string, db: Pool | PoolClient = pool): Promise<AwardWords> {
   const { rows } = await db.query<{ what: string; key: string; words: string; called: string; about: string; known: number | null }>("SELECT what, key, words, called, about, known FROM award_words WHERE season_id = $1", [seasonId]);
@@ -123,18 +125,20 @@ export async function awardWords(seasonId: string, db: Pool | PoolClient = pool)
     awards: new Map(of("award").map((r) => [r.key, { called: r.called, short: r.words, about: r.about, known: r.known }])),
     works: new Map(of("work").map((r) => [r.key, r.words])),
     people: new Map(of("person").map((r) => [r.key, r.words])),
+    songs: new Map(of("song").map((r) => [r.key, r.words])),
   };
 }
 /** What has no words yet; null when it's all there. */
 async function wordless(seasonId: string, list: Award[]) {
   const have = await awardWords(seasonId);
-  return wordsWanted(list, { awards: [...have.awards.keys()], works: [...have.works.keys()], people: [...have.people.keys()] });
+  return wordsWanted(list, { awards: [...have.awards.keys()], works: [...have.works.keys()], people: [...have.people.keys()], songs: [...have.songs.keys()] });
 }
-async function putWords(seasonId: string, r: { awards: Record<string, { called: string; short: string; about: string; known: number | null }>; works: Record<string, string>; people: Record<string, string> }): Promise<void> {
+async function putWords(seasonId: string, r: { awards: Record<string, { called: string; short: string; about: string; known: number | null }>; works: Record<string, string>; people: Record<string, string>; songs: Record<string, string> }): Promise<void> {
   const rows = [
     ...Object.entries(r.awards).map(([key, x]) => ({ what: "award", key, words: x.short, called: x.called, about: x.about, known: x.known })),
     ...Object.entries(r.works).map(([key, words]) => ({ what: "work", key, words, called: "", about: "", known: null })),
     ...Object.entries(r.people).map(([key, words]) => ({ what: "person", key, words, called: "", about: "", known: null })),
+    ...Object.entries(r.songs).map(([key, words]) => ({ what: "song", key, words, called: "", about: "", known: null })),
   ];
   if (rows.length)
     await pool.query(

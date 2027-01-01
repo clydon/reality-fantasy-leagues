@@ -478,16 +478,19 @@ async function main() {
   // ---- the desk's page of it ----
   {
     const at = async () => (await A.deskAwards(ember)).awards.find((x) => x.key === act.key).nominees.find((x) => x.name === "Flora Garnet");
-    await q("INSERT INTO award_facts (key, data) VALUES ('tmdb:person:990999', '{\"picture\":\"https://image.tmdb.org/t/p/h632/zt.jpg\"}') ON CONFLICT DO NOTHING");
+    await q("INSERT INTO award_facts (key, data) VALUES ('tmdb:person:990999', '{\"name\":\"Flora Garnet\",\"picture\":\"https://image.tmdb.org/t/p/h632/zt.jpg\",\"more\":{\"picture\":[\"https://image.tmdb.org/t/p/h632/zt.jpg\",\"https://image.tmdb.org/t/p/h632/zt2.jpg\"]}}') ON CONFLICT DO NOTHING");
     await q("UPDATE award_nominees SET fact = 'tmdb:person:990999', facts_at = now() WHERE season_id = $1 AND award_key = $2 AND name = 'Flora Garnet'", [ember, act.key]);
     const flora = await at();
-    check(/zt\.jpg$/.test(flora.picture) && flora.own, "the desk: a nominee with their picture", flora);
-    await A.fixAwards(ann, ember, { do: "picture", award: act.key, nominee: flora.key, wrong: true });
+    check(/zt\.jpg$/.test(flora.own?.picture), "the desk: a nominee with their picture", flora);
+    const not = async (o = {}) => (await A.fixAwards(ann, ember, { do: "picture", award: act.key, nominee: flora.key, of: "own", ...o }), (await at()).own);
+    const [second, none, back] = [await not(), await not(), await not({ back: true })];
+    check(/zt2\.jpg$/.test(second.picture) && none.picture === null && none.no === 2 && /zt\.jpg$/.test(back.picture) && back.no === 0, "the desk: Not this one brings the next picture, then none, and they can come back", [second, none, back]);
+    await A.fixAwards(ann, ember, { do: "card", award: act.key, nominee: flora.key, wrong: true });
     await F.fillAwardFacts(ember);
     await A.pasteNominees(ann, ember, answerOf(emberDay));
     const bare = await at();
-    check(bare.picture !== flora.picture && !bare.own && bare.taken, "the desk: a wrong picture's taken down and no look-up or answer puts it back", bare);
-    await A.fixAwards(ann, ember, { do: "picture", award: act.key, nominee: flora.key, wrong: false });
+    check(!bare.own && bare.taken, "the desk: somebody else's card is taken off and no look-up or answer puts it back", bare);
+    await A.fixAwards(ann, ember, { do: "card", award: act.key, nominee: flora.key, wrong: false });
     check(!(await at()).taken, "the desk: and it can be looked for again");
     const item = async () => (await A.awardsInboxItems()).find((x) => x.href.includes(ember));
     await q("UPDATE award_nominees SET state = 'ask' WHERE season_id = $1 AND award_key = $2 AND key = $3", [ember, act.key, flora.key]);

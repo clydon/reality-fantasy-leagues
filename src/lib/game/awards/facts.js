@@ -4,13 +4,26 @@
 // Plain CommonJS, pure. tests/award-facts.test.js, whose answers are made up.
 
 /* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, like the formats */
-const { plain, same, sameTitle } = require('./names.js');
+const { plain, same, sameTitle, samePeople, together } = require('./names.js');
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const IMG = 'https://image.tmdb.org/t/p/';
 const img = (path, size) => (typeof path === 'string' && /^\/[\w.-]+$/.test(path) ? `${IMG}${size}${path}` : null);
 const yearOf = (x) => Number(String((x && (x.release_date || x.first_air_date)) || '').slice(0, 4)) || null;
 const titleOf = (x) => (x && (x.title || x.name)) || '';
+
+/** The other pictures there are of it, for when somebody says not this one. */
+const MOST_PICTURES = 8;
+const others = (l, size) => list(l).filter((i) => i.file_path).sort((a, b) => (b.vote_average || 0) * Math.log(2 + (b.vote_count || 0)) - (a.vote_average || 0) * Math.log(2 + (a.vote_count || 0))).slice(0, MOST_PICTURES).map((i) => img(i.file_path, size)).filter(Boolean);
+/** A picture by what it's called, whatever size it's asked for in. */
+const fileOf = (url) => String(url || '').split('/').pop() || '';
+/** A card without the pictures somebody said no to: the next of its own in their place, or none. */
+function without(card, notThese = []) {
+  if (!card) return card;
+  const no = new Set(notThese);
+  const next = (f) => [card[f], ...list(card.more && card.more[f])].find((u) => u && !no.has(fileOf(u))) || null;
+  return { ...card, picture: next('picture'), ...('still' in card ? { still: next('still') } : {}) };
+}
 
 /** A video about the awards, or about the film and not of it: never shown beside a nominee, since its title alone can say who won. */
 const ABOUT = /\b(?:wins?|won|winners?|winning|victory|accepts?|accepting|acceptance|speech(?:es)?|award(?:s|ed)?|oscars?|emmys?|grammys?|globes?|tonys?|baftas?|nominat\w*|nominees?|press room|red carpet|backstage|q ?and ?a|q a|interviews?|conversation|talks?|explains?|answers?|reacts?|reaction|behind the scenes|making of|featurette|premieres?|podcast|junket|closet|on sale|tickets)\b/;
@@ -71,6 +84,7 @@ function workFrom(k, x) {
     lettering: img((votes(list(x.images && x.images.logos).filter((l) => /\.png$/.test(l.file_path || '')))[0] || {}).file_path, 'w500'),
     trailer: trailerOf(x.videos && x.videos.results),
     scenes: scenesOf(x.videos && x.videos.results),
+    more: { picture: others(x.images && x.images.posters, 'w500'), still: others(list(x.images && x.images.backdrops).filter((b) => !b.iso_639_1), 'w1280') },
     cast: cast.slice(0, 12).map((c) => ({ id: c.id, name: c.name, part: c.character || null, picture: img(c.profile_path, 'w185') })),
     // JustWatch's, through TMDB: whoever shows it says so right beside it.
     watch: { from: 'JustWatch', stream: on(us.flatrate), free: on([...list(us.free), ...list(us.ads)]), rent: on(us.rent), link: typeof us.link === 'string' && /^https:\/\/www\.themoviedb\.org\//.test(us.link) ? us.link : null },
@@ -107,20 +121,38 @@ function personFrom(x) {
   if (!x || !x.id) return null;
   const imdb = (x.external_ids && x.external_ids.imdb_id) || x.imdb_id || null;
   // Every one that's worth it, in order: which of them is tonight's is a question for the night that asks (knownTonight).
-  return { is: 'person', tmdb: x.id, name: x.name, picture: img(x.profile_path, 'h632'), does: x.known_for_department || null, from: x.place_of_birth || null, known: knownFrom(x), imdb: /^nm\d+$/.test(imdb || '') ? `https://www.imdb.com/name/${imdb}/` : null, link: `https://www.themoviedb.org/person/${x.id}` };
+  return { is: 'person', tmdb: x.id, name: x.name, picture: img(x.profile_path, 'h632'), more: { picture: others(x.images && x.images.profiles, 'h632') }, does: x.known_for_department || null, from: x.place_of_birth || null, known: knownFrom(x), imdb: /^nm\d+$/.test(imdb || '') ? `https://www.imdb.com/name/${imdb}/` : null, link: `https://www.themoviedb.org/person/${x.id}` };
 }
 /** The three to show, without what they're up for tonight. */
 const knownTonight = (person, upFor = []) => list(person && person.known).filter((k) => !upFor.includes(k.id)).slice(0, 3);
 
-/** TMDB's answer to a search by name: the one with that very title, out by that night and not long before it. { k, id } or null: a wrong film's worse than none.
+/**
+ * TMDB's answer to a search by name: what it could be, the likeliest first, to be looked at one by one (workSure). That very title, or one that goes on after a mark ("Love Story" is "Love Story: John and Carolyn").
  * @param {any[]} results
  * @param {string} name
- * @param {{ year: number, kind?: string | null }} o */
-function workNamed(results, name, { year, kind = null }) {
-  const hits = list(results).filter((x) => ['movie', 'tv'].includes(x.media_type) && (same(titleOf(x), name) || same(x.original_title || x.original_name || '', name)) && (kind !== 'show' || x.media_type === 'tv') && (kind !== 'film' || x.media_type === 'movie'));
-  const near = hits.filter((x) => ((y) => y && (x.media_type === 'tv' ? y <= year : y <= year && y >= year - 2))(yearOf(x)));
-  const best = near.sort((a, b) => (b.popularity || 0) - (a.popularity || 0))[0];
-  return best ? { k: best.media_type, id: best.id } : null;
+ * @param {{ year: number, kind?: string | null }} o
+ * @returns {{ k: 'movie' | 'tv', id: number, exact: boolean }[]} */
+function worksNamed(results, name, { year, kind = null }) {
+  const names = (x) => [titleOf(x), x.original_title || x.original_name || ''];
+  return list(results)
+    .filter((x) => ['movie', 'tv'].includes(x.media_type) && (kind !== 'show' || x.media_type === 'tv') && (kind !== 'film' || x.media_type === 'movie') && names(x).some((n) => sameTitle(n, name)))
+    .filter((x) => ((y) => y && y <= year && (x.media_type === 'tv' || y >= year - 2))(yearOf(x)))
+    .map((x) => ({ k: x.media_type, id: x.id, exact: names(x).some((n) => same(n, name)), n: x.popularity || 0 }))
+    .sort((a, b) => Number(b.exact) - Number(a.exact) || b.n - a.n).slice(0, 5).map(({ n, ...x }) => (void n, x));
+}
+/**
+ * Which of them it is, or null where that isn't sure: a wrong picture's worse than none. It was out, or had new episodes, in the year or so before that night; and where somebody's up for an award for it, they're in it.
+ * `people`: who's up for it, `made`: who's named beside it (its makers), which settles it only between two.
+ * @param {{ k: 'movie' | 'tv', id: number, exact: boolean, raw: any }[]} could
+ * @param {{ year: number, people?: string[], made?: string[] }} o */
+function workSure(could, { year, people = [], made = [] }) {
+  const late = (x) => Number(String((x.raw && x.raw.last_air_date) || '').slice(0, 4)) || yearOf(x.raw);
+  const recent = could.filter((x) => x.raw && late(x) >= year - 2);
+  const has = (names) => recent.filter((x) => names.some((n) => (together(n) || [n]).some((p) => personIn(x.raw, p))));
+  const only = (l) => (l.length === 1 ? l[0] : (l.filter((x) => x.exact).length === 1 && l.find((x) => x.exact)) || null);
+  if (people.length) return only(has(people));
+  const exact = recent.filter((x) => x.exact);
+  return exact.length === 1 ? exact[0] : only(has(made));
 }
 /** A person by name: only where one of that name is far better known than the next, or there's only one. */
 function personNamed(results, name) {
@@ -131,9 +163,9 @@ function personNamed(results, name) {
 function personIn(x, name) {
   const cast = [...list(x && x.credits && x.credits.cast), ...list(x && x.aggregate_credits && x.aggregate_credits.cast)];
   const crew = [...list(x && x.credits && x.credits.crew), ...list(x && x.aggregate_credits && x.aggregate_credits.crew)];
-  const c = cast.find((p) => same(p.name, name));
+  const c = cast.find((p) => samePeople(p.name, name));
   if (c) return { id: c.id, part: c.character || (list(c.roles)[0] || {}).character || null };
-  const w = crew.find((p) => same(p.name, name));
+  const w = crew.find((p) => samePeople(p.name, name));
   return w ? { id: w.id, part: null } : null;
 }
 
@@ -153,4 +185,12 @@ function musicFrom(results, { name, who = '', from = '', album = false }) {
   return { is: album ? 'album' : 'song', apple: album ? r.collectionId : r.trackId, name: album ? r.collectionName : r.trackName, artist: r.artistName || null, picture: at(String(r.artworkUrl100 || '').replace('100x100', '600x600')), play: at(r.previewUrl), link: at(album ? r.collectionViewUrl : r.trackViewUrl), courtesy: 'iTunes' };
 }
 
-module.exports = { talksAbout, sceneOf, sceneIsTheirs, checkedScene, trailerOf, scenesOf, workFrom, personFrom, knownFrom, knownTonight, workNamed, personNamed, personIn, musicFrom };
+/** A podcast from Apple's search: that very name, and its maker where two have it. */
+function podcastFrom(results, { name, who = '' }) {
+  const hits = list(results).filter((x) => same(x.collectionName, name));
+  const r = hits.length === 1 ? hits[0] : hits.find((x) => plain(who) && plain(x.artistName) && (plain(who).includes(plain(x.artistName)) || plain(x.artistName).includes(plain(who))));
+  const at = (u) => (typeof u === 'string' && /^https:\/\/[\w.-]+\.(?:apple|mzstatic)\.com\//.test(u) ? u : null);
+  return r ? { is: 'podcast', apple: r.collectionId, name: r.collectionName, artist: r.artistName || null, picture: at(r.artworkUrl600) || at(r.artworkUrl100), play: null, link: at(r.collectionViewUrl), courtesy: 'Apple Podcasts' } : null;
+}
+
+module.exports = { fileOf, without, podcastFrom, worksNamed, workSure, talksAbout, sceneOf, sceneIsTheirs, checkedScene, trailerOf, scenesOf, workFrom, personFrom, knownFrom, knownTonight, personNamed, personIn, musicFrom };

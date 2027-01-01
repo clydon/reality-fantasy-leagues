@@ -41,6 +41,8 @@ export interface BallotNominee {
   /** What a person's up for it for, or a song's film; who made it. */
   for: string;
   who: string;
+  /** Who sings it, a song from a film; null where nobody's said. */
+  sings: string | null;
   worth: number;
   favorite: boolean;
   /** What most people would know them from (a person), or one plain line (a film). */
@@ -173,7 +175,7 @@ interface Fact {
 type Scene = { youtube: string; title: string; by: string };
 /** Each nominee's own card and their film's, without what only "More" shows. */
 async function factsIn(seasonId: string): Promise<Map<string, { scene: Scene | null; fact: string | null; work: string | null; data: Fact | null; film: Fact | null }>> {
-  const LESS = "- 'cast' - 'watch' - 'scenes' - 'imdb'";
+  const LESS = "- 'cast' - 'watch' - 'scenes' - 'imdb' - 'more'";
   const { rows } = await pool.query<{ award_key: string; key: string; scene: Scene | null; fact: string | null; work_fact: string | null; data: Fact | null; film: Fact | null }>(
     `SELECT n.award_key, n.key, n.scene, n.fact, n.work_fact, f.data ${LESS} AS data, CASE WHEN n.work_fact IS DISTINCT FROM n.fact THEN w.data ${LESS} END AS film
        FROM award_nominees n LEFT JOIN award_facts f ON f.key = n.fact LEFT JOIN award_facts w ON w.key = n.work_fact WHERE n.season_id = $1 AND n.state = 'in'`,
@@ -208,7 +210,7 @@ async function nomineesOf(seasonId: string, awards: Award[], ballot: Map<string,
                 ? { is: "trailer", youtube: film.trailer.youtube, title: film.trailer.title }
                 : null;
           return {
-            key: n.key, name: n.name, for: n.for ?? "", who: n.who ?? "", worth: q.worth?.[n.key] ?? 1, favorite: q.favorite === n.key, line, picture: own?.picture ?? null, poster: film?.picture ?? null, still: film?.still ?? null,
+            key: n.key, name: n.name, for: n.for ?? "", who: n.who ?? "", sings: (a.kind === "song" && words.songs.get(plain(n.name))) || null, worth: q.worth?.[n.key] ?? 1, favorite: q.favorite === n.key, line, picture: own?.picture ?? null, poster: film?.picture ?? null, still: film?.still ?? null,
             lettering: film?.lettering ?? null, play, self: f?.fact ?? plain(n.name), work: f?.work ?? (person && n.for ? plain(n.for) : null),
           };
         }),
@@ -293,7 +295,7 @@ export async function nomineeMore(user: SessionUser, seasonId: string, league: u
   await readBallot(user, seasonId, league, { watching: true });
   if (typeof award !== "string" || typeof nominee !== "string") throw new HttpError(400, "Which one?");
   const { rows } = await pool.query<{ fact: string | null; work_fact: string | null; data: unknown; film: unknown; night: string[] }>(
-    `SELECT n.fact, n.work_fact, f.data, w.data AS film, ARRAY(SELECT DISTINCT substr(x.work_fact, 6) FROM award_nominees x WHERE x.season_id = n.season_id AND x.fact = n.fact AND x.work_fact LIKE 'tmdb:%') AS night
+    `SELECT n.fact, n.work_fact, f.data - 'more' AS data, w.data - 'more' AS film, ARRAY(SELECT DISTINCT substr(x.work_fact, 6) FROM award_nominees x WHERE x.season_id = n.season_id AND x.fact = n.fact AND x.work_fact LIKE 'tmdb:%') AS night
        FROM award_nominees n LEFT JOIN award_facts f ON f.key = n.fact LEFT JOIN award_facts w ON w.key = n.work_fact WHERE n.season_id = $1 AND n.award_key = $2 AND n.key = $3 AND n.state = 'in'`,
     [seasonId, award, nominee]
   );

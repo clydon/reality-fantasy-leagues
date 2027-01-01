@@ -24,11 +24,18 @@ interface Nominee {
   who: string;
   by: string[];
   state: "in" | "out" | "ask";
-  picture: string | null;
-  /** The picture's their own, not the film's they're up for. */
-  own: boolean;
-  /** Somebody here said the picture was wrong. */
+  /** What we found of them, and of the film or show they're up for (null where that's themselves). */
+  own: Card | null;
+  film: Card | null;
+  /** Somebody here said it was somebody else. */
   taken: boolean;
+}
+interface Card {
+  name: string | null;
+  year: number | null;
+  picture: string | null;
+  still: string | null;
+  no: number;
 }
 interface Award {
   key: string;
@@ -175,10 +182,57 @@ function ReadRow({ line, read }: { line: string; read: () => Promise<void> }) {
   );
 }
 
-function Picture({ n, big }: { n: Nominee; big?: boolean }) {
-  const box = big ? "h-36 w-24" : "h-14 w-10";
+function Picture({ src, box = "h-14 w-10" }: { src: string | null | undefined; box?: string }) {
   // eslint-disable-next-line @next/next/no-img-element -- TMDB's and Apple's own addresses, at the size asked for
-  return n.picture ? <img src={n.picture} alt="" referrerPolicy="no-referrer" loading="lazy" className={`${box} flex-none rounded-[3px] bg-card object-cover`} /> : <span aria-hidden className={`${box} flex-none rounded-[3px] bg-card`} />;
+  return src ? <img src={src} alt="" referrerPolicy="no-referrer" loading="lazy" className={`${box} flex-none rounded-[3px] bg-card object-cover`} /> : <span aria-hidden className={`${box} flex-none rounded-[3px] bg-card`} />;
+}
+
+/** Each picture a nominee's card uses, whole, with Not this one under it: the next one comes in its place, or none, for everybody. */
+function Pictures({ a, n, fix }: { a: Award; n: Nominee; fix: (f: Fix, said: string) => Promise<void> }) {
+  const at = { award: a.key, nominee: n.key };
+  const all = [
+    n.own && { of: "own", which: "picture", src: n.own.picture, c: n.own },
+    n.own?.still && { of: "own", which: "still", src: n.own.still, c: n.own },
+    n.film?.picture && { of: "film", which: "picture", src: n.film.picture, c: n.film },
+    n.film?.still && { of: "film", which: "still", src: n.film.still, c: n.film },
+  ].filter((x) => !!x && !!x.src) as { of: "own" | "film"; which: "picture" | "still"; src: string; c: Card }[];
+  const cards = [n.own && { of: "own", c: n.own }, n.film && { of: "film", c: n.film }].filter((x) => !!x && x.c.no > 0) as { of: "own" | "film"; c: Card }[];
+  const found = [n.own, n.film].filter((c): c is Card => !!c?.name).map((c) => [c.name, c.year].filter(Boolean).join(", "));
+  return (
+    <section data-pictures={all.length} className="mb-6">
+      <p className="text-detail leading-snug text-muted-foreground">{found.length ? `We found ${found.join(", and ")}.` : n.taken ? "You said what we found was somebody else, so it's only a name." : "We found nothing for it, so it's only a name."}</p>
+      {all.length > 0 && (
+        <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-4">
+          {all.map((x) => (
+            <li key={`${x.of}-${x.which}`} className="flex flex-col gap-2">
+              <span className="flex h-40 items-center justify-center rounded-[3px] bg-card">
+                {/* eslint-disable-next-line @next/next/no-img-element -- TMDB's and Apple's own addresses, at the size asked for */}
+                <img src={x.src} alt={`${x.c.name ?? n.name}, ${x.which === "still" ? "a scene" : "the picture"}`} referrerPolicy="no-referrer" className="max-h-full max-w-full rounded-[3px]" />
+              </span>
+              <Btn data-not-this={`${x.of}-${x.which}`} wide action={() => fix({ do: "picture", ...at, of: x.of, which: x.which }, "Changed for everybody")}>
+                Not this one
+              </Btn>
+            </li>
+          ))}
+        </ul>
+      )}
+      {cards.map((x) => (
+        <Btn key={x.of} data-pictures-back={x.of} wide className="mt-3" action={() => fix({ do: "picture", ...at, of: x.of, back: true }, "They can be used again")}>
+          {`Bring back the ${x.c.no === 1 ? "one" : x.c.no} you said no to`}
+        </Btn>
+      ))}
+      {found.length > 0 && (
+        <Btn data-card-wrong wide className="mt-3" action={() => fix({ do: "card", ...at, wrong: true }, "Taken off")}>
+          {a.kind === "person" ? "That's somebody else" : "That's a different one"}
+        </Btn>
+      )}
+      {n.taken && (
+        <Btn data-card-again wide className="mt-3" action={() => fix({ do: "card", ...at, wrong: false }, "We'll look again")}>
+          Look for it again
+        </Btn>
+      )}
+    </section>
+  );
 }
 
 /** One award: its nominees with their pictures, each opening its own page of the same sheet, and its name and whether it's on the ballot. */
@@ -197,7 +251,7 @@ function AwardSheet({ a, wrong, at, go, onClose, fix }: { a: Award; wrong?: stri
       <div className="border-b border-border">
         {listed.map((x) => (
           <button key={x.key} type="button" data-nominee={x.key} onClick={() => go(x.key)} className="nd-press flex min-h-[72px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
-            <Picture n={x} />
+            <Picture src={x.own?.picture ?? x.film?.picture} />
             <span className="min-w-0 flex-1">
               <b className="block text-row font-semibold leading-snug">{x.name}</b>
               <small className="block text-detail leading-snug text-muted-foreground">{x.state === "out" ? "Left off" : x.state === "ask" ? "Waiting for a yes or no" : x.for || x.who}</small>
@@ -228,27 +282,9 @@ function NomineeForm({ a, n, fix, done }: { a: Award; n?: Nominee; fix: (f: Fix,
   const [v, setV] = useState({ name: n?.name ?? "", for: n?.for ?? "", who: n?.who ?? "" });
   const changed = !n || v.name.trim() !== n.name || v.for.trim() !== n.for || v.who.trim() !== n.who;
   const put = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
-  const picture = (wrong: boolean) => fix({ do: "picture", award: a.key, nominee: n!.key, wrong }, wrong ? "Taken down" : "We'll look for one again");
   return (
     <>
-      {n && (
-        <div className="mb-5 flex items-center gap-4">
-          <Picture n={n} big />
-          <div className="min-w-0 flex-1">
-            <p className="text-detail leading-snug text-muted-foreground">{n.picture ? (n.own || a.kind !== "person" ? "Is this the right picture?" : `No picture of their own, so it's ${n.for || "what they're up for"}`) : n.taken ? "You took its picture down" : "No picture found"}</p>
-            {n.picture && (n.own || a.kind !== "person") && (
-              <Btn data-picture-wrong className="mt-2.5" action={() => picture(true)}>
-                Wrong picture: take it down
-              </Btn>
-            )}
-            {n.taken && (
-              <Btn data-picture-again className="mt-2.5" action={() => picture(false)}>
-                Look for one again
-              </Btn>
-            )}
-          </div>
-        </div>
-      )}
+      {n && <Pictures a={a} n={n} fix={fix} />}
       <Field data="nominee-name" label="Name" value={v.name} maxLength={200} onChange={put("name")} />
       <Field data="nominee-for" label="What for" hint="The film, the show or the album. Leave it empty if it's the nominee itself" value={v.for} maxLength={200} onChange={put("for")} />
       <Field data="nominee-who" label="Who made it" hint="Shown under a song, an album or a screenplay" value={v.who} maxLength={300} onChange={put("who")} />

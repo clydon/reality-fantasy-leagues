@@ -162,8 +162,12 @@ test('what has no words yet: a person once, a film once with what it is or someb
   const w = wordsWanted(list);
   assert.deepEqual(w.works.map((x) => [x.name, x.who]), [['Salt', 'with Edie Frost'], ['The Long Ferry', 'film']]);
   assert.deepEqual(w.people.map((x) => x.name), ['Edie Frost', 'Ana Reyes']);
+  assert.deepEqual(w.songs.map((x) => [x.name, x.for]), [['Low Tide', 'Salt']], 'who sings it, asked only of a song from a film');
+  const sung = makeWords({ songs: w.songs });
+  assert.match(wordsQuestion(sung, { show: 'The Lantern Awards', year: 2027 }), /who sings it[\s\S]*Low Tide \(Salt\)/);
+  assert.deepEqual(readWords(sung, `${sung.of[0].code} | Jo Vale and Kit Vale`).songs, { 'low tide': 'Jo Vale and Kit Vale' });
   const keys = (of) => of.map((x) => x.key);
   const left = wordsWanted(list, { awards: keys(w.awards), people: keys(w.people), works: keys(w.works).slice(1) });
   assert.deepEqual([left.awards.length, left.people.length, left.works.map((x) => x.name)], [0, 0, ['Salt']]);
-  assert.equal(wordsWanted(list, { awards: keys(w.awards), people: keys(w.people), works: keys(w.works) }), null);
+  assert.equal(wordsWanted(list, { awards: keys(w.awards), people: keys(w.people), works: keys(w.works), songs: keys(w.songs) }), null);
 });

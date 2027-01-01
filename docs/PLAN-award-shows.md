@@ -86,7 +86,7 @@ One film is one fact card, whatever it's up for: that's what makes "also up for"
 | | |
 |---|---|
 | **How likely** | every nominee, out of 100, by codes, from critics' predictions printed before the night. Never a bookmaker's or a betting market's. Shown as points, never as a percentage (section 6). Inside the nominees' question it came back empty every time; by itself it came back whole. Three tries at most. Until it's in, or with no bot, every pick's a point. **Settled once somebody's picked:** what a pick's worth never moves after that |
-| **The short words** | an award's name in two or three words, what it's for and how widely it's known; one plain line on a film or show; the one thing most people know somebody from. By codes, 110 at a time. *Not tried on ChatGPT yet* |
+| **The short words** | an award's name in two or three words, what it's for and how widely it's known; one plain line on a film or show; the one thing most people know somebody from; who sings a song from a film. By codes, 110 at a time. *Not tried on ChatGPT yet* |
 | **What time it starts** | three days before and again that day. The listing and the answer can disagree: **the earlier one is when picks lock**. Never more than three hours earlier, never over a time a person set, and never once it's begun |
 
 *The code doesn't already ask how likely anything is, out of 100.* I looked for it: "What happens next?" pays by how many choices there are, and sports' odds are worked out from scores. This is the first.
@@ -153,6 +153,10 @@ Fetched free by a program once the list is in, one thing at a time. A nominee wi
 | Games | nothing yet | IGDB is the one to use: free, may be kept, shown with its name; a site that earns money asks them first. It needs an account of the user's. Steam's published terms cover players' own data; the address that gives a game's store page isn't in them |
 
 Kept six months at most, as TMDB says; the app asks again at five. TMDB needs a licence before anything's charged for.
+
+**Only where it's sure.** Found by name, a film or a show has to have that title (or go on from it after a mark), have been on in the year or so before, and have whoever's up for an award for it in its credits. An album or a song needs its artist, a podcast its very name. Anything less is a name on a plain tile, which looks fine.
+
+**"Not this one".** On every picture, at the desk: the next of its own comes in its place, then none, for everybody and in every award show it's in, and asking TMDB again doesn't bring it back. A person looks through them before an award show goes up. "That's somebody else" takes the whole card off one nominee. *As built*, migration 0568.
 
 **A scene for an actor.** TMDB lists studio scenes for nearly every film with an acting nominee, but surely *theirs* for only 5 to 9 of 20 at the last three Oscars, and 8 to 11 of 84 at the Globes (the coordinator's count). So our question asks for one too. The app checks every link before it's used, by YouTube's own free address for it:
 - it's there, and may be played in a page;
