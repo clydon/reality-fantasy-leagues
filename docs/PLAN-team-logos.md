@@ -1,6 +1,8 @@
 # Plan: team pictures and logos a couch adds itself
 
-> **Status (2026-11-22): settled direction, not started.** The user's call (2026-11-22): logos follow the user-uploaded
+> **Status (December 31, 2026):** L0 (no league's logo is drawn or kept) and a couch's own pictures are live since November 22; our own team letters since 5.57. Left: members adding pictures, and takedowns on the desk (L3 to L5).
+>
+> *Before that:* **Status (2026-11-22): settled direction, not started.** The user's call (2026-11-22): logos follow the user-uploaded
 > content model. The site never supplies a team, league or show logo; a person on a couch may upload one, and **only that
 > couch sees it** (option A of A/B/C: not just the uploader, never the whole site). Terms with a takedown policy come first.
 > Not legal advice: a lawyer reads the Terms before the app charges money.

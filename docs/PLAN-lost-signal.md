@@ -1,6 +1,8 @@
 # Plan: a tap made with no signal
 
-> **Status (2026-12-24): built on branch `lost-signal`, cut from release 5.8 (74dd4c33e), and the ten holes an outsider found in it mended the same day ("Ten holes").** The same outsider reads what changed
+> **Status (December 31, 2026):** live since 5.20, December 25; late picks kept too since 5.22. Left: a pick before a lock (BACKLOG 725).
+>
+> *Before that:* **Status (2026-12-24): built on branch `lost-signal`, cut from release 5.8 (74dd4c33e), and the ten holes an outsider found in it mended the same day ("Ten holes").** The same outsider reads what changed
 > before it's released; their second read found four things in the mending, mended as well ("The second read"). "Built" and "Ten holes" say where it differs from what's below. BACKLOG 723 to 726.
 
 **The user, 2026-12-23:** *"For the watch along games. There might be a moment where the user's device gets disconnected from the Internet (dead zone on a train,

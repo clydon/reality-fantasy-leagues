@@ -1,5 +1,7 @@
 # Plan: Tonight as marked chapters (mock E)
 
+> **Status (December 31, 2026):** live since November 29 (bf544832), then replaced by Tonight A 2.0 (release 2, December 22).
+
 The user's picks, 2026-11-28 (docs/design-round/decisions.md, the three entries headed that day "Tonight is E…", "Someone who watches
 sees the couch's games…"): Tonight tells the episode up next from the one you last watched at a glance, the same order every night, for
 someone in games, someone who watches while the couch plays, and someone who watches a show with no games.

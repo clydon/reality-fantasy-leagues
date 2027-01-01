@@ -1,6 +1,8 @@
 # Plan: Home, Tonight and Games well under 2 seconds on the live server, never blank
 
-> **Status (2026-12-22): steps 1 and 2 live since 7:22 AM (release 2.1, 56aeb640). Steps 3 to 8 built on branch `speed`, with release 3 (d0aaaad59) merged
+> **Status (December 31, 2026):** all live: steps 1 and 2 in release 2.1, steps 3 to 8 in release 4 (December 22).
+>
+> *Before that:* **Status (2026-12-22): steps 1 and 2 live since 7:22 AM (release 2.1, 56aeb640). Steps 3 to 8 built on branch `speed`, with release 3 (d0aaaad59) merged
 > in and proven against it ("With release 3", below): the release after release 3.**
 
 The user's standard (2026-12-13): "I don't think it's acceptable for the hub to take 5 seconds. Even 2 seconds feels long." "I much rather

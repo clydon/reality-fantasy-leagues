@@ -1,6 +1,8 @@
 # Plan: sports lines (spreads, totals, moneylines, props, futures) and the games they make
 
-> **Status (2026-11-22): Settled, not started.** Phase D of [PLAN-sports-couch.md](PLAN-sports-couch.md). ESPN only: no paid
+> **Status (December 31, 2026):** still not started as a plan: an over/under line is kept as its pick opens, a spread isn't.
+>
+> *Before that:* **Status (2026-11-22): Settled, not started.** Phase D of [PLAN-sports-couch.md](PLAN-sports-couch.md). ESPN only: no paid
 > API, ever (the user). The answered calls are at the end. Sources checked live on 2026-11-22.
 
 ## The ask (the user, 2026-11-22)

@@ -1,5 +1,7 @@
 # Every stat: Castaways › Stats, the build
 
+> **Status (December 31, 2026):** live since release 3, December 22.
+
 The user, 2026-12-21, on the story: "Yes build stats as shown." Before it: "I don't see ways to see specific stats such as votes against and
 survived, went on a journey, etc." And for every door in the app: "the tap in should be contextual." The design is settled:
 [design-round/every-stat.md](design-round/every-stat.md) (sections 1 to 6), the lab `src/new/dev/episodes-lab` (in git until 2026-12-23), its frames in

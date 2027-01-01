@@ -1,6 +1,8 @@
 # What do I do, when is it due, where do I go
 
-> **Status (2026-12-23, late): parts 1, 2 and 3 done; the user said yes to the drawing (11:15 PM).** Branch `games-due`. The story: https://claude.ai/artifact/TNs5Td1qb1ADoAyzbzT4V2 ("Josie's Wednesday", its first section "Since you said yes").
+> **Status (December 31, 2026):** live: 5.7, and its extras in 5.10 (December 24).
+>
+> *Before that:* **Status (2026-12-23, late): parts 1, 2 and 3 done; the user said yes to the drawing (11:15 PM).** Branch `games-due`. The story: https://claude.ai/artifact/TNs5Td1qb1ADoAyzbzT4V2 ("Josie's Wednesday", its first section "Since you said yes").
 > The spec, what the eye meets first and the look: [games-due-spec.md](design-round/games-due-spec.md). The brief is `.session-loop/inputs/seed-games-due.md`.
 > All of that is in release 5.7. **Since the yes** (part 4, below): the fixes a sport's check found go up as they are; three new screens wait for the user to see them in the story.
 

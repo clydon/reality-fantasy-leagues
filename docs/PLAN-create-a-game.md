@@ -1,6 +1,8 @@
 # Plan: creating a game (design rounds 24 to 24d)
 
-> **Status (2026-12-07): Designed, decided by the user; B0 built** (branch create-a-game-design, ea455e79 to 8a86c44c, not pushed;
+> **Status (December 31, 2026):** B0 to B6 are live, and Start a game has been drawn again since as a wall of covers (5.23, December 26): the screens described here are mostly gone, the engine's half stands.
+>
+> *Before that:* **Status (2026-12-07): Designed, decided by the user; B0 built** (branch create-a-game-design, ea455e79 to 8a86c44c, not pushed;
 > migrations 0472 and 0473, additive, applied locally only). A human walkthrough design session and its three follow-ups, all on
 > 2026-12-07. Every decision below is the user's or was taken on their word ("take your recs"). What B0 leaves for screens and later
 > is BACKLOG 430 to 434. **B1 (the sheet) built** the same day; **B2 (the setup) built** the same day, waiting on the user's review

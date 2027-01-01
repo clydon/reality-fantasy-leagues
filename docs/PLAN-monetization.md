@@ -1,6 +1,8 @@
 # Plan: Autopilot, one payment for a show's season
 
-> **Status (2026-12-21): direction set by the user, two choices open (the price, the wait ads). Step 0 (tracking) is being built
+> **Status (December 31, 2026):** step 0, counting what the AI costs, is live since release 1.4. The price and the wait ads are still the user's to choose; step 1, look once, is next.
+>
+> *Before that:* **Status (2026-12-21): direction set by the user, two choices open (the price, the wait ads). Step 0 (tracking) is being built
 > as release 1.4.** Replaces PLAN-ai-access.md, which stays for its usage measurements and the ChatGPT link's stages.
 
 ## In short

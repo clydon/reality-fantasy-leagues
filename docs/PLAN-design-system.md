@@ -1,6 +1,8 @@
 # Design system: one place for every style, parts Claude can find, a structure that holds
 
-**Status (2026-12-20):** steps 1 (text sizes) and 3 (the text-size ratchet) done on `redesign`, with named roles (the user approved
+> **Status (December 31, 2026):** the named sizes and the check that holds them are live with the redesign (release 1, December 21). Radius and control heights and steps 4 to 10 aren't begun.
+
+*Before that:* **Status (2026-12-20):** steps 1 (text sizes) and 3 (the text-size ratchet) done on `redesign`, with named roles (the user approved
 the named-styles step 2026-12-20: "I'd take all your recs"; docs/design-round/named-styles-inventory.md): every text role is one
 class in globals.css carrying its whole look and its face through `--font-display` / `--font-body`; the shared components set their
 titles, subtitles, card titles, rows and buttons with them; 3,694 hand-typed sizes renamed to their steps (5,297 → 1,558 in src/new),

@@ -1,5 +1,7 @@
 # Games for a story: the build
 
+> **Status (December 31, 2026):** live: 5.26 (December 26), and on every show as "What happens next?" since 5.37 (December 27). Left: the scripted shows' other games (BACKLOG 1085).
+
 **"Will we see it?" is every show's, as "What happens next?", since the `predictions` branch (December 26, waiting on the user's look):** see "On every show", at the end. What's above that is how it began, on scripted shows alone, and still how it works there.
 
 The user's yes, 2026-12-26 ("I think agree with your picks. Essentially we can community settle, ask gpt again (or for the first time if it's after the episode), or tap into a question and ask for that one question."). What it looks

@@ -1,6 +1,8 @@
 # Plan: sports in good shape, technically and in design
 
-> **Phase 2 (2.1 to 2.8) merged and live:** 2.1 to 2.6 on 2026-11-20 (d4e594cf); 2.7, 2.8 and 2.8's design round on 2026-11-21
+> **Status (December 31, 2026):** Phases 0 to 2 are live, and much of Phase 4's design came with release 5 (December 23). Left: Phase 3, a whole recorded season replayed.
+>
+> *Before that:* **Phase 2 (2.1 to 2.8) merged and live:** 2.1 to 2.6 on 2026-11-20 (d4e594cf); 2.7, 2.8 and 2.8's design round on 2026-11-21
 > (1484417a; migration 0312, additive, applied by the build without a rehearsal on the user's word). Next is 4.1, then Phase 3.
 >
 > **Status (2026-11-20): Active, Phase 0 and Phase 1 done but 1.1's screens, merged and live** (f1488cf1..ba8f3a8e, deployed
@@ -703,7 +705,7 @@ server.
      1,214 and the bots draft only Bills; one Bills game the two teams' 157; Game settings to the season's end and back; Pick a few's
      question for a game names its two teams' 157; a slate draft unlimited; the slate's weeks stamp their teams playing; Best Ball
      refused for eight. tests/pool-filter.test.js (a question about one episode). The unit suite (2,521); check-sports-through-playoffs
-     (one FAIL once, unrelated and not reproduced: BACKLOG 233); tsc.
+     (one FAIL once, unrelated and not reproduced: BACKLOG 1189, then 233); tsc.
    - *Left:* **the design round on how the scopes are offered** (DESIGN-PROCESS.md): the team page's four ways in and the sheet,
      which says nothing about whose players are in it, and learns of a pool too small only at Start (the sheet's check runs without
      the scope's limit). A team's season's question asked once ("who leads the team in rushing?") names anyone on the season, every

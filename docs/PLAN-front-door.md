@@ -1,6 +1,8 @@
 # The front door, and a new person's first evening
 
-> **Status (2026-12-23): part 1 is built on branch `front-door` but for its show half, and can go live by itself
+> **Status (December 31, 2026):** live: 4.3 and 5.1 (December 23). The homepage has been drawn again since (5.16, 5.17), and opens onto the lobbies since 5.60.
+>
+> *Before that:* **Status (2026-12-23): part 1 is built on branch `front-door` but for its show half, and can go live by itself
 > ([RELEASE-FRONT-DOOR.md](RELEASE-FRONT-DOOR.md)). Part 2's fourth question and the season are on `games-page`, over release 5.** The user's words, who it's for, what's seen first and the shape:
 > [design-round/front-door-spec.md](design-round/front-door-spec.md).
 

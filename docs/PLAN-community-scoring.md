@@ -1,6 +1,8 @@
 # Plan: community scoring, a live draft score while you watch (casual backend 3.7)
 
-> **Status (2026-11-28): slices 1 and 2 built on branch `casual-backend`, not pushed; their checks pass. Slice 3, the
+> **Status (December 31, 2026):** live since November 29 (bf544832), its screens too. What's left is BACKLOG 278.
+>
+> *Before that:* **Status (2026-11-28): slices 1 and 2 built on branch `casual-backend`, not pushed; their checks pass. Slice 3, the
 > screens, waits for the designs' approval.** Written on branch `casual-backend` (docs/PLAN-casual-backend.md 3.7 asked for this
 > page first). The designs it serves are Round 2 to 2n's (docs/design-round/decisions.md, 2026-11-27 and 2026-11-28): the live
 > view, Score it as approach B, results covered until tapped.

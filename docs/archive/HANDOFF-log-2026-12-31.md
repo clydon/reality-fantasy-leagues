@@ -1552,8 +1552,8 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   every part that reads a live game; the auth handler and the signed-in layout count as requests; four smaller), and the second
   review (5a22da2e: the warm-up remakes a card a look kept with fewer parts or didn't keep; a joiner checks the merged next moment;
   three smaller; the warm-up runs on production alone, by its database not being local; Home 147 and the hub 147 byte for byte; one
-  gap left, BACKLOG 520), and the third (the warm-up's settle tells a draft's next drafter outside a request; a Unix-socket database
-  counts as local; the warm-up's line counts kept cards apart; BACKLOG 542 and 522 left). PLAN-settle-once, "3, the first look after a
+  gap left, BACKLOG 520, now 1190), and the third (the warm-up's settle tells a draft's next drafter outside a request; a Unix-socket database
+  counts as local; the warm-up's line counts kept cards apart; BACKLOG 542 and 522, now 1191, left). PLAN-settle-once, "3, the first look after a
   release". Waits on: the main session's release (no migration, no setting).
 - **Get an episode, from the show's own page** (the user, 2026-12-15; pushed 2026-12-15; no migration): results and the
   recap brought in by anyone on the couch, from the reveal, Tonight and Episodes, a big cast in parts; and recaps asked for around

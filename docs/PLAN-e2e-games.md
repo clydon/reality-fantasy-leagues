@@ -1,6 +1,8 @@
 # Plan: every game idea, end to end in the UI
 
-> **The plan's purpose (the user, 2026-12-10):** every game is playable, works, and is *designed* visually as a complete product: a
+> **Status (December 31, 2026):** E0 to E2 done; E3's rounds are live for the fantasy league, the survival pool, the betting pool, Outlast, and the NFL's lineup and matchup. Left: the rest of E3's 27, then E4.
+>
+> *Before that:* **The plan's purpose (the user, 2026-12-10):** every game is playable, works, and is *designed* visually as a complete product: a
 > solid baseline of something working. Later passes will be small visual adjustments, maybe visual overhauls, on top of it; this
 > plan is what they start from, so no game leaves it unplayable, broken or undesigned.
 

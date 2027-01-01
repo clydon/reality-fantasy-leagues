@@ -1,7 +1,7 @@
 # Handoff: where things stand (for a fresh session)
 
 **Read in this order:** this page, then [BACKLOG.md](BACKLOG.md) (everything open; the list for Thursday, at its top, is the newest and in the user's words), then the plan named for your work
-([PLANS.md](PLANS.md) lists every plan; its statuses are behind for anything since about December 20, so trust this page and [HOSTING.md](HOSTING.md)'s changelog first).
+([PLANS.md](PLANS.md) lists every plan and where it stands; [HOSTING.md](HOSTING.md)'s changelog says what each release carried).
 [DEPLOY.md](DEPLOY.md) is how a release is made and what to do when something's wrong. `README.md` is the map of the code. `CLAUDE.md` and `AGENTS.md` hold the standing rules.
 
 **Keep this page short.** It has five lists: live, in flight, next, production, working conventions. Update them in place: one to three lines an entry, build notes in the plan, and what's old moved to the archive.
@@ -33,8 +33,7 @@ Newest first. The plan or archive section named holds the detail.
 - **Where people stop: live since 5.60, December 28** (branch `where-they-stop`; `/desk/stops`): how far visits get, with no names, and the biggest drop in words.
 - **A crowd at the door can't hang the site: live since 5.59, December 28** (branch `no-jam`; `src/lib/server/pool.ts`; `scripts/dev-test/check-rush.js`). Three pools of connections, fifteen seconds' wait at the most, 4 MB a request.
   - *To know:* about 25 places still keep one connection and ask to keep a second (joining a league, a mid-game call's first tap, undoing a change): eight at once end in an error after 15 seconds, not a hung site.
-- **A football room's night can be kept, with nothing of who played it: live since 5.58, December 28, switched off** (branch `nights-kept`; `rooms/src/night.ts`, `src/lib/server/nights-played.ts`; PLAN-guests.md, "A record of a night"). For seats in public lobbies that play as real people did (the user: "the better we can simulate a active lobby via real-player decisions ... it'll make the public ones more fun").
-  - *To do:* turn it on from December 29, 1 PM ET (docs/HOSTING.md, the changelog).
+- **A football room's night can be kept, with nothing of who played it: live since 5.58, December 28, and on since December 31, 5:38 PM ET** (branch `nights-kept`; `rooms/src/night.ts`, `src/lib/server/nights-played.ts`; PLAN-guests.md, "A record of a night"). For seats in public lobbies that play as real people did (the user: "the better we can simulate a active lobby via real-player decisions ... it'll make the public ones more fun").
 - **A team is its letters everywhere, with the sport's mark between two of them: live since 5.57, December 28** (branch `team-marks`; `src/lib/team-look`; DESIGN.md has the rules). The user: "NYG and DET should have their abbreviation styled with their team colors, then in the card split we have a mono color sport logo", and "not overriding uploaded team logos".
   - *To know:* one part draws them all (`GameCard`, `Letters`, `SportMark`, `Versus`). Where two teams' colours look alike, one of them changes over to its second. A college team somebody follows has one colour kept, so it uses the fallback.
 - **The app opens with no signal: live since 5.56, December 28** (branch `open-offline`; `src/new/kept-app/`, `public/sw.js`; [RELEASE-OFFLINE.md](RELEASE-OFFLINE.md)). Home, Games, their last shows and games, the cast and its stats, from what the phone keeps, with "No signal. This is from 9:41 AM"; a pick is taken and goes when they're back. With a signal the network's always asked first.

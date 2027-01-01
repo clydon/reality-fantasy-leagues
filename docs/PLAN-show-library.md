@@ -1,6 +1,8 @@
 # Plan: a library of shows, imported whole
 
-> **Status (2026-12-23):** all five slices are built on branch `show-library`. Nothing's released, nothing's in production. It goes out as a release of its own after release 5 ([RELEASE-LIBRARY.md](RELEASE-LIBRARY.md)).
+> **Status (December 31, 2026):** live since 5.12, December 24. All library research has been stopped by the user since December 25.
+>
+> *Before that:* **Status (2026-12-23):** all five slices are built on branch `show-library`. Nothing's released, nothing's in production. It goes out as a release of its own after release 5 ([RELEASE-LIBRARY.md](RELEASE-LIBRARY.md)).
 > How to make a season's file: [IMPORT-A-SHOW.md](IMPORT-A-SHOW.md).
 
 ## The ask (the user, 2026-12-23)

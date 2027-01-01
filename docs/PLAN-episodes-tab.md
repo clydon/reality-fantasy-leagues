@@ -1,5 +1,7 @@
 # The Episodes tab: the build
 
+> **Status (December 31, 2026):** live since release 3, December 22.
+
 The user, 2026-12-21: "The most important thing is ease of viewing data and corrections (add, remove, modify, maybe even an ask for a second
 opinion to change something)." The design is settled: the Episodes round's combined one ([design-round/episodes-round2.md](design-round/episodes-round2.md),
 section 8; the lab `src/new/dev/episodes-lab`, `?d=remix`, in git until 2026-12-23; its frames in C:\Users\conor\rfl-nba\.ui-atlas\episodes2\shots). This plan builds it

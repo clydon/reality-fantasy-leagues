@@ -1,6 +1,8 @@
 # Plan: moving the app onto the new design
 
-> **Status (2026-11-19): Partly done.** Steps 0a–15 are built and live (merged 2026-10-26; everyone on the new design since 2026-10-31). Step C (remove classic, the contract migrations, rulebooks phase 9) hasn't started (BACKLOG 45). Open leftovers are in docs/BACKLOG.md. The rest of this file is history.
+> **Status (December 31, 2026):** live, and the older app's code went in 5.6 (December 24). Left: the database's half of step C (BACKLOG 802).
+>
+> *Before that:* **Status (2026-11-19): Partly done.** Steps 0a–15 are built and live (merged 2026-10-26; everyone on the new design since 2026-10-31). Step C (remove classic, the contract migrations, rulebooks phase 9) hasn't started (BACKLOG 45). Open leftovers are in docs/BACKLOG.md. The rest of this file is history.
 
 Status: **plan, 2026-10-23; updated 2026-10-24** with every mock decision since (the critique refinements,
 the Games tab, how results get in, solo, sharing, privacy, and the kinds-of-show and rulebooks round). The

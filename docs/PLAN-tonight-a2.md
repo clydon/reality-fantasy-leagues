@@ -1,5 +1,7 @@
 # Tonight A 2.0: the build
 
+> **Status (December 31, 2026):** live since release 2, December 22.
+
 Approved by the user on 2026-12-21, about 2:20 PM, through the main session: "yes, build A 2.0 with those five fixes." The design, its
 check and its story are docs/design-round/tonight-a2/ (README.md first; story https://claude.ai/artifact/EDjzCVUNCah5L4cXdVSPaa). The
 lab that proved it (`src/new/dev/tonight-lab/`, `?d=A2`) went on 2026-12-23, with this live: git has it. This plan builds it as the real Tonight and the Games
