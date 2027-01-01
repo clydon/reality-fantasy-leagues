@@ -1008,7 +1008,9 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   const team = new Set(at(now, me)?.team ?? []);
   // (Best ball's own is who didn't count, never a bench of yours.)
   const sat = new Set(lineup && !lineup.best ? (lineup.bench ?? []).filter((x) => x.out).map((x) => x.name) : []);
-  const out = outsOf(after, ep).map((o) => (team.has(o.id) ? { ...o, mine: true, ...(ended ? {} : { on: [{ game: game.name || game.gameName, ...(sat.has(o.name) ? { bench: true } : {}) }] }) } : o));
+  // Yours that night, whoever has come in for them since (an open place filled, a lineup you pick afresh): a game that lost them says so.
+  const lost = new Set([...(lineup ? [...lineup.starters, ...(lineup.bench ?? [])].filter((x) => x.out).map((x) => x.name) : []), ...(teamGame ? (part?.faces ?? []).filter((x) => x.fate === "out" && x.outEp === n).map((x) => x.name) : [])]);
+  const out = outsOf(after, ep).map((o) => (team.has(o.id) || lost.has(o.name) ? { ...o, mine: true, ...(ended ? {} : { on: [{ game: game.name || game.gameName, ...(sat.has(o.name) ? { bench: true } : {}) }] }) } : o));
   const back = backsOf(after, ep).back?.map((b) => (team.has(b.id) ? { ...b, mine: true } : b));
   const roto = nowView.categories?.by === "roto" ? rotoPlaces(nowView.categories, wasView.categories ?? null, me) : [];
   return { ...(roto.length ? { roto } : {}), leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, ...(back ? { back } : {}), happened: happenedIn(after, ep), lineup, game: part, predictions, table, match, seasonEnd, night: night?.night ?? null, name: game.name || game.gameName, ...(note ? { note } : {}), ...(moved.length ? { moved } : {}), ...(goals ? { goals } : {}), ...(stages.length > 1 ? { stages } : {}), ...(ended ? { ended } : {}), ...(!part && sheet?.answers?.length ? { answers: sheet.answers } : {}) };
@@ -1222,17 +1224,18 @@ export function revealAcross(parts: RevealPart[]) {
   const first = parts.find((p) => p.out.length || p.happened.length) ?? parts[0];
   return {
     stage: parts.some((p) => p.stage === "early") ? ("early" as const) : ("final" as const),
+    // By name: each game has its own id for the same person.
     out: first.out.map((o) => {
-      if (!parts.some((p) => p.out.some((x) => x.id === o.id && x.mine))) return o;
+      if (!parts.some((p) => p.out.some((x) => x.name === o.name && x.mine))) return o;
       // A stage is its whole game's, by that one's name, and says whether they started it.
       const on = parts.flatMap((p) => {
         const whole = p.stageOf ? parts.find((x) => x.leagueId === p.stageOf) : undefined;
-        const at = p.out.find((x) => x.id === o.id)?.on?.[0];
+        const at = p.out.find((x) => x.name === o.name)?.on?.[0];
         return !at || (!p.lineup && parts.some((x) => x.stageOf === p.leagueId && x.lineup && !x.ended)) ? [] : [{ ...at, game: whole?.name ?? at.game }];
       });
       return { ...o, mine: true, on: on.filter((x, i) => on.findIndex((y) => y.game === x.game && !y.bench === !x.bench) === i) };
     }),
-    ...(first.back ? { back: first.back.map((b) => (parts.some((p) => p.back?.some((x) => x.id === b.id && x.mine)) ? { ...b, mine: true } : b)) } : {}),
+    ...(first.back ? { back: first.back.map((b) => (parts.some((p) => p.back?.some((x) => x.name === b.name && x.mine)) ? { ...b, mine: true } : b)) } : {}),
     happened: first.happened,
     lineup: parts.find((p) => p.lineup)?.lineup ?? null,
     games: parts.map((p) => p.game).filter((g) => !!g),

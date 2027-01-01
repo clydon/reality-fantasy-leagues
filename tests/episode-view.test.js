@@ -173,12 +173,13 @@ test("a role viewers guess at (BACKLOG 118): nothing that tells a still-in playe
 // 1153: their card said only "On your team", from the bench too, where it had cost nothing.
 test("somebody of yours who went home: started or on your bench, and in which of your games", () => {
   const { onTeamWords } = jiti("../src/lib/game/out-words.ts");
-  const night = (name, starts) => {
+  const night = (name, starts, since) => {
     const state = league("active-roster");
     const gone = state.castaways.find((c) => c.name === `Castaway ${CURSOR - 1}`);
     const me = ann(state);
     const was = ep(state, CURSOR).lineups[me].filter((id) => id !== gone.id);
     ep(state, CURSOR).lineups[me] = starts ? [gone.id, ...was].slice(0, 2) : was;
+    if (since) since(gone);
     return revealIn({ ...ref("active-roster"), leagueId: name, name }, state, me, CURSOR, userOf);
   };
   const [bench, started] = [night("A", false), night("B", true)];
@@ -186,6 +187,11 @@ test("somebody of yours who went home: started or on your bench, and in which of
   assert.deepEqual(started.out.map((o) => o.on), [[{ game: "B" }]]);
   const both = revealAcross([bench, started]).out[0];
   assert.deepEqual(both.on, [{ game: "A", bench: true }, { game: "B" }]);
+  // Off the team by the time it's read (a lineup picked afresh each episode, a place filled since): yours that night all the same.
+  assert.deepEqual(night("C", true, (c) => (c.ownerIds = [])).out.map((o) => o.on), [[{ game: "C" }]]);
+  // Each game has its own id for the same person, so a game is matched by their name: whichever game comes first.
+  const own = { ...started, out: started.out.map((o) => ({ ...o, id: `b-${o.id}` })) };
+  assert.deepEqual(revealAcross([{ ...own, out: own.out.map(({ mine, on, ...o }) => o) }, bench, own]).out[0].on, both.on);
   assert.deepEqual(onTeamWords(bench.out[0].on, false), ["On your bench, so it cost you nothing"]);
   assert.deepEqual(onTeamWords(both.on, true), ["On your team in B", "On your bench in A, so it cost you nothing there"]);
   assert.deepEqual(onTeamWords(undefined, true), ["On your team"], "a reveal kept from before it said");
