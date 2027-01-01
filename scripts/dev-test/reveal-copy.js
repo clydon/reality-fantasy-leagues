@@ -158,13 +158,18 @@ const plain = (t) => t.replace(/\s+/g, " ").trim();
             if (stuck === 3) { wrong(`${tag} ${name}: a tap does nothing, three times`); break; }
             was = words;
             const back = page.locator(`${top} button`).filter({ hasText: /^(Back to |Done for now)/ });
-            const [, on, of] = /(\d+) of (\d+)/.exec(head) ?? [];
+            const [, on, of] = /(\d+) of (\d+)/i.exec(head) ?? [];
+            // (One of several: its end has the next one's own button, "Reveal Episode 9".)
+            const goesOn = page.locator(`${top} [data-reveal-next]`).first();
             const stops = await page.locator(`${top} [data-reveal-move]`).count();
             // (A game at your own pace ends on Done for now, one episode at a time.)
             if ((await back.count()) && (on === of || stops)) {
               ended = true;
               if (on !== of) console.log("  (it stops here for a move)");
               await back.last().click();
+            } else if ((await goesOn.count()) && (await goesOn.isVisible())) {
+              await goesOn.click();
+              await page.waitForTimeout(1500);
             } else {
               await tapStage(page.locator(`${top} [data-stage]`).first());
             }
