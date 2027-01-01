@@ -344,8 +344,10 @@ export function useMidgame(o: {
   // What the couch has had at this break, and who was waiting for it, as of now: nothing's put up till that's in, or it's been long enough.
   const [fresh, setFresh] = useState<string | null>(null);
   const dueId = due?.id ?? null;
+  /** A sport nobody asks in yet has nobody's to hear of: its breaks are short, and ours goes straight up. */
+  const noAsks = !!read.data && !read.data.asks;
   useEffect(() => {
-    if (!dueId || just) return;
+    if (!dueId || just || noAsks) return;
     let on = true;
     const go = () => on && setFresh(dueId);
     const t = window.setTimeout(go, FRESH_MS);
@@ -354,8 +356,8 @@ export function useMidgame(o: {
       on = false;
       window.clearTimeout(t);
     };
-  }, [dueId, just, refetch]);
-  const ready = just || fresh === dueId;
+  }, [dueId, just, noAsks, refetch]);
+  const ready = just || noAsks || fresh === dueId;
 
   // ---- what people ask for ----
   const sayAsk = useMidAsk(couchId, league, event);
