@@ -1,4 +1,5 @@
 import { asYouGo, ROLES, swapsAsYouGo, VOCAB, type GameSpec } from "../game-spec/index.js";
+import { endOf, startOf } from "../spans";
 import { GRAMMAR, mainOf, type MainBlock, type PlaceKind } from "./grammar";
 
 // A game's spec, compiled to its page (ported from the U0 mocks' compile.js and dials.js): the one code path every generated page
@@ -314,7 +315,7 @@ export function compileGame(spec: Obj): GamePage {
       times: timesOf(sc.times),
       scoreBy: typeof sc.by === "string" ? sc.by : null,
       reverse: sc.reverse === true,
-      ...(gt.by === "pick" && (gt.repeat === "cycle" || gt.repeat === "never") ? { fresh: true as const } : {}),
+      ...(gt.by === "pick" && (gt.repeat === "cycle" || gt.repeat === "never") && !(startOf(spec) !== null && startOf(spec) === endOf(spec)) ? { fresh: true as const } : {}),
       parlays: Array.isArray(sc.parlays) ? (sc.parlays as { of?: unknown; times?: unknown }[]).filter((x) => Array.isArray(x?.of)).map((x) => ({ of: (x.of as unknown[]).filter((y): y is string => typeof y === "string"), times: typeof x.times === "number" ? x.times : 2 })) : null,
       bounty: isObj(sc.bounty) && typeof sc.bounty.points === "number" ? { points: sc.bounty.points } : null,
       ...(isObj(sc.roles) ? { roles: { name: typeof sc.roles.name === "string" ? sc.roles.name : ROLES.name, count: num(sc.roles.count) ?? ROLES.count } } : {}),

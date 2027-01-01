@@ -250,7 +250,7 @@ export function One(p: OneProps) {
           </div>
         ))}
         {p.lead}
-        {tap && answers.length > 0 && <FirstTap key={x.base.id} question={curly(say(askWords(tap, epOf(input, typeof from === "number" ? from : input.from, "long"), input.nouns.people, o.stillWord), input.nouns, true))} answers={answers} faces={tap.kind !== "question" || tap.answer === "person"} busy={starting.busy} off={!!off} onTap={tapped} />}
+        {tap && answers.length > 0 && <FirstTap key={x.base.id} question={curly(say(askWords(tap, epOf(input, typeof from === "number" ? from : input.from, "long"), input.nouns.people, o.stillWord), input.nouns, true))} answers={answers} faces={tap.kind !== "question" || tap.answer === "person"} busy={starting.busy} off={!!off} spent={tap.kind === "pick" && tap.spent} onTap={tapped} />}
         {!p.undone && (
           <MakeBoard
             on={board}

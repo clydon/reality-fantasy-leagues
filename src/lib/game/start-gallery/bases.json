@@ -864,7 +864,7 @@
     "ask": [
      {
       "id": "confidence",
-      "ask": "Who's most likely to go home?",
+      "ask": "Who’s most likely to go home?",
       "answer": "confidence",
       "points": 1,
       "pick": 5,

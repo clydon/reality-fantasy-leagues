@@ -46,6 +46,8 @@ function first(s: Spec, part: string): string {
     }
   }
 }
+/** Somebody new for one who goes, as they go: not once, at a stage further on (Outlast's). */
+const replaces = (s: Spec) => ((w) => !!w && !w.from && (w.replace === "always" || w.replace === "whenShort"))(s.extras?.waivers as { replace?: string; from?: unknown } | null | undefined);
 function then(s: Spec, sport: string | null): string {
   const st = s.score ?? {};
   const n = Number(s.get?.each ?? 1);
@@ -56,6 +58,8 @@ function then(s: Spec, sport: string | null): string {
   if (st.roles) return `Find the ${String(st.roles.name ?? "traitor").trim().toLowerCase().split(" ").pop() || "traitor"}`;
   if (st.lives) return "Miss, lose a life";
   if (st.by === "survive") return st.means === "scores" ? "They have to score" : "They have to last";
+  // (A team that's all in play, where one who goes is replaced: it's what you do after the draft. Where some of them sit, who plays is said first.)
+  if (!sport && !one(s) && kindOf(s) === "draft" && replaces(s)) return "Lose one, pick another";
   if (kindOf(s) === "pick" && (s.get as { repeat?: string }).repeat && (s.get as { repeat?: string }).repeat !== "any" && !one(s)) return "Nobody twice";
   if (st.by === "place") return st.reverse ? "They go early" : "They stay in";
   if (Array.isArray(st.categories)) return "They fill the stats";

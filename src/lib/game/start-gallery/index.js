@@ -269,18 +269,33 @@ function askFirst(pg, take) {
   return biggestFirst(pg).map((m, i) => ({ m, i, at: of(m) })).sort((a, b) => b.at[0] - a.at[0] || b.at[1] - a.at[1] || a.i - b.i).map((x) => x.m);
 }
 /** What a question about a moment asks, in the engine's words for it (describe.js's card lines: "who does it"). */
-const MOMENT_ASKS = { who: 'Who does it', most: 'Who does it most', first: 'Who does it first', happened: 'Does it happen', count: 'How many times' };
+const MOMENT_ASKS = { who: 'Who does it', most: 'Who does it most', first: 'Who does it first', count: 'How many times' };
+/** Somebody did it, or had it done to them, where the moment doesn't say who. */
+const SOMEBODY = /^(?:quit|withdrew|came|hit|struck|drew|stole|undertook|put|sat|began|kept|chose|hid|threw|fought|spoke|cut)\b/i;
+/** One of something, done: "Hidden idol played", "Idol/advantage found". */
+const ONE_DONE = /^(?!an? |the |each |every |no |not |zero |team |money |\d)\S+(?: \S+){0,3} (?:played|found|used|won|given|awarded|stolen|revealed)\b/i;
+/** Whether a moment happens, as the thing itself and when: "A hidden idol played this episode?", "Somebody got a clue this episode?". Its page says which episode (server/answers.ts). `whom`: the one it's
+ *  asked about; `when`: '' where it's asked of something other than one episode. */
+function happensAsk(label, whom, when) {
+  const what = String(label || 'It').replace(/[.?!]\s*$/, '').trim();
+  const low = /^[A-Z][A-Z]/.test(what) ? what : what[0].toLowerCase() + what.slice(1);
+  const [to, did] = [DONE_TO.test(what), DID.test(what) || SOMEBODY.test(what)];
+  const said = to || did ? `${whom ? whom[0].toUpperCase() + whom.slice(1) : 'Somebody'}${to ? '’s' : ''} ${low}` : `${ONE_DONE.test(what) ? `${/^[aeiou]/i.test(what) ? 'An' : 'A'} ${low}` : what}${whom ? `, by ${whom}${when && ','}` : ''}`;
+  return `${said}${when}?`;
+}
+/** When a question asked each episode is about; a sport's has its own words for its games. */
+const whenAsked = (q, pg) => (q.asked === 'each' && !(pg && pg.sport) ? ' this episode' : '');
 /** Said of somebody it was done to: "Who's nominated for elimination?" */
 const DONE_TO = /^(?:nominated|accused|targeted|eliminated|banished|murdered|chosen|picked|saved|credited|given|sent|recruited|invited|selected|promoted|demoted|fired)\b/i;
 const DID = /^(was|won|lost|got|had|made|found|gave|took|went|left|led|held|told|sent|said|broke|did|ran|became|[a-z]{2,}ed)\b/i;
 /** A question asked about another moment, in that moment's own words, as a card's line says its moment ("<what it asks>: <the
  *  moment>"): "Who does it: Won the Elimination?", an over or under "Won the Elimination: over or under 6.5 times?". Its id stays, so
  *  a parlay's or a ticket's legs still name it. */
-function askAbout(q, m) {
+function askAbout(q, m, pg) {
   const label = String(m.label || m.id).replace(/[.?!]\s*$/, '').trim();
   // A moment that says what somebody did is asked as that ("Who received praise from a charter guest?").
   const did = q.settle.take === 'who' && DID.test(label);
-  const ask = q.answer === 'overUnder' && typeof q.line === 'number' ? `${label}: over or under ${q.line} times?` : did ? `${DONE_TO.test(label) ? 'Who’s' : 'Who'} ${label[0].toLowerCase()}${label.slice(1)}?` : `${MOMENT_ASKS[q.settle.take] || MOMENT_ASKS.who}: ${label}?`;
+  const ask = q.settle.take === 'happened' ? happensAsk(label, '', whenAsked(q, pg)) : q.answer === 'overUnder' && typeof q.line === 'number' ? `${label}: over or under ${q.line} times?` : did ? `${DONE_TO.test(label) ? 'Who’s' : 'Who'} ${label[0].toLowerCase()}${label.slice(1)}?` : `${MOMENT_ASKS[q.settle.take] || MOMENT_ASKS.who}: ${label}?`;
   return { ...q, ask: ask.slice(0, 200), settle: { ...q.settle, moment: m.id } };
 }
 
@@ -327,7 +342,7 @@ function fitMoments(s, pg, chosen = null) {
       const next = (q) => {
         const m = askFirst(pg, q.settle.take).find((x) => !asked.has(x.id));
         if (m) asked.add(m.id);
-        return m ? askAbout(q, m) : q;
+        return m ? askAbout(q, m, pg) : q;
       };
       s.ask = s.ask.map((q) => (swappable(q) ? next(q) : q));
     }
@@ -2404,7 +2419,7 @@ function askWords(q, pg) {
   const unit = isVotes(q) ? '' : ' times';
   let words;
   if (q.answer === 'overUnder' && typeof q.line === 'number') words = `${what}${by}: over or under ${q.line}${unit}?`;
-  else if (st.take === 'happened') words = `${MOMENT_ASKS.happened}: ${what}${by}?`;
+  else if (st.take === 'happened') words = isVotes(q) ? `${what}${by}?` : happensAsk(what, whom, whenAsked(q, pg));
   else words = `${isVotes(q) ? 'How many votes' : MOMENT_ASKS.count}: ${what}${by}?`;
   return words.slice(0, 200);
 }

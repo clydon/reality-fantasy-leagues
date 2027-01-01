@@ -10,7 +10,7 @@ type GM = typeof GalleryModule;
 
 export type FirstAsk =
   /** One person (or a few) who stays, or whose points count, for the first episode. */
-  | { kind: "pick"; n: number; stays: boolean }
+  | { kind: "pick"; n: number; stays: boolean; /** Once you've picked somebody they're used: said before the first. */ spent?: true }
   /** A team anybody can share: how many, how many of them start (0: all of them count), and whether what each has scored so far says anything (not where
    *  lasting is what scores). */
   | { kind: "team"; n: number; starts: number; scored: boolean }
@@ -21,7 +21,8 @@ export type Ahead = Pick<StoryAhead, "question" | "options">;
 
 type Loose = {
   stages?: unknown;
-  get?: { by?: string; each?: number; own?: string; order?: string; budget?: unknown; across?: unknown };
+  span?: { from?: unknown; to?: unknown };
+  get?: { by?: string; repeat?: string; each?: number; own?: string; order?: string; budget?: unknown; across?: unknown };
   count?: { start?: number; best?: number } | null;
   score?: { by?: string };
   ask?: { id?: string; ask?: string; answer?: string; line?: unknown; from?: unknown; each?: unknown; pick?: number; wager?: unknown; asked?: string }[];
@@ -37,7 +38,7 @@ export function firstAsk(gm: GM, spec: Spec, left: number, ahead: Ahead | null =
   const by = s.get?.by;
   if (by === "pick") {
     const n = Math.max(1, s.get?.each ?? 1);
-    return n < left ? { kind: "pick", n, stays: s.score?.by === "survive" } : null;
+    return n < left ? { kind: "pick", n, stays: s.score?.by === "survive", ...(s.get?.repeat === "never" && !(typeof s.span?.from === "number" && s.span.from === s.span.to) ? { spent: true as const } : {}) } : null;
   }
   if (by === "draft") {
     if (s.get?.own !== "shared" || s.get.budget || s.get.across || (s.get.order && s.get.order !== "blind")) return null;
