@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { OffWhy } from "@/lib/sports/call-fair";
-import { asksIn, dueAt, nextAsk, paceWords, questionsOf, wants } from "@/lib/sports/ask-pace";
+import { promptFrom, type AskedFor } from "@/lib/sports/ask-couch";
+import { IN_TIME_MS, inOrder } from "@/lib/sports/ask-line";
+import { asksIn, dueAt, nextAsk, paceWords, questionsOf, theirTurn, wants, type AskItem } from "@/lib/sports/ask-pace";
 import { addChip, chipsOf, handOf, isDouble, ledgerOf, mostOf, stakeIn, sumOf, type Bet, type Hand, type PointCall } from "@/lib/sports/call-points";
 import { heldTo, offIn, shutsAt, type MidAsk } from "@/lib/sports/mid-judge";
-import { callAtBreak, opened, saysOdds, type CallPrompt } from "@/lib/sports/call-prompt";
+import { callAtBreak, opened, saysOdds, type CallPrompt, type PromptKind } from "@/lib/sports/call-prompt";
 import { chipOf, countOf, standingOf, viewOf, viewable, type CallView, type NightCall, type Standing } from "@/lib/sports/call-view";
 import { playMoment } from "@/lib/sports/clock";
 import { soonestOf } from "@/lib/sports/riding";
@@ -17,7 +19,7 @@ import type { PickMatchup } from "@/lib/sports/pick-matchup";
 import { cameLate, winBack } from "@/lib/late-words";
 import type { Refused } from "@/lib/outbox";
 import { steady } from "@/lib/steady";
-import { answersApi, midWaiting, useAfterReveal, useAnswerMidgame, useMidCalls, useWatching } from "../../data";
+import { answersApi, midWaiting, useAfterReveal, useAnswerMidgame, useMidAsk, useMidCalls, useWatching } from "../../data";
 import { answerAlone, useAloneCalls } from "../alone";
 import { orWaiting, outbox, takenOut, useOutbox } from "../../outbox";
 import { toast } from "../../ui/toast";
@@ -26,6 +28,8 @@ import { rightOf, type useGameCalls } from "../call-card";
 import type { Side } from "../live-strip";
 import { makeOpen, subscribeMake } from "../make-open";
 import type { Answer } from "../watch-yours";
+import { ASK_FAILED, askSaid, WHY } from "./asking";
+import { byHere, useAskView } from "./asks";
 import { headshotOf, type Said } from "./parts";
 import { keepUp, stillUp } from "./still-up";
 import { known, nowKnown, nowOffered, offeredFewer, setOften, useOften, usePointsSwitch } from "./switches";
@@ -44,6 +48,10 @@ import { useWriting } from "./writing";
 // person's call is yours for three seconds. Nobody's told anything anywhere else.
 //
 // With the couch's switch off (`just`: src/new/just-me.ts) the same calls come, answered beside the two computer players, and none of it leaves the phone.
+//
+// People ask each other for one too (docs/design-round/football-questions-spec.md, section 4; asking.tsx, asks.ts): where somebody's waiting, and the break's is one of ours that gives its place up, it's theirs,
+// worked out on each phone from the same line, and the first to get there says so to the server. So the read's asked again as each break comes, before anything's put up: what the couch has had there, and who
+// was waiting, are only ever told to whoever's got to it.
 //
 // Points (docs/design-round/calls-points.md; call-points.ts has the rules): a tap puts the middle chip of your 200 on it, each chip after that goes on top and a tap on them takes one back, and
 // every bank is worked out from the answers as they stand at your moment. Turned off, a call is answered for the count of right ones.
@@ -68,6 +76,10 @@ const GONE_MS = 440;
 const NEWS_MS = 90_000;
 /** One that's called off is told when it's known, which can be a while after the play that did it. */
 const OFF_NEWS_MS = 6 * 60_000;
+/** Further on than this all at once, and it's another moment of the game you've gone to. */
+const JUMP_MS = 20_000;
+/** A break's question waits this long at the most to hear what the couch has there. */
+const FRESH_MS = 2_500;
 /** A play's drawn on the field before a call says what it did: this long after it, and never while the score's held for the ball. */
 const DRAWN_MS = 5_000;
 /** A win's chips go up to your bank and it has them as they land (midgame.tsx Won says when, `land`); by now whatever happened to them. */
@@ -86,6 +98,9 @@ export interface MidItem {
   view: CallView;
   odds: Record<string, number> | null;
   by: { id: string; name: string } | null;
+  /** One of the app's that somebody asked for: whose it is, as you're told, and what it was asked for as. */
+  asked?: (AskedFor & { swapped?: true }) | null;
+  want?: string;
   play: string | null;
   game: { leagueId: string; seasonId: string; episode: number | null; playing: boolean; /** Who's in it: all that's known of it before you are. */ faces: { userId: string; name: string }[] } | null;
 }
@@ -184,6 +199,8 @@ export function useMidgame(o: {
   const [held, setHeld] = useState(false);
   const heldAt = useRef<number | null>(null);
   const [panel, setPanel] = useState(false);
+  /** What there is to ask is open: one that's up stays up behind it, and nothing comes up under it. */
+  const [aside, setAside] = useState(false);
   const [chat, setChat] = useState(Infinity);
   const typing = useWriting();
   const making = !!useSyncExternalStore(subscribeMake, makeOpen, makeOpen).t;
@@ -191,21 +208,39 @@ export function useMidgame(o: {
   // ---- what there is ----
   const atRef = useRef<number | null>(null);
   useEffect(() => {
-    atRef.current = live || !Number.isFinite(moment) ? null : moment;
+    // (Nowhere in it yet is before all of it, never live.)
+    atRef.current = live ? null : Math.max(1, moment);
   });
   const asking = up?.phase === "ask" || up?.phase === "mine";
-  const read = useMidCalls(couchId, league, event, { at: () => atRef.current, every: over ? false : up?.phase === "said" ? 2_000 : asking ? 5_000 : 25_000, on });
+  const read = useMidCalls(couchId, league, event, { at: () => atRef.current, every: over ? false : up?.phase === "said" ? 2_000 : asking || aside ? 5_000 : 25_000, on });
   const { waiting: unsent } = useOutbox();
   const alones = useAloneCalls(league, event, meId ?? "you");
   const mids = useMemo((): (MidCall & { unsent?: boolean })[] | undefined => (just ? alones : withUnsent(read.data?.calls, midWaiting(unsent, couchId, event), league, meId)), [just, alones, read.data, unsent, couchId, event, league, meId]);
   const { refetch } = read;
+  // All that's read is up to where you were: gone to another moment of it, it's read again there.
+  const wasAt = useRef(moment);
+  useEffect(() => {
+    const was = wasAt.current;
+    wasAt.current = moment;
+    if (on && was !== moment && !(moment > was && moment - was < JUMP_MS)) void refetch();
+  }, [on, moment, refetch]);
+  // Who's waiting on what is as it stands when you look.
+  useEffect(() => {
+    if (aside) void refetch();
+  }, [aside, refetch]);
+  /** Those of them that somebody asked for, as the picker has them: what's asked after goes by what was. */
+  const theirs = useMemo(() => (mids ?? []).filter((c) => c.by && (live || c.at <= moment)), [mids, live, moment]);
+  const theirsSig = theirs.map((c) => `${c.play}${c.make.part?.asks?.kind}`).join();
   // The last read at the final, so every phone counts the same calls: a minute's worth of them could still be hidden from you in the one before.
   useEffect(() => {
     if (on && over && couchId) void refetch();
   }, [on, over, couchId, refetch]);
-  const input = usePromptInput({ league, game, plays, sides, matchup: o.matchup, calls: made.calls });
-  /** The game as live had told it by then. */
-  const toldPlays = useMemo(() => (toldTo && !live ? (game?.plays ?? []).filter((p) => !p.final && (playMoment(p) ?? Infinity) <= toldTo) : []), [toldTo, live, game]);
+  const ours = usePromptInput({ league, game, plays, sides, matchup: o.matchup, calls: made.calls });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- by which they are: the rest of them move with every answer
+  const input = useMemo(() => (theirs.length ? { ...ours, theirs: theirs.map(promptFrom) } : ours), [ours, theirsSig]);
+  /** The game as live had told it by then. (Opened again, a page knows how far that was before it has the plays.) */
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the plays grow in place
+  const toldPlays = useMemo(() => (toldTo && !live ? (game?.plays ?? []).filter((p) => !p.final && (playMoment(p) ?? Infinity) <= toldTo) : []), [toldTo, live, game, game?.plays.length]);
   const all = useMemo(() => (on && !over ? questionsOf(input) : []), [on, over, input]);
 
   // ---- the clock it all runs on: a tick a second while the game does ----
@@ -218,9 +253,8 @@ export function useMidgame(o: {
     return () => window.clearInterval(t);
   }, [ticking]);
   const askAt = useAskMoment(game, last, moment, Math.max(o.now, tick));
-  // The last whose time has come, while nothing's been played that settles it: and only one you'd be asked (the big ones, if that's what you've said).
-  const newest = all.findLast((x) => x.at <= askAt);
-  const open = newest && wants(often, newest) && shutsAt({ play: newest.id, at: newest.at, make: newest.make }, plays, league) == null && shutsAt({ play: newest.id, at: newest.at, make: newest.make }, toldPlays, league) == null ? newest : null;
+  /** The last whose time has come. */
+  const newest = all.findLast((x) => x.at <= askAt) ?? null;
   // How the calls stand, from the plays you've seen drawn: a result never comes before the play that made it.
   const until = Math.min(askAt - DRAWN_MS, drawing && last ? (playMoment(last) ?? Infinity) - 1 : Infinity);
   const drawn = plays.filter((p) => (playMoment(p) ?? -Infinity) <= until).length;
@@ -243,7 +277,7 @@ export function useMidgame(o: {
       const mine = all.find((a) => a.you);
       const stood = said.find((a) => a.you);
       const s: MidStand["s"] = off ? { ...NONE, answer: "off", at: off.at, why: off.why, ...(off.who && { who: off.who }) } : stand(c.make);
-      return { item: itemOf(c.play, c.at, c.make, c.text), shut: shuts != null || !!off || shutsAt(c, toldPlays, league) != null, mine: stood?.answer ?? c.mine, said, s, unsent: c.unsent, ...(mine && !stood && { late: { bet: mine.bet } }) };
+      return { item: { ...itemOf(c.play, c.at, c.make, c.text), asked: c.by ?? null }, shut: shuts != null || !!off || shutsAt(c, toldPlays, league) != null, mine: stood?.answer ?? c.mine, said, s, unsent: c.unsent, ...(mine && !stood && { late: { bet: mine.bet } }) };
     });
     const theirs = made.calls.flatMap((g) => {
       const c = g.call!;
@@ -282,18 +316,64 @@ export function useMidgame(o: {
     return { ledger: mine, stands: list.map((x): MidStand => ({ ...x, bet: mine.bets.get(apps.indexOf(x)) ?? null })) };
   }, [list, meId]);
 
-  // The break's call still to answer: the couch's own where someone's made it, so everyone at it is asked the one thing. (Never one that's been called off.)
+  // The break's call still to answer: the couch's own where it's had one there, so everyone at it is asked the one thing. (Never one that's been called off.)
   const dead = new Set(list.filter((x) => x.item.play && x.s.why).map((x) => x.item.play));
-  const theirs = open ? callAtBreak(open, (mids ?? []).filter((c) => !dead.has(c.play) || c.play === open.id)) : null;
-  const q = useMemo<MidItem | null>(() => {
-    if (!open) return null;
-    const make = theirs?.make ?? open.make;
-    return { key: `a:${theirs?.play ?? open.id}`, at: theirs?.at ?? open.at, make, text: theirs?.text ?? open.text, view: viewOf(make, open.at, plays, sides, people, league), odds: make.odds ?? null, by: null, play: theirs?.play ?? open.id, game: null };
+  const had = newest ? callAtBreak(newest, (mids ?? []).filter((c) => !dead.has(c.play) || c.play === newest.id)) : null;
+  // Else whoever's first in the line as the break came, where it's one that gives its place up to them; else ours. Once it's up, it's that: somebody who leaves then doesn't take it with them.
+  const line = just ? undefined : read.data?.asks?.line;
+  const lineSig = line?.map((w) => `${w.id}${w.turns.join()}${w.n}`).join();
+  const [took, setTook] = useState<{ id: string; q: CallPrompt; want: string; by: NonNullable<MidItem["asked"]> } | null>(null);
+  const turn = useMemo(() => {
+    if (!newest || had || !line?.length) return null;
+    const own = theirTurn(input, newest, inOrder(line, newest.at + IN_TIME_MS), all);
+    const w = own && line.find((x) => x.id === own.want);
+    return own && w ? { id: newest.id, q: own.q, want: own.want, by: { n: w.n, you: w.you, who: w.who, some: w.some, ...((w.kind !== own.q.kind || (w.man && w.man !== own.q.people[0])) && { swapped: true as const }) } } : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
-  }, [open, theirs?.id, at0]);
-  const waiting = !!open && !theirs?.mine;
+  }, [newest?.id, had?.id, lineSig, at0, all]);
+  const own = had || !newest ? null : took?.id === newest.id ? took : turn;
+  /** What's asked there, whoever's it is. */
+  const there = !newest ? null : had ? { play: had.play, at: had.at, make: had.make, text: had.text, kind: promptFrom(had).kind as PromptKind, asked: had.by ?? null } : { play: own?.q.id ?? newest.id, at: own?.q.at ?? newest.at, make: own?.q.make ?? newest.make, text: own?.q.text ?? newest.text, kind: own?.q.kind ?? newest.kind, asked: own?.by ?? null };
+  // While nothing's been played that settles it: and only one you'd be asked (the big ones, if that's what you've said; yours, whatever you have).
+  const open = there && (there.asked?.you || wants(often, { kind: had && !had.by ? newest!.kind : there.kind })) && shutsAt(there, plays, league) == null && shutsAt(there, toldPlays, league) == null ? newest : null;
+  const q = useMemo<MidItem | null>(() => {
+    if (!open || !there) return null;
+    return { key: `a:${there.play}`, at: there.at, make: there.make, text: there.text, view: viewOf(there.make, open.at, plays, sides, people, league), odds: there.make.odds ?? null, by: null, asked: there.asked, ...(own && { want: own.want }), play: there.play, game: null };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+  }, [open, had?.id, own, at0]);
+  const waiting = !!open && !had?.mine;
 
   const due: CallPrompt | null = waiting && dueAt(all, askAt)?.id === open.id ? open : null;
+  // What the couch has had at this break, and who was waiting for it, as of now: nothing's put up till that's in, or it's been long enough.
+  const [fresh, setFresh] = useState<string | null>(null);
+  const dueId = due?.id ?? null;
+  /** A sport nobody asks in yet has nobody's to hear of: its breaks are short, and ours goes straight up. */
+  const noAsks = !!read.data && !read.data.asks;
+  useEffect(() => {
+    if (!dueId || just || noAsks) return;
+    let on = true;
+    const go = () => on && setFresh(dueId);
+    const t = window.setTimeout(go, FRESH_MS);
+    void refetch().then(go, go);
+    return () => {
+      on = false;
+      window.clearTimeout(t);
+    };
+  }, [dueId, just, noAsks, refetch]);
+  const ready = just || noAsks || fresh === dueId;
+
+  // ---- what people ask for ----
+  const sayAsk = useMidAsk(couchId, league, event);
+  const asking1 = useAskView({ asks: just ? undefined : read.data?.asks, input, at0, on: on && !over, dark: read.isError || read.fetchStatus === "paused", meId });
+  const askOne = async (x: AskItem | null) => {
+    try {
+      const r = await sayAsk(x ? { ask: { kind: x.kind, ...(x.man && { man: x.man }) } } : { unask: true }, live || !Number.isFinite(moment) ? null : moment);
+      const [yours, all] = [r.asks?.yours, inOrder(r.asks?.line ?? [])];
+      toast.quiet(askSaid(x && yours ? { ahead: all.slice(0, Math.max(0, all.findIndex((w) => w.id === yours.id))).map((w) => byHere(w, meId)), later: r.asks?.later } : null));
+    } catch (e) {
+      const { status, message } = e as Error & { status?: number };
+      toast.quiet(!status ? WHY.dark : status === 409 ? message : ASK_FAILED);
+    }
+  };
 
   // A person's call just made that you're not in: three minutes, as the sheet's Calls row has it.
   const [away, setAway] = useState<ReadonlySet<string>>(new Set());
@@ -354,6 +434,7 @@ export function useMidgame(o: {
   useEffect(() => {
     if (!on || quiet || document.visibilityState !== "visible") return;
     if (!up) {
+      if (aside) return;
       if (news) {
         tell(news.item.key);
         if (points && netOf(news.bet)) {
@@ -368,12 +449,17 @@ export function useMidgame(o: {
         setBack(null);
         if (back.until - Date.now() > 2_000 && back.item?.make && shutsAt({ play: back.item.play!, at: back.item.at, make: back.item.make }, plays, league) == null) return raise({ ...back, sent: back.sent ?? (stands.some((x) => x.item.key === back.item!.key && x.mine) ? "in" : undefined) });
       }
-      if (due && q) {
+      if (due && q && ready) {
         const key = seenKey(league, event);
         const seen = readSeen(key);
         if (seen.some((x) => Math.abs(x.at - due.at) < 4 * 60_000 && !x.off && !dead.has(x.id))) return;
         writeSeen(key, [...seen, { id: due.id, at: due.at, text: due.text }]);
         setAsked((x) => [...x, due.at]);
+        // Somebody's, and this is the first phone to get to it: it's the break's from here on, whether anybody answers it or not.
+        if (own) {
+          setTook(own);
+          void sayAsk({ come: { play: own.q.id, at: own.q.at, make: own.q.make, want: own.want } }, live || !Number.isFinite(moment) ? null : moment).catch(() => {});
+        }
         return raise({ item: q, phase: "ask", mine: null });
       }
       if (done && begun && !tallied && count.rows.length) {
@@ -384,7 +470,7 @@ export function useMidgame(o: {
     }
     // A person's call puts the app's away at once: it waits in Calls.
     if (person && up.phase === "ask" && !up.item?.by && !up.leaving) leave();
-  }, [on, quiet, upKey, newsKey, personKey, dueKey, done, count.rows.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps -- as each comes due, never on every tick
+  }, [on, quiet, aside, upKey, newsKey, personKey, dueKey, ready, done, count.rows.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps -- as each comes due, never on every tick
   const onCard = o.cards && !!up?.item?.by;
 
   // Up when this page was last here: back as it was, answered or not, with what's left of its time (still-up.ts). One that's put away, or whose time goes, waits in Calls.
@@ -395,13 +481,13 @@ export function useMidgame(o: {
   }, [upKept, up?.item?.play, inHand, up?.until]);
   const read1 = just || !!mids;
   useEffect(() => {
-    if (!on || quiet || up || !read1 || news || person || back || document.visibilityState !== "visible") return;
+    if (!on || quiet || aside || up || !read1 || news || person || back || document.visibilityState !== "visible") return;
     const was = stillUp(upKept);
     if (!was) return;
     if (due && q?.play === was.play) return raise({ item: q, phase: "ask", mine: null, until: was.until });
     const w = stands.find((x) => x.item.play === was.play && x.mine && !x.shut);
     if (w) raise({ item: w.item, phase: "mine", mine: w.mine, bet: w.bet?.bet ?? null, until: was.until, sent: w.unsent ? "kept" : "in" });
-  }, [on, quiet, read1, upKey, newsKey, personKey, dueKey]); // eslint-disable-line react-hooks/exhaustive-deps -- as the page has what it needs, never on every tick
+  }, [on, quiet, aside, read1, upKey, newsKey, personKey, dueKey]); // eslint-disable-line react-hooks/exhaustive-deps -- as the page has what it needs, never on every tick
 
   // Gone the moment it can't be answered: someone scored, or its window opened. An answer still changing is sent as it was tapped.
   const upAsk: MidAsk | null = up?.item?.play && up.item.make ? { play: up.item.play, at: up.item.at, make: up.item.make } : null;
@@ -436,7 +522,7 @@ export function useMidgame(o: {
     else setUp((x) => (x?.phase === "mine" ? { ...x, phase: "sending" } : x));
     const ago = steady() - t.at;
     const going = t.item.play
-      ? write({ play: t.item.play, at: t.item.at, make: t.item.make!, answer: t.value, bet: t.bet, moment: t.moment, alone, live }, { ago, had: t.had })
+      ? write({ play: t.item.play, at: t.item.at, make: t.item.make!, answer: t.value, bet: t.bet, moment: t.moment, alone, live, ...(t.item.want && { want: t.item.want }) }, { ago, had: t.had })
       : answersApi.call(couchId!, g!.seasonId, g!.leagueId, g!.episode, { call: t.value }, live ? undefined : t.moment, !g!.playing, { event, ago });
     if (document.visibilityState !== "visible") outbox.leaving();
     let waited = false;
@@ -656,6 +742,10 @@ export function useMidgame(o: {
     /** One of a game's first two on a phone that's never answered one: what this is gets said. */
     fresh: !known() && asked.length < 3,
     meId: meId ?? "you",
+    /** What people can ask each other here, and whose is next; null where they can't. One asked, or yours taken back (null), and what came of it said. */
+    asking: asking1?.view ?? null,
+    nextAsks: asking1?.next ?? null,
+    askOne,
     /** Somebody in the game, by ESPN's number. */
     nameOf: (id: string) => people?.[id]?.name ?? null,
     up,
@@ -663,6 +753,7 @@ export function useMidgame(o: {
     held,
     hold,
     setPanel,
+    setAside,
     setChat,
     chat,
     short,

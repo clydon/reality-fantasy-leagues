@@ -413,15 +413,15 @@ function check(ok, what, detail = "") {
       await V.shot("reveal-gifs-yours");
       let lines = [];
       for (let k = 0; k < 10; k++) {
-        if (await reveal.locator('[data-beat="yours"]').count()) lines = await reveal.locator("[data-night-line]").evaluateAll((els) => els.map((e) => e.dataset.nightLine));
+        if (await reveal.locator('[data-beat="list"]').count()) lines = await reveal.locator("[data-row-of]").evaluateAll((els) => els.map((e) => e.dataset.rowOf).filter((x) => x !== "guesses"));
         if ((await reveal.getByRole("button", { name: /^Back to / }).count()) && (await reveal.getByRole("button", { name: /^Back to / }).first().isVisible())) break;
         await next();
         const b = await beatNow();
         if (beats.at(-1) !== b) beats.push(b);
       }
       const after = beats.slice(beats.indexOf("gifs") + 1);
-      // (A game whose slide would only say its line again is left out of the tap through.)
-      check(after[0] === "yours" && lines.length === 3 && lines.every((id) => Object.values(fx.leagues).includes(id)) && after.length > 1 && after.slice(1).every((b) => lines.some((id) => b === `slide-${id}`)), "then Your night, a line for each of his three games, and their slides", `${beats.join(" > ")} | ${lines.join()}`);
+      // (A game where nothing happened is on the list and has no turn of its own; it ends on your guesses, or on the list.)
+      check(after[0] === "list" && lines.length === 3 && lines.every((id) => Object.values(fx.leagues).includes(id)) && after.length > 1 && after.slice(1).every((b) => b === "guesses" || b === "list-end" || b.startsWith("pick-") || lines.some((id) => b === `card-${id}`)), "then the list, a row for each of his three games, and their cards", `${beats.join(" > ")} | ${lines.join()}`);
       check(V.errors().length === 0, "no page errors (the reveal)", V.errors().join(" | "));
     }
   } catch (e) {

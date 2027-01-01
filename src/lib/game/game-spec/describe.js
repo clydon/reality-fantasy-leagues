@@ -1008,7 +1008,7 @@ function questionRule(q, w, each, ask, bank, s) {
         : ` right pays ×${times}, so you win ${winsWords(times)}; wrong, you lose your stake.`;
       const likely = q.odds !== 'likely' ? null
         : q.answer === 'yesNo' ? ` a right yes pays ×${timesOf(q, null, 'yes')} and a right no ×${timesOf(q, null, 'no')}, by how often it happens; wrong, you lose your stake.`
-          : ` the more it could be, the more right pays (×${timesOf(q, { of: 16 }, '')} with 16 of them, ×${timesOf(q, { of: 6 }, '')} with six); wrong, you lose your stake.`;
+          : ` the more it could be, the more right pays (×${timesOf(q, { of: 16 }, '')} with 16 of them, ×${timesOf(q, { of: 6 }, '')} with six)${q.record ? ', and less once somebody keeps doing it' : ''}; wrong, you lose your stake.`;
       wager = ` Bet ${Number.isInteger(q.wager) ? `up to ${pointsWord(q.wager)} ` : ''}on it:${likely || paid}`;
       if (pts === 0) earn = '';
     }
@@ -1722,6 +1722,7 @@ function rulesOf(s, w) {
     rules.push(...keepRules(s, w));
     at('each');
     if (count === 'start') rules.push(`Before each ${w.part}, start ${say(s.count.start)}. Only starters score.`);
+    if (count === 'start' && s.count.upTo === 'half' && s.count.start > 1) rules.push(`No more of yours start than half of who's left: once ${say(2 * s.count.start - 1)} are, ${say(s.count.start - 1)} do. If you don't change yours, your first ones play.`);
     // (Round 5, B2: the captain's step beside starting, so How it plays' first steps say it.)
     if (count === 'start' && captainOf(s)) rules.push(captainRule(s, w));
     // Cast properties (chunk 5): the lineup's slots.

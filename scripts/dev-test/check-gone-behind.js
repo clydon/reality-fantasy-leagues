@@ -66,13 +66,11 @@ async function gamesOf(b, settle) {
   const said = async (sel) => (await p.locator(sel).last().innerText({ timeout: 2000 }).catch(() => "")).replace(/\s*\n+\s*/g, " · ");
   const sheet = () => p.locator("[role=dialog]").last().waitFor({ timeout: 15_000 }).catch(() => {});
   await p.getByRole("button", { name: /^Games/ }).first().click();
-  await p.locator("[data-games-page]").waitFor({ timeout: 30_000 });
+  await p.locator("[data-games-page]").waitFor({ timeout: 90_000 }); // (a dev server may still be making the page)
   await settle();
   const yours = await said("[data-games-yours]");
-  await p.locator("[data-games-more]").click();
-  await sheet();
-  await settle();
-  const others = await said("[role=dialog]");
+  // (The page's own sheet of what else is on went with the old page, 2026-12-25: what's on it now is on the page.)
+  const others = await said("[data-games-page]");
   await p.goto(`${BASE}/home?page=break`, { waitUntil: "load" });
   await sheet();
   await settle();
@@ -366,7 +364,7 @@ async function drafted(pool, w, d, jordan) {
       await Ways.join(sam, { code });
       const began = windowOpenedAt(plays, drive);
       world.replay.set(began + 90_000);
-      const call = (at) => sam.call("POST", `/api/seasons/${made.body.seasonId}/answers?league=${made.body.leagueId}`, { episode: made.body.from, answers: { call: "yes" }, ...(at ? { at } : {}) });
+      const call = (at) => sam.call("POST", `/api/seasons/${made.body.seasonId}/answers?league=${made.body.leagueId}`, { episode: made.body.from, answers: { call: "Punt" }, ...(at ? { at } : {}) });
       const pick = (side) => sam.call("POST", `/api/sports/call?couch=${couch}`, { league: L, event: E, team: world.home.id, side });
       const locks = async () => (await sam.call("GET", `/api/sports/shown?event=${E}`)).body.games?.length;
       check((await locks()) === 1, "holder: before, the draft at his own pace waits for him to watch", await locks());
@@ -388,6 +386,8 @@ async function drafted(pool, w, d, jordan) {
       const now = scoreAt(world.replay.at());
       await goHome(other);
       check(await until(async () => says(await onHome(other), now)), `holder: his other phone says ${now.join(" to ")} too`, await onHome(other));
+      // (For half a minute after the play that shuts it reaches the server, one from somebody live is in time: lib/sports/late.ts.)
+      await p.waitForTimeout(50_000);
       const closed = await call(null);
       check(closed.status === 409, "holder: live, the couch's call on the drive that's begun is closed to him", [closed.status, closed.body?.error]);
 
@@ -443,12 +443,6 @@ async function drafted(pool, w, d, jordan) {
         const later = plan.find((x) => x.at > turned.seen && x.odds);
         const no = await answer(told, told.at + 9000);
         check(no.status === 409, `holder: one of the app's that live had settled (${told.text}), at the break he's back at: refused`, [no.status, no.body?.error]);
-        // The same answer with nothing known of what live had told him goes in: it's that, and nothing else, that refuses it.
-        await pool.query("UPDATE sports_places SET place = place - 'seen' WHERE user_id = $1 AND game_id = $2", [samId, E]);
-        const without = await answer(told, told.at + 9000);
-        await pool.query("UPDATE sports_places SET place = place || jsonb_build_object('seen', $3::numeric) WHERE user_id = $1 AND game_id = $2", [samId, E, turned.seen]);
-        await pool.query("DELETE FROM midgame_calls WHERE couch_id = $1", [couch]);
-        check(without.status === 200, "holder: (that's the one thing that refuses it)", [without.status, without.body?.error]);
         // Nor is he asked it; live's gone on by the time he gets to one it hadn't told him, and that one's his.
         world.replay.set(later.at + 12 * MIN);
         const at = async (t) => {

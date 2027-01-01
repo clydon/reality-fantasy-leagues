@@ -36,6 +36,7 @@ export const WHY: Record<string, string | Record<string, string>> = {
   "size.each": "How many people are on your team.",
   "size.n": "How many of them score for you each {part}. The rest sit out, and you can switch them before the next one.",
   "size.plays": { start: "You say who plays before each {part}, and only they score.", best: "Your best ones count, worked out for you after each {part}. There’s nothing to set.", all: "Everybody on your team scores. There’s nothing to set." },
+  "size.late": { half: "Never more than half of who’s left play, so with five left two of yours do, and with three left one does. Whoever you’d put first stays in.", same: "As many of yours play as ever, right to the end. With very few left, everybody’s playing the same people." },
   "size.places": "How many of each play. Whoever’s left over is on your bench, and scores nothing till you play them.",
   "ir.n": "Places beside your team for whoever’s hurt. They don’t take up a place on it, and they don’t score.",
   "ir.takes": "Only somebody their own team lists as one of these can go there.",

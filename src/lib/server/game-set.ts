@@ -319,9 +319,9 @@ export async function applySettings(s: LeagueState, set: Record<string, unknown>
     // Drafted, the team stays as it is and whoever plays comes off its bench: one change to the spec's count. A lineup's places (cast properties, chunk 5) stay while they still add up;
     // otherwise the plain count.
     if (k === "activeSlots" && drafted) {
-      const was = StateLogic.gameOf(s).count as { slots?: { n: number }[] } | null;
+      const was = StateLogic.gameOf(s).count as { slots?: { n: number }[]; upTo?: string } | null;
       const slots = was && Array.isArray(was.slots) && was.slots.reduce((t, x) => t + x.n, 0) === n ? { slots: was.slots } : {};
-      refused(StateLogic.setGame(s, { ...StateLogic.gameOf(s), count: { start: n, ...slots } as never }));
+      refused(StateLogic.setGame(s, { ...StateLogic.gameOf(s), count: { start: n, ...slots, ...(was?.upTo ? { upTo: was.upTo } : {}) } as never }));
     } else refused(StateLogic.updateSettings(s, k, n));
     // Fewer from the next episode: a lineup already set for it (or carried into it) keeps its first ones.
     if (k === "activeSlots" && n < now) fitLineups(s);

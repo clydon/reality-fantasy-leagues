@@ -1,6 +1,6 @@
 import { callMoments, type CallBook } from "./calls";
 import { askOfMoment, askOfWay } from "./does-what.js";
-import { goingHomeEachEpisode } from "./formats/rulebook-fits.js";
+import { goingHomeEachEpisode, usualEpisode } from "./formats/rulebook-fits.js";
 import { momentsFor } from "./formats/rulebook-moments.js";
 import { byHand, isStory } from "./formats/story-moments.js";
 import { castProperties, kindOf, partWord, withGender } from "./formats/rulebook-schema.js";
@@ -53,6 +53,8 @@ export function contextOf(book: CallBook): SpecContext {
     // (Never where somebody came: its number is a place, not a yes or a count to ask about.)
     moments: momentsFor(blocks).map((m) => ({ id: aliases?.events?.[m.id] ?? m.id, label: m.label, ...(m.asks ? { asks: m.asks } : {}), defaultPoints: m.defaultPoints, answeredBy: m.aiFrom ? ("research" as const) : m.answeredBy, auto: !!m.auto, off: !!m.off, ...(m.from?.segment && !m.from.custom && every.has(m.from.segment) ? { each: true as const } : {}) })),
     results: kind !== "series" && kind !== "talk",
+    // What an ordinary episode of it is, for a show with no seasons gone by to count (start-gallery's leads).
+    usual: usualEpisode(blocks),
     // docs/PLAN-story-games.md: a story (a series that started as one), for what its episodes are asked about. A series that never said: unknown, so it isn't refused.
     ...(kind === "series" && !blocks.start ? {} : { story: isStory(blocks) }),
     // Whether anybody's added something of their own for its people to be counted by (formats/story-moments.js): with nothing, no game's offered that scores them.

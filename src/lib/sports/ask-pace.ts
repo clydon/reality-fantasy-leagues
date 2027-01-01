@@ -77,6 +77,8 @@ export interface PaceAsks {
   turn: (o: PromptIn, i: number, q: CallPrompt) => boolean;
   /** Whether one about him has to wait: it's the other side's turn at it. */
   waits: (o: PromptIn, i: number, man: string) => boolean;
+  /** Which of them are about somebody, and have to say who. */
+  men: PromptKind[];
   /** What's asked where one doesn't fit as its turn comes, the nearest first. */
   near: Partial<Record<PromptKind, PromptKind[]>>;
   /** There'll be no more turns in this game. */

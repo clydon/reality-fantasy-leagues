@@ -6,7 +6,8 @@ import type { Bets, Question } from "./bet-model";
 import { Avatar } from "../../ui/bars";
 import { nightOf } from "./model";
 import NIGHTS from "./night.json";
-import { End, GuessesPage } from "./screens";
+import { GuessesPage } from "../../show/night/pages";
+import { End } from "./screens";
 
 type Q = Record<string, string | undefined>;
 const CAST = NIGHTS.cast as Record<string, { name: string; photo: string | null }>;
