@@ -159,7 +159,7 @@ What the user sends from December 28 on, in their words, written down and not lo
   
   Dashed borders, where a place is empty or something can be added: in `src/new/show`, game-page-parts, game-sheets, game-week, games, league-moments, whats-on, lineup-sheet, progress, draft, and one or two each in answer-controls, bingo, dock, first-look, getting-ready, league-page, live-view, make-game, something-wrong, step-through; `couch/gallery-bold` (menu, pictures) and join-game; `screens/league-chat` and show-space; `desk/library` and seats; `welcome/welcome.css`. The ball's trail on the football field is a line of flight, not a border, and stays.
   
-  White blocks for what's chosen: the desk's tabs and filters almost everywhere, the archive's episode in join-game, a show chosen on the couch's pages (hub/couch-pages.tsx).
+  White blocks for what's chosen: the desk's tabs and filters almost everywhere, the archive's episode in join-game, a show chosen on the couch's pages (hub/couch-pages.tsx), your own answer on a call's line in the watch along's talk ("Yes").
   
   One look for an empty place (a plain darker fill with its plus or its words) and one for chosen (lighter grey, a white line on top) as shared parts, then each of these takes them. The pages people use first, the desk after. [M · polish, in two sittings]
 - **1195** **Left by Salary cap's and Take a sip's drawing.** Found while drawing Salary cap and Take a sip (docs/design-round/salary-cap-spec.md, take-a-sip-list-spec.md), none of it in the user's words. They go with that build.
