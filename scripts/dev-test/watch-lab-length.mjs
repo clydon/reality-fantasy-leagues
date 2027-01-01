@@ -95,9 +95,9 @@ const typed = (keys) => {
   for (const k of keys) at = k === "|" ? { ...at, next: "m" } : typedIn(at, at.next, at[at.next] + k);
   return at;
 };
-const wants = { 66: 66, "1|6": 66, "1|06": 66, 106: 106, "1|46": 106, 90: 90, "1|30": 90, "1:06": 66, "1:06:12": 66, "01|06": 66, "0106": 66, "010612": 66, 10612: 66, 13000: 90, "1": 60, "2|5": 125, 45: 45, "|66": 66, "|106": 106 };
+const wants = { 66: 66, "1|6": 66, "1|06": 66, 106: 66, 130: 90, 127: 87, 100: 100, 175: 175, "1|46": 106, 90: 90, "1|30": 90, "1:06": 66, "1:06:12": 66, "01|06": 66, "0106": 66, "010612": 66, 10612: 66, 13000: 90, "1": 60, "2|5": 125, 45: 45, "|66": 66, "|106": 106 };
 for (const [keys, mins] of Object.entries(wants)) if (boxed(typed(keys)) !== mins * M) wrong(`${keys}: ${long(boxed(typed(keys)) ?? 0)}, not ${long(mins * M)}`);
-for (const [paste, mins] of [["1h 6m", 66], ["1 hr 6 min", 66], ["66 min", 66], ["1:06:12", 66], ["106 min", 106], ["106", 106]]) if (boxed(typedIn({ h: "", m: "" }, "h", paste)) !== mins * M) wrong(`pasted ${paste}`, typedIn({ h: "", m: "" }, "h", paste));
+for (const [paste, mins] of [["1h 6m", 66], ["1 hr 6 min", 66], ["66 min", 66], ["1:06:12", 66], ["106 min", 106], ["130", 90]]) if (boxed(typedIn({ h: "", m: "" }, "h", paste)) !== mins * M) wrong(`pasted ${paste}`, typedIn({ h: "", m: "" }, "h", paste));
 console.log(`\nTyped: ${Object.keys(wants).length + 6} ways of saying how long it is${bad ? "" : ", every one what it says"}. Slips: ${[6, 53, 54, 270, 271].map((x) => `${long(x * M)} ${slip(x * M) ?? "counts"}`).join(", ")}`);
 // Said again, or the length typed, halfway: never further on in the episode than they were, unless their own number already says so.
 for (const a of ["stream", "ads", "rec", "live"]) for (const la of [null, 78 * M, AIRED]) for (const b of ["stream", "ads", "rec"]) for (const lb of [null, 78 * M, AIRED, 96 * M]) for (let n = 0; n < 60 * M; n += 97) {

@@ -116,18 +116,29 @@ export const fromTv = (n: number, how: How) => {
 export const carry = (n: number, from: How, to: How) => Math.min(as(to).end, as(to).ads || !as(from).ads ? n : Math.floor(fromTv(n, from)));
 /** "1 hr 6 min". */
 export const long = (secs: number) => ((h, m) => [h && `${h} hr`, (m || !h) && `${m} min`].filter(Boolean).join(" "))(Math.floor(Math.round(secs / 60) / 60), Math.round(secs / 60) % 60);
-/** What's in the two boxes, hours and minutes, after one of them's been typed in, and which is typed in next. Nobody has to know which way their player says it: an hour is never four, so 66 or 106 typed under hours goes over
- *  to the minutes; one that's all there at once ("1:06:12", "1h 6m", "66 min") goes where it belongs; seconds are left out. */
-export function typedIn(was: { h: string; m: string }, box: "h" | "m", typed: string): { h: string; m: string; next: "h" | "m" } {
+/** What's in the two boxes, hours and minutes, after one of them's been typed in, and which is typed in next. Nobody has to know which way their player says it: an hour is never four, so 66 or 130 typed under hours goes over
+ *  to the minutes by itself (`over`), and three digits that did are 1:30 or 130 min, whichever this episode could be (`likelier`). Typed in the minutes' own box they're minutes. One that's all there at once ("1:06:12",
+ *  "1h 6m", "66 min") goes where it belongs; seconds are left out. */
+export interface Boxes { h: string; m: string; over?: boolean }
+export function typedIn(was: Boxes, box: "h" | "m", typed: string): Boxes & { next: "h" | "m" } {
   const parts = typed.match(/\d+/g) ?? [], one = (parts[0] ?? "").slice(0, 5), mins = /^\D*\d+\s*m/i.test(typed);
   if (parts.length > 1 && !mins && (box === "h" || Number(one) < 4)) return { h: String(Number(one)), m: parts[1].slice(0, 2), next: "m" };
   // (A clock's digits with nothing between them: 10612, or 0106.)
   if (one.length > 4) return { h: one.slice(0, -4), m: one.slice(-4, -2), next: "m" };
   if (one.length > 2 && one[0] === "0" && box === "m") return { h: was.h, m: one.slice(0, 2), next: "m" };
   if (one.length > 2 && one[0] === "0") return { h: String(Number(one.slice(0, 2))), m: one.slice(2, 4), next: "m" };
-  if (box === "m") return { h: was.h, m: one, next: "m" };
-  if (mins || Number(one) > 3) return { h: "", m: one, next: "m" };
+  // (Read as a clock's already, and still typing: its seconds.)
+  if (box === "m" && was.over && was.h) return { ...was, m: one.slice(0, 2), next: "m" };
+  if (one.length === 3 && !mins && (box === "h" || was.over) && likelier(one)) return { h: one[0], m: one.slice(1), over: true, next: "m" };
+  if (box === "m") return { h: was.h, m: one, over: was.over, next: "m" };
+  if (mins || Number(one) > 3) return { h: "", m: one, over: !mins, next: "m" };
   return { h: one, m: was.m, next: one && /\D\s*$/.test(typed) ? "m" : "h" };
+}
+/** 130: an hour and a half, or 130 minutes? The one nearer to how long this episode is or to how long it was on for. Nothing's shorter than the episode itself, give or take its credits. */
+function likelier(three: string): boolean {
+  const hour = Number(three[0]) * 3600 + Number(three.slice(1)) * 60, flat = Number(three) * 60;
+  const near = (secs: number) => (secs < LENGTH - 180 ? Infinity : Math.min(Math.abs(secs - LENGTH), Math.abs(secs - AIRED)));
+  return Number(three.slice(1)) < 60 && near(hour) <= near(flat) && near(hour) < Infinity;
 }
 /** The two boxes, in seconds; null with nothing in them. */
 export const boxed = ({ h, m }: { h: string; m: string }) => (h || m ? Number(h) * 3600 + Number(m) * 60 : null);

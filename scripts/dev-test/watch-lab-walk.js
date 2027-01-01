@@ -271,8 +271,11 @@ const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ??
     await p.locator("[data-len=h]").fill("");
     await p.locator("[data-len=m]").fill("");
     await p.locator("[data-len=h]").focus();
-    await p.keyboard.type("106");
-    is("106 is an hour and forty-six", await text("[data-reads]"), "1 hr 46 min");
+    await p.keyboard.type("130");
+    is("130 is an hour and a half", await text("[data-reads]"), "1 hr 30 min");
+    await p.locator("[data-len=h]").fill("");
+    await p.locator("[data-len=m]").fill("106");
+    is("106 in the minutes' own box is 106 minutes", await text("[data-reads]"), "1 hr 46 min");
     await p.locator("[data-len=m]").fill("");
     await p.locator("[data-len=h]").fill("1");
     await p.keyboard.press("Enter");

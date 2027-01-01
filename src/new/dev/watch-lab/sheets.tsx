@@ -7,7 +7,7 @@ import { Check, ChevronRight, GlassWater, Pencil, Plus } from "lucide-react";
 import { Sheet } from "../../ui/sheet";
 import { Slider } from "../../ui/slider";
 import { Moments, Photo, Who } from "./parts";
-import { AIRED, boxed, carry, CAST, castOf, clock, COPIES, far, likely, long, momentOf, nameOf, reading, signed, slip, span, th, typedIn, type Call, type Copy, type GameRow, type Moment } from "./world";
+import { AIRED, boxed, carry, CAST, castOf, clock, COPIES, far, likely, long, momentOf, nameOf, reading, signed, slip, span, th, typedIn, type Boxes, type Call, type Copy, type GameRow, type Moment } from "./world";
 
 const RING = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
 const ROW = `nd-press flex w-full items-center gap-3 border-t border-border px-4 text-left first:border-t-0 ${RING}`;
@@ -185,7 +185,7 @@ export function Copies({ copy, airing, onCopy, len = null, onLen = null, game = 
 }
 /** How long theirs says it is: our guess, till they've typed it. Tapped, the answers and it turn into two boxes, hours and minutes, in the same place and the same size, with what it comes to over them. */
 function HowLong({ copy, len, onLen, onTyping }: { copy: Copy; len: number | null; onLen: (secs: number | null) => void; onTyping: (on: boolean) => void }) {
-  const [draft, setDraft] = useState<{ h: string; m: string } | null>(null);
+  const [draft, setDraft] = useState<Boxes | null>(null);
   const [tried, setTried] = useState(false);
   const row = useRef<HTMLButtonElement>(null), h = useRef<HTMLInputElement>(null), m = useRef<HTMLInputElement>(null), all = useRef<HTMLFormElement>(null);
   const secs = draft && boxed(draft), off = secs === null ? null : slip(secs), guess = COPIES[copy].secs!;
