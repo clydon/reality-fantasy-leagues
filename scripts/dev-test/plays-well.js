@@ -286,6 +286,9 @@ function place(o) {
     R.log.teams = T.map((t) => new Set(t));
     if (o.order !== "draw") c.who.forEach((_, i) => R.todo[i].add(c.from));
     const merge = s.merge && s.merge > c.from + 1 && s.merge <= s.last - 2 ? s.merge : null, bank = c.who.map(() => 0), wins = c.who.map(() => 0);
+    // Back up to three: at the merge, half way by episodes ("half"), or once half of them have gone ("gone"); each inside the game, with two episodes to go at least.
+    const inside = (e) => (e && e > c.from + 1 && e <= s.last - 2 ? e : null), half = inside(Math.floor(s.last / 2) + 1);
+    const fills = o.refill === "half" ? half : o.refill === "gone" ? inside(Array.from({ length: s.last }, (_, i) => i + 1).find((e) => inAt(s, e).length <= size / 2)) : o.refill ? merge ?? (o.refill === "both" ? half : null) : null;
     const gone = (p, e) => s.out[p] <= e && goneBy(s, p, e + 1);
     const worth = (p, e) => { const left = s.order.filter((x) => gone(x, e)).length; return o.low ? (gone(p, e) ? size + 1 - s.place.get(p) : size - left) : gone(p, e) ? Math.max(0, s.place.get(p) - b0) : 1 + left - b0; };
     const score = (e) => c.who.map((_, i) => sum(T[i], (p) => worth(p, e)) + extra[i]);
@@ -298,7 +301,7 @@ function place(o) {
         b0 = s.order.filter((x) => goneBy(s, x, e)).length;
         T = draft(c, { each: 3, order: "snake", what: "last" }, e);
         c.who.forEach((_, i) => { if (!away(c, i, e)) R.todo[i].add(e); });
-      } else if (o.refill && merge && e === merge) {
+      } else if (fills && e === fills) {
         // Whoever's lost somebody is back up to three at the merge, the one furthest behind first; a new one counts from here.
         const sc = score(e - 1), ids = inAt(s, e), held = new Set(T.flat());
         for (const i of [...c.who.keys()].sort((a, b) => sc[a] - sc[b])) {
@@ -586,6 +589,8 @@ const G = {
   reverse: { does: "Pick 3 to go home first", play: place({ low: true }) },
   spread: { does: "Outlast, one from each tribe", play: place({ spread: true }) },
   bounty: { does: "Outlast, and 2 off somebody when yours votes theirs out", play: place({ bounty: true }) },
+  "outlast+half": { does: "back up to three half way through the episodes", play: place({ refill: "half" }) },
+  "outlast+gone": { does: "back up to three once half of them have gone", play: place({ refill: "gone" }) },
   halves: { does: "Outlast to the merge, then a new one; most halves", play: place({ stages: "wins" }) },
   redraft: { does: "Outlast to the merge, then new teams; points add up", play: place({ stages: "sum" }) },
   see: { does: "Five questions an episode", play: see() },
