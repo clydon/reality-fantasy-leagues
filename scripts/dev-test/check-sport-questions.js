@@ -648,6 +648,9 @@ async function taped() {
   console.log(`\n== as it was told: ${TAPE.times.length} answers of ESPN's, ${t2(TAPE.from)} to ${t2(TAPE.to)}`);
   await game({ from: TAPE.from, tape: TAPE.at }, async (w, { input }) => {
     const plan = tapePlan(w, input).filter((_, n) => !CALLS.length || CALLS.includes(n + 1));
+    // (The others go from moment to moment with it stopped. Here what ESPN says next comes when it came.)
+    w.replay.resume();
+    const keyOf = (x) => `a:${x.id}`;
     const s = (ms) => `${Math.round(ms / 1000)} s`;
     const wrong = [];
     const [alex, riley] = [await phone("alex", w), await phone("riley", w)];
@@ -683,14 +686,14 @@ async function taped() {
       const nn = String(n + 1).padStart(2, "0");
       if (k === "ask") {
         await toMoment(w, at - 2_000);
-        // (How the one before came out goes first, and a phone asks ESPN every ten seconds.)
-        if (!(await there(alex.page, `${ASK}[data-mid-ask="${x.id}"][data-mid-phase="ask"]`, 40000).catch(() => false)) && !(await text(alex.page, UP)).includes(x.view.lead)) {
-          wrong.push(`alex wasn't asked ${nn}`);
+        // (How the one before came out goes first, a phone asks ESPN every five seconds, and the app gives a break eight.)
+        if (!(await there(alex.page, `${ASK}[data-mid-ask="${keyOf(x)}"][data-mid-phase="ask"]`, 60000).catch(() => false))) {
+          wrong.push(`alex wasn't asked ${nn} (${t2(nowIn(w))}, ${await alex.page.evaluate(() => document.querySelector("[data-sport-top]")?.innerText.replace(/\s+/g, " ").slice(0, 80))})`);
           await shot(alex.page, `tape-${nn}-unasked`);
           continue;
         }
         seen.asked++;
-        console.log(`  ${nn} ${t2(x.at)} ${x.view.lead}. ${x.view.ask}  heard ${s(x.heard - x.at)} after the whistle; ${x.shuts ? `the play that shuts it was run ${s(x.shuts - at)} after it came up, and heard ${s(x.shutHeard - x.shuts)} after that` : "never shut"}`);
+        console.log(`  ${nn} ${t2(x.at)} ${x.view.lead}. ${x.view.ask}  heard ${s(x.heard - x.at)} after the whistle, up ${s(nowIn(w) - at)} after that; ${x.shuts ? `the play that shuts it was run ${s(x.shuts - at)} after it came up, and heard ${s(x.shutHeard - x.shuts)} after that` : "never shut"}`);
         await alex.page.locator(`${ASK} [data-mid-answer]`).nth(n % 2).click({ timeout: 4000 }).then(() => answered.add(x.id), (e) => wrong.push(`alex couldn't tap at ${nn}: ${e.message.split("\n")[0]}`));
         await alex.page.waitForTimeout(3600);
         await shot(alex.page, `tape-${nn}-alex`);
@@ -744,7 +747,7 @@ async function taped() {
     for (const [i, u] of up.entries()) {
       const from = up[i - 1];
       if (!u.what?.came || from?.what?.phase !== "ask") continue;
-      const x = plan.find((q) => q.id === from.what.key);
+      const x = plan.find((q) => keyOf(q) === from.what.key);
       const since = up.slice(0, i).find((y) => y.what?.key === from.what.key)?.t ?? from.t;
       if (u.t - since < 58_000 && !(x?.shutHeard <= u.t)) wrong.push(`"${u.what.came.slice(0, 60)}" came up over ${x?.view.lead ?? from.what.key}, ${s(u.t - since)} after it was asked`);
     }
