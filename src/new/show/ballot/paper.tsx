@@ -36,6 +36,8 @@ function Cell({ a, n: has, pic, mark, won, size, onTap, i, calm, fresh, theirs, 
   /** it was here a moment ago: nothing comes in but what's new */ calm?: boolean; fresh?: boolean; /** somebody else's: an empty place on it isn't yours to fill */ theirs?: boolean; /** our guess, where nobody picked: in one ink, where a pick has its colors */ left?: boolean; /** long shots pay more: a right one says what it paid, every one of them */ pays?: boolean;
 }) {
   const n = mark === "held" ? undefined : has, off = mark === "wrong", small = size === "small";
+  // An award's name on three lines: whoever's picked has less room over it, and it never runs up into them.
+  const long = small && a.short.length > 24;
   // Nobody's got a picture of it: its name has the place.
   const bare = !!n && !pic && !n.picture && !n.still && !n.poster;
   const inside = (
@@ -43,7 +45,7 @@ function Cell({ a, n: has, pic, mark, won, size, onTap, i, calm, fresh, theirs, 
       {n ? (
         <span className={`absolute inset-0 block ${off ? (left ? "opacity-20 grayscale" : "opacity-35 grayscale") : left ? "bal-guess" : ""} ${fresh && mark === "open" ? "bal-new" : ""}`}>
           {pic ? <img src={pic} alt="" draggable={false} className="absolute inset-0 size-full object-cover" style={{ objectPosition: size === "film" ? "50% 12%" : "50% 24%" }} /> : <Thumb n={n} named={size === "face"} size={small ? "w185" : "w342"} eyes={size === "face" ? 38 : 30} className="absolute inset-0" />}
-          {bare && small && <span className={`type-caption absolute bottom-[28px] left-1 top-1.5 overflow-hidden min-[400px]:left-1.5 ${mark === "right" ? "right-[28px]" : mark === "wrong" ? "right-[32px]" : "right-1.5"}`}><FitLine two="first" least={8} leading={0.95} tall sizes={tight(brief(n.name)) ? [11.5, 10.5, 9.5] : [16, 14, 12.5, 11]}>{brief(n.name)}</FitLine></span>}
+          {bare && small && <span className={`type-caption absolute ${long ? "bottom-[40px]" : "bottom-[28px]"} left-1 top-1.5 overflow-hidden min-[400px]:left-1.5 ${mark === "right" ? "right-[28px]" : mark === "wrong" ? "right-[32px]" : "right-1.5"}`}><FitLine two="first" least={8} leading={0.95} tall sizes={tight(brief(n.name)) ? [11.5, 10.5, 9.5] : [16, 14, 12.5, 11]}>{brief(n.name)}</FitLine></span>}
         </span>
       ) : mark === "held" ? <span className="held-hatch absolute inset-0 grid place-items-center pb-5"><span className="type-section text-muted-foreground">?</span></span>
         : mark !== "covered" && !theirs && <span className="bal-plus type-num absolute inset-x-0 bottom-[34px] top-0 text-[#46536e]"><i className="not-italic">+</i></span>}
@@ -62,7 +64,7 @@ function Cell({ a, n: has, pic, mark, won, size, onTap, i, calm, fresh, theirs, 
       ) : (
         <span className={`absolute bottom-1.5 block ${small ? "inset-x-1 min-[400px]:inset-x-1.5" : "inset-x-1.5"}`}>
           {size === "face" && n && !bare && <b className="type-caption block"><FitLine two="first" least={12} leading={0.94} className="name-gap" sizes={[17, 16, 15, 14]}>{n.name}</FitLine></b>}
-          <span className={`type-caption block ${size === "face" ? "mt-1 text-[#c9d1e0]" : left ? "text-[#c9d1e0]" : ""}`}><FitLine two="first" least={9} leading={1} lines={2} className="name-gap" sizes={size === "face" ? [12, 11] : [12.5, 11.5, 11, 10]}>{a.short}</FitLine></span>
+          <span className={`type-caption block ${size === "face" ? "mt-1 text-[#c9d1e0]" : `max-h-[38px] overflow-hidden ${left ? "text-[#c9d1e0]" : ""}`}`}><FitLine two="first" least={9} leading={1} lines={long ? 3 : 2} className="name-gap" sizes={size === "face" ? [12, 11] : [12.5, 11.5, 11, 10]}>{a.short}</FitLine></span>
         </span>
       )}
     </>

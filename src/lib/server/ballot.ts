@@ -2,7 +2,7 @@ import { saysNothing } from "@/lib/game/awards/ask.js";
 import { ballotOf, expectedOf, favoritesOf, FIRST, levelBy, sheetOrder, wayOf, withLeft } from "@/lib/game/awards/ballot.js";
 import { beside, couchAwards, deservedOf } from "@/lib/game/awards/deserved.js";
 import { knownTonight } from "@/lib/game/awards/facts.js";
-import { plain } from "@/lib/game/awards/names.js";
+import { plain, shortNames } from "@/lib/game/awards/names.js";
 import type { SeeKeyItem } from "@/lib/game/game-spec/index.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { Player } from "@/lib/game/types";
@@ -369,6 +369,8 @@ export async function ballotPage(user: SessionUser, seasonId: string, league: un
   const q = new Map(t.ballot.map((x) => [x.id, x]));
   const nominees = await nomineesOf(seasonId, list, q, words);
   const filled = seats(r).map((p) => [p.id, ballotIn(r, t, picks, p.id)] as const);
+  // (Until our bot has said how people call them, or where it left one out.)
+  const made = shortNames(list.map((a) => a.name)), brief = new Map(list.map((a, i) => [a.key, made[i]]));
   const awards = (sheetOrder(list, new Map([...words.awards].map(([k, w]) => [k, w.known]))) as Award[]).map((a, i): BallotAward => {
     const w = words.awards.get(a.key);
     const up = nominees.get(a.key)!;
@@ -381,7 +383,7 @@ export async function ballotPage(user: SessionUser, seasonId: string, league: un
     for (const [p, b] of filled) if (b.left[a.key]) (leftOn[b.left[a.key]] ??= []).push(p);
     const left = !!r.me && !!guess && !!leftOn[guess]?.includes(r.me);
     return {
-      key: a.key, name: a.name, called: w?.called || a.name, short: w?.short || w?.called || a.name, about: w?.about ?? "", kind: a.kind, onTv: a.onTv, first: i < FIRST, flat: !r.way.longShots || a.nominees.every((n) => n.likely === null), nominees: up, pick, guess, left, leftOn,
+      key: a.key, name: a.name, called: w?.called || a.name, short: w?.short || w?.called || brief.get(a.key) || a.name, about: w?.about ?? "", kind: a.kind, onTv: a.onTv, first: i < FIRST, flat: !r.way.longShots || a.nominees.every((n) => n.likely === null), nominees: up, pick, guess, left, leftOn,
       ...shares, covered: t.covered.has(a.key), won: wonBy(t.won.get(a.key), q.get(a.key)!, pick ?? (left ? guess! : undefined), a),
       deserved: deservedFor(r, t, said, a.key),
     };
