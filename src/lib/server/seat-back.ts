@@ -49,6 +49,8 @@ function wayBack(s: LeagueState, { playerId, seat: was }: Undo): "as-was" | "by-
 /** In a game with a pick every episode, the episodes played while they were out, with no pick of theirs: missed ones once they're back. */
 export function missedWhileOut(s: LeagueState, undo: Undo): number[] {
   if (!StateLogic.piecesOf(s).hasWeeklyPicks || wayBack(s, undo) === "new") return [];
+  // (Where whoever forgets has a guess put in, theirs are guessed once they're back, as anybody's are.)
+  if (StateLogic.GuessLogic.on(s)) return [];
   const theirs = (e: LeagueState["episodes"][number]) => (e.picks ?? []).some((p) => p.playerId === undo.playerId);
   const from = undo.seat?.through ?? Math.max(0, ...s.episodes.filter(theirs).map((e) => e.number));
   return s.episodes.filter((e) => e.number > from && StateLogic.episodeHasResults(e) && !theirs(e)).map((e) => e.number).sort((a, b) => a - b);

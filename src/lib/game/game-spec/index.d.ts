@@ -644,6 +644,8 @@ export interface SpecExtras {
   lateLock: { hours: 12 | 24 | 48 | 72 } | null;
   /** A10 part 4b: a team two people share: how many accounts can hold one seat (2 to MAX_SEAT_PEOPLE). Left out: one a seat. */
   seats?: { people: number };
+  /** What goes in for somebody who leaves an episode: a guess. Left out: nothing. */
+  forgot?: "guess";
   /** A12 part 2: a game in stages a format change moves: how it takes the change (CHANGES where it leaves a part out). */
   changes?: SpecChanges;
 }
@@ -1449,6 +1451,10 @@ export function covers(o: { pool: number; people: number; each: number }): boole
 /** A10 part 4b: a shared seat's default people, the most one seat holds, and how many a whole spec's seat holds (1 unless shared). */
 export const SEATS: { people: number };
 export const MAX_SEAT_PEOPLE: number;
+/** The questions a guess can be put in for when somebody leaves one; whether a game has one (or a pick an episode); and whether this one does it (extras.forgot). */
+export function guessable(q: Question | null | undefined): boolean;
+export function guessFits(spec: GameSpec | SpecInput | null | undefined): boolean;
+export function guesses(spec: GameSpec | SpecInput | null | undefined): boolean;
 export function seatPeople(spec: GameSpec | SpecInput | null | undefined): number;
 /** A10 part 4b: the teams the exclusive count counts (ctx.teams, else ctx.couch), or null. */
 export function teamsOf(ctx: SpecContext | null | undefined): { n: number; said: string } | null;

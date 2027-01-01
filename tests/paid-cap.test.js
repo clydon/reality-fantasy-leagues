@@ -13,71 +13,9 @@ const G = require("../src/lib/game/game-spec/index.js");
 const Bots = require("../src/lib/game/bot-logic.js");
 const R = jiti("../src/new/dev/cap-play/rules.ts");
 const { capTurn } = jiti("../src/lib/game/cap-view.ts");
-const KEPT = require("../src/new/dev/money-lab/season.json");
+const { BOTS, CTX, SPEC, SEASON, dice, madeUp, league, air } = require("./fixtures/cap-season.js");
 const { PaidLogic: P, AsYouGoLogic: A, GhostLogic: Gh } = S;
 
-const BOTS = ["kim", "dev", "lou", "bea", "gus"];
-const CTX = { moments: [], results: true, winner: true, roles: [], grouped: true, jury: true, phases: [{ id: "premerge" }, { id: "merged" }] };
-const ZERO = Object.fromEntries(S.formatOf({ settings: { showFormat: "survivor" } }).events.map((e) => [e.id, 0]));
-const SPEC = ({ each = 3, changes = 1, from = 2, to = null } = {}) => ({
-  preset: "weekly-lineup",
-  get: { by: "draft", each, order: "blind", own: "shared", budget: { total: 100, holds: "paid" } },
-  count: { best: each },
-  span: { from, to },
-  ...(changes === 1 ? {} : { extras: { waivers: { ...G.paidWaivers(), windows: { schedule: "everyEpisode", every: 3, swaps: changes } } } }),
-});
-/** What makes up anybody's points in an episode: as few moments as come to them. */
-const WORTH = [["idolFound", 8], ["rewardWin", 4], ["tribeImmunity", 2], ["individualImmunity", 1], ["satOut", -4], ["votedAgainstMajority", -2], ["lostVote", -1]];
-const dice = (a) => () => {
-  a = (a + 0x6d2b79f5) | 0;
-  let t = Math.imul(a ^ (a >>> 15), 1 | a);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-/** The kept season with its castaways renamed, so who did what is nobody's: ids in the cast's order, as the page has them (people level on points stay in it). */
-const SEASON = { episodes: KEPT.episodes, cast: KEPT.cast.map((c, i) => ({ id: `c${String(i).padStart(2, "0")}`, name: `C${i}`, photo: null, out: c.out, points: c.points, why: [] })) };
-/** A season nobody's seen: `n` people, `episodes`, and how many go home after each, never down to fewer than `left`. */
-function madeUp(seed, { n = 16, episodes = 11, left = 3, home = (r) => (r() < 0.25 ? 2 : r() < 0.1 ? 3 : r() < 0.15 ? 0 : 1) } = {}) {
-  const r = dice(seed);
-  const good = Array.from({ length: n }, () => r() * 3);
-  const cast = good.map((_, i) => ({ id: `c${String(i).padStart(2, "0")}`, name: `C${i}`, photo: null, out: null, points: [], why: [] }));
-  for (let e = 1; e <= episodes; e++) {
-    cast.forEach((c, i) => c.points.push(c.out !== null ? 0 : Math.round(good[i] + (r() - 0.4) * 5)));
-    const isIn = cast.filter((c) => c.out === null);
-    const go = e === episodes ? isIn.length - 1 : Math.min(home(r), isIn.length - left);
-    for (let k = 0; k < go; k++) isIn.splice(Math.floor(r() * isIn.length), 1)[0].out = e;
-  }
-  return { episodes, cast };
-}
-/** The game on that season, with none of it played yet. */
-function league(season, spec, { people = ["you"], bots = BOTS } = {}) {
-  assert.deepEqual(G.specProblems(spec, CTX), []);
-  return S.migrateLeagueState({
-    settings: { ...G.settingsOf(spec), showFormat: "survivor", eventPoints: { ...ZERO, ...Object.fromEntries(WORTH) } },
-    players: [...people, ...bots].map((id) => ({ id, name: id, color: "#000", active: true, ...(bots.includes(id) ? { automated: true } : {}) })),
-    draftOrder: [...people, ...bots],
-    tribes: [],
-    castaways: season.cast.map((c) => ({ id: c.id, name: c.name, status: "active", tribeId: null, ownerIds: [], placementOrder: null, exitMethod: null, exitEpisodeId: null })),
-    episodes: Array.from({ length: season.episodes }, (_, i) => ({ id: `ep${i + 1}`, number: i + 1, events: [], scoringEvents: [], bets: [], picks: [], lineups: {} })),
-  });
-}
-/** Episode `n` has been on: everybody's points in it, and who went home. */
-function air(s, season, n) {
-  const ep = s.episodes.find((e) => e.number === n);
-  for (const c of season.cast) {
-    let left = c.points[n - 1];
-    for (const [type, worth] of WORTH) while (left * worth > 0 && Math.abs(left) >= Math.abs(worth)) {
-      ep.scoringEvents.push({ id: `${ep.id}-${c.id}-${ep.scoringEvents.length}`, type, castawayId: c.id });
-      left -= worth;
-    }
-    assert.ok(!left);
-  }
-  // (Somebody has to win it, or the game's never over: whoever's last of the ones who got there, which says nothing of who did.)
-  const went = season.cast.filter((c) => c.out === n), last = n === season.episodes ? season.cast.find((c) => c.out === null) ?? went.at(-1) : null;
-  went.filter((c) => c !== last).forEach((c) => S.EpisodeLogic.addElimination(s, ep.id, c.id, "Voted out"));
-  if (last) S.EpisodeLogic.addElimination(s, ep.id, last.id, "Sole Survivor");
-  if (!ep.scoringEvents.length && !season.cast.some((c) => c.out === n)) ep.noExit = true;
-}
 const closed = (s, n) => (s.episodes.find((e) => e.number === n).lineupsLocked = true);
 const team = (s, pid, after) => P.at(s, pid, after).team.map((h) => [h.id, h.paid]).sort();
 const his = (l) => l.map((h) => [h.id, h.paid]).sort();
@@ -119,8 +57,11 @@ function turn(season, g, s, after, r, why) {
     }
     same();
   }
-  // Left empty, one time in two: whoever the app picks is who the page's would.
+  // Left empty, one time in two: whoever the app picks is who the page's would. (Somebody taken out and nobody picked for them is back first, as they are on its Back.)
   const leave = r() < 0.5;
+  if (leave)
+    for (const h of R.since(g).filter((x) => !g.teams.you.some((y) => y.id === x.id)))
+      if (R.shop(season, g).need && h.paid <= R.shop(season, g).money) g = { ...g, teams: { ...g.teams, you: [...g.teams.you, h] } };
   if (R.shop(season, g).need) {
     g = R.fill(season, g);
     if (!leave) act(s, "you", after, { fill: true });
@@ -370,6 +311,41 @@ test("somebody who joins late: a whole turn before their first episode, at that 
   const t = totals(s);
   air(s, season, 9);
   assert.deepEqual(totals(s), t);
+});
+
+test("somebody taken out and nobody picked for them: nothing's owed, and they're still there as the episode starts; the place of whoever went home is filled besides", () => {
+  let left = 0, both = 0;
+  for (let seed = 1; seed <= 24; seed++) {
+    const season = madeUp(seed), s = league(season, SPEC(), { people: ["you", "rose"] });
+    for (let n = 1; n <= season.episodes; n++) air(s, season, n);
+    Gh.paceAll(s, 1);
+    act(s, "you", 1, { fill: true });
+    for (let n = 2; n < season.episodes; n++) {
+      Gh.moveTo(s, "you", n);
+      const t = P.at(s, "you", n), out = t.team.find((h) => P.canTakeOut(t, h.id));
+      if (!out) { P.fillSeat(s, "you", n); continue; }
+      act(s, "you", n, { out: out.id });
+      const then = P.at(s, "you", n), turn = capTurn(s, "you", A.window(s, "you", n));
+      assert.deepEqual(then.left, [out.id]);
+      assert.equal(turn.owed, t.gone.length ? P.shop(t).need : 0, "only whoever went home's place is anybody's to fill");
+      assert.equal(turn.need, turn.owed + 1);
+      P.fillSeat(s, "you", n);
+      const now = P.at(s, "you", n);
+      assert.equal(P.shop(now).need, 0);
+      assert.ok(now.team.some((h) => h.id === out.id && h.paid === out.paid && !h.fresh), "theirs still, at what they paid");
+      for (const h of t.team) assert.ok(now.team.some((x) => x.id === h.id), "and so is everybody else");
+      assert.equal(now.changes, t.changes, "no change was made");
+      assert.ok(now.team.reduce((a, h) => a + h.paid, 0) <= 100);
+      left++;
+      both += t.gone.length > 0;
+    }
+  }
+  assert.ok(left > 40 && both > 5, `${left}, ${both} with somebody gone`);
+  // What came back for them spent on somebody else: they can't be had again, so the place is filled like any other.
+  const at = { after: 2, first: false, total: 100, places: 3, prices: new Map([["a", 50], ["b", 40], ["c", 30], ["d", 20]]), gone: [], changes: 0 };
+  const seat = { ...at, since: [{ id: "x", paid: 50 }, { id: "y", paid: 30 }], left: ["x"], team: [{ id: "y", paid: 30 }, { id: "b", paid: 40, fresh: true }] };
+  assert.equal(P.kept(seat), seat);
+  assert.equal(P.owed(seat), 1);
 });
 
 test("results put right after somebody's picked: nothing's owed, and a Back that no longer means anything is gone", () => {

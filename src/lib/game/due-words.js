@@ -29,10 +29,15 @@ function dueNote(text) {
  * An episode closed with nothing of yours in it: what happened, and what's next. Never a blame, and nothing to tap that can't be done.
  * `name`: the game's, left out on its own page. `by`: what closed it ("air", or "watching": you said you'd started). `last`: no episode after it.
  */
-function missedMove({ kind, ep, name, by = "air", last = false }) {
+function missedMove({ kind, ep, name, by = "air", last = false, guessed = false }) {
   const closed = `${name ? `${name} closed` : "Closed"} ${by === "watching" ? "when you started watching" : "at airtime"}`;
-  return { title: `No ${kind} for ${ep}`, line: last ? closed : `${closed} · your next ${kind} opens after ${ep}'s results` };
+  // (A game that guesses for whoever forgets: extras.forgot. Whose guess, and that it's one.)
+  return { title: guessed ? `We guessed your ${kind} for ${ep}` : `No ${kind} for ${ep}`, line: last ? closed : `${closed} · your next ${kind} opens after ${ep}'s results` };
 }
+
+/** A game that guesses for whoever leaves an episode (game-spec extras.forgot), before it's closed, where the move is; and after, where what went in is shown. */
+const FORGET = "Forget, and we’ll guess for you.";
+const WE_GUESSED = "We guessed for you";
 
 const part = (parts, type) => (parts.find((p) => p.type === type) || {}).value || "";
 function partsIn(t, tz) {
@@ -68,4 +73,4 @@ function sayTime(t, now, tz) {
   return `${part(p, "weekday")}, ${part(p, "month")} ${part(p, "day")}, ${hour}`;
 }
 
-module.exports = { asDoing, dueTitle, dueNote, missedMove, sayTime };
+module.exports = { asDoing, dueTitle, dueNote, missedMove, sayTime, FORGET, WE_GUESSED };

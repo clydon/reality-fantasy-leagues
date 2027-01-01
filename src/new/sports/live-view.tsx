@@ -739,7 +739,9 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const reg = game.sport.periods.regulation;
   const sportId = league.split("/")[0];
   const scores = scoringOf(seenPlays, sides.map((s) => s.id));
-  const bar = last && !atEnd ? progressOf(sportId, reg, game.plays, last) : atEnd ? 1 : 0;
+  /** The bar's parts: the game's own, and any overtime you've got to. (By each play's own, a goal late in the 3rd stood past the marker of somebody in overtime.) */
+  const parts = Math.max(reg, last?.period ?? 0);
+  const bar = last && !atEnd ? progressOf(sportId, parts, game.plays, last) : atEnd ? 1 : 0;
   const side = (id: string | null) => sides.find((s) => s.id === id) ?? null;
   const name = sides.length === 2 ? `${sides[0].short} at ${sides[1].short}` : "This game";
   const lead = (score: Record<string, number>) => {
@@ -1185,8 +1187,8 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
         <div className="relative h-4 min-w-0 flex-1" aria-hidden data-sport-bar>
           <span className="absolute inset-x-0 top-[7px] h-[3px] rounded-sm bg-card" />
           <span className="absolute left-0 top-[7px] h-[3px] rounded-sm bg-edge" style={{ width: `${bar * 100}%` }} />
-          {Array.from({ length: reg - 1 }, (_, i) => (
-            <span key={i} className="absolute top-[5px] h-[7px] w-px bg-white/25" style={{ left: `${((i + 1) / reg) * 100}%` }} />
+          {Array.from({ length: parts - 1 }, (_, i) => (
+            <span key={i} className="absolute top-[5px] h-[7px] w-px bg-white/25" style={{ left: `${((i + 1) / parts) * 100}%` }} />
           ))}
           {/* A pin a score, where scores are few (not basketball's, a basket a minute); the newest once the field has it in. */}
           {sportId !== "basketball" && scores.filter((x) => !(field?.hold && x.play.id === last?.id)).map(({ play, by }) => (
@@ -1194,7 +1196,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
               key={play.id}
               data-pin={side(by)?.abbr ?? ""}
               className="absolute top-[3.5px] -ml-[5px] size-2.5 rounded-full shadow-[0_0_0_1.5px_rgba(255,255,255,.75)]"
-              style={{ left: `${progressOf(sportId, reg, game.plays, play) * 100}%`, background: side(by)?.color ? `#${side(by)!.color}` : "var(--foreground)" }}
+              style={{ left: `${progressOf(sportId, parts, game.plays, play) * 100}%`, background: side(by)?.color ? `#${side(by)!.color}` : "var(--foreground)" }}
             />
           ))}
           {!atEnd && scoresOpen && <span className="absolute top-0 -ml-px h-[17px] w-[3px] rounded-sm bg-foreground" style={{ left: `${bar * 100}%` }} />}

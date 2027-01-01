@@ -121,6 +121,8 @@ interface PoolRow {
   castawayId: string | null;
   correct: boolean | null;
   forgiven?: boolean;
+  /** Left, so it's the guess put in for them (extras.forgot). */
+  guessed?: boolean;
   boughtBack?: number;
   second?: { castawayId: string; correct: boolean | null; lifeLost?: boolean; forgiven?: boolean; void?: boolean } | null;
 }
@@ -154,7 +156,7 @@ export function poolDid(view: LeagueState, playerId: string, n: number): string 
   const picks = poolPicks(view, r);
   if (!picks.length) return "No pick";
   const gone = picks.filter((x) => !x.kept).map((x) => x.c);
-  return gone.length ? leftWords(view, gone) : `${picks.length > 1 ? "" : "Picked "}${andList([...new Set(picks.map((x) => calledOf(x.c)))])}`;
+  return gone.length ? leftWords(view, gone) : `${r.guessed ? "We guessed " : picks.length > 1 ? "" : "Picked "}${andList([...new Set(picks.map((x) => calledOf(x.c)))])}`;
 }
 
 /** What can still save a seat after the night, as what it can do: "You can still use a mulligan and buy back in once". A buyback past its

@@ -8,6 +8,7 @@
 import { useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, EyeOff, Info } from "lucide-react";
 import type { Band } from "@/lib/game/moment-bands";
+import { CostStrip } from "../show/cap/cost";
 import { Face } from "../show/parts";
 import { FitLine, FitName } from "../ui/fit-line";
 import { Btn } from "../ui/parts";
@@ -319,6 +320,8 @@ function Games({ rows, from, called, acts }: { rows: GameRow[]; from: string | n
               </span>
               <ChevronDown className={`size-4 flex-none text-muted-foreground ${open ? "rotate-180" : ""}`} aria-hidden />
             </button>
+            {/* What they've cost, in the game you came from without asking: it's what somebody who's buying came to see. */}
+            {r.costs && (open || r.id === from) && <CostStrip of={r.costs} />}
             {open && (
               <div className="pb-2 pl-3 motion-safe:animate-[nd-fade-in_160ms_ease-out_both]">
                 {r.holders.map((h) => (

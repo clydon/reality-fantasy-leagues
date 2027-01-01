@@ -20,7 +20,7 @@ import { CouchCards } from "./couch-says";
 import { GetAnswers } from "./get-answers";
 import { doneGetting, isGetting, sayingFor, STORY_OWNS, STORY_PAGE } from "./open";
 import { Guessed, guessesOf, Result } from "./result";
-import { answerLine, calledAs, namesOf, waitingLine } from "./words";
+import { answerLine, calledAs, episodeWon, namesOf, waitingLine } from "./words";
 
 // "What happens next?" (docs/PLAN-story-games.md; first drawn in src/new/dev/scripted-lab/, the shape: docs/design-round/scripted-games-shape.md). One page an episode, pushed over whatever you're on:
 //   before you watch   "Your guesses for Episode 5": a card a question, then the five of them listed, yours to change till you do
@@ -276,6 +276,7 @@ function After({ d, seasonId }: { d: StoryPage; seasonId: string }) {
   const score = (p: StoryPerson) => d.items.reduce((n, t) => n + ((t.right ?? []).some((k) => t.picks[k]?.includes(p.playerId)) ? pays(t) : 0), 0);
   const of = d.items.reduce((n, t) => n + (t.right ? pays(t) : 0), 0);
   const people = d.people.map((p) => ({ p, n: score(p) })).sort((a, b) => Number(b.p.you) - Number(a.p.you) || b.n - a.n);
+  const won = episodeWon(people, d.episode, !open.length && !!d.shut);
 
   const gpt = useAction();
   // Our bot's to ask where it can be; else yours, by its link.
@@ -296,6 +297,8 @@ function After({ d, seasonId }: { d: StoryPage; seasonId: string }) {
         ) : !d.got && open.length ? (
           d.you && <MustPlate title="Get the answers" data-story-get held={gpt} onClick={() => askGpt(null)} />
         ) : (
+          <>
+          {won && <p data-story-won={open.length || !d.shut ? "ahead" : "won"} className="mb-2 text-num-lead font-extrabold leading-tight tracking-[-.01em] [text-wrap:balance]">{won}</p>}
           <div className={`flex gap-1.5 ${people.length > 4 ? "-mx-4 overflow-x-auto px-4 [scrollbar-width:none]" : ""}`} data-story-scores>
             {people.map(({ p, n }) => (
               <span key={p.playerId} className={`flex h-[62px] items-center gap-2 rounded-[4px] bg-card px-2.5 ${people.length > 4 ? "w-[108px] flex-none" : "flex-1"}`}>
@@ -307,6 +310,7 @@ function After({ d, seasonId }: { d: StoryPage; seasonId: string }) {
               </span>
             ))}
           </div>
+          </>
         )}
         {/* The two ways, only once something's still open; all of them in, only how to say one's wrong. */}
         {d.got && !d.getting && d.you && (

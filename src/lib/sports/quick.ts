@@ -1,4 +1,4 @@
-import { BASKETBALL_QUICK } from "./quick-breaks";
+import { BASKETBALL_QUICK, HOCKEY_QUICK } from "./quick-breaks";
 import { FOOTBALL } from "./quick-football";
 import type { Play } from "./sport";
 import type { PlayWindow } from "./window";
@@ -85,7 +85,7 @@ export interface QuickSport {
   fact?: (p: Play) => string;
 }
 
-const QUICKS: QuickSport[] = [FOOTBALL, BASKETBALL_QUICK];
+const QUICKS: QuickSport[] = [FOOTBALL, BASKETBALL_QUICK, HOCKEY_QUICK];
 export const quickOf = (a: { kind: string } | null | undefined): { a: QuickAsk; sport: QuickSport } | null => {
   if (a?.kind !== "quick") return null;
   const { of: whole } = a as QuickAsk;
