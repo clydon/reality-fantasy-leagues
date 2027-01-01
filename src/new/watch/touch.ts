@@ -14,9 +14,13 @@ export function useTouched({ on, onIdle, onBack }: { on: boolean; onIdle: (since
   useLayoutEffect(() => {
     calls.current = { onIdle, onBack };
   });
+  // (Said only where it changes, and after the touch itself: a letter typed is a touch too, heard here before the box it's typed in hears it, and the page drawn in between took the letter away.)
+  const still = useRef(false);
   const touch = useCallback(() => {
     last.current = Date.now();
-    setIdle(false);
+    if (!still.current) return;
+    still.current = false;
+    window.setTimeout(() => setIdle(false), 0);
   }, []);
   useEffect(() => {
     if (!on) return;
@@ -30,6 +34,7 @@ export function useTouched({ on, onIdle, onBack }: { on: boolean; onIdle: (since
     const look = () => {
       const since = last.current;
       if (told || Date.now() - since < AWAY_MS) return;
+      still.current = true;
       setIdle(true);
       told = calls.current.onIdle(since);
     };
@@ -52,6 +57,7 @@ export function useTouched({ on, onIdle, onBack }: { on: boolean; onIdle: (since
       TOUCHES.forEach((x) => window.removeEventListener(x, touched, true));
       window.removeEventListener("visibilitychange", seen, true);
       window.removeEventListener("pageshow", seen, true);
+      still.current = false;
       setIdle(false);
     };
   }, [on, touch]);

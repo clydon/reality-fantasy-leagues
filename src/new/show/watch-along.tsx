@@ -4,15 +4,13 @@ import { dayOnly } from "@/lib/game/day-only";
 import { gifGoes } from "@/lib/game/told-night";
 import { called } from "@/lib/game/cast-name.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, GlassWater, Grid3x3, Hand, ImageIcon, MessageCircleQuestion, Play, Plus, Send, Tv, Undo2, Users, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, GlassWater, Grid3x3, Hand, ImageIcon, MessageCircleQuestion, Play, Plus, Send, Tv, Users, X, type LucideIcon } from "lucide-react";
 import {
   adoptClock,
   airedWithAds,
   BEAT_MS,
-  broadcastAt,
   changeLine,
   clockAt,
-  copyAt,
   COUNTDOWN_MS,
   LATE_MS,
   liveAt,
@@ -54,11 +52,6 @@ import {
   togetherApi,
   useAfterSave,
   useAfterWatching,
-  readReddit,
-  redditWindow,
-  useKeepTalk,
-  useRedditThread,
-  useRedditAdded,
   useEpisodeBingo,
   useRefreshBingo,
   useRefreshChatBadge,
@@ -77,7 +70,6 @@ import {
   type LiveGames,
   type LiveLock,
   type LiveSeen,
-  type OpenAt,
   type ScoreIt,
   useStoryCounts,
 } from "../data";
@@ -87,11 +79,10 @@ import { useMe } from "../session";
 import type { ShowData } from "../screens/show-space";
 import { Avatar, useNow } from "../ui/bars";
 import { Layer } from "../ui/live-layer";
-import { useNameCover, useRedditText } from "../ui/reddit-words";
 import { ChatCallLine, ChatNote, type CallLineStatus } from "../ui/live-chat";
-import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
-import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
-import { Begins, TakeDown, Talk, type TalkLine } from "../ui/talk";
+import { useOutside } from "./outside";
+import { useTalkFaces } from "../watch/talk-faces";
+import { Begins, RedditButton, TakeDown, Talk, type TalkLine } from "../ui/talk";
 import { useLobbyWatch, type FromLobby } from "../lobbies/watching";
 import { useSignalLine } from "../ui/signal";
 import { keepBehind, readAnswer, readSaved, usualBehind, writeAnswer, writeSaved } from "../watch/kept";
@@ -101,13 +92,10 @@ import { FitLine } from "../ui/fit-line";
 import { answered as hasAnswer, Card as FaceCard, CastRow, orderOf, Photo, Scored, Told as TheirWord, tonightOf, Typed, typedOf, type Ask, type Night as ScoreNight, type Saved } from "../watch/score";
 import { CardWords, NightRow, nightSays, YourGames, type More } from "../watch/night";
 import { useTouched } from "../watch/touch";
-import { WithLine, WithYou, type Beside } from "../watch/with-you";
+import { tellsWho, WithLine, WithYou, type Beside } from "../watch/with-you";
 import { doneAndTells } from "@/lib/who-hears";
 import { useEpisodeSwitch } from "../couch-sees";
 import { ALONE, couchDoor, JOIN } from "../ui/couch-door";
-import { REDDIT_DELAY } from "@/lib/sports/reddit-delay";
-import { cameIn, firstOf, intoFor, type Stood } from "@/lib/talk";
-import type { RedditComment } from "@/lib/server/reddit";
 import type { NightNext, NightStart } from "@/lib/server/night";
 import { Btn } from "../ui/parts";
 import { kickerOf } from "../ui/title-card";
@@ -177,7 +165,7 @@ import { sayCopy, type MyCopy } from "./my-copy";
 
 const isLine = (r: Reaction) => r.kind === "text" || r.kind === "gif" || r.kind === "note";
 /** A line of the chat as it's kept here: `fresh` once it arrived after the chat opened (it rises in). */
-type Line = Reaction & { fresh?: boolean };
+type Line = Reaction & { fresh?: boolean; /** From somebody behind you, as you were here: where it came to you, since its own minute's long off the top. */ came?: number };
 /** The wall clock, read when something's said (a handler a sheet calls back, never while drawing). */
 const wallClock = () => Date.now();
 /** The furthest each episode's clock has been on this phone, for as long as the app's open. */
@@ -210,11 +198,8 @@ const withUnsent = (r: CallsRead | null, unsent: Errand[]): CallsRead | null => 
 const AGAIN_MS = 5000;
 /** What was on its way to the couch as you turned its switch off has got there by now, so leaving is said once more, after it. */
 const LANDED_MS = 2000;
-const NO_COMMENTS: RedditComment[] = [];
 /** How far our guess at how long an episode is could be out. */
 const GUESS_OUT_MS = 4 * 60_000;
-/** Live, as far behind as this is still the newest's. */
-const LAG_LIVE = 3 * 60_000;
 
 // ---------- the layer ----------
 
@@ -223,22 +208,10 @@ const airedNow = (w: Watcher, sinceMs: number) => (w.aired == null ? {} : { aire
 
 type Mode = "stream" | "live";
 
-/** How far back the pacer looks when you open or jump: past the minute the history was asked up to (useRedditThread), so nothing
- *  between it and your moment is skipped, however slow the first read was. */
-const REDDIT_CATCH_UP = 150_000;
-
 /** A tap that moved the clock: by how much, and what it was before, for the way back. Null where nothing moved. `says`: in place of how far. */
 type Step = { on: number; was: { spot: Spot; answer: Answer } | null; says?: string };
 /** Covered, since nobody's touched it for twenty minutes or it was left and come back to; asked where they are where the talk would go on; or stopped till their television's put where they were. */
 type Stand = "away" | "gone" | "put" | null;
-
-/** Where a moment of the thread's sits in the talk: its place in your copy, that much later where what you've said of yours leaves it unsure. */
-const usePlace = (airAt: number, runtimeMs: number, copyMs: number | null, hold: number) =>
-  // (What was said before it began is before it, in the order it was said.)
-  useCallback((at: number) => (at < airAt ? at - airAt : Math.max(0, copyAt(at - airAt, runtimeMs, copyMs)) + hold), [airAt, runtimeMs, copyMs, hold]);
-
-/** Your clock, and how long there is to go before it starts (less than nothing), for somebody waiting. */
-const waitedAt = (c: Clock, wall: number) => (c.since !== null && c.since > wall ? c.at - (c.since - wall) : clockAt(c, wall));
 
 const isWords = (x: unknown) => typeof x === "string";
 const isYes = (x: unknown) => x === true;
@@ -309,9 +282,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // The split and the talk (W1; docs/PLAN-watch-along-talk.md): the top's share, the talk's two boxes, how much of Reddit.
   const talkPane = useRef<HTMLDivElement>(null);
   const talkList = useRef<HTMLOListElement>(null);
-  const [amount] = useAmount();
-  const [silenced] = useSilenced();
-  const redditOff = amount === "off";
   /** Your games are open: the list (""), or the one game or line of it. */
   const [gamesOpen, setGamesOpen] = useInHand<string | null>("games", null, (x) => typeof x === "string");
   // Bingo for everyone watching (the gallery pass, part 3): the episode's card, dealt when the watch along opens, no game to start.
@@ -347,7 +317,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   useEffect(() => heardSip(sipPlace, callsRead?.sip), [sipPlace, callsRead]);
   const [typing, setTyping] = useState(false);
   /** Reddit's panel is open over the talk. */
-  const [talkPanel, setTalkPanel] = useState(false);
+  const [talkPanel, setTalkPanel] = useState<"main" | "find" | null>(null);
   const sayBox = useRef<HTMLInputElement>(null);
   const [emojiUp, setEmojiUp] = useState(false);
   const [undone, setUndone] = useState(0);
@@ -414,21 +384,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const lag = mode === "live" && airFrom !== null ? Math.max(0, now - airFrom - heldAt) : 0;
   // Nobody's touched it for twenty minutes: nothing's read, and nothing but the question's on it.
   const covered = phase === "on" && stand === "away";
-  // Reddit for shows (docs/PLAN-live-view.md): the show's subreddit's live thread for the episode, a comment at a time at your place
-  // in it (its time less the airtime), sharing the line above the thumb with the couch's (whichever said something later there).
-  // Behind live (your own clock), the kept copy around your place (whole minutes, from the airtime the first read gave); live, the newest.
-  const [redditAir, setRedditAir] = useState<number | null>(null);
-  const redditLive = mode === "live";
-  const redditWin = redditAir != null && !redditLive ? redditWindow(redditAir + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs)) : lag > LAG_LIVE ? redditWindow(now - lag) : null;
-  const redditPlace = { season: seasonId, n };
-  const redditAdded = useRedditAdded(redditPlace, theirs, phase !== "end", just);
-  // The thread up to your mark (the user, 2026-12-20: "the previous comments to show up from my starting time"), all of it asked at once as you open the watch along or jump, and
-  // from the Start on already, for where you'd most likely go in, so it's there as it opens (1199).
-  const [mark, setMark] = useState<OpenAt | null>(null);
-  const [firstAt] = useState<OpenAt>(() => ({ into: intoFor(saved ? broadcastAt(left?.at ?? clockAt(saved.clock, Date.now()), runtimeMs, copyMs) : 0, REDDIT_DELAY) }));
-  const thread = useRedditThread(redditPlace, { at: phase === "end" ? null : phase === "on" && mark ? mark : firstAt, on: phase === "on" && !covered, win: redditWin, every: 20_000, added: redditAdded });
-  const reddit = thread.read;
-  if (reddit?.airAt != null && reddit.airAt !== redditAir) setRedditAir(reddit.airAt);
   const fromLobby = useLobbyWatch(lobby, seasonId, n, phase);
   const seen = useRef(new Set<string>());
   const since = useRef(-1);
@@ -672,12 +627,13 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           // Text and GIFs only: a quick reaction from before they went (W1) stays in its row, unshown.
           const added = r.reactions.filter((x) => !seen.current.has(x.id) && isLine(x));
           for (const x of r.reactions) seen.current.add(x.id);
-          // One from a moment you'd passed (a slow signal, a friend behind you) goes in at it, quietly: there's nothing new at the foot.
-          // Nor is what came while there was no signal: it's all there at once.
-          const news = (x: Reaction) => x.runtimeMs > from && !outbox.justBack();
+          // One from a minute you'd passed is from a friend behind you: it comes where you are, and says how far behind. (Opened again, it's at its own minute.)
+          // What came while there was no signal isn't new: it's all there at once.
+          const news = (x: Reaction) => !outbox.justBack() && (x.runtimeMs > from || !x.mine);
+          const came = (x: Reaction) => (news(x) && at - x.runtimeMs > 60_000 ? { came: at } : null);
           if (added.some((x) => !x.mine && news(x)) && Date.now() > quietUntil.current) buzz("chat");
           if (added.length) {
-            setLines((l) => [...l, ...added.filter((x) => !l.some((y) => y.id === x.id)).map((x) => ({ ...x, fresh: news(x) }))].sort((a, b) => a.runtimeMs - b.runtimeMs));
+            setLines((l) => [...l, ...added.filter((x) => !l.some((y) => y.id === x.id)).map((x) => ({ ...x, fresh: news(x), ...came(x) }))].sort((a, b) => a.runtimeMs - b.runtimeMs));
             setPins((p) => [...p, ...added.map((x) => x.runtimeMs)]);
           }
         }
@@ -1905,7 +1861,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     // (Where how long theirs is is only our guess, a few minutes past it: how it came out isn't asked about while it may still be on.)
     over: ended && (copySaid !== null || clockPos >= end + GUESS_OUT_MS),
     // A friend's call goes first, while it's coming down.
-    quiet: talkPanel || emojiUp || makeOpen || !!face || !!stageOpen || !!scoreOpen || !!sheet || who || gamesOpen !== null || (calls?.calls ?? []).some((v) => !v.maker.you && !v.yours && v.openness === "open" && pos - v.madeAtMs < 30_000),
+    quiet: !!talkPanel || emojiUp || makeOpen || !!face || !!stageOpen || !!scoreOpen || !!sheet || who || gamesOpen !== null || (calls?.calls ?? []).some((v) => !v.maker.you && !v.yours && v.openness === "open" && pos - v.madeAtMs < 30_000),
     here: here.filter((h) => h.state === "on" && Math.abs(h.ahead) < 120_000).map((h) => ({ id: h.id, name: h.name })),
     colour: showColour,
     onSay: (key, answer, asked) => {
@@ -1941,77 +1897,20 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   type Moment = { at: number; line: Line } | { at: number; result: LiveSeen } | { at: number; call: CallView } | { at: number; poll: { key: string; node: React.ReactNode } };
   // A friend's result is their word, at your own minute, with Me too beside it. Anything else we know about the night (research's) says nothing here, not even that there is one: it waits for the results.
   const talk: Moment[] = [
-    ...lines.filter((r) => r.runtimeMs <= upTo).map((line) => ({ at: line.runtimeMs, line })),
+    ...lines.filter((r) => r.runtimeMs <= upTo).map((line) => ({ at: Math.max(line.runtimeMs, Math.min(line.came ?? 0, pos)), line })),
     // Yours still on their way: there as you send them.
     ...unsaid(unanswered, `watch:${seasonId}:${n}:${couchId}`, me, myName).filter((r) => r.runtimeMs <= upTo && !lines.some((l) => l.mine && l.runtimeMs === r.runtimeMs && l.text === r.text)).map((line) => ({ at: line.runtimeMs, line })),
     ...(sc ? shown.filter((r) => (r.covered ? r.told : r.result)).map((result) => ({ at: result.at, result })) : []),
     ...(calls?.calls ?? []).filter((v) => v.openness !== "notYet" && v.madeAtMs <= upTo).map((call) => ({ at: call.madeAtMs, call })),
     ...nightAsks.lines.map((l) => ({ at: l.at, poll: l })),
   ].sort((a, b) => a.at - b.at);
-  const redditText = useRedditText();
-  // Hide names (Settings): the season's cast (everyone it's had, read with the thread) covered in Reddit's comments.
-  const nameCover = useNameCover(reddit?.names ?? thread.opened?.names ?? []);
-  // Reddit's episode thread, each comment a minute after its moment and never past yours (ui/reddit-pacer.ts).
-  const airAt = reddit?.airAt ?? 0;
-  /** How far into the airing that is, by what's surely gone by on their copy; less than nothing while they wait for it to begin. */
-  const momentAt = (wall: number) => {
-    const at = Math.min(waitedAt(clockRef.current, wall), heldTo ?? Infinity);
-    return at < 0 ? at : broadcastAt(Math.max(0, at - hold), runtimeMs, copyMs);
-  };
-  const came = useRedditPacer({
-    pool: !reddit || reddit.airAt == null || redditOff || phase !== "on" ? NO_COMMENTS : reddit.comments,
-    live: false,
-    held: paused || !!left,
-    moment: (_, wall) => (redditLive && airFrom === null ? wall : airAt + momentAt(wall)),
-    // (Waiting for it to start, there's nothing anybody could be ahead of.)
-    delay: preAir ? 0 : REDDIT_DELAY,
-    catchUp: REDDIT_CATCH_UP,
-  });
-  const placeOf = usePlace(airAt, runtimeMs, copyMs, hold);
-  // How far of it has reached you: a minute short of your moment, those that came before you went back too.
-  // (And all that was said before it began: that waits for nothing.)
-  const redditTo = Math.min(upTo, Math.max(0, placeOf(airAt + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs) - REDDIT_DELAY) + 1000));
-  const reached = useRedditTalk({ came, before: redditOff ? null : thread.opened, placeOf, end: redditTo, off: silenced, threads: [...(reddit?.threads ?? []), ...(thread.opened?.before ?? [])].map((t) => t.id) });
-  // (Less whatever they've taken down.)
-  const redditSaid = fromLobby.hidden.size ? reached.said.filter((c) => !fromLobby.hidden.has(c.id)) : reached.said;
+  // What people outside say about it, each at its moment: one source, which is Reddit's thread for the episode (outside.ts).
+  const outside = useOutside({ seasonId, n, theirs, just, open: phase !== "end", on: phase === "on", covered, live: mode === "live", preAir, still: paused || !!left, clock: clockRef, heldTo, heldAt, pos, upTo, hold, lag, now, runtimeMs, copyMs, airFrom, firstAt: () => (saved ? (left?.at ?? clockAt(saved.clock, Date.now())) : 0), hidden: fromLobby.hidden });
+  const faces = useTalkFaces(couchId && !toYourself && !lobby && phase === "on" ? { couch: couchId, season: seasonId, n } : null, me ? { id: me, name: myName } : null, here.length > 0);
   // Something about the episode has been shown here: somebody else's result, or their word or Reddit's from inside it. (What Reddit says before it's on is about nothing in it.)
-  if (!told && phase === "on" && (shown.some((r) => !r.mine) || lines.some((l) => !l.mine && l.runtimeMs <= upTo && l.runtimeMs > 0) || redditSaid.some((c) => c.place > 60_000))) setTold(true);
-  // What stands here is kept for the next time in.
-  useKeepTalk(redditPlace, redditAdded.ids, reddit, thread.opened?.before, redditSaid, phase === "on" && !redditOff && thread.answered);
-  // None yet, from the episode itself: when the first is, if it's known (a minute after it was said, as each is).
-  const redditFirst = firstOf({ next: thread.opened?.next ?? [], pool: reddit?.comments ?? NO_COMMENTS, begins: airAt, off: silenced });
-  const firstPlace = redditFirst == null ? null : placeOf(redditFirst + REDDIT_DELAY);
-  const redditWait = !thread.answered || thread.coming || thread.filling || thread.failed || !reddit?.threads.length || redditSaid.some((c) => c.at >= airAt) ? undefined : firstPlace != null && firstPlace > pos ? `at ${runtimeText(firstPlace)}` : redditSaid.length ? undefined : null;
-  // Opened, or your moment jumped: the thread for where you are now. (Your own clock, how far into the airing; live, the thread's own time.)
-  const momentRef = useRef<(wall: number) => number>(() => 0);
-  useEffect(() => {
-    momentRef.current = (wall) => (!redditLive ? momentAt(wall) : airFrom === null ? wall : airFrom + momentAt(wall));
-  });
-  const airAtRef = useRef(reddit?.airAt);
-  useEffect(() => {
-    airAtRef.current = reddit?.airAt;
-  });
-  const marking = phase === "on" && !redditOff && !covered;
-  useEffect(() => {
-    if (!marking) return;
-    let last: Stood | null = null;
-    const tick = () => {
-      const wall = Date.now();
-      const moment = momentRef.current(wall);
-      if (cameIn(last, { moment, wall })) {
-        const cut = moment - REDDIT_DELAY;
-        // (Live, and only just on or not yet: everything from before it, up to now.)
-        const all = Math.min(wall, airAtRef.current ?? 0);
-        setMark(redditLive ? { upto: Math.max(Math.floor(all / 60_000) * 60_000, Math.min(wall, Math.ceil(cut / 60_000) * 60_000)), live: wall - moment <= LAG_LIVE } : { into: intoFor(moment, REDDIT_DELAY) });
-      }
-      last = { moment, wall };
-    };
-    tick();
-    const t = window.setInterval(tick, 1000);
-    return () => window.clearInterval(t);
-  }, [marking, redditLive]);
+  if (!told && phase === "on" && (shown.some((r) => !r.mine) || lines.some((l) => !l.mine && l.runtimeMs <= upTo && l.runtimeMs > 0) || outside.talk.said.some((c) => c.place > 60_000))) setTold(true);
   // Where it starts, under what people said before it (1200).
-  const begins: TalkLine | null = !counting && redditSaid.length > 0 && redditSaid[0].place < 0 ? { key: "begins", place: 0, when: "", fresh: false, node: <Begins>{epName(show.words, n)} starts</Begins> } : null;
+  const begins: TalkLine | null = !counting && outside.talk.said.length > 0 && outside.talk.said[0].place < 0 ? { key: "begins", place: 0, fresh: false, node: <Begins>{epName(show.words, n)} starts</Begins> } : null;
   const callStatus = (v: CallView): CallLineStatus => {
     const d = v.decision;
     if (d?.answer && !d.covered) return v.yours === d.answer ? { text: d.answer, mark: "won" } : { text: v.yours ? `${d.answer} · you missed` : d.answer, mark: null };
@@ -2041,16 +1940,14 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       )
     : [];
   const goneTonight = new Set(shown.flatMap((r) => (!r.covered && r.result?.kind === "elimination" && r.verdict !== "contradicts" ? r.result.people : [])));
-  /** Who hears it. */
-  const near = here.filter((h) => h.state === "on").map((h) => h.name);
-  const tells = toYourself ? "Say something" : near.length > 2 ? "Tell everybody" : near.length === 2 && near.join("").length < 15 ? `Tell ${near[0]} and ${near[1]}` : near.length === 1 && near[0].length < 15 ? `Tell ${near[0]}` : "Tell your friends";
+  const tells = tellsWho(here, toYourself);
   /** A line of the talk: what someone said, or a moment of the night (what you or a friend say happened, a call, a note). */
   const asLine = (t: Moment): TalkLine => {
     const when = runtimeText(Math.min(t.at, end));
     if ("result" in t) {
       // What was scored, at its own minute: what happened, and each of your games it moved.
       const r = t.result, last = landed?.ids.at(-1) === r.id ? landed : null;
-      if (r.covered) return { key: `d:${r.id}`, place: t.at, when, fresh: false, node: <li className="list-none"><TheirWord r={r} sc={sc!} onToo={() => void meToo(r)} /></li> };
+      if (r.covered) return { key: `d:${r.id}`, place: t.at, fresh: false, node: <li className="list-none"><TheirWord r={r} sc={sc!} onToo={() => void meToo(r)} /></li> };
       const moved = Object.entries(games?.moved?.[r.id] ?? {})
         .map(([id, plus]) => ({ id, plus, name: gamesShown.find((g) => g.leagueId === id)?.name ?? "" }))
         .filter((m) => m.name && m.plus);
@@ -2058,7 +1955,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       return {
         key: `d:${r.id}`,
         place: t.at,
-        when,
         fresh: false,
         node: (
           <li className="list-none">
@@ -2076,12 +1972,11 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         ),
       };
     }
-    if ("poll" in t) return { key: t.poll.key, place: t.at, when, fresh: false, node: t.poll.node };
+    if ("poll" in t) return { key: t.poll.key, place: t.at, fresh: false, node: t.poll.node };
     if ("call" in t)
       return {
         key: `c:${t.call.id}`,
         place: t.at,
-        when,
         fresh: false,
         node: (
           <li data-chat-call>
@@ -2096,12 +1991,13 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         ),
       };
     const r = t.line;
-    const line = { key: `l:${r.id}`, place: t.at, when: r.id.startsWith(UNSENT) && unsent.some((e) => e.key === r.id.slice(UNSENT.length)) ? "Waiting to send" : when, fresh: !!r.fresh };
+    const line = { key: `l:${r.id}`, place: t.at, fresh: !!r.fresh };
+    const note = r.id.startsWith(UNSENT) && unsent.some((e) => e.key === r.id.slice(UNSENT.length)) ? "waiting to send" : r.alone ? "only you" : r.came ? `${Math.max(1, Math.round((r.came - r.runtimeMs) / 60_000))} min behind` : null;
     if (r.kind === "note")
       return {
         ...line,
         node: (
-          <ChatNote data-chat-note={r.id} when={line.when} name={r.name} mine={r.mine}>
+          <ChatNote data-chat-note={r.id} when={when} name={r.name} mine={r.mine}>
             {r.text}
           </ChatNote>
         ),
@@ -2114,7 +2010,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         r.text
       );
     // One you said by yourself, with the couch on again: still yours alone, and it says so.
-    return { ...line, when: r.alone ? `${line.when} · only you` : line.when, person: { id: r.userId, name: r.name, mine: r.mine, body, onTakeBack: r.mine ? () => takeBack(r) : undefined } };
+    return { ...line, person: { id: r.userId, name: r.name, mine: r.mine, body, note, onTakeBack: r.mine ? () => takeBack(r) : undefined } };
   };
   const overviewOn = phase === "on" && !preAir;
   const guesses = (calls?.calls ?? []).filter((v) => v.yours && v.decision?.answer && !v.decision.covered), guessedRight = guesses.filter((v) => v.decision!.answer === v.yours).length;
@@ -2308,52 +2204,33 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           <Talk
             pane={talkPane}
             list={talkList}
-            text={redditText}
-            cover={nameCover}
+            text={outside.text}
+            cover={outside.cover}
             here={pos}
             still={paused || !!left}
             attrs={{ "data-watch-chat": true }}
-            onPanel={setTalkPanel}
+            panel={talkPanel}
+            setPanel={setTalkPanel}
             over={
               <CallPlate meId={me ?? "you"}
                 // (Never one the talk's holding behind something covered.)
                 calls={talk.flatMap((t) => ("call" in t ? [t.call] : []))}
                 sc={sc}
                 at={pos}
-                quiet={talkPanel || emojiUp || makeOpen || !!face || !!stageOpen || !!scoreOpen || !!sheet || who || gamesOpen !== null}
+                quiet={!!talkPanel || emojiUp || makeOpen || !!face || !!stageOpen || !!scoreOpen || !!sheet || who || gamesOpen !== null}
                 unsent={(id) => unsent.some((e) => e.slot === `call:${id}`)}
                 onAnswer={(v, a) => cardActs.answer(v, a)}
                 onCard={showCallCard}
               />
             }
             lines={begins ? [begins, ...talk.map(asLine)] : talk.map(asLine)}
-            reddit={{
-              said: redditSaid,
-              count: reached.count,
-              end: redditTo,
-              threads: panelThreads(reddit?.threads ?? [], redditAdded.added, { behind: !redditLive, takeOut: redditAdded.takeOut }),
-              ready: thread.answered && !thread.coming,
-              failed: thread.failed,
-              coming: thread.coming,
-              earlier: thread.filling,
-              wait: redditWait,
-              momentOf: (place) => airAt + (place < 0 ? place : broadcastAt(Math.max(0, place - hold), runtimeMs, copyMs)),
-              placeOf,
-              read: (win) => readReddit({ season: seasonId, n }, redditAdded.ids, win).then((cs) => cs.filter((c) => !fromLobby.hidden.has(c.id))),
-            }}
-            finder={lobby ? null : {
-              subs: reddit?.subs ?? [],
-              at: reddit?.airAt ?? null,
-              couch: !!couchId,
-              behind: !redditLive,
-              look: (ask) => redditAdded.look(ask, redditLive ? null : airAt + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs)),
-              add: (t) => redditAdded.add(t.url),
-            }}
-            left={null}
+            reddit={outside.talk}
+            faces={faces}
+            finder={lobby ? null : { ...outside.finder, couch: !!couchId }}
             empty={
               (
                 <li data-watch-chat-empty className="pb-1 text-detail leading-snug text-muted-foreground">
-                  {lobby ? (redditOff ? "Everybody’s comments land here, each at its moment." : "No comments found for this episode.") : toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode."}
+                  {lobby ? (outside.off ? "Everybody’s comments land here, each at its moment." : "No comments found for this episode.") : toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode."}
                 </li>
               )
             }
@@ -2368,7 +2245,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       {/* One you're past, said to friends who may not be: the same warning its page gives. (That nobody hears you is said on the talk's edge.) */}
       {phase === "on" && !toYourself && info?.scope === "couch" && show.seenThrough != null && show.seenThrough > n && <WhoItReaches show={show} n={n} mark={show.seenThrough} className="relative z-20 flex-none border-t border-border bg-background px-4 pt-2" />}
       {/* The foot: everybody still in, a tap what they just did, or what's being typed in the box reads as; then the box. */}
-      {phase === "on" && !preAir && !lobby && scores && counted && (said ? <Typed said={said} night={scores} onScore={(...x) => (setText(""), scoreIt(...x))} onMore={(name) => (setText(""), openFace(name))} /> : <CastRow sc={scores.sc} order={castOrder} tonight={tonightOf(scores.sc, shown)} out={goneTonight} onPick={openFace} onAny={() => openFace(null)} />)}
+      {phase === "on" && !preAir && !lobby && scores && counted && (said ? <Typed said={said} night={scores} onScore={(...x) => (setText(""), scoreIt(...x))} onMore={(name) => (setText(""), openFace(name))} /> : <CastRow sc={scores.sc} asking={nightAsks.faces} order={castOrder} tonight={tonightOf(scores.sc, shown)} out={goneTonight} onPick={openFace} onAny={() => openFace(null)} />)}
       {phase === "on" && !lobby && !preAir && !scAsked && !sc && <div aria-hidden data-wa-waiting="score" className="h-[86px] flex-none border-t border-border" />}
       {phase === "on" && !lobby && (
       <form
@@ -2404,6 +2281,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             </button>
           )}
         </span>
+        {(!lobby || outside.talk.threads.length > 0) && <RedditButton threads={outside.talk.threads} open={talkPanel !== null} onOpen={() => setTalkPanel((x) => (x ? null : "main"))} />}
       </form>
       )}
 
@@ -2741,6 +2619,9 @@ function StartPanel({ plain = false, show, episode: n, e, sized, own, typed, ans
         )}
         {soon ? (
           <p className="mt-2 flex h-12 items-center justify-center text-row text-muted-foreground">{noHour ? `Out ${comingTime(airAt!, now)}` : "It starts by itself then"}</p>
+        ) : !plain && !show.known && !show.stuck ? (
+          // (Whether they can say they've seen it comes with their games: wordless till then, never one button that gives half its place away.)
+          <div aria-busy className="mt-2 h-12 animate-pulse rounded-[3px] bg-card motion-reduce:animate-none" />
         ) : (
           <div className={`mt-2 grid gap-2 ${plain || !seen.one ? "" : seen.upTo ? "grid-cols-[1.5fr_1fr_.8fr]" : "grid-cols-2"}`}>
             <button type="button" data-start="set" onClick={() => setPart(true)} className={small}>{seen.upTo && !plain ? "I’m part way" : "I’m part way through"}</button>

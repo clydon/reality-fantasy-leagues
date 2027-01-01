@@ -84,7 +84,7 @@ export interface NightPollsOn {
   onShut: () => void;
 }
 
-export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: number; node: ReactNode }[]; card: ReactNode } {
+export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: number; node: ReactNode }[]; card: ReactNode; /** One that's up asks by a face. */ faces: boolean } {
   const { seasonId, n, read, at, over, colour } = o;
   const [marks, setMarks] = useState<Marks>(() => readMarks(seasonId, n));
   const mark = useCallback(
@@ -178,7 +178,7 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
       </div>
     ) : null;
 
-  return { lines, card };
+  return { lines, card, faces: !!card && shown!.form === "faces" && !shown!.yours && !up!.leaving };
 }
 
 // ---- the card ----

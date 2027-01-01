@@ -5,4 +5,7 @@
 /* What you just scored, landing on its line. */
 @keyframes wl-land { from { transform: translateY(26px); opacity: 0; } }
 .wl-land { animation: wl-land 0.34s cubic-bezier(0.16, 1, 0.3, 1) both; }
-@media (prefers-reduced-motion: reduce) { .wl-held, .wl-land { animation: none; } }
+/* A face put on what somebody said. */
+@keyframes tk-on { 0% { transform: scale(0.7); } 60% { transform: scale(1.22); } 100% { transform: none; } }
+.tk-on { display: block; animation: tk-on 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) { .wl-held, .wl-land, .tk-on { animation: none; } }

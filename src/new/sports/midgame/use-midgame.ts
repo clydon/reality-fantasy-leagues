@@ -594,8 +594,6 @@ export function useMidgame(o: {
   const inPlate = up && !up.leaving && up.phase !== "result" ? up.item?.key : null;
   /** Yours still going, whichever's known soonest first. */
   const running = soonestOf(stands.filter((x) => x.mine && !x.late && !x.s.answer && x.item.key !== inPlate), (x) => x.item.make);
-  /** The one of them that's watched. Just settled, it holds the row while it's told. */
-  const watched = (up?.phase === "result" ? stands.find((x) => x.item.key === up.item?.key) : null) ?? running[0] ?? null;
   const shown = up?.item ? (stands.find((x) => x.item.key === up.item!.key) ?? null) : null;
   /** How long the one that's up has, or when the next comes, for the Calls chip: a count only of what's known. By where you are in the game, so the same live and behind. */
   const soonest = on && asks && !over && (plays.length || starts != null) ? nextAsk(league, { plays, starts, asked: [...asked.map((at) => ({ at, off: offs.has(at) || stands.some((x) => x.s.why && x.item.at === at) })), ...stands.flatMap((x) => (x.item.play ? [{ at: x.item.at, off: !!x.s.why }] : []))], quiet: made.calls.reduce<number | null>((n, g) => Math.max(n ?? -Infinity, g.call!.at), null), over }) : null;
@@ -657,7 +655,6 @@ export function useMidgame(o: {
     list: stands,
     /** How a person's call came out by the plays you've seen: the server doesn't say to somebody holding the score, or on a clock of their own. */
     stoodOf: (leagueId: string) => stands.find((x) => x.item.game?.leagueId === leagueId)?.s.answer ?? null,
-    watched,
     /** Yours still going, whichever's known soonest first. */
     running,
     /** The break's one you haven't answered, once it's gone from the plate. */
@@ -708,7 +705,7 @@ export const netOf = (b: Bet | null) => (b?.came === "won" ? b.win : b?.came ===
 /** One, for the night's count. */
 export const nightOf = (x: Pick<MidStand, "said" | "s">): NightCall => ({ right: x.s.answer ? [x.s.answer] : null, off: x.s.answer === "off", answers: x.said });
 
-/** Your answers to the night's calls as the Calls row's chips and the door's list have them. */
+/** Your answers to the night's calls as the door's list has them. */
 export function midAnswers(list: MidStand[], sides: Side[], league: string, points: boolean): Answer[] {
   return list.flatMap(({ item, mine, s, bet, unsent, late, said: said_ }) => {
     if (!mine) return [];

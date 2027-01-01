@@ -15,6 +15,9 @@ export interface ToldPlay {
   score: [number, number] | null;
 }
 
+/** One of them as a line with nothing beside it: "Pass, Maye to Boutte, 12 yards". (A basket's points are in its words.) */
+export const spoken = (t: ToldPlay): string => (t.n == null || t.play.kind === "three" || t.play.kind === "field-goal" ? t.words : t.n === 0 ? (/^No catch/.test(t.words) ? t.words : `${t.words}, no gain`) : `${t.words}, ${t.n < 0 ? "lost " : ""}${Math.abs(t.n)} yard${Math.abs(t.n) === 1 ? "" : "s"}`);
+
 /** Who it was, by their last names: which way they went is on the grass. */
 const whoOf = (who: string, flag: boolean): string => {
   const s = who.replace(/\b[A-Z][a-z]?\.(?=[A-Z])/g, "").replace(/, (short|deep) (left|middle|right)$/, "").replace(/\.$/, "").replace(/\.,/g, ",");

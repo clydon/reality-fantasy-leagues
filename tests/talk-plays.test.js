@@ -3,7 +3,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { toldPlays } = jiti("../src/lib/sports/talk-plays.ts");
+const { spoken, toldPlays } = jiti("../src/lib/sports/talk-plays.ts");
 const { sportOf } = jiti("../src/lib/sports/index.ts");
 
 const read = (league, file) => {
@@ -21,6 +21,14 @@ test("football: every play, by last names, with its yards; a score has the score
   assert.equal(td.words, "Touchdown, Purdy to Evans");
   assert.deepEqual(td.score, [0, 7]);
   assert.equal(told.filter((t) => t.score).every((t) => t.team !== null), true);
+});
+
+test("on its own, a play says its yards too", () => {
+  const { told } = read("football/nfl", "nfl-401872958");
+  assert.equal(spoken(told.find((t) => t.words === "No catch, Brissett to Brooks")), "No catch, Brissett to Brooks");
+  const at = (n) => spoken({ ...told[0], words: "Run, Hall", n });
+  assert.deepEqual([12, 1, 0, -3].map(at), ["Run, Hall, 12 yards", "Run, Hall, 1 yard", "Run, Hall, no gain", "Run, Hall, lost 3 yards"]);
+  assert.equal(spoken({ ...told[0], words: "Halftime", n: null }), "Halftime");
 });
 
 test("baseball: every batter and each half as it starts, never a pitch; a name with Jr. in it isn't cut", () => {

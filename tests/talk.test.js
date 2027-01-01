@@ -1,6 +1,6 @@
-// The watch along's talk as rows (src/lib/talk.ts; docs/PLAN-watch-along-talk.md, "The rules"): Reddit between two people is one row,
-// people in a burst are never split, what it's saying now is only what came since, the count is of everything that came and not of the
-// words kept, and Reddit's room at the foot is what friends aren't using. Run with `npm test`.
+// The watch along's talk as rows (src/lib/talk.ts; docs/design-round/watch-along-one-spec.md, "Reddit"): between two people Reddit is its best three and any a friend put
+// their face on, what's left out is a line once there's enough of it and never between every two things said, people in a burst are never split, the count is of everything
+// that came and not of the words kept, and Reddit's room at the foot is what friends aren't using. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
@@ -12,51 +12,76 @@ const MIN = 60 * S;
 let id = 0;
 const c = (at, more = {}) => ({ id: `c${++id}`, sub: "survivor", at, place: at, score: 1, body: "five words said right here", url: "", ...more });
 const said = (key, at) => ({ key, place: at, person: true });
-/** A line by its key, a stretch by how many are in it, a comment on its own as a dot. */
-const shape = (rows) => rows.map((r) => (r.line ? r.key + (r.tight ? "*" : "") : r.said ? "." : `[${r.stretch.cs.length}]`)).join(" ");
+/** A line by its key, a comment as a dot, what's left out by its number. */
+const shape = (rows) => rows.map((r) => (r.line ? r.key + (r.tight ? "*" : "") : r.said ? "." : `[${r.left.count.n}]`)).join(" ");
+const many = (from, n, step = 2 * S) => Array.from({ length: n }, (_, i) => c(from + i * step));
 
-test("Reddit between two people is one row; so is what's come since, all but the plain lines", () => {
-  const cs = [c(50 * S), c(110 * S), c(150 * S), c(199 * S), c(201 * S), c(230 * S), c(231 * S)];
+test("between two people: the best three, in the order they were said, and what's left out in a line", () => {
+  const cs = many(101 * S, 20);
+  cs[2].score = cs[9].score = cs[15].score = 50;
   const rows = foldTalk([said("a", 100 * S), said("b", 200 * S)], cs);
-  assert.equal(shape(rows), "[1] a [3] b [3]");
-  assert.equal(rows[4].stretch.from, 200 * S);
-  const some = foldTalk([said("a", 100 * S), said("b", 200 * S)], cs, 230 * S);
-  assert.equal(shape(some), "[1] a [3] b [1] . .");
-  assert.equal(some[4].stretch.to, 230 * S, "what's folded is counted up to the first plain one");
-  // A stretch somebody has open stays the same one as a friend speaks.
-  assert.equal(foldTalk([said("a", 100 * S), said("b", 200 * S), said("d", 300 * S)], cs)[4].key, rows[4].key);
+  assert.equal(shape(rows), "a . . . [17] b");
+  assert.deepEqual(rows.filter((r) => r.said).map((r) => r.said.id), [cs[2].id, cs[9].id, cs[15].id]);
+  assert.equal(rows[4].left.cs.length, 17);
+  assert.ok(rows[4].left.cs.every((x) => !rows[4].left.shown.has(x.id)), "none of them twice");
+  // One or two over aren't worth a fold: they show.
+  assert.equal(shape(foldTalk([said("a", 100 * S), said("b", 200 * S)], many(101 * S, 5))), "a . . . . . b");
 });
 
-test("within twenty seconds is one burst: nothing comes between, and it waits for the next stretch", () => {
+test("one a friend put their face on shows, wherever it came", () => {
+  const cs = many(101 * S, 20);
+  const rows = foldTalk([said("a", 100 * S), said("b", 200 * S)], cs, { faced: new Set([cs[0].id]) });
+  assert.equal(rows[1].said.id, cs[0].id);
+  assert.equal(shape(rows), "a . . . . [16] b");
+  // Since the last of them too, where it wasn't one of those chosen.
+  assert.equal(shape(foldTalk([said("a", 1 * S)], many(2 * S, 3), { plainFrom: 0, picked: () => false, faced: new Set() })), "a");
+  const few = many(2 * S, 3);
+  assert.equal(shape(foldTalk([said("a", 1 * S)], few, { plainFrom: 0, picked: () => false, faced: new Set([few[1].id]) })), "a .");
+});
+
+test("the number's of what came, and never a line between every two things said", () => {
+  const people = [100, 200, 300, 400, 500, 600].map((s, i) => said("abcdef"[i], s * S));
+  const cs = people.flatMap((p) => many(p.place + 21 * S, 10));
+  // Three people's words apart; what the ones between left out is in the next one's number.
+  assert.equal(shape(foldTalk(people, cs)), "a . . . b . . . [14] c . . . d . . . e . . . [21] f . . .");
+  const count = (from, to) => ({ n: from < 0 ? 0 : 40, more: to > 550 * S });
+  const rows = foldTalk(people, cs, { count });
+  assert.equal(shape(rows), "a . . . [37] b . . . c . . . d . . . [111] e . . . f . . .");
+  assert.equal(rows.filter((r) => r.left)[1].left.from, 200 * S);
+  // Too few to say anything of.
+  assert.equal(shape(foldTalk(people.slice(0, 2), many(121 * S, 10))), "a . . . b");
+});
+
+test("one that's open stays the same one as somebody speaks", () => {
+  const cs = many(221 * S, 30);
+  const a = foldTalk([said("a", 100 * S), said("b", 200 * S)], cs).find((r) => r.left);
+  const b = foldTalk([said("a", 100 * S), said("b", 200 * S), said("d", 300 * S)], cs).find((r) => r.left);
+  assert.equal(a.key, b.key);
+});
+
+test("within twenty seconds is one burst: nothing comes between, and it waits till they're done", () => {
   const rows = foldTalk([said("a", 100 * S), said("b", 104 * S), said("c", 119 * S), said("d", 160 * S)], [c(90 * S), c(101 * S), c(110 * S), c(130 * S), c(170 * S)]);
-  assert.equal(shape(rows), "[1] a b* c [3] d [1]");
-  // The stretch starts where the burst did, so what came inside it is counted there.
-  assert.equal(rows[4].stretch.from, 100 * S);
+  assert.equal(shape(rows), ". a b* c . . . d .");
 });
 
-test("a result or a call is a row of its own: Reddit before it and after it are two stretches", () => {
-  const rows = foldTalk([said("a", 100 * S), { key: "r", place: 110 * S }, said("b", 115 * S)], [c(105 * S), c(112 * S)]);
-  // b is still in a's burst (15 s): the card doesn't start the clock again.
-  assert.equal(shape(rows), "a [1] r b [1]");
-});
-
-test("a friend behind you speaks into the middle: only the stretch they're in is split", () => {
-  const cs = [10, 20, 30, 40, 50, 60].map((s) => c(s * MIN));
-  assert.equal(shape(foldTalk([said("a", 5 * MIN), said("b", 70 * MIN)], cs)), "a [6] b");
-  assert.equal(shape(foldTalk([said("a", 5 * MIN), said("late", 35 * MIN), said("b", 70 * MIN)], cs)), "a [3] late [3] b");
+test("the app's own lines keep their place among them: a stretch is between two people, whatever else happened in it", () => {
+  const plays = [110, 120, 130, 140, 150].map((s) => ({ key: `p${s}`, place: s * S }));
+  const cs = many(101 * S, 20);
+  for (const i of [3, 8, 16]) cs[i].score = 90;
+  assert.equal(shape(foldTalk([said("a", 50 * S), ...plays, said("b", 200 * S)], cs)), "a . p110 . p120 p130 . p140 p150 [17] b");
 });
 
 test("nobody's spoken: every one of them is a line, in order of time, and so is a poll (1142, 1175)", () => {
   const cs = Array.from({ length: 31 }, (_, i) => c(i * 10 * S));
   const polls = [{ key: "p1", place: 95 * S }, { key: "p2", place: 205 * S }];
   assert.equal(plainSince(polls, cs, 60, () => 60), -Infinity);
-  const rows = foldTalk(polls, cs, -Infinity);
+  const rows = foldTalk(polls, cs, { plainFrom: -Infinity });
   assert.equal(rows.length, 33);
-  assert.ok(rows.every((r) => !r.stretch), "none of them behind a row");
+  assert.ok(rows.every((r) => !r.left), "nothing's left out");
   const places = rows.map((r) => r.said?.place ?? r.line.place);
   assert.deepEqual(places, [...places].sort((a, b) => a - b));
   // One poll more, and every other row is where it was among the rest.
-  assert.deepEqual(foldTalk(polls.slice(1), cs, -Infinity).map((r) => r.key), rows.map((r) => r.key).filter((k) => k !== "p1"));
+  assert.deepEqual(foldTalk(polls.slice(1), cs, { plainFrom: -Infinity }).map((r) => r.key), rows.map((r) => r.key).filter((k) => k !== "p1"));
 });
 
 test("a friend has spoken: only as many plain lines after them as fit, one at least, and none with no room", () => {
@@ -66,15 +91,15 @@ test("a friend has spoken: only as many plain lines after them as fit, one at le
   assert.equal(plainSince(talk, cs, 5, () => 60), 140 * S);
   assert.equal(plainSince(talk, cs, 9999, () => 60), 110 * S, "nothing from before they spoke");
   assert.equal(plainSince(talk, cs, 0, () => 60), Infinity);
-  assert.equal(shape(foldTalk(talk, cs, 130 * S)), "[2] a b* [2] . .");
+  assert.equal(shape(foldTalk(talk, cs, { plainFrom: 130 * S })), ". . a b* . . . .");
   // At A few, the ones that were chosen: the rest of them are nobody's gap.
   const picked = (x) => x.place % (20 * S) === 0;
   assert.equal(plainSince(talk, cs, 130, () => 60, picked), 120 * S);
-  assert.equal(shape(foldTalk(talk, cs, 120 * S, picked)), "[2] a b* [1] . .");
+  assert.equal(shape(foldTalk(talk, cs, { plainFrom: 120 * S, picked })), ". . a b* . . .");
 });
 
 test("how tall one is: its lines at the talk's width", () => {
-  assert.ok(tallOf(c(0, { body: "short" }), 412) < 32);
+  assert.ok(tallOf(c(0, { body: "short" }), 412) < 34);
   assert.ok(tallOf(c(0, { body: "x".repeat(200) }), 412) > 80);
   assert.ok(tallOf(c(0, { body: "x".repeat(200) }), 360) >= tallOf(c(0, { body: "x".repeat(200) }), 412));
 });

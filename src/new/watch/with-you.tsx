@@ -41,6 +41,13 @@ export function sayOf(here: Beside[], door: CouchDoor | null, coming: string | n
   return here.length === 1 ? [`${far.name} is with you`, "With you"] : ["With you"];
 }
 /** The line itself: whoever's stopped or somewhere else first, where there's one thing said and it's about them. */
+/** What the box you type in says: who hears it. */
+export function tellsWho(here: Beside[], alone: boolean): string {
+  if (alone) return "Say something";
+  const near = here.filter((h) => h.state === "on").map((h) => h.name);
+  return near.length > 2 ? "Tell everybody" : near.length === 2 && near.join("").length < 15 ? `Tell ${near[0]} and ${near[1]}` : near.length === 1 && near[0].length < 15 ? `Tell ${near[0]}` : "Tell your friends";
+}
+
 export function WithLine({ here, door, coming, signal = null }: { here: Beside[]; door: CouchDoor | null; coming?: string | null; /** There's none, or something's waiting for it: then who's here isn't known. */ signal?: string | null }) {
   return signal ? <With who={[]} words={[signal]} /> : <With who={here} words={sayOf(here, door, coming)} />;
 }

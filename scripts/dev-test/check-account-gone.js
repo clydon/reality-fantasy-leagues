@@ -132,6 +132,8 @@ async function everywhere(id, who, { couch, season, classic, zelda }) {
   await q("INSERT INTO night_polls (season_id, episode, polls) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [season, 3 + nth, JSON.stringify([{ key: "best", form: "faces", ask: "zt: who had the best night?", at: 1, when: "end" }, { key: "week", form: "sides", ask: "zt: would you last a week?", sides: ["Yes", "No"], at: 0.6, when: "soon" }])]);
   for (const [u, poll, c, answer] of [[id, "best", couch, "zt-a"], [MO, "best", couch, "zt-b"], [id, "week", null, "1"]])
     await q("INSERT INTO night_poll_answers (user_id, season_id, episode, poll, couch_id, answer, asked_ms, at_ms) VALUES ($1, $2, $3, $4, $5, $6, 1000, 2000)", [u, season, 3 + nth, poll, c, answer]);
+  // Their face on a comment in that night's talk, and Mo's on the same one (0571).
+  for (const u of [id, MO]) await q("INSERT INTO talk_faces (user_id, couch_id, what, season_id, episode) VALUES ($1, $2, $3, $4, $5)", [u, couch, `reddit:zt${nth}`, season, 3 + nth]);
   const plan = await one("INSERT INTO watch_plans (couch_id, season_id, episode, how, starts_at, created_by) VALUES ($1, $2, $3, 'live', now(), $4) RETURNING id", [couch, season, 5 + nth, id]);
   const night = await one("INSERT INTO watch_sessions (season_id, episode, couch_id, started_by, together, plan_id, mode, changed_by) VALUES ($1, $2, $3, $4, true, $5, 'live', $4) RETURNING id", [season, 5 + nth, couch, id, plan]);
   await q("INSERT INTO watch_session_people (session_id, user_id) VALUES ($1, $2), ($1, $3)", [night, id, MO]);
