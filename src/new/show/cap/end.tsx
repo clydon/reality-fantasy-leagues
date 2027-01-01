@@ -29,28 +29,28 @@ function Best({ show, g, cap, who, b, onCast }: CapPageProps & { b: Bought }) {
   );
 }
 
-export function CapEnd({ again, all, at, ...p }: CapPageProps & { again: ReactNode; all: ReactNode; at: number | null }) {
+export function CapEnd({ again, all, at, onCast, ...p }: CapPageProps & { again: ReactNode; all: ReactNode; at: number | null }) {
   const { g, cap, who } = p, s = standing(g.table, null, g.through), you = s.find((x) => x.row.you) ?? null;
   const best = bestBuy(cap, g.table), yours = you && best && best.seat !== you.row.playerId ? bestBuy(cap, [you.row]) : null;
   return (
     <div data-cap-end>
       <h2 className="type-title mb-3.5 text-balance" data-won={s.filter((x) => x.place === 1).map((x) => x.row.playerId).join(" ")}>{wonWords(s, who.seat)}</h2>
       {s.length > 3 && you && you.place > 1 && <h3 className="type-section mb-2.5">{`You came ${nth(you.place)}`}</h3>}
-      {s.length > 1 && <Table cap={cap} standing={s} n={g.through} who={who} rest={all} onCast={p.onCast} />}
+      {s.length > 1 && <Table cap={cap} standing={s} n={g.through} who={who} rest={all} onCast={onCast} />}
       {best && best.made > 0 && (
         <>
           <h3 className="type-section mb-2.5 mt-6">Buy of the season</h3>
-          <Best {...p} b={best} />
+          <Best {...p} onCast={onCast} b={best} />
         </>
       )}
       {yours && yours.made > 0 && (
         <>
           <h3 className="type-section mb-2.5 mt-5">Your best buy</h3>
-          <Best {...p} b={yours} />
+          <Best {...p} onCast={onCast} b={yours} />
         </>
       )}
       <div className="-mx-4">{again}</div>
-      <div className="mt-7"><CapHome {...p} at={at} ended all={all} /></div>
+      <div className="mt-7"><CapHome {...p} onCast={onCast} at={at} ended all={all} /></div>
     </div>
   );
 }

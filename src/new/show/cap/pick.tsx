@@ -17,6 +17,7 @@ import { PushedPage } from "../../ui/page";
 import { Btn } from "../../ui/parts";
 import { useSheetHistory } from "../../ui/sheet-history";
 import { toast } from "../../ui/toast";
+import { Peek } from "../../face/peek";
 import { Face } from "../parts";
 import { itsName } from "../next-watch";
 import type { ShowData } from "../use-show";
@@ -185,15 +186,15 @@ export function CapPick({ show, seasonId, g, turn, who, player, name, swap, bar,
           {turn.market.map(({ id, cost, points, can }) => {
             const c = who.cast(id), at = tapped && "buy" in tapped && tapped.buy === id, on = mine.has(id) || !!at, dear = !on && !can && more > 0;
             return (
+              <div key={id} className="relative min-w-0">
               <button
-                key={id}
                 type="button"
                 data-buy={id}
                 data-off={(!on && !can) || undefined}
                 aria-pressed={on}
                 aria-label={`${c.name}, ${cash(cost)}${scored ? `, ${num(points)} points` : ""}${dear ? ", costs too much" : ""}`}
                 onClick={() => (mine.has(id) ? tap({ out: id }) : can ? tap({ buy: id }) : setNudge((x) => x + 1))}
-                className={`min-w-0 rounded-[3px] p-1 pb-1.5 text-left ${on ? "chosen" : ""}`}
+                className={`block w-full min-w-0 rounded-[3px] p-1 pb-1.5 text-left ${on ? "chosen" : ""}`}
               >
                 <span className="relative block">
                   <Face src={c.photo} name={c.name} className={`aspect-square w-full rounded-[2px] text-headline-card transition-[filter,opacity] duration-300 ${dear ? "opacity-30 grayscale" : !on && !can ? "opacity-60" : ""}`} />
@@ -202,6 +203,8 @@ export function CapPick({ show, seasonId, g, turn, who, player, name, swap, bar,
                 <b className={`mt-2 block text-body font-semibold leading-tight ${on || can ? "" : "text-muted-foreground"}`}><FitName px={16} least={12}>{c.name}</FitName></b>
                 {scored && <span className="block text-body-small leading-tight text-muted-foreground">{`${num(points)} ${Math.abs(points) === 1 ? "point" : "points"}`}</span>}
               </button>
+              <Peek seasonId={seasonId} who={c} called={c.name} game={g.leagueId} choose={{ label: on ? `Take ${c.name} out` : `Pick ${c.name}`, note: cash(cost), quiet: on, off: !on && !can, onChoose: () => tap(on ? { out: id } : { buy: id }) }} />
+              </div>
             );
           })}
         </div>
