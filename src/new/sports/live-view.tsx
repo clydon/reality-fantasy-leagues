@@ -10,10 +10,10 @@ import { CatchingUp, OLD, STEP } from "./catching-up";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { type GameState, type Play, type Stats } from "@/lib/sports/sport";
-import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useCouchSwitch, useCurrentCouch, useHome, useLeagueRoom, roomUnsent, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useLeftWatching, outOf } from "../data";
+import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useCouchSwitch, useCurrentCouch, useHome, useLeagueRoom, roomUnsent, useMySportsGames, useKeepTalk, useRedditThread, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useLeftWatching, outOf } from "../data";
 import { byPass, dropPass, usePass, type Pass } from "../pass";
 import type { RedditComment } from "@/lib/server/reddit";
-import type { GifHit, MatchupCouchGame, RedditPlace, RoomChat, ThreadInUse } from "../data";
+import type { GifHit, MatchupCouchGame, OpenAt, RedditPlace, RoomChat } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Layer } from "../ui/live-layer";
@@ -22,7 +22,7 @@ import { FilterSwitch, Seam, useStops } from "../ui/live-chat";
 import { ShelfPanels, UNDER, useShelf, useShelfLayout } from "../ui/shelf";
 import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
-import { Talk, type TalkLine } from "../ui/talk";
+import { Begins, Talk, type TalkLine } from "../ui/talk";
 import { Here, lastHeard, type CouchDoor, type InIt } from "../ui/here";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { lobbyTime, useElsewhere } from "./lobbies";
@@ -46,6 +46,7 @@ import { useRedditText, useNameCover, surnames } from "../ui/reddit-words";
 import { TeamMark } from "./parts";
 import { Face } from "../show/parts";
 import { SpotStrip, type FieldState, type Side } from "./live-strip";
+import { downOf, MarkWithBall, ScoreClock } from "./score-clock";
 import { clockSecs, countsDown, elapsedClock, fmt, gameTimeAt, mmss, periodSeconds, scoringOf, tvSeconds, whenOf } from "./play-words";
 import { FootballLog } from "./play-log";
 import { comeIn, leaveGame, readLeft, useLeftPlaces, writeLeft, type Left } from "./place";
@@ -56,6 +57,7 @@ import { GifSheet } from "../ui/gif-sheet";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
 import { startMoment, viewAtMoment } from "@/lib/sports/moment-read";
 import { redditDelay } from "@/lib/sports/reddit-delay";
+import { cameIn, firstOf, inMinutes, type Stood } from "@/lib/talk";
 import { CallCard, CallTally, useGameCalls } from "./call-card";
 import { tableOf, topOf, type NightRow } from "@/lib/sports/call-points";
 import { PlayersCard, playersLine, playersDoor, PlayersPanel, playersAt, usePlayersNow } from "./live-players";
@@ -546,7 +548,36 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const win = clock?.mode === "synced" ? redditWindow(momentOf(clock, now)) : null;
   const redditPlace = { league, teams: sides.map((x) => x.abbr ?? "").filter(Boolean), names: sides.map((x) => x.short), at: game?.startsAt ? new Date(game.startsAt).toISOString() : "" };
   const redditAdded = useRedditAdded(redditPlace, ours?.id ?? null, !!redditPlace.at && redditPlace.teams.length > 0, just);
-  const reddit = useRedditGame(league, redditPlace.teams, redditPlace.names, redditPlace.at || null, !!game && redditAdded.ready, win, redditAdded.ids).data;
+  // Coming in, or gone to another moment of it, all that's been said up to there is asked for at once (1199): a game had its last three minutes, and nothing at all till the next.
+  // (On Watch from nobody's said where they are: it's asked for from the start, the likeliest, so its threads are found and being read by then.)
+  const stoodAt = useRef<Stood | null>(null);
+  const [openAt, setOpenAt] = useState<OpenAt | null>(null);
+  const threadOn = !!game && !!redditPlace.at && redditPlace.teams.length > 0 && !!clock && !away && !sync;
+  const isLive = clock?.mode === "live";
+  const firstPlay = game?.plays.map(playMoment).find((x): x is number => x != null) ?? (game?.startsAt ? new Date(game.startsAt).getTime() : null);
+  const begun = !!game && game.status !== "pre" && !!redditPlace.at && redditPlace.teams.length > 0;
+  const clockNow = useRef({ clock, firstPlay });
+  useEffect(() => {
+    clockNow.current = { clock, firstPlay };
+  });
+  useEffect(() => {
+    if (!threadOn) return;
+    stoodAt.current = null;
+    const look = () => {
+      const { clock: c, firstPlay: first } = clockNow.current;
+      if (!c) return;
+      const wall = Date.now();
+      const stood = { moment: isLive ? wall : momentOf(c, wall), wall };
+      const late = redditDelay(isLive);
+      if (cameIn(stoodAt.current, stood)) setOpenAt(isLive ? { upto: Math.floor(wall / 60_000) * 60_000, live: true } : { upto: Math.ceil(Math.max(stood.moment - late, first != null && stood.moment >= first ? first : 0) / 60_000) * 60_000 });
+      stoodAt.current = stood;
+    };
+    look();
+    const t = window.setInterval(look, 1000);
+    return () => window.clearInterval(t);
+  }, [threadOn, isLive]);
+  const ahead = !clock && !away && begun ? { upto: Math.ceil(Date.parse(redditPlace.at) / 60_000) * 60_000 } : null;
+  const reddit = useRedditThread(redditPlace, { at: threadOn ? openAt : ahead, soon: !!game && !!clock && (game.asOf == null ? !game.failures : threadOn), on: threadOn, win, every: win ? 20_000 : 10_000, added: redditAdded });
   const m = !clock ? -Infinity : clock.mode === "live" ? Infinity : momentOf(clock, now);
   // The calls that come up by themselves, and the couch's own beside them (midgame/use-midgame.ts).
   const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, seen: places[event]?.seen ?? 0, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), drawing: !!field?.hold, paused: sync || !!away, cards: sp.looking && tab === "plays", couchId, just, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
@@ -628,6 +659,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const reg = game.sport.periods.regulation;
   const sportId = league.split("/")[0];
   const baseball = sportId === "baseball";
+  const football = sportId === "football";
   const scores = scoringOf(seenPlays, sides.map((s) => s.id));
   const bar = away ? 0 : last && !atEnd ? progressOf(sportId, reg, game.plays, last) : atEnd ? 1 : 0;
   const side = (id: string | null) => sides.find((s) => s.id === id) ?? null;
@@ -887,15 +919,26 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
     return atEnd ? `Final${said ? ` · ${said}` : ""}` : `${said ?? "Under way"} · no plays in yet`;
   })();
 
+  const dot =
+    clock?.mode === "live" && !atEnd && started && !lost && !old ? (
+      <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />
+    ) : clock?.mode === "synced" && !atEnd ? (
+      <RefreshDot dot={clock.running ? "bg-good" : "bg-muted-foreground"} ring={clock.running ? "text-good" : "text-muted-foreground"} askedAt={game.askedAt} nextAt={game.nextAt} />
+    ) : null;
+  // With no signal it isn't live: the time of the last play stays, and nothing's said twice (the talk's edge has it).
+  const quiet = (lost || old) && clock?.mode === "live" && !atEnd && started;
+  // Football's down has the room "3 min behind" had: the clock's button says it, in two lines ("3 min", "behind").
+  const ownWords = football && clock?.mode === "synced" && !atEnd && !away && started && stateWord ? stateWord.split(/ (?=behind$|clock$)/) : null;
+
   return (
     <Layer label={`Live: ${name}`}>
       {/* The top (Round 2m): the two sides and their scores on your clock, where the game is, and which clock you're on. (On the narrowest phones all of it
           closer together: the time ran under the home team's mark.) */}
-      <header data-sport-live-top data-sport-moment={Number.isFinite(m) ? Math.round(m) : undefined} className="grid grid-cols-[44px_1fr_auto_44px] items-center gap-2 px-4 pt-2.5 max-[359px]:gap-1.5 max-[359px]:px-2.5">
+      <header data-sport-live-top data-sport-moment={Number.isFinite(m) ? Math.round(m) : undefined} className={`grid grid-cols-[44px_1fr_auto_44px] items-center gap-2 px-4 pt-2.5 max-[359px]:gap-1.5 max-[359px]:px-2.5 ${football ? "max-[379px]:gap-1.5" : ""}`}>
         <button type="button" aria-label="Close" onClick={onClose} className="grid size-11 place-items-center rounded-full bg-card">
           <X className="size-5" aria-hidden />
         </button>
-        <div className={`flex min-w-0 items-center gap-1.5 ${STEP} ${old ? OLD : ""}`} aria-label={sides.length === 2 && scoresOpen ? `${sides[0].short} ${score[sides[0].id] ?? 0}, ${sides[1].short} ${score[sides[1].id] ?? 0}` : name}>
+        <div className={`flex min-w-0 items-center gap-1.5 ${football ? "max-[379px]:gap-1" : ""} ${STEP} ${old ? OLD : ""}`} aria-label={sides.length === 2 && scoresOpen ? `${sides[0].short} ${score[sides[0].id] ?? 0}, ${sides[1].short} ${score[sides[1].id] ?? 0}` : name}>
           {sides.map((s, i) => {
             // While a scoring play is drawn, the score it brings comes with the ball (the field holds the one before it till then).
             const mine = field?.hold?.[s.id] ?? score[s.id] ?? 0;
@@ -905,7 +948,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
             // Your pick on a score strip (DESIGN.md): a side you picked to win in any of your games here wears a 2 px white underline
             // under its mark, green once it came true at your moment (both sides when your games picked both).
             const came = atEnd && (score[s.id] ?? 0) > (score[sides[1 - i]?.id ?? ""] ?? 0);
-            const team = <TeamMark abbr={s.abbr} color={s.color} alt={s.alt} size="sm" team={`team:${league}:${s.id}`} />;
+            const team = <TeamMark abbr={s.abbr} color={s.color} alt={s.alt} size="sm" tonight team={`team:${league}:${s.id}`} />;
             const plain = picked.has(s.id) ? (
               <span className="relative inline-grid flex-none">
                 {team}
@@ -914,28 +957,18 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
             ) : (
               team
             );
-            // Football: the ball under the side that has it, a yellow flag on a side flagged on the play you're at.
-            const mark = !field ? (
-              plain
-            ) : (
-              <span className="fp-mwrap" data-sport-has={field.poss === s.id || undefined} data-has={field.poss === s.id || undefined} data-flagged={field.flagged === s.id || undefined}>
+            const mark = (
+              <MarkWithBall id={s.id} field={field}>
                 {plain}
-                <i className="fp-pball" aria-hidden />
-                <i className="fp-pflag" aria-hidden>
-                  <svg width="12" height="13" viewBox="0 0 12 12">
-                    <path d="M2 1v10" stroke="var(--chyron)" strokeWidth="1.6" />
-                    <path d="M2 1.4c2-.8 3.6.6 5.6 0 .9-.3 1.7-.4 2.4-.3v5.2c-.7-.1-1.5 0-2.4.3-2 .6-3.6-.8-5.6 0z" fill="var(--chyron)" />
-                  </svg>
-                </i>
-              </span>
+              </MarkWithBall>
             );
             const num = (
-              <b data-sport-score={s.abbr ?? s.id} className={`type-num text-center leading-none tabular-nums ${wide ? "min-w-10 text-[25px] max-[359px]:min-w-9" : "w-8 text-[30px] max-[359px]:w-7"} ${mine >= theirs && scoresOpen ? "" : "text-muted-foreground"}`}>
+              <b data-sport-score={s.abbr ?? s.id} className={`type-num text-center leading-none tabular-nums ${wide ? "min-w-10 text-[25px] max-[359px]:min-w-9" : `w-8 text-[30px] ${football ? "max-[379px]:w-7" : "max-[359px]:w-7"}`} ${mine >= theirs && scoresOpen ? "" : "text-muted-foreground"}`}>
                 {scoresOpen ? mine : "–"}
               </b>
             );
             return (
-              <span key={s.id} className="flex items-center gap-1.5">
+              <span key={s.id} className={`flex items-center gap-1.5 ${football ? "max-[379px]:gap-1" : ""}`}>
                 {i === 0 ? (
                   <>
                     {mark}
@@ -951,18 +984,40 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
             );
           })}
         </div>
-        <div className="min-w-0 max-w-[100px] text-right">
-          {/* A long start ("PUCK DROP 2:00 PM", "FIRST PITCH 7:05 PM") breaks before its time rather than run under the home team's mark (the NHL live test). */}
-          <b data-sport-where className="type-caption block text-balance text-[17px] leading-tight max-[359px]:text-row">{old ? <CatchingUp signal={lost} /> : where}</b>
-          <small data-sport-clock={clock?.mode ?? "none"} className="flex items-center justify-end gap-1.5 whitespace-nowrap text-detail text-muted-foreground">
-            {clock?.mode === "live" && !atEnd && started && !lost && !old && <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />}
-            {clock?.mode === "synced" && !atEnd && <RefreshDot dot={clock.running ? "bg-good" : "bg-muted-foreground"} ring={clock.running ? "text-good" : "text-muted-foreground"} askedAt={game.askedAt} nextAt={game.nextAt} />}
-            {/* With no signal it isn't live: the time of the last play stays, and nothing's said twice (the talk's edge has it). */}
-            {(lost || old) && clock?.mode === "live" && !atEnd && started ? "\u00a0" : stateWord}
-          </small>
-        </div>
-        <button type="button" data-sport-sync aria-label="Where you are in the game" onClick={() => setSync(true)} disabled={!started} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-40">
-          <Clock3 className="size-5" aria-hidden />
+        {football ? (
+          <ScoreClock
+            down={old || away || atEnd ? null : downOf(field, sides)}
+            old={old}
+            where={old ? <CatchingUp signal={lost} /> : where}
+            tag={{ "data-sport-clock": clock?.mode ?? "none" }}
+            state={
+              <>
+                {dot}
+                {/* On your own clock its button says how far behind you are, and the clock's there to read. */}
+                {ownWords ? <span className="sr-only">{stateWord}</span> : quiet ? "\u00a0" : stateWord}
+              </>
+            }
+          />
+        ) : (
+          <div className="min-w-0 max-w-[100px] text-right">
+            {/* A long start ("PUCK DROP 2:00 PM", "FIRST PITCH 7:05 PM") breaks before its time rather than run under the home team's mark (the NHL live test). */}
+            <b data-sport-where className="type-caption block text-balance text-[17px] leading-tight max-[359px]:text-row">{old ? <CatchingUp signal={lost} /> : where}</b>
+            <small data-sport-clock={clock?.mode ?? "none"} className="flex items-center justify-end gap-1.5 whitespace-nowrap text-detail text-muted-foreground">
+              {dot}
+              {quiet ? "\u00a0" : stateWord}
+            </small>
+          </div>
+        )}
+        <button type="button" data-sport-sync aria-label={`${ownWords ? `${stateWord}. ` : ""}Where you are in the game`} onClick={() => setSync(true)} disabled={!started} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-40">
+          {ownWords ? (
+            <span aria-hidden className="sc-own">
+              {ownWords.map((w) => (
+                <span key={w}>{w}</span>
+              ))}
+            </span>
+          ) : (
+            <Clock3 className="size-5" aria-hidden />
+          )}
         </button>
       </header>
 
@@ -1027,7 +1082,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
             })()}
             waiting={{
               said: whoSaid(room, event),
-              subs: [...new Set((reddit?.threads ?? []).map((t) => t.sub))],
+              subs: [...new Set((reddit.read?.threads ?? []).map((t) => t.sub))],
               games: myGames,
             }}
             door={door}
@@ -1078,6 +1133,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
           league={league}
           event={event}
           eventAt={game.startsAt ? new Date(game.startsAt).toISOString() : null}
+          startsAt={firstPlay}
           name={name}
           couchId={couchId}
           room={roomId}
@@ -1091,6 +1147,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
           place={redditPlace}
           added={redditAdded}
           live={clock.mode === "live"}
+          started={started}
           running={clock.mode === "live" || (clock.mode === "synced" && clock.running)}
           moment={m}
           momentAt={(pool, wall) => {
@@ -2056,6 +2113,8 @@ function LiveChat(p: {
   league: string;
   event: string;
   eventAt: string | null;
+  /** Its first play's moment, else its start (ms). */
+  startsAt: number | null;
   name: string;
   couchId: string | null;
   /** Whose talk this is: your couch's, or somebody else's you came to by its letters (pass.ts). */
@@ -2070,11 +2129,13 @@ function LiveChat(p: {
   /** Here by the letters: out for good, by your own hand; and, once you're not in it any more, why. */
   onLeave: (() => void) | null;
   ended: { words: string; by: Pass["by"] } | null;
-  reddit: { threads: ThreadInUse[]; subs: string[]; comments: RedditComment[] } | undefined;
+  reddit: ReturnType<typeof useRedditThread>;
   /** Where its threads are for, and the ones people added by hand. */
   place: RedditPlace;
   added: ReturnType<typeof useRedditAdded>;
   live: boolean;
+  /** It's begun. */
+  started: boolean;
   /** Your clock's running (live, always). */
   running: boolean;
   /** Your moment now (Infinity live). */
@@ -2193,10 +2254,18 @@ function LiveChat(p: {
       onWatch: () => {},
     });
   const { all: unsent, waiting } = useOutbox();
-  const came = useRedditPacer({ pool: !p.reddit || off || p.paused ? NO_COMMENTS : p.reddit.comments, live: p.live, moment: p.momentAt, delay: redditDelay(p.live), catchUp: REDDIT_BACK });
+  const thread = p.reddit.read;
+  const came = useRedditPacer({ pool: !thread || off || p.paused ? NO_COMMENTS : thread.comments, live: p.live, moment: p.momentAt, delay: redditDelay(p.live), catchUp: REDDIT_BACK });
   // One that came while you were live is out of sight once you've set your place earlier in the game, a minute short of there.
-  const end = p.live ? Infinity : p.moment - redditDelay(false) + 1000;
-  const reached = useRedditTalk({ came, placeOf: itself, end, off: silenced, threads: (p.reddit?.threads ?? []).map((t) => t.id) });
+  // (What was said before it started waits for nothing once it has.)
+  const end = p.live ? Infinity : Math.max(p.moment - redditDelay(false) + 1000, p.startsAt != null && p.moment >= p.startsAt ? p.startsAt : -Infinity);
+  const reached = useRedditTalk({ came, before: off ? null : p.reddit.opened, placeOf: itself, end, off: silenced, threads: [...(thread?.threads ?? []), ...(p.reddit.opened?.before ?? [])].map((t) => t.id) });
+  useKeepTalk(p.place, p.added.ids, thread, p.reddit.opened?.before, reached.said, !off && !p.paused && p.reddit.answered);
+  // None yet since it began: how long till the first, by your clock (never by the game's, which would say how far on it gets).
+  const begins = p.eventAt ? Date.parse(p.eventAt) : 0;
+  const first = p.live ? null : firstOf({ next: p.reddit.opened?.next ?? [], pool: thread?.comments ?? NO_COMMENTS, begins, off: silenced });
+  const due = first == null ? null : first + redditDelay(false) - p.moment;
+  const wait = !p.reddit.answered || p.reddit.coming || p.reddit.filling || p.reddit.failed || !thread?.threads.length || reached.said.some((c) => c.at >= begins) ? undefined : due != null && due > 0 ? inMinutes(due) : reached.said.length ? undefined : null;
 
   const me = room?.you.userId ?? null;
   const lines: TalkLine[] = [...letters.lines];
@@ -2236,6 +2305,9 @@ function LiveChat(p: {
     if (lines.some((l) => l.person?.mine && (said.gif ? typeof l.person.body !== "string" : l.person.body === said.text) && l.place >= at - 2000)) continue;
     lines.push({ key: `say:${e.key}`, place: at, when: waiting.some((w) => w.key === e.key) ? "Waiting to send" : (p.stamp(at) ?? "Pre"), fresh: true, person: { id: you.id, name: you.name, mine: true, body: said.gif ? <SaidGif g={said.gif} /> : said.text, onTakeBack: () => void outbox.takeOut(e.key) } });
   }
+  // Where it starts, under what people said before it (1200).
+  const startsAt = p.startsAt;
+  if (startsAt != null && p.started && (p.live || p.moment >= startsAt) && reached.said.length && reached.said[0].place < startsAt) lines.push({ key: "begins", place: startsAt, when: "", fresh: false, node: <Begins>{StartWord(p.league)}</Begins> });
   lines.sort((a, b) => a.place - b.place);
   // Whose thread a comment's from: its team's colour, and your own team's a little ahead.
   const tints = Object.fromEntries(p.sides.flatMap((x) => ((s) => (s ? [[s.toLowerCase(), x.color]] : []))(subredditOf(p.league, x.abbr))));
@@ -2309,8 +2381,12 @@ function LiveChat(p: {
           said: reached.said,
           count: reached.count,
           end,
-          threads: panelThreads(p.reddit?.threads ?? [], p.added.added, { behind: !p.live, takeOut: p.added.takeOut }),
-          ready: !!p.reddit,
+          threads: panelThreads(thread?.threads ?? [], p.added.added, { behind: !p.live, takeOut: p.added.takeOut }),
+          ready: p.reddit.answered && !p.reddit.coming,
+          failed: p.reddit.failed,
+          coming: p.reddit.coming,
+          earlier: p.reddit.filling,
+          wait,
           momentOf: itself,
           placeOf: itself,
           read: (win) => readReddit(p.place, p.added.ids, win),
@@ -2324,7 +2400,7 @@ function LiveChat(p: {
           p.onLeave || p.ended
             ? null
             : {
-                subs: p.reddit?.subs ?? [],
+                subs: thread?.subs ?? [],
                 at: p.eventAt ? Date.parse(p.eventAt) : null,
                 couch: !!p.couchId,
                 behind: !p.live,
@@ -2345,7 +2421,7 @@ function LiveChat(p: {
                     : "Nothing was said here during this one."
                   : p.couchId
                     ? "What your friends say shows here as the game reaches you."
-                    : "Reddit's game threads show here as the game reaches you."}
+                    : "What’s said about the game shows here as it reaches you."}
           </li>
         }
       />

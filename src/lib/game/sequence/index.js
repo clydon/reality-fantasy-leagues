@@ -614,6 +614,14 @@ function cut(left, key, c) {
   if (c.tie === "all" && below.length + at.length < n) return [...below, ...at].map((r) => r.id);
   return below.map((r) => r.id);
 }
+/** Whether cut `c` falls after episode k (o: { k, start, quiet, phaseStarts }): cutsAfter's rule. */
+function cutDue(c, o) {
+  if (o.quiet && c.quiet === "skip") return false;
+  if (Number.isInteger(c.at.every)) return (o.k - o.start + 1) % c.at.every === 0;
+  if (Number.isInteger(c.at.episode)) return o.k === c.at.episode;
+  const from = typeof c.at.phase === "string" && o.phaseStarts ? o.phaseStarts[c.at.phase] : null;
+  return Number.isInteger(from) && o.k === from - 1;
+}
 /**
  * The cuts after episode k, each in turn on who's left then: every n episodes of the game by the points over them (`before(n)`:
  * the totals through the last episode walked at or before n), ties to the total (the guillotine); after an episode, or the episode
@@ -625,21 +633,10 @@ function cutsAfter(cuts, o) {
   cuts.forEach((c) => {
     const left = o.inAt(o.k);
     if (left.length < 2) return;
-    const skip = o.quiet && c.quiet === "skip";
-    let key = null;
-    if (Number.isInteger(c.at.every)) {
-      if ((o.k - o.start + 1) % c.at.every !== 0 || skip) return;
-      const before = o.before(o.k - c.at.every);
-      key = (id) => [o.total(id) - (before ? before.get(id) || 0 : 0), o.total(id)];
-    } else if (Number.isInteger(c.at.episode)) {
-      if (o.k !== c.at.episode || skip) return;
-      key = (id) => [o.total(id)];
-    } else if (typeof c.at.phase === "string") {
-      const from = o.phaseStarts && o.phaseStarts[c.at.phase];
-      if (!Number.isInteger(from) || o.k !== from - 1 || skip) return;
-      key = (id) => [o.total(id)];
-    }
-    if (key) cut(left, key, c).forEach((id) => o.out.set(id, o.k));
+    if (!cutDue(c, o)) return;
+    const before = Number.isInteger(c.at.every) ? o.before(o.k - c.at.every) : null;
+    const key = Number.isInteger(c.at.every) ? (id) => [o.total(id) - (before ? before.get(id) || 0 : 0), o.total(id)] : (id) => [o.total(id)];
+    cut(left, key, c).forEach((id) => o.out.set(id, o.k));
   });
 }
 /**
@@ -671,7 +668,14 @@ function livesNight(lives, lost, o) {
  *   the game's), race: { to } | null, cuts, oneLeft, phaseStarts, lives: { of (each one's at the start), allOut } | null, broke?: true
  *   (C6: a bank that runs out, whoever's on 0 or less after a night out), playing?:
  *   (id, k) => whether a side plays episode k (C2 part 4b: a team someone still in the game is on then; left out, every side does):
- *   one that doesn't can't be cut or finish a race then, and isn't left when one left ends it }
+ *   one that doesn't can't be cut or finish a race then, and isn't left when one left ends it,
+ *   waits?: (id, k) => whether a side hasn't watched episode k yet, in a game that waits for everybody (KnockoutLogic.waitsForAll): from
+ *   the first episode somebody still in hasn't, nobody finishes a race, is cut or is left alone, whatever its points say. A life is a
+ *   side's own, lost as soon as it has watched, except where everyone left going out together changes it (allOut 'back'),
+ *   kept?: { through, out: { id: k }, ends } | null (KnockoutLogic.settle): what fell through an episode everybody had watched, as it
+ *   fell, whatever has changed since }
+ * With `waits` it returns two more, `keep` (what `kept` is next: the same through as far as everybody has watched) and `held` ({ k, ids }:
+ * the first cut due that waits, and the sides still in that it waits for; null for none).
  * Returns { out: Map id -> the last episode that counts for them, ends: the episode the game ended at, or null, lives: Map id -> left
  * (null without lives), shared: Set (out together, sharing it), walked: [{ number, quiet, totals }] (each episode walked, its
  * totals a Map) }.
@@ -684,12 +688,39 @@ function knockouts(series, o) {
   const shared = new Set();
   const walked = [];
   let ends = null;
+  const kept = (o.waits && o.kept) || null;
+  let through = 0;
+  let blocked = false;
+  let held = null;
   for (let i = 0; i < series.length && ends === null; i++) {
     const night = series[i];
     const k = night.number;
     const totals = typeof night.totals === "function" ? night.totals(out) : night.totals;
     walked.push({ number: k, quiet: night.quiet, totals });
     const total = (id) => totals.get(id) || 0;
+    if (o.waits) {
+      const settled = !!kept && k <= kept.through;
+      const waiting = inAt(k).filter((id) => o.waits(id, k));
+      if (!settled && waiting.length) blocked = true;
+      if (settled || blocked) {
+        if (lives && night.lives) {
+          const ids = inAt(k).filter((id) => !waiting.includes(id));
+          const went = new Map();
+          if (settled) {
+            livesNight(lives, night.lives(ids, out), { k, ids, left: o.everyone.filter((id) => !out.has(id)), out: went, shared, allOut: o.lives.allOut });
+            // Who went is as it was kept: a life that says otherwise now leaves them one.
+            went.forEach((n, id) => { if (kept.out[id] !== k) lives.set(id, 1); });
+          } else if (o.lives.allOut !== "back") livesNight(lives, night.lives(ids, out), { k, ids, left: [], out, shared, allOut: o.lives.allOut });
+        }
+        if (settled) {
+          Object.keys(kept.out).forEach((id) => { if (kept.out[id] === k) out.set(id, k); });
+          if (kept.ends === k) ends = k;
+          through = k;
+        } else if (!held && o.cuts.some((c) => cutDue(c, { k, start: o.start, quiet: night.quiet, phaseStarts: o.phaseStarts }))) held = { k, ids: waiting };
+        continue;
+      }
+      through = k;
+    }
     if (o.race && raceWon(inAt(k), total, o.race.to)) {
       ends = k;
       break;
@@ -705,7 +736,10 @@ function knockouts(series, o) {
     cutsAfter(o.cuts, { k, start: o.start, quiet: night.quiet, inAt, total, before, out, phaseStarts: o.phaseStarts });
     if ((lives || o.cuts.length || o.broke) && o.oneLeft === "ends" && lastLeft(o.everyone, (id) => !out.has(id) && plays(id, k))) ends = k;
   }
-  return { out, ends, lives, shared, walked };
+  if (!o.waits) return { out, ends, lives, shared, walked };
+  const keep = { through, out: {}, ends: ends !== null && ends <= through ? ends : null };
+  out.forEach((k, id) => { if (k <= through) keep.out[id] = k; });
+  return { out, ends, lives, shared, walked, keep, held };
 }
 
 // Head to head (rank.by 'matchups'): on the sides' series.
@@ -913,7 +947,10 @@ function saved(said, right, saves) {
  * Co-op walked over its series (C2 part 3: rank.by 'coop', a game of questions'): the couch's lives together (o.lives), nobody
  * knocked out; each episode costs one for each question it lost (its `missed(out)`: the questions a life rode on that not enough of
  * the couch saw coming, saved), and at none left the game ends there. Its totals and its missed as knockouts' (nobody's out here).
- * Returns { lives: left, lost: [{ episode, question }], ends: the episode the last went, or null, walked: [{ number, quiet, totals }] }.
+ *   o.waits?: (k) => whether anyone in it hasn't watched episode k, in a game that waits for everybody: nothing from there on is walked
+ *   yet; o.kept?: { through, lost } | null, the nights everybody had watched, as they fell (knockouts' `kept`).
+ * Returns { lives: left, lost: [{ episode, question }], ends: the episode the last went, or null, walked: [{ number, quiet, totals }],
+ * keep (with `waits`: `kept` next), waiting: whether it stopped for somebody }.
  */
 function coop(series, o) {
   let left = o.lives;
@@ -921,9 +958,17 @@ function coop(series, o) {
   const walked = [];
   let ends = null;
   const nobody = new Map();
+  let through = 0;
+  let waiting = false;
   for (const night of series) {
     const k = night.number;
-    const missed = night.missed(nobody);
+    const settled = !!(o.waits && o.kept && k <= o.kept.through);
+    if (o.waits && !settled && o.waits(k)) {
+      waiting = true;
+      break;
+    }
+    through = k;
+    const missed = settled ? o.kept.lost.filter((x) => x.episode === k).map((x) => x.question) : night.missed(nobody);
     const totals = typeof night.totals === "function" ? night.totals(nobody) : night.totals;
     walked.push({ number: k, quiet: night.quiet, totals });
     missed.forEach((question) => lost.push({ episode: k, question }));
@@ -933,7 +978,7 @@ function coop(series, o) {
       break;
     }
   }
-  return { lives: left, lost, ends, walked };
+  return { lives: left, lost, ends, walked, ...(o.waits ? { keep: { through, out: {}, ends, lost } } : {}), waiting };
 }
 
 // ---- 6. Rank, and a seat's row ----

@@ -16,16 +16,20 @@ export interface CutStand {
   going: string[];
   /** Tied at its line, and kept in by the tie. */
   level: string[];
+  /** At your own pace, the cut after episode `after` falls once everybody still in has watched it: the seats it waits for. Nobody's going
+   *  or level until then (they haven't played it). */
+  waits?: { after: number; for: string[] };
 }
 
 /** One seat's side of it: `margin` in points, how far from safe (`going`) or over the line. */
-export type CutSide = { side: "going" | "level" | "safe" | "fresh"; margin: number | null; /** The last cut, where the points since it are what counts. */ since?: number | null; after?: number | null; rule?: string | null };
+export type CutSide = { side: "going" | "level" | "safe" | "fresh" | "waits"; margin: number | null; /** Waiting for somebody to watch: the cut's own episode, and how many. */ waits?: { after: number; more: number }; /** The last cut, where the points since it are what counts. */ since?: number | null; after?: number | null; rule?: string | null };
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** A seat's side of the next cut; null when it isn't in it. */
 export function cutSide(c: CutStand | null | undefined, seat: string | null | undefined): CutSide | null {
   if (!c || !seat || !(seat in c.by)) return null;
+  if (c.waits) return { side: "waits", margin: null, waits: { after: c.waits.after, more: c.waits.for.length } };
   if (c.fresh) return { side: "fresh", margin: null };
   const mine = c.by[seat];
   const at = (ids: string[]) => ids.map((id) => c.by[id]);
@@ -47,9 +51,11 @@ export function cutRule(c: { since: number | null } | null | undefined, after: n
 }
 
 /** Your side of it as the fact beside your place ("level since Ep 4": as many points since the last cut): "3 points from safe · cut after Ep 6", "tied at the line · cut after Ep 6", "4 points above
- *  the cut", and right after a cut what the next one takes ("lowest in Ep 6 is cut"). */
+ *  the cut", right after a cut what the next one takes ("lowest in Ep 6 is cut"), and while somebody has its episode to watch, "cut after
+ *  Ep 6 waits for 1 more to watch" (a number, never a name: someone may not share where they are). */
 export function cutFact(c: CutSide | null | undefined, amount: (n: number) => string): string | null {
   if (!c) return null;
+  if (c.side === "waits") return c.waits ? `cut after Ep ${c.waits.after} waits for ${c.waits.more} more to watch` : null;
   const when = c.after != null ? `cut after Ep ${c.after}` : null;
   if (c.side === "fresh") return c.rule ?? when;
   if (c.side === "safe") return c.margin != null ? `${amount(c.margin)} above the cut` : null;

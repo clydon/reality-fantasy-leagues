@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { alike, contrast, facing, fieldOf, lch, sidesOf, standing, stepped, teamLook, wearOf } = jiti("../src/lib/team-look/colours.ts");
+const { alike, contrast, facing, fieldOf, ground, lch, sidesOf, standing, stepped, teamLook, wearOf } = jiti("../src/lib/team-look/colours.ts");
 const { badgeSrc, lettersInside, markInside, markSays, sportOf, wideOf } = jiti("../src/lib/team-look/draw.ts");
 const { SECONDS } = jiti("../src/lib/team-look/seconds.ts");
 
@@ -21,6 +21,24 @@ test("any two teams of the four leagues are told apart, on fields their letters 
       for (const [t, f] of [[x, on[0]], [y, on[1]]]) if (contrast(wearOf(t, f).bright ?? "#ffffff", f) < LARGE) bad.push(`${t.abbr} can't be read on ${f}`);
     }
   assert.deepEqual(bad.slice(0, 5), []);
+});
+
+test("what's picked for a game is what every page then draws: no two sides come out as one color, the Saints at any of their five least of all", () => {
+  const bad = [];
+  for (const a of TEAMS)
+    for (const h of TEAMS) {
+      if (a === h) continue;
+      const on = facing(a, h).map(ground);
+      if (alike(...on)) bad.push(`${a.abbr} at ${h.abbr}: ${on}`);
+      if (String(on) !== String(sidesOf(teamLook(a), teamLook(h)))) bad.push(`${a.abbr} at ${h.abbr}: picked one, drew ${on}`);
+    }
+  assert.deepEqual(bad.slice(0, 5), []);
+  // Their gold, then, wherever black's taken: Dallas, Las Vegas, Philadelphia, Pittsburgh and Washington, home and away.
+  const nfl = Object.entries(require("../scripts/play/teams.json")).map(([, [abbr, color]]) => TEAMS.find((t) => t.abbr === abbr && t.color === color));
+  assert.equal(nfl.filter(Boolean).length, 32);
+  const no = nfl.find((t) => t.abbr === "NO");
+  for (const t of nfl.filter((x) => ["DAL", "LV", "PHI", "PIT", "WSH"].includes(x.abbr)))
+    for (const on of [ground(facing(no, t)[0]), ground(facing(t, no)[1])]) assert.ok(lch(on).c > 0.04 && lch(on).l > 0.5, `the Saints with ${t.abbr} on ${on}`);
 });
 
 test("the Giants are red at the Lions, and the same of everything after: the two colours change places and nothing else does", () => {

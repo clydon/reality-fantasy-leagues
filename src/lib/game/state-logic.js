@@ -1498,7 +1498,8 @@ class ScoringLogic {
 //     a later one has results (nothing scored in it, so nothing marked it final) counts as it stands.
 //   - Who's in it: everyone playing the league's own season, from their own start (GhostLogic.startFor); not a late joiner's
 //     private season (a ghost), nor someone not yet brought in. Someone still catching up is in it but can't be cut or finish a
-//     race until they've caught up (they haven't played those episodes yet). Someone out stays out, and nobody new joins once
+//     race until they've caught up (they haven't played those episodes yet); at your own pace on what's already out, where everybody is, a cut
+//     waits for everybody instead (waitsForAll). Someone out stays out, and nobody new joins once
 //     someone is (GhostLogic.allowed).
 //   - A cut every n episodes falls after each n of the game's episodes from its start, on each one's points over those n, ties
 //     to the total (the lower goes); a cut after an episode, or before a phase, on the total. A cut before a phase falls after
@@ -1543,14 +1544,81 @@ class KnockoutLogic {
     const series = KnockoutLogic.series(state);
     if(TeamLogic.on(state)) return KnockoutLogic.teamWalk(state, parts, series);
     const everyone = (state.players || []).filter(p => !isGhost(p) && !p.disabled && p.active !== false);
-    const { out, ends } = Seq.knockouts(series, {
+    const wait = KnockoutLogic.waitsForAll(state);
+    const field = wait ? everyone.filter(p => !GhostLogic.needsStart(state, p.id)) : everyone;
+    const { out, ends, keep, held } = Seq.knockouts(series, {
       start: Spec.spanStart(gameOf(state).span),
-      everyone: everyone.map(p => p.id),
-      catching: new Set(everyone.filter(p => GhostLogic.isCatchingUp(state, p.id)).map(p => p.id)),
+      everyone: field.map(p => p.id),
+      catching: new Set(wait ? [] : everyone.filter(p => GhostLogic.isCatchingUp(state, p.id)).map(p => p.id)),
       startOf: new Map(everyone.map(p => [p.id, GhostLogic.startFor(state, p.id)])),
       race: parts.race, cuts: parts.cuts, oneLeft: parts.oneLeft, phaseStarts: state.phaseStarts,
+      ...(wait ? { waits: (id, k) => !KnockoutLogic.watched(state, id, k), kept: KnockoutLogic.kept(state) } : {}),
     });
-    return { out, ends, series, teams: null };
+    return { out, ends, series, teams: null, ...(wait ? { keep, held } : {}) };
+  }
+  // ---- A game that waits for everybody: knocked out at your own pace on what's already out ----
+  // Everybody's catching up there (GhostLogic.paceAll), each on their own episode, and someone behind hasn't set their lineup for the
+  // episode someone ahead has seen. So a cut falls once everybody still in has watched its episode: their moves for it are closed by
+  // then, nobody hears of an episode they haven't watched, and whoever's ahead is told it waits (standing's `waits`). The same for a
+  // race won and for one left. Somebody who's out is waited for no more, nor somebody who left. What has fallen is kept
+  // (state.knockedOut: settle) as it fell, so a result corrected since, somebody leaving, or somebody joining takes no cut back.
+  // settings.cutsWait, set as such a game is made: one made before it is as it was (everybody's catching up, so nobody's cut until
+  // they've watched every episode that's out, and then it all falls at once). One made before its season aired
+  // (GhostLogic.paceTogether) keeps the live rule: whoever's catching up is passed over.
+  static waitsForAll(state){
+    const s = state.settings || {};
+    return GhostLogic.ownPace(state) && (!!s.cutsWait || (TeamLogic.on(state) && !s.startedTogether && !GhostLogic.kicksOff(state)));
+  }
+  // Whether a seat has watched episode k: its own mark (one with none yet, a late joiner's start).
+  static watched(state, playerId, k){
+    const lj = GhostLogic.lateJoinOf(state, playerId);
+    if(!lj) return true;
+    return (Number.isInteger(lj.seenThrough) ? lj.seenThrough : (Number.isInteger(lj.startEpisode) ? lj.startEpisode : 1) - 1) >= k;
+  }
+  // What has fallen for good ({ through: the last episode everybody then still in had watched, out: { seat or team: its last episode },
+  // ends, lost (co-op's lives) }), or null.
+  static kept(state){ const k = state.knockedOut; return k && typeof k === 'object' && Number.isInteger(k.through) && k.out ? k : null; }
+  // What a copy at `seen` may have of it (SpoilerLogic.viewThrough).
+  static keptThrough(kept, seen){
+    const ends = Number.isInteger(kept.ends) && kept.ends <= seen ? kept.ends : null;
+    return { through: Math.min(kept.through, seen), out: Object.fromEntries(Object.entries(kept.out).filter(([, n]) => n <= seen)), ends, ...(kept.lost ? { lost: kept.lost.filter(x => x.episode <= seen) } : {}) };
+  }
+  // Whether this league keeps what has fallen: one that waits for everybody and has somebody to knock out, a race to win, or lives the
+  // couch shares.
+  static keeps(state){
+    if(!KnockoutLogic.waitsForAll(state)) return false;
+    if(KnockoutLogic.on(state) || KnockoutLogic.pool(state)) return true;
+    const a = Spec.answerParts(gameOf(state));
+    return !!a && !!(a.coop || a.lives || a.race || a.broke || a.cuts.length);
+  }
+  // A pool whose lives end it together (PickEmLogic.together): its parts, or null.
+  static pool(state){
+    const p = PickEmLogic.parts(state);
+    return p && p.lives && PickEmLogic.together(p) ? p : null;
+  }
+  // On every write (src/lib/server/knocked-out.ts), before the change and after it: what has fallen since is kept. `as`: the league as
+  // it stands, where its answers say who's out (answer-points.ts asItStands: a game of questions' walk, a draft's own questions'
+  // lines). True when anything changed.
+  static settle(state, as){
+    if(!KnockoutLogic.keeps(state)){
+      const had = state.knockedOut !== undefined;
+      delete state.knockedOut;
+      return had;
+    }
+    const pool = KnockoutLogic.pool(state);
+    const walk = KnockoutLogic.on(state) ? KnockoutLogic.run(as || state) : pool ? PickEmLogic.walk(state, pool) : AnswerLogic.walkOf(as || state);
+    const keep = walk && walk.keep;
+    const was = KnockoutLogic.kept(state);
+    // (Nobody left in it: nothing falls on an empty game.)
+    if(!(state.players || []).some(p => !p.disabled && !isGhost(p) && p.active !== false)) return false;
+    if(!keep || keep.through < (startEpisode(state) || 1) || (was && keep.through <= was.through)) return false;
+    state.knockedOut = keep;
+    return true;
+  }
+  // Whether a seat leaving stays in the table (GhostLogic.holdsSeat): a cut it was there for has been looked at, so who's out was told.
+  static holdsSeat(state, playerId){
+    const kept = KnockoutLogic.waitsForAll(state) ? KnockoutLogic.kept(state) : null;
+    return !!kept && !GhostLogic.needsStart(state, playerId) && (GhostLogic.startFor(state, playerId) || 1) <= kept.through;
   }
   // C2 part 4b: teams of players knocked out, or racing: the week's results on the teams' totals, each night's worked out as the walk
   // goes (as a game of questions' are: Seq.knockouts reads them from who's out so far), its members' growth that episode summed or
@@ -1581,13 +1649,16 @@ class KnockoutLogic {
       before = x.totals;
       return new Map(run);
     } }));
+    // A game that waits for everybody waits for a team while anyone still on it then has the episode to watch.
+    const wait = KnockoutLogic.waitsForAll(state);
     const k = Seq.knockouts(nights, {
       start: Spec.spanStart(gameOf(state).span), everyone: sides, catching: new Set(), startOf: firsts, playing,
       race: parts.race, cuts: parts.cuts, oneLeft: parts.oneLeft, phaseStarts: state.phaseStarts,
+      ...(wait ? { waits: (t, n) => seats.some(p => !p.disabled && TeamLogic.teamAt(state, p.id, n) === t && !KnockoutLogic.watched(state, p.id, n)), kept: KnockoutLogic.kept(state) } : {}),
     });
     // The last night's cut (no night after it read who's out).
     outWith(k.out);
-    return { out, ends: k.ends, series, teams: { out: k.out, sides, walked: k.walked } };
+    return { out, ends: k.ends, series, teams: { out: k.out, sides, walked: k.walked }, ...(wait ? { keep: k.keep, held: k.held } : {}) };
   }
   // What the next cut goes by, as things stand (its first cut rule; the Games build's find, 2026-12-22: "3 points from safe" was the
   // season's points where the cut reads the points since the last one): `by` (seat -> points: since the last cut for one every n
@@ -1595,19 +1666,21 @@ class KnockoutLogic {
   // `level` (whoever is tied at its line and stays for it), and `fresh`: right after a cut, when none of the points the next one goes by
   // have been played, so nobody is in danger yet. `since`: the last cut's episode (null: by the season). `tonight`: an episode under way
   // ({ number, totals }: each seat's season points with it in), for the watch along. Null without a cut. In teams of players, a seat's
-  // numbers are its team's (an episode under way isn't in them).
+  // numbers are its team's (an episode under way isn't in them). `waits` (a game that waits for everybody): the last cut that's due waits
+  // for somebody to watch its episode: { after: that episode, for: [seats] }, the points up to it and nobody said to be going, since
+  // whoever it waits for hasn't played it.
   static standing(state, tonight){
     const parts = KnockoutLogic.parts(state);
     const c = parts && parts.cuts[0];
     if(!c) return null;
-    const { out, series, teams } = KnockoutLogic.run(state);
+    const { out, series, teams, held } = KnockoutLogic.run(state);
     const start = Spec.spanStart(gameOf(state).span);
-    const nights = (teams ? teams.walked : series).map(x => ({ number: x.number, totals: x.totals }));
-    if(tonight && !teams) nights.push({ number: tonight.number, totals: tonight.totals });
+    const nights = (teams ? teams.walked : series).map(x => ({ number: x.number, totals: x.totals })).filter(x => !held || x.number <= held.k);
+    if(tonight && !teams && !held) nights.push({ number: tonight.number, totals: tonight.totals });
     const last = nights.length ? nights[nights.length - 1].number : start - 1;
     const every = Number.isInteger(c.at.every) ? c.at.every : null;
     // An episode under way is in the window its cut closes, even when it's the one the cut falls after.
-    const walked = tonight && !teams ? last - 1 : last;
+    const walked = (tonight && !teams) || held ? last - 1 : last;
     const since = every === null ? null : start - 1 + Math.max(0, Math.floor((walked - start + 1) / every)) * every;
     const at = n => { const x = nights.filter(y => y.number <= n).pop(); return x ? x.totals : new Map(); };
     const now = at(last), then = since === null ? new Map() : at(since);
@@ -1616,12 +1689,12 @@ class KnockoutLogic {
     const seats = (state.players || []).filter(p => !isGhost(p) && !p.disabled && p.active !== false);
     const sideOf = id => teams ? TeamLogic.teamAt(state, id, last + 1) : id;
     const gone = teams ? teams.out : out;
-    const left = [...new Set(seats.map(p => sideOf(p.id)))].filter(id => id !== null && id !== undefined && !gone.has(id) && (teams || !GhostLogic.isCatchingUp(state, id)));
+    const left = [...new Set(seats.map(p => sideOf(p.id)))].filter(id => id !== null && id !== undefined && !gone.has(id) && (teams || KnockoutLogic.waitsForAll(state) || !GhostLogic.isCatchingUp(state, id)));
     const fresh = since !== null && (last <= since || (!!tonight && left.every(id => by(id) === 0)));
     const n = Math.min(c.out === 'half' ? Math.floor(left.length / 2) : c.out, left.length - 1);
     const key = id => [by(id), total(id)];
-    const going = new Set(fresh || n < 1 ? [] : Seq.cut(left, key, c));
-    const line = fresh || n < 1 ? null : left.slice().sort((a, b) => Seq.compareKeys(key(a), key(b)))[n - 1];
+    const going = new Set(fresh || held || n < 1 ? [] : Seq.cut(left, key, c));
+    const line = fresh || held || n < 1 ? null : left.slice().sort((a, b) => Seq.compareKeys(key(a), key(b)))[n - 1];
     const level = line === null || going.has(line) ? [] : left.filter(id => Seq.compareKeys(key(id), key(line)) === 0);
     const mine = seats.filter(p => left.includes(sideOf(p.id)));
     return {
@@ -1629,6 +1702,7 @@ class KnockoutLogic {
       by: Object.fromEntries(mine.map(p => [p.id, by(sideOf(p.id))])),
       going: mine.filter(p => going.has(sideOf(p.id))).map(p => p.id),
       level: mine.filter(p => level.includes(sideOf(p.id))).map(p => p.id),
+      ...(held ? { waits: { after: held.k, for: mine.filter(p => !KnockoutLogic.watched(state, p.id, held.k)).map(p => p.id) } } : {}),
     };
   }
   // Where the game ends early: the episode a race was won or one was left, else null. A11 part 2: a pool's too, where one or none
@@ -2064,7 +2138,7 @@ class MatchupLogic {
       return true;
     }
     const pace = GhostLogic.ownPace(state);
-    const live = !pace || ((state.settings.startedTogether || GhostLogic.kicksOff(state)) && !seasonEnded(state));
+    const live = !GhostLogic.paceOut(state);
     let open = SpoilerLogic.latestWithResults(state) + 1;
     let fresh = !kept;
     if(kept && pace){
@@ -2214,6 +2288,9 @@ class WeekLogic {
 //   - Whoever runs the game can move a seat to another team (choose): before the start, as chosen; after it, from the first episode
 //     still to play (not locked, nor with results: openFor), so nothing played or in play changes. A late joiner, a disabled seat
 //     and one reclaimed are placed from there too.
+//   - At your own pace on what's already out (GhostLogic.paceOut) everybody's catching up, so that keeps nobody off a team, and played
+//     is what anybody has seen: the teams are set once somebody has seen the first episode, and a change after counts from the first
+//     episode nobody has (begun, nextEpisode).
 //   - A team's points: each episode the game has played (its series: MatchupLogic.seatSeries, a draft's from its own scoring, a
 //     game of questions' from its answers' walk), what its members on it then earned in it, summed (score 'sum') or their mean
 //     (score 'mean': over the members on it that episode, so a team of three and one of two weigh the same); then what they've
@@ -2246,6 +2323,13 @@ class TeamLogic {
     const ep = (state.episodes || []).find(e => e.number === start);
     return !!ep && closedForPlay(ep, now);
   }
+  // Whether the teams are set: the game has started; at your own pace on what's already out (GhostLogic.paceOut), once somebody has
+  // seen its first episode, whose results have been in all along.
+  static begun(state, now){
+    if(!GhostLogic.paceOut(state)) return TeamLogic.started(state, now);
+    const start = startEpisode(state);
+    return start !== null && GhostLogic.seenByAnyone(state) >= start;
+  }
   // The seats a team can hold: in the game's rotation playing the league's own season (not a ghost, not one still to be brought in),
   // in the order they joined; `all` keeps a disabled one.
   static seats(state, all){
@@ -2257,13 +2341,13 @@ class TeamLogic {
     state.teamDraw = { ...(state.teamDraw || {}), seed: Core.uid('teams') };
     return true;
   }
-  // A draw's teams before it's kept (Map playerId -> team): the seats there from the game's start, not catching up, in the order the
-  // seed deals them, a team each in turn. Worked out once for the same seats, start and seed.
+  // A draw's teams before it's kept (Map playerId -> team): the seats there from the game's start, not catching up (at your own pace
+  // everybody is: MatchupLogic.plays), in the order the seed deals them, a team each in turn. Worked out once for the same seats, start and seed.
   static drawn(state){
     const ids = TeamLogic.ids(state);
     const start = startEpisode(state);
     const seed = state.teamDraw && typeof state.teamDraw.seed === 'string' ? state.teamDraw.seed : 'teams';
-    const seats = TeamLogic.seats(state).filter(p => !GhostLogic.isCatchingUp(state, p.id) && (start === null || (GhostLogic.startFor(state, p.id) || start) <= start)).map(p => p.id);
+    const seats = TeamLogic.seats(state).filter(p => MatchupLogic.plays(state, p) && (start === null || (GhostLogic.startFor(state, p.id) || start) <= start)).map(p => p.id);
     const sig = `${seed}|${start}|${ids.length}|${seats.join(',')}`;
     const was = teamDraws.get(state);
     if(was && was.sig === sig) return was.map;
@@ -2492,14 +2576,24 @@ class TeamLogic {
       n++;
     }
   }
-  // The first episode a move made now counts from: the seat's own start before the game has started, else the first not played or
-  // locked (openEpisode), never before the seat's own start.
+  // The first episode a change to the teams counts from: openEpisode, or at your own pace on what's already out, the first nobody in
+  // the game has seen (never into playoffs whose bracket somebody has seen drawn), so nothing anybody has seen changes.
+  static nextEpisode(state, now){
+    if(!GhostLogic.paceOut(state)) return TeamLogic.openEpisode(state, now);
+    const start = startEpisode(state);
+    if(start === null) return null;
+    const seen = GhostLogic.seenByAnyone(state);
+    const from = MatchupLogic.playoffsFrom(state);
+    return Math.max(start, from !== null && seen === from - 1 ? from + 1 : seen + 1);
+  }
+  // The first episode a move made now counts from: the seat's own start before the teams are set, else the first still to play
+  // (nextEpisode), never before the seat's own start.
   static openFor(state, playerId, now){
     const start = startEpisode(state);
     if(start === null) return null;
     const own = GhostLogic.startFor(state, playerId) || start;
-    if(!TeamLogic.started(state, now)) return own;
-    return Math.max(own, TeamLogic.openEpisode(state, now));
+    if(!TeamLogic.begun(state, now)) return own;
+    return Math.max(own, TeamLogic.nextEpisode(state, now));
   }
   // Why a seat can't be put on `team` now, or null: by itself (`opts.by` 'self': only in a game whose teams are chosen, before it
   // starts) or by whoever runs the game ('runs': before the start in a chosen game, and from the next episode once it's started).
@@ -2517,13 +2611,13 @@ class TeamLogic {
     if(ko && ko.teams.out.has(team)) return 'That team is out of the game';
     if(startEpisode(state) === null) return "This game hasn't started: it waits for its phase of the season";
     const now = opts && opts.now;
-    const started = TeamLogic.started(state, now);
+    const started = TeamLogic.begun(state, now);
     const self = !opts || opts.by !== 'runs';
     if(self){
       if(parts.made !== 'choose') return "The teams are drawn at the game's start";
       if(started) return 'The teams are set: the game has started';
     } else if(!started && parts.made !== 'choose') return "The teams are drawn at the game's start: move someone once it has";
-    if(GhostLogic.isCatchingUp(state, playerId)) return "They're still catching up: they join a team once they have";
+    if(TeamLogic.waits(state, p, !started)) return "They're still catching up: they join a team once they have";
     const over = KnockoutLogic.moveProblem(state, playerId, TeamLogic.openFor(state, playerId, now));
     return over;
   }
@@ -2536,6 +2630,25 @@ class TeamLogic {
     state.teamSeats = kept;
     return true;
   }
+  // Whether a seat waits to be put on a team until it has caught up: a late joiner to a live season. At your own pace everybody is
+  // catching up, so only one still choosing where to start waits, and a newcomer while its season is still airing (`first`: the teams
+  // are being set, so everyone there is in them).
+  static waits(state, p, first){
+    if(!MatchupLogic.plays(state, p)) return true;
+    if(first || GhostLogic.paceOut(state) || !GhostLogic.isCatchingUp(state, p.id)) return false;
+    return !((TeamLogic.kept(state) || {})[p.id] || []).length;
+  }
+  // How many seats were on a team (or on none, where that's the rule) for an episode somebody has seen, at your own pace.
+  static played(state){
+    const seen = GhostLogic.seenByAnyone(state);
+    return Object.values(TeamLogic.kept(state) || {}).filter(l => Array.isArray(l) && l.some(s => s.from <= seen)).length;
+  }
+  // Whether a seat leaving stays in the table even while it's catching up (GhostLogic.holdsSeat): its team has points somebody has seen.
+  static holdsSeat(state, playerId){
+    if(!TeamLogic.on(state) || !GhostLogic.ownPace(state)) return false;
+    const seen = GhostLogic.seenByAnyone(state);
+    return ((TeamLogic.kept(state) || {})[playerId] || []).some(s => s.team && s.from <= seen);
+  }
   // A seat's spells with `team` from `from` on: a spell from then or later is replaced, the same team as before changes nothing.
   static withSpell(spells, team, from, extra){
     const list = (Array.isArray(spells) ? spells : []).filter(s => Number.isInteger(s.from) && s.from < from);
@@ -2547,6 +2660,9 @@ class TeamLogic {
   // the choices, everyone unplaced placed by the spec's fallback), a seat new to the game (a late joiner caught up, one brought in)
   // placed from the first episode still to play, a disabled seat off its team from then and back on reclaimed, a seat whose team the
   // spec no longer has placed again. Everything goes when the game isn't played in teams. True when anything changed.
+  // At your own pace on what's already out, they're kept once somebody has seen the first episode, with everyone there on one, and
+  // whoever comes later is placed from the first episode nobody has seen; teams kept with nobody on them, as they were before this
+  // rule, are made again on the next write.
   static settle(state, now){
     const parts = TeamLogic.parts(state);
     if(!parts){
@@ -2557,12 +2673,27 @@ class TeamLogic {
     }
     let changed = TeamLogic.seed(state);
     const start = startEpisode(state);
-    if(start === null || !TeamLogic.started(state, now)) return changed;
+    if(start === null) return changed;
+    const fixed = TeamLogic.fixed(state);
+    const out = GhostLogic.paceOut(state);
+    const empty = fixed && GhostLogic.ownPace(state) && (out ? !TeamLogic.played(state) : !Object.keys(TeamLogic.kept(state) || {}).length);
+    if(!TeamLogic.begun(state, now)){
+      if(!empty || !out) return changed;
+      state.teamDraw = { seed: state.teamDraw.seed };
+      if(parts.made === 'draw' || !Object.keys(TeamLogic.kept(state) || {}).length) delete state.teamSeats;
+      return true;
+    }
     const ids = TeamLogic.ids(state);
-    const first = !TeamLogic.fixed(state);
+    const first = !fixed || empty;
+    // One of you playing alone had no team to beat: whoever joins is in from their own start.
+    const alone = out && !first && TeamLogic.played(state) < 2;
+    if(empty){
+      state.teamDraw = { seed: state.teamDraw.seed };
+      delete state.teamSeats;
+    }
     const draw = first && parts.made === 'draw' ? TeamLogic.drawn(state) : null;
     const kept = { ...(TeamLogic.kept(state) || {}) };
-    const open = TeamLogic.openEpisode(state, now);
+    const open = TeamLogic.nextEpisode(state, now);
     // Who's on each team at `open`, as the spells stand so far: the smallest is counted on them.
     const size = () => {
       const n = new Map(ids.map(t => [t, 0]));
@@ -2585,9 +2716,9 @@ class TeamLogic {
     const all = TeamLogic.seats(state, true);
     const has = p => (Array.isArray(kept[p.id]) && kept[p.id].length > 0) || (!!draw && draw.has(p.id));
     [...all.filter(has), ...all.filter(p => !has(p))].forEach(p => {
-      if(GhostLogic.isCatchingUp(state, p.id)) return;
+      if(TeamLogic.waits(state, p, first)) return;
       const own = GhostLogic.startFor(state, p.id) || start;
-      const from = first ? own : Math.max(own, open);
+      const from = first || alone ? own : Math.max(own, open);
       const spells = Array.isArray(kept[p.id]) ? kept[p.id] : [];
       const last = spells.length ? spells[spells.length - 1] : null;
       let want;
@@ -6418,11 +6549,19 @@ class PickEmLogic {
   //     going out.
   //   - oneLeft 'ends': once one or none of everyone is left (of two or more), the game ends after that episode (lastEpisode,
   //     through KnockoutLogic.endsAt): it's over (gameOver), scores as it stood then (spanView), and nothing after it is played.
+  //   - At your own pace on what's already out (KnockoutLogic.waitsForAll) everybody's catching up, so the end and everyone's night wait
+  //     for whoever's still in to watch that episode, as a cut does; a life is your own, gone as soon as you've watched, except where
+  //     everyone going out the same night brings you all back: nobody's out on a night somebody has still to watch. What has fallen is
+  //     kept (KnockoutLogic.settle: `keep`), so it stays as it fell.
   //   - It reads who went home, as every pool pick is graded (A10 part 2): an episode's early results (who went home, before the
   //     scoring) decide its picks, so they can end the game too; a correction at its final results works it out again.
   static walk(state, parts){
     const everyone = (state.players || []).filter(p => !isGhost(p) && !p.disabled && p.active !== false);
-    const catching = new Set(everyone.filter(p => GhostLogic.isCatchingUp(state, p.id)).map(p => p.id));
+    const wait = KnockoutLogic.waitsForAll(state);
+    const kept = wait ? KnockoutLogic.kept(state) : null;
+    const keep = { through: 0, out: {}, ends: null };
+    let blocked = false;
+    const catching = new Set(wait ? [] : everyone.filter(p => GhostLogic.isCatchingUp(state, p.id)).map(p => p.id));
     const steps = new Map(everyone.map(p => [p.id, PickEmLogic.stepper(state, p.id, parts)]));
     const isIn = p => catching.has(p.id) || steps.get(p.id).t.out === null;
     let ends = null;
@@ -6433,6 +6572,25 @@ class PickEmLogic {
       steps.forEach(st => st.step(ep));
       if(!PickEmLogic.decided(ep, state)) continue;
       const went = before.filter(p => !catching.has(p.id) && steps.get(p.id).t.out === ep.number);
+      if(wait){
+        const k = ep.number;
+        if(kept && k <= kept.through){
+          before.forEach(p => {
+            const st = steps.get(p.id), gone = kept.out[p.id] === k;
+            if(gone && st.t.out === null) st.t.out = k;
+            else if(!gone && st.t.out === k) st.spare(k, was.get(p.id));
+          });
+          if(parts.allOut === 'share' && Seq.allOut(went.length, before.length)) went.forEach(p => { if(steps.get(p.id).t.out === k) steps.get(p.id).t.shared = true; });
+          if(kept.ends === k){ ends = k; break; }
+          continue;
+        }
+        if(before.some(p => (GhostLogic.startFor(state, p.id) || 1) <= k && !KnockoutLogic.watched(state, p.id, k))) blocked = true;
+        if(blocked){
+          if(parts.allOut === 'back') went.forEach(p => steps.get(p.id).spare(k, was.get(p.id)));
+          continue;
+        }
+        keep.through = k;
+      }
       if(Seq.allOut(went.length, before.length)){
         if(parts.allOut === 'back') went.forEach(p => steps.get(p.id).spare(ep.number, was.get(p.id)));
         else if(parts.allOut === 'share') went.forEach(p => { steps.get(p.id).t.shared = true; });
@@ -6440,7 +6598,11 @@ class PickEmLogic {
       if(parts.oneLeft === 'ends' && Seq.lastLeft(everyone, isIn)){ ends = ep.number; break; }
     }
     const of = new Map([...steps].map(([id, st]) => [id, st.result()]));
-    return { of, ends };
+    if(!wait) return { of, ends };
+    if(kept) keep.through = Math.max(keep.through, kept.through);
+    keep.ends = ends;
+    steps.forEach((st, id) => { if(st.t.out !== null && st.t.out <= keep.through) keep.out[id] = st.t.out; });
+    return { of, ends, keep };
   }
   // Every player's history at once (Map playerId -> history), one walk for a pool that walks everyone together: the table's.
   static histories(state){
@@ -11337,7 +11499,10 @@ class AnswerLogic {
     const rows = Array.isArray(answers) ? answers : [];
     const start = startEpisode(state);
     const everyone = (state.players || []).filter(p => !isGhost(p) && !p.disabled && p.active !== false);
-    const catching = new Set(everyone.filter(p => GhostLogic.isCatchingUp(state, p.id)).map(p => p.id));
+    // A game that waits for everybody (KnockoutLogic.waitsForAll): nobody's passed over for catching up but one still to choose a start.
+    const wait = KnockoutLogic.waitsForAll(state);
+    const catching = new Set(everyone.filter(p => wait ? GhostLogic.needsStart(state, p.id) : GhostLogic.isCatchingUp(state, p.id)).map(p => p.id));
+    const kept = wait ? KnockoutLogic.kept(state) : null;
     const startOf = new Map(everyone.map(p => [p.id, GhostLogic.startFor(state, p.id)]));
     const qs = new Map(AnswerLogic.questions(state).map(q => [q.id, q]));
     const lifeQs = parts.on.map(id => qs.get(id)).filter(Boolean);
@@ -11436,10 +11601,11 @@ class AnswerLogic {
     }
     // Step 5 on the series: co-op's lives together, or the knockouts (a race, lives lost, cuts as a draft's, one left).
     const run = coop
-      ? Seq.coop(nights, { lives: parts.lives || 0 })
+      ? Seq.coop(nights, { lives: parts.lives || 0, ...(wait ? { waits: k => counted(k).some(p => !KnockoutLogic.watched(state, p.id, k)), kept: kept && kept.lost ? kept : null } : {}) })
       : Seq.knockouts(nights, {
         start,
-        everyone: everyone.map(p => p.id),
+        ...(wait ? { waits: (id, k) => !KnockoutLogic.watched(state, id, k), kept } : {}),
+        everyone: everyone.filter(p => !wait || !catching.has(p.id)).map(p => p.id),
         catching,
         startOf,
         race: parts.race,
@@ -11450,6 +11616,7 @@ class AnswerLogic {
         // C6: a bank at zero that's out.
         broke: parts.broke,
       });
+    if(run.waiting) walkedAll = false;
     const series = new Map(run.walked.map(x => [x.number, x.totals]));
     const out = coop ? new Map() : run.out;
     const ends = run.ends;
@@ -11496,6 +11663,7 @@ class AnswerLogic {
         shared: everyone.map(p => p.id),
         totals,
         coop: { lives: run.lives, of: parts.lives, lost: run.lost, result, nights: coopNights },
+        ...(wait ? { keep: run.keep } : {}),
       };
     }
     return {
@@ -11504,6 +11672,8 @@ class AnswerLogic {
       lives: parts.lives ? Object.fromEntries(run.lives) : {},
       shared: [...run.shared],
       totals,
+      // What has fallen for good, and the cut that waits for somebody, in a game that waits for everybody (KnockoutLogic.waitsForAll).
+      ...(wait ? { keep: run.keep, held: run.held } : {}),
       // A11 part 4b: head to head's episodes, for MatchupLogic.series; part 5, teams of players' (TeamLogic, through seatSeries).
       // C5: weeks won's too (WeekLogic, through MatchupLogic.series).
       ...(parts.matchups || parts.teams || parts.weeks ? { series: [...series].map(([number, t]) => ({ number, totals: Object.fromEntries(t) })) } : {}),
@@ -11872,6 +12042,8 @@ class SpoilerLogic {
     // holds: they're the copy's to work out again.
     delete s.answerWalk;
     delete s.answerLines;
+    // Who went out after an episode they haven't seen.
+    if(KnockoutLogic.kept(s) && Number.isInteger(seenThrough)) s.knockedOut = KnockoutLogic.keptThrough(s.knockedOut, seenThrough);
     // A12 part 1: a game in stages' walk, each stage's tables through this mark only.
     if(s.stageWalk) s.stageWalk = StageLogic.cutWalk(s.stageWalk, seenThrough, StageLogic.stages(s));
     ['seasonRuleChanges', 'adoptedRuleChanges'].forEach(k => {
@@ -12147,6 +12319,15 @@ class GhostLogic {
       return GhostLogic.lockedInFor(state, p.id, seen) ?? seen;
     }));
   }
+  // At your own pace on what's already out (made on episodes that had aired, or its season over since): "played" is what anybody has
+  // seen (seenByAnyone), not what has results. Not one whose season is still being played live (made before it aired, or a sport's,
+  // whose moves lock at the real starts).
+  static paceOut(state){
+    return GhostLogic.ownPace(state) && !((state.settings.startedTogether || GhostLogic.kicksOff(state)) && !seasonEnded(state));
+  }
+  // Whether a seat leaving has to stay in the table even while it's catching up: somebody has seen a game it played in, or points it
+  // brought its team, or who was out while it was in, and taken out whole they'd change (MatchupLogic, TeamLogic and KnockoutLogic's).
+  static holdsSeat(state, playerId){ return MatchupLogic.holdsSeat(state, playerId) || TeamLogic.holdsSeat(state, playerId) || KnockoutLogic.holdsSeat(state, playerId); }
   // Anyone still catching up, a computer player too. A game on a finished season is over on the full state at once
   // (seasonEnded), not for them: whatever reads "over" on the full state asks here first.
   static anyCatchingUp(state){
@@ -12163,6 +12344,8 @@ class GhostLogic {
       p.lateJoin = { startEpisode: start, catchingUp: start - 1 < latest, seenThrough: start - 1 };
     });
     state.settings.ownPace = true;
+    // Whoever's knocked out is once everybody still in has watched (KnockoutLogic.waitsForAll).
+    state.settings.cutsWait = true;
     // Shared teams (part 3a): nobody drafts together; each seat picks its own from who was in before its start (pickTeam). The
     // blind draft reads as revealed, so no draft room or Your move ever asks for one.
     if(BlindDraftLogic.on(state) && !BlindDraftLogic.isRevealed(state)) state.blindDraft = { lockedPlayerIds: [], revealedAt: new Date().toISOString() };

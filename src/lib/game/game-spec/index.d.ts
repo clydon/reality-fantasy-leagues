@@ -745,6 +745,8 @@ export interface SpecContext {
   running?: { benchFill?: number; newMoments?: "start" | "next" | "vote" };
   /** Everybody plays it at their own pace: nobody waits for anybody, so a rule or two is said otherwise. */
   ownPace?: boolean;
+  /** At your own pace on what's already out: somebody's knocked out once everybody still in has watched (KnockoutLogic.waitsForAll). */
+  cutsWait?: boolean;
   /** What the show calls one of its people, lower case ("castaway"), and many ("castaways"). */
   castaway?: string;
   castaways?: string;

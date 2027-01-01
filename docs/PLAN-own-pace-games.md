@@ -120,6 +120,8 @@ syncronous, others can be played asyncronouly, some can be a hybrid of both and 
     - answers that depend on each other (split the pot, match the majority, only unique answers), and co-op's shared lives: that
       episode settles once everyone has revealed it ("Settles when Joanna reaches Episode 3"). Words only, as decided: nothing
       blocks anyone.
+    - knocking people out (2026-12-31, `KnockoutLogic.waitsForAll`): somebody's cut once everyone still in has watched that episode,
+      and a cut that has fallen stays as it fell. Games made from then on (`settings.cutsWait`).
   - **Together**: watching at the same time is the watch along's planned night. The separate together mode stays dropped.
 - **The wizard says it on the game**: "At your own pace", or "At your own pace · syncs at the draft". (And at waivers, till 2026-12-25: a show's game waits for nobody now, and two of you can have the same new person. docs/design-round/replacements-build.md, slice 4.)
 - **Order.** Engine first: the catch-up loop for every kind of spec game, `paceOf(spec)` naming its sync points, the census,

@@ -374,6 +374,10 @@ export interface LeagueSettings {
   /** At its own pace, made before its first episode aired (StateLogic.GhostLogic.paceTogether): everyone started on the same episode,
    *  so it was drafted as a live game is. Set true, never stored false. */
   startedTogether?: boolean;
+  /** At its own pace on episodes that had aired: whoever's knocked out is once everybody still in has watched that episode
+   *  (StateLogic.KnockoutLogic.waitsForAll). Set as such a game is made (paceAll), never stored false: one without it was made before the
+   *  rule, and knocks nobody out until they've all watched everything. */
+  cutsWait?: boolean;
   /** Live and strict (docs/PLAN-own-pace-games.md, "Pace is the game's setting"; StateLogic.GhostLogic.pace): everything locks at
    *  airtime. Set true, never stored false: a live game without it keeps a move open until you've watched, or the next one airs. */
   lockAtAir?: boolean;
@@ -1099,6 +1103,9 @@ export interface LeagueState {
   /** A11 part 2b: a game of questions' race, cuts and lives as the server walked them over its answers on exactly this copy
    *  (StateLogic.AnswerLogic.withWalk): never stored; a copy that hides anything drops it. */
   answerWalk?: { ends: number | null; out: Record<string, number>; lives: Record<string, number>; shared: string[]; totals: Record<string, number> };
+  /** Who has been knocked out for good in a game that waits for everybody (settings.cutsWait, StateLogic.KnockoutLogic.settle): a cut
+   *  that has fallen stays as it fell. A copy cut at a mark cuts it too. */
+  knockedOut?: import("./sequence/index.js").KeptOut;
   /** C2 part 4c: a draft's own questions' points as the server graded them on exactly this copy (StateLogic.AnswerLogic.withLines):
    *  never stored; a copy that hides anything drops them. */
   answerLines?: import("./state-logic.js").AnswerLines;

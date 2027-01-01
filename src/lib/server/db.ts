@@ -27,6 +27,7 @@ import { stampCastValues } from "./sports/cast-values";
 import { stampPositionGroups } from "./sports/position-groups";
 import { stampProjections } from "./sports/projections";
 import { keepSportPace } from "./sport-pace";
+import { keepKnockedOut } from "./knocked-out";
 import { approvedCastForLeague, applyCastToState } from "./season-cast";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import { after } from "next/server";
@@ -147,6 +148,8 @@ export async function withLeagueLock(
     await revealAtClose(client, leagueId, state);
     // Teams of players (step A11 part 5, StateLogic.TeamLogic): kept once the game has started, so the mutation sees who's on which.
     StateLogic.TeamLogic.settle(state, Date.now());
+    // Who's been knocked out for good at your own pace (knocked-out.ts): kept before the mutation can correct a result or seat anyone.
+    await keepKnockedOut(client, leagueId, state);
     // A draft that opens at its game's start (step A12 part 1: a later stage's), as it opens: an exclusive one the seats no longer fit
     // among who's still in is shared from then on, so the mutation drafts as it will be played (stages.ts settleStageDraft).
     // A team sport's game at its own pace (docs/PLAN-sports-ready.md step 2.6): a seat the next game's start has passed moves on before
@@ -190,6 +193,8 @@ export async function withLeagueLock(
     // or seated someone; then who's new kept once the game has started, so the history changing mid-season moves nothing.
     await stampSeatHistory(client, leagueId, state, true);
     StateLogic.HandicapLogic.settle(state, Date.now());
+    // Whoever a cut everybody has now watched takes (a reveal is such a write).
+    await keepKnockedOut(client, leagueId, state);
     // Step A12 part 1 (stages.ts): a draft that opens at its start, opened by results the mutation applied. Whoever runs the game
     // hears when it's shared.
     const sharedDraft = sharedBefore ?? settleStageDraft(state);

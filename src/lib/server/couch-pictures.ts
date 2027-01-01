@@ -15,6 +15,16 @@ const KEY = /^team:[a-z0-9-]+\/[a-z0-9.-]+:[A-Za-z0-9_-]{1,40}$/;
 /** A team's key, as the sports provider names it ("team:football/nfl:12"). */
 export const teamKey = (league: string, teamId: string) => `team:${league}:${teamId}`;
 export const isPictureKey = (key: string) => KEY.test(key);
+/** A team's logo by itself, nothing behind it, as it's drawn on one of its team's colors: kept beside the team's finished square, which has its first color in it for good. In a game the color behind it is the one
+ *  its team has that night (src/new/sports/parts.tsx). Only logos the owner loaded have these (scripts/couch-team-pictures.js): a picture somebody puts up themselves stays as it is. */
+export const logoKey = (key: string, color: string) => `${key}-on-${color.replace("#", "").toLowerCase()}`;
+/** The team a key's for, whichever of its pictures it is. */
+const teamOf = (key: string) => key.replace(/-on-[0-9a-f]{6}$/, "");
+/** A logo by itself goes with the square it was loaded with: never one couch's over another's picture. */
+const together = <T extends { key: string; couch_id: string }>(rows: T[]) => {
+  const from = new Map(rows.map((r) => [r.key, r.couch_id]));
+  return rows.filter((r) => from.get(teamOf(r.key)) === r.couch_id);
+};
 
 /** Set (or replace) a couch's picture: a finished square, already checked. Answers its version. */
 export async function setCouchPicture(
@@ -28,7 +38,8 @@ export async function setCouchPicture(
   if (!TYPES.has(picture.type)) throw new HttpError(415, "That kind of picture isn't one we keep");
   if (!picture.bytes.length || picture.bytes.length > COUCH_PICTURE_MAX) throw new HttpError(413, "That picture is too big. Try another.");
   const { rows } = await pool.query(
-    `INSERT INTO couch_pictures (couch_id, key, picture, type, set_by, source) VALUES ($1, $2, $3, $4, $5, $6)
+    `WITH gone AS (DELETE FROM couch_pictures WHERE couch_id = $1 AND starts_with(key, $2 || '-on-') AND $6::text = 'upload')
+     INSERT INTO couch_pictures (couch_id, key, picture, type, set_by, source) VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (couch_id, key) DO UPDATE SET picture = EXCLUDED.picture, type = EXCLUDED.type, set_by = EXCLUDED.set_by,
        source = EXCLUDED.source, set_at = now(), version = couch_pictures.version + 1
      RETURNING version`,
@@ -37,9 +48,9 @@ export async function setCouchPicture(
   return rows[0].version as number;
 }
 
-/** Take a couch's picture away (its badge shows again). */
+/** Take a couch's picture away (its badge shows again), and the logo by itself that went with it. */
 export async function removeCouchPicture(couchId: string, key: string): Promise<boolean> {
-  const { rowCount } = await pool.query("DELETE FROM couch_pictures WHERE couch_id = $1 AND key = $2", [couchId, key]);
+  const { rowCount } = await pool.query("DELETE FROM couch_pictures WHERE couch_id = $1 AND (key = $2 OR starts_with(key, $2 || '-on-'))", [couchId, key]);
   return !!rowCount;
 }
 
@@ -62,10 +73,10 @@ const YOURS = `
       WHERE p.key LIKE 'team:%'`;
 const FIRST = "ORDER BY p.key, (p.couch_id = s.hub_couch) DESC NULLS LAST, p.set_at DESC";
 
-/** Your team pictures: each team's key to its picture's link (with its version, so a browser keeps it for good). */
+/** Your team pictures: each team's key to its picture's link (with its version, so a browser keeps it for good), and its logo's by itself (logoKey), where it has one. */
 export async function yourTeamPictures(viewerId: string): Promise<Record<string, string>> {
   const { rows } = await pool.query(`SELECT DISTINCT ON (p.key) p.key, p.couch_id, p.version ${YOURS} ${FIRST}`, [viewerId]);
-  return Object.fromEntries(rows.map((r) => [r.key as string, `/api/couches/${r.couch_id}/pictures?key=${encodeURIComponent(r.key as string)}&v=${r.version}`]));
+  return Object.fromEntries(together(rows).map((r) => [r.key as string, `/api/couches/${r.couch_id}/pictures?key=${encodeURIComponent(r.key as string)}&v=${r.version}`]));
 }
 
 // ---- for the party's page (gameyourshow.com/play) ----
@@ -99,11 +110,11 @@ async function shrunk(id: string, bytes: Buffer): Promise<string | null> {
   return made;
 }
 
-/** Your pictures for these teams of a league, by the team's id, each one whole in the answer: the party's page may reach no picture of the app's by its link. */
+/** Your pictures for these teams of a league, by the team's id ("19", and "19-on-a71930" for its logo by itself), each one whole in the answer: the party's page may reach no picture of the app's by its link. */
 export async function partyPictures(viewerId: string, league: string, teams: string[]): Promise<Record<string, string>> {
-  const { rows } = await pool.query<{ key: string; couch_id: string; version: number; set_at: Date }>(`SELECT DISTINCT ON (p.key) p.key, p.couch_id, p.version, p.set_at ${YOURS} AND p.key = ANY($2) ${FIRST}`, [viewerId, teams.map((t) => teamKey(league, t))]);
+  const { rows } = await pool.query<{ key: string; couch_id: string; version: number; set_at: Date }>(`SELECT DISTINCT ON (p.key) p.key, p.couch_id, p.version, p.set_at ${YOURS} AND regexp_replace(p.key, '-on-[0-9a-f]{6}$', '') = ANY($2) ${FIRST}`, [viewerId, teams.map((t) => teamKey(league, t))]);
   // (When it was set too: one taken away and another put there begins its versions again.)
-  const all = rows.map((r) => ({ ...r, id: `${r.couch_id} ${r.key} ${r.version} ${r.set_at.getTime()}`, team: r.key.slice(teamKey(league, "").length) }));
+  const all = together(rows).map((r) => ({ ...r, id: `${r.couch_id} ${r.key} ${r.version} ${r.set_at.getTime()}`, team: r.key.slice(teamKey(league, "").length) }));
   const need = all.filter((r) => !small.has(r.id));
   const bytes = need.length
     ? new Map((await pool.query<{ couch_id: string; key: string; picture: Buffer }>("SELECT p.couch_id, p.key, p.picture FROM couch_pictures p JOIN unnest($1::uuid[], $2::text[]) AS n(couch_id, key) USING (couch_id, key)", [need.map((r) => r.couch_id), need.map((r) => r.key)])).rows.map((r) => [`${r.couch_id} ${r.key}`, r.picture]))
