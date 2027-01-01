@@ -16,13 +16,14 @@ import { useFinalLine } from "../final-words";
 import { usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
-import { useSheetHistory } from "../ui/sheet-history";
+import { keepPlace, keptPlace, useSheetHistory } from "../ui/sheet-history";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { first } from "./moves";
-import { EpisodeGifStrip, GifsAction, GifsBeat, showLabel, type GifTarget } from "./react";
+import { EpisodeGifButton, GifsAction, GifsBeat, showLabel, type GifTarget } from "./react";
 import { Face } from "./parts";
 import { lacksResults, openEpisodeAsk } from "./episode-ask";
+import { RevealEnd } from "./reveal-end";
 import { dropKeptReveal, inTurn, keepInTurn, keptReveal, readInTurn, turnOver } from "./reveal-prefetch";
 import { WatchedSheet } from "./reveal-ask";
 import { SeenTeamsFirst, teamsFirst } from "./pace-plate";
@@ -68,12 +69,15 @@ import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 // The design round's step 4 (docs/design-round/step4-episodes-spec.md, "The reveal, beat by beat"): it opens on the show's art,
 // "Last time on" the show, with every game it covers named before the first result; the couch's GIFs are a beat only once
 // someone has added one (else the end offers yours); each game is a beat of its own, a lineup drawn as signed bars on one scale;
-// the end has one primary. A game at your own pace plays the same screen (PaceRevealScreen), from its catch-up reveal.
+// the end has one yellow, the next thing to do (reveal-end.tsx). A game at your own pace plays the same screen (PaceRevealScreen), from its catch-up reveal.
 //
 // Several in turn (the user, 2026-12-22, catching up on Below Deck: "it'd make more sense to tap thru instead of tapping the button to get
 // to the next episode"): one story a tap at a time. The tap after an episode's last slide opens the next one's title card, a tap at the
-// left goes back, across episodes too, and Skip all leaves the lot. Every slide says which episode it's for. The last one said to be seen
-// ends on Back alone: one that hasn't been is asked about on the page, on purpose, never by a button under a thumb that's tapping through.
+// left goes back, across episodes too, and Skip all leaves the lot. Every slide says which episode it's for. After the last one said to be
+// seen comes the next one to watch, which shows nothing and starts nothing (the user's yes to the drawing, 2027-01-01).
+//
+// The page loaded again partway (a pull down, a phone that put the app away) opens on the card you were on, and the phone's Back goes on from
+// there a card at a time. Its place is kept on the history's own entry (`Place`, ui/sheet-history.ts keepPlace).
 //
 // The morning update (step 8; the mock's stages.js finalUpdate) is a sheet, not the reveal again: once an episode you
 // revealed early has its final scores, "So far last night +14 > Final +22", who added what this morning, and the table
@@ -84,8 +88,15 @@ export type Run = { from: number; to: number };
 /** The reveal asked for, on the show it was asked on (`season`: one show's never answers another's): by a tap; by a link's ask answered
  *  Yes here (`yes`, until the reveal closes: a link after that asks again); or by its end's next (`over`, the episode of the link it
  *  moves on from: askNext). `run`: one of several in turn; `end`: opened on its last slide (going back to it from the one after). */
-type Asked = { season: string; n: number; replay: boolean; over?: number; yes?: true; run?: Run; end?: true };
-let asked: Asked | null = null;
+type Asked = { season: string; n: number; replay: boolean; over?: number; yes?: true; run?: Run; end?: true; /** Read back from a page loaded again. */ kept?: true };
+
+/** A card, by its name; `i` for one that's gone since (somebody picked for); `opened`: the quiet game Your night's line opened. */
+export type Card = { key: string; i: number; opened: string | null };
+/** The episode on screen and the card of it (none on the first), with what was asked for where the address doesn't say. */
+type Place = { season: string; n: number; replay: boolean; card: Card | null; asked: Asked | null };
+const loadedOn = typeof window !== "undefined" && new URL(window.location.href).searchParams.get("page") === "reveal" ? keptPlace<Place>() : null;
+let here: Place | null = loadedOn;
+let asked: Asked | null = loadedOn?.asked ? { ...loadedOn.asked, kept: true } : null;
 
 // A reveal left before its end (the phone's back, a closed page: BACKLOG 291): kept in this browser so Tonight can offer it again
 // (LeftRevealRow), until it's watched or set aside; one of several, with the last of them ("6-7"), so what's left of the run is offered.
@@ -130,6 +141,7 @@ const listeners = new Set<() => void>();
 let settling: Promise<unknown> = Promise.resolve();
 
 function ask(season: string, n: number, o: Partial<Omit<Asked, "season" | "n">> = {}) {
+  here = null;
   asked = { season, n, ...o, replay: !!o.replay };
   listeners.forEach((l) => l());
 }
@@ -229,12 +241,14 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
   // Closed, a link to that episode is a link to it again, asked again (a push later, Home's plate, after a watcher's Undo), and a run is over.
   useEffect(() => {
     if (page.open) return;
+    // (Another page up over it, its Watch: Back from there is the card you left.)
+    if (!new URL(window.location.href).searchParams.get("page")) here = null;
     if (asked) asked = { ...asked, over: undefined, yes: undefined, run: undefined, end: undefined };
     turnOver();
   }, [page.open]);
-  // A link's episode first: an earlier tap's is still in `asked`. Only ever what was asked for: with nothing (the phone reloaded the page
-  // under it) it played the next one whose results were in, and a reveal writes as it opens, so a reload revealed an episode nobody had said
-  // they'd seen, then the next, to the season's end.
+  // A link's episode first: an earlier tap's is still in `asked`. Only ever what was asked for: with nothing it played the next one whose
+  // results were in, and a reveal writes as it opens, so a reload revealed an episode nobody had said they'd seen, then the next, to the
+  // season's end. A page loaded again has the one it was on, and only once the show's read says you're past it: never another account's.
   const n = linked ?? tapped?.n ?? null;
   const replay = !linked && !!tapped?.replay;
   const run = linked == null ? (tapped?.run ?? null) : null;
@@ -246,17 +260,20 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
   const fromLink = page.open && linked != null && !replay && params.get("watched") !== "1" && !yes(tapped);
   const whereKnown = show.known && (!!show.space || !!show.error);
   const unasked = fromLink && (!whereKnown || linked > (show.seenThrough ?? 0));
+  const keptAsk = page.open && linked == null && !!tapped?.kept;
+  const past = whereKnown && n != null && n <= (show.seenThrough ?? 0);
   // Until it's answered the reveal isn't up: Tonight under it, then the ask over Tonight.
-  const up = page.open && !unasked;
+  const up = page.open && !unasked && (!keptAsk || past);
   // At your own pace with no team yet, nothing can be shown: that's asked for first, and this goes on once there is one.
   const held = unasked && whereKnown && linked != null ? teamsFirst(show, linked) : null;
-  // Nothing to play: back to the show under it, never a black screen with no way out.
-  const lost = page.open && n == null;
+  // Nothing to play: back to the show under it, never a black screen with no way out. (Not on the server's own draw, which can't know what was
+  // asked for: a page loaded again closed on that.)
+  const mounted = useSyncExternalStore(noop, () => true, () => false);
+  const lost = mounted && page.open && (n == null || (keptAsk && whereKnown && !past));
   useEffect(() => {
     if (lost) page.close();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `page` is made anew each time it's drawn
   }, [lost]);
-  const mounted = useSyncExternalStore(noop, () => true, () => false);
   if (!mounted) return null;
   return createPortal(
     <div
@@ -269,7 +286,25 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
         up ? "visible opacity-100" : "invisible opacity-0"
       }`}
     >
-      {up && n != null && <Broadcast key={`${n}${replay ? "-again" : ""}`} show={show} seasonId={seasonId} n={n} replay={replay} run={run} atEnd={run != null && !!tapped?.end} onClose={page.close} />}
+      {up && n != null && (
+        <Broadcast
+          key={`${n}${replay ? "-again" : ""}`}
+          show={show}
+          seasonId={seasonId}
+          n={n}
+          replay={replay}
+          run={run}
+          atEnd={run != null && !!tapped?.end}
+          onPlace={(card) => {
+            here = { season: seasonId, n, replay, card, asked: linked == null ? asked : null };
+            keepPlace(here);
+          }}
+          onClose={() => {
+            here = null;
+            page.close();
+          }}
+        />
+      )}
       {/* Its Yes plays it (the address says so before the ask closes); Not yet, or Back, closes the reveal with nothing written. */}
       {held && <SeenTeamsFirst show={show} g={held} onClose={page.close} />}
       {unasked && whereKnown && linked != null && !held && (
@@ -298,7 +333,9 @@ function useRevealPlay(show: ShowData, seasonId: string, ids: string[]): GameVie
   return [...(running ?? []), ...left];
 }
 
-function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: ShowData; seasonId: string; n: number; replay: boolean; /** One of several in turn. */ run: Run | null; /** Come back to from the one after: its last slide. */ atEnd: boolean; onClose: () => void }) {
+function Broadcast({ show, seasonId, n, replay, run, atEnd, onPlace, onClose }: { show: ShowData; seasonId: string; n: number; replay: boolean; /** One of several in turn. */ run: Run | null; /** Come back to from the one after: its last slide. */ atEnd: boolean; /** The card it's on, each time that changes (none: its first). */ onPlace: (card: Card | null) => void; onClose: () => void }) {
+  // Where it was, for a page loaded again or come back to.
+  const [from] = useState(() => (here?.season === seasonId && here.n === n && here.replay === replay ? here : null));
   // Written already by its ask's Yes, or here already from the run (reveal-prefetch.ts): its first card at once, no loading frame (the
   // user, 2026-12-19).
   const [r, setR] = useState<SeasonReveal | null>(() => (replay ? null : (run && inTurn(seasonId, n)) || keptReveal(seasonId, n)));
@@ -387,6 +424,10 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
   const [nextAsk, setNextAsk] = useState(false);
   // Offered, and asked first: its results are in, and you haven't said you've seen it (or a move of yours comes before it).
   const offers = !!r?.next && !replay && !goesOn;
+  // The next one to watch: aired, and not one they've said they've seen (the rest of a run a move stopped is to reveal; so is a sport's week).
+  const isShow = !sportsLeague && show.header?.show.kind !== "sport";
+  const after1 = r?.next ?? (n < show.latestAired && n + 1 > (show.seenThrough ?? 0) ? n + 1 : null);
+  const toWatch = r && isShow && !replay && !goesOn && after1 != null && !(run && after1 <= run.to) ? after1 : null;
   // Back when you passed on the next one: Not yet, so Tonight doesn't ask again under your thumb.
   const backPassing = () => {
     stepEnd.later(show.latestAired);
@@ -454,6 +495,8 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
         // The last of several told in a row ends on what they came to together.
         together={run && n === run.to && n > run.from && r ? { from: run.from, nights: [...Array.from({ length: n - run.from }, (_, i) => inTurn(seasonId, run.from + i)?.slides), r.slides] } : null}
         atEnd={atEnd}
+        from={from}
+        onPlace={onPlace}
         onNext={next != null && !stops ? goOn : undefined}
         onPrev={run && n > run.from ? () => askNext(seasonId, n - 1, { run, end: true }) : undefined}
         // A watcher's: the next one by name, beside the marks on every slide (on a show you play it's on the end, with what's yours to do).
@@ -484,103 +527,55 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
         end={
           r && (
             <>
-              {/* Your slot in the couch's GIFs for this episode (the user, 2026-11-17: ask for a GIF per episode you watch, cleanly):
-                  Last time's strip, yours first, one tap to add it, nothing to skip. Each episode of a recap in turn ends on its own. */}
-              {toGet && (
-                <Btn
-                  tone="must"
-                  wide
-                  data-reveal-get={toGet}
-                  onClick={() => {
-                    onClose();
-                    openStory({ seasonId, leagueId: toGet, episode: n, get: true });
-                  }}
-                >
-                  Get the answers
-                </Btn>
-              )}
-              {/* The move due next first (round e3f: under the GIF tile and Share it came fourth). */}
-              {dueMove && (
-                <Btn
-                  tone="must"
-                  wide
-                  data-reveal-move={dueMove.tag}
-                  onClick={() => {
-                    onClose();
-                    stripGo(dueMove);
-                  }}
-                >
-                  {dueMove.act ?? `${dueMove.tag} · ${dueMove.title}`}
-                </Btn>
-              )}
-              {!show.readOnly && <EpisodeGifStrip target={gifTarget} ep={show.words.ep} cols={4} />}
-              {((games && !quiet) || goesOn || offers) && (
-                // On one line, the next one always at its right (the last slide's table keeps the room); a sport's under each other, for a game's
-                // name ("Reveal Cowboys at Giants, Week 12").
-                <div className={`grid gap-2.5 ${games && !quiet && (goesOn || offers) && !sportsLeague ? "grid-cols-2" : ""}`}>
-                  {games && !quiet && (
-                    <Btn wide className="px-2" onClick={() => setSharing(true)}>
-                      {!goesOn && !offers && <Send className="size-[18px] flex-none" aria-hidden />}
-                      {sportsLeague ? "Share your week" : "Share your night"}
-                    </Btn>
-                  )}
-                  {goesOn ? (
-                    // One of several you've said you've seen: on to the next, with nothing asked again (a tap on the slide does the same).
-                    <Btn tone="must" wide className="px-2" data-reveal-next={next} aria-busy={(waiting && !caught) || undefined} onClick={goOn}>
-                      {waiting && !caught ? "One moment…" : `Reveal ${epName(show.words, next!, "long")}`}
-                    </Btn>
-                  ) : (
-                    // The next one: a show's to watch (they haven't said they've seen it: partway-spec.md), a sport's to show, asked first; so is the rest
-                    // of a run a move stopped, whose episodes they have said they've seen.
-                    offers && !sportsLeague && show.header?.show.kind !== "sport" && !(run && r.next! <= run.to) ? (
-                      <Btn
-                        wide
-                        className="px-2"
-                        data-watch-next={r.next!}
-                        onClick={() => {
+              <RevealEnd
+                move={
+                  toGet
+                    ? {
+                        label: "Get the answers",
+                        data: { "data-reveal-get": toGet },
+                        go: () => {
+                          onClose();
+                          openStory({ seasonId, leagueId: toGet, episode: n, get: true });
+                        },
+                      }
+                    : dueMove
+                      ? {
+                          label: dueMove.act ?? `${dueMove.tag} · ${dueMove.title}`,
+                          data: { "data-reveal-move": dueMove.tag },
+                          go: () => {
+                            onClose();
+                            stripGo(dueMove);
+                          },
+                        }
+                      : null
+                }
+                watch={
+                  toWatch == null
+                    ? null
+                    : {
+                        label: `Watch ${epName(show.words, toWatch, "long")}`,
+                        data: { "data-watch-next": toWatch },
+                        go: () => {
                           stepEnd.later(show.latestAired);
-                          nav.push(paths.watch(seasonId, r.next!));
-                        }}
-                      >
-                        Watch {epName(show.words, r.next!, "long")}
-                      </Btn>
-                    ) : offers && (
-                      <Btn wide className="px-2" data-reveal-next={r.next!} onClick={() => setNextAsk(true)}>
-                        Reveal {epName(show.words, r.next!, "long")}
-                      </Btn>
-                    )
-                  )}
-                </div>
-              )}
-              {/* A replay goes back: the next one isn't a replay's to reveal. */}
-              {goesOn ? (
-                <button type="button" data-reveal-back onClick={leave} className="h-11 text-row font-semibold text-muted-foreground">
-                  Back to {sportGame ? "the game" : name}
-                </button>
-              ) : offers ? (
-                <>
-                  <WatchedSheet open={nextAsk} onOpenChange={setNextAsk} show={show} seasonId={seasonId} n={r.next!} play onReveal={() => askNext(seasonId, r.next!, { run: run && r.next! <= run.to ? run : undefined })} />
-                  {/* You haven't said you've seen it, so Back is the loud one, last, under the thumb: the safe answer (the user, 2026-12-22,
-                      of a watcher's end). */}
-                  {dueMove || toGet ? (
-                    <button type="button" data-reveal-back onClick={backPassing} className="h-11 text-row font-semibold text-muted-foreground">
-                      Back to {sportGame ? "the game" : name}
-                    </button>
-                  ) : (
-                    <Btn tone="must" wide data-reveal-back onClick={backPassing}>
-                      Back to {sportGame ? "the game" : name}
-                    </Btn>
-                  )}
-                </>
-              ) : !show.plays && next != null ? null : dueMove || toGet ? (
-                <button type="button" data-reveal-back onClick={leave} className="h-11 text-row font-semibold text-muted-foreground">
-                  Back to {sportGame ? "the game" : name}
-                </button>
-              ) : (
-                <Btn tone="must" wide data-reveal-back onClick={leave}>
-                  Back to {sportGame ? "the game" : name}
-                </Btn>
-              )}
+                          nav.push(paths.watch(seasonId, toWatch));
+                        },
+                      }
+                }
+                reveal={
+                  // One of several you've said you've seen: on to the next, with nothing asked again (a tap on the slide does the same). Else a sport's, or
+                  // the rest of a run a move stopped: asked first.
+                  goesOn
+                    ? { label: waiting && !caught ? "One moment…" : `Reveal ${epName(show.words, next!, "long")}`, data: { "data-reveal-next": next! }, busy: waiting && !caught, go: goOn }
+                    : offers && toWatch == null
+                      ? { label: `Reveal ${epName(show.words, r.next!, "long")}`, data: { "data-reveal-next": r.next! }, go: () => setNextAsk(true) }
+                      : null
+                }
+                gif={show.readOnly ? null : <EpisodeGifButton target={gifTarget} />}
+                onShare={games && !quiet ? () => setSharing(true) : null}
+                // (A watcher's, between two of a run: Skip all, at the top, is the way out.)
+                back={!show.plays && next != null ? null : { label: `Back to ${sportGame ? "the game" : name}`, go: offers ? backPassing : leave }}
+              />
+              {offers && <WatchedSheet open={nextAsk} onOpenChange={setNextAsk} show={show} seasonId={seasonId} n={r.next!} play onReveal={() => askNext(seasonId, r.next!, { run: run && r.next! <= run.to ? run : undefined })} />}
             </>
           )
         }
@@ -610,6 +605,8 @@ function Beats({
   run = null,
   together = null,
   atEnd = false,
+  from = null,
+  onPlace,
   onNext,
   onPrev,
   nextUp = null,
@@ -646,6 +643,9 @@ function Beats({
   together?: { from: number; nights: (SeasonReveal["slides"] | undefined)[] } | null;
   /** It opens on its last beat (come back to from the episode after). */
   atEnd?: boolean;
+  /** It was up before, on this card: a page loaded again, or come back to. */
+  from?: { card: Card | null } | null;
+  onPlace?: (card: Card | null) => void;
   onNext?: () => void;
   onPrev?: () => void;
   /** The next episode by name, beside the marks: what a tap past the last slide brings, and a way past the rest of this one's. */
@@ -685,10 +685,12 @@ function Beats({
   /** Its last beat reached: an earlier left-early note for it goes. */
   onEnd?: () => void;
 }) {
-  const [k, setK] = useState(atEnd ? Infinity : 0);
+  // The card to go back to, until what it's made from is here.
+  const [going, setGoing] = useState(from?.card ?? null);
+  const [k, setK] = useState(atEnd && !from?.card ? Infinity : 0);
   const [allGames, setAllGames] = useState(false);
   // Your night's line tapped (your-night.tsx): that game's slide, a quiet one's too; the left edge goes back to the lines.
-  const [opened, setOpened] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(from?.card?.opened ?? null);
   // The couch's GIFs come in on their own: once you're past where their slide goes, or on the last one, they stay in the end's strip, never
   // a slide pushed in under a thumb.
   const [noGifs, setNoGifs] = useState(false);
@@ -701,7 +703,8 @@ function Beats({
   const nightIds = new Set(nights.map((a) => a.leagueId));
   const open = stories?.open ?? [];
   const episode = episodeName ?? `Episode ${n}`;
-  const opener = <Opener n={n} r={r} name={name} airAt={airAt} covers={covers} replay={replay} episode={episode} sport={!!league} next={!!run && !run.first} error={error} />;
+  // (Nothing yet on the way back to another card; and its first card, come back to, is as it was: never "Final scores are in".)
+  const opener = going && !error ? null : <Opener n={n} r={r} name={name} airAt={airAt} covers={covers} replay={replay || !!from} episode={episode} sport={!!league} next={!!run && !run.first} error={error} />;
   // The picks it ends on, and the ones done with: picked, or left for later.
   const [came] = useState(() => Date.now());
   const [picked, setPicked] = useState<string[]>([]);
@@ -789,6 +792,12 @@ function Beats({
   const beats: Beat[] = [...night, ...(r && gifs && !noGifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []), ...yours, ...picks];
   const last = k >= beats.length - 1;
   const at = Math.min(k, beats.length - 1);
+  if (going && r) {
+    // One that isn't there any more (the GIFs, not in yet; somebody picked for): the one before it.
+    const i = beats.findIndex((b) => b.key === going.key);
+    setGoing(null);
+    setK(i >= 0 ? i : Math.max(0, Math.min(going.i, beats.length) - 1));
+  }
   // Somebody to pick: its faces are what's tapped, so a tap beside them goes nowhere; Done or Later goes on.
   const pick = beats[at].pick && !atEnd && !picked.includes(beats[at].pick.leagueId) ? beats[at].pick : null;
   const pickDone = () => {
@@ -797,6 +806,7 @@ function Beats({
     if (!last) setK(at + 1);
   };
   const back = () => {
+    if (going) return setGoing(null);
     // From a slide its line opened, back to the lines.
     if (opened && beats[at].key === `slide-${opened}`) {
       setOpened(null);
@@ -805,7 +815,14 @@ function Beats({
     else onPrev?.();
   };
   // The phone's Back is this one, a card at a time, until there's none before it: then it leaves.
-  useSheetHistory(at > 0 || !!onPrev, stay, back);
+  useSheetHistory(at > 0 || !!onPrev || !!going, stay, back);
+  // Said on the history's entry, once that step is there (after it, so its effect runs after that one's).
+  const placing = useRef(onPlace);
+  useEffect(() => void (placing.current = onPlace));
+  const beatKey = beats[at].key;
+  useEffect(() => {
+    if (!going) placing.current?.(at > 0 ? { key: beatKey, i: at, opened } : null);
+  }, [going, at, beatKey, opened]);
   const on = () => {
     // (Nothing to go on to until it's here: taps while it loaded used to skip the slides they never saw.)
     if (!r) return;
@@ -844,7 +861,7 @@ function Beats({
     if (cameOn) stage.current?.focus({ preventScroll: true });
   }, [cameOn]);
 
-  const opening = beats[at].key === "open" && !!art?.artUrl;
+  const opening = beats[at].key === "open" && !going && !!art?.artUrl;
   // (A head to head's slide is longer than a screen and has its own to open, so it scrolls; a tap anywhere else on it still goes on.)
   const duel = !!beats[at].duel;
   const lined = beats[at].key === "yours" || !!pick || duel;
@@ -1048,7 +1065,7 @@ export function paceBeats(reveals: CatchUpReveal[], across: PaceNight | null = n
  * A game at your own pace's reveal, full screen (step 4: one reveal, the same showcase, not a sheet): the beats of what each
  * game's catch-up reveal returned, and `end`, the way on (the next episode's move, Done for now, how you finished).
  */
-export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: { show: ShowData; reveals: CatchUpReveal[] | null; night?: PaceNight | null; end: ReactNode; onClose: () => void }) {
+export function PaceRevealScreen({ show, reveals, night = null, end, from = null, onPlace, onClose }: { show: ShowData; reveals: CatchUpReveal[] | null; night?: PaceNight | null; end: ReactNode; from?: { card: Card | null } | null; onPlace?: (card: Card | null) => void; onClose: () => void }) {
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   const play = useRevealPlay(show, show.header?.seasonId ?? "", show.header ? (reveals ?? []).map((x) => x.leagueId) : []);
   if (!mounted) return null;
@@ -1064,6 +1081,8 @@ export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: 
         reveals ? "visible opacity-100" : "invisible opacity-0"
       }`}
     >
+      {/* (Before its cards, whose own Backs are over this one.) */}
+      {reveals && reveals.length > 0 && <BackCloses onClose={onClose} />}
       {reveals && reveals.length > 0 && (
         <Beats
           key={reveals[0].episode}
@@ -1082,12 +1101,20 @@ export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: 
           art={show.header ? { seasonId: show.header.seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
           picking={show.header ? { seasonId: show.header.seasonId, words: show.words } : null}
           end={end}
+          from={from}
+          onPlace={onPlace}
           onClose={onClose}
         />
       )}
     </div>,
     document.body
   );
+}
+
+/** The phone's Back on its first card: back to the page it opened over. */
+function BackCloses({ onClose }: { onClose: () => void }) {
+  useSheetHistory(true, onClose);
+  return null;
 }
 
 // ---------- the beats ----------
