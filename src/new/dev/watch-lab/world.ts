@@ -42,32 +42,95 @@ export function likely(t: number, calls: Call[], who: string | null): Moment[] {
 /** Yours: what you've called, at the time it was. `on`: it put a clock that had fallen behind right, by this many seconds. */
 export interface Call { id: number; who: string; moment: string; t: number; on?: number }
 
-/** An hour and six minutes with no adverts. */
+/** An hour and six minutes with no adverts, and how long it was on television with them. */
 export const LENGTH = 66 * 60;
+export const AIRED = 90 * 60;
 /** "Any ads in it?", which is all that has to be known: what the number on their television counts, and whether anything stops it. `stream`: none in it, or none they see. */
 export type Copy = "live" | "stream" | "ads" | "rec";
-export const COPIES: Record<Copy, { name: string; secs: number | null }> = { live: { name: "I’m watching live", secs: null }, stream: { name: "None", secs: LENGTH }, ads: { name: "I have to watch them", secs: LENGTH }, rec: { name: "I can skip them", secs: 90 * 60 } };
+/** `secs`: how long we'd guess theirs says it is. */
+export const COPIES: Record<Copy, { name: string; secs: number | null }> = { live: { name: "I’m watching live", secs: null }, stream: { name: "None", secs: LENGTH }, ads: { name: "I have to watch them", secs: LENGTH }, rec: { name: "I can skip them", secs: AIRED } };
 /** Chosen for somebody who's never said: wrong this way is only ever late. */
 export const UNSAID: Copy = "ads";
 /** Where the commercials fell in the episode, and how long each was: learned from the same moment scored on a copy with them and on one without, and from where people said they'd skipped. */
 export const BREAKS: [from: number, secs: number][] = [[570, 200], [1060, 205], [1450, 210], [1880, 205], [2360, 200], [2830, 210], [3360, 210]];
-/** The number on their television: a recording's counts the commercials it's been through. */
-export const onTv = (t: number, copy: Copy) => t + (copy === "rec" || copy === "live" ? BREAKS.reduce((n, [from, secs]) => n + (from < t ? secs : 0), 0) : 0);
+/** Of an hour on television, the ads: 17 minutes, almost without change, in 582 episodes (how long each was on for, against how long it runs without them). So a night's total is known from its length, and only each break's isn't. */
+export const ADS_OF = 17 / 60;
+/** What a break nobody's shown us is taken for: a sixth less than that channel's usual one, or two minutes where we don't know it. Three minutes, for this one. */
+export const breakOf = (usual: number | null) => (usual ? Math.round(usual / 12) * 10 : 120);
+export const USUAL = 218;
+/** A second of ours, where the ads can't be skipped and the number stops for them: a little less than one, so they're spread through the evening and nobody's asked for any. Eleven minutes of them an hour, more than any service
+ *  was measured at. */
+const SLOW = 60 / 71;
+
+/* ---- How long theirs says it is ---- */
+/** How their television's number runs, from what they answered and how long they say it is. */
+export interface Reading {
+  copy: Copy;
+  /** Of the ads it was on with, the share their number counts: 1, all of them; 0, none. */
+  ads: number;
+  /** A second of ours. */
+  pace: number;
+  /** Skipped ads is there for them. */
+  skips: boolean;
+  /** How much later than usual the talk comes, in seconds: what their length leaves unsure. */
+  hold: number;
+  /** The number on their television when it's over. */
+  end: number;
+  /** What they've typed doesn't go with what they answered: there are ads in that long, or there are none. */
+  odd: "ads" | "none" | null;
+}
+/** A length this far from what we'd expect is somebody's rounding, or a minute of something at the end. */
+const ABOUT = 180;
+/** A slip: under six tenths of how long it was on television, or three times it. */
+export const slip = (secs: number): "short" | "long" | null => (secs < AIRED * 0.6 ? "short" : secs > AIRED * 3 ? "long" : null);
+/** `typed`: how long they say it is; null, our guess. Late is safe and early is a spoiler, so what doesn't fit takes the later of what it could be. */
+export function reading(copy: Copy, typed: number | null = null): Reading {
+  if (copy === "live") return { copy, ads: 1, pace: 1, skips: false, hold: 0, end: AIRED, odd: null };
+  const long = typed ?? COPIES[copy].secs!, over = long - LENGTH;
+  // Longer than the episode, so its number has ads in it.
+  if (over <= ABOUT) return { copy, ads: 0, pace: copy === "stream" ? 1 : SLOW, skips: false, hold: 0, end: long, odd: copy === "rec" ? "none" : null };
+  // Over what it was on for: a recording's spare minutes, which could all be at the front. Under it: fewer ads than it was on with, and nobody's shown us which.
+  // And with no way past them, it could still be one that stops for them, with a break before any of the airing's: a minute and a half.
+  const hold = Math.max(copy === "rec" ? 0 : 90, long > AIRED ? Math.min(300, long - AIRED) : Math.min(ABOUT, AIRED - long));
+  return { copy, ads: Math.min(1, over / (AIRED - LENGTH)), pace: 1, skips: copy === "rec", hold, end: long, odd: copy === "stream" ? "ads" : null };
+}
+type How = Copy | Reading;
+const as = (how: How): Reading => (typeof how === "string" ? reading(how) : how);
+const before = (t: number) => BREAKS.reduce((n, [from, secs]) => n + (from < t ? secs : 0), 0);
+const allOf = (r: Reading) => Math.round(r.ads * before(Infinity));
+/** The number on their television: it's been through the commercials it counts. Fewer than it was on with, and they're taken to be the first ones, whole: the latest they could be. */
+export const onTv = (t: number, how: How) => t + Math.min(before(t), allOf(as(how)));
 /** And back: where in the episode that is (in the middle of a break, its start). */
-export const fromTv = (n: number, copy: Copy) => {
-  if (copy === "stream" || copy === "ads") return n;
-  let t = n;
-  for (const [from, secs] of BREAKS) {
-    if (t <= from) return t;
+export const fromTv = (n: number, how: How) => {
+  let t = n, left = allOf(as(how));
+  for (const [from, all] of BREAKS) {
+    const secs = Math.min(all, left);
+    if (t <= from || !secs) return t;
     if (t - from < secs) return from;
     t -= secs;
+    left -= secs;
   }
   return t;
 };
-/** The number on their television when it's over. */
-export const endOf = (copy: Copy) => onTv(LENGTH, copy);
-/** A second of ours. With commercials that can't be skipped it's a little less than one, so the breaks are spread through the evening and nobody's asked for any: eleven minutes of them an hour, more than any service was measured at. */
-export const paceOf = (copy: Copy) => (copy === "ads" ? 60 / 71 : 1);
+/** They've said something else about it, or typed another length: what their number is then. Never further on. One that counts ads is what it is, and so is one we'd thought didn't; one that doesn't is where they were in the episode. */
+export const carry = (n: number, from: How, to: How) => Math.min(as(to).end, as(to).ads || !as(from).ads ? n : Math.floor(fromTv(n, from)));
+/** "1 hr 6 min". */
+export const long = (secs: number) => ((h, m) => [h && `${h} hr`, (m || !h) && `${m} min`].filter(Boolean).join(" "))(Math.floor(Math.round(secs / 60) / 60), Math.round(secs / 60) % 60);
+/** What's in the two boxes, hours and minutes, after one of them's been typed in, and which is typed in next. Nobody has to know which way their player says it: an hour is never four, so 66 or 106 typed under hours goes over
+ *  to the minutes; one that's all there at once ("1:06:12", "1h 6m", "66 min") goes where it belongs; seconds are left out. */
+export function typedIn(was: { h: string; m: string }, box: "h" | "m", typed: string): { h: string; m: string; next: "h" | "m" } {
+  const parts = typed.match(/\d+/g) ?? [], one = (parts[0] ?? "").slice(0, 5), mins = /^\D*\d+\s*m/i.test(typed);
+  if (parts.length > 1 && !mins && (box === "h" || Number(one) < 4)) return { h: String(Number(one)), m: parts[1].slice(0, 2), next: "m" };
+  // (A clock's digits with nothing between them: 10612, or 0106.)
+  if (one.length > 4) return { h: one.slice(0, -4), m: one.slice(-4, -2), next: "m" };
+  if (one.length > 2 && one[0] === "0" && box === "m") return { h: was.h, m: one.slice(0, 2), next: "m" };
+  if (one.length > 2 && one[0] === "0") return { h: String(Number(one.slice(0, 2))), m: one.slice(2, 4), next: "m" };
+  if (box === "m") return { h: was.h, m: one, next: "m" };
+  if (mins || Number(one) > 3) return { h: "", m: one, next: "m" };
+  return { h: one, m: was.m, next: one && /\D\s*$/.test(typed) ? "m" : "h" };
+}
+/** The two boxes, in seconds; null with nothing in them. */
+export const boxed = ({ h, m }: { h: string; m: string }) => (h || m ? Number(h) * 3600 + Number(m) * 60 : null);
 
 /** Where a clock is, and which breaks it knows they're past; where nobody's shown us the breaks, where it was after each tap. */
 export interface Spot { n: number; told: number[]; taps?: number[] }
@@ -82,36 +145,36 @@ export function skipAds({ n, told }: Spot): Spot {
   // At the very break we thought: the clock was right, so whatever came before it has been sat through or told.
   return end >= by ? { n: end, told: all.filter((x) => x.i <= one.i).map((x) => x.i) } : { n: by, told: [...told, one.i] };
 }
-/** Of an hour on television, the ads: 17 minutes, almost without change, in 582 episodes (how long each was on for, against how long it runs without them). So a night's total is known from its length, and only each break's isn't. */
-export const ADS_OF = 17 / 60;
-/** What a break nobody's shown us is taken for: a sixth less than that channel's usual one, or two minutes where we don't know it. Three minutes, for this one. */
-export const breakOf = (usual: number | null) => (usual ? Math.round(usual / 12) * 10 : 120);
-export const USUAL = 218;
 /** Skipped ads, where nobody's shown us this episode's breaks. That long from where the break began, so on by half a minute less: our clock ran while they skipped it. Not past the night's whole total; and again within four
- *  minutes only if that many ads could have gone by, since somebody who isn't sure the first one took taps twice. */
-export function skipBlind({ n, told, taps = [] }: Spot, worth = breakOf(USUAL), airing = 90 * 60): Spot {
+ *  minutes only if that many ads could have gone by, since somebody who isn't sure the first one took taps twice. `length`, and the `share` of it that's ads. */
+export function skipBlind({ n, told, taps = [] }: Spot, worth = breakOf(USUAL), length = AIRED, share = ADS_OF): Spot {
   const ads = (taps.length + 1) * worth, again = taps.length > 0 && n - taps.at(-1)! < 240;
-  if (ads > airing * ADS_OF + 60 || (again && ads > n * ADS_OF + 60)) return { n, told, taps };
-  const to = n + worth - 30;
+  if (ads > length * share + 60 || (again && ads > n * share + 60)) return { n, told, taps };
+  const to = n + Math.max(10, worth - 30);
   return { n: to, told, taps: [...taps, to] };
 }
+/** Theirs has fewer ads than it was on with: nobody's shown us which, and each break's worth that much less. */
+export const worthOf = (r: Reading) => Math.round((breakOf(USUAL) * r.ads) / 10) * 10;
+export const skipFewer = (x: Spot, r: Reading) => skipBlind(x, worthOf(r), r.end, (r.end - LENGTH) / r.end);
 /** Who's been timed doing what, by somebody whose clock counts nothing but the episode. */
 export const TIMED: Record<string, number> = { "maggie-nestor:idol": 14 * 60 + 5, "mike-pinsky:reward": 24 * 60 + 10, "jelly-loblack:immunity": 38 * 60 + 12 };
 /** They've just scored something somebody else has timed, so their television's there: on to it. Only ever on, and never further than the breaks that could have gone by. */
-export function rightBy(what: string, { n, told }: Spot, copy: Copy): (Spot & { on: number }) | null {
-  const at = TIMED[what];
-  if (at === undefined || (copy !== "rec" && copy !== "ads")) return null;
-  const to = onTv(at, copy) + 2, on = to - n;
-  const owed = copy === "ads" ? 240 : BREAKS.reduce((x, [from, secs], i) => x + (from < at && !told.includes(i) ? secs : 0), 60);
+export function rightBy(what: string, { n, told }: Spot, how: How): (Spot & { on: number }) | null {
+  const at = TIMED[what], r = as(how);
+  if (at === undefined || (!r.skips && r.pace === 1)) return null;
+  const to = at + Math.round(r.ads * before(at)) + 2, on = to - n;
+  const owed = r.skips ? BREAKS.reduce((x, [from, secs], i) => x + (from < at && !told.includes(i) ? secs * r.ads : 0), 60) : 240;
   return on < 30 || on > owed ? null : { n: to, told: BREAKS.flatMap(([from], i) => (from < at ? [i] : [])), on };
 }
 /** Where their television could have got to by now, if every break we haven't heard of was skipped: what they say or score is kept here for friends, and the card's likeliest looks as far. They never see it. */
-export const couldBe = ({ n, told, taps = [] }: Spot, copy: Copy) => (copy === "rec" ? Math.min(LENGTH, n - (taps.length ? taps.length * breakOf(USUAL) : told.reduce((x, i) => x + BREAKS[i][1], 0))) : fromTv(n, copy));
+export const couldBe = ({ n, told, taps = [] }: Spot, how: How) => ((r) => (r.skips ? Math.min(LENGTH, n - (taps.length ? taps.length * breakOf(USUAL) : told.reduce((x, i) => x + BREAKS[i][1], 0)) * r.ads) : fromTv(n, r)))(as(how));
 /** How far a clock was moved, either way, said: to the nearest half minute, "30 sec", "3 min", "2½ min". */
 export const span = (secs: number) => {
   const half = Math.max(1, Math.round(secs / 30));
   return half === 1 ? "30 sec" : `${Math.floor(half / 2)}${half % 2 ? "½" : ""} min`;
 };
+/** The same, for how far past the mark a thumb is: "40 sec", "20 min", "1 hr 5 min". */
+export const far = (secs: number) => (secs < 60 ? `${Math.round(secs)} sec` : long(secs));
 export const at = (m: number, s = 0) => m * 60 + s;
 export const clock = (t: number) => {
   const [h, m, s] = [Math.floor(t / 3600), Math.floor((t % 3600) / 60), Math.floor(t % 60)];

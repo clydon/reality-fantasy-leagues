@@ -3,7 +3,7 @@
 // The watch along, one screen for a show and a sport, for friends and for anybody (docs/design-round/watch-along-one-spec.md; BACKLOG 1115, 1131, 1136 to 1139, 1141, 1146, 1148, 1157).
 // A drawing: nothing in the app uses it. It works, by taps, from wherever it's opened; with made-up people, a made-up night and no server.
 //
-//   ?at=<name of a moment in BEGIN below, or start, start-live, start-part, doors, boards, sport, sport-12, sport-late, sport-behind, sport-away, sport-open, sport-ask, sport-paused, sport-ended, or one of GAMES below>[&go=1]     go: the clock runs
+//   ?at=<name of a moment in BEGIN below, one of STARTS, or doors, boards, sport, sport-12, sport-late, sport-behind, sport-away, sport-open, sport-ask, sport-paused, sport-ended, or one of GAMES below>[&go=1]     go: the clock runs
 //
 // Every picture: scripts/dev-test/watch-lab-shots.js.
 import { useState } from "react";
@@ -65,6 +65,9 @@ export const BEGIN: Record<string, Begin> = {
   "rec-right": { t: at(29), n: 2360, company: "alone", copy: "rec", right: true },
   "rec-hour": { t: at(44), company: "alone", copy: "rec", told: [0, 1, 2, 3, 4] },
   slow: { t: at(41, 20), company: "alone", copy: "ads" },
+  // How long theirs says it is: a box that counts the ads and can't pass them; a recording with fewer than it was on with.
+  "where-box": { t: at(31), n: 2700, company: "alone", copy: "ads", len: at(90), open: "where" },
+  fewer: { t: at(24, 10), n: 1710, company: "alone", copy: "rec", len: at(78), told: [0, 1], taps: 1 },
   "slow-end": { t: at(64, 12), company: "alone", copy: "ads", state: "paused" },
   // Two of you, six, twelve.
   "friends-2": { t: at(41, 20), company: "friends", of: 2 },
@@ -84,6 +87,19 @@ export const BEGIN: Record<string, Begin> = {
   "open-ended": { t: LENGTH, company: "public", state: "ended" },
 };
 
+/** Before you start, with something already there: two games, a length typed, one that doesn't go with the answer, and part way through for the second time. */
+const STARTS: Record<string, Partial<Parameters<typeof Start>[0]>> = {
+  start: {},
+  "start-live": { airing: true, friends: true },
+  "start-part": { where: true },
+  "start-been": { where: true, been: at(24, 10) },
+  "start-unset": { unset: "Who’s going home", friends: true },
+  "start-two": { games: 2 },
+  "start-two-live": { games: 2, airing: true, friends: true },
+  "start-length": { first: { copy: "ads", len: at(90) } },
+  "start-odd": { first: { copy: "stream", len: at(90) } },
+  "start-odd-rec": { first: { copy: "rec", len: at(66) } },
+};
 /** A game that isn't live, for somebody who can skip the ads. Football: a break after a punt, then tapped; the half, then tapped; and a quarter of it with nothing said, then the clock tapped. Baseball: between the halves of an inning, then tapped. */
 const GAMES: Record<string, Partial<Parameters<typeof Sport>[0]>> = {
   "sport-rec": { upTo: 16 },
@@ -121,7 +137,7 @@ function Faced({ q }: { q: Record<string, string> }) {
   const [begun, setBegun] = useState<Partial<Begin> | null>(null);
   return (
     <LookProvider look={look}>
-      {begun ? <Show begin={{ t: 0, company: name === "start-live" ? "friends" : "alone", still: false, ...begun }} /> : name === "start" || name === "start-live" || name === "start-part" ? <Start airing={name === "start-live"} friends={name === "start-live"} where={name === "start-part"} onGo={setBegun} /> : name === "start-unset" ? <Start unset="Who’s going home" friends /> : name === "doors" ? <Doors />
+      {begun ? <Show begin={{ t: 0, company: STARTS[name]?.friends ? "friends" : "alone", still: false, ...begun }} /> : STARTS[name] ? <Start {...STARTS[name]} onGo={setBegun} /> : name === "doors" ? <Doors />
         : name === "boards" ? <Boards /> : GAMES[name] ? <Sport key={name} copy="rec" still={!("go" in q)} {...GAMES[name]} /> : name.startsWith("sport") ? <Sport of={name === "sport-12" ? 12 : 3} late={name === "sport-late" ? 30 : name === "sport-behind" ? 60 : 0} moved={name === "sport-late"} open={name === "sport-open" || name === "sport-open-ask"} asking={name === "sport-ask" || name === "sport-open-ask"} state={name === "sport-paused" ? "paused" : name === "sport-ended" ? "ended" : name === "sport-away" ? "away" : "on"} />
         : <Show key={name} begin={{ ...(BEGIN[name] ?? BEGIN.first), still: !("go" in q) }} />}
     </LookProvider>

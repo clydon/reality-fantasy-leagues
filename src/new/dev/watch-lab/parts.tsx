@@ -61,13 +61,14 @@ export function Head({ title, by, time, jumps = 0, over = null, far, marks = [],
           )}
         </span>
       </div>
-      {far !== null && <Bar far={far} marks={marks} />}
+      {far !== null && <Bar far={far} marks={marks} onTap={onTime} />}
     </header>
   );
 }
-function Bar({ far, marks }: { far: number; marks: number[] }) {
+/** To look at. A tap opens where you are, as the clock's does; it never drags: a thumb passing over it would be a spoiler. (The slider in there is this, grown: ui/slider.tsx.) */
+function Bar({ far, marks, onTap }: { far: number; marks: number[]; onTap: () => void }) {
   return (
-    <span aria-hidden className="relative mx-3 block h-1 rounded-[2px] bg-card">
+    <span aria-hidden data-far onClick={onTap} className="relative mx-3 block h-1 cursor-pointer rounded-[2px] bg-card before:absolute before:inset-x-0 before:-bottom-2.5 before:-top-2">
       <i className="absolute inset-y-0 left-0 rounded-[2px] bg-edge" style={{ width: `${far * 100}%` }} />
       {marks.map((m) => (
         <i key={m} className="absolute -top-[3px] h-2.5 w-[3px] rounded-[1px] bg-foreground" style={{ left: `calc(${m * 100}% - 1px)` }} />
@@ -78,7 +79,7 @@ function Bar({ far, marks }: { far: number; marks: number[] }) {
 
 /* ---- Stopped: the same place, yellow ---- */
 /** Paused, or finished. Paused, all of it is one button that goes on. */
-export function Stopped({ title, by, time, word = "Paused", go = "Watch", under, onGo, onLeave, onDone, done }: { title: ReactNode; by: ReactNode; /** Why it's stopped: "Dev paused", "Put your TV at". */ word?: string; /** What the way on is called. */ go?: string; time: string; /** A sport's last play. */ under?: string; onGo: () => void; onLeave: () => void; onDone: () => void; /** "Finish Episode 9"; null where finishing isn't the thing. */ done: string | null }) {
+export function Stopped({ title, by, time, word = "Paused", go = "Watch", under, onSet, onGo, onLeave, onDone, done }: { title: ReactNode; by: ReactNode; /** Why it's stopped: "Dev paused", "Put your TV at". */ word?: string; /** What the way on is called. */ go?: string; time: string; /** A sport's last play. */ under?: string; /** What their television says: paused is when its own bar's up. */ onSet?: () => void; onGo: () => void; onLeave: () => void; onDone: () => void; /** "Finish Episode 9"; null where finishing isn't the thing. */ done: string | null }) {
   return (
     <div className="flex-none">
       <div className="relative bg-chyron text-chyron-foreground">
@@ -107,6 +108,7 @@ export function Stopped({ title, by, time, word = "Paused", go = "Watch", under,
             <b className="type-caption block text-num">{title}</b>
             <span className="[&_span]:!text-chyron-foreground/80">{by}</span>
           </span>
+          {onSet && <button type="button" data-set onClick={onSet} className="nd-press pointer-events-auto ml-auto flex h-11 flex-none items-center gap-2 rounded-[3px] bg-chyron-foreground px-3.5 text-row font-bold text-foreground focus-visible:outline-2 focus-visible:outline-black">Set it<Pencil className="size-3.5" aria-hidden /></button>}
         </div>
       </div>
       {done && <Hold words={`Hold to ${done}`} onDone={onDone} />}

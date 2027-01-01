@@ -3,8 +3,9 @@
 // each is after every break, and fails if any evening ever puts our clock ahead of their television. Then 20,000 made-up nights for each length of episode whose breaks nobody's shown us, only how much ads there is
 // in an hour: one tap a break, one they weren't sure of, one they forgot; and fails if a tap a break is ever further ahead than the talk's own minute. No browser, no server.
 //   node scripts/dev-test/watch-lab-clock.mjs
-import { ADS_OF, BREAKS, breakOf, clock, endOf, onTv, rightBy, skipAds, skipBlind, USUAL } from "../../src/new/dev/watch-lab/world.ts";
+import { ADS_OF, BREAKS, breakOf, clock, onTv, reading, rightBy, skipAds, skipBlind, USUAL } from "../../src/new/dev/watch-lab/world.ts";
 
+const endOf = (copy) => reading(copy).end;
 /** Seconds it takes to get past a break with the remote. */
 const REMOTE = 25;
 const starts = (i) => onTv(BREAKS[i][0], "rec");

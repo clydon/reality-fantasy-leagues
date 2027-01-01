@@ -247,7 +247,7 @@ export function Sport({ kind = "football", open = false, asking = false, state: 
       )}
       <Talk lines={lines} faces={faces} friends={!open} here={ids} last={null} onFace={() => {}} onUndo={() => {}} onToo={() => {}} onUnfold={() => {}} />
       <Foot says={open ? "Tell everybody here" : of > 3 ? "Tell everybody" : "Tell Rose and Dev"} typed="" onType={() => {}} onSend={() => {}} reddit={<FromFans subs={(kind === "baseball" ? ["redsox", "NYYankees"] : ["AZCardinals", "49ers"]).map((sub, i) => ({ team: G.sides[i].id, sub, color: G.sides[i].color! }))} fans={fans} onFans={setFans} />} />
-      {sheet && <GameTv copy={copy} airing={first1 === "live"} late={late} board={board} guess={guess !== here} onBoard={(b) => go(toBoard(kind, G.plays, b), 1)} onCopy={setCopy} onMove={(n) => setLate((x) => Math.max(0, x - n))} onClose={() => setSheet(false)} />}
+      {sheet && <GameTv copy={copy} airing={first1 === "live"} late={late} board={board} guess={guess !== here} onDone={(x) => (setCopy(x.copy), setLate(x.late), x.board && (x.board !== board || guess !== here) && go(toBoard(kind, G.plays, x.board), 1))} onClose={() => setSheet(false)} />}
     </div>
   );
 }
