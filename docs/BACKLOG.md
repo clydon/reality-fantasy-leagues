@@ -212,6 +212,8 @@ What the user sends from December 28 on, in their words, written down and not lo
   (3) The page keeps the phone lit (`WATCHING` in `watch-along.tsx`), and the talk keeps moving. Somebody who falls asleep wakes up to the end of the episode on the screen. After twenty minutes without a touch the talk covers itself till they say where they are.
 - **1209** **Smaller things wrong in the watch along today.** Found while drawing the new one (2026-12-31). The redesign settles most of them; whoever builds it goes down this list:
   at the end "Reveal Episode N" is the yellow button, where yellow is for Watch; Score it never says what a tap did to your games, and says "next: Reward" after immunity's been won; the start page shows three of ten games with the rest under the buttons, and its Start is white; typing a score on an episode that's already aired says "HOLD TO SEE"; a bingo started on an episode that's aired can't be joined, and a head to head started there gets no matchups; a show's public watch along has nothing at its foot and ends on "That's it"; the couch's football page has no Pause.
+- **1210** **Smaller things wrong in the reveal and in betting today.** Found while drawing the new one (2026-12-31). Whoever builds it goes down this list:
+  with no pick owed Back is the yellow button and Watch is an outline; the questions you answered during the watch along aren't in the reveal; a "both right" bet pays 3 for 1 where one right pays 2 for 1, which is less than it's worth; Survival pool says "in a row" and keeps your best run, not the one you're on; before anybody has a point every game says you're 1st; the reveal is only sent the people who agreed with you, so it can't show who guessed what.
 <!-- thursday: new ones go above this line -->
 
 ---
