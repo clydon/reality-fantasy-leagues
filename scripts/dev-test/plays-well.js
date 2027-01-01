@@ -822,6 +822,7 @@ const say = (m) => {
 };
 
 // ---------- the questions "What happens next?" asks ----------
+let app = null;
 async function fives(S, slug) {
   const file = path.join(ROOT, ".ui-atlas", "plays-well", `${slug}.json`);
   const kept = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
@@ -830,6 +831,7 @@ async function fives(S, slug) {
     process.env.AUTH_DATABASE_URL = url.toString();
     const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src"), "@db": path.join(ROOT, "db"), "next/server": path.join(__dirname, "next-after-stub.js") } });
     const [{ pool }, { pastThrough }, { recordNight }, { fiveOf, rightOf }] = ["server/db.ts", "server/story-past.ts", "server/story-record.ts", "game/story-shapes.ts"].map((f) => jiti(`../../src/lib/${f}`));
+    app = pool;
     for (const s of S.filter((x) => !kept[x.id])) {
       const eps = {};
       await Promise.all(Array.from({ length: s.last - 1 }, async (_, i) => {
@@ -966,6 +968,7 @@ if (require.main === module)
     const games = what === "all" ? Object.keys(G) : what.includes(",") ? what.split(",").filter((k) => G[k]) : Object.keys(G).filter((k) => k === what || k.startsWith(`${what}+`));
     if (!games.length) throw new Error(`No game called ${what}: node scripts/dev-test/plays-well.js list`);
     if (show !== "story" && games.some((g) => g.startsWith("see"))) for (const slug of new Set(S.map((s) => s.slug))) await fives(S.filter((s) => s.slug === slug), slug);
+    await app?.end();
     if (!flag("json")) console.log(`${show}, ${S.length} seasons, ${S.length * GAMES} leagues each. Out of 100. "caught": whoever led halfway didn't win; "finale": whoever led going into it didn't`);
     for (const g of games) for (const n of people.split(",")) { const m = measure(g, S, Number(n), split); console.log(flag("json") ? JSON.stringify(m) : say(m)); }
   })().catch((e) => { console.error(e.stack); process.exit(1); });
