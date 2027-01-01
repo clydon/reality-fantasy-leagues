@@ -2,6 +2,7 @@
 
 import { paysDown } from "@/lib/game/ranking-words";
 import { firstOut, type Away } from "@/lib/game/away";
+import { timesOf } from "@/lib/game/bet-times";
 import { called as first } from "@/lib/game/cast-name.js";
 import { countPairs } from "@/lib/game/outlast";
 import { momentMark, payWords } from "@/lib/game/watch-line";
@@ -337,7 +338,7 @@ function worth(q: QuestionView): string {
   if (q.answer === "ticket") return q.bonusBets ? "" : "Pays if every leg hits";
   // A bet worth nothing of its own (a betting pool's): what it plays for is the stake.
   // (With bonus bets the bet's head says what it wins, once: "wins 2×".)
-  if (q.wager !== null && !q.points) return q.odds === "pool" ? "Stake to play · right shares the wrong stakes" : q.bonusBets ? "" : typeof q.odds === "number" && q.odds !== 2 ? `Right wins ${q.odds - 1} times what you stake` : "Stake to play · right wins what you stake";
+  if (q.wager !== null && !q.points) return q.odds === "pool" ? "Stake to play · right shares the wrong stakes" : q.bonusBets ? "" : q.oddsOf ? "Stake to play · the less likely one wins more" : typeof q.odds === "number" && q.odds !== 2 ? `Right wins ${q.odds - 1} times what you stake` : "Stake to play · right wins what you stake";
   if (q.each) return q.answer === "number" ? `Closest on each gets ${pts(q.points)}` : `${pts(q.points)} for each one right`;
   if ((q.answer === "person" || q.answer === "group") && (q.pick ?? 1) > 1) return `${nameCount(q)}${pts(q.points)} for each one right`;
   if (q.answer === "number") return `Closest gets ${pts(q.points)}`;
@@ -596,7 +597,7 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
               </>
             ) : (
               <>
-                wins <b className="type-num">{(typeof q.odds === "number" ? q.odds : 2) - 1}×</b>
+                wins <b className="type-num">{(q.oddsOf && !(value as { answer?: unknown } | null)?.answer ? Object.values(q.oddsOf) : [timesOf(q, (value as { answer?: unknown } | null)?.answer)]).map((t) => `${timesWord(t - 1)}×`).join(" or ")}</b>
               </>
             )}
           </span>
@@ -1364,7 +1365,7 @@ export function SheetRows({ target, d, lock, onPlayer, last, rule }: { target: S
 /** What a right bet wins, in words before the tap (C26's offers): "wins what you bet", "wins twice what you bet". (A bonus bet's stake
  *  isn't won back, so the figure is the win, never the return: the review of 2026-12-12.) */
 export function winsWords(q: QuestionView): string {
-  const t = (typeof q.odds === "number" ? q.odds : 2) - 1;
+  const t = timesOf(q, null) - 1;
   return t === 1 ? "wins what you bet" : t === 2 ? "wins twice what you bet" : `wins ${timesWord(t)}× what you bet`;
 }
 /** A bet's win for a stake: its points, plus the stake times the payout less the stake (a split's on its share). */
@@ -1372,16 +1373,17 @@ export function betWin(q: QuestionView, v: unknown): number {
   const stake = stakeIn(v);
   const ids = idsOf((v as { answer?: unknown } | null)?.answer);
   const sp = q.split && ids.length > 1 ? q.split : null;
-  return (q.points ?? 0) + (sp ? (stake / ids.length) * (sp.odds - 1) : stake * ((typeof q.odds === "number" ? q.odds : 2) - 1));
+  return (q.points ?? 0) + (sp ? (stake / ids.length) * (sp.odds - 1) : stake * (timesOf(q, (v as { answer?: unknown } | null)?.answer) - 1));
 }
+/** What a question about somebody or a team says they do, to follow a name: "goes home" of "Who goes home?", "wins immunity" of "Which tribe wins immunity?"; null for any other. */
+export const askDoes = (q: Pick<QuestionView, "answer" | "ask">): string | null =>
+  (q.answer === "person" && /^Who ./.test(q.ask)) || (q.answer === "group" && /^(Who|Which \S+) ./.test(q.ask)) ? q.ask.replace(/^(Who|Which \S+) /, "").replace(/\?$/, "") : null;
 /** A bet as a sentence: "Carter goes home", "Sharonda or Ori wins immunity", "Is an idol found? No". */
 export function betWords(q: QuestionView, v: unknown, cast: Map<string, QuestionFace>): string {
   const a = (v as { answer?: unknown } | null)?.answer;
   const ids = idsOf(a);
-  if ((q.answer === "person" || q.answer === "group") && /^Who /.test(q.ask)) {
-    const names = ids.map((id) => first(cast.get(id)?.name ?? id));
-    return `${names.join(" or ")} ${q.ask.slice(4).replace(/\?$/, "")}`;
-  }
+  const does = askDoes(q);
+  if (does) return `${ids.map((id) => (q.answer === "group" ? (cast.get(id)?.name ?? id) : first(cast.get(id)?.name ?? id))).join(" or ")} ${does}`;
   return `${q.ask} ${answerWords(q, a, cast)}`;
 }
 // ---------- lane 5, part 6: a ranking (l5-shape.md C31) ----------

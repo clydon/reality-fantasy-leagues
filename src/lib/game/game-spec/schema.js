@@ -242,6 +242,8 @@ const VOCAB = {
     categories: 'now', roto: 'now' },
   // C5: a week two or more top: each of them wins it, they share one, or nobody does.
   'rank.ties': { all: 'now', split: 'now', none: 'now' },
+  // Two of you level at the end (2027-01-01): by what your picks made (a pool with lives), or whose picks for the end lasted longest (season guesses).
+  'rank.level': { made: 'now', lasted: 'now' },
   // C5: a game scored by moments counting hits (each moment an objective, worth 1: momentWorth): every hit, each objective once
   // for each holding that hit it, or each objective once for you however many of yours hit it.
   'score.hits': { every: 'now', pick: 'now', objective: 'now' },
@@ -301,7 +303,7 @@ const VOCAB = {
   // C6, money: what a stake pays when it's right: even money (A8's wager: the stake), or the pool (the couch's own odds, a tote: the
   // wrong stakes split between the right ones by their stakes). Odds from data only: nobody writes a line. (Round e3b: or a number,
   // a fixed payout: not a word of the vocabulary, checked beside it in questionProblems.)
-  'ask.odds': { even: 'now', pool: 'now' },
+  'ask.odds': { even: 'now', pool: 'now', likely: 'now' },
   'ask.shrink.per': { episode: 'now', change: 'now' },
   // F3 part 2: what a group question asked each episode does when its groups (a season played in pairs, read from the format's
   // state over time) aren't sure at the lock or as played: void that episode's question, no points either way, or follow the
@@ -466,7 +468,14 @@ const SPORT_WAITS = { 'get.order': { auction: 'now' } };
 //   odds    (C6) with a wager, what a right stake pays: even (the default, ODDS: the stake) | pool (the window's wrong stakes split
 //           between its right ones by their stakes, each share to the cent; nobody right, every stake back) | (round e3b) a
 //           number, what a right stake returns, times (3: the stake back and twice it won; even money is 2): more than 1, up to
-//           MAX_TIMES, in halves. Fixed, the same for everyone and known before staking (oddsTimes reads all three)
+//           MAX_TIMES, in halves. Fixed, the same for everyone and known before staking (oddsTimes reads all three) |
+//           likely (the user, 2026-12-31: "what a bet pays follows how likely it is"), worked out for each episode and known before
+//           staking (likely.js): somebody by name by how many it could be, a yes or no by how often it's happened on the show, a ticket
+//           its parts multiplied. `usual` is what it goes by, put in when the game's made: a yes or no's share of episodes (0 to 1),
+//           a name's how many it usually is at once
+//   teams   { moment, ask, points } (asked each, one person, settled by who a moment happened to): in an episode they go into in teams, so nobody
+//           can win it alone, it's asked of the teams instead: `ask`, settled by `moment`, the show's own moment for a team's win, worth `points` (the question's own where it doesn't say).
+//           askOf makes it two questions, `<id>` and `<id>.team`, and one of them is asked an episode (AnswerLogic.asksIn)
 //   A9, how its points combine (C6: a wager's stake goes beside any of them):
 //   share   split: its points are a pot for each window, split between everyone right (by what each would have earned: a
 //           right pick each), so rarer right calls win more | only: a right answer scores only when nobody else's does
@@ -693,7 +702,7 @@ const MAX_BONUS = 1000;
 const BONUS_LINE = '$bonus';
 /** Round e3b: what a right stake returns, times its stake (the stake back and its winnings): even money 2, a number as it is, null
  *  for the pool's (its share isn't known before the stakes are in) and for a question with no stake. */
-const oddsTimes = (q) => (!isObj(q) || q.wager === undefined || q.odds === 'pool' ? null : isNum(q.odds) ? q.odds : 2);
+const oddsTimes = (q) => (!isObj(q) || q.wager === undefined || q.odds === 'pool' || q.odds === 'likely' ? null : isNum(q.odds) ? q.odds : 2);
 /**
  * A split bet (the user, 2026-12-12: "Can't decide? Pick two."): a stake on a person or group shared evenly between up to `most`
  * picks (2 to MAX_SPLIT), each share paying `odds` (what a right share returns, times: less than the single bet's, so one pick is
@@ -703,11 +712,13 @@ const oddsTimes = (q) => (!isObj(q) || q.wager === undefined || q.odds === 'pool
 const MAX_SPLIT = 4;
 const SPLIT_LEAST = 10;
 const SPLIT_STEP = 10;
-/** A question's split bet as read: { most, odds, least, step }, or null when it has none (or one that isn't). */
+/** A question's split bet as read: { most, odds (a number, or 'likely': the name's own), least, step }, or null when it has none (or one that isn't). */
 function splitBet(q) {
   if (!isObj(q) || !isObj(q.split) || q.wager === undefined || !NAMES.includes(q.answer) || q.odds === 'pool') return null;
   const t = oddsTimes(q);
   const { most, odds } = q.split;
+  // Paying by how likely it is, each share pays what the name pays: no lower one of its own.
+  if (q.odds === 'likely') return isInt(most, 2) && most <= MAX_SPLIT && odds === undefined ? { most, odds: 'likely', least: SPLIT_LEAST, step: SPLIT_STEP } : null;
   if (!(isInt(most, 2) && most <= MAX_SPLIT) || !(isNum(odds) && odds > 1 && t !== null && odds < t && Number.isInteger(odds * 2))) return null;
   return { most, odds, least: SPLIT_LEAST, step: SPLIT_STEP };
 }
@@ -904,7 +915,7 @@ const JOINS = ['open', 'ask', 'locked'];
 // The extras: { waivers, bets, calls, draft, join, hideStarters, lockedDown }
 //   waivers       a draft's mid-season moves, or null (no waivers: shared Outlast, no draft):
 //                 { feel, replace, short, windows: { schedule, every, swaps }, order, hours, freeAgency, autoFill }
-//                 and `from: { phase }` when they start with a phase of the season (none before it; a window replacing
+//                 and `from: { phase }` (or `{ episode }`: after that episode, halfway on a show with no later stage) when they start with a phase of the season (none before it; a window replacing
 //                 everyone who's out after its first episode, then the usual schedule: WaiverLogic.startsAt)
 //                 (replaceRule, replenishAt, waiverWindows, replenishOrderBy, waiverProcessHours, ...: WaiverLogic)
 //   bets          side bets ("Predictions", graded by whoever runs the game): { points } (each new one's), or null. Only
@@ -1095,6 +1106,7 @@ const isPool = (s) => isObj(s) && isObj(s.get) && s.get.by === 'pick' && isObj(s
 /** C2 part 4b: a pool ranked by its points (a right pick's: rank 'total') or head to head on them ('matchups'), with nobody knocked
  *  out: no lives (they knock players out, and rank by the streak or last one standing), no race, no cuts. Its series of totals is
  *  its picks' (state-logic.js PickEmLogic.series), so teams of players and a handicap play on it too. */
+const lastedQuestion = (s) => (isObj(s) && Array.isArray(s.ask) ? s.ask.find((q) => isObj(q) && q.asked === 'once' && q.answer === 'person' && isInt(q.pick, 2) && isObj(q.settle) && q.settle.by === 'results' && q.settle.take === 'top') || null : null);
 const poolByPoints = (s) => isPool(s) && isObj(s.rank) && (s.rank.by === 'total' || s.rank.by === 'matchups' || s.rank.by === 'weeks') && s.score.lives === undefined && s.rank.race === undefined && s.rank.cut === undefined;
 /** Why a pool with lives can't rank by its points or head to head: the one sentence every check says it in. */
 const POOL_LIVES = "A pool with lives knocks players out, so it ranks by its streak or last one standing: head to head plays everyone each week, and ranked by points someone out would just stop scoring";
@@ -1451,7 +1463,7 @@ const MAX_PAYS = 1000;
 const TICKET = { min: 2 };
 /**
  * A ticket's parts (C6 part 2), read the one way: { of (its legs' question ids), min, max (the legs it takes), pays (n -> its stake's
- * winnings, times, for n legs right), payouts (pays for min to max) }, or null for a question that isn't one.
+ * winnings, times, for n legs right), payouts (pays for min to max), likely (true: what its parts pay, multiplied, so no payouts) }, or null for a question that isn't one.
  */
 function ticketOf(q) {
   if (!isTicket(q) || !isObj(q.settle) || !Array.isArray(q.settle.of)) return null;
@@ -1462,8 +1474,8 @@ function ticketOf(q) {
   const pays = (n) => (Array.isArray(q.pays) && isNum(q.pays[n - 2]) ? q.pays[n - 2] : 2 ** n - 1);
   // What it pays for each number of legs right from its least to its most (what its words and the read say).
   const payouts = [];
-  for (let n = min; n <= max; n++) payouts.push(pays(n));
-  return { of, min, max, pays, payouts };
+  if (q.odds !== 'likely') for (let n = min; n <= max; n++) payouts.push(pays(n));
+  return { of, min, max, pays, payouts, ...(q.odds === 'likely' ? { likely: true } : {}) };
 }
 /**
  * A ticket's problems (C6 part 2), as [[at, problem]]: answered as { legs: [the ids of its questions you put on it], stake }, built from
@@ -1513,7 +1525,8 @@ function ticketProblems(q, s) {
     else if (p.some((x, i) => i > 0 && x < p[i - 1])) out.push(['pays', 'More legs never pay less']);
   }
   if (q.wager === undefined) out.push(['wager', 'A ticket is a stake: up to a number, or any of your points ("total")']);
-  if (q.odds !== undefined) out.push(['odds', 'A ticket pays by its legs: no odds of its own']);
+  if (q.odds !== undefined && q.odds !== 'likely') out.push(['odds', 'A ticket pays by its legs: what each pays multiplied (likely), or no odds of its own']);
+  else if (q.odds === 'likely' && q.pays !== undefined) out.push(['pays', 'A ticket paying its parts multiplied has no payouts of its own']);
   if (isNum(q.points) && q.points !== 0) out.push(['points', 'A ticket pays its stake: no points of its own (0)']);
   for (const k of ['share', 'rollover', 'shrink', 'beat', 'each', 'fallback']) if (q[k] !== undefined) out.push([k, "A ticket is your own stake on your own calls: nothing shared, carried, shrunk or against the bot"]);
   if (!(isObj(s.score) && s.score.by === 'answers')) out.push(['answer', "A ticket is a game of questions'"]);
@@ -1663,19 +1676,41 @@ function onlyAt(s, episode, choice) {
   }
   return isObj(score) && Array.isArray(score.only) ? score.only : undefined;
 }
+/** A question's own list while they're in teams: `<id>.team`, and the question itself only once they aren't (`when`, this file's: never in a spec). */
+const teamId = (id) => `${id}.team`;
+function byTeams(ask) {
+  if (!ask.some((q) => isObj(q) && isObj(q.teams))) return ask;
+  const memo = teamed.get(ask);
+  if (memo) return memo;
+  const two = new Set();
+  const flat = ask.flatMap((q) => {
+    if (!isObj(q) || !isObj(q.teams)) return [q];
+    two.add(q.id);
+    // (A bet on a team is never split: it's one of two or three.)
+    const { teams, split, usual, ...rest } = q;
+    return [{ ...rest, ...(split ? { split } : {}), ...(usual === undefined ? {} : { usual }), when: 'alone' }, { ...rest, ...(isNum(teams.points) ? { points: teams.points } : {}), id: teamId(q.id), ask: teams.ask, answer: 'group', settle: { ...q.settle, moment: teams.moment }, when: 'teams' }];
+  });
+  // A ticket takes whichever of the two is asked: no more parts than it had.
+  const out = flat.map((q) => (isTicket(q) && isObj(q.settle) && Array.isArray(q.settle.of) && q.settle.of.some((id) => two.has(id))
+    ? { ...q, legs: { min: TICKET.min, max: Math.min(q.settle.of.length, MAX_TICKET_LEGS), ...q.legs }, settle: { ...q.settle, of: q.settle.of.flatMap((id) => (two.has(id) ? [id, teamId(id)] : [id])) } }
+    : q));
+  teamed.set(ask, out);
+  return out;
+}
+const teamed = new WeakMap();
 const asked = new WeakMap();
 const drawn = new WeakMap();
 const NO_CHOICE = {};
 /**
  * C7: a game's questions as they're answered and graded: each question on the card one for each of its lines (`<id>.1` to
  * `<id>.<each>`, each knowing its card and line: cardMoment), and a ticket built from one of them its lines, as legs; every other
- * question as the spec says it. A spec without a card, or none of its questions on it: its own ask, the same list. Worked out once
+ * question as the spec says it, one asked of the teams while they're in teams two (byTeams). A spec without a card, or none of its questions on it: its own ask, the same list. Worked out once
  * for each list (a league's reads ask it often).
  */
 function askOf(s) {
   const ask = isObj(s) && Array.isArray(s.ask) ? s.ask : [];
   const card = cardOf(s);
-  if (!card || !cardEach(s.card) || !ask.some(isCardQuestion)) return ask;
+  if (!card || !cardEach(s.card) || !ask.some(isCardQuestion)) return byTeams(ask);
   const memo = asked.get(ask);
   if (memo && memo.card === s.card) return memo.out;
   const lines = new Map();
@@ -1692,8 +1727,9 @@ function askOf(s) {
   const out = flat.map((q) => (isTicket(q) && isObj(q.settle) && Array.isArray(q.settle.of) && q.settle.of.some((id) => lines.has(id))
     ? { ...q, settle: { ...q.settle, of: q.settle.of.flatMap((id) => lines.get(id) || [id]) } }
     : q));
-  asked.set(ask, { card: s.card, out });
-  return out;
+  const both = byTeams(out);
+  asked.set(ask, { card: s.card, out: both });
+  return both;
 }
 /** C7: how many questions a game asks an episode, each line of its card one. */
 function linesAsked(s) {
@@ -1952,11 +1988,14 @@ function waiversFit(spec) {
 function asYouGo(spec) {
   return waiversFit(spec) && !(spec.score && spec.score.by === 'stats');
 }
-/** The phase of the season it waits for, its id, when everybody fills their team up (AsYouGoLogic.fills); null where nothing waits. */
+/** The phase of the season it waits for, its id, when everybody fills their team up (AsYouGoLogic.fills), or the number of the episode they do after; null where nothing waits. */
 function fillsAt(spec) {
   const w = asYouGo(spec) && spec.extras && spec.extras.waivers;
+  if (w && isObj(w.from) && isInt(w.from.episode, 1)) return w.from.episode;
   return w && isObj(w.from) && typeof w.from.phase === 'string' && w.from.phase ? w.from.phase : null;
 }
+/** The episode everybody's team is filled up after, halfway through a game of `nights` from episode `from`: null for one too short to have a halfway worth it. */
+const halfwayAt = (from, nights) => (isInt(from, 1) && isInt(nights, 6) ? from + Math.round(nights / 2) - 1 : null);
 /** Whether two of them can want the same person there, so somebody goes first (AsYouGoLogic.inTurn: live): whoever comes in is one team's alone. */
 function picksInTurn(spec) {
   const w = asYouGo(spec) && spec.extras && spec.extras.waivers;
@@ -2968,6 +3007,11 @@ function specProblems(spec, ctx, opts) {
   if (score.categories !== undefined || rank.by === 'categories' || rank.by === 'roto') categoryProblems(s, count).forEach(([at, p]) => add(at, p));
   // C5: weeks won.
   if (rank.by === 'weeks' || rank.ties !== undefined) weekProblems(rank, s).forEach(([at, p]) => add(at, p));
+  if (rank.level !== undefined) {
+    if (own(VOCAB['rank.level'], rank.level) === undefined) add('rank.level', "Level at the end: what your picks made ('made'), or whose picks for the end lasted longest ('lasted')");
+    else if (rank.level === 'made' && !(isPool(s) && rank.by === 'standing')) add('rank.level', "What your picks made settles it in a pool with lives: rank.by 'standing'");
+    else if (rank.level === 'lasted' && !(rank.by === 'total' && questionsGame(s))) add('rank.level', 'Whose picks lasted longest settles a game of questions, the most points winning');
+  }
   // A11 part 5: teams of players.
   if (rank.teams !== undefined) teamProblems(rank, s).forEach(([at, p]) => add(at, p));
   // A11 part 5b: a handicap.
@@ -3278,13 +3322,25 @@ function questionProblems(q, at, s, ids, league) {
   if (q.split !== undefined) {
     if (q.wager === undefined || !NAMES.includes(q.answer) || q.odds === 'pool') add('split', 'A split bet is a stake on one person or group at a fixed payout, shared between picks');
     else if (!isObj(q.split) || !(isInt(q.split.most, 2) && q.split.most <= MAX_SPLIT)) add('split', `A split is { most: 2 to ${MAX_SPLIT} picks, odds }`);
+    else if (!splitBet(q) && q.odds === 'likely') add('split.odds', 'Paying by how likely it is, each pick pays what the name pays: leave its odds out');
     else if (!splitBet(q)) add('split.odds', `A split's picks each pay less than the bet on one: more than 1, under ${oddsTimes(q)}, in halves`);
   }
   // C6: what a right stake pays.
   if (q.odds !== undefined) {
     if (q.wager === undefined) add('odds', 'Only a stake has odds: give it a wager');
     // Round e3b: or a fixed payout, what a right stake returns, times (even money is 2).
-    else if (typeof q.odds === 'number' ? !(isNum(q.odds) && q.odds > 1 && q.odds <= MAX_TIMES && Number.isInteger(q.odds * 2)) : !one('ask.odds', q.odds)) add('odds', `A right stake pays even money, a share of the pool, or a fixed number of times its stake back: even, pool, or more than 1 up to ${MAX_TIMES} in halves (3 is the stake back and twice it won)`);
+    else if (typeof q.odds === 'number' ? !(isNum(q.odds) && q.odds > 1 && q.odds <= MAX_TIMES && Number.isInteger(q.odds * 2)) : !one('ask.odds', q.odds)) add('odds', `A right stake pays even money, a share of the pool, or a fixed number of times its stake back, or by how likely it is: even, pool, likely, or more than 1 up to ${MAX_TIMES} in halves (3 is the stake back and twice it won)`);
+  }
+  if (q.usual !== undefined) {
+    if (q.odds !== 'likely' || q.answer === 'ticket') add('usual', 'Only a bet paying by how likely it is goes by what usually happens');
+    else if (!isNum(q.usual) || q.usual < 0 || q.usual > (q.answer === 'yesNo' ? 1 : MAX_PICK)) add('usual', q.answer === 'yesNo' ? 'How often it happens: 0 to 1, a share of episodes' : `How many it usually is at once: 0 to ${MAX_PICK}`);
+  }
+  // Asked of the teams while they're in teams.
+  if (q.teams !== undefined) {
+    const t = q.teams;
+    if (!isObj(t) || typeof t.moment !== 'string' || !t.moment || typeof t.ask !== 'string' || !t.ask.trim()) add('teams', "While they're in teams it's asked of them: { moment, ask }");
+    else if (t.points !== undefined && !(isNum(t.points) && t.points >= 0 && (league || t.points <= MAX_QUESTION_POINTS))) add('teams.points', `A right answer is worth 0 to ${MAX_QUESTION_POINTS}`);
+    else if (!(q.answer === 'person' && q.pick === 1 && q.asked === 'each' && !each && q.over === undefined && how === 'moment:who') || q.card) add('teams', 'Only who a moment happens to, one person each episode, is asked of the teams while they play in them');
   }
   // A9: how its points combine.
   if (q.share !== undefined) {
@@ -3442,7 +3498,7 @@ const KEYS = {
   twistOf: ['id', 'name', 'times', 'moment'],
   shrink: ['points', 'per'],
   opens: ['last'],
-  rank: ['by', 'race', 'cut', 'oneLeft', 'allOut', ...MATCHUP_KEYS, 'ties', 'teams', 'handicap'],
+  rank: ['by', 'race', 'cut', 'oneLeft', 'allOut', ...MATCHUP_KEYS, 'ties', 'level', 'teams', 'handicap'],
   race: ['to'],
   teams: ['of', 'made', 'score', 'unplaced', 'names'],
   handicap: ['points', 'who', 'newTo'],
@@ -3457,7 +3513,7 @@ const KEYS = {
   windows: ['schedule', 'every', 'swaps'],
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
-  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'book', 'awards', 'opens', 'early', 'since', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
+  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'usual', 'teams', 'split', 'share', 'rollover', 'shrink', 'book', 'awards', 'opens', 'early', 'since', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
   settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about', 'ways', 'points', 'byPosition'],
   beat: ['by', 'none'],
 };
@@ -3532,7 +3588,7 @@ function unknownKeys(s) {
   if (isObj(e)) {
     for (const k of ['waivers', 'draft', 'bets', 'lateLock', 'seats']) check(e[k], KEYS[k], `extras.${k}`);
     if (isObj(e.waivers)) check(e.waivers.windows, KEYS.windows, 'extras.waivers.windows');
-    if (isObj(e.waivers)) check(e.waivers.from, ['phase'], 'extras.waivers.from');
+    if (isObj(e.waivers)) check(e.waivers.from, ['phase', 'episode'], 'extras.waivers.from');
     if (isObj(e.waivers)) check(e.waivers.own, KEYS.waiverOwn, 'extras.waivers.own');
   }
   return out;
@@ -4317,7 +4373,8 @@ function waiverProblems(w, s) {
   if (typeof w.freeAgency !== 'boolean') out.push(['.freeAgency', 'freeAgency is true or false']);
   if (typeof w.autoFill !== 'boolean') out.push(['.autoFill', 'autoFill is true or false']);
   // Waivers that start when a phase of the season does: which phase is the data rule's (settleProblems).
-  if (w.from !== undefined && !(isObj(w.from) && typeof w.from.phase === 'string' && w.from.phase)) out.push(['.from', 'Waivers start { phase }: when which phase of the season starts, or leave it out for from the start']);
+  if (w.from !== undefined && !(isObj(w.from) && (w.from.episode === undefined ? typeof w.from.phase === 'string' && w.from.phase : w.from.phase === undefined && isInt(w.from.episode, 1)))) out.push(['.from', 'Waivers start { phase }, when which phase of the season starts, or { episode }, after which one: or leave it out for from the start']);
+  else if (isObj(w.from) && isInt(w.from.episode, 1) && isObj(s.span) && ((isInt(s.span.from, 1) && w.from.episode < s.span.from) || (isInt(s.span.to, 1) && w.from.episode >= s.span.to))) out.push(['.from.episode', `Episode ${w.from.episode} isn't one of this game's with one still to come after it`]);
   if (w.own !== undefined) waiverOwnProblems(w.own, s).forEach(([at, p]) => out.push([`.own${at}`, p]));
   // Step 2.5 (docs/PLAN-sports-ready.md, BACKLOG 219): a period every game day (claims clear that morning, free agents until its last
   // game starts), for a sport's lineup that locks at each game (its games' starts say the days), on a window every episode.
@@ -4918,6 +4975,10 @@ function settleProblems(s, ctx, opts) {
       const p = momentProblem(st.moment, true);
       if (p) out.push([`ask[${i}].settle.moment`, p]);
     }
+    if (q && isObj(q.teams) && typeof q.teams.moment === 'string') {
+      const p = ctx.grouped === false ? "Nobody on the show is in a group (a tribe, a team): it's only asked of a person" : momentProblem(q.teams.moment, true);
+      if (p) out.push([`ask[${i}].teams`, p]);
+    }
     // A secret role is one of the show's, recorded by research (the cast's starting roles, recruits).
     if (st.by === 'role' && typeof st.role === 'string' && !roles.has(st.role)) {
       out.push([`ask[${i}].settle.role`, roles.size ? `"${st.role}" isn't one of the show's roles: ${[...roles].join(', ')}` : "The show has no secret roles to settle it"]);
@@ -5319,7 +5380,7 @@ module.exports = {
   MAX_GROUP_SLOTS, GROUP_SLOTS, MAX_IR, covers, poolFilter, needsPeople, poolCount, inFilter, MAX_LIVES, MAX_COOP_LIVES, MAX_BUYBACKS, MAX_MULLIGANS, MAX_BUYBACK_COST, BUYBACK, SECOND_PICK, NEVER, poolParts, poolWays,
   DRAFT_ACROSS, DRAW_OWN, spreadBounds, needsProblems, slotsProblems, MAX_BUDGET, BUDGET, CAP, AUCTION, MAX_BIDS, ceilingFor, budgetParts, TRADE, MARKET_LEFT,
   marketWaivers, marketOf, waiverOwnOf, waiverMoves, KEEP, keepParts, SEATS, MAX_SEAT_PEOPLE, seatPeople, teamsOf,
-  MAX_RACE, MAX_CUTS, MAX_CUT_OUT, CUT, CUT_AT, knockoutParts, DRAFT_END, POOL_END, ANSWERS_END, COOP, answerParts, livesQuestion, questionsGame, isPool, poolByPoints,
+  MAX_RACE, MAX_CUTS, MAX_CUT_OUT, CUT, CUT_AT, knockoutParts, DRAFT_END, POOL_END, ANSWERS_END, COOP, answerParts, livesQuestion, questionsGame, isPool, poolByPoints, lastedQuestion,
   MATCHUPS, MATCHUP_KEYS, NEW_TIE, newTies, MAX_PLAYOFF_TEAMS, playoffRounds, matchupParts, TEAMS, MAX_PLAYER_TEAMS, MAX_TEAM_NAME, teamParts,
   MAX_CATEGORIES, CATEGORY_RANKS, categoriesOf, categoryParts,
   LINE_GAME, SQUARE_GRIDS, SQUARE_TAKES, SQUARE_EMPTY, SQUARE_UNREAD, SQUARES, MAX_SQUARE_PAYS, BRACKET_ROUNDS, squaresParts, ordinalWord,
@@ -5329,7 +5390,7 @@ module.exports = {
   REPLACE_RULES, WINDOW_SCHEDULES, WAIVER_FEELS, WAIVER_ORDERS, WAIVER_HOURS, DRAFT_TIMERS, MAX_BET_POINTS, JOINS, ORDER_OF,
   MAX_TEAM, MAX_STARTERS, MAX_BENCH, MAX_LINEUP_TEAM, MAX_QUESTIONS, MAX_PICK, MAX_QUESTION_POINTS, MAX_OPTIONS, YES_NO,
   CALLS, finaleQuestions, finaleOf, finaleIn, draftQuestions, draftPlayable, isCalls, isTrivia, isSee, isFact, isOutside, OUTSIDE, MAX_OUTSIDE_DAYS, outsideKey, isPlayers, PLAYERS, isBeat, BEAT, BEATS, callsAsk, fullQuestion, optionRange, playable,
-  fullSpec, typeOf, playsAs, flagsOf, sizesOf, specProblems, placeRange, specWaitsFor, waiversFit, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, finaleFits, betsFit, countKind, presetOf, sameValue, own,
+  fullSpec, typeOf, playsAs, flagsOf, sizesOf, specProblems, placeRange, specWaitsFor, waiversFit, asYouGo, fillsAt, halfwayAt, picksInTurn, swapsAsYouGo, finaleFits, betsFit, countKind, presetOf, sameValue, own,
   spanStart, spanPhase, spanEnd, spanEndPhase, phaseTo,
   MAX_STAGES, MAX_STAGE_NAME, MAX_PLACES, OVERALL, STAGE_KINDS, stageGames, stagesOverlap,
   ON_CHANGE, CHANGES, MAX_COPIES, stageOn, stageGame, stageLeagueGame, madeAs, nextStageAts, fallsTo,

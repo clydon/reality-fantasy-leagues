@@ -415,8 +415,8 @@ declare const StateLogic: {
     /** Player ids in waivers: active seats, not late joiners still catching up. */
     rotation(state: LeagueState): string[];
     isWindowEpisode(state: LeagueState, episode: number): boolean;
-    /** Waivers that start when a phase does: the phase, and its first episode once that's known; null: from the start. */
-    startsAt(state: LeagueState): { phase: string; at: number | null } | null;
+    /** Waivers that start when a phase does: the phase, and its first episode once that's known; or at an episode of their own (`phase` null); null: from the start. */
+    startsAt(state: LeagueState): { phase: string; episode?: undefined; at: number | null } | { phase: null; episode: number; at: number } | null;
     /** After episode n, waivers are still waiting for the phase they start with. */
     waiting(state: LeagueState, episode: number): boolean;
     /** Episode n's results open the window waivers start with. */
@@ -1697,6 +1697,8 @@ declare const StateLogic: {
   AnswerLogic: {
     facts(state: LeagueState): AnswerFacts;
     finishOrder(state: LeagueState): string[];
+    /** How long each of your picks for the end has lasted, added up (rank.level 'lasted'); null where the game doesn't ask it. */
+    lasted(state: LeagueState, answers: { playerId: string; question: string; answer: unknown }[]): Map<string, number> | null;
     questions(state: LeagueState): Question[];
     /** A8: who was in at the game's first episode (a pairs question's pairs are drawn from them). */
     startIn(state: LeagueState): string[];
@@ -1712,6 +1714,10 @@ declare const StateLogic: {
     /** A7: whether a question's window opens at `episode` (its answers' key; 0 asked once). */
     opensAt(state: LeagueState, q: Question, episode: number): boolean;
     /** A7: the window an episode is in (where it opens), or null. */
+    /** Who goes into an episode, from the ones before it: how many people, and how many teams they're in. */
+    goingInto(state: LeagueState, episode: number): { of: number; teams: number };
+    /** What a bet paying by how likely it is goes by, for an episode still to come (Spec.timesOf's `could`). */
+    couldBe(state: LeagueState, q: Question, episode: number, finale: number | null): { of: number; last: boolean };
     windowAt(state: LeagueState, q: Question, episode: number | null, seen?: number | null): number | null;
     closesAt(state: LeagueState, q: Question, episode: number, finale?: number | null): number | null;
     /** A question open only for the last episodes before the finale (`opens: { last }`): the episode to have seen first, or null. */

@@ -12,6 +12,7 @@ import { everyNamed } from "./story-told";
 //   team   which of the teams wins what every team's in                                    a choice each
 //   sort   one of two kinds: a woman or a man, a rookie or a veteran                       where that splits everybody still in near enough even
 //   who    somebody of everybody still in                                                  a wall of faces, pick one
+//          (where nobody's ever sent home there's one an episode too, of what comes round most weeks there: who gets told off)
 //   few    somebody of the few the last episode left hanging, said so in its write-up       those faces, and no more: the one place what's been written chooses
 //   many   how many leave, or how many get votes: nobody, one, two or more              three choices, where it isn't nearly always the same
 //   any    whether it happens at all                                                       yes or no, near even by how often it has here
@@ -308,13 +309,13 @@ export function fiveOf(past: Past, n: number, { skip = 0, book = false, settled 
   // (Two walls of faces an episode at the most.)
   const had = () => new Set<string>(out.filter((x) => x.shape === "who").length > 1 ? ["who"] : []);
   turnOf(won, at * 2, won.length).forEach((t, i) => out.length < 3 && put(askedAs(p, t, at + i, had())));
-  // The rest but one: whether something happens, by the results. Only what has here lately, near enough even that it's anybody's guess; and never two an episode, since they're what reads driest.
   const last = settled ? most : most - (book ? 2 : 1);
-  const may = p.targets.map((t) => ({ ...t, does: asAFriend(t.does) })).filter(
+  const can = p.targets.map((t) => ({ ...t, does: asAFriend(t.does) })).filter((t) => t.kind !== "out" && t.does.length <= 38 && !TWO.test(t.does) && !PAPERWORK.test(t.does) && !/^get votes\b/.test(t.does) && !out.some((y) => y.about?.m === t.id));
+  // The rest but one: whether something happens, by the results. Only what has here lately, near enough even that it's anybody's guess; and never two an episode, since they're what reads driest.
+  const may = can.filter(
     (t) =>
       // (Held against what happened, a thing comes round a little less than it has: MIDDLE is what comes out even. And one that takes a line to say is a scorer's, not anybody's on a couch.)
-      t.kind !== "out" && !(t.every && (t.kind === "contest" || t.kind === "in")) && lately(p, t.id, 6) && Math.abs(rateOf(p, t.id) - MIDDLE) <= 0.16 && t.does.length <= 38 && !TWO.test(t.does) && !PAPERWORK.test(t.does) && !/^get votes\b/.test(t.does) &&
-      !out.some((y) => y.about?.m === t.id)
+      !(t.every && (t.kind === "contest" || t.kind === "in")) && lately(p, t.id, 6) && Math.abs(rateOf(p, t.id) - MIDDLE) <= 0.16
   );
   // Between its people first. Then the ones the show's own points make the most of, in turn; a small one only where there's no big one.
   const of = [BETWEEN, MILD, /./].map((is) => may.filter((t) => is.test(t.does))).find((xs) => xs.length) ?? [];
@@ -322,6 +323,13 @@ export function fiveOf(past: Past, n: number, { skip = 0, book = false, settled 
   const big = of.filter((t) => (t.size ?? 0) >= top / 2);
   // (Something it only does now and then is "a" one: "Does somebody win a Reward challenge?")
   const [t] = turnOf(big, at, 1);
+  // Nobody's ever sent home here: who does something that comes round most weeks goes first, so there's always a harder one with everybody's faces to pick from. Another thing than the one just picked, where there is one.
+  if ((!leaves || (!p.goes && !lately(p, leaves.id, 6))) && !out.some((x) => x.shape === "who") && inOf(p).length >= 3 && inOf(p).length <= 40) {
+    const often = can.filter((x) => x.kind === "event" && lately(p, x.id) && rateOf(p, x.id) >= 0.5 && manyOf(p, x.id) <= Math.max(3, inOf(p).length / 3) && doesNow(x.does));
+    const others = often.length > 1 ? often.filter((x) => x.id !== t?.id) : often;
+    const first = [(x: Target) => BETWEEN.test(x.does) || MILD.test(x.does), () => true].map((is) => others.filter(is)).find((xs) => xs.length) ?? [];
+    for (const x of turnOf(first, at, 1)) put({ shape: "who", question: `Who ${doesNow(x.does)}?`, options: faces(inOf(p)), about: { m: x.id }, points: pointsFor(inOf(p).length, manyOf(p, x.id)) });
+  }
   if (t && out.length < last) put(yesNo(`Does somebody ${t.kind === "contest" ? t.does.replace(/ the /, " a ") : t.does}?`, { m: t.id }));
   // Else how many, of the two anybody'd ask it of: who gets votes, and who leaves (beside who it is, too). Else one more of what's won.
   const many = p.targets.filter((x) => x.kind === "out" || /^get votes\b/.test(x.does)).flatMap((x) => howMany(p, x) ?? []);

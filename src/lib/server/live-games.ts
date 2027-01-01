@@ -1,4 +1,5 @@
 import { calledOf } from "@/lib/game/cast-name.js";
+import { MOST } from "@/lib/game/likely.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import { castawayPoints } from "@/lib/game/classic-view";
 import { tableOf, weeksOf, type TableRow } from "@/lib/game/game-view";
@@ -390,7 +391,7 @@ function slotsTonight(draft: LeagueState, ep: Episode, playerId: string): LiveSl
  *  bets placed (`answers`, tonight's); null where it has no bound (a ranking, calls, a team that scores). `calls`: what the season's calls
  *  settled by the finale pay at most, which someone with nobody left can still earn. */
 function boundsOf(draft: LeagueState, answers: { playerId: string; question: string; episode: number; answer: unknown }[], n: number, me: string, round = 0): { swing: number | null; calls: number } {
-  type Ask = { id: string; asked?: string; answer?: string; points?: number; pick?: number; share?: string; rollover?: boolean; wager?: unknown; odds?: number; pays?: number[]; split?: { odds?: number } };
+  type Ask = { id: string; asked?: string; answer?: string; points?: number; pick?: number; share?: string; rollover?: boolean; wager?: unknown; odds?: number | string; pays?: number[]; split?: { odds?: number } };
   const asks = (StateLogic.gameOf(draft).ask ?? []) as unknown as Ask[];
   const once = asks.filter((q) => q.asked === "once");
   const calls = once.reduce((t, q) => t + (q.points ?? 0) * (q.pick ?? 1), 0);
@@ -409,7 +410,7 @@ function boundsOf(draft: LeagueState, answers: { playerId: string; question: str
     const stake = Number((a.answer as { stake?: unknown } | null)?.stake);
     if (!q || !Number.isFinite(stake)) continue;
     const was = stakes.get(a.playerId) ?? { win: 0, lose: 0 };
-    stakes.set(a.playerId, { win: was.win + stake * Math.max(q.odds ?? 2, q.split?.odds ?? 0, ...(q.pays ?? [0]), 2), lose: was.lose + stake });
+    stakes.set(a.playerId, { win: was.win + stake * Math.max(q.odds === "likely" ? MOST : Number(q.odds ?? 2) || 2, q.split?.odds ?? 0, ...(q.pays ?? [0]), 2), lose: was.lose + stake });
   }
   const others = [...stakes].filter(([id]) => id !== me).map(([, v]) => v.win);
   return { swing: points + Math.max(0, ...others, stakes.get(me)?.win ?? 0) + Math.max(0, ...[...stakes.values()].map((v) => v.lose)), calls };

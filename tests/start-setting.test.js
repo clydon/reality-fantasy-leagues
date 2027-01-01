@@ -54,11 +54,11 @@ test("a draft's in turns with a couch, and open to all for somebody on their own
 test("the season's start moves, and the game with it: one episode stays one, an end that's gone by is the season's", () => {
   const w = on();
   const to = { ...on({ from: pg.from + 1 }).input };
-  const moved = (span) => S.movedTo(S.settingOf(w, base("pool"), { span }), to, pg.from);
+  const moved = (span) => S.movedTo(C, S.settingOf(w, base("pool"), { span }), to, pg.from);
   assert.deepEqual(moved({ from: pg.from, to: pg.from }).g.spec.span, { from: pg.from + 1, to: pg.from + 1 });
   assert.deepEqual(moved({ from: pg.from, to: null }).came.span, { from: pg.from + 1, to: null });
   const later = S.settingOf(w, base("pool"), { spec: { ...S.settingOf(w, base("pool")).g.spec, span: { from: pg.from + 2, to: null } }, span: { from: pg.from + 2, to: null }, from: "saved" });
-  assert.deepEqual(S.movedTo(later, to, pg.from).g.spec.span, { from: pg.from + 2, to: null }, "one they put later stays there");
+  assert.deepEqual(S.movedTo(C, later, to, pg.from).g.spec.span, { from: pg.from + 2, to: null }, "one they put later stays there");
 });
 
 test("beside Start it: when it starts, and who hears", () => {

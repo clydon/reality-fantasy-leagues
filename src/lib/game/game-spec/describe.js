@@ -18,8 +18,9 @@
 //
 // Pure CommonJS, like ./schema.js.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
-const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, betsFit, poolParts, poolWays, budgetParts, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
+const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, betsFit, poolParts, poolWays, budgetParts, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, lastedQuestion, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
 const { PLAYOFFS } = require('../sequence/bracket.js');
+const { timesOf } = require('./answers.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -426,6 +427,8 @@ function sharedMoves(s) {
   if (!replace && !swap) return null;
   return { replace, swap, ...made };
 }
+/** When everybody fills their team up, by its phase or its episode (fillsAt): till when, and then ("the merge starts" is only the merge). */
+const tillWords = (till, w) => (typeof till === 'number' ? { till: `after ${w.Part} ${till}`, at: `After ${w.Part} ${till}` } : /merge/i.test(till) ? { till: 'the merge', at: 'At the merge' } : { till: `${phaseWord(till, w)} starts`, at: `When ${phaseWord(till, w)} starts` });
 /** Somebody new, as you go: what the rules say of it, a sentence each (state-logic.js AsYouGoLogic). */
 function someoneNew(s, w) {
   const waivers = s.extras.waivers, out = [];
@@ -438,7 +441,7 @@ function someoneNew(s, w) {
   const every = win.schedule === 'everyEpisode' ? `Every ${w.part}` : `Every ${win.every || 3} ${w.parts}`;
   const how = { always: 'When somebody’s out, pick someone new.', whenShort: `When ${short}, pick someone new for whoever’s out.`, windows: `${every}, pick someone new for whoever’s out.` }[rule];
   if (till) {
-    out.push(`Nobody’s replaced till ${/merge/i.test(till) ? 'the merge' : `${phaseWord(till, w)} starts`}. Then pick someone new for everybody who’s out. ${FORGET}`);
+    out.push(`Nobody’s replaced till ${tillWords(till, w).till}. Then pick someone new for everybody who’s out. ${FORGET}`);
     if (swap && swap.once) out.push(`You can swap ${say(swap.of)} of yours then too.`);
     out.push(how ? `After that: ${how.charAt(0).toLowerCase()}${how.slice(1)}` : 'After that, whoever goes home isn’t replaced.');
   } else if (how) out.push(`${how} ${FORGET}`);
@@ -757,7 +760,7 @@ function finaleWhen(ask, w) {
  * bank with bonus bets or a limit an episode. Then every stake and ticket in it is said as a bet and what it pays ("pays ×3"), so one
  * game has one way of saying it; any other game's words are exactly what they were.
  */
-const fixedPays = (ask, bank) => !!(bank && (bank.bonus || bank.most !== null)) || (Array.isArray(ask) && ask.some((q) => isObj(q) && isNum(q.odds)));
+const fixedPays = (ask, bank) => !!(bank && (bank.bonus || bank.most !== null)) || (Array.isArray(ask) && ask.some((q) => isObj(q) && (isNum(q.odds) || q.odds === 'likely')));
 /** Round e3b: what a right stake wins at a payout, in words: ×2 "your stake", ×3 "2 times your stake". */
 const winsWords = (times) => (times === 2 ? 'your stake' : `${Math.round((times - 1) * 100) / 100} times your stake`);
 /** C6, money: what every stake of a game's questions is, as its sentence says it: how much (up to a number, any of your points or of
@@ -769,7 +772,7 @@ function stakeWords(ask, bank) {
   if (fixedPays(ask, bank)) {
     const by = new Map();
     for (const q of ask) {
-      const k = q.odds === 'pool' ? 'a share of the wrong stakes' : `×${oddsTimes(q)}`;
+      const k = q.odds === 'pool' ? 'a share of the wrong stakes' : q.odds === 'likely' ? 'more the less likely it is' : `×${oddsTimes(q)}`;
       by.set(k, [...(by.get(k) || []), q]);
     }
     const pays = [...by].map(([k, qs]) => (by.size > 1 ? `${k} on ${listOf(qs.map(questionPhrase))}` : k)).join(', ');
@@ -777,7 +780,7 @@ function stakeWords(ask, bank) {
     const splits = ask.filter((q) => splitBet(q));
     const sp = splits.length ? splitBet(splits[0]) : null;
     const split = sp && splits.every((q) => splitBet(q).odds === sp.odds && splitBet(q).most === sp.most)
-      ? ` Can't decide? Split ${listOf(splits.map(questionPhrase))} between ${sp.most === 2 ? 'two' : `up to ${sp.most}`}: each pick pays ×${sp.odds} on its share, at least ${sp.least} on each.`
+      ? ` Can't decide? Split ${listOf(splits.map(questionPhrase))} between ${sp.most === 2 ? 'two' : `up to ${sp.most}`}: each pick pays ${sp.odds === 'likely' ? 'what it would alone' : `×${sp.odds}`} on its share, at least ${sp.least} on each.`
       : '';
     return `Bet ${same && Number.isInteger(w0) ? `up to ${pointsWord(w0)} ` : ''}on ${ask.length === 1 ? 'it' : 'each'}: right pays ${pays}; wrong, you lose your stake.${split}`;
   }
@@ -797,6 +800,7 @@ function ticketPays(t) {
 /** Round e3b (fixedPays): a ticket's payouts as what a winning one returns, times, as a bet's are said ("×4 for two, ×5 for three":
  *  its stake back and its winnings, `pays` + 1). */
 function ticketPaysX(t) {
+  if (t.likely) return 'what each of them pays, multiplied';
   return t.payouts.map((x, i) => `×${Math.round((x + 1) * 100) / 100} for ${say(t.min + i)}`).join(', ');
 }
 /** C6 part 2: a ticket as the sentence says it: what it's built from, how many legs, the stake and what it pays. */
@@ -992,7 +996,10 @@ function questionRule(q, w, each, ask, bank, s) {
       const paid = times === null
         ? " right, you take a share of the wrong stakes, by how much you staked; wrong, you lose your stake. If nobody's right, every stake comes back."
         : ` right pays ×${times}, so you win ${winsWords(times)}; wrong, you lose your stake.`;
-      wager = ` Bet ${Number.isInteger(q.wager) ? `up to ${pointsWord(q.wager)} ` : ''}on it:${paid}`;
+      const likely = q.odds !== 'likely' ? null
+        : q.answer === 'yesNo' ? ` a right yes pays ×${timesOf(q, null, 'yes')} and a right no ×${timesOf(q, null, 'no')}, by how often it happens; wrong, you lose your stake.`
+          : ` the more it could be, the more right pays (×${timesOf(q, { of: 16 }, '')} with 16 of them, ×${timesOf(q, { of: 6 }, '')} with six); wrong, you lose your stake.`;
+      wager = ` Bet ${Number.isInteger(q.wager) ? `up to ${pointsWord(q.wager)} ` : ''}on it:${likely || paid}`;
       if (pts === 0) earn = '';
     }
   }
@@ -1015,7 +1022,8 @@ function questionRule(q, w, each, ask, bank, s) {
   const lead = /: $/.test(when) && askOf(q).includes(':') ? `${when.slice(0, -2)}, ${lowerFirst(askOf(q))}` : `${when}${askOf(q)}`;
   // What adds up is said, not asked: it ends as a sentence does.
   if (isSum(q)) return `${lead.replace(/[.?!]?$/, '.')}${from}${earn}${apart}`;
-  return `${lead}${lined}${line}${void_}${couch}${from}${earn}${wager}${combineWords(q, w)}${apart}`;
+  const teams = isObj(q.teams) ? ` While they play in ${w.group}s, nobody can win it alone, so it's "${q.teams.ask}"${isNum(q.teams.points) && q.teams.points !== pts ? `, for ${pointsWord(q.teams.points)}` : ''}.` : '';
+  return `${lead}${lined}${line}${void_}${couch}${from}${earn}${wager}${combineWords(q, w)}${apart}${teams}`;
 }
 /** A14 part 1: what a question the players settle earns, as How it works says it: the answer most (or fewest) of you give, to it or
  *  to the question it's about (`of`, among the game's `ask`), and when it doesn't count. */
@@ -1480,7 +1488,7 @@ function tradeWhen(s, w) {
   if (asYouGo(s)) {
     const swap = swapsAsYouGo(s), till = fillsAt(s);
     if (!swap) return null;
-    if (swap.once) return /merge/i.test(till) ? 'once, at the merge' : `once, when ${phaseWord(till, w)} starts`;
+    if (swap.once) return `once, ${lowerFirst(tillWords(till, w).at)}`;
     return swap.every === 1 ? `after every ${w.part}` : `every ${say(swap.every)} ${w.parts}`;
   }
   const win = isObj(s.extras.waivers) && isObj(s.extras.waivers.windows) ? s.extras.waivers.windows : null;
@@ -1838,7 +1846,7 @@ function rulesOf(s, w) {
       rules.push(...weekRules(s, w));
       if (!teamParts(s) && !matchupParts(s) && !weekParts(s)) rules.push('Most points wins.');
     } else rules.push(s.rank.by === 'standing'
-      ? "Last one standing wins: whoever's still in, then whoever went out last. Ties go to the most points."
+      ? `Last one standing wins: whoever's still in, then whoever went out last. ${s.rank.level === 'made' ? "Level on that, the most right picks wins; level again, whoever's picks scored the most on the show." : 'Ties go to the most points.'}`
       : 'Longest streak wins; ties go to the most right picks.');
     // A11 part 2: last one standing's end (the default, all out by points, is the line above's "Ties go to the most points").
     const { oneLeft, allOut } = poolOf(s);
@@ -1926,7 +1934,7 @@ function rulesOf(s, w) {
     // C5: weeks won.
     else if (asks && asks.weeks) rules.push(...weekRules(s, w));
     else if (asks && (asks.race || asks.cuts.length || asks.lives !== null || asks.broke)) rules.push(...answerKnockoutRules(s, w));
-    else if (!(asks && asks.teams)) rules.push('Most points wins.');
+    else if (!(asks && asks.teams)) rules.push(s.rank.level === 'lasted' && lastedQuestion(s) ? `Most points wins. Level on points, whoever's ${w.castaways} lasted longest is ahead.` : 'Most points wins.');
   }
   // A11 part 4: a draft's head to head, and a game of questions' (part 4b), say themselves (matchupRules); a sports spec's, which
   // the engine doesn't play yet, its name.
@@ -2000,7 +2008,7 @@ function detailsOf(s, w) {
       : `a window ${win.schedule === 'everyEpisode' ? `after every ${w.part}` : `every ${win.every} ${w.parts}`}${win.swaps ? `, ${win.swaps === 1 ? 'one swap' : `${win.swaps} swaps`}` : ''}`;
     // As you go, waiting for a phase: "At the merge, everybody who's out, then when your team is short". (A sport's waivers never wait for one.)
     const till = fillsAt(s), then = e.waivers.replace !== 'never' ? own(REPLACE_WORDS, e.waivers.replace) : null;
-    const from = till ? `${/merge/i.test(till) ? 'At the merge' : `When ${phaseWord(till, w)} starts`}, everybody who’s out${then ? ', then ' : ''}` : '';
+    const from = till ? `${tillWords(till, w).at}, everybody who’s out${then ? ', then ' : ''}` : '';
     // C4: whom a shared replacement or swap brings in.
     const moves = sharedMoves(s);
     out.push({ id: 'waivers', label: 'Replacing people who leave', recommended: rec('waivers'), value: `${from}${from ? (then || '').replace(/^./, (c) => c.toLowerCase()) : own(REPLACE_WORDS, e.waivers.replace) || 'Replacements as set'} · ${windows}${moves ? ` ·${sharedMovesPhrase(moves, s).slice(1)}` : ''}` });

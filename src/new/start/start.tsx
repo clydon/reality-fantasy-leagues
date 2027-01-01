@@ -227,7 +227,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
   const [from, setFrom] = useState(input.from);
   if (from !== input.from) {
     setFrom(input.from);
-    if (x) setX(movedTo(x, input, from));
+    if (x) setX(movedTo(gm, x, input, from));
   }
   // A week that's begun, for a game whose picks lock one by one, opened for this week: the rest of it.
   const { length, late, setLate } = start;
@@ -282,7 +282,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
   );
   const half = useKept();
   // (Left before one aired, it starts with the next.)
-  const resume = half && half.seasonId === input.seasonId && half.couchId === input.couch.id ? ((n) => (typeof n === "number" && n < input.from ? movedTo(half.x, input, n) : half.x))(spanOf(half.x.g.spec).from) : null;
+  const resume = half && half.seasonId === input.seasonId && half.couchId === input.couch.id ? ((n) => (typeof n === "number" && n < input.from ? movedTo(gm, half.x, input, n) : half.x))(spanOf(half.x.g.spec).from) : null;
 
   // ---------- the people, and a sport's real games ----------
   const stats = useSeasonStats(input.seasonId, input.couch.id, null, !sport).data as CastStats | undefined;

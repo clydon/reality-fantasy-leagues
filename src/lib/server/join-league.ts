@@ -12,6 +12,7 @@ import { shareCheck } from "./shared-seats";
 import { pickedKindOfGame } from "@/lib/sports/fan-call";
 import { askIdOf } from "@/lib/sports/game-asks";
 import { settleFaces } from "./settle-faces";
+import { evenOut } from "./even-lives";
 
 export interface JoinLeagueResult {
   league: { id: string; name: string };
@@ -113,6 +114,8 @@ export async function joinLeague(
       }
     }
 
+    // All of you against the show: as many lives as make it about even for how many you are now.
+    await evenOut(state, StateLogic.gameOf(state).rank?.by === "coop" ? (await leagueSeason(league.id)).seasonId : null, client);
     // Head to head: when the seat joins the schedule, kept on this write as on every other (db.ts withLeagueLock: MatchupLogic.settle).
     // A game whose answers live outside its state may never be written again, so a seat left out here never played anyone: every
     // week read "A bye" (lane 6 part 51, a head-to-head pick'em everyone joined before kickoff).

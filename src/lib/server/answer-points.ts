@@ -537,8 +537,13 @@ function pointsOf(w: Walked, graded?: { points: Map<string, number> } | null): R
   }
   const { points } = graded ?? StateLogic.AnswerLogic.grade(w.view, w.rows, w.facts);
   const right: Right = (p) => points.get(p) ?? 0;
-  const level = ballotLevel(w);
+  const level = ballotLevel(w) ?? lastedLevel(w);
   return level ? Object.assign(right, { level }) : right;
+}
+/** Whose picks for the end lasted longest (rank.level 'lasted'), where the game goes by it. */
+function lastedLevel(w: Walked): Right["level"] {
+  const lasted = StateLogic.AnswerLogic.lasted(w.view, w.rows);
+  return lasted ? { on: ["how long the picks lasted"], key: (p) => [lasted.get(p) ?? 0] } : undefined;
 }
 /** A ballot's (docs/PLAN-award-shows.md, section 6): people level at the end, by the last award that told them apart, as far as this viewer's been told. */
 function ballotLevel(w: Walked): Right["level"] {

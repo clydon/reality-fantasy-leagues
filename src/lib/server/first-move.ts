@@ -94,6 +94,8 @@ export async function makeFirstMove(user: SessionUser, seasonId: string, leagueI
     // One of a story's, answered before there was a game: that one, as this game asks it. Where it asks others by now there's no answer of theirs, and the game stands.
     for (const k of Object.keys(answers)) {
       const q = asks.get(k);
+      // (Somebody by name, where they're in teams to start with and it's asked of those: the page asks that.)
+      if (q?.when && !StateLogic.AnswerLogic.opensAt(s, q, StateLogic.startEpisode(s) ?? 1)) delete answers[k];
       if (!q || !isSee(q)) continue;
       const said = await saidAhead(seasonId, leagueId, s, answers[k]);
       if (Object.keys(said).length) answers[k] = said;

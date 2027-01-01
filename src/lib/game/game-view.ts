@@ -13,7 +13,7 @@ import type { AnswerLines, AnswerWalk, CoopWalk, HandicapView, MatchupView, Team
 import { castawayEventStats } from "./active-roster-rows";
 import { castawayPoints, teamOrder } from "./classic-view";
 import { latestScoredEpisode } from "./episode-team-summary";
-import { startWord } from "./waiver-sentences";
+import { fillWord } from "./waiver-sentences";
 import { gameRules, gameWords } from "./game-rules";
 import { compileGame, type GamePage } from "./game-page/compile";
 import * as Explain from "./start-gallery/explain.js";
@@ -353,7 +353,7 @@ export interface SheetMove {
 
 /** What a game reads of its players' calls or bingo cards (they aren't in its state): each one's right calls (Weekly Bingo: lines
  *  that count), your move, and (Weekly Calls, Weekly Bingo) the episode its table is through and whether the season's over. */
-/** What each player has (calls, lines, points), which a table ranks by. `level`: what puts one of two people level on it ahead, where anything does (a ballot's last award: awards/ballot.js
+/** What each player has (calls, lines, points), which a table ranks by. `level`: what puts one of two people level on it ahead, where anything does (rank.level; a ballot's last award: awards/ballot.js
  *  levelBy), a key to compare in order and each part's name. It goes wherever the points go. */
 export type Right = ((playerId: string) => number) & { level?: { on: string[]; key: (playerId: string) => number[] } };
 
@@ -425,7 +425,7 @@ export interface GameRefIn {
   /** A refill at a later stage (Outlast's "Refill at the merge": nobody's replaced till a phase, then everybody fills their team up), as far as you've seen:
    *  the episode it opens at (null until known) and whether it's still to come (or open now), so no screen calls a team a lost cause before it (round e3o).
    *  `word`: "the merge"; `waits`: it hasn't started, as far as you've seen. */
-  refill?: { phase: string; word: string; episode: number | null; waits: boolean; pending: boolean } | null;
+  refill?: { /** Null: after `episode`, halfway. */ phase: string | null; word: string; episode: number | null; waits: boolean; pending: boolean } | null;
   /** It replaces as you go (StateLogic.AsYouGoLogic): somebody of yours is out, you pick someone new there and then, and there's no Waivers page. */
   asYouGo?: boolean;
   /** One-of-a-kind teams at your own pace: somebody new can be on two of them (MidSeasonLogic.bothGet), so yours says who else has them. */
@@ -1483,7 +1483,7 @@ function refillOf(view: LeagueState): GameView["refill"] {
   // (Replacing as you go, it's open from its first episode's results till the next one's: StateLogic.AsYouGoLogic.fills.)
   const now = StateLogic.AsYouGoLogic.kind(view) ? at.at === n && !StateLogic.gameOver(view) : !!cur && cur.phase === "open" && cur.episode === at.at;
   const waits = StateLogic.AsYouGoLogic.fills(view) !== null && W.waiting(view, n);
-  return { phase: at.phase, word: startWord(view, at.phase), episode: at.at, waits, pending: waits || now };
+  return { phase: at.phase, word: fillWord(view, at), episode: at.at, waits, pending: waits || now };
 }
 
 /** The lineup still open past a behind seat's own (locked) week, on the game as it stands: its episode, its lock, whether a lineup

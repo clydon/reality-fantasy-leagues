@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { amounts } from "@/lib/game/bet-amounts";
+import { ticketWins, timesOf } from "@/lib/game/bet-times";
 import { called as first } from "@/lib/game/cast-name.js";
 import { answersApi, useAfterAnswers, type GameQuestions, type QuestionFace, type QuestionView } from "../data";
 import { useAction } from "../ui/busy";
@@ -11,7 +12,7 @@ import { FitLine } from "../ui/fit-line";
 import { toast } from "../ui/toast";
 import { Face } from "./parts";
 import { Answer } from "./answer-controls";
-import { answerWords, betWin, epOf, idsOf, n0, same, shareOf, stakeIn, stakesNow, winsWords, withRoom, type SheetTarget } from "./questions";
+import { answerWords, askDoes, betWin, epOf, idsOf, n0, same, shareOf, stakeIn, stakesNow, winsWords, withRoom, type SheetTarget } from "./questions";
 import { lockTime } from "../clock";
 
 // Placing bets, one at a time (docs/design-round/place-a-bet-spec.md; BACKLOG 705). A betting pool's sheet was two and a half screens: every
@@ -120,6 +121,7 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
   const ticketV = ticketQ ? valueOf(ticketQ) : null;
   const ticketOn = ticketQ && stakeIn(ticketV) > 0 ? (ticketV as { legs: string[]; stake: number }) : null;
   const legs = ticketQ ? placed.filter((q) => ticketQ.ticket!.of.includes(q.id)) : [];
+  const wins = (on: QuestionView[]) => (ticketQ ? (ticketWins(ticketQ.ticket!, on.map((q) => ({ q, answer: betOn(q, valueOf(q)) }))) ?? 0) : 0);
 
   return (
     <div data-bets={target.leagueId} data-sheet={target.leagueId} data-sheet-episode={d.episode ?? ""} data-sheet-status="open" data-bank-bar data-bonus-left={bonusLeft} data-from-bank={fromBank} data-bank-balance={b.balance}>
@@ -157,7 +159,7 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
               <Check aria-hidden className="chip-land size-5 flex-none stroke-[3] text-good" />
               <span className="min-w-0 flex-1">
                 <b className="block text-row font-semibold leading-snug">{ticketOn.legs.length === 2 ? "Both" : `All ${ticketOn.legs.length}`} come true</b>
-                <small className="block text-detail tabular-nums text-muted-foreground">{`An extra bet · ${n0(ticketOn.stake)} to win ${n0(ticketOn.stake * (ticketQ.ticket!.pays[ticketOn.legs.length - ticketQ.ticket!.min] ?? 0))}`}</small>
+                <small className="block text-detail tabular-nums text-muted-foreground">{`An extra bet · ${n0(ticketOn.stake)} to win ${n0(Math.round(ticketOn.stake * wins(steps.filter((q) => ticketOn.legs.includes(q.id)))))}`}</small>
               </span>
               <button type="button" data-bet-remove="ticket" disabled={removing.state !== "idle"} onClick={() => void removing.run(() => save(ticketQ, null))} className="nd-press min-h-11 flex-none px-1 text-body-small font-semibold underline underline-offset-[3px]">
                 Take off
@@ -186,7 +188,7 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
           </div>
           {wagered(cur) && (
             <>
-              <p className="mt-0.5 text-body-small text-muted-foreground">Right {winsWords(cur)}</p>
+              <p className="mt-0.5 text-body-small text-muted-foreground">{cur.oddsOf ? "The less likely one wins more" : `Right ${winsWords(cur)}`}</p>
               {most > 0 ? (
                 <div className={`mt-3 flex ${options.length > 4 ? "flex-col gap-2" : "items-center gap-3"}`}>
                   <span className="flex-none text-body-small font-semibold">How much?</span>
@@ -232,6 +234,7 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
                       <span aria-hidden className={`grid size-[18px] flex-none place-items-center rounded-full border-2 ${on ? "border-foreground" : "border-edge"}`}>{on && <i className="chip-land size-2 rounded-full bg-foreground" />}</span>
                       <span className="type-caption min-w-0 text-num leading-none">
                         <FitLine two sizes={[22, 20, 18, 16, 14]}>{o.label}</FitLine>
+                        {cur.oddsOf && stake > 0 && <small data-option-wins className="mt-1 block text-detail normal-case tabular-nums text-muted-foreground">wins {n0(Math.round(stake * (timesOf(cur, o.value) - 1)))}</small>}
                       </span>
                     </button>
                   );
@@ -257,7 +260,7 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
                 Can&rsquo;t decide? <span className="font-semibold text-foreground underline underline-offset-[3px]">Pick two</span>
               </button>
             )}
-            {two && ids.length < 2 && <p data-answer-split-hint className="mt-2 text-detail text-muted-foreground">Pick a second. Either one wins, and each pays less than one alone.</p>}
+            {two && ids.length < 2 && <p data-answer-split-hint className="mt-2 text-detail text-muted-foreground">Pick a second. Half your bet goes on each, so either one wins.</p>}
           </div>}
           {!none && <Btn tone="must" wide className="mt-4" disabled={!value || same(value, valueOf(cur))} data-bet-place action={placeIt} busyLabel="Placing…">
             {!chosen ? (faces ? "Pick someone first" : "Pick one first") : wagered(cur) ? (value ? `Place this bet: ${n0(stake)} to win ${n0(betWin(cur, value))}` : "Pick an amount") : "Save my answer"}
@@ -294,7 +297,7 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
           <button type="button" data-ticket-make onClick={() => setTicketing(true)} className="nd-press mt-4 flex min-h-14 w-full items-center gap-3 rounded-[4px] bg-card px-3.5 py-2 text-left">
             <span className="min-w-0 flex-1">
               <b className="block text-row font-semibold">One extra bet: {ticketQ.ticket!.min === 2 ? "two of yours both come true" : `${ticketQ.ticket!.min} of yours all come true`}</b>
-              <small className="block text-detail text-muted-foreground">{`25 would win ${25 * ticketQ.ticket!.pays[0]}. One wrong and it's gone`}</small>
+              <small className="block text-detail text-muted-foreground">{`25 would win ${n0(Math.round(25 * wins(legs.slice(0, ticketQ.ticket!.min))))}${ticketQ.ticket!.likely && legs.length > ticketQ.ticket!.min ? " or so" : ""}. One wrong and it's gone`}</small>
             </span>
           </button>
         )
@@ -313,9 +316,13 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
 function placedWords(q: QuestionView, v: unknown, cast: Map<string, QuestionFace>): { said: string; of: string | null } {
   const a = q.wager !== null ? (v as { answer?: unknown } | null)?.answer : v;
   // An athlete by surname and number, a show's cast as the couch calls them (answerWords); two of a split are either, never both.
-  if ((q.answer === "person" || q.answer === "group") && /^Who /.test(q.ask)) return { said: `${idsOf(a).map((id) => answerWords({ ...q, wager: null }, id, cast)).join(" or ")} ${q.ask.slice(4).replace(/\?$/, "")}`, of: null };
+  const does = askDoes(q);
+  if (does) return { said: `${idsOf(a).map((id) => answerWords({ ...q, wager: null }, id, cast)).join(" or ")} ${does}`, of: null };
   return { said: answerWords({ ...q, wager: null }, a, cast), of: q.ask.replace(/:.*$/, "").replace(/\?$/, "") };
 }
+
+/** What a bet's on: its answer, without what's staked. */
+const betOn = (q: QuestionView, v: unknown): unknown => (q.wager !== null ? ((v as { answer?: unknown } | null)?.answer ?? null) : v);
 
 /** A question answered by one of a few words, or null. */
 function choicesOf(q: QuestionView): { value: string; label: string }[] | null {
@@ -333,13 +340,15 @@ function Ticket({ q, legs, d, picked, cast, onSave, onClose }: { q: QuestionView
   const most = Math.floor((withRoom(q, d.questions, { ...picked, [q.id]: null }, d, true).stakeMost ?? 0) / 5) * 5;
   const options = amounts(most);
   const [stake, setStake] = useState(Math.min(25, most));
-  const pays = on.length >= t.min ? (t.pays[on.length - t.min] ?? 0) : 0;
+  const wins = (ids: string[]) => ticketWins(t, legs.filter((x) => ids.includes(x.id)).map((x) => ({ q: x, answer: betOn(x, picked[x.id]) }))) ?? 0;
+  const pays = wins(on);
+  const shown = Math.round(stake * (pays || wins(legs.slice(0, t.min).map((x) => x.id))));
   return (
     <section data-ticket-sheet className="mt-4 rounded-[4px] bg-card p-3.5">
       <div className="flex items-start justify-between gap-3">
         <span className="min-w-0">
           <b className="type-head block">One extra bet: they all come true</b>
-          <small className="mt-0.5 block text-detail text-muted-foreground">{`Your bets above stay as they are. ${n0(stake)} on this wins ${n0(stake * (pays || t.pays[0]))}; one wrong and the ${n0(stake)} is gone.`}</small>
+          <small className="mt-0.5 block text-detail text-muted-foreground">{`Your bets above stay as they are. ${n0(stake)} on this ${!pays && t.likely ? "could win" : "wins"} ${n0(shown)}; one wrong and the ${n0(stake)} is gone.`}</small>
         </span>
         <button type="button" onClick={onClose} className="nd-press -mr-1 -mt-2 min-h-11 px-1 text-body-small font-semibold text-muted-foreground">
           Never mind
@@ -365,7 +374,7 @@ function Ticket({ q, legs, d, picked, cast, onSave, onClose }: { q: QuestionView
         </span>
       </div>
       <Btn tone="must" wide className="mt-3.5" disabled={!pays || !stake} data-ticket-place action={() => onSave({ legs: on, stake })} busyLabel="Placing…">
-        {pays ? `Place this bet: ${n0(stake)} to win ${n0(stake * pays)}` : `Tick ${t.min === t.max ? t.min : `${t.min} or more`} of them`}
+        {pays ? `Place this bet: ${n0(stake)} to win ${n0(Math.round(stake * pays))}` : `Tick ${t.min === t.max ? t.min : `${t.min} or more`} of them`}
       </Btn>
     </section>
   );

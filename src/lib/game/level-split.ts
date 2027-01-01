@@ -28,13 +28,14 @@ function longest(row: Row): { c: Castaway; still: boolean } | null {
 }
 
 /** What split `above` from `below`, the next row down, by their ranking keys; null where the number itself differs, or nothing does. `g`:
- *  the game's spec (StateLogic.gameOf). `named`: what each part after the first is called, where it has a name of its own (a ballot's awards: "ahead of Sam on Best Picture"). */
-export function splitOf(g: { score: { by: string }; rank: { by: string } }, above: { row: Row; key: number[] }, below: { row: Row; key: number[] }, named?: string[]): Split | null {
+ *  the game's spec (StateLogic.gameOf). `named`: what each part after the first is called, where it has a name of its own (a ballot's awards: "ahead of Sam on Best Picture"; how long the picks lasted). */
+export function splitOf(g: { score: { by: string }; rank: { by: string; level?: string } }, above: { row: Row; key: number[] }, below: { row: Row; key: number[] }, named?: string[]): Split | null {
   const at = above.key.findIndex((v, i) => v !== below.key[i]);
   if (at < 1) return null;
   if (named?.[at - 1]) return { on: named[at - 1] };
   if (g.score.by === "stages") return { on: at === above.key.length - 1 ? "points" : "places" };
   if (g.rank.by === "standing") {
+    if (g.rank.level === "made" && at === above.key.length - 1) return { on: "what the picks scored" };
     // Still in: points, then lives. Hearts are what's drawn, so points need saying only where the hearts don't show it, and lives never do.
     if (above.key[0] === 1) return at === 1 && above.row.lives != null && above.row.lives <= (below.row.lives ?? 0) ? { on: "points" } : null;
     // Out the same night: points.

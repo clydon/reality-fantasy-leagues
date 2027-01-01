@@ -277,7 +277,8 @@ function night(s) {
 
 /** The whole page: { date, channel, awards: [{ name, link, kind, nominees: [{ name, link, for, forLink, who, won }] }] }. Never throws; a page that says nothing has no awards. */
 function readPage(wikitext) {
-  const s = clean(wikitext);
+  // (Lines end one way: a copy saved on a PC ends them in two characters, and a table's cells were missed.)
+  const s = clean(typeof wikitext === 'string' ? wikitext.replace(/\r\n?/g, '\n') : wikitext);
   const b = boxes(s);
   const awards = (b.length ? b : tables(s)).filter((a) => a.nominees.length);
   // A night of games has awards that don't say so ("Best Narrative"): a title there is a game's, not a film's.

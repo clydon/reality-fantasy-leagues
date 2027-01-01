@@ -24,6 +24,9 @@ export function startWord(view: LeagueState, id: string): string {
   return p?.startName ?? (/merge/i.test(id) ? "the merge" : (p?.name ?? phaseWord(id)));
 }
 
+/** When everybody fills their team up (WaiverLogic.startsAt), in a word or two: the stage it waits for, or "halfway" where it's an episode of their own. */
+export const fillWord = (view: LeagueState, from: { phase: string | null }): string => (from.phase === null ? "halfway" : startWord(view, from.phase));
+
 /** How waivers work in THIS league, as two answers: when you can drop somebody for somebody free, and who gets a free agent two people want. */
 export function ruleAnswers(state: LeagueState): { swap: string; order: string } {
   const w = StateLogic.WaiverLogic.windows(state);

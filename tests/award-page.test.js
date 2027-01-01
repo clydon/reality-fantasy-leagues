@@ -44,6 +44,10 @@ test('the other way one is written: a table whose heads are the awards', () => {
     ['Best Cast Album', 'album', ['Stair Songs']],
   ]);
   assert.equal(p.awards[0].nominees[0].who, 'Mo Pike');
+  // However its lines end.
+  const lines = (e) => readPage(page('table').replace(/\r\n?/g, '\n').replace(/\n/g, e)).awards.map((a) => a.name);
+  assert.deepEqual(lines('\r\n'), lines('\n'));
+  assert.equal(lines('\r\n').length, 3);
 });
 
 test('a page caught half written, or that is nothing of the sort, never throws and never makes anybody up', () => {

@@ -34,7 +34,8 @@ function payTimes(spec, by, up = false) {
   if (Array.isArray(spec.ask))
     out.ask = spec.ask.map((q) => {
       if (!isObj(q)) return q;
-      const x = put(put(q, 'points', by, up), 'wager', by, up);
+      let x = put(put(q, 'points', by, up), 'wager', by, up);
+      if (isObj(q.teams)) x = { ...x, teams: put(q.teams, 'points', by, up) };
       return isObj(x.shrink) ? { ...x, shrink: put(x.shrink, 'points', by, up) } : x;
     });
   if (isObj(spec.extras) && isObj(spec.extras.bets)) out.extras = { ...spec.extras, bets: put(spec.extras.bets, 'points', by, up) };

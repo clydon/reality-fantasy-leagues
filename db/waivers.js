@@ -51,7 +51,7 @@ async function runWaivers(pool, opts = {}) {
     `SELECT id FROM leagues WHERE deleted_at IS NULL AND COALESCE(state->'settings'->>'archivedAt', '') = '' AND (
        COALESCE(state->'settings'->>'replaceRule', 'never') <> 'never'
        OR COALESCE((state->'settings'->'waiverWindows'->>'swaps')::int, 0) > 0
-       OR COALESCE(state->'settings'->>'waiverStartPhase', '') <> ''
+       OR COALESCE(state->'settings'->>'waiverStartPhase', '') <> '' OR state->'settings'->>'waiverStartEpisode' IS NOT NULL
        OR state->'settings'->>'replenishEnabled' = 'true' OR state->'settings'->>'tradeEnabled' = 'true'
        OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(state->'midSeason'->'waivers'->'periods', '[]'::jsonb)) p WHERE p->>'phase' <> 'closed'))`
   );
