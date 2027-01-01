@@ -30,6 +30,8 @@ export interface TableAnswer {
   tint?: string | null;
   /** A player's picture. */
   photo?: string | null;
+  /** Nothing over his picture: in a crowd it's how many and yours, with no piles. */
+  clear?: boolean;
   /** Told, his number. */
   n?: string;
 }
@@ -488,7 +490,7 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
     </button>
       <span data-side={a.value} className={`pointer-events-none absolute block ${four ? `bottom-1.5 left-[46%] top-0 ${flip ? "right-2" : "right-4"}` : `bottom-1 ${flip ? "left-5 right-2" : "left-3 right-5"} ${tight ? "h-[46px]" : "h-[58px]"}`}`}>
         {crowd ? (
-          <Piles here={here} tight={tight || four} told={!!t} own={(x, s, tall) => <Mine x={x} pile={pile} s={s} to={a.value} tall={tall} told={!!t} paid={good ? win : 0} onBack={onBack} />} />
+          <Piles here={here} tight={tight || four} told={!!t} clear={!!a.photo && a.clear} own={(x, s, tall) => <Mine x={x} pile={pile} s={s} to={a.value} tall={tall} told={!!t} paid={good ? win : 0} onBack={onBack} />} />
         ) : (
           here.map((x, k) => {
             const at = placed(k, here.length, most, four, tight, p.bet == null);
@@ -542,7 +544,7 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
 
 /** A crowd: how many, yours as it always is, and everybody else's in three piles by how much, each as tall as how many there are: under the words over them, however many that is. With no points in it, the
  *  count and a few of the faces. */
-function Piles({ here, tight, told, own }: { here: OnTable[]; tight: boolean; told: boolean; own: (x: OnTable, s: number, tall: number) => ReactNode }) {
+function Piles({ here, tight, told, clear = false, own }: { here: OnTable[]; tight: boolean; told: boolean; clear?: boolean; own: (x: OnTable, s: number, tall: number) => ReactNode }) {
   const three = useContext(SizesContext);
   const you = here.find((x) => x.you);
   const [s, room, yours] = tight ? [20, 14, 30] : [24, 20, 40];
@@ -559,7 +561,7 @@ function Piles({ here, tight, told, own }: { here: OnTable[]; tight: boolean; to
         </span>
       )}
       <span className="relative flex h-full min-w-0 flex-1 items-end overflow-hidden">
-        {sizes.every((n) => !n) && you?.bet == null
+        {clear ? null : sizes.every((n) => !n) && you?.bet == null
           ? here.slice(0, 3).map((x) => (
               <span key={x.who} className="-mr-2 block pb-1">
                 <Theirs x={x} s={s} />

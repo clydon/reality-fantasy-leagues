@@ -126,7 +126,7 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
         mark={<span ref={face} className="block">{by ? <Avatar id={by.id} name={by.name} size={40} /> : <Mark v={v} sides={sides} league={league} />}</span>}
         middle={told && (v.track || s.both) ? <Climb v={v} s={s} league={league} mine={mine} tall /> : undefined}
         league={league}
-        answers={v.answers.map((a) => ({ value: a.value, label: a.label, pc: item.odds?.[a.value] ?? null, team: a.team && !a.person ? (sides.find((x) => x.id === a.team) ?? null) : null, tint: a.team && a.person ? sides.find((x) => x.id === a.team)?.color : null, photo: a.person ? headshotOf(league, a.person) : null }))}
+        answers={v.answers.map((a) => ({ value: a.value, label: a.label, pc: item.odds?.[a.value] ?? null, team: a.team && !a.person ? (sides.find((x) => x.id === a.team) ?? null) : null, tint: a.team && a.person ? sides.find((x) => x.id === a.team)?.color : null, photo: a.person ? headshotOf(league, a.person) : null, clear: !!a.team && !!a.person }))}
         phase={told ? "told" : phase === "ask" || phase === "mine" ? phase : "closed"}
         bet={told ? (mid.points && item.play ? (mid.paid?.bet ?? 0) : null) : bet}
         left={mid.left}
