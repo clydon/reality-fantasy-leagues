@@ -131,7 +131,7 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart
     const told = (await pool.query("SELECT clock_ms, running_since FROM watch_sessions s JOIN watch_session_people w ON w.session_id = s.id WHERE s.season_id = $1 AND w.user_id = $2 ORDER BY w.seen_at DESC LIMIT 1", [fx.seasonId, fx.users.jordan])).rows[0] ?? null;
     console.log(`  the couch is told: ${told ? `${mmss(told.clock_ms / 1000)}, ${told.running_since ? "going" : "stopped"}` : "nothing"}`);
     await seen("[data-other-time]").click();
-    await seen("[data-where]").waitFor();
+    await seen('[role="dialog"] [data-where]').waitFor();
     await p.waitForTimeout(600);
     is(/left off|you were/i.test(await text("[data-slider-mark]")), "Somewhere else: the clock's sheet, with its mark where they left off", await text("[data-slider-mark]"));
     await shot("5-asleep-where");
@@ -149,8 +149,8 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart
     is((await has("[data-results]")) && /ended/i.test(await text("[data-ended]")), "the end: it says so, with the results behind one button", await text("[data-ended]"));
     await seen("[data-not-over]").click();
     await p.waitForTimeout(700);
-    is(!(await has("[data-ended]")) || (await has("[data-where]")), "Not over yet? is a way on");
-    if (await has("[data-where]")) await p.keyboard.press("Escape");
+    is(!(await has("[data-ended]")) || (await has('[role="dialog"] [data-where]')), "Not over yet? is a way on");
+    if (await has('[role="dialog"] [data-where]')) await p.keyboard.press("Escape");
     await p.waitForTimeout(400);
     await along.over(p);
     await seen("[data-results]").click();

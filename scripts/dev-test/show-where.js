@@ -22,14 +22,14 @@ async function says(p, time) {
   await p.keyboard.press("Enter");
   await wait(p);
   await seen(p, "[data-sheet-done]").click();
-  await seen(p, "[data-where]").waitFor({ state: "detached", timeout: 10_000 });
+  await seen(p, '[role="dialog"] [data-where]').waitFor({ state: "detached", timeout: 10_000 });
 }
 async function start(p, { copy = null, at = null, timeout = 60_000 } = {}) {
   await seen(p, START).first().waitFor({ timeout });
   if (copy) await seen(p, `[data-copy="${copy}"]`).click();
   if (at) {
     await seen(p, '[data-start="set"]').click();
-    await seen(p, "[data-where]").waitFor({ timeout: 10_000 });
+    await seen(p, '[role="dialog"] [data-where]').waitFor({ timeout: 10_000 });
     await wait(p, 400);
     await says(p, at);
   } else await seen(p, START).first().click();
@@ -37,8 +37,8 @@ async function start(p, { copy = null, at = null, timeout = 60_000 } = {}) {
   await wait(p, 400);
 }
 async function open(p) {
-  if (!(await seen(p, "[data-where]").count())) await seen(p, "[data-clock], [data-set]").first().click();
-  await seen(p, "[data-where]").waitFor({ timeout: 10_000 });
+  if (!(await seen(p, '[role="dialog"] [data-where]').count())) await seen(p, "[data-clock], [data-set]").first().click();
+  await seen(p, '[role="dialog"] [data-where]').waitFor({ timeout: 10_000 });
   await wait(p, 400);
 }
 async function set(p, time, { copy = null } = {}) {

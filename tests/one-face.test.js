@@ -50,6 +50,7 @@ const NOT_OURS = {
   "src/new/start/first-tap.tsx#FirstTap": "a tap is the pick and the start at once, and the page says so over them",
   "src/new/sports/make-game.tsx#Setup": FILLED,
   "src/new/show/calls.tsx#CallRows": FILLED,
+  "src/new/show/bets.tsx#BetRows": FILLED,
   "src/new/show/questions.tsx#SheetRows": FILLED,
   "src/new/show/waivers.tsx#OpenWeek": FILLED,
   "src/new/show/replace/faces.tsx#TeamLine": FILLED,

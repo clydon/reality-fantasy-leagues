@@ -14,6 +14,8 @@ export interface Purse {
   free: number;
   one: number | null;
   bank: number;
+  /** The bank is shown a chip higher than it can give: 2,186.5 is "Bank 2,187", and a bet's a whole number. (Left out: as `bank` itself rounds.) */
+  up?: number;
 }
 /** A question as the table needs it. */
 export interface Ask {
@@ -33,11 +35,12 @@ export type Short = "left" | "most" | "piles" | null;
 export const onIt = (p: Piles | undefined): number => Object.values(p ?? {}).reduce((t, c) => t + sumOf(c), 0);
 
 const shared = (p: Purse, stakes: number[]) => Math.min(p.free, stakes.reduce((t, n) => t + (p.one == null ? n : Math.min(n, p.one)), 0));
-/** What's left to bet, in all; and what of it is free. */
+/** What's left to bet, in all; and what of it is free. As it's shown: the bank as the page says it, and what's free, less what's down, so it adds up; nothing at all once no more can go on. */
 export function leftIn(p: Purse, stakes: number[]): { left: number; free: number } {
   const used = shared(p, stakes);
   const free = Math.max(0, p.free - used);
-  return { left: free + Math.max(0, Math.floor(p.bank) - (sumOf(stakes) - used)), free };
+  const can = free + Math.max(0, Math.floor(p.bank) - (sumOf(stakes) - used));
+  return { left: can && can + (p.up ?? Math.round(p.bank) - Math.floor(p.bank)), free };
 }
 /** How much more can go on one with `here` on it already, beside the others' stakes. */
 export function moreOn(p: Purse, others: number[], here: number, cap: number | null): number {
