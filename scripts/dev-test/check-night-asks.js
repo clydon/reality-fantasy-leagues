@@ -159,14 +159,14 @@ function kindOf(method, url, sid) {
       // jordan pauses for everyone: the others' clocks stop.
       await along.pause(phones.jordan.pg);
       for (const who of ["sam", "riley"]) {
-        const took = await until(async () => (await phones[who].pg.locator("[data-watch-together-bar='pause']").count()) === 1, 15_000);
+        const took = await until(async () => (await phones[who].pg.locator("[data-stopped]").count()) === 1, 15_000);
         check(took !== null && took <= soon, `${who}: jordan's pause within ${soon} s`, took === null ? "never" : `${took.toFixed(1)} s`);
       }
       await phones.sam.pg.waitForTimeout(8000);
       // sam resumes it for everyone: they run again.
-      await phones.sam.pg.locator("[data-watch-resume-all]").click();
+      await along.go(phones.sam.pg);
       for (const who of ["riley", "jordan"]) {
-        const took = await until(async () => (await phones[who].pg.locator("[data-watch-together-bar='pause']").count()) === 0, 15_000);
+        const took = await until(async () => (await phones[who].pg.locator("[data-stopped]").count()) === 0, 15_000);
         check(took !== null && took <= soon, `${who}: sam's resume within ${soon} s`, took === null ? "never" : `${took.toFixed(1)} s`);
       }
       // The rest of the walk: running together, nobody tapping.

@@ -177,10 +177,12 @@ const check = (ok, what, detail = "") => {
     const p = b.page;
     await p.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=${EP}`, { waitUntil: "load" });
     await along.start(p);
-    const none = p.locator("[data-talk-none=none] button");
-    await none.waitFor({ timeout: 60000 });
+    // (None found is said in Reddit's own panel, behind its button at the foot, and nowhere in the talk.)
+    const reddit = p.locator("[data-talk-reddit]");
+    await reddit.waitFor({ timeout: 60000 });
     await p.screenshot({ path: path.join(OUT, "1-none.png") });
-    await none.click();
+    await reddit.click();
+    if (!(await p.locator("[data-reddit-offer]").first().waitFor({ timeout: 4000 }).then(() => true, () => false))) await p.locator("[data-reddit-find]").click();
     await p.locator("[data-reddit-offer=zthang1]").waitFor({ timeout: 30000 });
     await p.screenshot({ path: path.join(OUT, "2-find.png") });
     await p.locator("[data-reddit-offer=zthang1]").click();

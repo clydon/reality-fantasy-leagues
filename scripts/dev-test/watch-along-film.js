@@ -2,7 +2,7 @@
 // new, the same minute): recorded from a moment on, so the two line up. A finger's taps show as a dot.
 //
 //   node scripts/dev-test/watch-along-film.js --name=show-new --from=44:30 --for=75 [--game] [--height=844] [--out=.ui-atlas/film]
-//        [--taps="6:[data-wa-chip=cast] 12:[data-wa-chip=tonight]"]   seconds after --from, and what's tapped (a selector with no spaces)
+//        [--taps="6:[data-night] 12:[data-more=plays]"]   seconds after --from, and what's tapped (a selector with no spaces)
 //        [--amount=off|few|all] [--here]   --here: a game's couch has it open too (their polls, every 5 s)
 //        [--stills=0,20,40]                frames beside the film, at those seconds
 //
@@ -46,7 +46,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
     else {
       // (Its score's held until you say.)
       const jump = p.getByRole("button", { name: /jump to live/i }).first();
-      await jump.or(p.locator("[data-sport-top] [data-wa-overview]")).first().waitFor({ timeout: 60000 });
+      await jump.or(p.locator("[data-sport-field]")).first().waitFor({ timeout: 60000 });
       if (await jump.count()) await jump.click();
       await p.getByRole("button", { name: /show it/i }).first().click({ timeout: 8000 }).catch(() => {});
     }

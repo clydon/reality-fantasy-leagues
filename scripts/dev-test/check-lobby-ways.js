@@ -197,13 +197,13 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       // (Held, it asks from where: live, with the score.)
       const show = p.getByRole("button", { name: "Show it" });
       const jump = p.getByRole("button", { name: /Jump to live/i });
-      await p.locator("[data-talk-here]").or(jump).first().waitFor({ timeout: 30000 });
+      await p.locator("button[data-who]").or(jump).first().waitFor({ timeout: 30000 });
       if (await jump.count()) await jump.click();
-      await p.locator("[data-talk-here]").or(show).first().waitFor({ timeout: 30000 });
+      await p.locator("button[data-who]").or(show).first().waitFor({ timeout: 30000 });
       // (A button that's only just come up takes no tap for half a second.)
       await p.waitForTimeout(900);
       if (await show.count()) await show.click();
-      await p.locator("button[data-here-open]").first().click({ timeout: 30000 });
+      await p.locator("button[data-who]").first().click({ timeout: 30000 });
       const other = p.locator("[data-watch-elsewhere]");
       await other.waitFor({ timeout: 20000 });
       await p.waitForTimeout(500);
@@ -343,12 +343,12 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       const sheet = async (name) => {
         await at(q, `/league/football/nfl/schedule?page=live&league=${encodeURIComponent(NFL)}&event=${pats}`, "[data-sport-live-top]");
         const [jump, show] = [q.getByRole("button", { name: /Jump to live/i }), q.getByRole("button", { name: "Show it" })];
-        await q.locator("[data-talk-here]").or(jump).first().waitFor({ timeout: 30000 });
+        await q.locator("button[data-who]").or(jump).first().waitFor({ timeout: 30000 });
         if (await jump.count()) await jump.click();
-        await q.locator("[data-talk-here]").or(show).first().waitFor({ timeout: 30000 });
+        await q.locator("button[data-who]").or(show).first().waitFor({ timeout: 30000 });
         await q.waitForTimeout(900);
         if (await show.count()) await show.click();
-        await q.locator("button[data-here-open]").first().click({ timeout: 30000 });
+        await q.locator("button[data-who]").first().click({ timeout: 30000 });
         await q.locator("[data-watch-elsewhere]").click({ timeout: 20000 });
         await q.locator("[data-who-with]").waitFor({ timeout: 8000 });
         await q.waitForTimeout(700);

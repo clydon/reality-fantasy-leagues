@@ -18,6 +18,7 @@ const { Pool } = require("pg");
 const { open } = require("./browser");
 const fixture = require("./new-fixture");
 const live = require("./sport-live-fixture");
+const tv = require("./sport-where");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
 const { sportOf } = jiti("../../src/lib/sports/index.ts");
 
@@ -82,7 +83,7 @@ async function main() {
     const p = a.page;
     const shoot = (name) => (OUT ? p.screenshot({ path: path.join(OUT, `${name}.png`) }) : null);
     const openSheet = async (on = p) => {
-      await on.locator("[data-live-calls]").click();
+      await tv.games(on, "make");
       await on.locator("[data-make-squares]").waitFor({ timeout: 15000 });
     };
     const shut = async () => {

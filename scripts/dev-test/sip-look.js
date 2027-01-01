@@ -10,6 +10,7 @@
 // (AUTH_DATABASE_URL, migrated), taken out at the end. It opens a browser: run it in its turn.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 require("dotenv").config({ path: ".env.local", quiet: true });
+const tv = require("./sport-where");
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
@@ -138,11 +139,11 @@ async function look(world, users, who, couchId, size) {
       await phone.quiet();
       await page.locator("[data-start-carry], [data-start-foot] button").first().click();
     } else await page.goto(`${process.env.BASE}/home?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}&go=live`);
-    await page.locator("[data-call-game], [data-live-calls]").first().waitFor({ timeout: 30_000 });
+    await page.locator("[data-night]").first().waitFor({ timeout: 30_000 });
     await phone.quiet();
 
     // ---------- the door, and the deal ----------
-    await page.locator("[data-call-game], [data-live-calls]").first().click();
+    await tv.games(page, world.kind === "show" ? "ask" : "sip");
     const row = page.locator("[data-sip-open]");
     await Promise.race([row.waitFor(), page.locator("[data-sip-cards]").waitFor()]).catch(() => {});
     if (await row.count()) {

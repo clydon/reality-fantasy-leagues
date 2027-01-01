@@ -346,8 +346,8 @@ async function showWorld(pool, fx) {
     // Before anyone here starts watching (calls-before needs alex not started), then the live view's paths.
     await pool.query("DELETE FROM show_calls WHERE season_id = $1", [sid]);
     await scenario("calls-main", "Live: everyone call who wins the reward challenge", "Conor, the couch on the sofa, the challenge about to start (the journey's path 1).", b, [
-      { you: "Start watching", expect: "The live view, a game button beside the chat and Score it", do: watching, wait: 1500, check: async (a, bf, p) => (await p.locator("[data-call-game]").count()) === 1 },
-      { you: "Tap the game button", expect: "Make a game: For now leads with the next segment's call, drawn as the tribes", do: (p) => p.locator("[data-call-game]").click({ timeout: 8000 }), wait: 2500, check: async (a, bf, p) => dialogOpen(a) && /Who wins/.test(await p.locator("[data-call-square]").first().textContent().catch(() => "")) },
+      { you: "Start watching", expect: "The live view, a game button beside the chat and Score it", do: watching, wait: 1500, check: async (a, bf, p) => (await p.locator("[data-night]").count()) === 1 },
+      { you: "Tap the game button", expect: "Make a game: For now leads with the next segment's call, drawn as the tribes", do: (p) => tv.games(p, "ask"), wait: 2500, check: async (a, bf, p) => dialogOpen(a) && /Who wins/.test(await p.locator("[data-call-square]").first().textContent().catch(() => "")) },
       { you: "Tap the first square", expect: "Its setup: the answers, 2 min, Start it in view", do: (p) => p.locator("[data-call-square] button").first().click({ timeout: 6000 }), wait: 900, check: async (a, bf, p) => (await p.locator("[data-call-start]").isVisible()) && (await sheetHas(p, /Answers close at/)) },
       { you: "Tap the second answer (mine)", expect: "It fills", do: (p) => p.locator("[data-call-setup] [data-call-answer]").nth(1).click({ timeout: 6000 }), wait: 500, check: async (a, bf, p) => (await p.locator('[data-call-setup] [data-call-answer][aria-checked="true"]').count()) === 1 },
       { you: "Tap Start it", expect: "The sheet goes; my call in the top as one line (answered, so folded); Made · Undo", do: (p) => p.locator("[data-call-start]").click({ timeout: 6000 }), wait: 2500, check: async (a, bf, p) => !makeOpen(a) && (await callLines(p).count()) === 1 && /Undo/.test(a.toasts.join(" ")) },
@@ -356,8 +356,8 @@ async function showWorld(pool, fx) {
     ]);
     await scenario("calls-mistap", "Mis-taps: the game button, an answer, Back part-way", "The journey's paths 3 to 6.", b, [
       { you: "Start watching", expect: "The live view", do: watching, wait: 1500 },
-      { you: "Tap the game button, then the phone's Back", expect: "It closes, nothing made", do: async (p) => { await p.locator("[data-call-game]").click({ timeout: 8000 }); await p.waitForTimeout(1500); await phoneBack(p); }, wait: 1200, check: (a) => !makeOpen(a) && /page=watch/.test(a.path) },
-      { you: "Game button › a square › the sheet's Back", expect: "The squares again, the sheet open", do: async (p) => { await p.locator("[data-call-game]").click({ timeout: 8000 }); await p.waitForTimeout(1500); await p.locator("[data-call-square] button").first().click(); await p.waitForTimeout(600); await p.locator("[role=dialog] button", { hasText: /^\s*Back\s*$/ }).first().click().catch(() => p.getByRole("button", { name: "Back" }).first().click()); }, wait: 900, check: async (a, bf, p) => makeOpen(a) && (await p.locator("[data-call-square]").count()) > 0 },
+      { you: "Tap the game button, then the phone's Back", expect: "It closes, nothing made", do: async (p) => { await tv.games(p, "ask"); await p.waitForTimeout(1500); await phoneBack(p); }, wait: 1200, check: (a) => !makeOpen(a) && /page=watch/.test(a.path) },
+      { you: "Game button › a square › the sheet's Back", expect: "The squares again, the sheet open", do: async (p) => { await tv.games(p, "ask"); await p.waitForTimeout(1500); await p.locator("[data-call-square] button").first().click(); await p.waitForTimeout(600); await p.locator("[role=dialog] button", { hasText: /^\s*Back\s*$/ }).first().click().catch(() => p.getByRole("button", { name: "Back" }).first().click()); }, wait: 900, check: async (a, bf, p) => makeOpen(a) && (await p.locator("[data-call-square]").count()) > 0 },
       { you: "Escape", expect: "Closed, nothing new", do: (p) => p.keyboard.press("Escape"), wait: 900, check: (a) => !makeOpen(a) },
       { you: "On the card (its line opened): tap another answer, then it again", expect: "Mine moves, then I have none; the card stays put", do: async (p) => { await openCall(p); const btn = callCards(p).first().locator('[data-call-answer]:not([aria-checked="true"])').first(); await btn.click({ timeout: 6000 }); await p.waitForTimeout(1500); await callCards(p).first().locator('[data-call-answer][aria-checked="true"]').first().click({ timeout: 6000 }); }, wait: 1800, check: async (a, bf, p) => (await callCards(p).first().locator('[data-call-answer][aria-checked="true"]').count()) === 0 },
     ]);
@@ -368,7 +368,7 @@ async function showWorld(pool, fx) {
     ]);
     await scenario("calls-delete", "Make a call, then delete it while it's open", "Conor asks the wrong thing; past its 10 s Undo it's gone out, but he wants it gone, not just ended (the user, 2026-12-02).", b, [
       { you: "Start watching", expect: "The live view", do: watching, wait: 1500 },
-      { you: "Game button › the first square › Start it", expect: "My card in the feed, Made · Undo", do: async (p) => { await p.locator("[data-call-game]").click({ timeout: 8000 }); await p.waitForTimeout(1500); await p.locator("[data-call-square] button").first().click(); await p.waitForTimeout(700); await p.locator("[data-call-start]").click({ timeout: 6000 }); }, wait: 2500, check: async (a, bf, p) => (await p.locator('[data-show-call] [data-call-more-menu]').count()) >= 1 },
+      { you: "Game button › the first square › Start it", expect: "My card in the feed, Made · Undo", do: async (p) => { await tv.games(p, "ask"); await p.waitForTimeout(1500); await p.locator("[data-call-square] button").first().click(); await p.waitForTimeout(700); await p.locator("[data-call-start]").click({ timeout: 6000 }); }, wait: 2500, check: async (a, bf, p) => (await p.locator('[data-show-call] [data-call-more-menu]').count()) >= 1 },
       { you: "Wait past the 10 s Undo, then tap ⋯ on my card", expect: "End it or delete it?, what each does, Keep it / End it / Delete", do: async (p) => { await p.waitForTimeout(11000); await p.locator("[data-show-call] [data-call-more-menu]").last().click({ timeout: 6000 }); }, wait: 600, check: async (a, bf, p) => (await p.locator("[data-call-delete]").count()) === 1 && /delete it\?/.test(await p.locator("[data-call-end-ask]").textContent()) },
       { you: "Keep it (a mis-tap)", expect: "The ask goes; the call's still there and open", do: (p) => p.locator("[data-call-end-ask] button", { hasText: "Keep it" }).click({ timeout: 6000 }), wait: 600, check: async (a, bf, p) => (await p.locator("[data-call-end-ask]").count()) === 0 && (await p.locator('[data-show-call][data-call-state="open"]').count()) >= 1 },
       { you: "⋯ › Delete", expect: "The card goes; Deleted · gone for everyone", do: async (p) => { await p.locator("[data-show-call] [data-call-more-menu]").last().click({ timeout: 6000 }); await p.waitForTimeout(400); await p.locator("[data-call-delete]").click({ timeout: 6000 }); }, wait: 2000, check: async (a, bf, p) => /Deleted/.test(a.toasts.join(" ")) && (await p.locator("[data-show-call] [data-call-more-menu]").count()) === 0 },
@@ -387,7 +387,7 @@ async function showWorld(pool, fx) {
     ]);
     // Round 20 (2026-12-04, BACKLOG 335: over/unders on anything counted, who does a moment, head to head, your own answers).
     const openMake = async (p, chip) => {
-      await p.locator("[data-call-game]").click({ timeout: 8000 });
+      await tv.games(p, "ask");
       await p.waitForTimeout(1500);
       if (chip) await p.locator(`[data-call-chip="${chip}"]`).click({ timeout: 6000 });
       await p.waitForTimeout(500);
@@ -415,7 +415,7 @@ async function showWorld(pool, fx) {
       { you: "Tap the last row", expect: "Its setup", do: (p) => p.locator("[data-call-all] [data-call-row]").last().click({ timeout: 6000 }), wait: 700, check: async (a, bf, p) => (await p.locator("[data-call-setup]").count()) === 1 },
       { you: "Back", expect: "The list again, not the squares", do: (p) => p.getByRole("button", { name: "Back" }).first().click(), wait: 600, check: async (a, bf, p) => (await p.locator("[data-call-all]").count()) === 1 },
       { you: "Back again", expect: "Call it's four squares", do: (p) => p.getByRole("button", { name: "Back" }).first().click(), wait: 600, check: async (a, bf, p) => (await p.locator("[data-call-square]").count()) === 4 },
-      { you: "Escape, then the game button", expect: "Make a game from its start, not the list", do: async (p) => { await p.keyboard.press("Escape"); await p.waitForTimeout(600); await p.locator("[data-call-game]").click({ timeout: 8000 }); }, wait: 1200, check: async (a, bf, p) => (await p.locator("[data-call-all]").count()) === 0 && (await p.locator("[data-call-squares]").count()) === 1 },
+      { you: "Escape, then the game button", expect: "Make a game from its start, not the list", do: async (p) => { await p.keyboard.press("Escape"); await p.waitForTimeout(600); await tv.games(p, "ask"); }, wait: 1200, check: async (a, bf, p) => (await p.locator("[data-call-all]").count()) === 0 && (await p.locator("[data-call-squares]").count()) === 1 },
     ]);
     await scenario("calls-own", "Your own question, your own answers", "Joanna asks \"Who cries first?\" with names she types.", b, [
       { you: "Start watching, game button, Your own, the square", expect: "The question box and Answered with: Yes or No, Your answers, the cast", do: async (p) => { await watching(p); await openMake(p, "own"); await p.locator('[data-call-square="own"] button').click({ timeout: 6000 }); }, wait: 800, check: async (a, bf, p) => (await p.locator("[data-call-own-kind]").count()) === 3 },
@@ -1021,7 +1021,7 @@ async function lateWorld(pool) {
     const callState = (p) => p.locator("[data-call-card]").first().getAttribute("data-call-state").catch(() => null);
     await scenario("call-drive", "A call on the next drive, from the chat's game button", "Alex wants everyone to call how the next drive ends.", a, [
       { you: "Watch along, live", expect: "The live view", do: goLive, wait: 3000, check: async (x, bf, p) => (await clockMode(p)) === "live" },
-      { you: "Tap the game button beside Send", expect: "Make a game, Call it there", do: (p) => p.locator("[data-live-calls]").click({ timeout: 8000 }), wait: 2000, check: async (x, bf, p) => (await p.locator('[data-make-square="call-drive"]').count()) > 0 },
+      { you: "Tap the game button beside Send", expect: "Make a game, Call it there", do: (p) => tv.games(p, "make"), wait: 2000, check: async (x, bf, p) => (await p.locator('[data-make-square="call-drive"]').count()) > 0 },
       { you: "Tap Call it", expect: "The calls: Next drive, Next score", do: (p) => p.locator('[data-make-chip="call"]').click({ timeout: 8000 }), wait: 800, check: async (x, bf, p) => (await p.locator('[data-make-square="call-next"]').count()) > 0 },
       { you: "Tap Next drive", expect: "The question and its four answers; Start it", do: (p) => p.locator('[data-make-square="call-drive"] button').first().click({ timeout: 8000 }), wait: 800, check: async (x, bf, p) => (await p.locator('[data-make-call-setup="drive"]').count()) > 0 },
       { you: "Start it", expect: "Made (Undo for 10 s); my call", do: (p) => p.locator("[data-make-start]").click({ timeout: 8000 }), wait: 4000, check: async (x, bf, p) => (await p.locator('[data-make-call="Punt"]').count()) > 0 },
@@ -1207,7 +1207,7 @@ async function watchWorld(pool) {
     await p.waitForTimeout(1500);
     await tapAlong(p);
     await p.locator('[data-watch-other="live"]').click({ timeout: 15000 });
-    await p.locator("[data-live-calls]").waitFor({ timeout: 15000 });
+    await p.locator("[data-night]").waitFor({ timeout: 15000 });
   };
   const sheetText = (p) => p.locator("[role=dialog]").last().textContent().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
   const view = (p) => p.locator("[data-make-game]").getAttribute("data-make-view").catch(() => null);
@@ -1271,7 +1271,7 @@ async function watchWorld(pool) {
   // The game button's sheet on its squares: one left open on another view (a pick, a call) is closed first, as a person would.
   const openMake = async (p) => {
     if ((await p.locator("[data-make-game]").count()) > 0 && (await view(p)) !== "menu") await closeSheets(p);
-    if ((await p.locator("[data-make-game]").count()) === 0) await p.locator("[data-live-calls]").click({ timeout: 8000 });
+    if ((await p.locator("[data-make-game]").count()) === 0) await tv.games(p, "make");
     await p.locator("[data-make-square]").first().waitFor({ timeout: 15000 });
   };
   const square = (p, id) => p.locator(`[data-make-square="${id}"] button[aria-label$="set it up"]`);
@@ -1309,9 +1309,9 @@ async function watchWorld(pool) {
     const chips = ["now", "call", "ou", "players", "score"];
     const found = new Map();
     await scenario("w-door", "The game's on: the game button, and what the menu offers", "Conor's watching live and wants a game on it, as the user did on 2026-12-03 in the 2nd quarter.", a, [
-      { you: "This week › the game's sheet › Watch along › Go live", expect: "The live view, live", do: goLive(w), wait: 2500, check: async (x, bf, p) => (await p.locator("[data-live-calls]").count()) > 0 },
+      { you: "This week › the game's sheet › Watch along › Go live", expect: "The live view, live", do: goLive(w), wait: 2500, check: async (x, bf, p) => (await p.locator("[data-night]").count()) > 0 },
       { you: "Tap the game button beside Send", expect: "Make a game, at this moment (the 2nd quarter, not \"Before the start\")", do: async (p) => {
-        const t = await timeTo(p, (q) => q.locator("[data-live-calls]").click({ timeout: 8000 }), async (q) => (await q.locator("[data-make-square]").count()) > 0, 15000);
+        const t = await timeTo(p, (q) => tv.games(q, "make"), async (q) => (await q.locator("[data-make-square]").count()) > 0, 15000);
         return { note: `squares in ${ms(t)}` };
       }, wait: 800, check: async (x, bf, p) => /Q\d|Halftime|End of/.test((await p.locator("[data-make-sub]").textContent().catch(() => "")) ?? "") },
       ...chips.map((c) => ({
@@ -1651,7 +1651,7 @@ async function watchWorld(pool) {
       }, wait: 400 },
       { you: "Phone Back", expect: "The squares (one step back), the sheet still open", do: phoneBack, wait: 1200, check: async (x, bf, p) => (await view(p)) === "menu" },
       { you: "Tap outside the sheet", expect: "It closes; the live view as it was", do: tapOutside, wait: 1200, check: async (x, bf, p) => (await p.locator("[data-make-game]").count()) === 0 && /page=live/.test(x.path) },
-      { you: "Game button again", expect: "Where I left off (the setup, my line), or the squares fresh: either says so", do: (p) => openMake(p).catch(() => p.locator("[data-live-calls]").click()), wait: 1200, check: async (x, bf, p) => (await view(p)) !== null },
+      { you: "Game button again", expect: "Where I left off (the setup, my line), or the squares fresh: either says so", do: (p) => openMake(p).catch(() => tv.games(p, "make")), wait: 1200, check: async (x, bf, p) => (await view(p)) !== null },
       { you: "Escape", expect: "Closes", do: closeSheets, wait: 500 },
     ]);
 
@@ -2451,7 +2451,7 @@ async function createWorld(pool, fx) {
   };
   try {
     await scenario("cr-live-endurance", "Live: does the endurance challenge last over 45 minutes?", "Conor, on the sofa with the couch, the challenge just starting: he wants a quick over/under on a number nobody's counting.", b, [
-      { you: "Start watching, tap the game button", expect: "Make a game", do: async (p) => { await watching(p); await p.locator("[data-call-game]").click({ timeout: 8000 }); }, wait: 1500 },
+      { you: "Start watching, tap the game button", expect: "Make a game", do: async (p) => { await watching(p); await tv.games(p, "ask"); }, wait: 1500 },
       { you: "Look at the first view", expect: "Over/under in reach, and \"your own\"", do: async () => {}, wait: 300, check: seen("over/under", /over\/under/i) },
       { you: "Tap the Over/under chip", expect: "Over/unders the show counts, and a way to make my own number", do: (p) => p.locator('[data-call-chip="ou"]').click({ timeout: 6000 }), wait: 1000, optional: true, check: async (a2, bf, p) => ({ ok: /your own|own/i.test(await sheetText(p)), note: (await sheetText(p)).slice(0, 300) }) },
       { you: "Tap Your own", expect: "My question and a line I can set (45 minutes)", do: (p) => p.locator('[data-call-chip="own"]').click({ timeout: 6000 }), wait: 900 },
@@ -2468,7 +2468,7 @@ async function createWorld(pool, fx) {
       { you: "Escape", expect: "The watch along", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
     ]);
     await scenario("cr-live-votes", "Live: the next one out gets over 5.5 votes", "Riley's sure Tribal will be a blowout: an over/under on the votes.", b, [
-      { you: "Game button, Over/under", expect: "\"Votes against whoever leaves\" drawn with its line", do: async (p) => { await p.locator("[data-call-game]").click({ timeout: 8000 }); await p.waitForTimeout(1200); await p.locator('[data-call-chip="ou"]').click({ timeout: 6000 }); }, wait: 1000, check: async (a2, bf, p) => ({ ok: /votes/i.test(await sheetText(p)), note: (await sheetText(p)).slice(0, 300) }) },
+      { you: "Game button, Over/under", expect: "\"Votes against whoever leaves\" drawn with its line", do: async (p) => { await tv.games(p, "ask"); await p.waitForTimeout(1200); await p.locator('[data-call-chip="ou"]').click({ timeout: 6000 }); }, wait: 1000, check: async (a2, bf, p) => ({ ok: /votes/i.test(await sheetText(p)), note: (await sheetText(p)).slice(0, 300) }) },
       { you: "Tap the votes square", expect: "The line, moved to 5.5 in a few taps", do: (p) => p.locator('[data-call-square^="ou:"]').filter({ hasText: /vote/i }).locator("button").first().click({ timeout: 6000 }), wait: 900, optional: true, check: async (a2, bf, p) => ({ ok: (await p.locator("[data-call-setup] [data-call-line]").count()) === 1, note: (await sheetText(p)).slice(0, 200) }) },
       { you: "Escape", expect: "The watch along", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
     ]);
@@ -2499,9 +2499,9 @@ async function createWorld(pool, fx) {
         await cardEl.waitFor({ timeout: 30000 });
         await cardEl.locator("[data-card-watch]").first().click({ timeout: 8000 }).catch(async () => { await cardEl.locator("[data-card-open]").click(); await p.waitForTimeout(1500); await p.locator("[data-game-live] button").first().click(); });
         await p.locator('[data-watch-other="live"]').click({ timeout: 15000 }).catch(() => {});
-        await p.locator("[data-live-calls]").waitFor({ timeout: 15000 }).catch(() => {});
+        await p.locator("[data-night]").waitFor({ timeout: 15000 }).catch(() => {});
       }, wait: 2500 },
-      { you: "Tap the game button", expect: "Make a game: chips and squares", do: (p) => p.locator("[data-call-game], [data-live-game-button], button[aria-label*='Make a game' i]").first().click({ timeout: 8000 }), wait: 1500 },
+      { you: "Tap the game button", expect: "Make a game: chips and squares", do: (p) => tv.games(p, "make"), wait: 1500 },
       { you: "Look at the first view", expect: "A player over/under in reach, and my own", do: async () => {}, wait: 300, check: async (a2, bf, p) => ({ ok: /over\/under/i.test(await sheetText(p)), note: ((await p.locator("[data-make-chip]").allTextContents().catch(() => [])) || []).join(" · ") }) },
       { you: "Tap the Over/under chip", expect: "Players' lines; Hurts's passing yards", do: (p) => p.locator("[data-make-chip]").filter({ hasText: /over/i }).first().click({ timeout: 6000 }), wait: 1200, optional: true },
       { you: "Look for my own question", expect: "\"Your own\" somewhere", do: async () => {}, wait: 300, check: seen("own", /your own|own question|write/i) },

@@ -16,6 +16,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const tv = require("./sport-where");
 const world = require("./sport-week-world");
 
 const args = process.argv.slice(2);
@@ -134,8 +135,8 @@ const sheet = (p) => p.locator("[data-make-game]");
     await p.goto(`${week}?page=live&league=${encodeURIComponent(FB)}&event=93202`, { waitUntil: "load" });
     const goLive = p.locator('[data-watch-other="live"]');
     if (await goLive.waitFor({ timeout: 8000 }).then(() => true, () => false)) await goLive.click();
-    await p.locator("[data-live-calls]").waitFor({ timeout: 20000 });
-    await p.locator("[data-live-calls]").click();
+    await p.locator("[data-night]").waitFor({ timeout: 20000 });
+    await tv.games(p, "make");
     await p.locator("[data-make-square]").first().waitFor({ timeout: 15000 });
     await shot(p, "live-door", "The live view's game button: the same sheet, over the live view");
     if (args.includes("--start")) {

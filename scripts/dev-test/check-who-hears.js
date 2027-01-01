@@ -48,9 +48,9 @@ const ok = (yes, what, more = "") => (yes || bad++, console.log(`${yes ? "PASS" 
       const start = p.locator("[data-start=stream]").first();
       await start.or(p.locator("[data-watch-say]")).first().waitFor({ timeout: 90_000 });
       if (await start.count()) await start.click();
-      await p.locator("[data-here-open]").waitFor();
+      await p.locator("button[data-who]").waitFor();
       await b.quiet();
-      await p.locator("[data-call-game]").last().click();
+      await require("./sport-where").games(p, "ask");
       await p.getByRole("button", { name: /^Your own/ }).first().click();
       await p.locator("[data-call-question]").fill("Does anybody cry tonight?");
       await p.locator('[data-call-setup] [data-call-answer="Yes"]').click();

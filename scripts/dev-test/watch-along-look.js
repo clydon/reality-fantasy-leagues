@@ -57,7 +57,7 @@ const count = (page) =>
 /** What moves by itself over `seconds`: chat lines come and how far a line you were reading was pushed, and parts whose place or words changed. */
 async function moves(page, seconds) {
   return page.evaluate(async (seconds) => {
-    const PARTS = { "the score or clock": "header", "your games' chips": "[data-wa-overview] > *:first-child", "the field or the cast": "[data-wa-overview] > *:last-child", "the bar": "[data-sport-bar], [data-watch-bar]", "the seam": "[data-live-split]" };
+    const PARTS = { "the score or clock": "header", "how you stand": "[data-night]", "the field or the cast": "[data-sport-field], [data-cast]", "where you type": "[data-sport-chat-input], [data-watch-bar]" };
     const list = () => document.querySelector(":is([data-sport-chat],[data-watch-chat],[data-talk])");
     const ids = () => [...(list()?.children ?? [])].map((l) => l.getAttribute("data-reddit-id") ?? l.textContent.slice(0, 60));
     const was = {};

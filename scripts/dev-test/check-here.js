@@ -81,14 +81,14 @@ async function show(pool) {
     const p = b.page;
     await p.goto(`${BASE}/show/${w.seasonId}/tonight?page=watch&ep=${w.episode}`, { waitUntil: "load", timeout: 120000 });
     await p.getByRole("button", { name: /live/i }).first().click({ timeout: 60000 });
-    await p.locator("[data-talk-here='3']").waitFor({ timeout: 60000 });
+    await p.waitForFunction(() => document.querySelectorAll("button[data-who] img, button[data-who] [data-avatar], button[data-who] svg").length >= 3, null, { timeout: 60000 }).catch(() => {});
     await set("riley", "seen_at = now() - interval '70 seconds'");
     const said = await p.getByText("Riley dropped off").waitFor({ timeout: 45000 }).then(() => true, () => false);
-    check(said, "show: the edge says who dropped off, in a small couch");
-    await p.locator("button[data-here-open], button[data-talk-here]").first().click();
+    check(said, "show: under what's on it says who dropped off, in a small couch");
+    await p.locator("button[data-who]").first().click();
     await wait(400);
-    const lines = (await p.locator("[data-talk-friend]").allInnerTexts()).map((x) => x.replace(/\s+/g, " "));
-    check(/Riley last here .* ago/.test(lines[lines.length - 1]), `show: the list says when (${lines.join(" · ")})`);
+    const lines = (await p.locator("[data-with] [data-person]").allInnerTexts()).map((x) => x.replace(/\s+/g, " "));
+    check(lines.some((x) => /^Riley Dropped off/.test(x)), `show: the list says so of her (${lines.join(" · ")})`);
     await p.screenshot({ path: path.join(OUT, "show-dropped.png") });
     check(!b.errors.length, "show: no page errors", b.errors.slice(0, 3).join(" | "));
   } finally {
@@ -141,13 +141,13 @@ async function game(pool) {
       await on("riley");
       await wait(4000);
     }
-    await p.locator("[data-talk-here]").first().waitFor({ timeout: 30000 });
-    const faces = await p.locator("[data-talk-here]").first().getAttribute("aria-label");
-    check(/Riley, with you/.test(faces ?? ""), `game: riley's with you (${faces})`);
+    const said1 = () => p.locator("button[data-who]").first().innerText().then((x) => x.replace(/\s+/g, " "), () => "");
+    for (let i = 0; i < 60 && !/Riley is with you/.test(await said1()); i++) await wait(500);
+    check(/Riley is with you/.test(await said1()), `game: riley's with you (${await said1()})`);
     await p.screenshot({ path: path.join(OUT, "game-here.png") });
     const said = await p.getByText(/Riley dropped off/).waitFor({ timeout: 70000 }).then(() => true, () => false);
     check(said, "game: unheard from for 45 seconds, riley's dropped off");
-    await p.locator("button[data-here-open], button[data-talk-here]").first().click();
+    await p.locator("button[data-who]").first().click();
     await wait(400);
     await p.screenshot({ path: path.join(OUT, "game-dropped.png") });
     check(!b.errors.length, "game: no page errors", b.errors.slice(0, 3).join(" | "));

@@ -6,6 +6,8 @@
 //   await tv.set(p, { part: "3rd", half: "bottom", outs: 1, copy: "rec" });   // once you're in: the clock's sheet, that board, Done. "live": I'm watching live. part: 2 is the second there is, whatever it's called
 //   await tv.corner(p)        // what the top says now: "Q2 1:30", "Bottom 3rd", "Halftime"
 //   await tv.mode(p)          // "live", "synced", "none" (the clock), and how it stands: "on", "paused", "put", "gone", "away"
+//   await tv.games(p)         // Your night tapped: your games, a line each, and what else there is. tv.games(p, "calls" | "plays" | "stats" | a game's id): that one, open in the sheet
+//   await tv.shut(p)          // that sheet, closed
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 const wait = (p, ms = 250) => p.waitForTimeout(ms);
 const seen = (p, sel) => p.locator(sel).filter({ visible: true });
@@ -59,4 +61,15 @@ async function set(p, at) {
 const corner = async (p) => (await p.locator("[data-sport-sync]").first().getAttribute("data-sport-where", { timeout: 3000 }).catch(() => null)) ?? "";
 const mode = (p) => p.locator("[data-sport-live-top]").first().evaluate((e) => ({ clock: e.dataset.sportClock, stand: e.dataset.stand ?? "on" }));
 
-module.exports = { start, open, put, set, corner, mode };
+async function shut(p) {
+  for (let i = 0; i < 3 && (await seen(p, "[role=dialog]").count()); i++) (await p.keyboard.press("Escape"), await wait(p, 450));
+}
+async function games(p, id = null) {
+  await shut(p);
+  await seen(p, "[data-night]").click({ timeout: 10_000 });
+  await seen(p, "[data-games]").waitFor({ timeout: 10_000 });
+  if (id) await seen(p, `[data-games] [data-more="${id}"], [data-games] [data-game="${id}"]`).first().click({ timeout: 10_000 });
+  await wait(p, 500);
+}
+
+module.exports = { start, open, put, set, corner, mode, games, shut };
