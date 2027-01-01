@@ -183,6 +183,10 @@ What the user sends from December 28 on, in their words, written down and not lo
 - **1199** **Reddit's comments: starting part way or coming back, the ones from just before should be there.** The user, December 31, 9:30 PM: "Btw, reddit comments should load previous comments if you start at a midpoint or resume. Too often I join and think 'is it working?'"
   
   So the talk never opens empty: whatever was said just before where you are is there at once, and the newest is at the bottom as if you'd been watching. Nothing later than where you are. Shows and sports. [S to M - watch along]
+- **1200** **The talk from before it starts.** The user, right after 1199: "Maybe if there's a pre episode (or pre game discussion) we include that?" Yes: it fills the quiet first minutes, when nothing has come yet.
+  Found: what's said in an episode's own thread before the airtime already comes, when the thread was posted early; a separate pre-episode thread is never looked for, and could even be taken for the
+  live one; a game shows nothing from before its start to somebody behind, though its thread is often open for hours by then. Rules: only what was written before anybody could have seen it, by each
+  comment's own time; a plain line where it starts; no more asking of Reddit than now. With the agent on 1199, as its second part.
 <!-- thursday: new ones go above this line -->
 
 ---
