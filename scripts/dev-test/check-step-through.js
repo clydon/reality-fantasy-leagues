@@ -6,13 +6,16 @@
 //             to…" (the first alone with one out), and the show's bar on another tab in the same words
 //   run       I've seen up to… Ep 7, Recap Ep 5 to 7: one story a tap at a time. The head says the show and the episode on every slide, and
 //             which of how many; each next episode opens on its own title card; no button between them; a tap at the left goes back, across
-//             episodes too, and nothing is read twice; its end is Back and your GIF, nothing about Ep 8; the mark is 7 and no Not yet is
+//             episodes too, and nothing is read twice; its end is Watch Episode 8, your GIF and Back; the mark is 7 and no Not yet is
 //             written; Tonight comes back whole (nothing left half shown)
-//   one       I've seen it: one recap, ending on Back alone
+//   one       I've seen it: one recap, ending on Watch the next one
 //   ten       ten in a row, to its end; and the keys and a swipe go on and back
 //   leave     Skip all leaves the lot, with nothing offered again; the phone's Back partway offers what's left, and plays it from there; Undo
 //             on "You're through Episode 7" closes it and puts the mark back; the next one's name beside the marks skips the rest of this one
-//   reload    the page loaded again under a recap, and under a player's reveal: back on the show, nothing revealed
+//   reload    the page loaded again partway, on a recap in turn and on a player's reveal: the same card, nothing more revealed, and the phone's
+//             Back a card at a time from there, then Tonight, with no press that does nothing; not past where you are (somebody else's mark)
+//   end       how a reveal ends, as somebody who plays and somebody who watches: Watch the yellow; a move due the yellow, Watch under it; nothing
+//             to watch, no yellow at all. Back is plain words where there's something else. Back from Watch's page is the card it was on
 //   slow      a recap that takes its time: the next episode's card at once, taps meanwhile skip nothing; one that fails says so, Try again
 //   tiles     every episode seen has something of its night on the strip, wide and slim: the standout, the write-up's person, the title, the
 //             episode itself; who left; never a guess between two Chrises, never "Nobody left" on a show nobody leaves; past the mark, nothing
@@ -21,14 +24,16 @@
 //   bar       a watch along started and left goes by itself when its episode is said to be seen, here or on another phone, its clock
 //             running; one put on again, having seen it, stays
 //   play-2    sam plays ZT Survivor, through 3 with results in for 4 and 5: Reveal Ep 4 to 5 in turn, one tap at a time, each written once,
-//             nothing asked again. Ep 4 alone: Back is the loud one at its end, beside Watch Episode 5, and a double tap on that reveals nothing
+//             nothing asked again. Ep 4 alone: Watch Episode 5 is the yellow at its end, and a double tap on that reveals nothing
 //   play-due  the same with a Survival Pool too, sam's pick for Ep 5 not made: revealing Ep 5 would lock it, so the run stops at Ep 4's end,
 //             the pick first, nothing past it on a tap, Watch Episode 5 under it, revealing nothing; with the pick in, it goes on
 //   live      riley keeps up live (keep_up 'ask'): two out, no card, and I've seen it opens the guard; one out, Live's card asks about it
 // Needs: the app on :3000 (npm run dev; BASE= for another). Brings the fixture up as each situation needs and takes it down (zt-st-
 // rows only; it runs beside the zt_nd couch). Run: node scripts/dev-test/check-step-through.js [--only=<regex on the situation>] [--keep]
-//   [--width=390 --height=844] [--motion=reduce|on]
+//   [--width=390 --height=844] [--motion=reduce|on] [--shots=<dir>: each end and each reload, as a picture]
 require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
 const fx = require("./step-fixture");
@@ -39,6 +44,7 @@ const ONLY = opt("only", null);
 const W = Number(opt("width", 390));
 const H = Number(opt("height", 844));
 const MOTION = opt("motion", "reduce");
+const SHOTS = opt("shots", null);
 const want = (id) => !ONLY || new RegExp(ONLY).test(id);
 let bad = 0;
 const check = (ok, what, extra = "") => {
@@ -71,6 +77,12 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
     return s;
   };
   const said = async (p, sel) => (await p.locator(sel).first().innerText({ timeout: 4000 }).catch(() => "")).replace(/\s+/g, " ").trim();
+  const shot = async (p, name) => {
+    if (!SHOTS) return;
+    fs.mkdirSync(SHOTS, { recursive: true });
+    await p.waitForTimeout(500);
+    await p.screenshot({ path: path.join(SHOTS, `${name}-${W}.png`) });
+  };
   const answer = (p) => said(p, "[data-a2-answer]");
   const count = (p, sel) => p.locator(sel).count();
   const errors = (s) => s.errors.filter((e) => !/tmdb|CORS|DevTools|ERR_FAILED|HMR/i.test(e));
@@ -82,7 +94,11 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
     // (As a person would: a tap where the last one was, within half a second, is a double tap's second, and Yes ignores it.)
     await p.waitForTimeout(700);
   };
-  const up = (p) => p.locator(`${sheet} [data-beat]:not([aria-busy])`).first().waitFor({ timeout: 30000 });
+  const up = (p) =>
+    p.locator(`${sheet} [data-beat]:not([aria-busy])`).first().waitFor({ timeout: 30000 }).catch(async (e) => {
+      await shot(p, "stuck");
+      throw e;
+    });
   const recapUpTo = async (p, n) => {
     await pickUpTo(p, n);
     await p.locator("[data-step-recap]").click();
@@ -179,7 +195,7 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
 
   try {
     if (["words", "run", "one", "ten", "leave", "reload", "slow", "tiles", "results", "bar"].some(want)) await fixture();
-    const Y = ids?.yachtSeasonId;
+    let Y = ids?.yachtSeasonId;
 
     if (want("words")) {
       let s = await tonight("riley", Y);
@@ -246,12 +262,12 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
         cards.map((c) => c.text)
       );
       const end = all.at(-1);
-      check(ways(end).join() === "Back to ZT Yacht" && end.buttons.some((b) => /Add your GIF for Ep 7/.test(b)), "run: its end is Back, and your GIF for Ep 7", end.buttons);
-      const slots = all.filter((x) => x.buttons.some((b) => /Add your GIF for Ep/.test(b))).map((x) => /GIF for Ep (\d+)/.exec(x.buttons.join(" "))[1]);
+      check(ways(end).join() === "Watch Episode 8,Back to ZT Yacht" && end.buttons.includes("Your GIF"), "run: its end is Watch Episode 8, your GIF and Back", end.buttons);
+      const slots = all.filter((x) => x.buttons.includes("Your GIF")).map(epOf);
       check(slots.join() === "5,6,7", "run: each episode's last slide has your GIF slot for it", slots);
       // Back across them, and on again.
       const before = await tapWhile(p, /EPISODE 7/i, 0.1);
-      check(epOf(before) === 6 && before.beat !== "open" && before.buttons.some((b) => /GIF for Ep 6/.test(b)), "run: a tap at the left goes back, across to Ep 6's last slide", before);
+      check(epOf(before) === 6 && before.beat !== "open" && before.buttons.includes("Your GIF"), "run: a tap at the left goes back, across to Ep 6's last slide", before);
       await tap(p);
       const again = await slide(p);
       check(epOf(again) === 7 && again.beat === "open", "run: and on again to Ep 7's card", again);
@@ -281,7 +297,7 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
       await s.page.locator("[data-step-guard-yes]").click();
       const all = await through(s.page);
       check(all.every((x) => /^ZT YACHT (?:SEASON )?13 EPISODE 5$/i.test(x.head)), "one: every slide says Episode 5, with no count", all.map((x) => x.head));
-      check(ways(all.at(-1)).join() === "Back to ZT Yacht", "one: its end is Back alone, nothing about Ep 6", all.at(-1).buttons);
+      check(ways(all.at(-1)).join() === "Watch Episode 6,Back to ZT Yacht", "one: its end is Watch Episode 6, then Back", all.at(-1).buttons);
       check((await follow("riley", Y)).seen_through === 5, "one: the mark moved one");
       await s.close();
       await setMark("riley", Y, 4);
@@ -328,9 +344,15 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
       s = await tonight("riley", Y);
       await recapUpTo(s.page, 7);
       await tapWhile(s.page, /EPISODE 5/i);
+      // The phone's Back is a card at a time, across episodes too, until there's none before it: then it leaves.
       await s.page.goBack();
-      await s.page.waitForTimeout(1200);
-      check(/Ep 6 to 7 · you left them early/.test(await said(s.page, "[data-left-reveal]")), "leave: the phone's Back on Ep 6 offers Ep 6 to 7", await said(s.page, "[data-left-reveal]"));
+      await s.page.waitForTimeout(700);
+      check(epOf(await slide(s.page)) === 5, "leave: the phone's Back on Ep 6's first card is Ep 5's last", await slide(s.page));
+      for (let i = 0; i < 30 && (await slide(s.page)); i++) {
+        await s.page.goBack();
+        await s.page.waitForTimeout(500);
+      }
+      check(/Ep 6 to 7 · you left them early/.test(await said(s.page, "[data-left-reveal]")), "leave: and from the first, out, with what you hadn't got to offered", await said(s.page, "[data-left-reveal]"));
       await s.page.locator("[data-left-reveal-watch]").click();
       await up(s.page);
       check(/EPISODE 6 1 of 2$/i.test((await slide(s.page)).head), "leave: and plays them from there", (await slide(s.page)).head);
@@ -354,25 +376,141 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
     }
 
     if (want("reload")) {
+      /** The page loaded again on the card it's on: the same card, then the phone's Back from there, a card at a time, to Tonight. */
+      const again = async (s, label, { taps, mark, run = false }) => {
+        const p = s.page;
+        for (let i = 0; i < taps; i++) await tap(p);
+        const on = await slide(p);
+        await shot(p, `${label}-1-before`);
+        const reads = s.reads.length;
+        await p.reload();
+        await p.locator(stage).first().waitFor({ timeout: 20000 }).catch(() => {});
+        await up(p).catch(() => {});
+        await p.waitForTimeout(700);
+        await shot(p, `${label}-2-loaded-again`);
+        const now = await slide(p);
+        check(now?.beat === on.beat && now?.head === on.head, `reload: ${label}, the card it was on`, { was: [on.head, on.beat], now: now && [now.head, now.beat] });
+        check((await mark()).every((x) => x) && s.reads.slice(reads).every((n) => n === epOf(on) || (run && n === epOf(on) + 1)), `reload: ${label}, nothing more is revealed`, s.reads.slice(reads));
+        const went = [now?.beat ?? "Tonight"];
+        for (let i = 0; i <= taps && went.at(-1) !== "Tonight"; i++) {
+          await p.goBack({ waitUntil: "commit" }).catch(() => {});
+          await p.waitForTimeout(900);
+          went.push((await slide(p))?.beat ?? "Tonight");
+          await shot(p, `${label}-${3 + i}-back`);
+        }
+        check(went.every((x, i) => !i || x !== went[i - 1]) && went.length === taps + 2, `reload: ${label}, every Back does something`, went);
+        return went;
+      };
+      const S = ids.survivorSeasonId;
       let s = await tonight("riley", Y);
       await recapUpTo(s.page, 7);
+      await again(s, "a recap's next episode", { taps: 2, run: true, mark: async () => [(await follow("riley", Y)).seen_through === 7] });
+      // The second of them, its first card: the step back from there is the episode before's last.
+      await s.close();
+      await setMark("riley", Y, 4);
+      s = await tonight("riley", Y);
+      await recapUpTo(s.page, 7);
+      await tapWhile(s.page, /EPISODE 5/i);
       await s.page.reload();
-      await whole(s);
-      check((await slide(s.page)) === null && /to watch/i.test(await answer(s.page)), "reload: under a recap, back on Tonight, never a black screen", await answer(s.page));
+      await up(s.page).catch(() => {});
+      await s.page.waitForTimeout(700);
+      const six = await slide(s.page);
+      check(/EPISODE 6 2 of 3$/i.test(six?.head ?? "") && six.beat === "open", "reload: between two of a run, the one it was on, and which of how many", six);
+      await s.page.goBack({ waitUntil: "commit" }).catch(() => {});
+      await s.page.waitForTimeout(1500);
+      check(epOf((await slide(s.page)) ?? { head: "" }) === 5, "reload: and Back is the one before it", await slide(s.page));
       await s.close();
       await setMark("riley", Y, 4);
 
-      const S = ids.survivorSeasonId;
+      // (`link`: from Home or a push, its address says the episode.)
+      for (const [taps, link] of [[2, false], [2, true], [0, false]]) {
+        await setMark("sam", S, 3);
+        await pool.query(`UPDATE league_memberships SET results_seen_through = 3 WHERE user_id = ${byName} AND results_seen_through > 3`, [fx.username("sam")]);
+        s = await tonight("sam", S);
+        if (link) await s.page.goto(`${BASE}/show/${S}/tonight?page=reveal&ep=4&watched=1`);
+        else {
+          await s.page.locator("[data-seen-it-yes], [data-start-seen]").first().click();
+          await s.page.locator("[data-step-guard-yes]").click();
+        }
+        await up(s.page);
+        await s.page.waitForTimeout(1200);
+        await again(s, `a player's card ${taps + 1}${link ? " by a link" : ""}`, { taps, mark: async () => [(await follow("sam", S)).seen_through === 4] });
+        check(errors(s).length === 0, "reload: no page errors", errors(s).slice(0, 2));
+        await s.close();
+      }
+      // The same entry, where that's not been seen: nothing plays.
       s = await tonight("sam", S);
-      await s.page.locator("[data-seen-it-yes], [data-start-seen]").first().click();
-      await s.page.locator("[data-step-guard-yes]").click();
-      await up(s.page);
-      const was = (await follow("sam", S)).seen_through;
+      await s.page.evaluate(() => history.replaceState({ ...history.state, gysPlace: { season: location.pathname.split("/")[2], n: 5, replay: false, card: { key: "out", i: 2, opened: null }, asked: { season: location.pathname.split("/")[2], n: 5, replay: false } } }, "", "?page=reveal"));
       await s.page.reload();
       await whole(s);
-      await s.page.waitForTimeout(2500);
-      check(was === 4 && (await follow("sam", S)).seen_through === 4 && (await slide(s.page)) === null, "reload: under a player's reveal, nothing more is revealed", { was, ...(await follow("sam", S)) });
+      await s.page.waitForTimeout(2000);
+      check((await slide(s.page)) === null && !s.reads.length && (await follow("sam", S)).seen_through === 4, "reload: on an episode that's not been seen here, Tonight and nothing revealed", { reads: s.reads, at: (await slide(s.page))?.head });
       await s.close();
+    }
+
+    if (want("end")) {
+      const yellows = (p) => p.locator(`${sheet} button:visible`).evaluateAll((es) => es.filter((e) => getComputedStyle(e).backgroundColor === getComputedStyle(Object.assign(document.body.appendChild(document.createElement("i")), { className: "bg-chyron" })).backgroundColor).map((e) => e.innerText.replace(/\s+/g, " ").trim()));
+      const plain = (p) => p.locator(`${sheet} [data-reveal-back]`).evaluate((e) => /, 0\)$/.test(getComputedStyle(e).backgroundColor) && getComputedStyle(e).outlineStyle === "none");
+      const one = async (s) => {
+        await s.page.locator("[data-seen-it-yes], [data-start-seen]").first().click();
+        const yes = s.page.locator("[data-step-guard-yes], [data-watched-sheet] [data-reveal-yes]").first();
+        // (Two taps within half a second are one.)
+        if (await yes.waitFor({ timeout: 5000 }).then(() => true, () => false)) await s.page.waitForTimeout(700), await yes.click();
+        await up(s.page);
+        const all = await through(s.page, 30);
+        await s.page.waitForTimeout(1500);
+        return all;
+      };
+      for (const pick of ["in", "missing"]) {
+        await fixture({ ...FIX, pool: pick });
+        const s = await tonight("sam", ids.survivorSeasonId);
+        await one(s);
+        const end = await slide(s.page);
+        await shot(s.page, pick === "in" ? "end-watch" : "end-move");
+        const bs = end.buttons.filter((b) => !/^Skip/.test(b));
+        if (pick === "in") check(bs.join(" | ") === "Watch Episode 5 | Your GIF | Share | Back to ZT Survivor", "end: with another episode, Watch, your GIF, Share, Back", bs);
+        else check(/Ep 5|Pick/.test(bs[0]) && bs.slice(1).join(" | ") === "Watch Episode 5 | Your GIF | Share | Back to ZT Survivor", "end: with a pick due, that, then Watch, your GIF, Share, Back", bs);
+        const loud = await yellows(s.page);
+        check(loud.length === 1 && loud[0] === bs[0] && (await plain(s.page)), "end: the first is the one yellow, and Back is plain words", { loud });
+        if (pick === "in") {
+          await s.page.waitForTimeout(700);
+          await s.page.locator(`${sheet} [data-watch-next="5"]`).click();
+          await s.page.waitForTimeout(2500);
+          const off = s.page.url();
+          await s.page.goBack({ waitUntil: "commit" }).catch(() => {});
+          await s.page.waitForTimeout(3500);
+          check(/page=watch&ep=5/.test(off) && (await slide(s.page))?.beat === end.beat, "end: Watch opens the episode's own page, and Back from it is the card you left", { off, now: (await slide(s.page))?.beat, was: end.beat });
+        } else {
+          // Ep 5 seen too, and nothing after it.
+          await s.page.locator(`${sheet} [data-reveal-back]`).click();
+          await s.page.waitForTimeout(1000);
+        }
+        check(errors(s).length === 0, "end: no page errors", errors(s).slice(0, 2));
+        await s.close();
+      }
+      // The last there is: as somebody who plays (no pick to make: no pool), and somebody who watches.
+      Y = (await fixture()).yachtSeasonId;
+      let s = await tonight("sam", ids.survivorSeasonId);
+      await inTurn(s.page, 5);
+      await through(s.page, 40, (x) => /2 of 2$/.test(x.head) && x.buttons.some((b) => /^Back to /.test(b)));
+      await s.page.waitForTimeout(1500);
+      const last = (await slide(s.page)).buttons.filter((b) => !/^Skip/.test(b));
+      await shot(s.page, "end-last");
+      const next = await said(s.page, `${sheet} [data-reveal-move], ${sheet} [data-watch-next]`);
+      if (next) console.log("  (something's next for sam after Ep 5)", last.join(" | "));
+      else check((await yellows(s.page)).length === 0 && !(await plain(s.page)) && last.join(" | ") === "Your GIF | Share | Back to ZT Survivor", "end: with nothing to watch or do, no yellow, and Back is a button", last);
+      await s.close();
+      for (const [mark, want] of [[4, "Watch Episode 6 | Your GIF | Back to ZT Yacht"], [10, "Your GIF | Back to ZT Yacht"]]) {
+        await setMark("riley", Y, mark);
+        s = await tonight("riley", Y);
+        await one(s);
+        const w = (await slide(s.page)).buttons.filter((b) => !/^Skip/.test(b));
+        await shot(s.page, mark === 4 ? "end-watcher" : "end-watcher-last");
+        check(w.join(" | ") === want, `end: somebody who watches, Ep ${mark + 1}: the same`, w);
+        check((await yellows(s.page)).join() === (mark === 4 ? "Watch Episode 6" : "") && (await plain(s.page)) === (mark === 4), "end: and Watch the one yellow, or none", await yellows(s.page));
+        await s.close();
+      }
+      await setMark("riley", Y, 4);
     }
 
     if (want("slow")) {
@@ -550,8 +688,8 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
       check(all.every((x) => /EPISODE [45] [12] of 2$/i.test(x.head)), "play-2: every slide says which episode, and which of 2", all.map((x) => x.head));
       check(asked === 0 && s.reads.join() === "4,5" && (await follow("sam", ids.survivorSeasonId)).seen_through === 5, "play-2: on from Ep 4 to Ep 5 with a tap, nothing asked again, each written once", { asked, reads: s.reads });
       const mid = all.find((x) => /1 of 2$/.test(x.head) && x.buttons.some((b) => /^Back to /.test(b)));
-      check(!!mid && mid.buttons.includes("Share your night") && mid.buttons.includes("Reveal Episode 5"), "play-2: Ep 4's end keeps Share and the way on", mid?.buttons);
-      check(ways(all.at(-1)).filter((b) => !/Share/.test(b)).join() === "Back to ZT Survivor", "play-2: the last one ends on Back", all.at(-1).buttons);
+      check(!!mid && mid.buttons.includes("Share") && mid.buttons.includes("Reveal Episode 5"), "play-2: Ep 4's end keeps Share and the way on", mid?.buttons);
+      check(ways(all.at(-1)).filter((b) => !/Share/.test(b)).join() === "Back to ZT Survivor", "play-2: the last one ends on Back: Episode 6 is still to air", all.at(-1).buttons);
       check(errors(s).length === 0, "play-2: no page errors", errors(s).slice(0, 2));
       await s.close();
       // Ep 4 alone, with Ep 5's results in: offered, asked first, and a double tap on it never answers.
@@ -567,8 +705,8 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
         for (let i = 0; i < 20 && !(await count(p, watch5)); i++) await tap(p);
         await p.waitForTimeout(700);
         const paint = (sel) => p.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
-        const [loud, quiet] = [await paint("[data-reveal-back]"), await paint(watch5)];
-        if (gap === 90) check(!/, 0\)$/.test(loud) && loud !== quiet, "play-2: with Ep 5 not said to be seen, Back is the loud one", { loud, quiet });
+        const [loud, quiet] = [await paint(watch5), await paint("[data-reveal-back]")];
+        if (gap === 90) check(!/, 0\)$/.test(loud) && /, 0\)$/.test(quiet), "play-2: with Ep 5 not said to be seen, Watch is the loud one and Back is plain words", { loud, quiet });
         const at = await p.locator(watch5).boundingBox();
         const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
         await p.touchscreen.tap(x, y);
@@ -601,7 +739,7 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
         const end = await slide(p);
         check(epOf(end) === 4 && all.every((x) => epOf(x) === 4), "play-due: Ep 4 plays to its end", all.map((x) => x.head));
         if (!pick) {
-          check((await count(p, '[data-reveal-move="Ep 5"]')) === 1 && ways(end)[0] !== "Share your night", "play-due: with Ep 5's pick to make, it's first", end.buttons);
+          check((await count(p, '[data-reveal-move="Ep 5"]')) === 1 && ways(end)[0] !== "Share", "play-due: with Ep 5's pick to make, it's first", end.buttons);
           await tap(p);
           await tap(p);
           await p.waitForTimeout(1500);

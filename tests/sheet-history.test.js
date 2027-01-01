@@ -264,3 +264,51 @@ test("steps inside a page (the reveal's cards): Back is one of them at a time, t
   assert.deepEqual(await reveal({ close: true }), { at: 2, now: tonight, heard: [tonight] }, "closed from the third, in one go");
   assert.deepEqual(await reveal({ backs: 1, close: true }), { at: 1, now: tonight, heard: [tonight] });
 });
+
+test("a page loaded again partway (the reveal on its third card): it says where it was, Back is a card at a time from there, and no press does nothing", async () => {
+  const [tonight, here] = ["/show/s1/tonight", "/show/s1/tonight?page=reveal"];
+  /** The app's code anew on a history that's already there. */
+  const load = (history) => {
+    const jiti = require("jiti")(__filename, { alias: { "@": src }, moduleCache: false, virtualModules: { react: hooks, "./busy": { pageLocked: () => false } } });
+    const m = jiti("../src/new/ui/sheet-history.ts");
+    m.hearSteps();
+    const went = [];
+    const show = { at: 0 };
+    // As the reveal does it: on the history's own entry, after the step is there.
+    const cards = component((k, back) => (m.useSheetHistory(k > 0, () => {}, back), hooks.useEffect(() => m.keepPlace({ card: k }), [k])));
+    const draw = () => cards(show.at, () => (show.at--, went.push(show.at), queueMicrotask(draw)));
+    return { m, show, draw, went };
+  };
+  const history = browser(0);
+  window.history.replaceState({ page: 1 }, "", tonight);
+  window.history.pushState({ page: 2 }, "", here);
+  const first = load(history);
+  first.draw();
+  for (first.show.at = 1; first.show.at < 3; first.show.at++) first.draw();
+  first.show.at = 2;
+  assert.deepEqual([history.length, history.at], [3, 2], "the page, and one step over it however many cards");
+  // Loaded again: the same history, nothing of the page's own memory.
+  const kept = browser(0);
+  kept.entries = history.entries.map((e) => ({ ...e }));
+  kept.at = history.at;
+  const then = load(kept);
+  assert.deepEqual(then.m.keptPlace(), { card: 2 }, "the entry says which card");
+  then.show.at = then.m.keptPlace().card;
+  then.draw();
+  assert.deepEqual([kept.length, kept.at], [3, 2], "the step that was there is this page's now, with none over it");
+  const where = [];
+  for (let i = 0; i < 3; i++) {
+    kept.back();
+    await wait(20);
+    where.push(kept.url.replace("https://x.test", ""));
+  }
+  assert.deepEqual([then.went, where], [[1, 0], [here, here, tonight]], "two cards back, then the page under it");
+  // (Next writes the entry again on a refresh: the place stays; another address takes it off.)
+  const other = load(browser(0));
+  window.history.pushState({ page: 2 }, "", here);
+  other.m.keepPlace({ card: 1 });
+  window.history.replaceState({ page: 3 }, "", here);
+  assert.deepEqual([other.m.keptPlace(), window.history.state.page], [{ card: 1 }, 3]);
+  window.history.replaceState(null, "", tonight);
+  assert.equal(other.m.keptPlace(), null);
+});
