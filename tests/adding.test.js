@@ -26,6 +26,15 @@ test("the picture: Home's, then the first episode's, then the listing's, then th
   assert.deepEqual(A.wideOf({ still: { medium: still.medium, original: null } }), { src: still.medium, from: "still" });
 });
 
+test("a tile wider than a poster has the show's wide picture, at a tile's size: a poster cut that wide loses the name on it", () => {
+  const poster = "https://image.tmdb.org/t/p/w500/p.jpg#frame=50,10,1";
+  assert.equal(A.tileArt({ wide: "https://image.tmdb.org/t/p/w1280/x.jpg#frame=64,20,1.25", poster }), "https://image.tmdb.org/t/p/w780/x.jpg#frame=64,20,1.25");
+  assert.equal(A.tileArt({ wide: "/art/wide.jpg", poster }), "/art/wide.jpg");
+  // With none it's the poster as the desk framed it; with neither, nothing.
+  assert.equal(A.tileArt({ wide: null, poster }), poster);
+  assert.equal(A.tileArt({}), null);
+});
+
 test("over the name", () => {
   const k = (o, mine = false) => A.kickerOf(s(o), mine, NOW);
   assert.equal(k({}), "On now");

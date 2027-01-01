@@ -35,6 +35,16 @@ export function wideOf(p: { ours?: string | null; still?: { medium?: string | nu
   return null;
 }
 
+/**
+ * The picture for a tile, a band or a row that's wider than a poster (Play live's tiles, a game's, a show over its games): the same choice, at a tile's size. A poster cut
+ * that wide loses the top or the foot of it, and the show's name with it ("BELOW DECK", its top half gone); its own wide picture has no lettering, and the tile says the
+ * name in words. With none, its poster as it is, framed as the desk has it.
+ */
+export function tileArt(s: { wide?: string | null; poster?: string | null }): string | null {
+  const w = wideOf({ ours: s.wide, poster: s.poster });
+  return !w || w.from === "poster" ? (s.poster ?? null) : atTmdb(w.src, 780);
+}
+
 // ---------- the words ----------
 
 const LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
