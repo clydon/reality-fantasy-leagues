@@ -24,8 +24,8 @@ const paths = (x, y, at = "", got = []) => {
   else got.push(at);
   return got;
 };
-/** What goes by the minute it's read at, and not by what's kept. */
-const plain = (x) => JSON.parse(JSON.stringify(x, (k, v) => (["now", "version", "serverNow", "readAt", "here"].includes(k) ? undefined : v)));
+/** What goes by the minute it's read at, and not by what's kept; and what's new on this side: who's away. */
+const plain = (x) => JSON.parse(JSON.stringify(x, (k, v) => (["now", "version", "serverNow", "readAt", "here", "asOf", "ticket", "away"].includes(k) ? undefined : v)));
 
 (async () => {
   const { pool } = sides[1];
@@ -48,7 +48,7 @@ const plain = (x) => JSON.parse(JSON.stringify(x, (k, v) => (["now", "version", 
         for (const mode of ["stream", "live"])
           for (let i = 1; i <= STEPS + 1; i++) {
             const at = i > STEPS ? 6 * 3600_000 : Math.round((i / STEPS) * 90 * 60_000);
-            const ask = `/api/seasons/${season}/watch/${n}?couch=${couch}&at=${at}&since=-1&open=1&mode=${mode}`;
+            const ask = `/api/seasons/${season}/watch/${n}?couch=${couch}&at=${at}&since=-1&open=1&rv=&mode=${mode}`;
             const [a, b] = await Promise.all(sides.map(async (s) => ((r) => r.json().then((j) => [r.status, plain(j)]))(await s.get(ask, s.cookieOf(token)))));
             reads++;
             scored += (b[1].results ?? []).length;
