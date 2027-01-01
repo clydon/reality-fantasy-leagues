@@ -1572,7 +1572,7 @@ const CHANGES = [
         when: (s) => isObj(s.count) && !!(s.count.start || s.count.best) && !allCount(s),
       }),
       // With three left everybody's three are the same three, and nothing anybody does can change who's ahead.
-      segment('late', 'When few are left', null, [['half', 'No more than half of them play'], ['same', 'As many play as ever']], 'same', {
+      segment('late', 'With few left', null, [['half', 'No more than half of them play'], ['same', 'As many play as ever']], 'same', {
         when: (s, pg) => isObj(s.count) && !!s.count.start && !s.count.slots && !(pg && pg.sport),
         read: (s) => (isObj(s.count) && s.count.upTo === 'half' ? 'half' : 'same'),
         write: (s, v) => { const { upTo, ...count } = s.count; void upTo; return { ...s, count: v === 'half' ? { ...count, upTo: 'half' } : count }; },

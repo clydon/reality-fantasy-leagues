@@ -245,7 +245,7 @@ Of what you hold, what scores. One of:
 | `count` | What counts | Goes with |
 |---|---|---|
 | `{ "all": true }` | your whole team | a draft (Outlast) |
-| `{ "start": n }` | the n you start each episode (a lineup); the rest sit on the bench | a draft; 1 to 8 starters, a bench of up to 6 |
+| `{ "start": n }` | the n you start each episode (a lineup); the rest sit on the bench | a draft; 1 to 8 starters, a bench of up to 6. With `"upTo": "half"`, never more than half of who's still on the show going into an episode (three, then two, then one; at the least one): a lineup left as it was plays its first ones |
 | `{ "best": n }` | your best n each episode, worked out for you (best ball, no lineups) | a draft; 1 to 8 |
 | `{ "pick": true }` | your pick | a pick |
 | `null` | nothing is held | a card, or `none` |
