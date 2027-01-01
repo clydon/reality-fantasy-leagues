@@ -61,14 +61,14 @@ test("a day's row: mine, then ours, then what's worth it of TV's own; the day's 
   assert.equal(c["Show G"].line, "8 PM on Bravo");
 });
 
-test("today with little on is filled with what's trending, never with one of ours, one it has already, or one I hid; no other day is", () => {
+test("tonight has the two everybody's in the middle of as well, never one of ours, one it has already, one that's on tomorrow, or one I hid; no other day does", () => {
   const { week } = world({
     shows: [show("Mine", { week: on(8, at(1, 21)), show: { tvmazeId: 9001 } })],
     listings: [listing("On tonight", at(0, 21), { tvmazeId: 9002 }), listing("Junk", at(0, 22), { tvmazeId: 3, pick: null }), listing("Tomorrow's", at(1, 21), { tvmazeId: 4 })],
-    trending: [trend("Mine", { tvmazeId: 9001 }), trend("On tonight", { tvmazeId: 9002 }), trend("Hidden", { tvmazeId: 9003 }), ...["A", "B", "C", "D", "E", "F"].map((x, i) => trend(`Big ${x}`, { tvmazeId: 9010 + i, network: i ? "Apple TV" : null }))],
+    trending: [trend("Tomorrow's", { tvmazeId: 4 }), trend("Mine", { tvmazeId: 9001 }), trend("On tonight", { tvmazeId: 9002 }), trend("Hidden", { tvmazeId: 9003 }), ...["A", "B", "C", "D", "E", "F"].map((x, i) => trend(`Big ${x}`, { tvmazeId: 9010 + i, network: i ? "Apple TV" : null }))],
     home: { guideHidden: [{ showId: null, tvmazeId: 9003, name: "Hidden" }] },
   });
-  assert.deepEqual(names(week[0].cards), ["On tonight", "Big A", "Big B", "Big C", "Big D", "Big E"], "six in all");
+  assert.deepEqual(names(week[0].cards), ["On tonight", "Big A", "Big B"], "two, and not a row of them to fill it");
   const [a, b] = week[0].cards.slice(1);
   assert.deepEqual([a.line, b.line, b.short, b.any, b.live, b.starts], ["Trending", "Trending on Apple\u00a0TV", "Trending on Apple TV", true, false, false]);
   assert.equal(b.listing.tvmazeId, 9011, "what Add goes by");

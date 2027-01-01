@@ -17,6 +17,7 @@ import { useRejoin } from "../sports/rejoin";
 import { FitLine } from "../ui/fit-line";
 import { RejoinGame, useBacks } from "../ui/rejoin";
 import { ShowArt } from "../ui/show-bar";
+import { WhenStrip } from "../ui/when-strip";
 
 const ask = async <T,>(url: string): Promise<T> => {
   const r = await fetch(url);
@@ -90,10 +91,9 @@ function Tile({ t }: { t: TopTile }) {
         </span>
         {/* (A show's name runs right across its picture, so when it's on goes under that and never over it; two teams' letters keep to their corners.) */}
         {plate && (
-          <span data-plate={t.when} className={`flex items-center gap-1.5 text-detail font-extrabold leading-none ${m ? "absolute right-0 top-1.5 py-1 pl-3.5 pr-2 [clip-path:polygon(7px_0,100%_0,100%_100%,0_100%)]" : "h-5 px-2"} ${t.when === "live" ? "bg-live text-live-foreground" : "bg-[rgba(8,10,16,.86)] text-white"}`}>
-            {t.when === "live" && <i aria-hidden className="size-[7px] rounded-full bg-current" />}
+          <WhenStrip live={t.when === "live"} corner={!!m}>
             {plate}
-          </span>
+          </WhenStrip>
         )}
       </span>
       <span className="block min-w-0 flex-1 px-2 pt-2">
