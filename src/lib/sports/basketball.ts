@@ -189,8 +189,6 @@ function ballReader(sides: string[], quarters: boolean) {
       keeps = KEEPS.test(f.type);
       return (ball = other(f.team));
     }
-    // ESPN's travels, when it files them as that and not as turnovers.
-    if (/^traveling/.test(f.type) && f.team) return live(other(f.team));
     if (r.offense) return live(r.ends ? other(r.offense) : f.p.shootingPlay === true ? null : r.offense);
     // Play stopped with the ball loose, or a call overturned: it's somebody's, and nothing says whose till the next play.
     if (STOPS.has(r.kind) && (ball === null || /overturned/.test(f.said))) ball = undefined;
@@ -334,7 +332,8 @@ export class Basketball extends TeamSport {
         if (ids[0] && !/team rebound/.test(said)) add(ids[0], { REB: 1, [offensive ? "OREB" : "DREB"]: 1 });
         offense = team;
         loose = !offensive;
-      } else if (/turnover/.test(type) || /\bturnover\b/.test(said)) {
+      } else if (/turnover|^traveling/.test(type) || /\bturnover\b/.test(said)) {
+        // A travel is filed as its own type, and one in three says no more than "McBride traveling": it's his turnover like any other.
         kind = "turnover";
         // A team's own (a shot clock, a 5-second violation) names nobody.
         if (ids[0] && !/^(?:team|5 second|8 second|shot clock)/.test(said)) add(ids[0], { TO: 1 });
