@@ -4,6 +4,7 @@ import { asksMost, type MostFacts } from "@/lib/sports/game-asks";
 import { readInjuries } from "@/lib/sports/live-status";
 import { matchupGameOf } from "@/lib/sports/matchup-game";
 import { lineOf, pickMatchup, type MatchupRosterPlayer, type PickMatchup } from "@/lib/sports/pick-matchup";
+import { averagesOf, readsSeasons } from "@/lib/sports/pace-breaks";
 import { playersSheet, type DepthSpot, type ListedPlayer } from "@/lib/sports/players-sheet";
 import { pool } from "../db";
 import { sizedHeadshot } from "./espn";
@@ -147,6 +148,8 @@ export async function readPickMatchup(league: string, event: string, away: strin
   const games = Promise.all([teamSchedule(league, away, { providers }), teamSchedule(league, home, { providers })]);
   const when = whenOf(games, going, event).catch(() => null);
   const who = opts.fresh ? null : whoPlays(p, team, league, event, [away, home], when);
+  // (Every player's season in the league: one read every three hours, whoever asks: cache.ts.)
+  const seasons = readsSeasons(league) && p.leaders ? p.leaders(league).catch(() => null) : null;
   const [both, ra, rh, odds, va, vh, summary] = await Promise.all([games, roster(away), roster(home), oddsOf(league, event).catch(() => null), season(away), season(home), asks ? going : null]);
   const [sa, sh] = both;
   if (!sa || !sh) return null;
@@ -166,7 +169,7 @@ export async function readPickMatchup(league: string, event: string, away: strin
   const players = rows ? playersOf(rows, [{ ...sa.team, roster: ra }, { ...sh.team, roster: rh }]) : [];
   const most = asks ? await mostIn(p, league, event, { at, summary, sides: [sa.team.id, sh.team.id], players, rosters: [ra, rh] }) : null;
   const sheets = who ? await sheetsOf(team, { ...who, summary: going, when, teams: [sa.team.id, sh.team.id], rosters: [ra, rh] }) : null;
-  return { ...pickMatchup(event, sideIn(sa, ra, va, sheets?.sides[0]), sideIn(sh, rh, vh, sheets?.sides[1]), line, positions), players, ...(most ? { most } : {}), ...(sheets?.lineups ? { lineups: sheets.lineups } : {}) };
+  return { ...pickMatchup(event, sideIn(sa, ra, va, sheets?.sides[0]), sideIn(sh, rh, vh, sheets?.sides[1]), line, positions), players, ...(readsSeasons(league) ? { averages: averagesOf(league, (await seasons)?.people ?? null, new Set([...(ra ?? []), ...(rh ?? [])].map((x) => x.id))) } : {}), ...(most ? { most } : {}), ...(sheets?.lineups ? { lineups: sheets.lineups } : {}) };
 }
 
 /** Who each most question is between, or null once the game's begun (its summary's word, else its listed start). */

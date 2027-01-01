@@ -25,6 +25,8 @@
 //                                                    // before: async (w) => ..., what else happens before kickoff (someone joins, picks):
 //                                                    // w has the couch, the headers, the league, the event, the sides and the games so far
 //                                                    // named: { name, short }, what the stand-in league goes by in a picture ("NFL")
+//                                                    // averages: what everybody's made this season, { <athlete>: { GP: 30, PTS: 812, ... } } by the sport's own
+//                                                    // stats: the stand-in's list of the league's players says it, as ESPN's does (check-sport-questions.js)
 //   Once it's on, each season's status is what production's hourly job makes it (matchup.ts seasonStatuses: airing once begun), so
 //   a one-game season reads as production reads it an hour after kickoff (it was left upcoming before 2026-12-03, which hid
 //   "The season's over" from Make a game on the game on now).
@@ -103,6 +105,20 @@ function rosterOf(s, teamId, which) {
   return [...out.values()];
 }
 
+/** A season's totals ({ <athlete>: { GP, PTS, ... } }) as ESPN's list of a league's players has them, for whoever's on these two teams: each number where the sport reads it from (SportLeaders.espn). */
+function seasonsPage(sport, totals, teams) {
+  const def = sport.leaders.espn;
+  const at = [...Object.entries(def.fields).filter(([, f]) => typeof f === "string"), ["GP", def.asks[0].games]].map(([key, f]) => [key, ...f.split(".")]);
+  const cats = [...new Set(at.map(([, cat]) => cat))].map((name) => ({ name, keys: at.filter((x) => x[1] === name) }));
+  const athletes = teams.flatMap((t) =>
+    t.roster.filter((p) => totals[p.id]?.GP).map((p) => ({
+      athlete: { id: p.id, displayName: p.name, shortName: p.name.replace(/^(\w)\S* /, "$1. "), teamId: t.id, teamShortName: t.abbreviation, position: { abbreviation: p.abbr } },
+      categories: cats.map((c) => ({ name: c.name, values: c.keys.map(([key]) => totals[p.id][key] ?? 0) })),
+    }))
+  );
+  return { requestedSeason: { year: 2026, displayName: "2026-27" }, categories: cats.map((c) => ({ name: c.name, names: c.keys.map((x) => x[2]) })), athletes };
+}
+
 /** The recording on the stand-in league, its teams' names marked ZT. */
 function recording(LEAGUE, file, summary = null) {
   const s = structuredClone(summary ?? require(path.join(__dirname, "..", "..", "tests", "fixtures", "espn", file)));
@@ -138,7 +154,7 @@ function recording(LEAGUE, file, summary = null) {
 }
 
 /** `signedIn`: signs somebody in some other way than at the dev server (in-process.js: no server at all), as browser.js's api answers. */
-async function up(pool, { signedIn = signIn, into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [], from: fromAt = null, threads = null, summary = null, before = null, named = null } = {}) {
+async function up(pool, { signedIn = signIn, into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [], from: fromAt = null, threads = null, summary = null, before = null, named = null, averages = null } = {}) {
   let into = asked;
   const SP = SPORTS[which] && { ...SPORTS[which], ...(named ?? {}) };
   if (!SP) throw new Error(`no recording for ${which}: ${Object.keys(SPORTS).join(", ")}`);
@@ -166,7 +182,8 @@ async function up(pool, { signedIn = signIn, into: asked = 70, speed = 1, sport:
   // round 20's story: a pool's pick fell back to names alone on the stand-in, which had no numbers).
   const snap = path.join(__dirname, "..", "..", ".ui-atlas", "fixtures", "espn", "football-nfl-2026-11-15.json");
   const board = which === "nfl" && require("fs").existsSync(snap) ? require("./espn-snapshot").leadersFrom(JSON.parse(require("fs").readFileSync(snap, "utf8")), { teamIds: teams.map((t) => t.id) }) : null;
-  const espn = await fakeEspn.start({ teams, leagues: [{ league: LEAGUE, name: SP.name, short: SP.short }], events: [ev], calendars: { [LEAGUE]: calendar }, ...(board ? { leaders: { [LEAGUE]: board } } : {}) });
+  const seasonsOf = averages ? seasonsPage(jiti("../../src/lib/sports/index.ts").sportOf(LEAGUE), averages, teams) : board;
+  const espn = await fakeEspn.start({ teams, leagues: [{ league: LEAGUE, name: SP.name, short: SP.short }], events: [ev], calendars: { [LEAGUE]: calendar }, ...(seasonsOf ? { leaders: { [LEAGUE]: seasonsOf } } : {}) });
   const headers = { "x-gys-sports": espn.url };
   const { pool: appPool } = jiti("../../src/lib/server/db.ts");
   const { leagueShow } = jiti("../../src/lib/server/sports/matchup.ts");

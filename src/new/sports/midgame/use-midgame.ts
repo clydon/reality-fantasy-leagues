@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { OffWhy } from "@/lib/sports/call-fair";
-import { asksIn, dueAt, nextAsk, questionsOf, wants } from "@/lib/sports/ask-pace";
+import { asksIn, dueAt, nextAsk, paceWords, questionsOf, wants } from "@/lib/sports/ask-pace";
 import { addChip, chipsOf, handOf, isDouble, ledgerOf, mostOf, stakeIn, sumOf, type Bet, type Hand, type PointCall } from "@/lib/sports/call-points";
 import { heldTo, offIn, shutsAt, type MidAsk } from "@/lib/sports/mid-judge";
 import { callAtBreak, opened, saysOdds, type CallPrompt } from "@/lib/sports/call-prompt";
@@ -733,7 +733,7 @@ export function midAnswers(list: MidStand[], sides: Side[], league: string, poin
       {
         key: item.key,
         label: item.make ? chipOf(item.make, v, sides) : said,
-        second: unsent ? "Waiting to send" : late ? "After the snap" : s.why ? "Called off" : s.answer === "off" ? "Counts for nobody" : `${item.make ? said : v.title}${now}`,
+        second: unsent ? "Waiting to send" : late ? (paceWords(league).began ?? "After the snap") : s.why ? "Called off" : s.answer === "off" ? "Counts for nobody" : `${item.make ? said : v.title}${now}`,
         state,
         ...(s.answer === "off" || late ? { off: true as const } : {}),
         mark: face ? { photo: headshotOf(league, face), name: v.title } : side ? { team: side } : null,

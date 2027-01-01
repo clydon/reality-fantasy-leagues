@@ -6,6 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { cameLate } from "@/lib/late-words";
 import { SIZES, tableOf, winOf, type NightRow } from "@/lib/sports/call-points";
 import { countOf, resultOf } from "@/lib/sports/call-view";
+import { quickOf } from "@/lib/sports/quick";
 import { knownWhen, waitWords } from "@/lib/sports/riding";
 import { Avatar } from "../../ui/bars";
 import { Chip, useChipMoves } from "../../ui/chip";
@@ -134,7 +135,7 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
         pile={mid.pile}
         on={on}
         me={{ who: mid.meId, name: "You" }}
-        told={told ? { right: off ? null : s.answer, fact: item.make ? factOf(mid.plays, v, s, off, !!s.why) : "", points: netOf(mid.paid) } : null}
+        told={told ? { right: off ? null : s.answer, fact: item.make ? factOf(mid.plays, v, s, off, !!s.why, quickOf(item.make.part?.asks)?.sport.fact) : "", points: netOf(mid.paid) } : null}
         note={
           told && r
             ? why ? <b className="font-semibold text-plate-foreground">{`${why}. ${mid.points ? backWords(mid.paid?.bet) : "It counts for nobody"}`}</b> : [r.what, off ? (mid.paid?.bet ? `Your ${mid.paid.bet} came back` : r.how) : had.length ? `${someNamed(had.map((x) => x.name))} called it${r.right ? " too" : ""}` : mid.paid?.bet ? "" : r.how, cameLate(had)].filter(Boolean).join(". ")

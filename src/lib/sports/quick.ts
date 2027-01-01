@@ -1,3 +1,4 @@
+import { BASKETBALL_QUICK } from "./quick-breaks";
 import { FOOTBALL } from "./quick-football";
 import type { Play } from "./sport";
 import type { PlayWindow } from "./window";
@@ -20,6 +21,13 @@ export interface QuickAsk {
   home?: string;
   /** A line to get to (football's: so many yards from the end zone they're after). */
   line?: number;
+  /** What the sports of ask-breaks.ts have besides (`BreakAsk` says what each is): a second somebody, a number, and where it's over with. */
+  and?: string;
+  to?: number;
+  by?: "stop" | "period" | "half" | "end";
+  period?: number;
+  half?: "top" | "bottom";
+  clock?: number;
 }
 
 /** How one reads (call-view.ts CallView has the same). */
@@ -61,17 +69,23 @@ export interface QuickSport {
   came: (a: QuickAsk, plays: Play[], i: number, over: boolean) => QuickCame;
   /** What it's about, for the numbers a night ends with: a score, somebody, or what a side does with the ball. */
   about: (a: QuickAsk) => "score" | "player" | "drive";
-  /** How far off knowing is: 0 the next play, 1 the next few minutes (a drive, a possession), 2 whenever it comes (a score, the end of a quarter). */
-  far: (a: QuickAsk) => 0 | 1 | 2;
+  /** How far off knowing is: 0 the next play, 1 the next few minutes (a drive, a possession), 2 whenever it comes (a score, the end of a quarter), 9 the end. */
+  far: (a: QuickAsk) => 0 | 1 | 2 | 9;
   /** Whether it's about a drive (a possession) that's about to start: called off where that turns out to be the other side's. */
   next: (a: QuickAsk) => boolean;
   /** A play that's played and not only written down: nobody has anything on anybody till the first of these. */
   snap: (p: Play) => boolean;
   /** Somebody's number that says he's had the ball. */
   touch: string;
+  /** A number that's climbing to where it has to get, for a sport that asks for one of those this way. */
+  standing?: (a: QuickAsk, plays: Play[]) => { now: number; to: number; unit: string } | null;
+  /** Whether a play's a break one's asked at; football's are call-prompt.ts's (breakAt). */
+  breaks?: (plays: Play[], i: number) => boolean;
+  /** The play that settled one, in a word or two: "Halftime", "4:32". Football's: new/sports/midgame/fact.ts. */
+  fact?: (p: Play) => string;
 }
 
-const QUICKS: QuickSport[] = [FOOTBALL];
+const QUICKS: QuickSport[] = [FOOTBALL, BASKETBALL_QUICK];
 export const quickOf = (a: { kind: string } | null | undefined): { a: QuickAsk; sport: QuickSport } | null => {
   if (a?.kind !== "quick") return null;
   const { of: whole } = a as QuickAsk;

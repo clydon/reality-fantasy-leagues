@@ -3,6 +3,7 @@ import { changesAt, playOf } from "./call-fair";
 import { nextCall, SETTLE_MS, type CallPrompt, type NextCall, type PromptIn, type PromptKind } from "./call-prompt";
 import { CHIPS, DOUBLE } from "./call-points";
 import { standingOf } from "./call-view";
+import { BASKETBALL_PACE } from "./pace-breaks";
 import type { MakeAsk } from "./make-game";
 import type { Play } from "./sport";
 
@@ -37,6 +38,8 @@ export const chipped = (q: CallPrompt, late: boolean): CallPrompt => ({ ...q, ma
 export interface PaceSport {
   /** Its leagues': "football" of "football/nfl". */
   family: string;
+  /** Which of them, where it isn't every one: the NBA's quarters are twelve minutes, and nobody else's are. */
+  only?: (league: string) => boolean;
   /** Every question of the game so far, in order. */
   questions: (o: PromptIn) => CallPrompt[];
   /** Every quick one there could be after a play. `even`: none with an answer likelier than this; not said, a little more than one of ours can be, for holding another phone's to. */
@@ -47,8 +50,8 @@ export interface PaceSport {
   next: (o: Parameters<typeof nextCall>[0] & { starts?: number | null }) => NextCall | null;
   /** Which of its kinds are about the next few minutes, and not one of the big ones. */
   soon: (kind: PromptKind) => boolean;
-  /** How it's said: where they come, about how many a game there are and how many of them are big ones, and the last part of the game, when chips are double. */
-  words: { every: string; all: number; big: number; late: string };
+  /** How it's said: where they come, about how many a game there are and how many of them are big ones, and the last part of the game, when chips are double; and an answer that came after it began, where that isn't a snap. */
+  words: { every: string; all: number; big: number; late: string; began?: string };
   /** What anybody watching can ask, for a sport that has it. */
   asks?: PaceAsks;
 }
@@ -80,8 +83,8 @@ export interface PaceAsks {
   at: string;
 }
 /** A sport that asks at its breaks adds its own here, and its quick ones to quick.ts. (As it's asked for: each of them reads this file too.) */
-const paces = (): PaceSport[] => [FOOTBALL_PACE];
-const paceOf = (league: string): PaceSport | undefined => paces().find((s) => s.family === league.split("/")[0]);
+const paces = (): PaceSport[] => [FOOTBALL_PACE, BASKETBALL_PACE];
+const paceOf = (league: string): PaceSport | undefined => paces().find((s) => s.family === league.split("/")[0] && (s.only?.(league) ?? true));
 /** Whether a game of this league's has questions at its breaks. */
 export const asksIn = (league: string): boolean => !!paceOf(league);
 export const paceWords = (league: string): PaceSport["words"] => (paceOf(league) ?? FOOTBALL_PACE).words;

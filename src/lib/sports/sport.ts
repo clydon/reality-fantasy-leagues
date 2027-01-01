@@ -204,7 +204,7 @@ export type Spot =
    *  for a kickoff or a try), and the drive's start; and the flag on the play, if one was thrown (the one that counted). */
   | { sport: "football"; ball: string | null; yardLine: number | null; down: number | null; distance: number | null; driveFrom: number | null; drivePlays: number; flag?: Flag }
   /** Baseball: who's on (first, second, third), the outs, the count after the pitch, and who's pitching to whom. Between half
-   *  innings (`next`: from the third out to the next batter), the half that's coming and who's due up in it, by their ids in order
+   *  innings (`next`: from the third out to the next batter), the half that's coming and that side's nine by their ids, whoever's up first in front
    *  (nobody where the box score has no batting order). */
   | { sport: "baseball"; bases: [boolean, boolean, boolean]; outs: number; balls: number; strikes: number; pitcher: string | null; batter: string | null; next?: { half: "top" | "bottom"; inning: number; due: string[] } }
   /** Basketball: who has the ball after it (null while it's loose; absent: the plays don't say, so nothing's said), and the shot's

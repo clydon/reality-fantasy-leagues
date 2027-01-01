@@ -407,6 +407,18 @@ Not a game: the same person would win every night. It's a line somewhere, "you'v
 3. **Somebody who starts late.** Live, their picks close at its start with everybody's. In a game at their own pace they'd close by their own mark, so they could pick after winners are public. **As built:** a ballot started before the show is always live, whatever pace was asked. One started after the night is at each person's own pace, and it's offered (the coordinator, January 1): for an award show that's over it's the only way to play.
 4. **A wrong winner.** With one source, D will show one at some point. It says "one source so far", and puts itself right.
 
+### Release 5.75's way back
+
+*Ran*, with 5.74's own package (`bda43bcf0`) on a copy with migrations 0563 to 0569, the 2027 Golden Globes added, three games on it, questions answered, and the show still to come, just aired, then seen. Home, the couch's list, every other show and game, the desk and the jobs work, and the award show's own pages open: it's a show with one episode again, and its awards wait in the database.
+
+**One thing breaks:** a show whose nominees are being looked up at that moment. 5.74 doesn't know that step, so that show's Tonight says "This page couldn't load" until the step's done. After the rollback, once:
+
+```sql
+UPDATE season_fills SET step = 'episodes', tries = 0, asking_at = NULL, updated_at = now() WHERE step = 'nominees';
+```
+
+Nothing else is changed back: a show stays the kind 'awards', which 5.74 carries without minding. (Going forward to 5.75 again after that wasn't tried.)
+
 ## 11. Settled, and still to settle
 
 Settled January 1: the ballot is the one game for the Globes; anybody on the couch can say who won; Wikipedia's page first and a second voice to settle it. The ballot's points, its favorites and how level people are told apart are `games.md`'s, in section 6.

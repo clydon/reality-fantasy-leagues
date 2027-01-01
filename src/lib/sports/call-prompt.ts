@@ -7,6 +7,8 @@ import { ruledOut, statusesAt, type GameInjury } from "./live-status";
 import { FROM_NOW_MS, byWords, callChoices, makeWords, nextDrive, type GameAt, type MakeAsk, type PartWords } from "./make-game";
 import { surname as surnameOf } from "./matchup-game";
 import type { ProjectedPlayer } from "./projections";
+import { quickOf } from "./quick";
+import type { BreakKind } from "./quick-breaks";
 import type { FootballQuick } from "./quick-football";
 import type { Play, Stats } from "./sport";
 import { windowOpenedAt, type PlayWindow } from "./window";
@@ -33,7 +35,7 @@ import { windowOpenedAt, type PlayWindow } from "./window";
 
 export type PromptKind = "drive" | "player" | "pair" | "points" | "half" | "touchdown" | "again" | "next" | "ends" | QuickKind;
 /** The ones about the next few minutes, each with its sport's name in front (quick.ts), which are asked by another rule (ask-pace.ts). */
-export type QuickKind = FootballQuick;
+export type QuickKind = FootballQuick | BreakKind;
 
 export interface PromptSide {
   id: string;
@@ -62,6 +64,9 @@ export interface PromptIn {
   total: number | null;
   /** Its margin: the home side's (3.5: favoured by it; -3.5: the away side is), or null. */
   homeBy?: number | null;
+  /** How much likelier the home side is to win, by the book's money (matchup.ts edgeOf); and what everybody makes a game this season, by their id. For the sports of ask-breaks.ts. */
+  edge?: number | null;
+  averages?: Record<string, Stats>;
   /** The two teams' projected yards for this game (projections.ts playersOf). */
   projections: ProjectedPlayer[];
   people: PromptPerson[];
@@ -257,7 +262,7 @@ export type Made = Omit<CallPrompt, "id" | "at" | "until" | "text"> & { chances:
 export type Used = Pick<CallPrompt, "kind" | "team" | "people">[];
 
 /** The odds are the NFL's own (a check's stand-in league replays its games). */
-export const saysOdds = (league: string) => /^football\/(nfl|zt-)/.test(league);
+export const saysOdds = (league: string) => /^(football\/(nfl|zt-)|basketball\/(nba$|zt-))/.test(league);
 const oddsIn = (o: PromptIn) => saysOdds(o.league);
 const lineOf = (o: PromptIn) => ({ homeBy: o.homeBy ?? null, total: o.total });
 const nearest = (xs: number[], p: (x: number) => number) => xs.reduce((a, b) => (Math.abs(p(b) - 0.5) < Math.abs(p(a) - 0.5) - 0.005 ? b : a));
@@ -426,7 +431,7 @@ export const stillUp = (o: PromptIn, x: Made, stand: Stand, out: CallPrompt[]): 
 };
 
 /** Why a call's stopped making sense by these plays, or null (call-fair.ts). */
-export const offOf = (o: Pick<PromptIn, "sides" | "people">, c: FairCall, plays: Play[]): Off | null => calledOff(c, plays, { sides: o.sides, people: o.people, isBreak: (ps, i) => breakAt(ps, i, o.sides) != null });
+export const offOf = (o: Pick<PromptIn, "sides" | "people">, c: FairCall, plays: Play[]): Off | null => calledOff(c, plays, { sides: o.sides, people: o.people, isBreak: quickOf(c.make.part?.asks)?.sport.breaks ?? ((ps, i) => breakAt(ps, i, o.sides) != null) });
 
 /** Every call of the game so far, in order. One that's called off (call-fair.ts) is as if it had never been asked, for when the next one is: at the next break,
  *  with no wait. */
