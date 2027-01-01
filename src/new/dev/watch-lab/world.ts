@@ -39,26 +39,61 @@ export function likely(t: number, calls: Call[], who: string | null): Moment[] {
   const gone = (m: Moment) => (m.once && calls.some((x) => x.moment === m.id) ? 1 : 0) + (calls.some((x) => x.moment === m.id && x.who === who) ? 1 : 0);
   return [...MOMENTS].sort((a, b) => gone(a) + far(a) - (gone(b) + far(b)) || b.points - a.points);
 }
-/** Yours: what you've called, at the time it was. */
-export interface Call { id: number; who: string; moment: string; t: number }
+/** Yours: what you've called, at the time it was. `on`: it put a clock that had fallen behind right, by this many seconds. */
+export interface Call { id: number; who: string; moment: string; t: number; on?: number }
 
 /** An hour and six minutes with no adverts. */
 export const LENGTH = 66 * 60;
 /** How it's being watched, which is all that has to be known: what the number on their television counts, and whether anything stops it. */
 export type Copy = "live" | "stream" | "ads" | "rec";
 export const COPIES: Record<Copy, { name: string; secs: number | null }> = { live: { name: "Live on TV", secs: null }, stream: { name: "Streaming", secs: LENGTH }, ads: { name: "Streaming", secs: LENGTH }, rec: { name: "Recording", secs: 90 * 60 } };
-/** Where the commercials fell, and how long each was: as people on a recording showed it, by sitting through one or putting their clock right after it. */
-const BREAKS: [from: number, secs: number][] = [[570, 200], [1060, 205], [1450, 210], [1880, 205], [2360, 200], [2830, 210], [3360, 210]];
+/** Where the commercials fell in the episode, and how long each was: learned from the same moment scored on a copy with them and on one without, and from where people said they'd skipped. */
+export const BREAKS: [from: number, secs: number][] = [[570, 200], [1060, 205], [1450, 210], [1880, 205], [2360, 200], [2830, 210], [3360, 210]];
 /** The number on their television: a recording's counts the commercials it's been through. */
 export const onTv = (t: number, copy: Copy) => t + (copy === "rec" || copy === "live" ? BREAKS.reduce((n, [from, secs]) => n + (from < t ? secs : 0), 0) : 0);
 /** And back: where in the episode that is (in the middle of a break, its start). */
 export const fromTv = (n: number, copy: Copy) => {
-  let t = 0;
-  for (let s = 0; s <= LENGTH; s++) if (onTv(s, copy) <= n) t = s;
+  if (copy === "stream" || copy === "ads") return n;
+  let t = n;
+  for (const [from, secs] of BREAKS) {
+    if (t <= from) return t;
+    if (t - from < secs) return from;
+    t -= secs;
+  }
   return t;
 };
-/** The break they're at, near enough. */
-export const breakAt = (t: number) => BREAKS.find(([from]) => Math.abs(from - t) < 45) ?? null;
+/** The number on their television when it's over. */
+export const endOf = (copy: Copy) => onTv(LENGTH, copy);
+/** A second of ours. With commercials that can't be skipped it's a little less than one, so the breaks are spread through the evening and nobody's asked for any: eleven minutes of them an hour, more than any service was measured at. */
+export const paceOf = (copy: Copy) => (copy === "ads" ? 60 / 71 : 1);
+
+/** Where a clock is, and which breaks it knows they're past. */
+export interface Spot { n: number; told: number[] }
+/** Skipped ads, tapped on a recording: the last break behind them that they haven't told us of (or one just ahead, our clock being slow), and on by its length. Never further than where that break's known to end or, if that's
+ *  gone by, its length less the half minute it takes to skip one: what's left over is late. Nothing it could have been (tapped again, for the one just told): where it is already. */
+export function skipAds({ n, told }: Spot): Spot {
+  const all = BREAKS.map(([from, secs], i) => ({ i, secs, from: onTv(from, "rec") }));
+  const open = all.filter((x) => !told.includes(x.i));
+  const one = open.filter((x) => x.from <= n).at(-1) ?? open.find((x) => x.from - n < 90);
+  if (!one) return { n, told };
+  const end = one.from + one.secs + 1, by = n + one.secs - 30;
+  // At the very break we thought: the clock was right, so whatever came before it has been sat through or told.
+  return end >= by ? { n: end, told: all.filter((x) => x.i <= one.i).map((x) => x.i) } : { n: by, told: [...told, one.i] };
+}
+/** Who's been timed doing what, by somebody whose clock counts nothing but the episode. */
+export const TIMED: Record<string, number> = { "maggie-nestor:idol": 14 * 60 + 5, "mike-pinsky:reward": 24 * 60 + 10, "jelly-loblack:immunity": 38 * 60 + 12 };
+/** They've just scored something somebody else has timed, so their television's there: on to it. Only ever on, and never further than the breaks that could have gone by. */
+export function rightBy(what: string, { n, told }: Spot, copy: Copy): (Spot & { on: number }) | null {
+  const at = TIMED[what];
+  if (at === undefined || (copy !== "rec" && copy !== "ads")) return null;
+  const to = onTv(at, copy) + 2, on = to - n;
+  const owed = copy === "ads" ? 240 : BREAKS.reduce((x, [from, secs], i) => x + (from < at && !told.includes(i) ? secs : 0), 60);
+  return on < 30 || on > owed ? null : { n: to, told: BREAKS.flatMap(([from], i) => (from < at ? [i] : [])), on };
+}
+/** Where their television could have got to by now, if every break we haven't heard of was skipped: what they say or score is kept here for friends, and the card's likeliest looks as far. They never see it. */
+export const couldBe = ({ n, told }: Spot, copy: Copy) => (copy === "rec" ? Math.min(LENGTH, n - told.reduce((x, i) => x + BREAKS[i][1], 0)) : fromTv(n, copy));
+/** A clock moved on, said: "40 sec", "3 min". */
+export const onBy = (secs: number) => (secs < 60 ? `${Math.round(secs)} sec` : `${Math.round(secs / 60)} min`);
 /** A clock moved back, said: "30 sec", "1 min", "1 min 30". */
 export const back = (secs: number) => (secs < 60 ? `${secs} sec` : `${Math.floor(secs / 60)} min${secs % 60 ? ` ${secs % 60}` : ""}`);
 export const at = (m: number, s = 0) => m * 60 + s;
@@ -215,19 +250,45 @@ const FRIENDS: Said[] = [
   f(40, 30, "rose", "don’t tell me, don’t tell me", "4 min behind"),
   f(41, 5, "dev", "so who’s it going to be"),
 ];
-export const saidBy = (t: number, friends: boolean, all = friends): Said[] =>
-  [...(all ? MORE : []), ...REDDIT.map((x) => (friends && x.kind === "reddit" && x.id === "r40-20" ? { ...x, faces: ["dev"] } : friends && x.kind === "reddit" && x.id === "r14-20" ? { ...x, faces: ["rose"] } : x)), ...(friends ? FRIENDS : [])].filter((x) => x.t <= t).sort((a, b) => a.t - b.t);
+/** The rest of a couch of twelve. */
+const CROWD: Said[] = [
+  f(14, 34, "bea", "I screamed and woke the dog"),
+  f(18, 20, "gil", "I’d tell my mom. Only my mom"),
+  f(36, 20, "pat", "nobody breathe"),
+  f(38, 30, "lena", "JELLY!!!"),
+  f(38, 44, "gil", "that’s my whole team sorted then"),
+  f(39, 15, "bea", "look at his face"),
+  f(40, 12, "hugo", "someone’s getting blindsided"),
+  f(40, 48, "lena", "I have a list"),
+  f(41, 12, "pat", "read us the list"),
+];
+export const saidBy = (t: number, friends: boolean, all: boolean, here: string[]): Said[] =>
+  [...CROWD.filter((x) => x.kind === "friend" && here.includes(x.who)), ...(all ? MORE : []), ...REDDIT.map((x) => (friends && x.kind === "reddit" && x.id === "r40-20" ? { ...x, faces: ["dev", "bea", "gil", "pat", "lena", "hugo"].filter((w) => here.includes(w)) } : friends && x.kind === "reddit" && x.id === "r14-20" ? { ...x, faces: ["rose"] } : x)), ...(friends ? FRIENDS.filter((x) => "who" in x && here.includes(x.who)) : [])].filter((x) => x.t <= t).sort((a, b) => a.t - b.t);
 
 /* ---- What's asked ---- */
 export interface Ask { id: string; t: number; until: number; lead: string; ask: string; kind: "pair" | "cast"; answers?: [value: string, label: string][]; said: Record<string, string> }
 export const ASKS: Ask[] = [
-  { id: "tell", t: at(18, 30), until: at(21), lead: "What would you do?", ask: "You find an idol. Tell anybody?", kind: "pair", answers: [["yes", "One person"], ["no", "Nobody"]], said: { rose: "yes", dev: "no" } },
-  { id: "imm", t: at(33), until: at(36), lead: "Your guess", ask: "Who wins immunity?", kind: "cast", said: { rose: "sharonda-cox", dev: "jelly-loblack" } },
+  { id: "tell", t: at(18, 30), until: at(21), lead: "What would you do?", ask: "You find an idol. Tell anybody?", kind: "pair", answers: [["yes", "One person"], ["no", "Nobody"]], said: { rose: "yes", dev: "no", bea: "yes", gil: "yes", nora: "no", pat: "yes", otis: "yes", lena: "yes", walt: "yes" } },
+  { id: "imm", t: at(33), until: at(36), lead: "Your guess", ask: "Who wins immunity?", kind: "cast", said: { rose: "sharonda-cox", dev: "jelly-loblack", bea: "devin-way", gil: "devin-way", nora: "jelly-loblack", pat: "devin-way", otis: "sharonda-cox", lena: "devin-way", walt: "devin-way" } },
 ];
 
 export const PEOPLE: Record<string, { name: string; colour: string; face: string }> = {
   jo: { name: "Jo", colour: "#5089c9", face: "woman.bob.happy.smile" },
   rose: { name: "Rose", colour: "#e86f9a", face: "freckles.curls.open.grin" },
   dev: { name: "Dev", colour: "#f2804b", face: "man.quiff.glasses.smirk" },
+  bea: { name: "Bea", colour: "#3fa796", face: "older.bun.happy.smile" },
+  gil: { name: "Gil", colour: "#a76bb0", face: "round.beanie.open.half" },
+  nora: { name: "Nora", colour: "#d9a13b", face: "long.ponytail.wink.smile" },
+  pat: { name: "Pat", colour: "#6b8f3c", face: "square.crop.brows.grin" },
+  otis: { name: "Otis", colour: "#c8553d", face: "older.fedora.glasses.mustache" },
+  lena: { name: "Lena", colour: "#7a6ff0", face: "woman.braids.lashes.smirk" },
+  hugo: { name: "Hugo", colour: "#2f8fb3", face: "man.curls.sleepy.smile" },
+  tess: { name: "Tess", colour: "#b8508f", face: "freckles.pigtails.wide.teeth" },
+  walt: { name: "Walt", colour: "#7d8796", face: "round.cap.shades.grin" },
 };
+/** Everybody who can be with you, in the order they're added as there are more, and how far each is from where you are. */
+const AWAY: [who: string, secs: number][] = [["rose", -251], ["dev", 0], ["bea", -2], ["gil", 0], ["nora", -64], ["pat", 1], ["otis", -380], ["lena", -1], ["walt", 190], ["tess", -905], ["hugo", 0]];
+/** How many are on the couch tonight, you among them. Those beside you first, then anybody ahead, then whoever's least behind. */
+export const company = (of: number): { who: string; off: number }[] => AWAY.slice(0, of - 1).map(([who, off]) => ({ who, off })).sort((a, b) => order(a.off) - order(b.off));
+const order = (off: number) => (Math.abs(off) < 30 ? 0 : off > 0 ? 1 : 1 - off);
 export const nameOf = (who: string) => PEOPLE[who]?.name ?? { "bot-max": "Max", "bot-ida": "Ida", "bot-gus": "Gus", "bot-lou": "Lou", "bot-ivy": "Ivy" }[who] ?? who;

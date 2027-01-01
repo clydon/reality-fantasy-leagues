@@ -15,7 +15,7 @@ const H = Number(arg("height", "760"));
 const OUT = path.resolve(arg("out", path.join(lab.base, `shots-${W}`)));
 const ART = path.resolve(arg("art", path.join(lab.base, "art")));
 const only = arg("only").split(",").filter(Boolean);
-const NAMES = ["start", "start-unset", "first", "ask", "asked", "guess", "riding", "card", "scored", "name", "phrase", "any", "them", "now", "back", "games", "where", "paused", "paused-late", "ended", "doors", "friends-first", "friends-ask", "friends-asked", "too", "friends", "who", "friends-paused", "friends-ended", "open", "open-ended", "sport", "sport-ask", "sport-paused", "sport-ended", "sport-open", "sport-open-ask", "start-live", "start-part", "late", "live", "live-moved", "live-late", "where-live", "rec", "ads", "ads-past", "gone", "asleep", "asleep-over", "put", "same", "dev-paused", "boards", "sport-late", "sport-behind", "sport-rec", "sport-half", "sport-tv", "sport-away"];
+const NAMES = ["start", "start-unset", "first", "ask", "asked", "guess", "riding", "card", "scored", "name", "phrase", "any", "them", "now", "back", "games", "where", "paused", "paused-late", "ended", "doors", "friends-first", "friends-ask", "friends-asked", "too", "friends", "who", "friends-paused", "friends-ended", "open", "open-ended", "sport", "sport-ask", "sport-paused", "sport-ended", "sport-open", "sport-open-ask", "start-live", "start-part", "late", "live", "live-moved", "live-late", "where-live", "rec", "rec-skipped", "rec-forgot", "rec-twice", "rec-never", "rec-card", "rec-right", "rec-hour", "slow", "slow-end", "friends-2", "friends-6", "friends-12", "asked-12", "riding-12", "who-2", "who-6", "who-12", "gone", "asleep", "asleep-over", "put", "same", "dev-paused", "boards", "sport-late", "sport-behind", "sport-12", "sport-rec", "sport-rec-skipped", "sport-rec-never", "sport-half", "sport-tv", "sport-away"];
 
 /** The two teams' logos and McBride, asked for once. */
 async function art() {
@@ -57,7 +57,7 @@ if (require.main === module)
         const all = [...document.querySelectorAll("main *, [role=dialog] *")];
         const text = (e) => (e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 40);
         const box = (e) => e.getBoundingClientRect();
-        const slides = (e) => e.closest("[data-cast]");
+        const slides = (e) => e.closest("[data-cast], [data-slides]");
         const shown = (e) => { const r = box(e), t = e.closest("[data-talk]"); return r.width && r.bottom > 0 && r.top < innerHeight && (!t || r.top >= box(t).top); };
         return {
           wide: document.scrollingElement.scrollWidth > innerWidth + 1,
@@ -65,7 +65,7 @@ if (require.main === module)
           cut: all.filter((e) => !e.children.length && e.textContent.trim() && !e.closest(".sr-only") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === "hidden").map(text),
           off: all.filter((e) => !e.children.length && e.textContent.trim() && !slides(e)).filter((e) => ((r) => r.width && (r.right > innerWidth + 1 || r.left < -1))(box(e))).map(text),
           // The head's left half never runs under its clock, mark or words.
-          under: [...document.querySelectorAll("header [data-who]")].flatMap((w) => [...w.querySelectorAll("*")].filter((e) => box(e).width && box(e).right > box(w).right + 1)).map((e) => text(e) || e.tagName),
+          under: [...document.querySelectorAll("header [data-who]")].flatMap((w) => [...w.querySelectorAll("*")].filter((e) => box(e).width && !e.closest("[data-slides]") && box(e).right > box(w).right + 1)).map((e) => text(e) || e.tagName),
           low: all.filter((e) => e.matches("button, input") && !e.closest("[data-talk]")).filter((e) => box(e).bottom > innerHeight + 1).map(text),
           broken: [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src.slice(-40)),
           small: all.filter((e) => e.matches("button")).filter((e) => shown(e) && (box(e).height < 44 || box(e).width < 40)).map(text),

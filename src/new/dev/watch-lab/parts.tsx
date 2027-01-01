@@ -8,15 +8,23 @@ import { Avatar } from "../../ui/bars";
 import { FitLine } from "../../ui/fit-line";
 import { Face } from "../../show/parts";
 import { RedditMark } from "../../../play/room/foot";
-import { ASKS, CAST, castOf, clock, didTo, likely, LENGTH, momentOf, nameOf, PEOPLE, signed, type Ask, type Call, type Cast, type Moment, type Said } from "./world";
+import { ASKS, CAST, castOf, clock, didTo, likely, LENGTH, momentOf, nameOf, onBy, PEOPLE, signed, type Ask, type Call, type Cast, type Moment, type Said } from "./world";
 
 const RING = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
 export const Who = ({ id, size }: { id: string; size: number }) => <Avatar id={id} name={nameOf(id)} size={size} bot={isBotSeat(id)} />;
 export const Photo = ({ c, className }: { c: Cast; className: string }) => <Face src={c.photo} name={c.full} className={`flex-none rounded-[2px] ${className}`} />;
 
 /* ---- 1. Where you are ---- */
-/** Who's with you, in the line under what's on: their faces, then the one thing worth saying about them. */
+/** More faces than there's room for: one line, slid along, the last cut by the edge. */
+const SLIDE = "flex min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-width:none]";
+/** Who's with you, in the line under what's on: their faces, then the one thing worth saying about them. More than a few, and it's their faces. */
 export function With({ who, words, short = words }: { who: string[]; words: string; /** On a phone under 375. */ short?: string }) {
+  if (who.length > 3)
+    return (
+      <span data-slides className={`-mr-2.5 mt-1 h-5 gap-1.5 self-stretch ${SLIDE}`}>
+        {who.map((w) => <span key={w} className="flex-none"><Who id={w} size={20} /></span>)}
+      </span>
+    );
   return (
     <span className="mt-1 flex h-5 min-w-0 items-center gap-1.5">
       {who.map((w) => (
@@ -27,7 +35,7 @@ export function With({ who, words, short = words }: { who: string[]; words: stri
   );
 }
 /** `title`: an episode or a score; `time`: your clock or the game's. A tap on the left is who's with you, on the time where you are. */
-export function Head({ title, by, time, over = null, far, marks = [], ground, onWho, onTime, onAds = null, onPause, onLeave }: { title: ReactNode; by: ReactNode; time: string; /** The commercials have started: only where their copy has any. */ onAds?: (() => void) | null; /** Over a game's clock: the down. */ over?: ReactNode; /** How far in, 0 to 1. */ far: number | null; marks?: number[]; /** The show's own colour, behind its name. */ ground?: string; onWho: () => void; onTime: () => void; onPause: (() => void) | null; onLeave: () => void }) {
+export function Head({ title, by, time, jumps = 0, over = null, far, marks = [], ground, onWho, onTime, onPause, onLeave }: { title: ReactNode; by: ReactNode; time: string; /** It rolls when this goes up: the clock's been moved. */ jumps?: number; /** Over a game's clock: the down. */ over?: ReactNode; /** How far in, 0 to 1. */ far: number | null; marks?: number[]; /** The show's own colour, behind its name. */ ground?: string; onWho: () => void; onTime: () => void; onPause: (() => void) | null; onLeave: () => void }) {
   return (
     <header className="flex-none" style={ground ? { background: `linear-gradient(90deg, ${ground} 0%, color-mix(in oklab, ${ground} 45%, transparent) 38%, transparent 72%)` } : undefined}>
       <div className="flex h-[74px] items-center gap-2.5 pl-3 pr-3">
@@ -41,11 +49,8 @@ export function Head({ title, by, time, over = null, far, marks = [], ground, on
         <span className={`flex ${over ? "h-[58px]" : "h-12"} flex-none overflow-hidden rounded-[3px] bg-card`}>
           <button type="button" data-clock aria-label={`${time}. Where you are`} onClick={onTime} className={`nd-press flex flex-col items-end justify-center ${over ? "gap-1.5 px-1.5" : "px-3"} ${RING}`}>
             {over}
-            <b className={`type-num ${over ? "pr-1 text-body" : "text-headline-card"}`}>{time}</b>
+            <b key={jumps} className={`type-num ${jumps ? "gl-roll" : ""} ${over ? "pr-1 text-body" : "text-headline-card"}`}>{time}</b>
           </button>
-          {onAds && (
-            <button type="button" data-ads onClick={onAds} className={`nd-press w-[50px] border-l-2 border-background text-row font-bold ${RING}`}>Ads</button>
-          )}
           {onPause && (
             <button type="button" data-pause aria-label="Pause" onClick={onPause} className={`nd-press grid w-12 place-items-center border-l-2 border-background ${RING}`}>
               <Pause className="size-6 fill-current" strokeWidth={0} aria-hidden />
@@ -70,7 +75,7 @@ function Bar({ far, marks }: { far: number; marks: number[] }) {
 
 /* ---- Stopped: the same place, yellow ---- */
 /** Paused, or finished. Paused, all of it is one button that goes on. */
-export function Stopped({ title, by, time, word = "Paused", go = "Watch", under, onGo, onLeave, onDone, done }: { title: ReactNode; by: ReactNode; /** Why it's stopped: "Dev paused", "Ads". */ word?: string; /** What the way on is called. */ go?: string; time: string; /** A sport's last play. */ under?: string; onGo: () => void; onLeave: () => void; onDone: () => void; /** "Finish Episode 9"; null where finishing isn't the thing. */ done: string | null }) {
+export function Stopped({ title, by, time, word = "Paused", go = "Watch", under, onGo, onLeave, onDone, done }: { title: ReactNode; by: ReactNode; /** Why it's stopped: "Dev paused", "Put your TV at". */ word?: string; /** What the way on is called. */ go?: string; time: string; /** A sport's last play. */ under?: string; onGo: () => void; onLeave: () => void; onDone: () => void; /** "Finish Episode 9"; null where finishing isn't the thing. */ done: string | null }) {
   return (
     <div className="flex-none">
       <div className="relative bg-chyron text-chyron-foreground">
@@ -207,13 +212,31 @@ export function Gone({ at, now, onBack, onNow }: { at: string; now: string; onBa
 }
 
 /* ---- How late the talk runs ---- */
-/** One short line over the talk, and the one tap for when something beat their television: it all goes back half a minute, as often as it's tapped. */
-export function Late({ words, moved, onSoon, onUndo }: { /** Null: what it always is, a minute. */ words: string | null; /** It's just been moved: what was done, and the way out of it. */ moved: string | null; onSoon: () => void; onUndo: () => void }) {
+/** One short line over the talk, and the two ways to put the clock right: back half a minute, when something beat their television, as often as it's tapped; and on a recording, on past the ads they've just skipped. */
+export function Late({ words, moved, onSoon, onUndo, skip = null }: { /** Null: what it always is, a minute. */ words: string | null; /** It's just been moved: what was done, and the way out of it (none where nothing moved). */ moved: string | null; onSoon: () => void; onUndo: (() => void) | null; /** A recording: what they'd have skipped, and the tap that says so. */ skip?: { words: string; onTap: (e: { timeStamp: number }) => void } | null }) {
+  const soon = <button type="button" data-soon onClick={onSoon} className={`nd-press -mr-1 flex h-11 flex-none items-center rounded-[3px] px-1 ${RING}`}><span className="grid h-9 place-items-center rounded-[3px] bg-card px-3 text-row font-bold">Too soon?</span></button>;
+  if (skip)
+    return (
+      <div data-late className="mx-3 mt-1 flex h-11 flex-none items-center gap-1">
+        {moved && onUndo ? (
+          <button type="button" data-late-undo onClick={onUndo} className={`nd-press -ml-1 flex h-11 min-w-0 flex-1 flex-col justify-center gap-1 rounded-[3px] pl-1 text-left ${RING}`}>
+            <b className="block w-full text-row font-bold leading-none"><FitLine sizes={[15, 14, 13, 12]}>{moved}</FitLine></b>
+            <span className="block text-body-small font-semibold leading-none text-muted-foreground">Undo</span>
+          </button>
+        ) : moved ? (
+          <b className="min-w-0 flex-1 text-body-small font-bold leading-tight">{moved}</b>
+        ) : (
+          <span className="min-w-0 flex-1 text-detail leading-[1.25] text-muted-foreground"><span className="block whitespace-nowrap">Talk is late,</span><span className="block whitespace-nowrap">on purpose</span></span>
+        )}
+        <button type="button" data-skipped onClick={skip.onTap} className={`nd-press flex h-11 flex-none items-center rounded-[3px] px-1 ${RING}`}><span className="grid h-9 place-items-center rounded-[3px] bg-secondary px-3 text-row font-bold">{skip.words}</span></button>
+        {soon}
+      </div>
+    );
   return (
     <div data-late className="mx-3 mt-1 flex h-11 flex-none items-center gap-1">
       <span className={`min-w-0 flex-1 whitespace-nowrap text-body-small ${moved ? "font-bold" : "text-muted-foreground"}`}>{moved ?? words ?? "Talk is a minute late, on purpose"}</span>
-      {moved && <button type="button" data-late-undo onClick={onUndo} className={`nd-press h-11 rounded-[3px] px-2.5 text-row font-semibold text-muted-foreground ${RING}`}>Undo</button>}
-      <button type="button" data-soon onClick={onSoon} className={`nd-press -mr-1 flex h-11 items-center rounded-[3px] px-1 ${RING}`}><span className="grid h-9 place-items-center rounded-[3px] bg-card px-3 text-row font-bold">Too soon?</span></button>
+      {moved && onUndo && <button type="button" data-late-undo onClick={onUndo} className={`nd-press h-11 rounded-[3px] px-2.5 text-row font-semibold text-muted-foreground ${RING}`}>Undo</button>}
+      {soon}
     </div>
   );
 }
@@ -266,13 +289,14 @@ export function AskCast({ a, mine, onSay, onSkip }: { a: Ask; mine: string | nul
     </section>
   );
 }
-/** What you said, till it's known. */
+/** What you said, till it's known, and whoever said the same. */
 export function Riding({ c, words, others }: { c: Cast; words: string; others: string[] }) {
+  const many = others.length > 3;
   return (
-    <p data-riding className="mx-3 mt-1.5 flex h-11 flex-none items-center gap-2.5 rounded-[4px] bg-card px-2.5 text-row">
+    <p data-riding className="mx-3 mt-1.5 flex h-11 flex-none items-center gap-2.5 overflow-hidden rounded-[4px] bg-card px-2.5 text-row">
       <Photo c={c} className="size-8" />
-      <span className="min-w-0 flex-1 leading-tight"><span className="text-muted-foreground">You guessed</span> <b className="font-bold">{c.name}</b> <span className="text-muted-foreground">{words}</span></span>
-      {others.map((w) => <Who key={w} id={w} size={24} />)}
+      <span className={`leading-tight ${many ? "flex-none whitespace-nowrap" : "min-w-0 flex-1"}`}><span className={`text-muted-foreground ${many ? "block text-detail leading-tight" : ""}`}>You guessed</span> <b className="font-bold">{c.name}</b> <span className="text-muted-foreground">{words}</span></span>
+      {many ? <span data-slides className={`-mr-2.5 flex-1 gap-1 pl-1 ${SLIDE}`}>{others.map((w) => <span key={w} className="flex-none"><Who id={w} size={24} /></span>)}</span> : others.map((w) => <Who key={w} id={w} size={24} />)}
     </p>
   );
 }
@@ -280,7 +304,7 @@ export function Riding({ c, words, others }: { c: Cast; words: string; others: s
 /* ---- 5. The talk ---- */
 export type Line = Said | { id: string; t: number; kind: "you"; text: string } | { id: string; t: number; kind: "call"; call: Call; also: string | null; settles: string | null } | { id: string; t: number; kind: "asked"; ask: Ask; mine: string } | { id: string; t: number; kind: "fold"; n: number; /** Nothing of its own is showing. */ alone?: boolean } | { id: string; t: number; kind: "play"; node: ReactNode };
 
-export function Talk({ lines, faces, onFace, last, onUndo, onToo, onUnfold, friends, from = 0, children }: { lines: Line[]; faces: ReadonlySet<string>; onFace: (id: string) => void; last: number | null; onUndo: () => void; onToo: (x: Extract<Said, { kind: "theirs" }>) => void; onUnfold: () => void; friends: boolean; /** Read back this far, for a picture. */ from?: number; children?: ReactNode }) {
+export function Talk({ lines, faces, onFace, last, onUndo, onToo, onUnfold, friends, here = [], from = 0, children }: { /** Who's with you. */ here?: string[]; lines: Line[]; faces: ReadonlySet<string>; onFace: (id: string) => void; last: number | null; onUndo: () => void; onToo: (x: Extract<Said, { kind: "theirs" }>) => void; onUnfold: () => void; friends: boolean; /** Read back this far, for a picture. */ from?: number; children?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const n = lines.length;
   const newest = lines.filter((x) => x.kind === "reddit").at(-1)?.id;
@@ -336,7 +360,7 @@ export function Talk({ lines, faces, onFace, last, onUndo, onToo, onUnfold, frie
             ) : x.kind === "call" ? (
               <Scored x={x} undo={last === x.call.id ? onUndo : null} friends={friends} />
             ) : x.kind === "asked" ? (
-              <Asked ask={x.ask} mine={x.mine} friends={friends} />
+              <Asked ask={x.ask} mine={x.mine} here={here} />
             ) : x.kind === "fold" ? (
               <button type="button" data-unfold onClick={onUnfold} className={`nd-press -my-3 flex h-11 items-center gap-1.5 rounded-[3px] pl-9 pr-3 text-body-small text-muted-foreground ${RING}`}>
                 {x.n} more{x.alone ? " from Reddit" : ""}
@@ -360,11 +384,21 @@ export function Talk({ lines, faces, onFace, last, onUndo, onToo, onUnfold, frie
 }
 /** One of Reddit's. A tap anywhere on it puts your face on it, by any friend's: the newest has the sign for it. Its votes are Reddit's own, and open it there. */
 export function Fan({ id, text, up, mark = "#8a2f0d", edge = false, theirs, on, hint, onFace }: { id: string; text: string; up: number; /** The ground under Reddit's mark: a team's colour. */ mark?: string; edge?: boolean; theirs: string[]; on: boolean; hint: boolean; onFace: (() => void) | null }) {
+  // More than a few faces are a line of their own, under what they're on.
+  const many = theirs.length > 2;
   const words = (
     <>
       <span className="mt-0.5 flex-none rounded-full" style={edge ? { boxShadow: "0 0 0 1px rgba(255,255,255,.3)" } : undefined}><RedditMark size={20} on={mark} /></span>
-      <span className="min-w-0 flex-1 text-body leading-snug text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))]">{text}</span>
-      {(theirs.length > 0 || on || (hint && onFace)) && (
+      <span className="min-w-0 flex-1 text-body leading-snug text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))]">
+        {text}
+        {many && (
+          <span data-slides className={`mt-1 gap-1 ${SLIDE}`}>
+            {on && onFace && <span className="wl-on flex-none"><Who id="jo" size={26} /></span>}
+            {theirs.map((w) => <span key={w} className="flex-none"><Who id={w} size={26} /></span>)}
+          </span>
+        )}
+      </span>
+      {(theirs.length > 0 || on || (hint && onFace)) && !many && (
         <span className="-my-0.5 flex flex-none gap-1">
           {theirs.map((w) => <Who key={w} id={w} size={26} />)}
           {on && onFace && <span className="wl-on"><Who id="jo" size={26} /></span>}
@@ -400,6 +434,7 @@ function Scored({ x, undo, friends }: { x: Extract<Line, { kind: "call" }>; undo
             {did.map((d) => <span key={d.game} className="whitespace-nowrap">{d.game} <b className="type-num text-num-row text-foreground">{signed(d.points)}</b></span>)}
           </span>
         )}
+        {x.call.on ? <span data-clock-on className="mt-1 block text-detail font-bold leading-tight">Clock moved on {onBy(x.call.on)}</span> : null}
         {x.settles && <span data-settled className="mt-1 block text-detail leading-tight text-muted-foreground">{x.settles}</span>}
       </span>
       {x.also && <Who id={x.also} size={20} />}
@@ -413,8 +448,24 @@ function Scored({ x, undo, friends }: { x: Extract<Line, { kind: "call" }>; undo
   );
 }
 /** A question that was only what you think, and what everybody said. */
-function Asked({ ask, mine, friends }: { ask: Ask; mine: string; friends: boolean }) {
-  const all = Object.entries({ jo: mine, ...(friends ? ask.said : {}) });
+function Asked({ ask, mine, here }: { ask: Ask; mine: string; here: string[] }) {
+  const all: [string, string][] = [["jo", mine], ...Object.entries(ask.said).filter(([w]) => here.includes(w))];
+  if (all.length > 4)
+    return (
+      <span data-asked className="block rounded-[4px] bg-card py-2 pl-3">
+        <span className="block text-detail text-muted-foreground">{ask.ask}</span>
+        {ask.answers!.map(([v, label]) => {
+          const said = all.filter(([, a]) => a === v);
+          return (
+            <span key={v} className="mt-1.5 flex items-center gap-2 text-row">
+              <b className={`w-[84px] flex-none whitespace-nowrap ${mine === v ? "font-bold" : "font-normal text-muted-foreground"}`}>{label}</b>
+              <b className="type-num w-5 flex-none text-num-row">{said.length}</b>
+              <span data-slides className={`h-6 flex-1 gap-1 ${SLIDE}`}>{said.map(([w]) => <span key={w} className="flex-none"><Who id={w} size={24} /></span>)}</span>
+            </span>
+          );
+        })}
+      </span>
+    );
   return (
     <span data-asked className="block rounded-[4px] bg-card px-3 py-2">
       <span className="block text-detail text-muted-foreground">{ask.ask}</span>

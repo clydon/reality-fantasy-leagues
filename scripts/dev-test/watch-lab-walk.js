@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: an evening in the watch along's drawing, tapped through as a person would (watch-lab-shots.js has every picture of it; this has every tap): the start, a poll, a guess, the wrong
 // face, a wrong call taken back, a name typed, a whole sentence typed, pause, a finish let go of too soon, the end, "Not over yet?", reading back, going back a minute, and a friend's call; then the clock's evenings: live and ahead of
-// their television, a recording's commercials skipped and sat through, a stream's, the phone left running, asleep, one television between two, and a game's halftime.
+// their television, a recording watched by three people (one says so at every break, one forgets two, one never says and scores something), a stream with commercials, the phone left running, asleep,
+// one television between two, twelve of you, and a game's ads and halftime.
 //   node scripts/dev-test/watch-lab-walk.js [--width=412] [--height=760] [--art=<folder>] [--keep]
 const path = require("path");
 const { open } = require("./browser");
@@ -109,42 +110,75 @@ const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ??
     // 1. Live, and the talk's ahead of their television.
     await at("start-live");
     await tap("[data-start]");
-    is("live: nothing to set, no Ads", [await count("[data-live-plate]"), await count("[data-ads]")].join(), "1,0");
+    is("live: nothing to set, nothing to skip", [await count("[data-live-plate]"), await count("[data-skipped]")].join(), "1,0");
     await tap("[data-soon]");
     await tap("[data-soon]");
     is("live, too soon twice: a minute back", await text("[data-late]"), /Moved back 1 min/);
     await tap("[data-late-undo]");
-    is("one taken back", await text("[data-late]"), /30 sec behind live/);
+    is("one taken back", await text("[data-late]"), /Moved back 30 sec/);
     await tap("[data-clock]");
     is("and the clock's sheet says so", await text("[data-live-by]"), /30 sec behind live/i);
     await p.keyboard.press("Escape");
-    // 2. A recording.
-    await at("start");
-    await tap("[data-copy='rec']");
-    await tap("[data-start]");
-    await go("3053");
-    const ad = async () => { await tap("[data-ads]"); const t = await text("[data-stopped-at]"); await p.waitForTimeout(1300); is("the commercials: it waits", await text("[data-stopped-at]"), t); await tap("[data-go]"); };
-    const r0 = await secs();
-    await ad();
+    // 2. A recording. Somebody who says so at every break.
+    await at("rec");
+    const r0 = await secs(), heard = await count("[data-talk] li");
+    await tap("[data-skipped]");
     const r1 = await secs();
-    is(`a break somebody's told us of: on past it (${r1 - r0} sec)`, r1 - r0 > 180 && r1 - r0 < 240, true);
+    is(`skipped: on past that break, to its very end (${r1 - r0} sec)`, r1 - r0 > 205 && r1 - r0 < 216, true);
+    is("it says so where it was tapped", await text("[data-late-undo]"), /^Moved on [34] min Undo/);
+    is("the talk waits a moment", await count("[data-talk] li"), heard);
+    await p.waitForTimeout(700);
+    await tap("[data-skipped]");
+    is("tapped again for the same one: nothing moves", (await secs()) - r1 < 5, true);
+    await p.waitForTimeout(3600);
     await tap("[data-late-undo]");
     is("taken back", (await secs()) - r0 < 12, true);
-    await go("2000");
-    const r2 = await secs();
-    await ad();
-    const r3 = await secs();
-    is(`one nobody has: the shortest there is (${r3 - r2} sec)`, r3 - r2 >= 118 && r3 - r2 < 130, true);
-    // 3. A stream with commercials its number doesn't count.
+    await p.waitForTimeout(600);
+    await p.locator("[data-skipped]").dblclick();
+    await p.waitForTimeout(400);
+    is("a hand that shakes: one tap", (await secs()) - r0 < 230, true);
+    await tap("[data-soon]");
+    is("and the other way", await text("[data-late-undo]"), /^Moved back 30 sec/);
+    // Forgets two, then remembers: their television's at 36:45.
+    await at("rec-forgot");
+    await tap("[data-skipped]");
+    await p.waitForTimeout(700);
+    await tap("[data-skipped]");
+    const f2 = 36 * 60 + 45 - (await secs());
+    is(`two breaks, two taps: ${f2} sec late`, f2 >= 0 && f2 < 60, true);
+    is("and it says both", await text("[data-late-undo]"), /^Moved on 6 min/);
+    await p.waitForTimeout(700);
+    await tap("[data-skipped]");
+    is("a third: nothing moves", 36 * 60 + 45 - (await secs()) > 0, true);
+    await tap("[data-late-undo]");
+    is("one taken back", await text("[data-late-undo]"), /^Moved on 3 min/);
+    // Seventy-five, and never told it anything: their television's at 51:52.
+    await at("rec-never");
+    const n0 = await secs();
+    await tap("[data-pick^='mike']");
+    await tap("[data-moment='immunity']");
+    is("the wrong person scored: the clock stays", (await secs()) - n0 < 8, true);
+    await tap("[data-undo]");
+    await tap("[data-pick^='jelly']");
+    await tap("[data-moment='immunity']");
+    is("scored what somebody's timed: the clock's theirs", await text("[data-clock]"), /^51:5\d$/);
+    is("and the line says so", await text("[data-scored]"), /Jelly won immunity.*Clock moved on 1[23] min.*Undo/);
+    await tap("[data-undo]");
+    is("taken back, both", [(await secs()) - n0 < 20, await count("[data-scored]")].join(), "true,0");
+    await at("rec");
+    await tap("[data-pick^='jelly']");
+    await tap("[data-moment='immunity']");
+    is("a hunch, long before it: the clock doesn't give it away", (await secs()) - r0 < 8, true);
+    // 3. A stream with commercials that can't be skipped.
     await at("start");
     await tap("[data-copy='ads']");
     await tap("[data-start]");
+    is("a stream's: nothing to tap", [await count("[data-skipped]"), await text("[data-late]")].join(), /^0,Talk is late, on purpose/);
     await go("2000");
     const s0 = await secs();
-    await ad();
-    is("a stream's: on from where it stopped", (await secs()) - s0 < 5, true);
-    await tap("[data-soon]");
-    is("forgot one: too soon, half a minute back", s0 - (await secs()) > 20, true);
+    await p.waitForTimeout(12000);
+    const s1 = (await secs()) - s0;
+    is(`and its clock's a little slow (${s1} in 12)`, s1 >= 8 && s1 <= 11, true);
     // 4. The television paused, the phone not.
     await at("gone");
     const said = await count("[data-talk] li");
@@ -182,10 +216,32 @@ const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ??
     await at("who");
     await tap("[data-same='dev']");
     is("same TV", await text("[data-with]"), /Pause stops you both/);
+    // Twelve of you.
+    await at("friends-12");
+    await tap("[data-who]");
+    is("twelve: everybody's there, whoever's somewhere else in sight", [await count("[data-beside]"), await count("[data-person]:not([data-person='jo'])")].join(), "6,5");
+    await tap("[data-beside='dev']");
+    await tap("[data-same='dev']");
+    is("twelve: somebody on your television", await text("[data-beside='dev']"), /Same TV/);
+    await tap("[data-go-to='rose']");
+    is("twelve: back to where Rose is", await text("[data-clock]"), /^37:/);
     // 7. A game on a recording, and asleep in front of one.
+    await at("sport-rec");
+    await tap("[data-skipped]");
+    is("a game's ads: on to the next play", [await text("[data-clock]"), await text("[data-late-undo]")].join(), /10:22.*Moved on 3 min/);
     await at("sport-half");
-    await tap("[data-go]");
-    is("the game's back", await count("[data-clock]"), 1);
+    is("at the half the same button says so", await text("[data-skipped]"), "Skipped halftime");
+    await tap("[data-skipped]");
+    is("then it's the third", [await text("[data-clock]"), await text("[data-skipped]")].join(), /Q3 15:00,Skipped ads/);
+    await tap("[data-late-undo]");
+    is("taken back: the half", await text("[data-clock]"), /Q2 0:00/);
+    await at("sport-rec-never");
+    await tap("[data-clock]");
+    await p.locator("[data-where-at]").focus();
+    await p.keyboard.type("931");
+    await p.keyboard.press("Enter");
+    await tap("[data-sheet-done]");
+    is("never told it: what's on their TV, once, and it's right", [await text("[data-clock]"), await text("[data-late-undo]")].join(), /Q1 9:31.*Moved on \d+ min/);
     await at("sport-away");
     is("asleep at a game: no score", `${await count("[data-score]")} ${await text("[data-away]")}`, /^0 .*score’s covered/);
     await tap("[data-back-to]");

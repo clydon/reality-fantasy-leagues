@@ -42,7 +42,7 @@ export function Games({ rows, sips, onClose }: { rows: GameRow[]; sips: number |
 }
 
 /** A face, tapped: what they just did. Nobody in particular: what happened, then everybody it was. */
-export function Card({ who, t, calls, start = null, onScore, onClose }: { who: string | null; t: number; calls: Call[]; start?: { what: string; whose: string[] } | null; onScore: (m: Moment, whose: string[]) => void; onClose: () => void }) {
+export function Card({ who, t, says, calls, start = null, onScore, onClose }: { who: string | null; t: number; /** The number on their television. */ says: string; calls: Call[]; start?: { what: string; whose: string[] } | null; onScore: (m: Moment, whose: string[]) => void; onClose: () => void }) {
   const [all, setAll] = useState(!who);
   const [what, setWhat] = useState<string | null>(start?.what ?? null);
   const [whose, setWhose] = useState<string[]>(start?.whose ?? []);
@@ -52,7 +52,7 @@ export function Card({ who, t, calls, start = null, onScore, onClose }: { who: s
     <Sheet
       open
       onOpenChange={onClose}
-      title={c ? <span className="flex items-center gap-3"><Photo c={c} className="size-[56px]" /><span>What did {c.name} do?<span className="mt-1.5 block font-sans text-detail font-normal not-italic normal-case tracking-normal text-muted-foreground [font-stretch:100%]">At {clock(t)}</span></span></span> : m ? m.card : "What happened?"}
+      title={c ? <span className="flex items-center gap-3"><Photo c={c} className="size-[56px]" /><span>What did {c.name} do?<span className="mt-1.5 block font-sans text-detail font-normal not-italic normal-case tracking-normal text-muted-foreground [font-stretch:100%]">At {says}</span></span></span> : m ? m.card : "What happened?"}
       subtitle={!c && m ? "Tap everybody it was" : undefined}
       back={!c && m ? { label: "What happened?", onClick: () => (setWhat(null), setWhose([])) } : c && all ? { label: c.name, onClick: () => setAll(false) } : undefined}
     >
@@ -96,8 +96,8 @@ export function Card({ who, t, calls, start = null, onScore, onClose }: { who: s
   );
 }
 
-/** Said where somebody would wonder: before they start, and by their clock. */
-export const GUESS_LINE = "Times are a guess, so the talk comes a minute late on purpose.";
+/** Said where somebody would wonder: before they start, and by their clock. With commercials in it, it can be more than a minute. */
+export const guessLine = (copy: Copy) => `Times are a guess, so the talk comes ${copy === "rec" || copy === "ads" ? "" : "a minute "}late on purpose.`;
 const secsOf = (digits: string) => ((n) => Math.floor(n / 10000) * 3600 + (Math.floor(n / 100) % 100) * 60 + (n % 100))(Number(digits));
 /** The digits go in from the right, the way a microwave takes them: 1834 is 18:34. */
 function Digits({ shown, most = 5, onSet, label }: { shown: string; most?: number; onSet: (secs: number) => void; label: string }) {
@@ -138,7 +138,7 @@ export function YourTv({ n, copy, late, onSet, onMove, onCopy, airing, onClose }
         )}
         <b className="mt-5 block text-row font-bold">How are you watching?</b>
         <div className="mt-2"><Copies copy={copy} airing={airing} onCopy={onCopy} /></div>
-        <p data-guess className="mt-3 text-detail text-muted-foreground">{GUESS_LINE}</p>
+        <p data-guess className="mt-3 text-detail text-muted-foreground">{guessLine(copy)}</p>
       </div>
     </Sheet>
   );
@@ -205,33 +205,62 @@ export function GameTv({ live, late, board, onBoard, onLive, onMove, onClose }: 
   );
 }
 
-/** Who's with you, where each of them is, and whether anybody can come in. */
-export function WithYou({ t, here, can, onCan, onGo, same = [], onSame, onClose }: { t: number; here: { who: string; t: number }[]; /** On the same television as you: one pause stops you all. */ same?: string[]; onSame: (who: string) => void; can: boolean; onCan: () => void; onGo: (t: number) => void; onClose: () => void }) {
+/** Who's with you, where each of them is, and whether anybody can come in. Somebody beside you has Same TV, somebody behind has the way back to them. More than three, and everybody beside you is one row of faces that slides, so whoever's somewhere else is still in sight. */
+export function WithYou({ t, tv, here, can, onCan, onGo, same = [], onSame, onClose }: { t: number; /** The number on your television, there. */ tv: (t: number) => string; here: { who: string; t: number }[]; /** On the same television as you: one pause stops you all. */ same?: string[]; onSame: (who: string) => void; can: boolean; onCan: () => void; onGo: (t: number) => void; onClose: () => void }) {
+  const many = here.length > 3, minutes = (x: { t: number }) => Math.round((t - x.t) / 60);
+  const beside = many ? here.filter((x) => !minutes(x)) : [];
+  const [face, setFace] = useState<string | null>(null);
+  const tell = (who: string, wide = false) => (
+    <button key={who} type="button" data-same={who} aria-pressed={same.includes(who)} onClick={() => onSame(who)} className={`nd-press ${wide ? "mx-4 mb-3 h-12 w-[calc(100%-32px)]" : "h-11 flex-none px-3.5"} rounded-[3px] bg-secondary text-row font-bold ${same.includes(who) ? "chosen" : ""} ${RING}`}>
+      {wide ? `${nameOf(who)} and I are on the same TV` : "Same TV"}
+    </button>
+  );
+  const row = (x: { who: string; t: number }) => {
+    const off = minutes(x), me = x.who === "jo";
+    return (
+      <div key={x.who} data-person={x.who} className={`flex ${many ? "min-h-[60px]" : "min-h-[64px]"} items-center gap-3 border-t border-border px-4 first:border-t-0`}>
+        <Who id={x.who} size={40} />
+        <span className="min-w-0 flex-1">
+          <b className="block text-body font-bold leading-tight">{me ? "You" : nameOf(x.who)}</b>
+          <span className="block whitespace-nowrap text-row text-muted-foreground">{me ? "Episode 9" : same.includes(x.who) ? "Pause stops you both" : off > 0 ? `${off} min behind` : off < 0 ? `${-off} min ahead` : "With you"}</span>
+        </span>
+        {(me || off !== 0) && <b className="type-num flex-none text-num">{tv(x.t)}</b>}
+        {!me && !off && tell(x.who)}
+        {off > 0 && <button type="button" data-go-to={x.who} onClick={() => onGo(x.t)} className={`nd-press h-11 flex-none rounded-[3px] bg-secondary px-3.5 text-row font-bold ${RING}`}>Go back<span className={many ? "sr-only" : "max-[374px]:sr-only"}> to {nameOf(x.who)}</span></button>}
+      </div>
+    );
+  };
+  const more = (
+    <div className={many ? "-mx-4 border-t border-border" : ""}>
+      <button type="button" className={`${ROW} h-[60px] ${many ? "" : "!border-t"} text-body font-bold`}><span className="grid size-10 place-items-center rounded-[3px] bg-secondary"><Plus className="size-5" strokeWidth={2.5} aria-hidden /></span>Invite somebody</button>
+      <button type="button" role="switch" aria-checked={can} data-can onClick={onCan} className={`${ROW} h-[64px]`}>
+        <b className="min-w-0 flex-1 text-body font-bold">Friends can join you</b>
+        <span aria-hidden className={`relative h-8 w-[52px] flex-none rounded-full transition-colors duration-200 ${can ? "bg-foreground" : "bg-edge/60"}`}>
+          <i className={`absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-[#06080c] transition-transform duration-200 ${can ? "translate-x-5" : ""}`}>{can && <Check className="size-4 text-foreground" strokeWidth={3} />}</i>
+        </span>
+      </button>
+    </div>
+  );
   return (
-    <Sheet open onOpenChange={onClose} title="Who’s with you">
+    <Sheet open onOpenChange={onClose} title="Who’s with you" foot={many ? more : undefined}>
       <div data-with className="-mx-4">
-        {[{ who: "jo", t }, ...here].map((x) => {
-          const off = Math.round((t - x.t) / 60);
-          return (
-            <div key={x.who} className="flex min-h-[64px] items-center gap-3 border-t border-border px-4 first:border-t-0">
-              <Who id={x.who} size={40} />
-              <span className="min-w-0 flex-1">
-                <b className="block text-body font-bold leading-tight">{x.who === "jo" ? "You" : nameOf(x.who)}</b>
-                <span className="block text-row text-muted-foreground">{x.who === "jo" ? "Episode 9" : same.includes(x.who) ? "Pause stops you both" : off > 0 ? `${off} min behind` : off < 0 ? `${-off} min ahead` : "With you"}</span>
-              </span>
-              {(x.who === "jo" || off !== 0) && <b className="type-num flex-none text-num">{clock(x.t)}</b>}
-              {x.who !== "jo" && !off && <button type="button" data-same={x.who} aria-pressed={same.includes(x.who)} onClick={() => onSame(x.who)} className={`nd-press h-11 flex-none rounded-[3px] bg-secondary px-3.5 text-row font-bold ${same.includes(x.who) ? "chosen" : ""} ${RING}`}>Same TV</button>}
-              {off > 0 && <button type="button" data-go-to={x.who} onClick={() => onGo(x.t)} className={`nd-press h-11 flex-none rounded-[3px] bg-secondary px-3.5 text-row font-bold ${RING}`}>Go back<span className="max-[374px]:sr-only"> to {nameOf(x.who)}</span></button>}
-            </div>
-          );
-        })}
-        <button type="button" className={`${ROW} h-[60px] !border-t text-body font-bold`}><span className="grid size-10 place-items-center rounded-[3px] bg-secondary"><Plus className="size-5" strokeWidth={2.5} aria-hidden /></span>Invite somebody</button>
-        <button type="button" role="switch" aria-checked={can} data-can onClick={onCan} className={`${ROW} h-[64px]`}>
-          <b className="min-w-0 flex-1 text-body font-bold">Friends can join you</b>
-          <span aria-hidden className={`relative h-8 w-[52px] flex-none rounded-full transition-colors duration-200 ${can ? "bg-foreground" : "bg-edge/60"}`}>
-            <i className={`absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-[#06080c] transition-transform duration-200 ${can ? "translate-x-5" : ""}`}>{can && <Check className="size-4 text-foreground" strokeWidth={3} />}</i>
-          </span>
-        </button>
+        {row({ who: "jo", t })}
+        {beside.length > 0 && (
+          <div className="border-t border-border">
+            <span data-slides className="flex gap-1 overflow-x-auto px-3 pb-2 pt-2.5 [scrollbar-width:none]">
+              {beside.map((x) => (
+                <button key={x.who} type="button" data-beside={x.who} aria-expanded={face === x.who} onClick={() => setFace(face === x.who ? null : x.who)} className={`nd-press w-[60px] flex-none rounded-[3px] py-1.5 text-center ${face === x.who ? "chosen" : ""} ${RING}`}>
+                  <span className="mx-auto block w-fit"><Who id={x.who} size={44} /></span>
+                  <b className="mt-1.5 block text-detail font-semibold leading-4">{nameOf(x.who)}</b>
+                  {same.includes(x.who) && <span className="block text-badge leading-tight text-muted-foreground">Same TV</span>}
+                </button>
+              ))}
+            </span>
+            {face && tell(face, true)}
+          </div>
+        )}
+        {here.filter((x) => !beside.includes(x)).map(row)}
+        {!many && more}
       </div>
     </Sheet>
   );

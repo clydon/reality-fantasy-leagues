@@ -1,15 +1,15 @@
 "use client";
 
 // The watch along on an episode, working (docs/design-round/watch-along-one-spec.md): alone, with friends, and for anybody in a public lobby.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Image as Picture, Play, X } from "lucide-react";
 import { Table } from "../../sports/midgame/table";
 import { FromFans } from "../../../play/room/foot";
 import { colourField } from "../../sports/team-field";
 import type { Fans } from "../../../play/room/fans";
 import { asked, AskCast, Away, CastRow, Ended, farOf, Foot, Gone, Head, Late, Moments, Night, Photo, Riding, Stopped, Talk, With, type Line } from "./parts";
-import { Card, Copies, Games, GUESS_LINE, WithYou, YourTv } from "./sheets";
-import { ASKS, at, back, breakAt, CAST, castOf, clock, firsts, gamesOf, GUESS, LENGTH, fromTv, momentOf, MOMENTS, nameOf, onTv, rootFor, saidBy, signed, type Call, type Copy, type Moment } from "./world";
+import { Card, Copies, Games, guessLine, WithYou, YourTv } from "./sheets";
+import { ASKS, at, back, BREAKS, CAST, castOf, clock, company, couldBe, endOf, firsts, gamesOf, GUESS, LENGTH, fromTv, momentOf, MOMENTS, nameOf, onBy, onTv, paceOf, rightBy, rootFor, saidBy, signed, skipAds, type Call, type Copy, type Moment, type Spot } from "./world";
 
 const RING = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
 export type Company = "alone" | "friends" | "public";
@@ -22,6 +22,14 @@ const NIGHT: Call[] = [
 export interface Begin {
   t: number;
   company: Company;
+  /** With friends: how many of you, you among them. */
+  of?: number;
+  /** The number on a recording's own clock here, where nobody's told it of every break; the breaks it has been told of; how often they've just tapped Skipped ads. */
+  n?: number;
+  told?: number[];
+  taps?: number;
+  /** They've just scored what somebody else has timed. */
+  right?: boolean;
   /** Nothing called after this. */
   called?: number;
   open?: "games" | "where" | "who" | "fans" | "any" | "them" | `card:${string}`;
@@ -29,8 +37,8 @@ export interface Begin {
   asking?: boolean;
   typed?: string;
   keys?: boolean;
-  /** `ads`: the commercials are on. `put`: their television has to be wound to here first. `away`: untouched for twenty minutes, or left and come back to. */
-  state?: "on" | "paused" | "ads" | "put" | "away" | "ended";
+  /** `put`: their television has to be wound to here first. `away`: untouched for twenty minutes, or left and come back to. */
+  state?: "on" | "paused" | "put" | "away" | "ended";
   copy?: Copy;
   /** Where they last touched it, for `away`; while it's `on`, they've been gone a few minutes. */
   left?: number;
@@ -38,8 +46,6 @@ export interface Begin {
   late?: number;
   /** It's what they've just done. */
   moved?: boolean;
-  /** Just through the commercials. */
-  past?: boolean;
   /** Somebody on the same television, and whether it was them that paused it. */
   same?: string[];
   pausedBy?: string;
@@ -53,6 +59,8 @@ export interface Begin {
   /** The talk, read back this far. */
   from?: number;
 }
+/** A tap that moved the clock: by how much, and where it was (null: live, where it's how far behind the talk runs that moves). */
+interface Step { on: number; was: Spot | null }
 const SAFE = /[^a-z ]/g;
 /** What's typed, if it starts with somebody's name: them, and what they did if that's there too. */
 function read(typed: string): { who: string; moment: string | null } | null {
@@ -67,10 +75,28 @@ function read(typed: string): { who: string; moment: string | null } | null {
 
 export function Show({ begin: b }: { begin: Begin }) {
   const friends = b.company === "friends", open = b.company === "public";
-  const [t, setT] = useState(b.t);
+  const [crowd] = useState(() => (friends ? company(b.of ?? 3) : []));
+  const ids = useMemo(() => crowd.map((x) => x.who), [crowd]);
+  const [copy, setCopy] = useState<Copy>(b.copy ?? "stream");
+  // Where they are is the number on their television; where that is in the episode is worked out from it.
+  const [first] = useState(() => {
+    let spot: Spot = { n: b.n ?? onTv(b.t, b.copy ?? "stream"), told: b.told ?? [] };
+    const steps: Step[] = [];
+    for (let i = 0; i < (b.taps ?? 0); i++) {
+      const was = spot;
+      spot = skipAds(spot);
+      steps.push({ on: spot.n - was.n, was });
+    }
+    const right = b.right ? rightBy("jelly-loblack:immunity", spot, b.copy ?? "rec") : null;
+    return { spot: right ?? spot, steps, right: right && { on: right.on, was: spot } };
+  });
+  const [spot, setSpot] = useState<Spot>({ n: first.spot.n, told: first.spot.told });
+  const { n } = spot, end = endOf(copy);
+  const t = Math.min(LENGTH, fromTv(n, copy));
+  const goTo = (x: number) => setSpot((y) => ({ ...y, n: Math.max(0, Math.min(end, x)) }));
   const [state, setState] = useState(b.state ?? "on");
-  const [every, setCalls] = useState<Call[]>(() => (open ? [] : NIGHT.filter((x) => x.t <= (b.called ?? b.t))));
-  const [last, setLast] = useState<number | null>(() => (b.fresh ? (NIGHT.filter((x) => x.t <= (b.called ?? b.t)).at(-1)?.id ?? null) : null));
+  const [every, setCalls] = useState<Call[]>(() => (open ? [] : first.right ? [{ ...NIGHT[2], on: first.right.on }] : NIGHT.filter((x) => x.t <= (b.called ?? b.t))));
+  const [last, setLast] = useState<number | null>(() => (first.right ? NIGHT[2].id : b.fresh ? (NIGHT.filter((x) => x.t <= (b.called ?? b.t)).at(-1)?.id ?? null) : null));
   const [answers, setAnswers] = useState<Record<string, string>>(() => {
     const now = asked(b.t)?.id;
     const all: Record<string, string> = { tell: "no", imm: GUESS.immunity };
@@ -78,19 +104,23 @@ export function Show({ begin: b }: { begin: Begin }) {
   });
   const [skipped, setSkipped] = useState<string[]>([]);
   const [sheet, setSheet] = useState(b.open && b.open !== "fans" ? b.open : null);
-  const [tapped, setTapped] = useState(b.t);
+  const [tapped, setTapped] = useState(first.spot.n);
   const [typed, setTyped] = useState(b.typed ?? "");
   const [typing, setTyping] = useState(!!b.keys);
   const [faces, setFaces] = useState<ReadonlySet<string>>(new Set(b.on ?? []));
   const [said, setSaid] = useState<Line[]>(() => (b.you ?? []).map(([s, text]) => ({ id: `y${s}`, t: s, kind: "you", text })));
   const [fans, setFans] = useState<Fans>({ off: [], often: "every" } as Fans);
   const [unfolded, setUnfolded] = useState(false);
-  const [copy, setCopy] = useState<Copy>(b.copy ?? "stream");
-  // A break nobody's told of yet is skipped by the shortest there is, and that's carried on from there.
-  const [extra, setExtra] = useState(0);
   const [left, setLeft] = useState(b.left ?? null);
   const [late, setLate] = useState(b.late ?? 0);
-  const [moved, setMoved] = useState<{ words: string; undo: () => void } | null>(() => (b.past ? { words: "Past the ads", undo: () => {} } : b.moved ? { words: `Moved back ${back(b.late ?? 30)}`, undo: () => setLate(0) } : null));
+  // What's been tapped in the last few seconds, each with the way back: on past the ads, or back half a minute.
+  const [steps, setSteps] = useState<Step[]>(() => (b.moved ? [{ on: -(b.late ?? 30), was: b.copy === "live" ? null : { n: first.spot.n + (b.late ?? 30), told: first.spot.told } }] : first.steps));
+  const [jumps, setJumps] = useState(0);
+  // Just moved on: what people say comes along a moment later, so a tap by mistake can be taken back before anything's read.
+  const [wait, setWait] = useState<number | null>(null);
+  const tappedAt = useRef(-900);
+  /** Where the clock was before the last thing scored put it right. */
+  const [wasAt, setWasAt] = useState<Spot | null>(first.right?.was ?? null);
   const [same, setSame] = useState<string[]>(b.same ?? []);
   const [by1, setBy1] = useState(b.pausedBy ?? null);
   const [can, setCan] = useState(true);
@@ -98,19 +128,27 @@ export function Show({ begin: b }: { begin: Begin }) {
 
   // What was just done is said for a few seconds, then the line's itself again.
   useEffect(() => {
-    if (b.still || !moved) return;
-    const id = window.setTimeout(() => setMoved(null), 8000);
+    if (b.still || !steps.length) return;
+    const id = window.setTimeout(() => setSteps([]), 8000);
     return () => window.clearTimeout(id);
-  }, [b.still, moved]);
+  }, [b.still, steps]);
+  useEffect(() => {
+    if (wait === null) return;
+    const id = window.setTimeout(() => setWait(null), 4000);
+    return () => window.clearTimeout(id);
+  }, [wait]);
+  const pace = paceOf(copy);
   useEffect(() => {
     if (b.still || state !== "on") return;
-    const id = window.setInterval(() => setT((x) => (x + 1 >= LENGTH ? (setState("ended"), LENGTH) : x + 1)), 1000);
+    const id = window.setInterval(() => setSpot((x) => ({ ...x, n: Math.min(end, x.n + pace) })), 1000);
     return () => window.clearInterval(id);
-  }, [b.still, state]);
+  }, [b.still, state, end, pace]);
+  const over = !b.still && state === "on" && n >= end;
+  if (over) setState("ended");
 
   // Gone back: what was scored after here waits till you're there again.
   // (Gone a few minutes, nothing past where they left it either, till they've said.)
-  const seen = left ?? t;
+  const seen = left ?? (wait === null ? t : fromTv(wait, copy));
   const calls = useMemo(() => every.filter((x) => x.t <= seen), [every, seen]);
   const rows = useMemo(() => gamesOf(calls, friends), [calls, friends]);
   const was = useMemo(() => firsts(gamesOf([], friends)), [friends]);
@@ -123,7 +161,7 @@ export function Show({ begin: b }: { begin: Begin }) {
   const hears = !(fans as Fans & { none?: true }).none && !fans.off.includes("survivor");
 
   const lines = useMemo(() => {
-    const all: Line[] = saidBy(seen - (copy === "live" ? late : 0), friends, friends || fans.often === "all").filter((x) => x.kind !== "reddit" || (hears && (fans.often !== "best" || x.best || x.faces)));
+    const all: Line[] = saidBy(seen - (copy === "live" ? late : 0), friends, friends || fans.often === "all", ids).filter((x) => x.kind !== "reddit" || (hears && (fans.often !== "best" || x.best || x.faces)));
     const mine: Line[] = calls.map((x) => {
       const theirs = all.find((y) => y.kind === "theirs" && y.cast === x.who && y.moment === x.moment);
       const g = answers.imm;
@@ -157,17 +195,26 @@ export function Show({ begin: b }: { begin: Begin }) {
       i = j;
     }
     return done;
-  }, [seen, copy, late, friends, calls, answers, said, fans, hears, unfolded, faces]);
+  }, [seen, copy, late, friends, ids, calls, answers, said, fans, hears, unfolded, faces]);
 
-  const score = (m: Moment, whose: string[], when = tapped) => {
-    const id = Date.now();
-    setCalls((x) => [...x, ...whose.map((who, i) => ({ id: id + i, who, moment: m.id, t: when }))].sort((a, z) => a.t - z.t));
+  // Scored: it's on their television, so if somebody's timed it that's where they are, and a clock that had fallen behind comes up to it.
+  const score = (m: Moment, whose: string[], from = tapped) => {
+    const id = Date.now(), right = rightBy(`${whose[0]}:${m.id}`, { ...spot, n: from }, copy);
+    if (right) {
+      setSpot({ n: Math.min(end, right.n + n - from), told: right.told });
+      setJumps((x) => x + 1);
+      setSteps([]);
+    }
+    setWait(null);
+    setWasAt(right ? spot : null);
+    const when = right ? fromTv(right.n, copy) : fromTv(from, copy);
+    setCalls((x) => [...x, ...whose.map((who, i) => ({ id: id + i, who, moment: m.id, t: when, ...(right && { on: right.on }) }))].sort((a, z) => a.t - z.t));
     setLast(id + whose.length - 1);
     setSheet(null);
     setTyped("");
   };
   const pick = (who: string | null) => {
-    setTapped(t);
+    setTapped(n);
     setSheet(who ? `card:${who}` : "any");
   };
   const send = () => {
@@ -175,55 +222,64 @@ export function Show({ begin: b }: { begin: Begin }) {
     setSaid((x) => [...x, { id: `y${Date.now()}`, t, kind: "you", text: typed.trim() }]);
     setTyped("");
   };
-  const here = friends ? [{ who: "dev", t }, { who: "rose", t: t - 251 }] : [];
-  const by = open ? <With who={[]} words="31 watching" /> : friends ? <With who={["dev", "rose"]} words="Rose is 4 min behind" short="4 min behind" /> : <With who={[]} words="Just you" />;
+  const here = crowd.map((x) => ({ who: x.who, t: Math.max(0, t + x.off) }));
+  const by = open ? <With who={[]} words="31 watching" /> : friends ? <With who={ids} words="Rose is 4 min behind" short="4 min behind" /> : <With who={[]} words="Just you" />;
   const title = <b className="type-caption block whitespace-nowrap text-num">Episode 9</b>;
   const reddit = <FromFans subs={[{ team: "survivor", sub: "survivor", color: "ff4500" }]} fans={fans} onFans={setFans} />;
   const leave = () => {};
-  /** The number on their television, here. */
-  const tv = onTv(t, copy) + extra;
-  const put = (secs: number) => Math.max(0, Math.min(LENGTH, secs));
+  const jump = (on: number, next: Spot) => (setSteps((x) => [...x, { on, was: spot }]), setSpot(next), setJumps((x) => x + 1));
   // Something beat their television: everything goes back half a minute, as often as it's tapped. Live, the talk does, and the clock on the wall can't.
   const soon = () => {
-    const had = t, was1 = late, n = moved && late ? late + 30 : 30;
-    if (copy !== "live") setT((x) => put(x - 30));
-    setLate(copy === "live" ? late + 30 : n);
-    setMoved({ words: `Moved back ${back(copy === "live" ? late + 30 : n)}`, undo: () => (setLate(copy === "live" ? was1 : 0), copy !== "live" && setT(had), setMoved(null)) });
+    if (copy === "live") return (setLate(late + 30), setSteps((x) => [...x, { on: -30, was: null }]));
+    setWait(null);
+    jump(-Math.min(30, n), { ...spot, n: Math.max(0, n - 30) });
   };
-  // Back from the commercials: a recording's clock goes on past them, sat through or skipped; a stream's had stopped too.
-  const overAds = () => {
-    const had = { t, extra };
-    if (copy === "rec") {
-      const known = breakAt(t);
-      if (known) setT(known[0] + 1);
-      else setExtra((x) => x + 120);
-      setMoved({ words: "Past the ads", undo: () => (setT(had.t), setExtra(had.extra), setMoved(null)) });
-    }
-    setState("on");
+  // They've been past a break our clock sat through. Tapped twice by a hand that shakes, it's one tap; tapped again for a break that's been told, nothing moves.
+  const skip = (e: { timeStamp: number }) => {
+    const next = skipAds(spot);
+    if (e.timeStamp - tappedAt.current < 900) return;
+    tappedAt.current = e.timeStamp;
+    if (next.n === n) return void (steps.length ? setSteps((x) => [...x]) : setSteps([{ on: 0, was: spot }]));
+    setWait((x) => x ?? n);
+    jump(next.n - n, { ...next, n: Math.min(end, next.n) });
   };
-  const backTo = () => (setT(left ?? t), setLeft(null), setState("put"));
+  const undo = () => {
+    const was = steps.at(-1);
+    if (!was) return;
+    if (was.was) setSpot(was.was);
+    else setLate((x) => Math.max(0, x + was.on));
+    setWait(null);
+    setJumps((x) => x + 1);
+    setSteps((x) => x.slice(0, -1));
+  };
+  /** What the last few taps come to, said: those one way, since the last the other. */
+  const moved = (() => {
+    if (!steps.length) return null;
+    const way = Math.sign(steps.at(-1)!.on), by = steps.slice(steps.findLastIndex((x) => Math.sign(x.on) !== way) + 1).reduce((x, y) => x + y.on, 0);
+    return way > 0 ? `Moved on ${onBy(by)}` : way < 0 ? `Moved back ${back(Math.round(-by))}` : "Already past them";
+  })();
+  const backTo = () => (goTo(onTv(left ?? t, copy)), setLeft(null), setState("put"));
   const late1 = copy === "live" && late ? `${back(late)} behind live, like your TV` : null;
 
-  const tvSheet = sheet === "where" && <YourTv n={tv} copy={copy} late={late} airing={copy === "live"} onSet={(n) => (setT(fromTv(n - extra, copy)), setLeft(null), state === "away" && setState("put"))} onMove={(n) => (copy === "live" ? setLate((x) => Math.max(0, x - n)) : setT((x) => put(x + n)))} onCopy={setCopy} onClose={() => (setSheet(null), state === "ended" && t < LENGTH && setState("on"))} />;
+  // (Put right by hand, every break up to there is one it knows they're past. Told how they're watching, it's the same place by that copy's number.)
+  const tvSheet = sheet === "where" && <YourTv n={n} copy={copy} late={late} airing={copy === "live"} onSet={(x) => (setSpot({ n: Math.min(end, x), told: BREAKS.flatMap(([from], i) => (from < fromTv(x, copy) ? [i] : [])) }), setLeft(null), state === "away" && setState("put"))} onMove={(x) => (copy === "live" ? setLate((y) => Math.max(0, y - x)) : goTo(n + x))} onCopy={(x) => (setSpot((y) => ({ ...y, n: onTv(t, x) })), setCopy(x))} onClose={() => (setSheet(null), state === "ended" && t < LENGTH && setState("on"))} />;
   if (state === "away")
     return (
       <div data-screen="show" data-state="away" className="absolute inset-0">
-        <Away title={title} by={by} at={clock(onTv(left ?? t, copy))} now={t >= LENGTH ? null : `I’m at ${clock(tv)}`} unit="Episode 9" onBack={backTo} onNow={() => (setLeft(null), setState("on"))} onAll={() => (setLeft(null), setState("ended"))} onOther={() => setSheet("where")} onLeave={leave} />
+        <Away title={title} by={by} at={clock(onTv(left ?? t, copy))} now={n >= end ? null : `I’m at ${clock(n)}`} unit="Episode 9" onBack={backTo} onNow={() => (setLeft(null), setState("on"))} onAll={() => (setLeft(null), setState("ended"))} onOther={() => setSheet("where")} onLeave={leave} />
         {tvSheet}
       </div>
     );
   return (
     <div data-screen="show" data-state={state} className="absolute inset-0 flex flex-col overflow-hidden bg-background text-foreground">
-      {state === "ads" ? (
-        <Stopped title="Episode 9" by={by} time={clock(tv)} word="Ads" under={copy === "rec" ? "Skip them or sit through them" : undefined} go="Show’s back" done={null} onGo={overAds} onDone={() => {}} onLeave={leave} />
-      ) : state === "put" ? (
-        <Stopped title="Episode 9" by={by} time={clock(tv)} word="Put your TV at" done={null} onGo={() => setState("on")} onDone={() => {}} onLeave={leave} />
+      {state === "put" ? (
+        <Stopped title="Episode 9" by={by} time={clock(n)} word="Put your TV at" done={null} onGo={() => setState("on")} onDone={() => {}} onLeave={leave} />
       ) : state === "paused" ? (
-        <Stopped title="Episode 9" by={by} time={clock(tv)} word={by1 ? `${nameOf(by1)} paused` : "Paused"} done="finish Episode 9" onGo={() => (setBy1(null), setState("on"))} onDone={() => setState("ended")} onLeave={leave} />
+        <Stopped title="Episode 9" by={by} time={clock(n)} word={by1 ? `${nameOf(by1)} paused` : "Paused"} done="finish Episode 9" onGo={() => (setBy1(null), setState("on"))} onDone={() => setState("ended")} onLeave={leave} />
       ) : state === "ended" ? (
         <Ended title="Episode 9 ended" by={by} results={open ? "Back to the lobby" : "See the results"} over="Not over yet?" onResults={() => {}} onOver={() => (t >= LENGTH ? setSheet("where") : setState("on"))} onLeave={leave} />
       ) : (
-        <Head title={title} by={by} time={copy === "live" ? `${Math.floor(tv / 60)} min in` : clock(tv)} over={copy === "live" ? <b data-live-plate className="wl-down bg-live">Live</b> : null} far={farOf(t)} marks={calls.map((x) => farOf(x.t))} ground={colourField("#8c1118", "rest")} onWho={() => setSheet("who")} onTime={() => setSheet("where")} onAds={copy === "ads" || copy === "rec" ? () => (setMoved(null), setState("ads")) : null} onPause={() => setState("paused")} onLeave={leave} />
+        <Head title={title} by={by} time={copy === "live" ? `${Math.floor(n / 60)} min in` : clock(n)} over={copy === "live" ? <b data-live-plate className="wl-down bg-live">Live</b> : null} far={farOf(t)} marks={calls.map((x) => farOf(x.t))} ground={colourField("#8c1118", "rest")} onWho={() => setSheet("who")} onTime={() => setSheet("where")} jumps={jumps} onPause={() => setState("paused")} onLeave={leave} />
       )}
       {!typing && (open ? (
         <Night lead="Your 3 guesses" up={null} of={0} was={0} root={state === "ended" ? null : { who: <Photo c={castOf("sharonda-cox")} className="size-11" />, name: "Sharonda", games: 3 }} onOpen={() => setSheet("games")} />
@@ -241,32 +297,32 @@ export function Show({ begin: b }: { begin: Begin }) {
           <Table
             id={up.id} lead={up.lead} ask={up.ask} mark={null} league="" bet={null} phase="ask" me={{ who: "jo", name: "You" }}
             answers={up.answers!.map(([value, label], i) => ({ value, label, pc: null, tint: i ? "5089c9" : "a76bb0" }))}
-            on={[]} waiting={friends ? Object.keys(up.said).map((w) => ({ who: w, name: nameOf(w) })) : []}
+            on={[]} waiting={Object.keys(up.said).filter((w) => ids.includes(w)).map((w) => ({ who: w, name: nameOf(w) }))}
             onAnswer={(v) => setAnswers((x) => ({ ...x, [up.id]: v }))} onSkip={() => setSkipped((x) => [...x, up.id])}
           />
         </div>
       )}
       {up?.kind === "cast" && <AskCast a={up} mine={null} onSay={(who) => setAnswers((x) => ({ ...x, [up.id]: who }))} onSkip={() => setSkipped((x) => [...x, up.id])} />}
-      {riding && !up && state !== "ended" && !typing && <Riding c={castOf(riding)} words="for immunity" others={friends ? Object.entries(ASKS[1].said).filter(([, v]) => v === riding).map(([w]) => w) : []} />}
-      {state === "on" && !typing && left === null && <Late words={late1} moved={moved?.words ?? null} onSoon={soon} onUndo={() => moved?.undo()} />}
-      <Talk from={b.from} lines={lines} faces={faces} friends={friends} last={last} onUnfold={() => setUnfolded(true)}
+      {riding && !up && state !== "ended" && !typing && <Riding c={castOf(riding)} words="for immunity" others={Object.entries(ASKS[1].said).filter(([w, v]) => v === riding && ids.includes(w)).map(([w]) => w)} />}
+      {state === "on" && !typing && left === null && <Late words={late1 ?? (copy === "ads" ? "Talk is late, on purpose" : null)} moved={moved} onSoon={soon} onUndo={steps.at(-1)?.on ? undo : null} skip={copy === "rec" ? { words: "Skipped ads", onTap: skip } : null} />}
+      <Talk from={b.from} lines={lines} faces={faces} friends={friends} here={ids} last={last} onUnfold={() => setUnfolded(true)}
         onFace={(id) => setFaces((x) => ((n) => (n.has(id) ? n.delete(id) : n.add(id), n))(new Set(x)))}
-        onUndo={() => (setCalls((x) => x.filter((y) => y.id !== last)), setLast(null))}
-        onToo={(x) => score(momentOf(x.moment), [x.cast], x.t)} />
-      {left !== null && <Gone at={clock(onTv(left, copy))} now={`I’m at ${clock(tv)}`} onBack={backTo} onNow={() => setLeft(null)} />}
+        onUndo={() => (setCalls((x) => x.filter((y) => y.id !== last)), setLast(null), wasAt && (setSpot(wasAt), setJumps((x) => x + 1)), setWasAt(null))}
+        onToo={(x) => score(momentOf(x.moment), [x.cast], onTv(x.t, copy))} />
+      {left !== null && <Gone at={clock(onTv(left, copy))} now={`I’m at ${clock(n)}`} onBack={backTo} onNow={() => setLeft(null)} />}
       {open ? null : typedFor ? (
-        <Typed t={t} calls={calls} who={typedFor.who} moment={typedFor.moment} onScore={(m) => score(m, [typedFor.who], t)} onMore={() => pick(typedFor.who)} />
+        <Typed t={couldBe(spot, copy)} calls={calls} who={typedFor.who} moment={typedFor.moment} onScore={(m) => score(m, [typedFor.who], n)} onMore={() => pick(typedFor.who)} />
       ) : (
         <CastRow asking={up?.kind === "cast"} tonight={(id) => (calls.some((x) => x.who === id) ? calls.filter((x) => x.who === id).reduce((n, x) => n + momentOf(x.moment).points, 0) : null)} out={calls.find((x) => x.moment === "out")?.who ?? null} onPick={pick} onAny={() => pick(null)} />
       )}
-      <Foot says={friends ? "Tell Rose and Dev" : "Say something"} typed={typed} onType={setTyped} onSend={send} reddit={reddit} emoji={open ? ["😂", "😱", "👏", "🔥", "💀"] : null} />
+      <Foot says={friends ? (crowd.length > 2 ? "Tell everybody" : crowd.length > 1 ? "Tell Rose and Dev" : "Tell Rose") : "Say something"} typed={typed} onType={setTyped} onSend={send} reddit={reddit} emoji={open ? ["😂", "😱", "👏", "🔥", "💀"] : null} />
       {b.keys && typing && <Keys onShut={() => setTyping(false)} />}
       {sheet === "games" && <Games rows={rows} sips={open ? null : 3} onClose={() => setSheet(null)} />}
       {tvSheet}
-      {sheet === "who" && <WithYou t={t} here={here} can={can} onCan={() => setCan(!can)} onGo={(x) => (setT(x), setSheet(null))} same={same} onSame={(x) => setSame((y) => (y.includes(x) ? y.filter((z) => z !== x) : [...y, x]))} onClose={() => setSheet(null)} />}
-      {sheet === "any" && <Card who={null} t={tapped} calls={calls} onScore={score} onClose={() => setSheet(null)} />}
-      {sheet === "them" && <Card who={null} t={tapped} calls={calls} start={{ what: "reward", whose: ["mike-pinsky", "eric-macksoud", "lewis-kelly"] }} onScore={score} onClose={() => setSheet(null)} />}
-      {sheet?.startsWith("card:") && <Card who={sheet.slice(5)} t={tapped} calls={calls} onScore={score} onClose={() => setSheet(null)} />}
+      {sheet === "who" && <WithYou t={t} tv={(x) => clock(onTv(x, copy))} here={here} can={can} onCan={() => setCan(!can)} onGo={(x) => (goTo(onTv(x, copy)), setSheet(null))} same={same} onSame={(x) => setSame((y) => (y.includes(x) ? y.filter((z) => z !== x) : [...y, x]))} onClose={() => setSheet(null)} />}
+      {sheet === "any" && <Card who={null} t={couldBe({ ...spot, n: tapped }, copy)} says={clock(tapped)} calls={calls} onScore={score} onClose={() => setSheet(null)} />}
+      {sheet === "them" && <Card who={null} t={couldBe({ ...spot, n: tapped }, copy)} says={clock(tapped)} calls={calls} start={{ what: "reward", whose: ["mike-pinsky", "eric-macksoud", "lewis-kelly"] }} onScore={score} onClose={() => setSheet(null)} />}
+      {sheet?.startsWith("card:") && <Card who={sheet.slice(5)} t={couldBe({ ...spot, n: tapped }, copy)} says={clock(tapped)} calls={calls} onScore={score} onClose={() => setSheet(null)} />}
     </div>
   );
 }
@@ -345,7 +401,7 @@ export function Start({ unset = null, friends = false, airing = false, where = f
       </div>
       <b className="flex-none px-3 pb-2 pt-3.5 text-row font-bold">How are you watching?</b>
       <div className="mx-3 flex-none"><Copies copy={copy} airing={airing} onCopy={setCopy} /></div>
-      <p data-guess className="mx-3 mt-2.5 flex-none text-detail text-muted-foreground">{GUESS_LINE}</p>
+      <p data-guess className="mx-3 mt-2.5 flex-none text-detail text-muted-foreground">{guessLine(copy)}</p>
       <div className="mt-auto flex-none px-3 pb-3 pt-2.5">
         <button type="button" data-start onClick={() => onGo?.({ t: 0, copy })} className="nd-press flex h-[62px] w-full items-center justify-center gap-3 rounded-[3px] bg-chyron type-caption text-num text-chyron-foreground focus-visible:outline-2 focus-visible:outline-foreground">
           <Play className="size-6 fill-current" strokeWidth={0} aria-hidden />
