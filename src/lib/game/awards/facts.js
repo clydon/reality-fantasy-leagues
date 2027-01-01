@@ -142,17 +142,22 @@ function worksNamed(results, name, { year, kind = null }) {
 }
 /**
  * Which of them it is, or null where that isn't sure: a wrong picture's worse than none. It was out, or had new episodes, in the year or so before that night; and where somebody's up for an award for it, they're in it.
- * `people`: who's up for it, `made`: who's named beside it (its makers), which settles it only between two.
+ * `people`: who's up for it. `made`: who's named beside it (its makers, as the page words it: "directed by …", "…, producers"), which settles it between two, and turns down one whose own credits have none of them:
+ * there are five films called Butterfly. `night`: its day; a film that came out after it wasn't up for anything.
  * @param {{ k: 'movie' | 'tv', id: number, exact: boolean, raw: any }[]} could
- * @param {{ year: number, people?: string[], made?: string[] }} o */
-function workSure(could, { year, people = [], made = [] }) {
+ * @param {{ year: number, people?: string[], made?: string[], night?: string | null }} o */
+function workSure(could, { year, people = [], made = [], night = null }) {
   const late = (x) => Number(String((x.raw && x.raw.last_air_date) || '').slice(0, 4)) || yearOf(x.raw);
-  const recent = could.filter((x) => x.raw && late(x) >= year - 2);
+  const recent = could.filter((x) => x.raw && late(x) >= year - 2 && !(night && String(x.raw.release_date || x.raw.first_air_date || '') > night));
   const has = (names) => recent.filter((x) => names.some((n) => (together(n) || [n]).some((p) => personIn(x.raw, p))));
   const only = (l) => (l.length === 1 ? l[0] : (l.filter((x) => x.exact).length === 1 && l.find((x) => x.exact)) || null);
   if (people.length) return only(has(people));
+  const said = ` ${made.map(plain).join(' ')} `;
+  const named = (x) => ['crew', 'cast'].flatMap((f) => list(x.raw.credits && x.raw.credits[f])).map((p) => plain(p.name));
+  const theirs = recent.filter((x) => named(x).some((n) => n.includes(' ') && said.includes(` ${n} `)));
+  if (theirs.length) return only(theirs);
   const exact = recent.filter((x) => x.exact);
-  return exact.length === 1 ? exact[0] : only(has(made));
+  return exact.length === 1 && !(said.trim() && named(exact[0]).length) ? exact[0] : null;
 }
 /** A person by name: only where one of that name is far better known than the next, or there's only one. */
 function personNamed(results, name) {

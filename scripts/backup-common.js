@@ -48,7 +48,7 @@ const SEASON_TABLES = [
   // An episode's questions: what was asked of each episode, how it came out, and what everybody who watched said (0530). A game of them is graded on these every time.
   "story_questions", "story_says", "story_asks", "story_counts", "story_watch",
   // An award show's awards and nominees, which every ballot's picks are of, and who said so (0563).
-  "season_awards", "award_nominees", "award_reads", "award_voices", "award_told", "award_words",
+  "season_awards", "award_nominees", "award_reads", "award_voices", "award_told", "award_words", "award_deserved",
   // What time a season's episodes come out, where its listing doesn't say, and the page that does; and who's said one was out before anybody could (0538).
   "season_hours", "season_outs", "season_calls",
   // A sport's season is its games, and every sports score is read from them each time. No job asks the provider again for one over
@@ -222,6 +222,7 @@ const LATER_TABLES = {
   award_voices: { since: "0565", fill: null },
   award_told: { since: "0565", fill: null },
   award_words: { since: "0566", fill: null },
+  award_deserved: { since: "0569", fill: null },
   point_sets: { since: "0509", fill: null },
   couch_moment_checks: { since: "0506", fill: null },
   couch_moment_looks: { since: "0506", fill: null },

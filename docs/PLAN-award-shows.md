@@ -81,12 +81,13 @@ One film is one fact card, whatever it's up for: that's what makes "also up for"
 | The night | day, hour, channel |
 | Not out yet | it says so, with the day they will be |
 
-**Three smaller questions of their own,** asked by our bot once the nominees are in, and never of anybody pasting (`award-asks.ts`; migration 0566):
+**Four smaller questions of their own,** asked by our bot once the nominees are in, and never of anybody pasting (`award-asks.ts`; migrations 0566 and 0569), behind anything somebody's waiting for. A big ceremony is eight or nine asks over a few hours, and one added the same day works with none of them:
 
 | | |
 |---|---|
 | **How likely** | every nominee, out of 100, by codes, from critics' predictions printed before the night. Never a bookmaker's or a betting market's. Shown as points, never as a percentage (section 6). Inside the nominees' question it came back empty every time; by itself it came back whole. Three tries at most. Until it's in, or with no bot, every pick's a point. **Settled once somebody's picked:** what a pick's worth never moves after that |
-| **The short words** | an award's name in two or three words, what it's for and how widely it's known; one plain line on a film or show; the one thing most people know somebody from; who sings a song from a film. By codes, 110 at a time. *Not tried on ChatGPT yet* |
+| **The short words** | an award's name in two or three words, what it's for and how widely it's known; the one thing most people know somebody from; who sings a song from a film (one name or two; with more it's its writers, and nobody's shown). By codes, 110 at a time. *Tried:* 28 awards of 28 and 99 people of 99 |
+| **A line on each film and show** | who it's about and what makes it different from any other, sixteen at a time, each searched for. Asked with everything else it came back with lines that fit a hundred films. "—" is a good answer, and a line that says nothing is dropped (`saysNothing`): the card says what it is without one. Nothing that's happened in a show since it began: a line on one in its second year gave a death away. A dash is asked once more a week later, and never again. Stand-up isn't asked about. *Tried* on the 74 films and shows at the 2027 Golden Globes: 72 lines, 2 dashes |
 | **What time it starts** | three days before and again that day. The listing and the answer can disagree: **the earlier one is when picks lock**. Never more than three hours earlier, never over a time a person set, and never once it's begun |
 
 *The code doesn't already ask how likely anything is, out of 100.* I looked for it: "What happens next?" pays by how many choices there are, and sports' odds are worked out from scores. This is the first.
@@ -154,7 +155,7 @@ Fetched free by a program once the list is in, one thing at a time. A nominee wi
 
 Kept six months at most, as TMDB says; the app asks again at five. TMDB needs a licence before anything's charged for.
 
-**Only where it's sure.** Found by name, a film or a show has to have that title (or go on from it after a mark), have been on in the year or so before, and have whoever's up for an award for it in its credits. An album or a song needs its artist, a podcast its very name. Anything less is a name on a plain tile, which looks fine.
+**Only where it's sure.** Found by name, a film or a show has to have that title (or go on from it after a mark), have been on in the year or so before, and have whoever's up for an award for it in its credits. Where the page names who made it and the credits name none of them, it's another film of that name; so is one that came out after the night. An album or a song needs its artist, a podcast its very name. Two names never get one person's face: their film's picture is both of theirs. Anything less is a name on a plain tile, which looks fine. *Ran* on real answers (`scripts/dev-test/award-pictures.js`): the 2027 Golden Globes' 170 rows, every picture the right one, and the seven with none of their own (four pairs, a group, somebody with no photo there, and a song) have their film's; last year's Oscars' 125, all right, the short films with them.
 
 **"Not this one".** On every picture, at the desk: the next of its own comes in its place, then none, for everybody and in every award show it's in, and asking TMDB again doesn't bring it back. A person looks through them before an award show goes up. "That's somebody else" takes the whole card off one nominee. *As built*, migration 0568.
 

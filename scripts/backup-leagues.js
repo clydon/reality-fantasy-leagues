@@ -251,6 +251,7 @@ const GROUP_SLICES = {
   award_voices: `season_id = ANY($S::uuid[]) AND (couch_id IS NULL OR couch_id IN ${COUCHES}) AND (source <> 'self' OR by_user IN ${PEOPLE})`,
   award_words: "season_id = ANY($S::uuid[])",
   award_told: `season_id = ANY($S::uuid[]) AND user_id IN ${PEOPLE}`,
+  award_deserved: `season_id = ANY($S::uuid[]) AND user_id IN ${PEOPLE}`,
   season_outs: "season_id = ANY($S::uuid[]) AND user_id IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[]))",
   research_asks: "season_id = ANY($S::uuid[])",
   season_catchups: "season_id = ANY($S::uuid[])",

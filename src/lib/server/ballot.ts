@@ -1,3 +1,4 @@
+import { saysNothing } from "@/lib/game/awards/ask.js";
 import { ballotOf, FIRST, levelBy, sheetOrder } from "@/lib/game/awards/ballot.js";
 import { knownTonight } from "@/lib/game/awards/facts.js";
 import { plain } from "@/lib/game/awards/names.js";
@@ -183,8 +184,8 @@ async function factsIn(seasonId: string): Promise<Map<string, { scene: Scene | n
   );
   return new Map(rows.map((r) => [`${r.award_key}/${r.key}`, { scene: r.scene, fact: r.fact, work: r.work_fact, data: r.data, film: r.film }]));
 }
-/** The first sentence, where it's short enough to sit on a card. */
-const oneLine = (about: string | null | undefined): string | null => ((s) => (s && s.length <= 140 ? s : null))(/^.*?[.!?](?=\s|$)/.exec(about ?? "")?.[0]);
+/** The first sentence, where it's short enough to sit on a card and says something. */
+const oneLine = (about: string | null | undefined, name = ""): string | null => ((s) => (s && s.length <= 140 && !saysNothing(s, name) ? s : null))(/^.*?[.!?](?=\s|$)/.exec(about ?? "")?.[0]);
 
 async function nomineesOf(seasonId: string, awards: Award[], ballot: Map<string, SeeKeyItem>, words: Awaited<ReturnType<typeof awardWords>>): Promise<Map<string, BallotNominee[]>> {
   const facts = await factsIn(seasonId);
@@ -201,7 +202,7 @@ async function nomineesOf(seasonId: string, awards: Award[], ballot: Map<string,
           const person = a.kind === "person";
           const own = f?.data ?? null;
           const film = person || a.kind === "song" ? (f?.film ?? null) : own;
-          const line = person ? (words.people.get(plain(n.name)) ?? knownTonight(own, f?.fact ? (upFor.get(f.fact) ?? []) : [])[0]?.name ?? null) : (words.works.get(plain(n.name)) ?? own?.line ?? oneLine(own?.about));
+          const line = person ? (words.people.get(plain(n.name)) ?? knownTonight(own, f?.fact ? (upFor.get(f.fact) ?? []) : [])[0]?.name ?? null) : (words.works.get(plain(n.name)) || oneLine(own?.about, n.name));
           const play: BallotNominee["play"] = f?.scene
             ? { is: "scene", ...f.scene }
             : own?.play
