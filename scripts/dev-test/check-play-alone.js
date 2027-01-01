@@ -4,6 +4,7 @@
 //
 //   node scripts/dev-test/check-play-alone.js [parts, by comma: back,live,reload,tabs,signal,ends,overtime,tie,off,down,nothing,quick,door,week,odds]
 //        [--games=401873136,401873137] (back's) [--dir=.play] [--shots=<dir>]
+//        live --league=basketball/nba [--event=401810157]     that part, on another sport's kept game (play-stage.js says where they are)
 //
 //   back      a game played back whole: some answered, some let go, put down twice. Every question is the one questionsOf (or, walking in,
 //             firstAt) has at that play and nothing later; every result standingOf's, never before its play; the bank ledgerOf's; the score,
@@ -36,6 +37,8 @@ const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.
 const PARTS = (args.find((a) => !a.startsWith("--")) ?? "back,live,reload,tabs,signal,ends,overtime,tie,off,down,nothing,quick,door,week,odds").split(",");
 const DIR = path.resolve(arg("dir", path.join(ROOT, ".play")));
 const SHOTS = arg("shots", null);
+const LEAGUE = arg("league", "football/nfl");
+const FOOTBALL = LEAGUE === "football/nfl";
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let [passed, failed] = [0, 0];
 const ok = (cond, what, more = "") => {
@@ -53,7 +56,7 @@ const look = (p) =>
   p.evaluate(() => {
     const g = document.querySelector("[data-play]");
     const d = (e) => (e ? { ...e.dataset } : null);
-    const rows = [...document.querySelectorAll("[data-sport-play]")].map((x) => x.dataset.sportPlay);
+    const rows = [...document.querySelectorAll("[data-sport-play],[data-play-line]")].map((x) => x.dataset.sportPlay ?? x.dataset.playLine);
     return {
       at: document.querySelector("[data-end]") ? "end" : g ? "game" : document.querySelector("[data-door]") ? "door" : document.querySelector("[data-missing]") ? "missing" : "none",
       ...(d(g) ?? {}),
@@ -89,10 +92,11 @@ function truth(g, s) {
   // The page's own game comes with what it was read as (scripts/play/keep-game.js).
   const own = JSON.parse(fs.readFileSync(path.join(ROOT, "src/play/kept-game.json"), "utf8"));
   if (own.facts.event === g.event && g.state !== "live") return { ...own, input: (plays, first, men = own.averages) => inputOf(own.facts, plays, men, first ? [first] : []) };
-  const facts = factsOf(g.event, g.summary);
-  const page = (id) => s.teamPage(id);
+  const league = g.league ?? "football/nfl";
+  const facts = factsOf(g.event, g.summary, league);
+  const page = (id) => s.teamPage(id, league);
   const less = linesOf(facts);
-  const averages = facts.sides.flatMap((x) => averagesOf(page(x.id), x.id, g.state === "live" ? null : less));
+  const averages = facts.sides.flatMap((x) => averagesOf(page(x.id), x.id, g.state === "live" ? null : less, league));
   return { facts, averages, input: (plays, first, men = averages) => inputOf(facts, plays, men, first ? [first] : []) };
 }
 
@@ -241,18 +245,18 @@ async function watchLive(s, { until = null, each = async () => {}, answer = (n) 
   return x;
 }
 /** A recorded game on now, joined at the first play of a quarter (or any moment). */
-async function liveStage(event, { quarter = 1, after = 0, more = [], ...o } = {}) {
-  const g = { ...recorded(event), state: "live" };
-  const f = factsOf(event, g.summary);
+async function liveStage(event, { quarter = 1, after = 0, more = [], league = "football/nfl", ...o } = {}) {
+  const g = { ...recorded(event, league), state: "live" };
+  const f = factsOf(event, g.summary, league);
   g.from = timeOf(f.plays.find((p) => p.period === quarter)) + after;
   const s = await stage({ games: [g, ...more], now: g.from, dir: DIR, pictures: false, ...o });
   return { s, g, t: truth(g, s) };
 }
 
 RUN.live = async () => {
-  const event = "401873136";
-  const { s, g, t } = await liveStage(event, { after: 4 * min, more: [recorded("401873137")] });
-  const name = "live";
+  const event = FOOTBALL ? "401873136" : arg("event", LEAGUE === "hockey/nhl" ? "401803462" : "401810157");
+  const { s, g, t } = await liveStage(event, { after: 4 * min, more: [recorded("401873137")], league: LEAGUE });
+  const name = FOOTBALL ? "live" : `live, ${LEAGUE}`;
   await enter(s, event);
   await s.run(2500);
   const first = await look(s.page);

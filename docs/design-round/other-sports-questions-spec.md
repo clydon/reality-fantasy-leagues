@@ -163,6 +163,9 @@ asks for it in one place (`src/play/league.ts useLeague`). `#nba-401810157` is a
 | The computers (`computers.ts`) | As they are. Over 40 games each, the best of them ends a night ahead 56 times in 100 in both sports, and the least good 43 |
 | On Home, whichever show you're on | Football's band is there whenever there's a game. One of these is there only with somebody in it, or where it's your team's or one you were just in: they're on every night (`lib/sports/lobbies.ts bandOf`) |
 
+**Somebody who walks in** between breaks is asked one about the rest of a half or of the game, at once, with the ball in play. At a break the next play shuts a question; here there's one every few seconds, so it's changed
+only by what settles it, by a fifth of what it's waiting on (two of somebody's ten points), or by a goal (`call-fair.ts`). Till the whole-game walk found it, every one of these was given back a second after it came up.
+
 **What people can ask** (in a room; there's none alone): the same five for everybody, each as it stands now. It comes up in the place of one of ours about the next few minutes, or beside a long one. In a public room it says how
 many have asked and never who.
 
@@ -179,6 +182,11 @@ many have asked and never who.
 - **One's dropped** once there are no more turns: under two minutes of the 4th quarter, under three of the 3rd period, or that period's last television timeout gone by.
 
 **Football's alone for now:** lobby trivia, squares, pick'em, pick 3, the numbers panel, half-time's quiz, the fans from Reddit, and a game played back. A second sport's room is the questions, the talk, the points and the plays.
+
+**A whole night, walked:** `scripts/dev-test/room-game.js` plays a kept game in a room from before it starts to how everybody did, in minutes: the rooms' own code, three phones that think with the page's own code (one
+with its television half a minute behind), pretend ones for the rest, and with `--pages=390,360` the built page. `--now` does it on a real game that's on, read as one phone reads it.
+
+- **ESPN's live hockey scoreboard names the last play**, with its id (asked January 1, 2:13 PM, in the 1st at Nashville), and its clock there is time left: the whole game is fetched only when there's a play more.
 
 **Every phone works the questions out for itself**, so they have to come out the same: `scripts/dev-test/check-rooms-agree.js`, over 40 kept games of each, with numbers the same, slightly different, half there and not there at all.
 
