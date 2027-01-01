@@ -50,25 +50,34 @@ test("everybody's points and places, episode by episode", async () => {
   assert.ok(rows.some((r) => r[2] > 0), "somebody has scored");
 });
 
-test("a captain can be put in till one's been named in what's been played; from then on it's what they scored by", async () => {
+test("a captain can be put in any time, and counts from the next one on; once one's been played with it, it's what they scored by", async () => {
   const g = on("fantasy");
   const stood = { played: await playedOf("L", g.s) };
   assert.equal(safeOpen(g.now()).captain, true);
   assert.ok(tap(g, { put: "captain" }));
   await unmoved("L", g.s, stood);
+  assert.equal(S.gameOf(g.s).score.captain.from, 6, "everybody has one, chosen or not: so from the next one on");
+  const A = S.ActiveRosterLogic;
+  assert.deepEqual([A.captainFor(g.s, "ep5", "bo"), A.captainFor(g.s, "ep6", "bo")], [null, "c5"]);
   assert.ok(tap(g, { set: ["captain", "times", 3] }));
   await unmoved("L", g.s, stood);
+  assert.ok(tap(g, { take: ["captain"] }));
+  assert.equal(S.gameOf(g.s).score.captain, undefined);
+  assert.ok(tap(g, { put: "captain" }));
   // It's played with, once.
-  g.s.episodes[4].captains = { bo: "c5" };
+  g.s.episodes[5].scoringEvents.push({ id: "e6", type: "individualImmunity", castawayId: "c5" });
+  g.s.episodes[5].resultsStage = "final";
+  const after = () => ({ ...g.now(), gone: 6 });
   const then = { played: await playedOf("L", g.s) };
-  assert.equal(isOpen(safeOpen(g.now()), "captain.times"), false);
+  assert.equal(isOpen(safeOpen(after()), "captain.times"), false);
+  assert.equal(safeOpen(after()).captain, undefined);
   const { captain, ...score } = S.gameOf(g.s).score;
   void captain;
-  const without = { ...g.now(), spec: { ...S.gameOf(g.s), score } };
-  assert.equal(safeOpen(without).captain, undefined, "nor put in again: whoever was named there would count again");
-  // And put in anyway, the guard has it: a captain's points from an episode that's been would move.
-  S.setGame(g.s, { ...S.gameOf(g.s), score: { ...S.gameOf(g.s).score, captain: { times: 2 } } }, { ctx: g.ctx });
+  // And taken out anyway, or counted from the start, the guard has it: points from an episode that's been would move.
+  for (const captain of [undefined, { times: 2 }]) {
+  S.setGame(g.s, { ...S.gameOf(g.s), score: { ...score, ...(captain ? { captain } : {}) } }, { ctx: g.ctx });
   await assert.rejects(unmoved("L", g.s, then), (e) => e.status === 409 && /already played for/.test(e.message));
+  }
 });
 
 test("only an episode still to come can count double, on or off; and by how much, only while all of it is", async () => {

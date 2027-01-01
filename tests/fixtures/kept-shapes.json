@@ -4,16 +4,16 @@
     "shape": "6e1c826a3715"
   },
   "games": {
-    "n": 3,
-    "shape": "069c778d29d0"
+    "n": 4,
+    "shape": "ff072333504d"
   },
   "game": {
-    "n": 3,
-    "shape": "0a2c376a13eb"
+    "n": 4,
+    "shape": "8223b40e72e9"
   },
   "games-others": {
-    "n": 3,
-    "shape": "734d73d01c05"
+    "n": 4,
+    "shape": "c5a3b7def50b"
   },
   "episodes": {
     "n": 1,
@@ -97,7 +97,7 @@
   },
   "watch-card": {
     "n": 2,
-    "shape": "0a06f1a34bcc"
+    "shape": "8ea58fc29467"
   },
   "moment-votes": {
     "n": 1,
@@ -145,7 +145,7 @@
   },
   "home": {
     "n": 4,
-    "shape": "e4e1636eef11"
+    "shape": "33cb4730834a"
   },
   "couch-hub": {
     "n": 4,
@@ -153,7 +153,7 @@
   },
   "on-now": {
     "n": 1,
-    "shape": "3060de2f26b8"
+    "shape": "bfac31b7ddac"
   },
   "couch-teams": {
     "n": 1,

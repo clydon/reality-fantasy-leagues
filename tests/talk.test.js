@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { foldTalk, counter, countWords, missedBefore, standsFor, topOf, nextNow, footFor, isQuiet, thin, readNext, heldFor, plainSince, tallOf, TWO_LINES } = jiti("../src/lib/talk.ts");
+const { foldTalk, counter, countWords, missedBefore, standsFor, topOf, nextNow, footFor, isQuiet, thin, readNext, heldFor, plainSince, tallOf, TWO_LINES, cameIn, intoFor, firstOf, inMinutes } = jiti("../src/lib/talk.ts");
 
 const S = 1000;
 const MIN = 60 * S;
@@ -202,4 +202,39 @@ test("reading a stretch whole: whole minutes, no more than a read holds", () => 
   assert.deepEqual(readNext(0, 60 * MIN, flat(10)), { from: 0, to: 10 * MIN });
   assert.deepEqual(readNext(0, 60 * MIN, flat(100)), { from: 0, to: 3 * MIN });
   assert.deepEqual(readNext(0, 60 * MIN, flat(900)), { from: 0, to: 1 * MIN }, "never nothing");
+});
+
+// ---- coming in (1199) ----
+
+test("all that's been said is asked for as you come to a moment: opened, moved, or the phone put away", () => {
+  const at = (moment, wall) => ({ moment, wall });
+  assert.ok(cameIn(null, at(0, 0)), "just opened");
+  assert.ok(!cameIn(at(0, 0), at(1 * S, 1 * S)), "the clock running on");
+  assert.ok(!cameIn(at(9 * MIN, 0), at(9 * MIN, 1 * S)), "paused, it stands still");
+  assert.ok(cameIn(at(20 * MIN, 0), at(19 * MIN, 1 * S)), "gone back");
+  assert.ok(cameIn(at(20 * MIN, 0), at(41 * MIN, 1 * S)), "gone on");
+  // Asleep: the clock ran on exactly as the wall did, and nothing was read in between.
+  assert.ok(cameIn(at(20 * MIN, 0), at(40 * MIN, 20 * MIN)), "asleep for twenty minutes");
+  assert.ok(!cameIn(at(20 * MIN, 0), at(21 * MIN, 1 * MIN)), "a tab behind another, looked at once a minute");
+});
+
+test("how far in is asked for in whole minutes, the minute you're in and never before it began", () => {
+  assert.equal(intoFor(24 * MIN, MIN), 23 * MIN);
+  assert.equal(intoFor(24 * MIN + 1, MIN), 24 * MIN, "the minute you're part way through: the end of it is held here till it's due");
+  assert.equal(intoFor(0, MIN), 0);
+  assert.equal(intoFor(30 * S, MIN), 0);
+});
+
+test("when the first comment is: the server's word for it, or one read since; never an older one, nor of a thread switched off", () => {
+  const next = [{ sub: "survivor", at: 54 * S }, { sub: "Other", at: 20 * S }];
+  assert.equal(firstOf({ next, pool: [], begins: 0, off: [] }), 20 * S);
+  assert.equal(firstOf({ next, pool: [], begins: 0, off: ["other"] }), 54 * S);
+  assert.equal(firstOf({ next: [], pool: [c(-5 * S), c(80 * S), c(30 * S, { score: -9 })], begins: 0, off: [] }), 80 * S);
+  assert.equal(firstOf({ next: [], pool: [], begins: 0, off: [] }), null);
+});
+
+test("how long till it, in a game: minutes, never the game's own clock", () => {
+  assert.equal(inMinutes(20 * S), "in a minute");
+  assert.equal(inMinutes(61 * S), "in 2 min");
+  assert.equal(inMinutes(12 * MIN), "in 12 min");
 });

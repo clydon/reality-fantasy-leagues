@@ -189,11 +189,10 @@ test("A card whose mechanism the show doesn't have stays off with its own reason
   for (const pg of [DWTS, TRAITORS]) off("spread", pg, "Nobody on the show is in a group (a tribe, a team): there's nothing to spread across");
   for (const pg of [DWTS, TRAITORS, CHALLENGE]) off("split", pg, "A jury vote split needs a finale a jury decides");
   for (const pg of [DWTS, CHALLENGE]) {
-    off("traitors", pg, "Nobody on this show is voted out by the others: a secret role here scores when someone goes home (out)");
     off("bounty", pg, "Nobody on this show is voted out by the others, so there's no vote for a bounty");
   }
   // Big Brother has a jury and votes: those cards play there.
-  for (const id of ["split", "traitors", "bounty"]) plays(id, BB);
+  for (const id of ["split", "bounty"]) plays(id, BB);
   // A talk show nobody leaves: the reason is that, not the moment its questions lack.
   for (const id of ["sheet", "bank", "props", "parlay"]) off(id, SNL, "The show's results don't say who goes home or wins");
 });

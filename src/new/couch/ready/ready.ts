@@ -60,7 +60,7 @@ export const answerOf = (a: Extract<FirstAsk, { kind: "question" }>, value: stri
 /** The order the kinds come in: a story's own, where it's a story (elsewhere it waits its turn: ELSEWHERE); else one face first, then a team, a guess at the end, and ways to play they may not know. Each asks something
  *  the ones before it don't (a pool with two lives is a pool's setting). A kind that can't play here is passed over, so a show where
  *  nobody goes home still opens on a question about its own people. */
-const ORDER = ["see", "picks", "outlast", "seasonpred", "fantasy", "coop", "hat", "most", "bank", "guillotine", "majority", "sheet", "traitors", "confidence", "host", "cap", "calls"];
+const ORDER = ["see", "picks", "outlast", "seasonpred", "fantasy", "coop", "hat", "most", "bank", "guillotine", "majority", "sheet", "confidence", "host", "cap", "calls"];
 
 /** Any other show's: who stays and who lasts are what those are watched for, then what else might happen. */
 const ELSEWHERE = ["picks", "outlast", "see", ...ORDER.filter((id) => !["picks", "outlast", "see"].includes(id))];
@@ -80,7 +80,7 @@ export const byEpisode = (line: string, ep: string) =>
   line.replace(/\ba week\b/g, `${/^[aeiou]/i.test(ep) ? "an" : "a"} ${ep}`).replace(/\b(each|every) week\b/g, `$1 ${ep}`).replace(/\bweek's/g, `${ep}'s`);
 
 /** The kinds that need a few episodes to be a game at all: somebody out each time, a price that moves, a run of matchups. */
-export const LONG_KINDS = new Set(["guillotine", "market", "h2h", "coop", "hat", "fantasy", "cap", "draft", "teams", "race", "auction", "bestball", "twist", "reverse", "onemoment", "bounty", "traitors", "objectives"]);
+export const LONG_KINDS = new Set(["guillotine", "market", "h2h", "coop", "hat", "fantasy", "cap", "draft", "teams", "race", "auction", "bestball", "twist", "reverse", "onemoment", "bounty", "objectives"]);
 
 export interface Ready {
   base: Base;
@@ -125,7 +125,6 @@ const WHY: Record<string, string> = {
   guillotine: "Somebody goes every episode",
   majority: "How well do you know your couch?",
   sheet: "A few quick guesses",
-  traitors: "Two of you have a secret",
   confidence: "How sure are you?",
   host: "You ask the questions",
   cap: "A team on a budget",

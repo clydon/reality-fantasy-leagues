@@ -55,6 +55,8 @@ const NOT_OURS = {
   "src/new/show/replace/faces.tsx#TeamLine": FILLED,
   "src/new/show/story/choices.tsx#WallRow": FILLED,
   "src/new/show/story/result.tsx#Result": ROW,
+  "src/new/ui/captain.tsx#CaptainTray": "the few you've just tapped, under the wall they came from, where every face has its i",
+  "src/new/ui/captain.tsx#CaptainPick": "your own team, on the page or the sheet it's drawn on, where every face has its card: here a tap is who scores double",
   "src/new/show/dock.tsx#SlotRow": PAIR,
   "src/new/show/dock.tsx#GroupRows": PAIR,
   "src/new/show/league-moments.tsx#PairSlotPanel": PAIR,

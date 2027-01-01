@@ -26,6 +26,7 @@ import type { LeagueTable, PlayerGame } from "@/lib/server/sports/leaders";
 import type { ChatLine } from "@/lib/server/couch-chat";
 import { isJustMe, setJustMe, useJustMe } from "./just-me";
 import { passOf } from "./pass";
+import { copyQuery, myCopy } from "./show/my-copy";
 import { afterSaying } from "@/lib/after-saying";
 import type { RoomChat, RoomLine } from "@/lib/server/league-chat";
 import type { Backstage, Chosen, PasteResult } from "@/lib/server/backstage";
@@ -284,8 +285,6 @@ export interface Move {
   leagueName: string;
   episode?: number;
   deadline?: string | null;
-  /** "lineup": everyone's in, and nobody is the captain (action-items.js). */
-  captain?: boolean;
   /** "twist": why it's yours ("You scored most in Ep 8"). */
   detail?: string;
   /** For an episode that's aired, open to you because you play at your own pace (docs/PLAN-own-pace-games.md) until you've
@@ -3270,6 +3269,7 @@ export const watchApi = {
       seasonUrl(seasonId, `/watch/${episode}`, {
         ...couchQuery(couchId),
         at: String(Math.floor(at)),
+        ...copyQuery(seasonId, episode),
         since: String(Math.floor(since)),
         // The last answer's own time: what's been said since at a moment already passed comes too.
         ...(heard !== null ? { heard: String(heard) } : {}),
@@ -3283,7 +3283,7 @@ export const watchApi = {
     ),
   /** Your watch along's clock for the couch (who's on now): when it starts, pauses or moves; a paused one's beat; closing it. */
   session: (seasonId: string, couchId: string | null, episode: number, body: { at: number; mode: WatchMode; running: boolean; ad: boolean } | { beat: true } | { at: number; leave: true }) =>
-    post<SessionWrite>(seasonUrl(seasonId, `/watch/${episode}/session`, couchQuery(couchId)), "at" in body ? { ...body, at: Math.floor(body.at) } : body),
+    post<SessionWrite>(seasonUrl(seasonId, `/watch/${episode}/session`, couchQuery(couchId)), "at" in body ? { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) } : body),
   /** Closing (or the page going away): sent even as the page unloads. */
   leave: (seasonId: string, couchId: string | null, episode: number, at: number) => {
     void fetch(seasonUrl(seasonId, `/watch/${episode}/session`, couchQuery(couchId)), {
@@ -3295,7 +3295,7 @@ export const watchApi = {
   },
   /** Kept till it's answered (src/new/outbox.ts), at the moment it was said; `done` is { reaction }. */
   say: (seasonId: string, couchId: string | null, episode: number, body: { at: number; kind: string; text?: string; gif?: Gif }) =>
-    outbox.put({ kind: "say", url: seasonUrl(seasonId, `/watch/${episode}`, couchQuery(couchId)), undo: `/api/seasons/${seasonId}/watch/${episode}/:key?sent=1`, body: { ...body, at: Math.floor(body.at) }, note: { place: `watch:${seasonId}:${episode}:${couchId}` } }),
+    outbox.put({ kind: "say", url: seasonUrl(seasonId, `/watch/${episode}`, couchQuery(couchId)), undo: `/api/seasons/${seasonId}/watch/${episode}/:key?sent=1`, body: { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) }, note: { place: `watch:${seasonId}:${episode}:${couchId}` } }),
   unsay: (seasonId: string, episode: number, id: string) => outbox.put({ kind: "unsay", slot: `unsay:${id}`, method: "DELETE", url: `/api/seasons/${seasonId}/watch/${episode}/${encodeURIComponent(id)}` }),
   gifs: (q: string) => get<{ gifs: GifHit[] }>(`/api/gifs${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
 };
@@ -3307,16 +3307,16 @@ export const scoreApi = {
   locks: (seasonId: string, couchId: string | null, episode: number) => get<{ locks: LiveLock[] }>(seasonUrl(seasonId, `/watch/${episode}/locks`, couchQuery(couchId))),
   /** Kept till it's answered, as the rest of these taps are (src/new/outbox.ts): `done` is { id, agreed }. */
   add: (seasonId: string, couchId: string | null, episode: number, body: ScoreAdd) =>
-    outbox.put({ kind: "score", url: seasonUrl(seasonId, `/watch/${episode}/results`, couchQuery(couchId)), undo: `/api/seasons/${seasonId}/watch/${episode}/results/:key?sent=1`, body: { ...body, at: Math.floor(body.at) } }),
+    outbox.put({ kind: "score", url: seasonUrl(seasonId, `/watch/${episode}/results`, couchQuery(couchId)), undo: `/api/seasons/${seasonId}/watch/${episode}/results/:key?sent=1`, body: { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) } }),
   /** Score it by stage (docs/PLAN-watch-along-split.md W4): what's known of a stage's outcome (its entry) at your moment. */
   stage: (seasonId: string, couchId: string | null, episode: number, entry: string, at: number) =>
-    get<StageRead>(seasonUrl(seasonId, `/watch/${episode}/results`, { ...couchQuery(couchId), entry, at: String(Math.floor(at)) })),
+    get<StageRead>(seasonUrl(seasonId, `/watch/${episode}/results`, { ...couchQuery(couchId), entry, at: String(Math.floor(at)), ...copyQuery(seasonId, episode) })),
   /** A covered result's tap (W5): which part it's from, who marked it, when that part usually comes; never what it is. */
   covered: (seasonId: string, couchId: string | null, episode: number, id: string, at: number) =>
-    get<CoveredRead>(seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, { ...couchQuery(couchId), at: String(Math.floor(at)) })),
+    get<CoveredRead>(seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, { ...couchQuery(couchId), at: String(Math.floor(at)), ...copyQuery(seasonId, episode) })),
   /** Confirm a side of a split, or hide one for yourself. */
   act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { action: "confirm"; at: number } | { action: "hide" }) =>
-    outbox.put({ kind: "result", slot: `result:${id}`, url: seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, couchQuery(couchId)), body: "at" in body ? { ...body, at: Math.floor(body.at) } : body }),
+    outbox.put({ kind: "result", slot: `result:${id}`, url: seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, couchQuery(couchId)), body: "at" in body ? { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) } : body }),
   /** Open a covered one: what it says is in the read after, so it's nothing without a signal. */
   reveal: (seasonId: string, couchId: string | null, episode: number, id: string) =>
     post<{ ok: true }>(seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, couchQuery(couchId)), { action: "reveal" }),
@@ -3328,20 +3328,20 @@ export const scoreApi = {
 export const showCallsApi = {
   /** `shut`: the night's polls put away on this phone (show/night-polls.tsx). */
   read: (seasonId: string, couchId: string | null, episode: number, at: number | null, shut: string[] = []) =>
-    get<CallsRead>(seasonUrl(seasonId, `/watch/${episode}/calls`, { ...couchQuery(couchId), ...(at == null ? {} : { at: String(Math.floor(at)) }), ...(shut.length ? { shut: shut.join(",") } : {}) })),
+    get<CallsRead>(seasonUrl(seasonId, `/watch/${episode}/calls`, { ...couchQuery(couchId), ...(at == null ? {} : { at: String(Math.floor(at)), ...copyQuery(seasonId, episode) }), ...(shut.length ? { shut: shut.join(",") } : {}) })),
   /** What you say to one of the night's polls: kept till it's answered, as a call's is. `asked`: where your clock was as it came up. */
   poll: (seasonId: string, couchId: string | null, episode: number, body: { poll: string; answer: string; at: number; asked: number; shut: string[] }) =>
     outbox.put({
       kind: "poll",
       slot: `poll:${seasonId}:${episode}:${body.poll}`,
       url: seasonUrl(seasonId, `/watch/${episode}/polls`, couchQuery(couchId)),
-      body: { ...body, at: Math.floor(body.at), asked: Math.floor(body.asked) },
+      body: { ...body, at: Math.floor(body.at), asked: Math.floor(body.asked), ...myCopy(seasonId, episode) },
       note: { value: body.answer },
     }),
   make: (seasonId: string, couchId: string | null, episode: number, body: { offer: string; at: number; span?: number; mode?: "stream" | "live"; question?: string; choices?: string[]; people?: boolean; pair?: string[]; line?: number; answer?: string | null; bots?: number }) =>
-    post<{ id: string; undoUntil: number; tells?: string[] }>(seasonUrl(seasonId, `/watch/${episode}/calls`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
+    post<{ id: string; undoUntil: number; tells?: string[] }>(seasonUrl(seasonId, `/watch/${episode}/calls`, couchQuery(couchId)), { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) }),
   act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { answer: string | null; at?: number; before?: boolean } | { said: string; at: number } | { end: true } | { carry: true } | { uncarry: true } | { letGo: true }) =>
-    post<{ ok: true; id?: string; undoUntil?: number }>(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)), "at" in body && typeof body.at === "number" ? { ...body, at: Math.floor(body.at) } : body),
+    post<{ ok: true; id?: string; undoUntil?: number }>(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)), "at" in body && typeof body.at === "number" ? { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) } : body),
   /** Your answer while you watch, or what happened on the couch's own: kept till it's answered (src/new/outbox.ts). `stopped`: it's open where you are, and
    *  the couch can't have heard where that is.
    *  `had`: you'd one in already. */
@@ -3350,13 +3350,13 @@ export const showCallsApi = {
       kind: "answer" in body ? "call" : "said",
       slot: `${"answer" in body ? "call" : "said"}:${id}`,
       url: seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)),
-      body: { ...body, at: Math.floor(body.at) },
+      body: { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) },
       stands: had,
       note: { value: "answer" in body ? body.answer : body.said },
     }),
   /** Undo within 10 s; with `at` (your clock), delete one you made while it's open. */
   undo: async (seasonId: string, couchId: string | null, episode: number, id: string, at?: number) => {
-    const res = await fetch(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, { ...couchQuery(couchId), ...(at == null ? {} : { at: String(Math.floor(at)) }) }), { method: "DELETE" });
+    const res = await fetch(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, { ...couchQuery(couchId), ...(at == null ? {} : { at: String(Math.floor(at)), ...copyQuery(seasonId, episode) }) }), { method: "DELETE" });
     const out = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't delete it (${res.status})`), { status: res.status });
   },
@@ -4105,20 +4105,24 @@ export function useRedditAdded(place: RedditPlace, couchId: string | null, on: b
     staleTime: 50_000,
     retry: 0,
   });
+  const key = placeKey(place);
+  const kept = useMemo(() => (typeof window === "undefined" ? null : keptTalk.of(key)?.theirs), [key]);
   const added = q.data?.added ?? [];
   const again = async () => {
     pickedAt.set(placeKey(place), Date.now());
     await client.invalidateQueries({ queryKey: ["new-design", "reddit-added"] });
-    if ("season" in place) void client.invalidateQueries({ queryKey: ["new-design", "reddit-history"] });
-    await client.invalidateQueries({ queryKey: ["new-design", "season" in place ? "reddit-episode" : "reddit-game"] });
+    await Promise.all([client.invalidateQueries({ queryKey: ["new-design", "reddit-open"] }), client.invalidateQueries({ queryKey: ["new-design", "reddit-around"] })]);
   };
   return {
     ready: !on || q.isFetched,
     added,
-    ids: added
-      .filter((t) => t.whose !== "everyone")
-      .map((t) => t.id)
-      .join(","),
+    // (Till they're read, what they were here last time.)
+    ids: q.data
+      ? added
+          .filter((t) => t.whose !== "everyone")
+          .map((t) => t.id)
+          .join(",")
+      : (kept ?? ""),
     /** `upto`: behind live, your moment in the thread's own time. */
     look: (ask: { q?: string; link?: string }, upto: number | null) =>
       get<{ threads: OfferedThread[]; why: string | null }>(`/api/reddit/find?${placeQuery(place)}${ask.q ? `&q=${encodeURIComponent(ask.q)}` : ""}${ask.link ? `&link=${encodeURIComponent(ask.link)}` : ""}${upto != null ? `&upto=${Math.round(upto)}` : ""}`),
@@ -4134,23 +4138,143 @@ export function useRedditAdded(place: RedditPlace, couchId: string | null, on: b
   };
 }
 
-/** A game's Reddit threads and their newest comments (docs/PLAN-live-view.md slices 3-4; /api/reddit/game), asked every 10 s while
- *  the live view's open live, 20 s behind (shared at the edge: one read a game, whoever's watching). */
-export function useRedditGame(league: string, teams: string[], names: string[], startsAt: string | null, on: boolean, win: RedditWindow | null = null, theirs = "") {
-  const q = new URLSearchParams({ league, teams: teams.join(","), names: names.join(","), at: startsAt ?? "", ...(win ? { from: String(win.from), to: String(win.to) } : {}) });
-  return useQuery({
-    queryKey: ["new-design", "reddit-game", league, teams.join(","), startsAt, win?.from ?? null, theirs],
-    queryFn: () =>
-      get<{ threads: ThreadInUse[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[] }>(
-        `/api/reddit/game?${q}${pickedV({ league, teams, at: startsAt ?? "" }, theirs)}`
-      ),
-    placeholderData: keepPreviousData,
-    enabled: on && !!startsAt && teams.length > 0,
-    refetchInterval: win ? 20_000 : 10_000,
+// ---- a thread, read into the talk ----
+
+/** An episode's thread or a game's as it's read: who's talking in it, and its comments around your moment (live: the newest). */
+export type ThreadRead = { threads: ThreadInUse[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[]; airAt?: number | null; names?: string[]; away?: boolean };
+/** All of it at once, for somebody who's just come to where they are: what was said before then too (the best of each minute, every one counted), and where nothing has been
+ *  since it began, when the first is (`next`). `of`: what it's a thread for. */
+export type ThreadOpened = ThreadRead & {
+  of?: string;
+  history?: import("@/lib/server/reddit").RedditComment[];
+  counts?: import("@/lib/server/reddit").RedditCounts[];
+  filling?: boolean;
+  next?: { sub: string; at: number }[];
+  /** The threads put up for the hours before it, whose words are in `history` too (1200). */
+  before?: ThreadInUse[];
+  upto?: number;
+};
+/** Up to where: so far into an episode's airing (its phone needn't know when that was), or a moment of the thread's own. Whole minutes, shared at the edge. */
+export type OpenAt = { into: number } | { upto: number; /** Watching it live: the newest is what comes next. */ live?: boolean };
+/** The words a history brings: the best few of each minute (the rest are counted, and read when a stretch is opened whole). */
+const HISTORY_A_MINUTE = { episode: 5, game: 3 };
+
+const apiOf = (p: RedditPlace) => `/api/reddit/${"season" in p ? "episode" : "game"}?${placeQuery(p)}`;
+const openKey = (p: RedditPlace, at: OpenAt | null, theirs: string) => ["new-design", "reddit-open", placeKey(p), at && ("into" in at ? `into:${at.into}` : at.upto), theirs];
+const aroundKey = (p: RedditPlace, from: number | null, theirs: string) => ["new-design", "reddit-around", placeKey(p), from, theirs];
+const openRead = (client: QueryClient, p: RedditPlace, at: OpenAt | null, theirs: string) => ({
+  queryKey: openKey(p, at, theirs),
+  queryFn: async (): Promise<ThreadOpened> => {
+    const had = client.getQueryData<ThreadOpened>(openKey(p, at, theirs));
+    const got = await get<ThreadOpened>(`${apiOf(p)}&${"into" in at! ? `into=${at.into}` : `upto=${at!.upto}`}&pace=${HISTORY_A_MINUTE["season" in p ? "episode" : "game"]}${had?.filling ? "&more=1" : ""}${pickedV(p, theirs)}`);
+    // What's around your moment came with it, so that isn't asked for as well.
+    if (!had && !got.away) {
+      const upto = "upto" in at! ? at.upto : got.airAt != null ? got.airAt + at!.into : null;
+      const from = "upto" in at! && at.live ? null : upto != null ? redditWindow(upto + 30_000).from : undefined;
+      if (from !== undefined && !client.getQueryData(aroundKey(p, from, theirs))) client.setQueryData<ThreadRead>(aroundKey(p, from, theirs), got);
+    }
+    return { ...got, of: placeKey(p) };
+  },
+});
+/** Asked before it's opened (a way back in is on the screen), so it's there as it is. Once a minute at most, and none with Reddit off. */
+export function warmTalk(client: QueryClient, p: RedditPlace, at: OpenAt) {
+  try {
+    if (localStorage.getItem("gys-reddit-amount") === "off") return;
+  } catch {
+    /* private browsing: it's as anybody has it */
+  }
+  const theirs = keptTalk.of(placeKey(p))?.theirs ?? "";
+  void client.prefetchQuery({ ...openRead(client, p, at, theirs), staleTime: 60_000 });
+}
+
+/**
+ * A thread for the talk. Coming in (`at`: a new one each time you've opened it or gone somewhere else in it), one ask brings all of it, and from then on what's around your
+ * moment is asked for as it moves (`win`; null live, the newest), every `every` ms while `on`. Till the first answer there's the last this phone had of it (`from` it: what was
+ * on its way here already, or what was read the last time), and `coming` says more is: "first", nothing's here yet; "more", it's from before where you are.
+ */
+export function useRedditThread(place: RedditPlace, { at, soon = false, on, win, every, added }: { at: OpenAt | null; /** It will be asked for as soon as it's known where they are, or whose it is. */ soon?: boolean; on: boolean; win: RedditWindow | null; every: number; added: { ids: string; ready: boolean } }) {
+  const client = useQueryClient();
+  const key = placeKey(place);
+  const theirs = added.ids;
+  const open = useQuery({
+    ...openRead(client, place, at, theirs),
+    enabled: !!at,
+    placeholderData: (was: ThreadOpened | undefined) => {
+      if (was?.of === key) return was;
+      const [, , of] = openKey(place, null, "");
+      const here = client.getQueryCache().findAll({ queryKey: ["new-design", "reddit-open", of] }).filter((q) => q.state.data).sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)[0];
+      return (here?.state.data as ThreadOpened | undefined) ?? keptTalk.of(key)?.read;
+    },
+    refetchInterval: (q) => (q.state.data?.filling ? 3_000 : q.state.data?.away || q.state.status === "error" ? 10_000 : false),
     refetchIntervalInBackground: false,
-    staleTime: win ? 15_000 : 8_000,
+    refetchOnWindowFocus: false,
+    staleTime: Infinity,
     retry: 1,
   });
+  const answered = !!at && !!open.data && !open.isPlaceholderData;
+  const around = useQuery({
+    queryKey: aroundKey(place, win?.from ?? null, theirs),
+    queryFn: () => get<ThreadRead>(`${apiOf(place)}${win ? `&from=${win.from}&to=${win.to}` : ""}${pickedV(place, theirs)}`),
+    placeholderData: keepPreviousData,
+    enabled: on && (answered || open.isError),
+    refetchInterval: every,
+    refetchIntervalInBackground: false,
+    staleTime: every * 0.75,
+    retry: 1,
+  });
+  // (An answer about no thread, and one from before the couch's own were known, aren't the last word.)
+  const read: ThreadRead | undefined = around.data && !around.isPlaceholderData && around.dataUpdatedAt >= open.dataUpdatedAt ? around.data : answered ? open.data : (around.data ?? open.data);
+  const away = answered && !!open.data!.away;
+  const failed = (!answered && open.isError) || (away && !open.data!.history?.length);
+  const coming = !at ? (soon ? "first" : null) : failed ? null : !answered || (!added.ready && !read?.threads.length) ? (open.data?.threads.length ? "more" : "first") : open.data!.filling && !open.data!.history?.length ? "first" : null;
+  return { read, opened: open.data, answered, failed, coming: coming as "first" | "more" | null, filling: answered && !!open.data!.filling };
+}
+
+/** The talk as it last stood here, kept on this phone: one of them, what had reached them and no more (kept up to half a day, and gone with signing out: lib/auth-client.ts). */
+const KEPT_TALK = "gys-talk";
+const KEPT_TALK_MS = 12 * 3_600_000;
+type KeptTalk = { of: string; at: number; theirs: string; read: ThreadOpened };
+const keptTalk = {
+  of(key: string): KeptTalk | null {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEPT_TALK) ?? "null") as KeptTalk | null;
+      return v?.of === key && Date.now() - v.at < KEPT_TALK_MS && Array.isArray(v.read?.threads) && Array.isArray(v.read.history) ? v : null;
+    } catch {
+      return null;
+    }
+  },
+  put(v: KeptTalk) {
+    try {
+      localStorage.setItem(KEPT_TALK, JSON.stringify(v));
+    } catch {
+      /* private browsing, or full: it's read again next time */
+    }
+  },
+};
+/** ...as it's left, the phone's put away, and now and then while it's up. `said`: what's reached them. */
+export function useKeepTalk(place: RedditPlace, theirs: string, read: ThreadRead | undefined, before: ThreadInUse[] | undefined, said: import("@/lib/server/reddit").RedditComment[], on: boolean) {
+  const now = useRef<() => void>(() => {});
+  const key = placeKey(place);
+  useEffect(() => {
+    now.current = () => {
+      if (!on || !read || !said.length) return;
+      const history = said.slice(-250).map(({ id, sub, at, score, body, url }) => ({ id, sub, at, score, body, url }));
+      keptTalk.put({ of: key, at: Date.now(), theirs, read: { of: key, threads: read.threads, before, comments: [], subs: read.subs, airAt: read.airAt, names: read.names, history } });
+    };
+  });
+  useEffect(() => {
+    const keep = () => now.current();
+    const hid = () => document.visibilityState === "hidden" && keep();
+    const t = setInterval(keep, 20_000);
+    document.addEventListener("visibilitychange", hid);
+    window.addEventListener("pagehide", keep);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", hid);
+      window.removeEventListener("pagehide", keep);
+      keep();
+    };
+  }, [key]);
 }
 
 /** A game's recap Reddit (BACKLOG 306): each team's thread's most voted comment in each part of the game (`parts`, whole minutes, so
@@ -4169,48 +4293,9 @@ export function useRedditBest(league: string, teams: string[], names: string[], 
   });
 }
 
-/** The words a history brings: the best few of each minute (the rest are counted, and read when a stretch is opened whole). */
-const HISTORY_A_MINUTE = 5;
-/** An episode's Reddit thread up to your mark (the user, 2026-12-20: "the previous comments to show up from my starting time"): the
- *  best of each minute and how many there were, asked once when you open the watch along or jump (`upto`, a whole minute, shared at the
- *  edge), and again every few seconds only while the server's still reading the thread in (`filling`). */
-export function useRedditHistory(seasonId: string | null, n: number, upto: number | null, on: boolean, theirs = "") {
-  return useQuery({
-    queryKey: ["new-design", "reddit-history", seasonId, n, upto, theirs],
-    queryFn: () =>
-      get<{ threads: ThreadInUse[]; history: import("@/lib/server/reddit").RedditComment[]; filling: boolean; upto?: number; counts?: import("@/lib/server/reddit").RedditCounts[]; subs: string[]; airAt: number | null; names?: string[] }>(
-        `/api/reddit/episode?season=${seasonId}&n=${n}&upto=${upto}&pace=${HISTORY_A_MINUTE}${seasonId ? pickedV({ season: seasonId, n }, theirs) : ""}`
-      ),
-    placeholderData: keepPreviousData,
-    enabled: on && !!seasonId && upto != null,
-    refetchInterval: (q) => (q.state.data?.filling ? 4_000 : false),
-    refetchIntervalInBackground: false,
-    staleTime: Infinity,
-    retry: 1,
-  });
-}
-
 /** Part of a thread, whole, for a stretch of the talk opened whole ("See all 77"): the same reads someone at that moment has. */
 export const readReddit = (place: RedditPlace, theirs: string, win: RedditWindow) =>
   get<{ comments: import("@/lib/server/reddit").RedditComment[] }>(`/api/reddit/${"season" in place ? "episode" : "game"}?${placeQuery(place)}&from=${win.from}&to=${win.to}&whole=1${pickedV(place, theirs)}`).then((r) => r.comments);
-
-/** An episode's Reddit thread and its newest comments (Reddit for shows; /api/reddit/episode), with the episode's airtime, asked
- *  every 20 s while the watch along's on (shared at the edge). */
-export function useRedditEpisode(seasonId: string | null, n: number, on: boolean, win: RedditWindow | null = null, theirs = "") {
-  return useQuery({
-    queryKey: ["new-design", "reddit-episode", seasonId, n, win?.from ?? null, theirs],
-    queryFn: () =>
-      get<{ threads: ThreadInUse[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[]; airAt: number | null; names?: string[] }>(
-        `/api/reddit/episode?season=${seasonId}&n=${n}${win ? `&from=${win.from}&to=${win.to}` : ""}${seasonId ? pickedV({ season: seasonId, n }, theirs) : ""}`
-      ),
-    placeholderData: keepPreviousData,
-    enabled: on && !!seasonId,
-    refetchInterval: 20_000,
-    refetchIntervalInBackground: false,
-    staleTime: 15_000,
-    retry: 1,
-  });
-}
 
 /** A call from any game card, by anyone on the couch (docs/PLAN-sport-show.md slice 1; POST /api/sports/call): the first tap
  *  starts the couch's one-game Pick'em on the game, a later one joins it; side null takes yours back. The calls read put in place. */

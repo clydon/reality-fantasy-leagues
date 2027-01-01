@@ -14,6 +14,7 @@ import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { PushedPage, usePushedPage } from "../ui/page";
+import { CaptainTag, scoresSay } from "../ui/captain";
 import { Btn } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { castName, faceIn } from "./moves";
@@ -165,6 +166,7 @@ function Board({ show, g, d, ep }: { show: ShowData; g: GameView; d: ScoringRead
       <section className="scp-card" aria-label="This game’s points">
         <WhoseRow g={g} d={d} c={c} onSets={() => setSheet("sets")} />
         {c && <ResetRow d={d} c={c} />}
+        <CaptainLine show={show} g={g} />
         {d.changed && !trying && <ChangedRow g={g} d={d} x={d.changed} />}
         {trying ? null : at !== null && last !== null ? <WhyRow show={show} d={d} at={at} onAt={setAt} open={why} onOpen={setWhy} /> : <NotYet show={show} g={g} d={d} />}
         {!trying && why && at !== null && <ReceiptBody key={at} show={show} g={g} d={d} r={d.receipts.find((r) => r.ep === at)!} nameOf={nameOf} onLine={toMoment} />}
@@ -218,6 +220,28 @@ function WhoseRow({ g, d, c, onSets }: { g: GameView; d: ScoringRead; c: Change 
           Use other points
         </button>
       )}
+    </div>
+  );
+}
+
+/** In a game with a captain, what yours does and who it is (BACKLOG 1186). */
+function CaptainLine({ show, g }: { show: ShowData; g: GameView }) {
+  const times = g.page.facts.captainTimes;
+  if (!times) return null;
+  const cap = g.over ? null : g.twists?.captain;
+  const who = cap?.castawayId ? faceIn(g, cap.castawayId) : null;
+  return (
+    <div className="scp-row" data-scoring-captain={times}>
+      {who && (
+        <span className="relative block size-10 flex-none overflow-hidden rounded-[2px]">
+          <Face src={who.photo} name={who.name} className="size-full text-row" />
+          <CaptainTag times={times} />
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <b className="type-row block">{g.you ? "Your" : "A"} captain {scoresSay(times)}</b>
+        {who && <small className="type-small block text-muted-foreground">{castName(who, g)} in {epName(show.words, cap!.episode, "short")}</small>}
+      </span>
     </div>
   );
 }

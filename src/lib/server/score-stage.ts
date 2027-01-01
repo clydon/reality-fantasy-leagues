@@ -1,11 +1,13 @@
 import { entryShapes } from "@/lib/game/formats/rulebook-entry.js";
 import { markedAt, markTimes, outcomeOf, placesOf, reaching, researchItems, stageKnown, type Judging, type LiveResult, type ResearchFact, type StageItem } from "@/lib/game/live-results";
 import { usualOf } from "@/lib/game/score-stages";
+import type { Where } from "@/lib/game/two-copies";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { sharesSql } from "./guard";
 import { answeredEvents, couchResults, judgingFor, markResults, RESEARCH_ITEM, researchFacts, researchItemId, scoreBook, waysOf } from "./live-results";
 import { watchAccess } from "./watch-along";
+import { whereOf, type SaysCopy } from "./whose-copy";
 
 // Score it by stage (docs/PLAN-watch-along-split.md W4; the rule is live-results.ts stageKnown): what's known of one stage's
 // outcome at your moment, read when you open that stage. Never on the poll: a stage you haven't opened says nothing, and the
@@ -29,9 +31,9 @@ function msParam(v: unknown): number {
  * What one viewer can see of the couch's results on an episode: the results and who added them, research's, their marks, and
  * when research's happened by marks from outside the couch (W6; once research's are in).
  */
-async function viewOf(userId: string, seasonId: string, n: number, couch: string | null, exits: boolean) {
-  const [{ results, names }, research, answered] = await Promise.all([couchResults(seasonId, n, couch, userId), researchFacts(seasonId, n), answeredEvents(seasonId)]);
-  const others = research?.length ? await markResults(seasonId, n, couch, userId) : [];
+async function viewOf(userId: string, seasonId: string, n: number, couch: string | null, exits: boolean, where: Where) {
+  const [{ results, names }, research, answered] = await Promise.all([couchResults(seasonId, n, couch, userId, { where }), researchFacts(seasonId, n), answeredEvents(seasonId)]);
+  const others = research?.length ? await markResults(seasonId, n, couch, userId, where) : [];
   const [marks, rmarks, ctx] = await Promise.all([
     results.length
       ? pool.query<{ result_id: string; revealed_at: Date | null; hidden_at: Date | null }>(
@@ -53,16 +55,16 @@ async function viewOf(userId: string, seasonId: string, n: number, couch: string
   return { results, names, research, answered, ctx: ctx as Judging, revealed, hidden, timeOf };
 }
 
-export async function stageRead(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, q: { entry?: unknown; at?: unknown }, now = new Date()): Promise<StageRead> {
+export async function stageRead(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, q: { entry?: unknown; at?: unknown } & SaysCopy, now = new Date()): Promise<StageRead> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  const { n, couch, aired } = await watchAccess(user, seasonId, couchId, nIn, now);
+  const { n, couch, aired, airing } = await watchAccess(user, seasonId, couchId, nIn, now);
   const at = Math.min(msParam(q.at), aired);
   const book = await scoreBook(seasonId, n);
   if (!book || !book.blocks) throw new HttpError(409, "This show has no rulebook to score it by yet");
   const e = entryShapes(book.blocks as never).segments.flatMap((s) => s.entries).find((x) => x.key === q.entry);
   if (!e) throw new HttpError(404, "That isn't one of the episode's stages");
   const outcome = outcomeOf(e, book.aliases as never, waysOf(book));
-  const { results, names, research, answered, ctx, revealed, hidden, timeOf } = await viewOf(user.id, seasonId, n, couch, outcome.kind === "elimination");
+  const { results, names, research, answered, ctx, revealed, hidden, timeOf } = await viewOf(user.id, seasonId, n, couch, outcome.kind === "elimination", whereOf(q, at, airing));
   const got = stageKnown({
     outcome,
     results,
@@ -94,11 +96,11 @@ export interface CoveredRead {
   usual: number | null;
 }
 
-export async function coveredRead(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, resultId: string, q: { at?: unknown }, now = new Date()): Promise<CoveredRead> {
+export async function coveredRead(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, resultId: string, q: { at?: unknown } & SaysCopy, now = new Date()): Promise<CoveredRead> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  const { n, couch, aired } = await watchAccess(user, seasonId, couchId, nIn, now);
+  const { n, couch, aired, airing } = await watchAccess(user, seasonId, couchId, nIn, now);
   const at = Math.min(msParam(q.at), aired);
-  const v = await viewOf(user.id, seasonId, n, couch, true);
+  const v = await viewOf(user.id, seasonId, n, couch, true, whereOf(q, at, airing));
   let found: Omit<CoveredRead, "usual"> | null = null;
   if (RESEARCH_ITEM.test(resultId)) {
     const book = await scoreBook(seasonId, n);

@@ -45,16 +45,17 @@ export function countsAs(s: Spec, league: string, by: CountsBy, points: Record<s
 
 // ---------- a captain ----------
 
-/** What a captain's points are times, 0 for none; null: this game has no use for one, or can't have one (it's named for the whole of it, and this one's lineup locks a game at a time). */
+/** What a captain's points are times, 0 for none; null: this game has no use for one, or can't have one (it's named for the whole of it, and this one's lineup locks a game at a time). A sport's of
+ *  game-spec's canCaptain, which is too big to come with these controls (tests/game-ways.test.js holds the two to one answer). */
 export function captainTimes(s: Spec): number | null {
-  const count = obj(s.count);
-  if (s.closes === "game" || obj(s.get).by !== "draft" || obj(s.score).by !== "stats" || !(count.all === true || typeof count.start === "number")) return null;
-  return Number(obj(obj(s.score).captain).times) || 0;
+  const [count, score] = [obj(s.count), obj(s.score)];
+  if (s.closes === "game" || obj(s.get).by !== "draft" || score.by !== "stats" || Array.isArray(score.categories) || !(count.all === true || typeof count.start === "number" || typeof count.best === "number")) return null;
+  return Number(obj(score.captain).times) || 0;
 }
+/** At this many times, or none, as game-spec's own does it: switched on, nobody's captain twice in a row; one that's on keeps what else it had. */
 export function withCaptain(s: Spec, times: number): Spec {
-  const { captain: _was, ...score } = obj(s.score);
-  void _was;
-  return { ...s, score: times ? { ...score, captain: { times } } : score } as Spec;
+  const { captain, ...score } = obj(s.score);
+  return { ...s, score: times ? { ...score, captain: { ...(captain === undefined ? { rest: true } : obj(captain)), times } } : score } as Spec;
 }
 
 /** With no place for a position that can't score this way (a defense, in most touchdowns): who's drafted is what's left of them, and the bench as it was. */

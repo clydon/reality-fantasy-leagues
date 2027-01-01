@@ -312,7 +312,7 @@ function readSpec(st, copy) {
     const score = stats
       ? { by: 'stats', ...(copy ? clone(st.statScoring) : st.statScoring) }
       : { by: 'moments', points: isObj(st.eventPoints) ? (copy ? clone(st.eventPoints) : st.eventPoints) : null };
-    if (typeof st.captainTimes === 'number' && Number.isFinite(st.captainTimes) && st.captainTimes > 1) score.captain = { times: st.captainTimes };
+    if (typeof st.captainTimes === 'number' && Number.isFinite(st.captainTimes) && st.captainTimes > 1) score.captain = { times: st.captainTimes, ...(st.captainRest === true ? { rest: true } : {}), ...(Number.isInteger(st.captainFrom) ? { from: st.captainFrom } : {}) };
     if (Array.isArray(st.pointsTimes) && st.pointsTimes.length) score.times = copy ? clone(st.pointsTimes) : st.pointsTimes;
     if (!stats && Array.isArray(st.joinedTimes) && st.joinedTimes.length) score.multiply = copy ? clone(st.joinedTimes) : st.joinedTimes;
     if (isObj(st.bounty)) score.bounty = copy ? clone(st.bounty) : st.bounty;
@@ -631,7 +631,11 @@ function settingsOf(spec) {
   // A9 part 2: best ball, a lineup's captain, points that multiply by when; Outlast in reverse.
   const lineup = type === 'active-roster';
   out.bestBall = lineup && s.count.best !== undefined ? true : undefined;
-  out.captainTimes = lineup && isObj(s.score.captain) ? s.score.captain.times : undefined;
+  const captain = lineup && isObj(s.score.captain) ? s.score.captain : null;
+  out.captainTimes = captain ? captain.times : undefined;
+  // BACKLOG 1186: nobody captain twice in a row; the first episode there's one in, in a game it was put in partway.
+  out.captainRest = captain && captain.rest === true ? true : undefined;
+  out.captainFrom = captain && Number.isInteger(captain.from) ? captain.from : undefined;
   out.pointsTimes = (lineup || pickMoments) && Array.isArray(s.score.times) ? clone(s.score.times) : undefined;
   // C5: only these moments count, and hits counted (a lineup's, best ball's or a pick's scored by moments).
   out.scoreOnly = (lineup || pickMoments) && (Array.isArray(s.score.only) || s.score.only === 'card') ? clone(s.score.only) : undefined;
@@ -724,7 +728,7 @@ const PARTS = [
   // A12 part 2: how a game a format change moves takes the change.
   { fields: ['formatChanges'], read: (s) => (Array.isArray(s.stages) && isObj(s.extras) ? s.extras.changes || null : null) },
   { fields: ['ownershipMode', 'teamSize', 'activeSlots', 'benchSlots', 'bestBall', 'countAll', 'groupSlots', 'poolSecond', 'poolRepeat', 'poolFallback', 'poolEach', 'draftDraw', 'draftAcross', 'draftNeeds', 'draftIr', 'lineupSlots', 'draftAuction', 'draftBudget', 'draftKeep', 'squaresGet'], read: (s) => [s.get, s.count] },
-  { fields: ['eventPoints', 'statScoring', 'pickemCorrectPoints', 'poolSurvive', 'parlays', 'linePoints', 'captainTimes', 'pointsTimes', 'joinedTimes', 'bounty', 'secretRoles', 'twist', 'reverseOrder', 'poolScore', 'scoreOnly', 'scoreHits', 'poolLives', 'poolBuyback', 'poolMulligans', 'poolWays', 'questionsLives', 'questionsLivesOn', 'questionsSaves', 'questionsBank', 'squaresScore'], read: (s) => s.score },
+  { fields: ['eventPoints', 'statScoring', 'pickemCorrectPoints', 'poolSurvive', 'parlays', 'linePoints', 'captainTimes', 'captainRest', 'captainFrom', 'pointsTimes', 'joinedTimes', 'bounty', 'secretRoles', 'twist', 'reverseOrder', 'poolScore', 'scoreOnly', 'scoreHits', 'poolLives', 'poolBuyback', 'poolMulligans', 'poolWays', 'questionsLives', 'questionsLivesOn', 'questionsSaves', 'questionsBank', 'squaresScore'], read: (s) => s.score },
   { fields: ['poolRank', 'draftRank', 'draftRace', 'draftCut', 'rankOneLeft', 'rankAllOut', 'questionsRank', 'questionsRace', 'questionsCut', 'rankMatchups', 'rankTies', 'rankTeams', 'rankHandicap'], read: (s) => s.rank },
   { fields: ['allowLateJoiners', 'joinMode'], read: (s) => s.extras.join },
   { fields: ['lockedDown'], read: (s) => s.extras.lockedDown },

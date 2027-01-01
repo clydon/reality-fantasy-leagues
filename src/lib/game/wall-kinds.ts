@@ -4,7 +4,7 @@
 // nine of them on Below Deck, where nobody's voted out). Not here: bingo, which isn't promoted, and what's for one person alone. The admins' wall (Find › The wall) plays every kind there is.
 export const WALL_KINDS = [
   ...["picks", "outlast", "fantasy", "guillotine", "coop", "hat", "draft", "bank", "h2h", "market", "majority"],
-  ...["teams", "lives", "sheet", "cap", "traitors", "bounty", "auction", "race", "double", "props", "twist", "jackpot", "objectives", "pot", "parlay", "onemoment", "bestball", "reverse", "trivia"],
+  ...["teams", "lives", "sheet", "cap", "bounty", "auction", "race", "double", "props", "twist", "jackpot", "objectives", "pot", "parlay", "onemoment", "bestball", "reverse", "trivia"],
 ];
 
 type Week = { table?: { playerId: string; total?: number; outAt?: number | null }[]; coop?: { lives: number; of: number } | null };

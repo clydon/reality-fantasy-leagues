@@ -1,3 +1,4 @@
+import { noScreen } from "@/lib/game/start-gallery/no-screen.js";
 import * as Words from "@/lib/game/game-words/index.js";
 import * as Wizard from "@/lib/game/start-wizard/index.js";
 import type { Choice } from "@/lib/game/start-wizard/index.js";
@@ -41,7 +42,8 @@ export interface MadeRow {
 /** The season's made-for games, for the wizard (none: an empty list). */
 export async function madeGames(seasonId: string): Promise<MadeGame[]> {
   const { rows } = await pool.query("SELECT ideas FROM season_game_ideas WHERE season_id = $1", [seasonId]);
-  return Array.isArray(rows[0]?.ideas) ? (rows[0].ideas as MadeGame[]) : [];
+  // (None that no new game can be made of any more: start-gallery/no-screen.js.)
+  return Array.isArray(rows[0]?.ideas) ? (rows[0].ideas as MadeGame[]).filter((m) => !noScreen(m.spec)) : [];
 }
 
 /** How the season's made-for games stand, for the desk's Setup. */

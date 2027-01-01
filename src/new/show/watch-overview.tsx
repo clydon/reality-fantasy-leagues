@@ -10,7 +10,8 @@ import { FoldMark, gameMark } from "../ui/fold";
 import { Avatar } from "../ui/bars";
 import { Face } from "./parts";
 import { Hearts } from "../ui/hearts";
-import { CaptainTag, CastFace, firstOf, whatOf } from "./live-view";
+import { CaptainTag } from "../ui/captain";
+import { CastFace, firstOf, whatOf } from "./live-view";
 import { signed } from "@/lib/game/glance";
 import { nextUp } from "@/lib/game/next-up";
 import { benchLeft, splitOf } from "@/lib/game/lineup-night";
@@ -396,7 +397,7 @@ function Person({ name, sc, second, tone = "rest", onOpen, label, times = null }
       <span className={`relative ${tone === "out" || tone === "gone" ? "grayscale" : ""}`}>
         <CastFace name={name} sc={sc} size={28} mark={<i aria-hidden className={`absolute inset-x-0 top-0 h-[2px] ${rule}`} />} />
         {(tone === "out" || tone === "gone") && <i aria-hidden className="absolute inset-0 rounded-[4px] bg-card/55" />}
-        {times && <CaptainTag times={times} />}
+        {times && <CaptainTag times={times} size="small" />}
       </span>
       <span className="flex min-w-0 flex-col leading-tight">
         {/* The whole first name (lane 7 part 4: "Sharo…"); the row scrolls sideways under its fade. */}

@@ -11,9 +11,29 @@ import { scoredEpisodes } from "./team-episode-breakdown";
 // their own routes, read by the page. Each field null when the game doesn't have it. Pure, for the tests.
 
 export interface GameTwists {
-  /** Your captain going into the next episode and what they score at (a lineup's: score.captain). BACKLOG 471 (13): a whole team's
-   *  (a sport's draft where everyone counts) for its episode, the last one once it's played; `open` while it can still change. */
-  captain: { episode: number; castawayId: string | null; times: number; open?: boolean; epId?: string } | null;
+  /** Your captain going into the next episode and what they score at (score.captain). BACKLOG 471 (13): a team's with no lineup (best
+   *  ball, a sport's draft where everyone counts) for its episode, the last one once it's played. There's always one (BACKLOG 1186):
+   *  `named`, whoever you last chose, while they're playing; else your first pick who is. */
+  captain: {
+    episode: number;
+    epId: string;
+    castawayId: string | null;
+    times: number;
+    /** Whoever you last chose, playing or not; null: nobody yet. */
+    named: string | null;
+    /** Who it can be as things stand: your starters, or your team with no lineup. */
+    among: string[];
+    /** Your team, first picked first: who it falls to. */
+    order: string[];
+    /** Last time's captain, in a game where nobody is twice in a row (score.captain.rest); null anywhere else. */
+    rests: string | null;
+    /** A team with no lineup: chosen on its own (the captain route), not with a lineup. */
+    team: boolean;
+    /** While it can still change. */
+    open: boolean;
+    /** A sport's whole team: what each of them has brought you so far, the weeks they were captain multiplied. Null anywhere else (a lineup's weeks say theirs). */
+    made: Record<string, number> | null;
+  } | null;
   /** A Survival Pool's lives or mulligans (score.lives, score.mulligans, score.buyback): what's left, out since when, and whether
    *  buying back in is open to you now. */
   pool: { lives: number | null; livesOf: number | null; mulligans: number | null; mulligansOf: number; out: number | null; buyBack: boolean; buybacks?: { left: number; of: number; cost: number; open?: boolean } | null } | null;
@@ -50,6 +70,17 @@ export function nextCut(rule: { at: { every?: number | null; episode?: number | 
   return after != null && last != null && after > last ? null : { after: after ?? null, phase: rule.at.phase ?? null, out: rule.out };
 }
 
+/** What each of a seat's whole team has brought it, up to and with episode `to`: each episode as the engine counts it, its captain's multiplied. */
+function madeBy(view: LeagueState, me: string, to: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const ep of view.episodes ?? []) {
+    if (ep.number > to || !ep.statLines || !StateLogic.inPlay(view, ep.number)) continue;
+    const { lines } = StateLogic.ActiveRosterLogic.episodeScore(view, ep, me) as { lines: { castawayId: string; points: number }[] };
+    for (const l of lines) out[l.castawayId] = StateLogic.roundPoints((out[l.castawayId] ?? 0) + l.points);
+  }
+  return out;
+}
+
 export function twistsOf(view: LeagueState, me: string, next: number, teams: Map<string, string[]>, last: number | null = null): GameTwists {
   const S = StateLogic;
   const seat = me !== "";
@@ -58,13 +89,25 @@ export function twistsOf(view: LeagueState, me: string, next: number, teams: Map
   const nextEp = episodes.find((e) => e.number === next) ?? null;
 
   const times = S.ActiveRosterLogic.captainTimes(view);
-  // A whole team's captain: the episode to play, else the last there is (its game under way or played, its captain as it counted).
-  const whole = S.StatsLogic.wholeTeam(view);
-  const capEp = nextEp ?? (whole ? (episodes.filter((e) => e.number <= (last ?? next)).at(-1) ?? null) : null);
-  const captain =
-    seat && times > 0 && capEp
-      ? { episode: capEp.number, castawayId: S.ActiveRosterLogic.captainFor(view, capEp.id, me), times, ...(whole ? { open: !S.ActiveRosterLogic.isLineupLocked(view, capEp.id), epId: capEp.id } : {}) }
-      : null;
+  // A captain of a team with no lineup: the episode to play, else the last there is (its game under way or played, its captain as it counted).
+  const A = S.ActiveRosterLogic;
+  const team = times > 0 && !A.activeSlots(view);
+  const capEp = nextEp ?? (team ? (episodes.filter((e) => e.number <= (last ?? next)).at(-1) ?? null) : null);
+  const captain = seat && times > 0 && capEp && A.captainIn(view, capEp.number) && S.Core.ownedCastawayIds(view, me).length
+    ? {
+        episode: capEp.number,
+        epId: capEp.id,
+        castawayId: A.captainFor(view, capEp.id, me),
+        times,
+        named: [...episodes].reverse().find((e) => e.number <= capEp.number && e.captains && me in e.captains)?.captains?.[me] ?? null,
+        among: A.captainChoices(view, capEp, me).map((x) => x.castawayId),
+        order: S.PickOrder.of(view, me),
+        rests: A.captainBefore(view, capEp, me),
+        team,
+        open: !A.isLineupLocked(view, capEp.id),
+        made: team && S.StatsLogic.wholeTeam(view) ? madeBy(view, me, capEp.number) : null,
+      }
+    : null;
 
   const parts = S.PickEmLogic.parts(view);
   let pool: GameTwists["pool"] = null;

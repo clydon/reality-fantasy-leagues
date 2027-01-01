@@ -578,6 +578,9 @@ function quoted(wordsPlain, quote) {
   return true;
 }
 
+/** Their words for a captain who can be the same one every time. */
+const SAME_CAPTAIN = /(?<!never |not |n't )\bkeep (?:the same|your|their|one) captain\b|\bcan (?:have|pick|keep|be) the same captain\b|\bcaptain (?:all|for the whole) (?:season|game|way)\b/i;
+
 /**
  * The draft to a game. `ctx`: what the page's show can settle (game-spec SpecContext); `pack`: the context pack the bot was given
  * (pack.js packOf); `words`: what they typed (said quotes are checked against it); `kind`: 'show' or 'sport'.
@@ -743,11 +746,13 @@ function checkDraft(draft, { ctx = null, pack = null, words = '', kind, carry = 
     spec = held.spec;
     for (const w of held.out) {
       result.dropped.push({ part: w.at, value: null, why: w.why });
-      result.cantYet.push({ what: w.at, why: w.why, nearest: null });
+      result.cantYet.push({ what: w.name, why: w.why, nearest: null });
     }
     const none = noScreen(spec);
     if (none) fix.problems.push({ at: none.at, problem: none.why });
   }
+  // A captain their words put in is never the same one twice running, unless they say it can be (BACKLOG 1186: game-spec withCaptain). One in a game they're changing is as they have it.
+  if (!carry && isObj(spec.score) && isObj(spec.score.captain) && spec.score.captain.rest === undefined && !SAME_CAPTAIN.test(words)) spec = { ...spec, score: { ...spec.score, captain: { ...spec.score.captain, rest: true } } };
   result.problems = fix.problems;
   result.spec = spec;
 

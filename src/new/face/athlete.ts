@@ -5,7 +5,7 @@ import type { Band } from "@/lib/game/moment-bands";
 import type { StatItem } from "@/lib/game/sports-stats";
 import { nth } from "@/lib/stats/every";
 import { shown, sortRows, valueOf, type StatsTable, type TableChip, type TableCol, type TableRow } from "@/lib/stats/table";
-import { gameRow, plain, signed, whoHas, type Count, type FaceCard, type From, type Moment, type Night, type StatRow } from "./model";
+import { countedSay, gameRow, plain, signed, whoHas, type Count, type FaceCard, type From, type Moment, type Night, type StatRow } from "./model";
 
 /** One game of theirs, oldest first: its numbers by the sport's keys, or (a sport nobody ranks) as its box score says them. */
 export interface Played {
@@ -99,7 +99,7 @@ export function athleteCard({ name, called, photo, colour, sub, standing, table,
       else if (lead) bars.good = Math.max(0, sum(lead.of, g.stats));
       const top = total !== null ? signed(Math.round(total)).replace("+", "") : lead ? shown(lead, sum(lead.of, g.stats)) : null;
       const week = lens && g.episode != null ? lens.you?.weeks.find((w) => w.episode === g.episode) : undefined;
-      const counted = !week || !id ? null : week.started.some((x) => x.id === id) ? "Counted for you" : week.bench.some((x) => x.id === id) ? "On your bench, so it didn’t count" : null;
+      const counted = !week || !id ? null : week.started.some((x) => x.id === id) ? countedSay(week.captain, id) : week.bench.some((x) => x.id === id) ? "On your bench, so it didn’t count" : null;
       return { n, title: title(g), ...(weekly ? {} : { tick: tickOf(g) }), state: "in", bars, top, total, counted, moments };
     });
     if (held) nights.push({ n: nights.length + 1, title: weekly ? `${word} ${nights.length + 1}` : "Their latest game", ...(weekly ? {} : { tick: "" }), state: "held", bars: {}, top: null, total: null, moments: [] });

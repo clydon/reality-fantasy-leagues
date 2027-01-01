@@ -1,5 +1,6 @@
 import { foldFor, revealedBy, talkedFrom, type AirTime } from "@/lib/game/chat-fold";
 import { gameReach, gameReached, heardBy, heldBy, mayRead, nextHeard, type HeldBy, type SaidIn, type SaidLine, type SaidReader } from "@/lib/game/said";
+import { placeFor, type Where } from "@/lib/game/two-copies";
 import type { Gif, ReactionKind } from "@/lib/game/watch-along";
 import { isReadyQuestion } from "@/lib/hub/questions";
 import { agedOut } from "@/lib/sports/hold";
@@ -16,6 +17,7 @@ import { holdWindows } from "./sports/held";
 import { clockOf, placeOf } from "./sports/places";
 import { requestSports } from "./sports/request-sports";
 import { scoresWait } from "./sports/score-switch";
+import { stampOf } from "./whose-copy";
 
 // The one way out for anything anybody typed (docs/PLAN-talk.md, "The one guard"): the only file that may select somebody's `text` or `gif`
 // from chat_messages (tests/said-one-reader.test.js says so). It reads the rows, builds who's asking (SaidReader: how far
@@ -665,6 +667,8 @@ const COUCH_MATE = (couch: string, me: string) => `r.couch_id = ${couch} AND r.u
  * with `heard`, been written since then (ms since 1970) at a moment you'd passed; `minutes`, every line's that has reached you; and `next`, the
  * moment of your clock at which the next one already said does (lib/game/said.ts lookAgain before it's told).
  *
+ * Each at its minute on your clock (two-copies.ts placeFor): the one it was said at, where yours is the same kind of copy.
+ *
  * `couch`: said to it, and to nobody (null) alone; what you said to nobody comes back to you on any. `others`: the couch's other people's too. `session`: the one you're watching it in together.
  */
 export async function nightLines(o: {
@@ -679,21 +683,20 @@ export async function nightLines(o: {
   session: string | null;
   since: number;
   heard?: number | null;
+  /** What's known of your copy of it (two-copies.ts), which says where on your clock somebody else's minute is. */
+  where: Where;
 }): Promise<{ lines: NightRow[]; minutes: number[]; next: number | null }> {
-  // The words only of what's new to you: a poll reads the night's places, not all it said.
-  const fresh = "(r.at_ms > $5 OR r.created_at > to_timestamp($6::float8 / 1000))";
   const { rows } = await pool.query(
-    `SELECT r.id, r.at_ms, r.user_id, ${NAME} AS name, r.type, r.said_in, r.episode, r.created_at, r.couch_id, ${fresh} AS fresh,
-            CASE WHEN ${fresh} AND r.gif IS NULL THEN r.text END AS text, CASE WHEN ${fresh} THEN r.gif END AS gif,
+    `SELECT r.id, r.at_ms, r.user_id, ${NAME} AS name, r.type, r.said_in, r.episode, r.created_at, r.couch_id, r.copy_ms, r.aired_ms,
             ${sharesSql("reactions", "r.user_id", "r.season_id")} AS shares,
-            ($7::uuid IS NOT NULL AND ${followsOpenly("r.user_id", "r.season_id")}
-              AND EXISTS (SELECT 1 FROM watch_session_people p WHERE p.session_id = $7::uuid AND p.user_id = r.user_id AND p.left_at IS NULL)) AS beside,
-            (SELECT created_at FROM watch_sessions WHERE id = $7::uuid) AS began
+            ($5::uuid IS NOT NULL AND ${followsOpenly("r.user_id", "r.season_id")}
+              AND EXISTS (SELECT 1 FROM watch_session_people p WHERE p.session_id = $5::uuid AND p.user_id = r.user_id AND p.left_at IS NULL)) AS beside,
+            (SELECT created_at FROM watch_sessions WHERE id = $5::uuid) AS began
        FROM chat_messages r JOIN "user" u ON u.id = r.user_id
       WHERE r.season_id = $1 AND r.episode = $2 AND ${inNight("r")}
-        AND ((r.user_id = $3 AND (r.couch_id = $4::uuid OR r.couch_id IS NULL)) OR ($8::boolean AND ${COUCH_MATE("$4::uuid", "$3")}))
+        AND ((r.user_id = $3 AND (r.couch_id = $4::uuid OR r.couch_id IS NULL)) OR ($6::boolean AND ${COUCH_MATE("$4::uuid", "$3")}))
       ORDER BY r.at_ms, r.created_at`,
-    [o.seasonId, o.episode, o.me, o.couch, o.since, o.heard ?? null, o.session, o.others]
+    [o.seasonId, o.episode, o.me, o.couch, o.session, o.others]
   );
   const shares = new Set(rows.filter((r) => r.shares).map((r) => r.user_id as string));
   const beside = new Set(rows.filter((r) => r.beside).map((r) => r.user_id as string));
@@ -706,14 +709,22 @@ export async function nightLines(o: {
     watching: { episode: o.episode, ms: o.ms, together: beside.size ? { who: beside, since: began } : null },
     shares: (id) => shares.has(id),
   };
+  // Yours, and what's said on the one clock you're all on, at its own minute.
+  const onYours = (r: (typeof rows)[number]) => r.user_id === o.me || (beside.has(r.user_id) && new Date(r.created_at).getTime() >= began);
+  for (const r of rows) r.at_ms = onYours(r) ? r.at_ms : placeFor(stampOf(r.at_ms, r), o.where);
   const lines = rows.map((r) => ({
     r,
     l: { user_id: r.user_id, type: r.type, created_at: r.created_at, author_seen: null, couch_id: r.couch_id, episode: r.episode, at_ms: r.at_ms, said_in: r.said_in } as SaidLine,
   }));
   // Seen the episode already, you may read it all: here it still comes as your clock reaches it.
-  const heard = lines.filter(({ l }) => mayRead(l, reader) && heardBy(l, reader)).map(({ r }) => r);
+  const heard = lines.filter(({ l }) => mayRead(l, reader) && heardBy(l, reader)).map(({ r }) => r).sort((a, b) => a.at_ms - b.at_ms || +new Date(a.created_at) - +new Date(b.created_at));
+  // The words only of what's new to you: a poll reads the night's places, not all it said.
+  const fresh = heard.filter((r) => r.at_ms > o.since || (o.heard != null && new Date(r.created_at).getTime() > o.heard));
+  const words = fresh.length ? (await pool.query<{ id: string; text: string | null; gif: Gif | null }>("SELECT id, CASE WHEN gif IS NULL THEN text END AS text, gif FROM chat_messages WHERE id = ANY($1::uuid[])", [fresh.map((r) => r.id)])).rows : [];
+  const said = new Map(words.map((w) => [w.id, w]));
   return {
-    lines: heard.filter((r) => r.fresh).map((r) => ({ id: r.id, runtime_ms: r.at_ms, user_id: r.user_id, name: r.name, kind: r.gif ? "gif" : r.said_in === "note" ? "note" : "text", text: r.text, gif: r.gif, ...(o.couch && r.couch_id === null ? { alone: true as const } : {}) })),
+    // (One taken back in between isn't there.)
+    lines: fresh.flatMap((r) => (said.has(r.id) ? [{ ...r, ...said.get(r.id)! }] : [])).map((r) => ({ id: r.id, runtime_ms: r.at_ms, user_id: r.user_id, name: r.name, kind: r.gif ? "gif" : r.said_in === "note" ? "note" : "text", text: r.text, gif: r.gif, ...(o.couch && r.couch_id === null ? { alone: true as const } : {}) })),
     minutes: heard.map((r) => r.at_ms as number),
     next: nextHeard(lines.map(({ l }) => l), reader),
   };

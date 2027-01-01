@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { datesIn, gameThread, isLiveThread, liveThreads, teamsIn, threadFit, threadQueries } = jiti("../src/lib/sports/game-threads.ts");
+const { datesIn, pregameThread, gameThread, isLiveThread, liveThreads, teamsIn, threadFit, threadQueries } = jiti("../src/lib/sports/game-threads.ts");
 const { byId, idAt, idTime, runOf } = jiti("../src/lib/server/reddit-ids.ts");
 const { subredditOf } = jiti("../src/lib/sports/subreddits.ts");
 
@@ -149,4 +149,31 @@ test("which unread comments are asked for: theirs and the next few minutes, thei
   assert.equal(runOf(ids, idAt(T), idAt(T + M), idAt(T + M), 300).length, 100);
   assert.equal(runOf(ids, idAt(T - 20 * M), idAt(T - 10 * M), idAt(T - 5 * M), 300).length, 0);
   assert.equal(run(99).length, 180);
+});
+
+// ---- what people said before it (1200) ----
+
+test("the thread for the hours before a game is its own, never another's, and never the live one", () => {
+  const T = Date.parse("2026-12-28T01:15:00Z");
+  const game = { league: "football/nfl", teams: ["SF", "ARI"], startsAt: T };
+  const H = 3_600_000;
+  const post = (title, before = 4, comments = 50) => ({ title, at: T - before * H, comments });
+  const pre = post("Pregame Thread: Arizona Cardinals at San Francisco 49ers", 5, 9000);
+  const live = post("Game Thread: Arizona Cardinals at San Francisco 49ers", 0.5);
+  assert.equal(pregameThread([live, pre], game), pre);
+  assert.equal(gameThread([live, pre], game).post, live, "however many are in the one before it");
+  assert.equal(pregameThread([live], game), null);
+  assert.ok(pregameThread([post("Pre-Game Discussion: Cardinals @ 49ers")], game));
+  for (const no of ["Pre-Game Thread: Seahawks at Rams", "Pregame betting thread: Cardinals at 49ers", "Pregame Predictions Thread: Cardinals at 49ers", "Pregame Thread: Cardinals at 49ers (injury leaks)", "Postgame Thread: Cardinals at 49ers", "Pregame poll discussion: Cardinals at 49ers"]) assert.equal(pregameThread([post(no)], game), null, no);
+  assert.equal(pregameThread([post("Pregame Thread: Cardinals at 49ers", -1)], game), null, "put up once it was on");
+});
+
+test("an episode's pre-episode thread is never taken for its live one, and one of leaks or guesses for neither", () => {
+  const { episodeFit, beforeFit } = jiti("../src/lib/server/reddit.ts");
+  const ask = { n: 9, airAt: Date.parse("2026-11-26T01:00:00Z"), season: 51, show: "The Island" };
+  const fits = (t) => [episodeFit(t, ask) > 0, beforeFit(t, ask) > 0];
+  assert.deepEqual(fits("The Island 51 | E9 | Episode Discussion"), [true, false]);
+  assert.deepEqual(fits("The Island 51 | E9 | Pre-Episode Discussion"), [false, true]);
+  assert.deepEqual(fits("The Island 51 Episode 9 Pre-Show Thread (no spoilers)"), [false, true]);
+  for (const no of ["The Island 51 | E8 | Pre-Episode Discussion", "The Island 50 | E9 | Pre-Episode Discussion", "The Island 51 | E9 | Pre-Episode Discussion (SPOILERS)", "The Island 51 | E9 | Pre-Episode Predictions Thread", "The Island 51 | E9 | Pre-Episode Discussion: leaked boot list"]) assert.deepEqual(fits(no), [false, false], no);
 });

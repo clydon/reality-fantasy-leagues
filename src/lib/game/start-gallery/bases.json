@@ -81,14 +81,12 @@
    "name": "Party games",
    "says": "Twists between friends",
    "leads": [
-    "traitors",
     "majority",
     "host"
    ],
    "storyLeads": [
     "majority",
-    "host",
-    "traitors"
+    "host"
    ]
   },
   {
@@ -2142,6 +2140,7 @@
   },
   {
    "id": "traitors",
+   "noScreen": "We don't make games with secret traitors any more",
    "cat": "party",
    "name": "Secret Traitors",
    "aka": [

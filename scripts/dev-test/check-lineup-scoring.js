@@ -9,10 +9,10 @@
 //     points that double once Merged starts, through RosterLogic.setGame with the show's ctx (its fields: captainTimes,
 //     pointsTimes).
 //   - Before Episode 6: jordan sets his lineup and names a captain (stored on the episode); a captain who isn't one of his
-//     starters refused; riley's lineup, no captain; jordan can't name sam's.
+//     starters refused; riley chooses nobody, so it's her first pick; jordan can't name sam's.
 //   - The desk confirms the merge at Episode 7 ahead: the lineup game records the phase starts (it reads them now), no windows.
 //   - Episode 6 airs: jordan's captain stays open till he locks in to watch, then a change is refused with his lineup. Its results: jordan's captain's points doubled,
-//     the Games tab's total and week say so; riley's plain.
+//     the Games tab's total and week say so; riley's first pick's too.
 //   - Episode 7 (the merge, double): nobody names anyone; jordan's captain carries, four times over; riley's starters double.
 //   - Best ball: the same game made best 2 of each team of 5, no lineups (the lineup route refuses one now), its waivers replacing
 //     a loss right away (best ball has no starters to be short of); Episode 8's results: each player's best two of their team,
@@ -148,7 +148,8 @@ function check(ok, label, detail) {
     check(r.status === 403, "  he can't name sam's (403)", String(r.status));
     const rStart = rTeam.slice(0, slots);
     r = await lineup("riley", e6.id, R, { castawayIds: rStart });
-    check(r.status === 200 && S.ActiveRosterLogic.captainFor((await league(L)).state, e6.id, R) === null, "riley sets hers, no captain", `${r.status}`);
+    const rCap = S.ActiveRosterLogic.captainFor((await league(L)).state, e6.id, R);
+    check(r.status === 200 && rStart.includes(rCap), "riley sets hers and chooses nobody: her first pick who's starting is captain", `${r.status} ${rCap}`);
 
     // ---------- The desk confirms the merge at 7, ahead ----------
     r = await as.desk.call("POST", `/api/desk/rulebooks/${rb}`, { action: "phase", phaseId: "merged", episode: 7 });
@@ -175,7 +176,7 @@ function check(ok, label, detail) {
     const delta = (a, b, who) => Math.round(((rowOf(b, who)?.total ?? 0) - (rowOf(a, who)?.total ?? 0)) * 100) / 100;
     const want6 = lineupGain(st, e6.id, J, ev6, jStart[0], 2, 1);
     check(want6 > lineupGain(st, e6.id, J, ev6, null, 1, 1) && delta(before, after6, "jordan") === want6 && rowOf(after6, "jordan")?.week === want6, `Episode 6: jordan's captain's ${pts("individualImmunity")} doubled (${want6} in all), the Games tab's week too`, JSON.stringify([delta(before, after6, "jordan"), want6, rowOf(after6, "jordan")?.week]));
-    check(delta(before, after6, "riley") === lineupGain(st, e6.id, R, ev6, null, 1, 1), `  riley's plain ${lineupGain(st, e6.id, R, ev6, null, 1, 1)}`, String(delta(before, after6, "riley")));
+    check(delta(before, after6, "riley") === lineupGain(st, e6.id, R, ev6, rCap, 2, 1), `  riley's, her first pick's doubled (${lineupGain(st, e6.id, R, ev6, rCap, 2, 1)})`, String(delta(before, after6, "riley")));
 
     // ---------- Episode 7: the merge's, double ----------
     st = (await league(L)).state;
@@ -192,7 +193,7 @@ function check(ok, label, detail) {
     check(S.ActiveRosterLogic.timesFor((await league(L)).state, 7) === 2, "  Episode 7 counts double: Merged's", String(S.ActiveRosterLogic.timesFor((await league(L)).state, 7)));
     const want7 = lineupGain(st, e7.id, J, ev7, jStart[0], 2, 2);
     check(j7[0] === jStart[0] && delta(after6, after7, "jordan") === want7, `  jordan's captain at the merge: ${pts("individualImmunity")} x 2 x 2, and the rest doubled (${want7})`, JSON.stringify([delta(after6, after7, "jordan"), want7]));
-    check(delta(after6, after7, "riley") === lineupGain(st, e7.id, R, ev7, null, 1, 2), `  riley's, doubled (${lineupGain(st, e7.id, R, ev7, null, 1, 2)})`, String(delta(after6, after7, "riley")));
+    check(delta(after6, after7, "riley") === lineupGain(st, e7.id, R, ev7, S.ActiveRosterLogic.captainFor(st, e7.id, R), 2, 2), `  riley's, doubled (${lineupGain(st, e7.id, R, ev7, S.ActiveRosterLogic.captainFor(st, e7.id, R), 2, 2)})`, String(delta(after6, after7, "riley")));
     st = (await league(L)).state;
     const engine = S.computeScores(st);
     check(rowOf(after7, "jordan")?.total === engine.find((e) => e.playerId === J).total, "  the Games tab's totals are the engine's", JSON.stringify([rowOf(after7, "jordan")?.total, engine.find((e) => e.playerId === J)?.total]));

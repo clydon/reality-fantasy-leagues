@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { BookOpen, Plus, Trophy } from "lucide-react";
 import { EXTRAS, inWords } from "@/lib/game/game-levers";
 import { BusyBits, useAction } from "../../ui/busy";
-import { OutArt, Theirs } from "./block";
+import { CaptainArt, OutArt, Theirs } from "./block";
 import { Cast, Chips, Heart, Num, Person, someOf, Tick, useBoard, type Board } from "./kit";
 
 const BOT = { id: "bot", userId: null, name: "Bot", bot: true as const };
@@ -14,10 +14,9 @@ const Bars = ({ hs, lit = -1 }: { hs: number[]; lit?: number }) => <span classNa
 /** Each drawn. Whoever's in it is you, somebody still in, or a blank where it would say something of them that isn't so. */
 const PICS: Record<string, (b: Board) => ReactNode> = {
   book: () => <span className="grid h-[42px] w-[34px] place-items-center rounded-[3px] bg-[#f4b860] text-[#201303]"><BookOpen className="size-5" strokeWidth={2.5} aria-hidden /></span>,
-  captain: () => <Num size={34}>×2</Num>,
+  captain: () => <CaptainArt times={2} small />,
   times: () => <Bars hs={[14, 14, 14, 30]} lit={3} />,
   bounty: () => <span className="flex items-center gap-2"><Theirs w={32} h={38} who={18} /><Num size={26}>+2</Num></span>,
-  traitors: () => <span className="grid size-10 place-items-center rounded-[3px] bg-foreground/[.1]"><Num size={26}>?</Num></span>,
   teams: () => <span className="flex items-center gap-1.5">{[0, 1].map((k) => <span key={k} className="contents">{k > 0 && <Num size={16} className="text-muted-foreground">VS</Num>}<span className="flex gap-0.5"><Person who={null} size={22} /><Person who={null} size={22} /></span></span>)}</span>,
   handicap: () => <span className="flex items-center gap-1.5"><Person who={null} size={30} /><Num size={26}>+2</Num></span>,
   bot: () => <Person who={BOT} size={38} />,
@@ -44,7 +43,8 @@ const PICS: Record<string, (b: Board) => ReactNode> = {
   joined: () => <span className="flex items-center gap-1.5"><Cast face={null} w={26} h={32} /><Num size={26}>×½</Num></span>,
   waivers: () => <OutArt to="swap" small />,
 };
-const NAMES = Object.fromEntries(EXTRAS);
+/** What's under one: its name, or what it does, where the name alone wouldn't say. */
+const NAMES: Record<string, string> = { ...Object.fromEntries(EXTRAS), captain: "Captain counts twice" };
 
 export function Extras({ ids, onAdd }: { ids: string[]; /** What it answers is waited for (a bot takes its seat); nothing, and it's in as it's tapped. */ onAdd: (id: string) => unknown }) {
   if (!ids.length) return null;

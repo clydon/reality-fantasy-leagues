@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { clockAt, runtimeText, seenSince, type Clock } from "@/lib/game/watch-along";
 import { lobbyPaths } from "@/lib/lobbies";
 import { RESUME_REOPENED_KEY } from "@/lib/resume-page";
-import { useHome } from "../data";
+import { REDDIT_DELAY } from "@/lib/sports/reddit-delay";
+import { intoFor } from "@/lib/talk";
+import { useHome, warmTalk } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { ReturnBar } from "../ui/return-bar";
@@ -126,6 +129,20 @@ const goBackIn = (v: WatchingNow, push: (href: string) => void) => {
   push(v.lobby ? lobbyPaths.watch(v.seasonId, v.episode, v.lobby.id, { go: true, only: v.lobby.only }) : paths.watch(v.seasonId, v.episode, v.planId));
 };
 
+/** A way back into it is on the screen: what's been said up to where they are is asked for now, so it's there as they go in (1199). */
+function useWarmTalk(v: WatchingNow | null) {
+  const client = useQueryClient();
+  const key = v && `${v.seasonId}:${v.episode}`;
+  const now = useRef(v);
+  useEffect(() => {
+    now.current = v;
+  });
+  useEffect(() => {
+    const at = key ? now.current : null;
+    if (at) warmTalk(client, { season: at.seasonId, n: at.episode }, { into: intoFor(clockAt(at.clock, Date.now()), REDDIT_DELAY) });
+  }, [client, key]);
+}
+
 /** Whether this episode's watch along is going, and `word`, where they are in it: "23:10", its clock moving on, or "Paused at 23:10" (the user, 1147: its button says Rejoin and
  *  is the yellow one, on the show's pages and on Home alike). Null when there's none, when it's run past its end, or when they've said since that they've seen it, as the bar has it. */
 export function useGoing(seasonId: string, episode: number | null): { word: string; rejoin: () => void } | null {
@@ -134,6 +151,7 @@ export function useGoing(seasonId: string, episode: number | null): { word: stri
   const home = useHome();
   const mine = !!v && v.seasonId === seasonId && v.episode === episode && !seenSince(v, home.data?.shows.find((s) => s.seasonId === seasonId)) ? v : null;
   const [now, setNow] = useState(() => Date.now());
+  useWarmTalk(mine && !stale(mine, now) ? mine : null);
   useEffect(() => {
     if (!mine) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one that's only just begun: the clock here is from before it
@@ -192,6 +210,7 @@ function Bar({ v }: { v: WatchingNow }) {
   const running = v.clock.since !== null && !v.ad;
   const home = useHome();
   const over = seenSince(v, home.data?.shows.find((s) => s.seasonId === v.seasonId));
+  useWarmTalk(over || stale(v, now) ? null : v);
   // The clock moves on each second while it runs.
   useEffect(() => {
     if (over) return;

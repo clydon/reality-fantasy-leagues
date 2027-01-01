@@ -64,6 +64,8 @@ export interface PageFacts {
   ctx: SpecContext;
   /** Computer players seated beside the couch's people (the sheet's), counted as players by check and the couch's limits. */
   bots?: number;
+  /** The game as it is, where it's one that's going: what it has that no new game can, it keeps (no-screen.js). */
+  had?: unknown;
   /** It's to be played at everybody's own pace: nobody waits for anybody, so nobody goes first, and the rules say so. */
   ownPace?: boolean;
   from: number;

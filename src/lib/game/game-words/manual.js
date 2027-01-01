@@ -194,7 +194,7 @@ const WORDS = {
   'multiply.on': {
     what: 'what a multiplier is keyed on',
     values: {
-      captain: 'a captain: one starter named each episode (score.captain { times })',
+      captain: 'a captain: one of a team (score.captain { times })',
       when: 'when it happens (score.times)',
       joined: 'how a holding joined your team (score.multiply)',
       legs: "a parlay's legs, all right (score.parlays [{ of, times }])",
@@ -213,10 +213,12 @@ const WORDS = {
   'score.roles.on': {
     what: 'secret roles among the players (score.roles: { count, name, points, on })',
     values: { out: "a role scores each time someone another seat holds goes home", votedOut: '... is voted out' },
+    // Dropped (start-gallery/no-screen.js).
+    screens: ['out', 'votedOut'],
     show: ['out', 'votedOut'],
   },
-  'score.roles.deal': { what: 'how the roles are dealt', values: { random: 'at random once the game starts' } },
-  'score.roles.reveal': { what: 'when the roles are revealed', values: { end: "at the game's end (or an episode's number)" } },
+  'score.roles.deal': { what: 'how the roles are dealt', values: { random: 'at random once the game starts' }, screens: ['random'] },
+  'score.roles.reveal': { what: 'when the roles are revealed', values: { end: "at the game's end (or an episode's number)" }, screens: ['end'] },
   'score.twist.who': {
     what: "the top scorer's twist (score.twist: { of: [{ id, name, times, moment? }] }): who chooses the next episode's twist",
     values: { top: "the episode's top scorer", bottom: 'its lowest' },
@@ -285,7 +287,7 @@ const FIELDS = {
   'count.best': 'your best n each episode, worked out for you',
   'score.points': "moments: { momentId: points } over the rulebook's own (negative takes points away; null is the rulebook's own); lines and a pool: the points a line or a right pick",
   'score.only': "a list of the show's moment ids: only they count",
-  'score.captain': '{ times }: one starter named each episode scores that many times (a lineup)',
+  'score.captain': '{ times, rest: true }: one of each team scores that many times, only when asked for; rest: true is never the same one twice running: leave it out only if they say it can be',
   'score.times': '[{ times, episode | from (to) | phase | finale: true }]: when points multiply (half is 0.5)',
   'score.multiply': "[{ joined, times }]: how a holding joined multiplies what it earns while it's yours; times a number (not 1) or, for a pickup, a replacement or a swap, a list for the first, the second and so on ([0.5, 0.25])",
   'score.reverse': 'true: an Outlast in reverse, the earlier they go home the more',
@@ -328,8 +330,8 @@ const FIELDS = {
   'extras.seats': '{ people }: up to that many of you share one team',
 };
 
-/** Fields with no screen for what comes next yet: worded above, never in the manual. */
-const HELD = new Set(['get.keep']);
+/** Fields with no screen for what comes next yet, or dropped: worded above, never in the manual. */
+const HELD = new Set(['get.keep', 'score.roles']);
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 

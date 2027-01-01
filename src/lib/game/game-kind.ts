@@ -30,6 +30,9 @@ const SPORT = listOf(SPORT_BASES as unknown as Named[], WAS_SPORT, () => null);
 const WON: Partial<Record<ModuleId, string>> = { "head-to-head": "h2h", "co-op": "coop", worth: "market", race: "race", teams: "teams", streak: "pool" };
 const TYPE: Record<string, string> = { "active-roster": "fantasy", "best-ball": "bestball", "classic-draft": "outlast", pickem: "pool", "weekly-calls": "calls", "weekly-bingo": "bingo", questions: "sheet" };
 
+/** Whether another of it can be started: a kind no new game can be made of (start-gallery/no-screen.js) isn't offered again when one's over. */
+export const canStart = (kind: string | null | undefined): boolean => !(kind && Gallery.baseById(kind)?.noScreen);
+
 export function gameKind(g: { made?: string | null; name: string; gameType?: string | null; sport?: boolean; lead?: { module: ModuleId; unit?: string; cut?: unknown } | null }): string | null {
   if (g.made && (g.sport ? /^(sp|ev|mk)-/.test(g.made) : SHOW.size && !/^(sp|ev|mk)-/.test(g.made))) return g.made;
   const name = plain(kindOf(g.name));
