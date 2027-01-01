@@ -14,6 +14,7 @@ import { Sheet } from "../../ui/sheet";
 import { useOnScreen } from "../../ui/swipe-pages";
 import { BingoResults } from "../bingo";
 import { CallResults } from "../calls";
+import { looksUp } from "../coming";
 import { CouchMomentsCard } from "../couch-moments";
 import { openEpisodeAsk } from "../episode-ask";
 import { GameLine } from "../episodes";
@@ -145,7 +146,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
           </FootRow>
         )}
         {/* Over results already in: whoever runs a game here, for now (episode-ask.ts). */}
-        {!ro && show.runs.length > 0 && (
+        {!ro && show.runs.length > 0 && looksUp(show) && (
           <FootRow icon={RotateCcw} data-ep-again onClick={() => openEpisodeAsk(n, { again: true })}>
             {say.one ? "Check the whole show again" : "Check the whole episode again"}
           </FootRow>

@@ -14,7 +14,7 @@ import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
 import { useOnScreen } from "../ui/swipe-pages";
 import { useNow } from "../ui/bars";
-import { ReadyCard } from "./coming";
+import { looksUp, ReadyCard } from "./coming";
 import { Slate } from "./slate";
 
 // Fill in what happened (episode-recaps.ts, db/migrations/0143) on a show's Episodes tab: when episodes you've seen only say when
@@ -30,9 +30,9 @@ import { Slate } from "./slate";
 
 /** `or`: what stands here when there's nothing of the season's to get (an episode's own results on their way). */
 export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: string; show: ShowData; eps: SeasonEpisodes | null; or?: ReactNode }) {
-  const blank = eps ? eps.episodes.filter((e) => e.status === "aired" && e.watched && !e.summary).map((e) => e.number) : [];
+  const blank = eps && looksUp(show) ? eps.episodes.filter((e) => e.status === "aired" && e.watched && !e.summary).map((e) => e.number) : [];
   // A show made a game (not a sport) may have results to look up; the server says whether it's ours to (nobody plays it).
-  const game = show.ready && show.header?.show.kind !== "sport";
+  const game = show.ready && show.header?.show.kind !== "sport" && looksUp(show);
   // On an episode's page drawn beside the one on screen it only looks as it does there: that one's asks, and says when it's done.
   const here = useOnScreen();
   const now = useNow(false);

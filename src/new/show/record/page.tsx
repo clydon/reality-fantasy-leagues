@@ -25,7 +25,7 @@ import { useShown } from "../../ui/loaded";
 import { Btn } from "../../ui/parts";
 import { OnlyOnScreen, SwipePages, useOnScreen } from "../../ui/swipe-pages";
 import { useGameDrill } from "../game-sheets";
-import { ResultsComing } from "../coming";
+import { looksUp, ResultsComing } from "../coming";
 import { EpisodesComing } from "../getting-ready";
 import { paceReveal, usePaceReveal } from "../pace-plate";
 import { RecapsCard } from "../recaps";
@@ -349,7 +349,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, story, talk }: { ctx:
       {/* The desk's read-only look: whether the game that's open counted it. */}
       {roGame && <p className="type-small px-4 py-3 text-muted-foreground">{roGame.from === null || ep < roGame.from ? `Before ${roGame.name} started` : roGame.to !== null && ep > roGame.to ? `After ${roGame.name} ended` : `Scored in ${roGame.name}`}</p>}
       {/* The story in words first, then the night's own news. */}
-      {(moments.length > 0 || !!e.summary) && <WhatHappened ctx={ctx} e={e} ask={!ro && show.ready} />}
+      {(moments.length > 0 || !!e.summary) && <WhatHappened ctx={ctx} e={e} ask={!ro && show.ready && looksUp(show)} />}
       {turn?.stage && <StageBegins turn={turn} moved={moved} ctx={ctx} onOpen={open} onFace={setPerson} />}
       {/* A story's has who's in it, in place of everybody's night (below); and nothing it waits on, but its own words. */}
       {story && !moments.length && !e.summary && <div data-record-empty>{coming()}</div>}

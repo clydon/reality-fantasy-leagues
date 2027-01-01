@@ -39,7 +39,7 @@ import { movesIn, playsWaivers, WaiverEpisodeRow } from "./waivers";
 import { RecapsCard } from "./recaps";
 import { EpisodesComing } from "./getting-ready";
 import { CallsAfter } from "./show-calls";
-import { NoRecap } from "./coming";
+import { looksUp, NoRecap } from "./coming";
 import { BackTag, ExitTag } from "./exit-tag";
 import { seasonTail } from "@/lib/game/season-name.js";
 import { useSay } from "./say";
@@ -522,7 +522,7 @@ export function EpisodeNight({ seasonId, show, e, open, flush = false }: { seaso
       open={open}
       flush={flush}
       runs={show.runs.length > 0 && !show.readOnly}
-      canAsk={!show.readOnly && show.header?.show.kind !== "sport"}
+      canAsk={!show.readOnly && show.header?.show.kind !== "sport" && looksUp(show)}
     />
   );
 }

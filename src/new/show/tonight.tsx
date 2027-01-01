@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { ChevronRight, EyeOff, MessageCircle, Plus, Tv, Users } from "lucide-react";
 import { gifGoes } from "@/lib/game/told-night";
 import { airTime, calm, dayDiff, dayOf, ticks } from "../clock";
-import { NoRecap, ResultsComing } from "./coming";
+import { looksUp, NoRecap, ResultsComing } from "./coming";
 import { AskAiSheet, checkFull } from "../backstage/ask-ai";
 import { backstage, useAfterResults, useSeasonPolls, type GameView, type PasteResult } from "../data";
 import { ordinal } from "../games";
@@ -127,7 +127,7 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
               {calls}
             </>
           }
-          ask={(n) => <NoRecap n={n} inCard />}
+          ask={looksUp(show) ? (n) => <NoRecap n={n} inCard /> : undefined}
           recap={(n) => `${paths.show(seasonId, "episodes")}?page=ep${n}`}
           bingo
         />
@@ -489,7 +489,7 @@ function LastTime({ seasonId, show, open }: { seasonId: string; show: ShowData; 
           />
         )}
         {/* No write-up: the way to get one, where it would stand. */}
-        {e && !e.summary && !show.readOnly && show.header.show.kind !== "sport" && <NoRecap n={n} />}
+        {e && !e.summary && !show.readOnly && show.header.show.kind !== "sport" && looksUp(show) && <NoRecap n={n} />}
         {show.ready && show.header.show.kind !== "sport" && e && e.out?.length === 0 && <p className="text-row text-muted-foreground">Nobody left in {epName(show.words, n, "short")}.</p>}
         {/* The stat of the week: picked from this episode, so it's part of what happened (stats.tsx; the rest of Stats stays below). */}
         <StatOfTheWeek seasonId={seasonId} show={show} />
