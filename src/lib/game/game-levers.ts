@@ -47,7 +47,7 @@ export const SAY: Record<string, [string, Record<string, string>?]> = {
   "question.over": ["{Parts} it covers"], "question.moment": ["Counting"], "question.stat": ["Which stat"], "question.about": ["Whose", { all: "Everyone’s", votedOut: "Next one out", each: "Each one’s" }], "question.ways": ["Which way out"], "question.line": ["The line"],
   "question.opens": ["Opens", { 0: "From the start" }], "question.rollover": ["Carries over"], "question.share": ["Both right", { none: "Both get it", split: "Share it", only: "Neither does" }], "question.shrink": ["Worth less", { none: "Never", episode: "Each {part}", change: "Each change" }], "question.less": ["By how much"],
   "question.odds": ["It pays", { pool: "The wrong ones’", likely: "By how likely" }], "question.within": ["Close enough", { 0: "Exactly right" }], "question.rounds": ["Later rounds", { double: "Worth double", same: "The same" }],
-  "race.to": ["First to"], "standing.lives": ["Lives"], "standing.mulligans": ["Free misses"], "standing.buyback": ["Ways back in"], "standing.before": ["Back in till", { null: "The end" }], "standing.on": ["Lives ride on"], "standing.cost": ["It costs"], "standing.allOut": ["All out together", { points: "By points", share: "Share it", back: "All back in" }],
+  "forgot.forgot": ["Somebody forgets", { guess: "We guess", none: "They miss it" }], "race.to": ["First to"], "standing.lives": ["Lives"], "standing.mulligans": ["Free misses"], "standing.buyback": ["Ways back in"], "standing.before": ["Back in till", { null: "The end" }], "standing.on": ["Lives ride on"], "standing.cost": ["It costs"], "standing.allOut": ["All out together", { points: "By points", share: "Share it", back: "All back in" }],
   "coop.lives": ["Lives, shared"], "coop.saves": ["Safe when", { one: "One’s right", third: "A third are", most: "Most are right", all: "All are right" }], "stake.most": ["Most on one"], "stake.odds": ["It pays", { even: "Double", pool: "The wrong ones’", likely: "By how likely" }],
   "bank.start": ["To start"], "bank.bonus": ["Each {part}", { 0: "None" }], "bank.most": ["Most a night", { none: "Any" }], "bank.one": ["Most free ones", { none: "Any" }], "bank.take": ["Most on one", { total: "Any" }], "bank.split": ["Split a bet", { true: "On", false: "Off" }], "bank.out": ["At zero", { false: "Keep playing", true: "You’re out" }],
   "pot.pot": ["The pot"], "parlay.times": ["It pays"], "ticket.min": ["At least"], "ticket.max": ["At most"],
@@ -88,8 +88,8 @@ const OLD: ReadonlySet<string> = new Set(["times.when", "pool.where", "redraft.o
 /** What a part opens: its sheet's title, and the changes in it, in the order they're wanted. */
 export const OPENS: Record<CellId | "people", { title: string; changes: string[] }> = {
   team: { title: "Your team", changes: ["size", "pool", "ir"] },
-  pick: { title: "Your pick", changes: ["pickmeans", "card", "pool", "repeat", "second"] },
-  asks: { title: "The questions", changes: ["card", "host", "majority", "beatbot", "early", "callearly", "bank", "stake", "pot", "bootcall", "finalepicks", "double", "lone", "jackpot"] },
+  pick: { title: "Your pick", changes: ["pickmeans", "card", "pool", "repeat", "second", "forgot"] },
+  asks: { title: "The questions", changes: ["card", "host", "majority", "beatbot", "early", "callearly", "bank", "stake", "pot", "bootcall", "finalepicks", "double", "lone", "jackpot", "forgot"] },
   card: { title: "Your card", changes: ["lines"] },
   squares: { title: "Your squares", changes: ["squares"] },
   stages: { title: "The stages", changes: ["overall", "redraft", "shakeup", "halves", "minis", "alongside", "sidegame", "nextshow"] },
@@ -284,6 +284,7 @@ export function leversOf(cat: C, id: CellId | "people", s: Spec, pg: PageFacts, 
 /** The rarer ones: each is a row in Advanced at the foot of the page, and nowhere else (the user, 2026-12-25: nothing in two places). The catalogue flags the same ones, for Start a game's
  *  "More" (tests/game-board.test.js holds the two together); they're named here because whether a part has an arrow is asked before the catalogue's here. */
 export const RARER: ReadonlySet<string> = new Set([
+  "forgot.forgot",
   "teams.unplaced", "teams.names", "matchups.from", "matchups.odd", "matchups.quiet", "matchups.tie", "knockouts.tie", "knockouts.quiet", "knockouts.oneLeft", "standing.before", "standing.on", "standing.cost", "standing.allOut", "bank.out", "ticket.max", "pool.who", "pool.positions", "pool.needs", "ir.n", "ir.takes", "ir.healthy",
   "draft.floor", "draft.short", "cap.floor", "cap.ceiling", "cap.gone", "market.floor", "market.ceiling", "market.fee", "slots.swap", "slots.own", "slots.fallback", "slots.points", "keepers.fallback", "pickmeans.worth", "squares.empty", "squares.unread", "times.on", "times.x", "traitors.reveal", "toptwist.of", "toptwist.fallback", "room.at",
   "replacements.own", "replacements.short", "replacements.first", "refill.first", "repeat.fallback", "card.fallback", "only.hits", "joined.per", "joined.then", "traitors.mates", "traitors.name", "host.closes", "host.hostAnswers", "toptwist.by", "toptwist.tie", "toptwist.closes", "shakeup.unanswered", "waivers.order", "waivers.hours", "waivers.every", "waivers.swap", "waivers.daily", "waivers.after", "room.opens", "room.away",

@@ -99,7 +99,7 @@ import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import { atYourMoment, bankSaid, betAnswers, momentGames, momentRace, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, yourNights, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { StartWord } from "@/lib/sports/make-game";
-import { headerWords, hereOnClock } from "@/lib/sports/watch-header";
+import { aloud, headerWords, hereOnClock, ownLines } from "@/lib/sports/watch-header";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md
 // 2026-11-28 "Sports during a live game"): the same live view as a show's, with the game as its clock. Across the top the score and
@@ -667,7 +667,9 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const baseball = sportId === "baseball";
   const football = sportId === "football";
   const scores = scoringOf(seenPlays, sides.map((s) => s.id));
-  const bar = away ? 0 : last && !atEnd ? progressOf(sportId, reg, game.plays, last) : atEnd ? 1 : 0;
+  /** The bar's parts: the game's own, and any overtime you've got to. (By each play's own, a goal late in the 3rd stood past the marker of somebody in overtime.) */
+  const parts = Math.max(reg, last?.period ?? 0);
+  const bar = away ? 0 : last && !atEnd ? progressOf(sportId, parts, game.plays, last) : atEnd ? 1 : 0;
   const side = (id: string | null) => sides.find((s) => s.id === id) ?? null;
   const name = sides.length === 2 ? `${sides[0].short} at ${sides[1].short}` : "This game";
   const lead = (score: Record<string, number>) => {
@@ -937,18 +939,19 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
     ) : null;
   // With no signal it isn't live: the time of the last play stays, and nothing's said twice (the talk's edge has it).
   const quiet = (lost || old) && clock?.mode === "live" && !atEnd && started;
-  // Football's down has the room "3 min behind" had: the clock's button says it, in two lines ("3 min", "behind").
-  const ownWords = football && clock?.mode === "synced" && !atEnd && !away && started && stateWord ? stateWord.split(/ (?=behind$|clock$)/) : null;
+  // Football's down has the room "3 min behind" had, and beside the others' scores it ran under the home side's mark on a narrow phone, and on any past an hour: the clock's button says it, in two lines
+  // ("3 min", "behind").
+  const ownWords = clock?.mode === "synced" && !atEnd && !away && started && stateWord ? ownLines(stateWord) : null;
 
   return (
     <Layer label={`Live: ${name}`}>
       {/* The top (Round 2m): the two sides and their scores on your clock, where the game is, and which clock you're on. (On the narrowest phones all of it
           closer together: the time ran under the home team's mark.) */}
-      <header data-sport-live-top data-sport-moment={Number.isFinite(m) ? Math.round(m) : undefined} className={`grid grid-cols-[44px_1fr_auto_44px] items-center gap-2 px-4 pt-2.5 max-[359px]:gap-1.5 max-[359px]:px-2.5 ${football ? "max-[379px]:gap-1.5" : ""}`}>
+      <header data-sport-live-top data-sport-moment={Number.isFinite(m) ? Math.round(m) : undefined} className="grid grid-cols-[44px_1fr_auto_44px] items-center gap-2 px-4 pt-2.5 max-[379px]:gap-1.5 max-[359px]:px-2.5">
         <button type="button" aria-label="Close" onClick={onClose} className="grid size-11 place-items-center rounded-full bg-card">
           <X className="size-5" aria-hidden />
         </button>
-        <div className={`flex min-w-0 items-center gap-1.5 ${football ? "max-[379px]:gap-1" : ""} ${STEP} ${old ? OLD : ""}`} aria-label={sides.length === 2 && scoresOpen ? `${sides[0].short} ${score[sides[0].id] ?? 0}, ${sides[1].short} ${score[sides[1].id] ?? 0}` : name}>
+        <div className={`flex min-w-0 items-center gap-1.5 max-[379px]:gap-1 ${STEP} ${old ? OLD : ""}`} aria-label={sides.length === 2 && scoresOpen ? `${sides[0].short} ${score[sides[0].id] ?? 0}, ${sides[1].short} ${score[sides[1].id] ?? 0}` : name}>
           {sides.map((s, i) => {
             // While a scoring play is drawn, the score it brings comes with the ball (the field holds the one before it till then).
             const mine = field?.hold?.[s.id] ?? score[s.id] ?? 0;
@@ -978,7 +981,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
               </b>
             );
             return (
-              <span key={s.id} className={`flex items-center gap-1.5 ${football ? "max-[379px]:gap-1" : ""}`}>
+              <span key={s.id} className="flex items-center gap-1.5 max-[379px]:gap-1">
                 {i === 0 ? (
                   <>
                     {mark}
@@ -1009,16 +1012,17 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
             }
           />
         ) : (
-          <div className="min-w-0 max-w-[100px] text-right">
+          // On your own clock its button says how far behind you are, and the dot's before the time.
+          <div className={`min-w-0 max-w-[100px] text-right ${ownWords ? "flex flex-row-reverse items-center gap-1.5" : ""}`}>
             {/* A long start ("PUCK DROP 2:00 PM", "FIRST PITCH 7:05 PM") breaks before its time rather than run under the home team's mark (the NHL live test). */}
             <b data-sport-where className="type-caption block text-balance text-[17px] leading-tight max-[359px]:text-row">{old ? <CatchingUp signal={lost} /> : where}</b>
             <small data-sport-clock={clock?.mode ?? "none"} className="flex items-center justify-end gap-1.5 whitespace-nowrap text-detail text-muted-foreground">
               {dot}
-              {quiet ? "\u00a0" : stateWord}
+              {ownWords ? <span className="sr-only">{stateWord}</span> : quiet ? "\u00a0" : stateWord}
             </small>
           </div>
         )}
-        <button type="button" data-sport-sync aria-label={`${ownWords ? `${stateWord}. ` : ""}Where you are in the game`} onClick={() => setSync(true)} disabled={!started} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-40">
+        <button type="button" data-sport-sync aria-label={`${ownWords ? `${aloud(stateWord)}. ` : ""}Where you are in the game`} onClick={() => setSync(true)} disabled={!started} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-40">
           {ownWords ? (
             <span aria-hidden className="sc-own">
               {ownWords.map((w) => (
@@ -1038,8 +1042,8 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
         <div className={`relative h-4 ${overviewOn ? "min-w-0 flex-1" : "mx-4 mt-3"}`} aria-hidden data-sport-bar>
           <span className="absolute inset-x-0 top-[7px] h-[3px] rounded-sm bg-card" />
           <span className="absolute left-0 top-[7px] h-[3px] rounded-sm bg-edge" style={{ width: `${bar * 100}%` }} />
-          {Array.from({ length: reg - 1 }, (_, i) => (
-            <span key={i} className="absolute top-[5px] h-[7px] w-px bg-white/25" style={{ left: `${((i + 1) / reg) * 100}%` }} />
+          {Array.from({ length: parts - 1 }, (_, i) => (
+            <span key={i} className="absolute top-[5px] h-[7px] w-px bg-white/25" style={{ left: `${((i + 1) / parts) * 100}%` }} />
           ))}
           {/* A pin a score, where scores are few (not basketball's, a basket a minute); the newest once the field has it in. */}
           {sportId !== "basketball" && !away && scores.filter((x) => !(field?.hold && x.play.id === last?.id)).map(({ play, by }) => (
@@ -1047,7 +1051,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
               key={play.id}
               data-pin={side(by)?.abbr ?? ""}
               className="absolute top-[3.5px] -ml-[5px] size-2.5 rounded-full shadow-[0_0_0_1.5px_rgba(255,255,255,.75)]"
-              style={{ left: `${progressOf(sportId, reg, game.plays, play) * 100}%`, background: side(by)?.color ? `#${side(by)!.color}` : "var(--foreground)" }}
+              style={{ left: `${progressOf(sportId, parts, game.plays, play) * 100}%`, background: side(by)?.color ? `#${side(by)!.color}` : "var(--foreground)" }}
             />
           ))}
           {!atEnd && scoresOpen && <span className="absolute top-0 -ml-px h-[17px] w-[3px] rounded-sm bg-foreground" style={{ left: `${bar * 100}%` }} />}

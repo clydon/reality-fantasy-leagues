@@ -317,7 +317,7 @@ async function sync(ids, snap, document, shiftMs) {
       for (const r of snap.stores.answers[game.id] || []) {
         // A trivia round's answer is keyed by its questions' ids: this copy's own (triviaId), as its rows are filed.
         const answer = trivia.has(r.question) && J.object(r.answer) ? Object.fromEntries(Object.entries(r.answer).map(([id, o]) => [triviaId(ids.key, id), o])) : r.answer;
-        await client.query(`INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by) VALUES ($1, $2, $3, $4, $5, $6)`, [league, r.playerId, r.question, r.episode, JSON.stringify(answer), ids.users[r.playerId]?.id || null]);
+        await client.query(`INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, guessed) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [league, r.playerId, r.question, r.episode, JSON.stringify(answer), r.guessed ? null : ids.users[r.playerId]?.id || null, !!r.guessed]);
       }
       // Secret roles: the deal (secret_role_deals), the runtime's (seeded from the game's id), replacing any the server made on a read
       // (its seed is random); none yet, none. The stamps travel with the state. Cascades with the league.
@@ -396,7 +396,7 @@ async function read(ids) {
   const states = (await db.query(`SELECT id, state FROM leagues WHERE id = ANY($1::uuid[])`, [leagues])).rows;
   const members = (await db.query(`SELECT league_id, player_id, role, results_seen_through FROM league_memberships WHERE league_id = ANY($1::uuid[])`, [leagues])).rows;
   const follows = (await db.query(`SELECT user_id, season_id, seen_through FROM show_follows WHERE user_id = ANY($1::text[])`, [users])).rows;
-  const answers = (await db.query(`SELECT league_id, player_id, question, episode, answer FROM game_answers WHERE league_id = ANY($1::uuid[])`, [leagues])).rows;
+  const answers = (await db.query(`SELECT league_id, player_id, question, episode, answer, guessed FROM game_answers WHERE league_id = ANY($1::uuid[])`, [leagues])).rows;
   // Weekly Calls: each person's calls, a cast call named (its season_cast row), as the runtime compares them by name.
   const calls = (await db.query(`SELECT c.user_id, c.season_id, c.episode, c.question, c.answer, sc.name AS cast_name FROM episode_calls c LEFT JOIN season_cast sc ON sc.season_id = c.season_id AND sc.id::text = c.answer WHERE c.user_id = ANY($1::text[])`, [users])).rows;
   // The top scorer's twist: each game's choices by episode, open or filed.

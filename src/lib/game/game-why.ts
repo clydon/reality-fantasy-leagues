@@ -82,6 +82,7 @@ export const WHY: Record<string, string | Record<string, string>> = {
   "pickmeans.worth": "What each right pick is worth.",
   "repeat.fallback": { miss: "Once there’s nobody left you can pick, it counts as a miss.", skip: "Once there’s nobody left you can pick, you sit that one out." },
   "repeat.repeat": { cycle: "You can’t pick the same person again till you’ve picked everybody who’s still in.", never: "You can pick each person once, all season.", any: "You can pick the same person as often as you like." },
+  "forgot.forgot": { guess: "We guess for whoever hasn’t picked once the {part} starts. It says it was our guess.", none: "Whoever hasn’t picked by the time the {part} starts gets nothing for it." },
   "second.fallback": { void: "You can pick a second person too. They only count when two or more go home.", counts: "You can pick a second person too, and they always count." },
   // ---- somebody of yours is out ----
   out: {

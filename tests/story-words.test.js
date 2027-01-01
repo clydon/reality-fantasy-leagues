@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { answerLine, waitingLine, namesOf, listOf, calledAs, saidAs } = jiti("../src/new/show/story/words.ts");
+const { answerLine, waitingLine, namesOf, listOf, calledAs, saidAs, episodeWon } = jiti("../src/new/show/story/words.ts");
 
 const accounts = { a: "Ada", r: "Rose", m: "Mo" };
 const d = { accounts, got: true, items: [] };
@@ -51,4 +51,15 @@ test("the same where there are choices of its own", () => {
   assert.equal(answerLine(of({ none: true, asked: asked({ sides: { c1: ["a"], c2: ["r"] } }) }), d), "You didn’t agree, so it counts for nobody");
   assert.equal(answerLine(of({ none: true, asked: asked({ sides: { unsure: ["a"] } }) }), d), "Nobody was sure, so it counts for nobody");
   assert.deepEqual([calledAs(of(), []), calledAs(of(), ["c1", "c2"]), saidAs(of(), "0"), saidAs(of(), "unsure"), saidAs(of(), "c2")], ["Nobody", "Kim and Lou", "Nobody", "Not sure", "Lou"]);
+});
+test("whose episode it was: won once it's all in and nobody can change theirs, ahead till then", () => {
+  const of = (...xs) => xs.map(([name, n]) => ({ p: { name, you: name === "Ada" }, n }));
+  assert.equal(episodeWon(of(["Ada", 2], ["Rose", 5], ["Mo", 1]), 4, true), "Rose won Episode 4");
+  assert.equal(episodeWon(of(["Ada", 5], ["Mo", 5], ["Rose", 1]), 4, true), "You and Mo won Episode 4");
+  assert.equal(episodeWon(of(["Ada", 2], ["Rose", 5]), 4, false), "Rose is ahead");
+  assert.equal(episodeWon(of(["Ada", 5], ["Rose", 2]), 4, false), "You’re ahead");
+  assert.equal(episodeWon(of(["Ada", 5], ["Rose", 5]), 4, true), "All level on Episode 4");
+  assert.equal(episodeWon(of(["Ada", 0], ["Rose", 0]), 4, true), "Nobody won Episode 4");
+  assert.equal(episodeWon(of(["Ada", 0], ["Rose", 0]), 4, false), null);
+  assert.equal(episodeWon(of(["Ada", 5]), 4, true), null, "alone, there's nobody to beat");
 });

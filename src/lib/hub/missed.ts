@@ -13,11 +13,13 @@ export function missedHere(show: Pick<HomeShow, "show" | "games" | "gameNames" |
   });
   if (!missed.length) return null;
   const ep = missed[0].episode;
+  // (A game that guesses for whoever forgets: something did go in, and it says what.)
+  const guessed = missed.every((p) => p.people.some((y) => y.userId === me && y.guessed));
   // Which game, by its own name: with three of them "No pick" alone read as all three.
   const name = missed.length === 1 ? (show.games.find((g) => g.leagueId === missed[0].leagueId)?.name?.trim() ?? "") : "";
   const last = !!show.episodeCount && ep >= show.episodeCount;
   return {
-    title: missed.length > 1 ? `Nothing went in for ${missed.length} games` : ((t) => (name ? `${name}: ${t.replace(/^N/, "n")}` : t))(missedMove({ kind: missed[0].label === "picked" ? "pick" : "lineup", ep: epName(showWords(show.show.terms, show.gameNames), ep, "short") }).title),
+    title: missed.length > 1 ? (guessed ? `We guessed for you in ${missed.length} games` : `Nothing went in for ${missed.length} games`) : ((t) => (name ? `${name}: ${t.replace(/^N/, "n").replace(/^We/, "we")}` : t))(missedMove({ kind: missed[0].label === "picked" ? "pick" : "lineup", ep: epName(showWords(show.show.terms, show.gameNames), ep, "short"), guessed }).title),
     line: last ? null : "The next opens after its results",
   };
 }

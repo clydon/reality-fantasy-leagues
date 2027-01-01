@@ -180,6 +180,7 @@ export interface QuestionKind {
   moment?: boolean | string;
   needs?: string;
   sport?: boolean;
+  show?: boolean;
   closes?: string;
 }
 

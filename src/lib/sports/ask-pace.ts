@@ -3,7 +3,7 @@ import { changesAt, playOf } from "./call-fair";
 import { nextCall, SETTLE_MS, type CallPrompt, type NextCall, type PromptIn, type PromptKind } from "./call-prompt";
 import { CHIPS, DOUBLE } from "./call-points";
 import { standingOf } from "./call-view";
-import { BASKETBALL_PACE } from "./pace-breaks";
+import { BASKETBALL_PACE, HOCKEY_PACE } from "./pace-breaks";
 import type { MakeAsk } from "./make-game";
 import type { Play } from "./sport";
 
@@ -85,7 +85,7 @@ export interface PaceAsks {
   at: string;
 }
 /** A sport that asks at its breaks adds its own here, and its quick ones to quick.ts. (As it's asked for: each of them reads this file too.) */
-const paces = (): PaceSport[] => [FOOTBALL_PACE, BASKETBALL_PACE];
+const paces = (): PaceSport[] => [FOOTBALL_PACE, BASKETBALL_PACE, HOCKEY_PACE];
 const paceOf = (league: string): PaceSport | undefined => paces().find((s) => s.family === league.split("/")[0] && (s.only?.(league) ?? true));
 /** Whether a game of this league's has questions at its breaks. */
 export const asksIn = (league: string): boolean => !!paceOf(league);

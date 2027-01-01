@@ -132,7 +132,7 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
         asker={asker?.faces?.(20)}
         middle={told && (v.track || s.both) ? <Climb v={v} s={s} league={league} mine={mine} tall /> : undefined}
         league={league}
-        answers={v.answers.map((a) => ({ value: a.value, label: a.label, pc: item.odds?.[a.value] ?? null, team: a.team ? (sides.find((x) => x.id === a.team) ?? null) : null, photo: a.person ? headshotOf(league, a.person) : null }))}
+        answers={v.answers.map((a) => ({ value: a.value, label: a.label, pc: item.odds?.[a.value] ?? null, team: a.team && !a.person ? (sides.find((x) => x.id === a.team) ?? null) : null, tint: a.team && a.person ? sides.find((x) => x.id === a.team)?.color : null, photo: a.person ? headshotOf(league, a.person) : null, clear: !!a.team && !!a.person }))}
         phase={told ? "told" : phase === "ask" || phase === "mine" ? phase : "closed"}
         bet={told ? (mid.points && item.play ? (mid.paid?.bet ?? 0) : null) : bet}
         left={mid.left}
@@ -264,10 +264,10 @@ function flyToCalls(face: HTMLElement | null, landed?: () => void): boolean {
 
 // ---- the strip: the Calls chip, and your games' row ----
 
-/** Whose a call is once you're in it: of a question between two, yours. */
+/** Whose a call is once you're in it: of a question between two, yours, and him alone where they're two players. */
 const yourSide = (w: MidStand) => {
   const a = w.item.view.answers.find((x) => x.value === w.mine);
-  return a?.person || a?.team ? { ...w.item.view, person: a.person ?? null, team: a.team ?? null } : w.item.view;
+  return a?.person || a?.team ? { ...w.item.view, person: a.person ?? null, and: undefined, team: a.team ?? null } : w.item.view;
 };
 
 /** The longest name there's room for over the Calls chip, with "asks". */
@@ -285,6 +285,8 @@ export function nextWords(mid: Midgame): { chip: string; said: string } | null {
   if (who && who.length <= NAME_MOST && (n.k === "at" || n.k === "break")) return { chip: `${who} asks`, said: `${who} asks the next one` };
   if (n.k === "open") return n.ms == null ? { chip: "Call open", said: "One's open" } : { chip: `${minutes(n.ms)} to call`, said: `${minutes(n.ms)} to answer` };
   if (n.k === "at") return { chip: `Call in ${minutes(n.ms)}`, said: `The next in ${minutes(n.ms)} at the soonest` };
+  // (A sport with two long rests says which.)
+  if (n.part && n.k !== "none") return n.k === "half" ? { chip: `Call after ${n.part}`, said: `The next when the ${n.part} ends` } : { chip: `Call in ${n.part}`, said: `The next in the ${n.part}` };
   return n.k === "none" ? { chip: "", said: "No more tonight" } : n.k === "half" ? { chip: "Call at half", said: "The next at the half" } : n.k === "second" ? { chip: "Call in 3rd", said: "The next in the 3rd quarter" } : { chip: "Call at break", said: "The next at a break" };
 }
 

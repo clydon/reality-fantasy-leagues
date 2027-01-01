@@ -6,7 +6,7 @@ import { oftenOn } from "./show-often";
 
 /**
  * All together (everybody against the show): how many lives there are is worked out from how many of you are playing (start-gallery/lives.js), so somebody joining before it's begun works it out again.
- * Lives they set themselves are left alone: only a number we'd have come to ourselves, for one of you, two or more, is changed. Null: as it is. `end`: the episode it ends on; `goes`: how often somebody
+ * Lives they set themselves are left alone: only a number we'd have come to ourselves, for one of you, two, a few or more, is changed. Null: as it is. `end`: the episode it ends on; `goes`: how often somebody
  * goes home on the show.
  */
 export function evened(state: LeagueState, end: number | null, goes: number | null): number | null {
@@ -14,7 +14,7 @@ export function evened(state: LeagueState, end: number | null, goes: number | nu
   const start = StateLogic.startEpisode(state);
   if (g.rank?.by !== "coop" || typeof g.score.lives !== "number" || start === null || end === null || StateLogic.SpoilerLogic.latestWithResults(state) >= start) return null;
   const of = (people: number) => evenLives({ people, left: state.castaways.filter((c) => c.status !== "eliminated").length, nights: end - start + 1, goes });
-  if (![1, 2, 3].map(of).includes(g.score.lives)) return null;
+  if (![1, 2, 3, 5].map(of).includes(g.score.lives)) return null;
   const lives = of(state.players.filter((p) => !p.disabled && p.active !== false).length);
   return lives !== g.score.lives && lives >= 1 && lives <= MAX_LIVES ? lives : null;
 }

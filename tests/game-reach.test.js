@@ -40,7 +40,7 @@ const NOT_SET = {
   "ask[].card": "made with it", "ask[].draw": "made with it", "ask[].confidence": "made with it", "ask[].shown": "made with it", "ask[].awards": "made with it: an award show's ballot",
   "ask[].settle.role": "the show's own secret role", "ask[].settle.source": "the one place outside the show it's looked up", "ask[].settle.after": "how long it's looked for",
   "ask[].since": "written by the server where a question's put into a game that's on: it's asked from the next one (game-safe.ts)",
-  "ask[].unit": "goes with those", "ask[].pays": "what a ticket pays, by how many are on it",
+  "ask[].unit": "goes with those", "ask[].pays": "what a ticket pays, by how many are on it", "ask[].legs.most": "how big a long shot a ticket can be: measured, so nobody wins by always playing one",
 };
 
 const show = (name, season, rulebook, more = {}) => C.pageFacts({ ctx: { ...pageCtx({ show: name, season, rulebook }), couch: 9, pool: 14, ...more }, pack: { episodes: { total: 13, aired: 7, next: { number: 8 } }, cast: ["Ann", "Bo", "Cy"].map((x) => ({ id: x, name: x, in: true })) } }, { show: name, line: { next: 8, total: 13, rest: 0 } });

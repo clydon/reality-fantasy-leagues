@@ -6,6 +6,7 @@ import { HowToPlayBody, VersusBody } from "./league-sheets";
 import { hasScoring, useScoringPage } from "./scoring-page";
 import { finishedWords } from "@/lib/game/finished";
 import { epName } from "@/lib/game/show-words";
+import { WE_GUESSED } from "@/lib/game/due-words.js";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Bot, Check, RotateCcw, ShieldCheck, X } from "lucide-react";
@@ -358,7 +359,7 @@ function CastLevel({ show, seasonId, g, d, sheet, go }: { show: ShowData; season
   const canPick = pool && g!.pick!.available.includes(pickId!) && g!.pick!.pick !== pickId && g!.pick!.second?.id !== pickId;
   const swapFoot = swap && (
     <Btn wide data-swap-free onClick={() => (sheet.onOpenChange(false), swap())}>
-      Swap for somebody free
+      {g?.cap ? `Change ${first(name)}` : "Swap for somebody free"}
     </Btn>
   );
   return <ShowFace {...at} key={name} show={show} seasonId={seasonId} name={name} photo={face?.photo ?? null} foot={swapFoot ? swapFoot : canPick ? <PickFoot show={show} g={g!} id={pickId!} /> : pool ? <PickedFoot show={show} g={g!} id={pickId!} /> : undefined} />;
@@ -707,8 +708,8 @@ function blockLine(g: GameView, r: TableRow, n: number, s: Square | null): strin
   }
   if (k === "pick" && s?.pick?.skipped) return "Nobody was left you hadn't picked: nothing counted";
   if (k === "pick" && s?.pick?.id && s.pick.second && s.pick.correct !== false && s.pick.second.correct === false) return `Your second pick, ${first(faceIn(g, s.pick.second.id)?.name ?? "someone")}, went home`;
-  if (k === "pick" && s?.pick?.id && s.pick.second) return `Picked ${first(faceIn(g, s.pick.id)?.name ?? "someone")} and ${first(faceIn(g, s.pick.second.id)?.name ?? "someone")}`;
-  if (k === "pick") return s?.pick?.id ? `Picked ${faceIn(g, s.pick.id)?.name ?? "someone"}` : s?.pick ? "No pick · missed" : "No pick counted";
+  if (k === "pick" && s?.pick?.id && s.pick.second) return `${s.pick.guessed ? "We guessed" : "Picked"} ${first(faceIn(g, s.pick.id)?.name ?? "someone")} and ${first(faceIn(g, s.pick.second.id)?.name ?? "someone")}`;
+  if (k === "pick") return s?.pick?.id ? `${s.pick.guessed ? "We guessed" : "Picked"} ${faceIn(g, s.pick.id)?.name ?? "someone"}${s.pick.guessed && r.you ? " for you" : ""}` : s?.pick ? "No pick · missed" : "No pick counted";
   const of = g.table.map((x) => sqOf(g, x, n)?.points ?? 0);
   const mine = s?.points ?? 0;
   const above = of.filter((p) => p > mine).length;
@@ -941,7 +942,7 @@ function AnswersBlock({ g, seasonId, r, n }: BlockProps) {
             <div className="flex items-center gap-2.5">
               <span className="min-w-0 flex-1">
                 <b className="block text-row">{words || (closed ? "No answer" : r.you || x.shown ? "Not answered yet" : "Hidden until it locks")}</b>
-                <small className="mt-0.5 block text-detail text-muted-foreground">{closed ? verdictWords(x, d, cast) : "Still open"}</small>
+                <small className="mt-0.5 block text-detail text-muted-foreground">{closed ? `${me?.guessed ? `${r.you ? WE_GUESSED : "Our guess"} · ` : ""}${verdictWords(x, d, cast)}` : "Still open"}</small>
               </span>
               {closed && me && me.right !== null && x.answer !== "pairs" && <Tick ok={me.right} quiet className="size-5 flex-none" />}
               <b className={`type-num flex-none text-num ${closed && me && me.earned ? "" : "text-muted-foreground"}`}>{closed && me ? (me.right === null ? "–" : signed(me.earned)) : "–"}</b>
@@ -1079,7 +1080,7 @@ function EpisodeBody({ g, show, episode, go }: GameCtx & { episode: number; go: 
                   {r.you && <span className="type-kicker rounded-[2px] bg-foreground px-1.5 py-0.5 text-background">You</span>}
                 </b>
                 <small className="block truncate text-detail text-muted-foreground">
-                  {k === "pick" && s?.pick ? `${nightWord(s.pick).word} · ${blockLine(g, r, episode, s)}` : k === "pick" ? (pickId ? `Picked ${face?.name ?? "someone"}${s?.pick?.correct === null ? "" : s?.pick?.correct ? ", who stayed" : ", who went home"}` : s?.pick ? "No pick · missed" : "No pick that counted") : blockLine(g, r, episode, s)}
+                  {k === "pick" && s?.pick ? `${nightWord(s.pick).word} · ${blockLine(g, r, episode, s)}` : k === "pick" ? (pickId ? `${s?.pick?.guessed ? "We guessed" : "Picked"} ${face?.name ?? "someone"}${s?.pick?.correct === null ? "" : s?.pick?.correct ? ", who stayed" : ", who went home"}` : s?.pick ? "No pick · missed" : "No pick that counted") : blockLine(g, r, episode, s)}
                 </small>
               </span>
             </button>

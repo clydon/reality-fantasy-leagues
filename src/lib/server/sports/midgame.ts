@@ -6,7 +6,7 @@ import { chipsFine, chipsOf, ledgerOf, mostOf, type PointCall } from "@/lib/spor
 import { byNewRules, onTheWall } from "@/lib/sports/call-fair";
 import { askedOf, askId, AWAY_MS, ASKS_MOST, canAsk, lineFor, type AskedCall, type AskedFor, type AskRow, type CouchAsks } from "@/lib/sports/ask-couch";
 import { IN_TIME_MS } from "@/lib/sports/ask-line";
-import { asksOf, THEIRS } from "@/lib/sports/ask-pace";
+import { asksIn, asksOf, THEIRS } from "@/lib/sports/ask-pace";
 import { NAMED_MOST } from "@/lib/sports/ask-words";
 import { SAME_BREAK_MS } from "@/lib/sports/call-prompt";
 import { wholeOf, type Whole } from "@/lib/sports/final";
@@ -86,7 +86,8 @@ export interface MidCall {
   by?: AskedFor & { swapped?: true };
 }
 
-const LEAGUE = /^(football\/[a-z0-9.-]+|basketball\/(nba|zt-[a-z0-9.-]+))$/;
+/** One there are questions in. */
+const asks = (league: string) => /^[a-z]+\/[a-z0-9.-]+$/.test(league) && asksIn(league);
 const ID = /^[\w.-]{1,40}$/;
 const CALLS = ["yes", "more", "outscores", "next"];
 /** A page that has the quick ones. */
@@ -99,7 +100,7 @@ const isQuick = (r: { make: MakeAsk }) => r.make.part?.asks?.kind === "quick";
 const LEANS = 100 * THEIRS + 6;
 
 const gameOf = (g: { league?: unknown; event?: unknown }) => {
-  if (typeof g.league !== "string" || !LEAGUE.test(g.league) || typeof g.event !== "string" || !ID.test(g.event)) throw new HttpError(400, "Which game? { league, event }");
+  if (typeof g.league !== "string" || !asks(g.league) || typeof g.event !== "string" || !ID.test(g.event)) throw new HttpError(400, "Which game? { league, event }");
   return { league: g.league, event: g.event };
 };
 

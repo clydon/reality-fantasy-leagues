@@ -30,6 +30,7 @@ import type { AnswerLines, AnswerWalk, CoopWalk } from "@/lib/game/state-logic.j
 import { seasonBook } from "./calls";
 import { gamesHere, type GameHere } from "./season-games";
 import type { RevealAnswer } from "@/lib/game/episode-view";
+import { WE_GUESSED } from "@/lib/game/due-words.js";
 import { playedInSheet, triviaWritten } from "./trivia-key";
 import { pastOf } from "@/lib/game/story-rules";
 import { factContextForSeason } from "./episode-facts";
@@ -45,6 +46,7 @@ import type { Asked } from "@/lib/game/story-shapes";
 import { leadContext, questionLead } from "./pick-lead";
 import type { LeadContext } from "@/lib/stats/lead";
 import type { TableCol } from "@/lib/stats/table";
+import { rightIds } from "@/lib/game/right-ids";
 import { groupRecords, type GroupRecord } from "@/lib/stats/groups";
 
 /** Each game's lead context, read once a request (its rulebook), by its state. */
@@ -168,9 +170,14 @@ export interface QuestionPerson {
   earned: number;
   /** It came late, tapped in time with no signal (a call on a part of a game). */
   late?: true;
+  /** They left it: a guess put in for them (game-spec extras.forgot), nothing they said. */
+  guessed?: true;
 }
 
 export interface QuestionView {
+  /** Leave it, and a guess goes in for you once it's closed (extras.forgot): the page says so before, and `guessed` marks one put in for you after. */
+  guesses?: true;
+  guessed?: true;
   id: string;
   /** A question of a trivia round that's been graded: the round it's of (lane 7 part 17). */
   round?: string;
@@ -207,7 +214,7 @@ export interface QuestionView {
   bankCanAdd?: boolean;
   /** Step C6 part 2, a ticket: the questions it's built from, how many legs it takes, and its stake's winnings for each number of
    *  legs right from its least (answered { legs: [question ids], stake }, each leg your own answer to it there); null for any other. */
-  ticket: { of: string[]; min: number; max: number; pays: number[]; /** What its parts pay, multiplied: no `pays` of its own. */ likely?: true } | null;
+  ticket: { of: string[]; min: number; max: number; pays: number[]; /** What its parts pay, multiplied: no `pays` of its own. */ likely?: true; /** At the most, times what's on it. */ most?: number } | null;
   /** Step C7, a line of the game's card (a question on it, asked for each of its lines: `<id>.<n>`): the question it's from, and the
    *  moment it's about this window, in the league's rules' words; null for any other question. */
   /** Step C7 part 2: `waiting`, a card the bot chooses that isn't out yet (its moment and label null till then). */
@@ -726,7 +733,7 @@ const startedNow = (r: Read) =>
 function ticketView(q: Question): QuestionView["ticket"] {
   const t = Spec.ticketOf(q);
   if (!t) return null;
-  return { of: t.of, min: t.min, max: t.max, pays: t.payouts, ...(t.likely ? { likely: true as const } : {}) };
+  return { of: t.of, min: t.min, max: t.max, pays: t.payouts, ...(t.likely ? { likely: true as const, ...(t.most ? { most: t.most } : {}) } : {}) };
 }
 /** What a right stake pays, as the page has it: the question's own, or, by how likely it is, worked out for the episode it's for. */
 function oddsView(r: Read, q: Question, ep: number, v: Verdict | null): Pick<QuestionView, "odds" | "oddsOf" | "split"> {
@@ -893,7 +900,7 @@ function sheetWords(seasonId: string, sports?: string | null): Promise<SheetWord
 /** A question about "this episode" says which one it is: "A hidden idol played in Episode 7?". */
 const askedOfOne = (ask: string, n: number | null, w: SheetWords): string => (n ? ask.replace(/ this episode\?$/, ` in ${w.names?.[n]?.long ?? `${w.word} ${n}`}?`) : ask);
 
-const lateOf = (a: AnswerRow) => (a.cameLate ? { late: true as const } : {});
+const lateOf = (a: AnswerRow) => ({ ...(a.cameLate ? { late: true as const } : {}), ...(a.guessed ? { guessed: true as const } : {}) });
 
 async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | null, words = sheetWords(r.seasonId, sports)): Promise<GameQuestions> {
   const { h, view, facts } = r;
@@ -1036,7 +1043,9 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       trivia: round,
       ...(five ? { see: five } : {}),
       mine,
-      answered: new Set(theirs.map((a) => a.playerId)).size,
+      answered: new Set(theirs.filter((a) => !("guessed" in a && a.guessed)).map((a) => a.playerId)).size,
+      ...(StateLogic.GuessLogic.on(h.state) && Spec.guessable(q) ? { guesses: true as const } : {}),
+      ...(mineRow && "guessed" in mineRow && mineRow.guessed ? { guessed: true as const } : {}),
       verdict: null,
       settledAt: closed ? (facts.games?.get(ep)?.callAt ?? null) : null,
       people: [],
@@ -1506,8 +1515,8 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
            ON CONFLICT (league_id, player_id, question, episode) DO UPDATE SET
              changes = game_answers.changes + CASE WHEN game_answers.answer IS DISTINCT FROM EXCLUDED.answer AND EXCLUDED.late > 0 THEN 1 ELSE 0 END,
              late = CASE WHEN game_answers.answer IS DISTINCT FROM EXCLUDED.answer THEN EXCLUDED.late ELSE game_answers.late END,
-             answer = EXCLUDED.answer, answered_by = EXCLUDED.answered_by, late_at = EXCLUDED.late_at, updated_at = EXCLUDED.updated_at
-             WHERE $9::float8 IS NULL OR game_answers.updated_at <= EXCLUDED.updated_at + interval '2 seconds'`,
+             guessed = false, answer = EXCLUDED.answer, answered_by = EXCLUDED.answered_by, late_at = EXCLUDED.late_at, updated_at = EXCLUDED.updated_at
+             WHERE $9::float8 IS NULL OR game_answers.guessed OR game_answers.updated_at <= EXCLUDED.updated_at + interval '2 seconds'`,
           [h.game.leagueId, h.playerId, w.q.id, w.ep, JSON.stringify(w.value), user.id, late, !!held?.late || asOf !== null, tapped]
         );
       }
@@ -1740,7 +1749,8 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
     if (!me || me.answer == null) continue;
     const v = q.verdict;
     const pick = pickOf(me.answer);
-    const others = q.people.filter((p) => !p.you && p.answer != null);
+    // (Nobody "said it too" by leaving it to a guess.)
+    const others = q.people.filter((p) => !p.you && p.answer != null && !p.guessed);
     const stake = me.answer && typeof me.answer === "object" && "stake" in (me.answer as object) ? Number((me.answer as { stake?: unknown }).stake) || 0 : 0;
     // A ranking: a row for each person who went home, yours and where the others had them.
     if (q.answer === "confidence" && v?.state === "known" && v.right.length) {
@@ -1753,14 +1763,14 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
       for (const [i, id] of boots.entries()) {
         const theirs = others.map((p) => ({ name: p.name.split(" ")[0], at: ids(pickOf(p.answer)).indexOf(id) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at);
         const amount = adds ? paid(top - order.indexOf(id)) : i === 0 ? paid(me.earned) : null;
-        out.push({ ask: leftHow(id), said: firstOf(id), photo: photo(id), mark: "right", plain: true, payoff: amount ?? "No points", amount, rule: [`Your ${ord(order.indexOf(id) + 1)}`, ...(theirs.length > 3 ? [surer(theirs, order.indexOf(id))] : theirs.map((x) => `${x.name}'s ${ord(x.at + 1)}`))].join(" · ") });
+        out.push({ ask: leftHow(id), said: firstOf(id), photo: photo(id), mark: "right", plain: true, payoff: amount ?? "No points", amount, ...(me.guessed ? { guessed: true as const } : {}), rule: [me.guessed ? `${WE_GUESSED}: ${ord(order.indexOf(id) + 1)}` : `Your ${ord(order.indexOf(id) + 1)}`, ...(theirs.length > 3 ? [surer(theirs, order.indexOf(id))] : theirs.map((x) => `${x.name}'s ${ord(x.at + 1)}`))].join(" · ") });
       }
       if (boots.length) continue;
     }
     const first = ids(pick)[0] ?? null;
     const said =
       q.answer === "confidence"
-        ? `Your 1st: ${firstOf(first ?? "")}`
+        ? `${me.guessed ? "1st" : "Your 1st"}: ${firstOf(first ?? "")}`
         : q.answer === "yesNo"
           ? pick === "yes" ? "Yes" : "No"
           : q.answer === "person" || q.answer === "group"
@@ -1778,10 +1788,10 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
     const payoff = off ? `${offSaid} · no points` : mark === "open" ? "Still to settle" : stake ? (mark === "right" ? `+${n0(me.earned)}` : `−${n0(stake)}`) : me.earned ? `+${n0(me.earned)}` : "No points";
     // Who else had it right, and what was right when yours wasn't.
     const alsoRight = others.filter((p) => p.right === true).map((p) => p.name.split(" ")[0]);
-    const rights = v?.state === "known" ? v.right : [];
+    const rights = rightIds(q, v);
     const was = q.answer === "yesNo" ? (rights[0] === "yes" ? "It happened" : "It didn't happen") : rights.length ? `${q.settle?.by === "players" ? "Most of you said" : "It was"} ${and(rights.map((id) => firstOf(id) || id))}` : null;
     const pot = q.points + (q.jackpot ?? 0);
-    const rule = off
+    const rule = [me.guessed ? WE_GUESSED : null, off
       ? offSaid
       : mark === "open"
         ? "Still to settle"
@@ -1796,13 +1806,14 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
             mark === "wrong" && q.share && alsoRight.length ? `${someNamed(alsoRight)} ${q.share === "split" && alsoRight.length > 1 ? "split it" : "took it"}` : null,
             stake && mark === "right" ? `${n0(stake)} on it` : null,
             q.rollover && v?.state === "known" && !alsoRight.length && mark !== "right" ? `${n0(pot)} rolls over` : null,
-          ].filter(Boolean).join(" · ") || null;
+          ].filter(Boolean).join(" · ") || null].filter(Boolean).join(" · ") || null;
     const same = JSON.stringify([...ids(pick)].sort()) + (typeof pick === "number" ? pick : "");
     // (A week's picks are a pick a game: nobody "also said" them for having picked the same week.)
     const also = week ? [] : others.filter((p) => JSON.stringify([...ids(pickOf(p.answer))].sort()) + (typeof pickOf(p.answer) === "number" ? pickOf(p.answer) : "") === same).map(seatOf);
     out.push({
       ask: q.ask,
       said: week ? `${week.right} of ${week.of} right` : said,
+      ...(me.guessed ? { guessed: true as const } : {}),
       ...(week ? { short: `${week.right}/${week.of}` } : {}),
       photo: q.answer === "person" || q.answer === "confidence" ? (first ? photo(first) : null) : null,
       mark,
