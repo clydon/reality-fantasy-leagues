@@ -1,19 +1,33 @@
 "use client";
 
-// What the salary cap to play is made of: the money as one bar, a share each as wide as they cost; the tag with a price on a face; who counts double; and the three
-// of you as bars. The drawing's own parts (src/new/dev/money-lab/parts.tsx), kept free of the app's sign-in and server so the page opens by itself.
+// What the salary cap to play is made of: the money as one bar, a share each as wide as they cost; the tag with a price on a face; and everybody playing
+// as a bar. The drawing's own parts (src/new/dev/money-lab/parts.tsx), kept free of the app's sign-in and server so the page opens by itself.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
-import { FitName } from "../../ui/fit-line";
+import { UserRound, X } from "lucide-react";
 import { faceUri } from "../../ui/face-art";
-import { TOTAL, type Who } from "./rules";
+import { left, type Who, YOU } from "./rules";
 
 export const MONEY = "var(--nd-amount)";
 const INK = "#14120d";
 export const cash = (n: number) => `$${n}`;
 export const num = (n: number) => `${n < 0 ? "−" : ""}${Math.abs(n)}`;
-export const NAMES: Record<Who, string> = { you: "You", kim: "Kim", dev: "Dev" };
-const LOOKS: Record<Who, [string, string]> = { you: ["round.cap.open.smile", "#5089c9"], kim: ["bot.bun.happy.smile", "#a76bb0"], dev: ["bot.cap.open.grin", "#f2804b"] };
+const WHO: Record<Who, [name: string, face: string, color: string]> = {
+  you: ["You", "round.cap.open.smile", "#5089c9"],
+  kim: ["Kim", "bot.bun.happy.smile", "#a76bb0"],
+  dev: ["Dev", "bot.cap.open.grin", "#f2804b"],
+  lou: ["Lou", "bot.beanie.open.smile", "#4fa88a"],
+  bea: ["Bea", "bot.bun.open.grin", "#d4a13a"],
+  gus: ["Gus", "bot.cowboy.happy.smile", "#c9605f"],
+  ivy: ["Ivy", "bot.bow.happy.grin", "#6d7fd6"],
+  nell: ["Nell", "bot.party.happy.grin", "#3f9fb5"],
+  otis: ["Otis", "bot.tophat.happy.grin", "#8a9a4b"],
+  pam: ["Pam", "bot.headphones.open.grin", "#c7739c"],
+  roy: ["Roy", "bot.mohawk.open.smile", "#9a7b5e"],
+  zoe: ["Zoe", "bot.halo.open.smile", "#7c68b8"],
+};
+export const nameOf = (who: Who) => WHO[who][0];
+/** The computers, in the order they join. */
+export const BOTS: Who[] = Object.keys(WHO).filter((w) => w !== YOU);
 export const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** A number that counts to where it's going. */
@@ -43,9 +57,9 @@ export const Face = ({ src, out = false, className = "" }: { src: string | null;
   <img src={src ?? undefined} alt="" draggable={false} className={`block bg-secondary object-cover object-[center_20%] transition-[filter,opacity] duration-300 ${out ? "opacity-60 grayscale" : ""} ${className}`} />
 );
 export const Look = ({ who, size }: { who: Who; size: number }) => (
-  <span aria-hidden className={`block flex-none overflow-hidden rounded-[3px] ${who === "you" ? "ring-2 ring-foreground" : ""}`} style={{ width: size, height: size }}>
+  <span aria-hidden className={`block flex-none overflow-hidden rounded-[3px] ${who === YOU ? "ring-2 ring-foreground" : ""}`} style={{ width: size, height: size }}>
     {/* eslint-disable-next-line @next/next/no-img-element -- drawn here (a data URL) */}
-    <img src={faceUri(LOOKS[who][0], LOOKS[who][1], size)} alt="" draggable={false} className="size-full" />
+    <img src={faceUri(WHO[who][1], WHO[who][2], size)} alt="" draggable={false} className="size-full" />
   </span>
 );
 
@@ -68,7 +82,7 @@ export interface Share {
   gone?: boolean;
   onDrop?: () => void;
 }
-/** How much of the bar each has, in hundredths of it: what it is of $100, but a face never so thin that you can't see who it is or put a thumb on it. */
+/** How much of the bar each has, in hundredths of it: what it is of the money, but a face never so thin that you can't see who it is or put a thumb on it. */
 function widths(of: { v: number; least: number }[]): number[] {
   const held = new Set<number>();
   for (;;) {
@@ -78,62 +92,55 @@ function widths(of: { v: number; least: number }[]): number[] {
     held.add(thin);
   }
 }
-/** All $100 of it: a share each as wide as they cost, and the money itself, in as many pieces as there are people to buy. `turn`: it's just changed hands, and
- *  nothing slides. */
-export function Bar({ of, open = 1, height = 100, turn = 0 }: { of: Share[]; open?: number; height?: number; turn?: number }) {
-  const rest = TOTAL - of.reduce((t, x) => t + x.cost, 0), pieces = rest > 0 ? Math.max(1, open) : 0;
-  const w = widths([...of.map((x) => ({ v: x.cost, least: 14 })), ...Array.from({ length: pieces }, () => ({ v: rest / pieces, least: 1.4 }))]);
-  const cls = "cap-share relative block h-full flex-none overflow-hidden pr-[2px]";
+/** All the money there is: a share each as wide as they cost, and what's in nobody. `open`: how many there are to buy, a place each side by side, the money between
+ *  them. `turn`: it's just changed hands, and nothing slides. `under`: what's said under a face, in the face's own width. `set`: it's there as it comes, nothing
+ *  slides in (a name in it is measured). */
+export function Bar({ of, open = 0, height = 100, turn = 0, least = 14, set = false, under }: { of: Share[]; open?: number; height?: number; turn?: number; least?: number; set?: boolean; under?: (x: Share) => ReactNode }) {
+  const rest = left(of.map((x) => ({ paid: x.cost }))), pieces = rest > 0 ? Math.max(1, open) : 0;
+  const w = widths([...of.map((x) => ({ v: x.cost, least })), ...Array.from({ length: pieces }, () => ({ v: rest / pieces, least: open ? least : 1.4 }))]);
   return (
-    <div data-bar={rest} className="flex w-[calc(100%+2px)] overflow-hidden" style={{ height }}>
+    <div data-bar={rest} data-open={open} className="flex w-[calc(100%+2px)] overflow-hidden">
       {of.map((x, i) => {
         const inside = (
           <span className="relative block size-full overflow-hidden rounded-[2px] bg-secondary">
             <Face src={x.photo} out={x.gone} className="absolute inset-0 size-full !object-[center_34%]" />
-            {x.onDrop && <span aria-hidden className="absolute right-1 top-1 grid size-5 place-items-center rounded-[2px] bg-[rgba(8,10,16,.78)]"><X className="size-3.5" strokeWidth={3} /></span>}
-            <Tag n={x.cost} size={x.cost >= 18 ? "m" : "s"} className="absolute bottom-1 right-1" />
+            {x.onDrop && <span aria-hidden className="absolute right-1 top-1 grid size-6 place-items-center rounded-[2px] bg-[rgba(8,10,16,.78)]"><X className="size-4" strokeWidth={3} /></span>}
+            <Tag n={x.cost} size={w[i] >= 21 ? "m" : "s"} className="absolute bottom-1 right-1" />
             {x.gone && <i aria-hidden className="cap-pay absolute inset-0" style={{ background: MONEY }} />}
           </span>
         );
-        return x.onDrop ? (
-          <button key={x.id} type="button" data-share={x.cost} aria-label={`Put ${x.name} back, ${cash(x.cost)}`} onClick={x.onDrop} className={cls} style={{ width: `${w[i]}%` }}>{inside}</button>
-        ) : (
-          <span key={x.id} data-share={x.cost} role="img" aria-label={`${x.name}, ${cash(x.cost)}`} className={cls} style={{ width: `${w[i]}%` }}>{inside}</span>
+        return (
+          <span key={x.id} className={`${set ? "" : "cap-share"} block flex-none overflow-hidden pr-[2px]`} style={{ width: `${w[i]}%` }}>
+            {x.onDrop ? (
+              <button type="button" data-share={x.cost} data-drop={x.name} aria-label={`Take out ${x.name}, ${cash(x.cost)}`} onClick={x.onDrop} className="relative block w-full" style={{ height }}>{inside}</button>
+            ) : (
+              <span data-share={x.cost} role="img" aria-label={`${x.name}, ${cash(x.cost)}`} className="relative block w-full" style={{ height }}>{inside}</span>
+            )}
+            {under?.(x)}
+          </span>
         );
       })}
-      {Array.from({ length: pieces }, (_, i) => <span key={`money${turn}.${i}`} aria-hidden data-money className="cap-money block h-full flex-none pr-[2px]" style={{ width: `${w[of.length + i]}%` }}><i className="block size-full rounded-[2px]" style={{ background: MONEY }} /></span>)}
+      {Array.from({ length: pieces }, (_, i) => (
+        <span key={`money${turn}.${i}`} aria-hidden data-money className="cap-money block flex-none pr-[2px]" style={{ width: `${w[of.length + i]}%` }}>
+          <i className="grid place-items-center overflow-hidden rounded-[2px]" style={{ background: MONEY, color: INK, height }}>{open > 0 && <UserRound className="size-9 flex-none opacity-40" strokeWidth={2} />}</i>
+        </span>
+      ))}
     </div>
   );
 }
 
-/** What's left and who it's for, over the bar: the biggest thing on any page you buy on. `nudge`: somebody too dear was tapped. */
-export function Plate({ of, open, nudge = 0, say, height, turn }: { of: Share[]; open: number; nudge?: number; say: string; height?: number; turn?: number }) {
-  const rest = TOTAL - of.reduce((t, x) => t + x.cost, 0);
+/** The money over the bar, the biggest thing on any page you buy on: what's left and how many it's for. One letter for the words and the number. `nudge`: somebody
+ *  there's no buying was tapped. */
+export function Plate({ of, open, nudge = 0, say, turn }: { of: Share[]; open: number; nudge?: number; say: string; turn?: number }) {
+  const rest = left(of.map((x) => ({ paid: x.cost }))), shake = nudge ? (nudge % 2 ? "cap-nudge" : "cap-nudge-b") : "";
   return (
-    <section data-plate className="bg-plate px-4 pb-3.5 pt-2.5" aria-label={`${cash(rest)} ${say}`}>
-      <p key={nudge} className={`mb-2 flex items-baseline gap-2.5 ${nudge ? "cap-nudge" : ""}`}>
-        <b className="type-score text-headline" style={{ color: MONEY }} data-left={rest}><Count to={rest} sign="$" ms={300} /></b>
-        <span className="type-caption text-num-lead">{say}</span>
+    <section data-plate className="bg-plate px-4 pb-3 pt-2.5" aria-label={`${cash(rest)} ${say}`}>
+      <p className="type-caption mb-2 flex h-10 items-baseline gap-2.5 whitespace-nowrap italic tabular-nums">
+        <b className="text-headline" style={{ color: MONEY }} data-left={rest}><Count to={rest} sign="$" ms={300} /></b>
+        <span className="text-num-lead">{say}</span>
       </p>
-      <Bar of={of} open={open} height={height} turn={turn} />
+      <div className={shake}><Bar of={of} open={open} turn={turn} /></div>
     </section>
-  );
-}
-
-/** Which of the three counts double: one group, the chosen one lifted with a white line. */
-export function Double({ of, on, title, pick }: { of: { id: string; name: string }[]; on: string | null; title: string; pick: (id: string) => void }) {
-  return (
-    <div role="group" aria-label={title} className="mb-2.5">
-      <p className="mb-1.5 text-row font-semibold">{title}</p>
-      <div className="flex gap-px overflow-hidden rounded-[3px] bg-card">
-        {of.map((x) => (
-          <button key={x.id} type="button" data-double={x.name} aria-pressed={on === x.id} onClick={() => pick(x.id)} className={`nd-press flex h-12 min-w-0 flex-1 items-center justify-center gap-1.5 px-1.5 text-body font-semibold ${on === x.id ? "chosen" : "text-muted-foreground"}`}>
-            <span className={`min-w-0 text-center leading-none ${on === x.id ? "max-w-[calc(100%-30px)]" : "w-full"}`}><FitName px={16} least={11}>{x.name}</FitName></span>
-            {on === x.id && <b aria-hidden className="type-num text-num text-foreground">×2</b>}
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 

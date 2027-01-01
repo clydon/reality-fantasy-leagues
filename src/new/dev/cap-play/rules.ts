@@ -1,6 +1,7 @@
-// A salary cap as it's played in the page somebody can try (docs/design-round/salary-cap-spec.md): $100, three people, one of them counting double, over a season that's
-// over, against two computers. Both ways it could go: `keep` them till they go home and buy somebody else with what you paid, or `fresh`, $100 again each
-// episode. Every sum the page shows is from here. Pure, and no season's in it: the page and tests/cap-play.test.js hand it one.
+// A salary cap as it's played in the page somebody can try: three people for $100, change one each episode, over a season that's over, against computers. What you
+// paid is what somebody costs you for as long as they're yours, and it comes back whole when you change them or they go home; anybody new costs today's price.
+// However many of yours go home at once, every place is filled again, and your change is besides.
+// Every sum the page shows is from here. Pure, and no season's in it: the page and tests/cap-play.test.js hand it one.
 
 export interface Person {
   id: string;
@@ -16,12 +17,14 @@ export interface Season {
   episodes: number;
   cast: Person[];
 }
-export type Way = "keep" | "fresh";
-export type Who = "you" | "kim" | "dev";
-export const WHO: Who[] = ["you", "kim", "dev"];
+/** You, or a computer by its name. */
+export type Who = string;
+export const YOU = "you";
 
 export const TOTAL = 100;
 export const EACH = 3;
+/** How many of yours you can change for an episode. Whoever went home is besides. */
+export const CHANGES = 1;
 const FLOOR = 1;
 /** The first episode there's a price for: nobody's done anything before the first, so everybody would cost the same. */
 export const START = 2;
@@ -32,36 +35,30 @@ export interface Held {
   paid: number;
   from: number;
 }
-export interface Side {
-  team: Held[];
-  double: string | null;
-}
 export interface Line extends Held {
   points: number;
-  twice: boolean;
 }
 export interface Night {
   n: number;
   of: Record<Who, Line[]>;
 }
 export interface Game {
-  way: Way;
   seed: number;
+  /** Everybody playing, you first. */
+  who: Who[];
   /** The episode to play next; past the last, it's over. */
   next: number;
-  sides: Record<Who, Side>;
+  teams: Record<Who, Held[]>;
   nights: Night[];
-  /** What your side was before each thing you've done since the last episode, for Back. */
-  undo: Side[];
+  /** What your team was before each thing you've done since the last episode, for Back. */
+  undo: Held[][];
 }
 
 export const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
 export const person = (s: Season, id: string) => s.cast.find((c) => c.id === id)!;
 /** Still in once Episode `after` is over. */
 export const isIn = (c: Person, after: number) => c.out === null || c.out > after;
-export const spent = (l: Pick<Held, "paid">[]) => sum(l.map((h) => h.paid));
-export const left = (l: Pick<Held, "paid">[]) => TOTAL - spent(l);
-export const made = (l: Line) => l.points * (l.twice ? 2 : 1);
+export const left = (l: Pick<Held, "paid">[]) => TOTAL - sum(l.map((h) => h.paid));
 
 /** What everybody still in costs once Episode `after` is over: the app's own rule (PriceLogic.prices), where they stand on points, the best the most and the last
  *  $1, evenly between, and whoever's level shares the middle of their places. */
@@ -94,10 +91,8 @@ export function affords(offer: Map<string, number>, id: string, money: number, n
   return offer.get(id)! + sum(rest) <= money;
 }
 
+/** How many a team has for the episode after `after`: three, or everybody who's left where that's fewer. */
 export const places = (s: Season, after: number) => Math.min(EACH, s.cast.filter((c) => isIn(c, after)).length);
-const firstOr = (team: Held[], double: string | null) => (team.some((h) => h.id === double) ? double : (team[0]?.id ?? null));
-
-// ---------- your side ----------
 
 export interface Shop {
   money: number;
@@ -105,29 +100,45 @@ export interface Shop {
   offer: Map<string, number>;
   can: (id: string) => boolean;
 }
-export function shopOf(s: Season, side: Side, next: number): Shop {
-  const money = left(side.team), need = places(s, next - 1) - side.team.length;
-  const offer = offers(prices(s, next - 1), side.team.map((h) => h.id), money, Math.max(0, need));
+/** What a team can do before Episode `next`. `since`: the team as the last episode left it. Whoever's been taken out of it isn't for sale (Back's how they come
+ *  back), so there's always somebody else for every place. */
+export function shopOf(s: Season, team: Held[], next: number, since = team): Shop {
+  const money = left(team), need = places(s, next - 1) - team.length;
+  const offer = offers(prices(s, next - 1), [...since, ...team].map((h) => h.id), money, need);
   return { money, need, offer, can: (id) => offer.has(id) && affords(offer, id, money, need) };
 }
-const done = (g: Game, you: Side): Game => ({ ...g, sides: { ...g.sides, you }, undo: [...g.undo, g.sides.you] });
-export function buy(s: Season, g: Game, id: string): Game {
-  const you = g.sides.you, shop = shopOf(s, you, g.next);
-  if (!shop.can(id)) return g;
-  const team = [...you.team, { id, paid: shop.offer.get(id)!, from: g.next }];
-  return done(g, { team, double: firstOr(team, you.double) });
-}
-/** Only somebody bought since the last episode: whoever's played for you is yours till they go home. */
-export const canPutBack = (g: Game, id: string) => g.sides.you.team.some((h) => h.id === id && h.from === g.next);
-export function putBack(g: Game, id: string): Game {
-  if (!canPutBack(g, id)) return g;
-  const team = g.sides.you.team.filter((h) => h.id !== id);
-  return done(g, { team, double: firstOr(team, g.sides.you.double) });
-}
-export const double = (g: Game, id: string): Game => (g.sides.you.double === id || !g.sides.you.team.some((h) => h.id === id) ? g : done(g, { ...g.sides.you, double: id }));
-export const back = (g: Game): Game => (g.undo.length ? { ...g, sides: { ...g.sides, you: g.undo[g.undo.length - 1] }, undo: g.undo.slice(0, -1) } : g);
 
-// ---------- the two computers ----------
+// ---------- your team ----------
+
+/** Yours as the last episode left it. */
+export const since = (g: Game) => g.undo[0] ?? g.teams[YOU];
+export const shop = (s: Season, g: Game) => shopOf(s, g.teams[YOU], g.next, since(g));
+const done = (g: Game, team: Held[]): Game => ({ ...g, teams: { ...g.teams, [YOU]: team }, undo: [...g.undo, g.teams[YOU]] });
+export function buy(s: Season, g: Game, id: string): Game {
+  const now = shop(s, g);
+  return now.can(id) ? done(g, [...g.teams[YOU], { id, paid: now.offer.get(id)!, from: g.next }]) : g;
+}
+/** Who of yours you've taken out since the last episode. */
+export const changed = (g: Game) => since(g).filter((h) => !g.teams[YOU].some((x) => x.id === h.id));
+/** Anybody bought since the last episode; and one of whoever you had, where there's anybody else to have. */
+export function canTakeOut(s: Season, g: Game, id: string): boolean {
+  if (over(s, g) || !g.teams[YOU].some((h) => h.id === id)) return false;
+  if (!since(g).some((h) => h.id === id)) return true;
+  const now = shop(s, g);
+  return changed(g).length < CHANGES && now.offer.size > now.need;
+}
+export const takeOut = (s: Season, g: Game, id: string): Game => (canTakeOut(s, g, id) ? done(g, g.teams[YOU].filter((h) => h.id !== id)) : g);
+/** Whether any of whoever you had can be changed. */
+export const canChange = (s: Season, g: Game) => since(g).some((h) => canTakeOut(s, g, h.id));
+export const back = (g: Game): Game => (g.undo.length ? { ...g, teams: { ...g.teams, [YOU]: g.undo[g.undo.length - 1] }, undo: g.undo.slice(0, -1) } : g);
+/** Every empty place, filled for you: the dearest that fits, one after the other, each leaving enough for the rest. All one thing to Back. */
+export function fill(s: Season, g: Game): Game {
+  let now = g;
+  for (let at = shop(s, now); at.need > 0; at = shop(s, now)) now = buy(s, now, [...at.offer].filter(([id]) => at.can(id)).sort((a, b) => b[1] - a[1])[0][0]);
+  return now === g ? g : { ...now, undo: [...g.undo, g.teams[YOU]] };
+}
+
+// ---------- the computers ----------
 
 /** All that anybody could know once Episode `after` is over: nothing later is handed to them, so they can't read ahead. */
 export const known = (s: Season, after: number): Season => ({ episodes: s.episodes, cast: s.cast.filter((c) => isIn(c, after)).map((c) => ({ ...c, out: null, points: c.points.slice(0, after), why: [] })) });
@@ -142,72 +153,60 @@ function dice(...of: (string | number)[]) {
   };
   return () => Math.sqrt(-2 * Math.log(1 - one())) * Math.cos(2 * Math.PI * one());
 }
-/** How much the last episode counts beside the ones before it, and how far off they can be: Kim goes by who's been busy lately, Dev by the whole season. */
-const BOTS = { kim: { fade: 0.55, off: 1.1 }, dev: { fade: 0.9, off: 1.5 } };
+/** How much the last episode counts beside the ones before it, and how far off they can be: one goes by who's been busy lately, the next by the whole season. */
+const MINDS = [{ fade: 0.55, off: 1.1 }, { fade: 0.9, off: 1.5 }];
+/** Nobody's changed for somebody hardly better. */
+const LOYAL = 0.6;
 function* sets<T>(l: T[], k: number, at = 0, have: T[] = []): Generator<T[]> {
   if (have.length === k) yield have;
   else for (let i = at; i < l.length; i++) yield* sets(l, k, i + 1, [...have, l[i]]);
 }
-export function botSide(all: Season, side: Side, next: number, way: Way, who: "kim" | "dev", seed: number): Side {
+/** A computer's team for Episode `next`, from the one the last episode left it: the best it can think of with its empty places filled and no more than one changed. */
+export function botTeam(all: Season, team: Held[], next: number, who: Who, mind: number, seed: number): Held[] {
   const s = known(all, next - 1);
   const roll = dice(seed, who, next);
-  const { fade, off } = BOTS[who];
+  const { fade, off } = MINDS[mind % MINDS.length];
   const like = new Map(s.cast.map((c) => {
     const w = c.points.map((_, i) => fade ** (c.points.length - 1 - i));
     return [c.id, (sum(c.points.map((p, i) => p * w[i])) + 2.5) / (sum(w) + 1) + off * roll()];
   }));
-  const team = way === "fresh" ? [] : side.team.filter((h) => s.cast.some((c) => c.id === h.id));
-  const { money, need, offer } = shopOf(s, { team, double: null }, next);
-  let best: { v: number; ids: string[] } = { v: -Infinity, ids: [] };
-  if (need > 0)
+  let best: { v: number; team: Held[] } = { v: -Infinity, team };
+  for (const out of [null, ...team]) {
+    const kept = team.filter((h) => h !== out), { money, need, offer } = shopOf(s, kept, next, team);
     for (const ids of sets([...offer.keys()], need)) {
       if (sum(ids.map((id) => offer.get(id)!)) > money) continue;
-      const v = sum(ids.map((id) => like.get(id)!)) + Math.max(...ids.map((id) => like.get(id)!));
-      if (v > best.v) best = { v, ids };
+      const v = sum([...kept.map((h) => h.id), ...ids].map((id) => like.get(id)!)) - (out ? LOYAL : 0);
+      if (v > best.v) best = { v, team: [...kept, ...ids.map((id) => ({ id, paid: offer.get(id)!, from: next }))] };
     }
-  const full = [...team, ...best.ids.map((id) => ({ id, paid: offer.get(id)!, from: next }))];
-  return { team: full, double: [...full].sort((a, b) => like.get(b.id)! - like.get(a.id)!)[0]?.id ?? null };
+  }
+  return best.team;
 }
 
 // ---------- the season ----------
 
-export const begin = (way: Way, seed: number, from = START): Game => ({ way, seed, next: from, sides: { you: { team: [], double: null }, kim: { team: [], double: null }, dev: { team: [], double: null } }, nights: [], undo: [] });
-export const ready = (s: Season, g: Game) => g.next <= s.episodes && g.sides.you.team.length === places(s, g.next - 1);
+export const begin = (seed: number, bots: Who[], from = START): Game => ({ seed, who: [YOU, ...bots], next: from, teams: Object.fromEntries([YOU, ...bots].map((w) => [w, []])), nights: [], undo: [] });
+export const ready = (s: Season, g: Game) => g.next <= s.episodes && g.teams[YOU].length === places(s, g.next - 1);
 export const over = (s: Season, g: Game) => g.next > s.episodes;
-
-/** Your last team, as much of it as is still in and still fits in $100 at today's prices; whoever counted double is kept first. */
-function again(s: Season, side: Side, next: number): Side {
-  const order = [...side.team].sort((a, b) => Number(b.id === side.double) - Number(a.id === side.double));
-  let team: Held[] = [];
-  for (const h of order) {
-    const shop = shopOf(s, { team, double: null }, next);
-    if (shop.can(h.id)) team = [...team, { id: h.id, paid: shop.offer.get(h.id)!, from: next }];
-  }
-  team.sort((a, b) => side.team.findIndex((h) => h.id === a.id) - side.team.findIndex((h) => h.id === b.id));
-  return { team, double: firstOr(team, side.double) };
-}
 export function play(s: Season, g: Game): Game {
   if (!ready(s, g)) return g;
   const n = g.next;
-  const sides = { you: g.sides.you, kim: botSide(s, g.sides.kim, n, g.way, "kim", g.seed), dev: botSide(s, g.sides.dev, n, g.way, "dev", g.seed) };
-  const of = Object.fromEntries(WHO.map((w) => [w, sides[w].team.map((h) => ({ ...h, points: person(s, h.id).points[n - 1], twice: sides[w].double === h.id }))])) as Night["of"];
-  const on = (x: Side): Side => {
-    if (n >= s.episodes) return x;
-    if (g.way === "fresh") return again(s, x, n + 1);
-    const team = x.team.filter((h) => isIn(person(s, h.id), n));
-    return { team, double: firstOr(team, x.double) };
-  };
-  return { ...g, next: n + 1, sides: { you: on(sides.you), kim: on(sides.kim), dev: on(sides.dev) }, nights: [...g.nights, { n, of }], undo: [] };
+  const teams = Object.fromEntries(g.who.map((w, i) => [w, w === YOU ? g.teams[w] : botTeam(s, g.teams[w], n, w, i - 1, g.seed)]));
+  const of = Object.fromEntries(g.who.map((w) => [w, teams[w].map((h) => ({ ...h, points: person(s, h.id).points[n - 1] }))]));
+  const on = (team: Held[]) => (n >= s.episodes ? team : team.filter((h) => isIn(person(s, h.id), n)));
+  return { ...g, next: n + 1, teams: Object.fromEntries(g.who.map((w) => [w, on(teams[w])])), nights: [...g.nights, { n, of }], undo: [] };
 }
 
-export const nightTotal = (k: Night, who: Who) => sum(k.of[who].map(made));
+export const nightTotal = (k: Night, who: Who) => sum(k.of[who].map((l) => l.points));
 export const total = (g: Game, who: Who, through = Infinity) => sum(g.nights.filter((k) => k.n <= through).map((k) => nightTotal(k, who)));
-/** Everybody's total, the most first. */
-export const standing = (g: Game, through = Infinity) => WHO.map((who) => ({ who, total: total(g, who, through) })).sort((a, b) => b.total - a.total);
+/** Everybody's total, the most first, and their place, shared where they're level. */
+export const standing = (g: Game, through = Infinity) => {
+  const l = g.who.map((who) => ({ who, total: total(g, who, through) })).sort((a, b) => b.total - a.total);
+  return l.map((x) => ({ ...x, place: 1 + l.filter((y) => y.total > x.total).length }));
+};
 /** Yours who went home in the episode just played: what you paid for them is back in your hand. */
 export const goneHome = (s: Season, g: Game): Line[] => {
   const k = g.nights[g.nights.length - 1];
-  return k && k.n < s.episodes ? k.of.you.filter((l) => person(s, l.id).out === k.n) : [];
+  return k && k.n < s.episodes ? k.of[YOU].filter((l) => person(s, l.id).out === k.n) : [];
 };
 
 export interface Bought extends Held {
@@ -219,13 +218,15 @@ export interface Bought extends Held {
 export function bought(g: Game): Bought[] {
   const out = new Map<string, Bought>();
   for (const k of g.nights)
-    for (const who of WHO)
+    for (const who of g.who)
       for (const l of k.of[who]) {
         const key = `${who}|${l.id}|${l.from}`;
         const b = out.get(key) ?? { who, id: l.id, paid: l.paid, from: l.from, made: 0, nights: 0 };
-        out.set(key, { ...b, made: b.made + made(l), nights: b.nights + 1 });
+        out.set(key, { ...b, made: b.made + l.points, nights: b.nights + 1 });
       }
   return [...out.values()];
 }
 /** The most for the money. (The $10 is so somebody who cost $1 and did next to nothing isn't the buy of the season.) */
 export const bestBuy = (g: Game, who?: Who): Bought | null => bought(g).filter((b) => !who || b.who === who).sort((a, b) => b.made / (b.paid + 10) - a.made / (a.paid + 10) || b.made - a.made)[0] ?? null;
+/** What somebody cost going into the last episode, if they were still in it. */
+export const atTheEnd = (s: Season, id: string) => prices(s, s.episodes - 1).get(id) ?? null;
