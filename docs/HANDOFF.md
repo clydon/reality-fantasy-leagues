@@ -14,9 +14,12 @@ The product side, without code: the [User Manual & Product Guide](https://claude
 
 ---
 
-## Live (production = release 5.71, 221a56975, December 31, 2026, 9:21 PM ET)
+## Live (production = release 5.72, 6d3cc0820, December 31, 2026, 10:56 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **Reddit's comments are there as you come in: live since 5.72, December 31** (`src/new/data.ts`, `src/lib/server/reddit.ts`, `reddit-place.ts`; `scripts/dev-test/check-talk-join.js`, with `fake-reddit.js`). Joining part way, rejoining and jumping open on the newest up to your moment, and the start opens on what was said before it. Only comments from before the start, never a thread about spoilers or predictions.
+- **The football field: live since 5.72, December 31** (`src/new/sports/score-clock.tsx`, `field-words.js`, `field-play.ts`, `field-motion.js`; docs/design-round/field-down-spec.md; `scripts/dev-test/field-look.js`). The down by the clock, a word painted for every play, each logo on tonight's color.
+  - *To do:* the couch's own football logos without their squares (`scripts/couch-team-pictures.js --bare --league football/nfl`), which writes to production's database: the user's yes, through a clipboard window.
 - **Who hears about something, and phones that stopped hearing anything: live since 5.71, December 31** (`src/lib/server/who-hears.ts`, `src/lib/push-client.ts`). One rule says who's told when somebody makes something on a show: whoever follows it or plays on it, never somebody behind that episode. A phone that signed up before the December 17 move signs itself up again when the app's opened.
 - **The watch along's clock, start and end: live since 5.70, December 31.** The length somebody types is their clock's, going back hides what's after it again, and the end leaves them where they are. One watch along for the couch and the public is being drawn (1146 and the nine with it).
 - **Results that can't be true wait: live since 5.68, December 31** (`src/lib/game/results-sanity.js`, `-rules.js`; `src/lib/server/results-odd.ts`). The rules are about a contest and a vote, never about a show. What it doesn't do yet is under 1173 in BACKLOG.md.
@@ -75,21 +78,21 @@ The whole entries, with who asked for what in their words, are in the [archive](
 
 ## In flight
 
-As of December 31, 2026, 9:21 PM ET. A folder is a worktree beside this one (`C:/Users/conor/<folder>`).
+As of December 31, 2026, 10:56 PM ET. A folder is a worktree beside this one (`C:/Users/conor/<folder>`). Each one's brief is in `C:/Users/conor/.gys/small/`, on this PC only.
 
 **Being built:**
-- `field-build` (rfl-sports-l6): the football field, the down by the clock, a word for every play, painted on the grass (1122 to 1124, 1184). The user's yes, December 31.
-- `captain` (rfl-reddit): a captain in every shared draft, on from the start; not the same one twice in a row, as an option (1186). Nothing already played moves.
-- `h2h-redraw` (rfl-r4): head to head's scores drawn again, lined up and with one bar for who came out ahead (the user, December 31), and a captain in the pictures.
-- `pace-cuts` (rfl-release): teams of players, and games that knock people out, on a season that's already out (the same cause as 1187).
-- `cap-play` (rfl-nights): Salary cap as a page to play, a season in a couple of minutes, keeping your team or buying a new one every episode (1113). Nothing's built in the app till the user has played it.
-- `questions-draw` (rfl-redesign): drawing football's questions, more of them and ones from the people in it, counted first (1126 with 796).
-- `watch-draw` (rfl-hotfix): drawing one watch along for the couch and the public (1146 and the nine with it).
-- `reveal-draw` (rfl-fantasy): drawing the reveal and betting (1154, 1156, 1178 to 1180, 1135, 1125).
+- `captain` (rfl-reddit): a captain in every shared draft, on from the start; not the same one twice in a row, as an option (1186). Nothing already played moves. Next in that folder: drawing advantages, and how one looks on somebody (1203; `ADVANTAGES-ROUND.md`).
+- `h2h-build` (rfl-r4): head to head, who you're up against everywhere (1163, 1164, 1176, 1117, 1187, 1201). Spec `docs/design-round/h2h-spec.md`, drawing https://claude.ai/artifact/6aQYaRNKuJDW19Zy5fCWTx. New leagues settle a tie by points this season, unless the user says no. Don't push `h2h-draw`, its first draft.
+- `questions-build` (rfl-redesign): football's questions, one at every ad break, chips that add up, and ones anybody can ask (1126, 796, 1125, 1212). Yes from the user, December 31, with nobody named in a public room. Drawing https://claude.ai/artifact/Uiwdet7nzNZnno7ygEEo2h, spec `docs/design-round/football-questions-spec.md`. The rooms' Worker goes out first.
+- `watch-safe` (rfl-clean): three ways somebody in a watch along can be told something early (1208).
+
+**Being drawn:**
+- `questions-sports` (rfl-nights): the same questions for basketball, hockey and baseball, counted first (1212).
+- `watch-draw` (rfl-hotfix): one watch along for the couch and the public (1146 and the nine with it, 1198), without an Ads button (1211). The page to tap through: https://claude.ai/artifact/4iz6iyYLxBZuNzpkUam8hm; the pictures: https://claude.ai/artifact/9VDjTNXAfCjjoJnYAZwZdH.
 
 **Drawn, waiting for the user's yes:**
-- Head to head, who you're up against everywhere (1163, 1164, 1176, 1117): https://claude.ai/artifact/6aQYaRNKuJDW19Zy5fCWTx, spec `docs/design-round/h2h-spec.md` on `h2h-build`. Don't push `h2h-draw`, its first draft.
-- Take a sip (1130), and Salary cap's look (1113; how it plays is `cap-play`'s): https://claude.ai/artifact/M15DJuPABSndHeFmunHwhA, on `games-draw`.
+- The reveal and betting (1154, 1156, 1178 to 1180, 1135, 1125): https://claude.ai/artifact/SYr1CodXLvpeYfByNpezso, spec `docs/design-round/reveal-and-bets-spec.md` on `reveal-draw`.
+- Salary cap, a season to play in a couple of minutes (1113): https://claude.ai/artifact/3Vjt5GFuU5sM1q2aNe2Axs, on `cap-play`; its look, and Take a sip's (1130): https://claude.ai/artifact/M15DJuPABSndHeFmunHwhA, on `games-draw`.
 
 **Old branches not in what's live.** Don't merge one without reading it: the app has moved under all of them. Anything not listed here is live, or its content is.
 - *Waiting for a word:* `writer` (the local game writer, docs and dev scripts; BACKLOG 156); `guests` (drawings and plan); `agents-door` (a way in for people's own AI agents); `logo` (paused).
@@ -101,9 +104,9 @@ As of December 31, 2026, 9:21 PM ET. A folder is a worktree beside this one (`C:
 
 ## Next
 
-1. **The field and the captain,** each out as it's done.
-2. **The drawings' answers,** then their builds: head to head (1163, 1164, 1176, 1117, 1187), Salary cap and Take a sip (1113, 1130), one watch along (1146 with 1115, 1131, 1136 to 1139, 1141, 1148, 1157), the reveal and betting.
-3. **Football's questions** (1126), once the drawing has its yes. Then Bingo, which needs asking about (1129), and the front page's wall of posters (1185).
+1. **The captain, head to head and football's questions,** each piece out as it's done; football's first piece before Sunday's games.
+2. **The drawings' answers,** then their builds: one watch along (1146 with 1115, 1131, 1136 to 1139, 1141, 1148, 1157, 1198, 1211), the reveal and betting, Salary cap and Take a sip (1113, 1130), the other three sports' questions.
+3. **Nobody's on:** how every game plays (1197), one look for empty places and for what's chosen (1194), the front page's wall of posters (1185), and smaller things in the watch along and the reveal (1209, 1210). Bingo needs asking about (1129).
 4. **With plenty of tokens:** rechecking the library (1166, 1167, 1140), what each moment is worth (1168), and the known shows' scoring, one at a time (1183: Australian Survivor, The Challenge, The Traitors, Big Brother).
 5. **Then the bigger ones:** the lobbies' second week ([PLAN-lobbies.md](PLAN-lobbies.md): the email, longer lobbies, loading a show; 1109); a show's night, steps 2 to 4 ([PLAN-show-nights.md](PLAN-show-nights.md)); Talk's answering and notes (850); Scoring's releases 3 to 6 (831); the scripted shows' other games, a release each (1085).
 6. **With a date:** Reddit's free access may end from January 12, 2027 (1107: build nothing new on Reddit alone); The Traitors 6 starts January 14; the NFL's playoffs in January.
