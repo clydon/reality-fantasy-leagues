@@ -49,9 +49,10 @@ async function start(p, at) {
   await wait(p, 500);
 }
 
+// (Home, kept under the page, has a [data-where] of its own: where everyone is.)
 async function open(p) {
-  if (!(await seen(p, "[data-where]").count())) await seen(p, "[data-sport-sync], [data-set]").first().click();
-  await seen(p, "[data-where]").waitFor({ timeout: 10_000 });
+  if (!(await seen(p, '[role="dialog"] [data-where]').count())) await seen(p, "[data-sport-sync], [data-set]").first().click();
+  await seen(p, '[role="dialog"] [data-where]').waitFor({ timeout: 10_000 });
   await wait(p, 400);
 }
 async function set(p, at) {
@@ -59,7 +60,7 @@ async function set(p, at) {
   if (at === "live") await seen(p, '[data-copy="live"]').click();
   else await put(p, at);
   await seen(p, "[data-sheet-done]").click();
-  await seen(p, "[data-where]").waitFor({ state: "detached", timeout: 10_000 });
+  await seen(p, '[role="dialog"] [data-where]').waitFor({ state: "detached", timeout: 10_000 });
   await wait(p, 500);
 }
 const corner = async (p) => (await p.locator("[data-sport-sync]").first().getAttribute("data-sport-where", { timeout: 3000 }).catch(() => null)) ?? "";
