@@ -42,6 +42,16 @@ function goingHomeEachEpisode(blocks) {
   );
 }
 
+/** What its rules say of an ordinary episode, for a show with no seasons gone by to count (Start a game's leads): whether the show itself sends people home (not only that somebody may quit or be let go), and
+ *  whether nearly everybody in it gets something for it: a vote on who goes that they all cast, or a score each of them is given. */
+function usualEpisode(blocks) {
+  const every = list((blocks || {}).segments).filter((s) => s && s.often === 'everyEpisode');
+  return {
+    goes: list((blocks || {}).waysOut).some((w) => w && w.means === 'out' && !!w.cause && typeof w.cause === 'object' && !!w.cause.segment),
+    scoring: every.some((s) => (s.decidedBy === 'vote' && s.voters === 'cast' && s.onTheLine === 'goingHome') || (['judges', 'result'].includes(s.decidedBy) && s.decides === 'score' && s.takesPart !== 'atRisk')),
+  };
+}
+
 /** How many moments score: the compiled rules' events when we have them, else what the blocks build. */
 function momentCount(b, compiled) {
   if (compiled && Array.isArray(compiled.events)) return compiled.events.length;
@@ -146,4 +156,4 @@ function gameLine(key, blocks, slots) {
   }[key];
 }
 
-module.exports = { GAME_TYPES, gamesFor, noFitLine, gameLine, goingHomeEachEpisode };
+module.exports = { GAME_TYPES, gamesFor, noFitLine, gameLine, goingHomeEachEpisode, usualEpisode };

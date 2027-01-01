@@ -20,4 +20,6 @@ export function gamesFor(blocks: Partial<RulebookBlocks> | null | undefined, com
 export function noFitLine(games: GameFit[], blocks: Partial<RulebookBlocks> | null | undefined, show?: string | null): string | null;
 /** A segment that runs every episode and sends someone home (or is the cause of a way out): Survival Pool's rule, and Call it's Who goes home?. */
 export function goingHomeEachEpisode(blocks: Partial<RulebookBlocks> | null | undefined): boolean;
+/** What its rules say of an ordinary episode, for a show with no seasons gone by to count. */
+export function usualEpisode(blocks: Partial<RulebookBlocks> | null | undefined): { goes: boolean; scoring: boolean };
 export function gameLine(key: SeasonGameKey, blocks: Partial<RulebookBlocks> | null | undefined, slots?: { active?: number; bench?: number } | null): string;

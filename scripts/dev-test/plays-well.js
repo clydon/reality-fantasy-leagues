@@ -987,12 +987,12 @@ function check(S, only) {
 module.exports = { load, mixed, made, G, Q, table, reseed, inAt, outs, moment, asked, about, away, rate, by, votedOut, goneBy, sum };
 
 // ---------- what a show leads with ----------
-/** From four facts of a show, never its name (.gys/small/plays-well/shows.md): does anything score, how often somebody goes home, how many of them score in an ordinary episode, and how many people there
- *  are for everybody playing. `lead` prints them and the answer for every show here, by its last five seasons. */
+/** The app's own rule (start-gallery/leads.js), from four facts of a show, never its name: does anything score, how often somebody goes home, how many of them score in an ordinary episode, and how many people
+ *  there are for everybody playing. `lead` prints them and the answer for every show here, by its last five seasons. */
+const { leadsOf } = require(path.join(__dirname, "../../src/lib/game/start-gallery/leads.js"));
 const leads = ({ scores = true, goes, scoring, cast }, people = 3) => {
-  if (!scores) return { season: ["see", "majority", "trivia"], night: ["see", "sip"] };
-  const round = cast >= 3 * people, most = scoring >= 2 / 3;
-  return { season: [goes >= 0.8 ? "outlast" : round ? "draft" : "two sides", most ? "one and done" : "one and done, two picks", most ? "fantasy" : "h2h"], night: [round ? "draft" : people >= 4 ? "two sides" : "see", "see"].filter((x, i, a) => a.indexOf(x) === i) };
+  const say = (nights) => leadsOf({ scores, goes, most: scoring >= 2 / 3, pool: cast, people, nights, picks: scoring >= 2 / 3 ? 1 : 2 }).leads.map(([x]) => (x.id === "picks" ? x.why : x.id));
+  return { season: say(null), night: say(1) };
 };
 const facts = (S) => {
   const T = S.slice(-5), E = T.flatMap((s) => Array.from({ length: s.last - 2 }, (_, i) => [s, i + 2]));

@@ -14,8 +14,9 @@ import { wayName } from "@/lib/game/start-gallery/menu.js";
 import { epName } from "@/lib/game/show-words";
 import { openStartGame } from "../couch/start-game";
 import { byEpisode, LONG_KINDS, whyWords } from "../couch/ready/ready";
-import { useWhatIf, useWhatIfs, type CouchHub, type GameView, type HomeShow } from "../data";
+import { useWhatIf, useWhatIfs, useWizardOptions, type CouchHub, type GameView, type HomeShow } from "../data";
 import { useShow, type ShowData } from "../show/use-show";
+import { useOn } from "../start/use-on";
 import { FitLine } from "../ui/fit-line";
 import { ShowArt } from "../ui/show-bar";
 import { EASE, first, isBot, outAt, RunCard, useRun, type Run, type Seat } from "./run-card";
@@ -69,14 +70,15 @@ const keepSeen = (seasonId: string, id: string) => {
   }
 };
 
-/** What to deal next: a kind nobody on the couch has played first, never the one just seen, and none again till they've all been: then whichever was longest ago. Which of the equals is chance: it's a surprise. */
-function dealFrom(ids: string[], o: { last: string | null; dealt: string[]; played: Set<string> }): string | null {
+/** What to deal next: a kind nobody on the couch has played first, never the one just seen, and none again till they've all been: then whichever was longest ago. Of the equals, what the show leads with in
+ *  its order (`leads`); past those it's chance: it's a surprise. */
+function dealFrom(ids: string[], o: { last: string | null; dealt: string[]; played: Set<string>; leads: string[] }): string | null {
   const pool = ids.filter((id) => id !== o.last);
   if (!pool.length) return ids.find((id) => id !== o.last) ?? ids[0] ?? null;
   const rank = (id: string) => (o.dealt.includes(id) ? 2 + o.dealt.lastIndexOf(id) / 100 : 0) + (o.played.has(id) ? 1 : 0);
   const best = Math.min(...pool.map(rank));
   const top = pool.filter((id) => rank(id) === best);
-  return top[Math.floor(Math.random() * top.length)];
+  return o.leads.find((id) => top.includes(id)) ?? top[Math.floor(Math.random() * top.length)];
 }
 
 /** Longer than this for its first card, and there isn't one: a phone with no signal gets the wall and not a grey block. */
@@ -93,7 +95,20 @@ export function Surprise({ show, couchId, couch, mine, hear, onKnown, door = "ga
   const nobodyGoes = !!data.header && data.header.show.kind !== "competition";
   // One that wouldn't load isn't dealt again; two of them, with none up yet, and there's no card.
   const [failed, setFailed] = useState<string[]>([]);
-  const ids = useMemo(() => (list?.kinds ?? []).map((k) => k.id).filter((id) => !(nobodyGoes ? GOING.has(id) : !LEADS.has(id)) && !failed.includes(id) && (left === null || left > 2 || !LONG_KINDS.has(id))), [list, left, nobodyGoes, failed]);
+  // What the show leads with, as Start a game's wall under it has it (the same read): dealt first, in its order. With no word of it, the kinds' own order.
+  const wiz = useWizardOptions(seasonId, couchId, true, false, "here", null);
+  const start = useOn(wiz.data, couchId);
+  const said = !!start || !!wiz.error;
+  const all = useMemo(() => (list?.kinds ?? []).map((k) => k.id).filter((id) => !(nobodyGoes ? GOING.has(id) : !LEADS.has(id)) && !failed.includes(id) && (left === null || left > 2 || !LONG_KINDS.has(id))), [list, left, nobodyGoes, failed]);
+  const leads = useMemo(() => {
+    const top: { id: string; why: string }[] = [];
+    for (const place of start ? start.gm.leadsHere(start.input.pg, { from: start.input.from, to: null }, start.input.ep).leads : []) {
+      const x = place.find((y) => all.includes(y.id) && !top.some((t) => t.id === y.id));
+      if (x) top.push(x);
+    }
+    return top;
+  }, [start, all]);
+  const ids = useMemo(() => [...leads.map((x) => x.id), ...all.filter((id) => !leads.some((x) => x.id === id))], [leads, all]);
   // Kinds the couch has played on this phone's read of its games: by name, as a game carries its kind's.
   const played = useMemo(() => new Set(Gallery.BASES.filter((b) => (mine ?? []).some((g) => g.name.toLowerCase().startsWith(b.name.toLowerCase()))).map((b) => b.id)), [mine]);
   // What earlier visits saw, and what this one's been dealt.
@@ -103,7 +118,7 @@ export function Surprise({ show, couchId, couch, mine, hear, onKnown, door = "ga
   // The first card: one nobody here has played and this phone hasn't seen, in the wall's own order; once they've all been seen, the one seen
   // longest ago. Never the last visit's.
   // (Your games are read first: what you play already decides it, so nothing's dealt and then swapped.)
-  const first = useMemo(() => (mine ? [...ids] : []).sort((a, b) => was.indexOf(a) - was.indexOf(b) || Number(played.has(a)) - Number(played.has(b)))[0] ?? null, [ids, was, played, mine]);
+  const first = useMemo(() => (mine && said ? [...ids] : []).sort((a, b) => was.indexOf(a) - was.indexOf(b) || Number(played.has(a)) - Number(played.has(b)))[0] ?? null, [ids, was, played, mine, said]);
   // (Below: it has given up on a card here, so it asks for no more of them.)
   const [none, setNone] = useState(false);
   const id = data.header && !none ? (at ?? first) : null;
@@ -133,7 +148,7 @@ export function Surprise({ show, couchId, couch, mine, hear, onKnown, door = "ga
   }, [got, id, seasonId, dealt.length]);
   const next = ahead && ids.includes(ahead) && ahead !== id ? ahead : null;
   useWhatIf(seasonId, couchId, next);
-  const pick = useCallback((last: string | null, was: string[]) => dealFrom(ids, { last, dealt: was, played }), [ids, played]);
+  const pick = useCallback((last: string | null, was: string[]) => dealFrom(ids, { last, dealt: was, played, leads: leads.map((x) => x.id) }), [ids, played, leads]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- chance: dealt after the card's up, never while drawing
     if (id && ids.length > 1) setAhead(pick(id, [...was, ...(dealt.length ? dealt : [id])]));
@@ -174,7 +189,7 @@ export function Surprise({ show, couchId, couch, mine, hear, onKnown, door = "ga
     <section aria-label="Played out for you" data-surprise-section={on ?? "none"} data-dealt={dealt.length} className={`relative ${tight ? "" : "mb-8 mt-3"}`}>
       {card ? (
         <div key={on} className={dealt.length > 1 ? "nd-dealt" : ""}>
-          <Dealt run={{ ...run, name: kind.name, line: byEpisode(kind.line, data.words.episode.toLowerCase()) }} show={data} art={art} from={from} why={whyLine(whyWords(kind.id, couch, data.words.episode.toLowerCase()), played.has(kind.id) || couch < 2 ? null : "Nobody here has played it", byEpisode(kind.line, data.words.episode.toLowerCase()))} onPlay={play} tight={tight} />
+          <Dealt run={{ ...run, name: kind.name, line: byEpisode(kind.line, data.words.episode.toLowerCase()) }} show={data} art={art} from={from} why={whyLine(leads.find((x) => x.id === kind.id)?.why ?? whyWords(kind.id, couch, data.words.episode.toLowerCase()), played.has(kind.id) || couch < 2 ? null : "Nobody here has played it", byEpisode(kind.line, data.words.episode.toLowerCase()))} onPlay={play} tight={tight} />
         </div>
       ) : (
         <div aria-busy data-surprise-waiting className={`mx-4 ${tight ? "h-[500px]" : "h-[620px]"} animate-pulse rounded-[4px] bg-card motion-reduce:animate-none`} />

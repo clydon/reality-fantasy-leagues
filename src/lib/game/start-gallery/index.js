@@ -23,6 +23,7 @@ const { describeSpec } = require('../game-spec/describe.js');
 const R = require('../game-spec/roll.js');
 const { noScreen } = require('./no-screen.js');
 const { evenLives } = require('./lives.js');
+const { leadsOf } = require('./leads.js');
 const { askOfMoment, askOfWay, asAFriend, doesThat, doesWhat, isSmallPrint } = require('../does-what.js');
 // Round e3b: a bank's arithmetic (bankExample's numbers) is the wallet's.
 const Wallet = require('../wallet/index.js');
@@ -633,6 +634,12 @@ const nightsIn = (span, pg) => {
   const from = span && isInt(span.from, 1) ? span.from : pg && pg.from;
   const end = span && isInt(span.to, 1) ? span.to : pg && isInt(pg.left, 1) && isInt(pg.from, 1) ? pg.from + pg.left - 1 : null;
   return isInt(from, 1) && isInt(end, 1) && end >= from ? end - from + 1 : null;
+};
+/** What this show leads with for a game this long, and the order of the rest (leads.js). By its seasons gone by; one with none, by what its rules say of an ordinary episode (ctx.usual). `part`: what an episode's called. */
+const leadsHere = (pg, span, part) => {
+  const ctx = (pg && pg.ctx) || {}, often = isObj(ctx.often) ? ctx.often : null, usual = isObj(ctx.usual) ? ctx.usual : {};
+  const goes = !pg.results ? 0 : often ? (often.week ?? often.goes ?? 1) : usual.goes === false ? 0 : 1;
+  return leadsOf({ scores: scores(pg), goes, most: often ? often.scoring >= MOST_SCORE : usual.scoring === true, pool: isInt(pg.pool, 1) ? pg.pool : null, people: dealtTo(pg), nights: nightsIn(span, pg), picks: picksHere(pg), ...(part ? { part } : {}) });
 };
 /** How many a deal is between: all of you and the computer's, two at the least. */
 const dealtTo = (pg) => Math.max(2, (isInt(pg.couch, 1) ? pg.couch : 1) + (isInt(pg.bots, 1) ? pg.bots : 0));
@@ -3185,7 +3192,7 @@ function searchKnown(q, bases) {
 
 module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
-  kindOf, expand, pageFacts, check, baseById, baseSpec, refit, fillsUpAt, leftOut, galleryFor, goneHere, baseHere, shareOut, aboutLeaving, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets, everybodyPaired,
+  kindOf, expand, pageFacts, check, baseById, baseSpec, refit, fillsUpAt, leftOut, galleryFor, goneHere, baseHere, leadsHere, shareOut, aboutLeaving, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets, everybodyPaired,
   searchKnown, botsFit, couchOf, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
   limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, canPut, ownQuestion, momentFor, addOwnQuestion, OWN_ANSWERS, bankExample,
 };
