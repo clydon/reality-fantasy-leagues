@@ -106,7 +106,7 @@ function pageOf(page) {
   const starts = new Map(((pack && pack.phases) || []).filter(isObj).map((x) => [x.id, x.starts]));
   const phases = (Array.isArray(ctx.phases) ? ctx.phases : []).filter((x) => isObj(x) && x.id);
   // A phase a game can start at or end before: not the first, and not started by the episode the game starts with.
-  const later = phases.slice(1).filter((x) => !(isInt(starts.get(x.id), 1) && starts.get(x.id) <= from)).map((x) => ({ id: x.id, name: x.name || x.id }));
+  const later = phases.slice(1).filter((x) => !(isInt(starts.get(x.id), 1) && starts.get(x.id) <= from)).map((x) => ({ id: x.id, name: x.name || x.id, ...(x.merge ? { merge: true } : {}) }));
   const all = (Array.isArray(ctx.moments) ? ctx.moments : []).filter((m) => isObj(m) && m.id && !m.off);
   const moments = all.filter((m) => !m.auto && m.answeredBy !== 'league');
   // The couch's word (research doesn't answer it): a game scored by the rulebook's points scores it 0, by our check's rule.

@@ -161,7 +161,7 @@ export type SpecScore =
    *  wrong answer, or none, to a question `livesOn` names, else every one asked each episode about it alone, costs one; out at
    *  none). A11 part 3: co-op (rank.by "coop"), the lives the couch's together, a night costing one unless enough of you saw it
    *  coming (`saves`: one right answer among you, most of those who answered, all of them; COOP's default one). */
-  | { by: "answers"; parlays?: SpecParlay[]; lives?: number; livesOn?: string[]; saves?: "one" | "most" | "all"; bank?: SpecBank }
+  | { by: "answers"; parlays?: SpecParlay[]; lives?: number; livesOn?: string[]; saves?: "one" | "third" | "most" | "all"; bank?: SpecBank }
   /** A12 part 1: a game in stages, scored by its stages (its overall). */
   | { by: "stages" }
   /** sports: the Sport's stat keys -> points */
@@ -784,7 +784,8 @@ export interface SpecContext {
   /** Who settles the show's calls: its results, or (a talk show) the couch, whose word only a league's own keeps. */
   calls?: "results" | "couch";
   /** The season's rulebook's phases, in order (its blocks' season.phases): a phase start is one of them, never the first. */
-  phases?: { id: string; name?: string }[];
+  /** `merge`: everybody's on their own from it on, and a jury starts. */
+  phases?: { id: string; name?: string; merge?: true }[];
   /** The show's secret roles (its secretRole twists': ["Traitor", "Faithful"]): a role settles only if it's one (A6). */
   roles?: string[];
   /** false when nobody on the show is in a group (its cast has none): no group answers (A6). */
@@ -1162,6 +1163,7 @@ export const MAX_IR: number;
 export const GROUP_SLOTS: GroupSlots;
 /** A10 part 2: a pool's most lives, buybacks, mulligans and a buyback's most cost; a buyback's and a second pick's defaults. */
 export const MAX_LIVES: number;
+export const MAX_COOP_LIVES: number;
 export const MAX_BUYBACKS: number;
 export const MAX_MULLIGANS: number;
 export const MAX_BUYBACK_COST: number;
@@ -1175,7 +1177,7 @@ export const POOL_END: { oneLeft: "ends" | "plays"; allOut: "points" | "share" |
  *  defaults ANSWERS_END); null for a game of questions with none of them, or any other game. */
 export const ANSWERS_END: { oneLeft: "ends" | "plays"; allOut: "points" | "share" | "back" };
 /** A11 part 3: a co-op game's default for who saves a night (one of you seeing it coming). */
-export const COOP: { saves: "one" | "most" | "all" };
+export const COOP: { saves: "one" | "third" | "most" | "all" };
 export interface AnswerParts {
   race: { to: number } | null;
   cuts: { at: { every: number } | { episode: number } | { phase: string }; out: number | "half"; tie: "keep" | "all"; quiet: "cut" | "skip" }[];
@@ -1185,7 +1187,7 @@ export interface AnswerParts {
   oneLeft: "ends" | "plays" | null;
   allOut: "points" | "share" | "back" | null;
   /** A11 part 3: co-op (rank.by "coop" with lives: the couch's together), who saves a night; null otherwise. */
-  coop: { saves: "one" | "most" | "all" } | null;
+  coop: { saves: "one" | "third" | "most" | "all" } | null;
   /** A11 part 4b: head to head (rank.by "matchups"), as matchupParts reads it; null otherwise. */
   matchups: MatchupParts | null;
   /** A11 part 5: teams of players, as teamParts reads them; null otherwise. */

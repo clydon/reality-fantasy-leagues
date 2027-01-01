@@ -53,6 +53,9 @@ test("Survivor 51: every base's game is exactly the base's own, nothing taken fr
       // With no page at all the catalog takes nothing from a season: the base as written, on the span (and the moment a base leaves
       // open, the season's first, as baseSpec gives it).
       const own = C.baseSpec(b, span, null, b.moment ? S51.moments[0].id : undefined);
+      // (All together's lives go by how long it is, and Outlast is back up to three at the merge: tests/plays-build.test.js.)
+      if (b.together) own.score.lives = s.score.lives;
+      if (b.refill && span.to === null) own.extras.waivers = s.extras.waivers;
       // (Who does it most asks about that one, in the season's words for it.)
       if (b.id === "most") own.ask[0].ask = `Who does it most: ${S51.moments[0].label.replace(/^W/, "w")}?`;
       assert.deepEqual(JSON.parse(JSON.stringify(s)), JSON.parse(JSON.stringify(own)), `${b.id} ${JSON.stringify(span)}`);

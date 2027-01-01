@@ -939,9 +939,9 @@ function teamStep(run, grown, how) {
   });
 }
 /** Co-op's night: saved (no life lost) when enough of those who answered (`said`) saw it coming (`right`): one of them (saves
- *  'one'), more than half ('most') or every one ('all'). */
+ *  'one'), a third of them ('third': one of three, two of six), more than half ('most') or every one ('all'). */
 function saved(said, right, saves) {
-  return saves === "all" ? said > 0 && right === said : saves === "most" ? right * 2 > said : right > 0;
+  return saves === "all" ? said > 0 && right === said : saves === "most" ? right * 2 > said : saves === "third" ? right > 0 && right * 3 >= said : right > 0;
 }
 /**
  * Co-op walked over its series (C2 part 3: rank.by 'coop', a game of questions'): the couch's lives together (o.lives), nobody

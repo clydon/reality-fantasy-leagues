@@ -539,7 +539,7 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
   // (the draft counts tonight for them already); points as they stand at your moment.
   if (state === "final") {
     const nightly = leadId === "streak" || leadId === "weeks-won" || leadId === "still-in";
-    const game = StateLogic.gameOf(draft) as unknown as { get?: { second?: unknown }; score?: { saves?: "one" | "most" | "all" } };
+    const game = StateLogic.gameOf(draft) as unknown as { get?: { second?: unknown }; score?: { saves?: "one" | "third" | "most" | "all" } };
     const pickOf = (r: TableRow) => {
       const pick = picks?.find((p) => p.playerId === r.playerId)?.castaway ?? null;
       return { pick, ...(pick ? { pickCalled: calledOf(draft.castaways.find((c) => c.name === pick)) } : {}) };

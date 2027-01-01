@@ -311,7 +311,7 @@ function heroOf(g: GameView, page: GamePage, main: MainBlock, phase: Phase, ctx:
     }
     case "together": {
       const c = g.coop;
-      return c ? { ...blank, n: String(c.lives), label: c.lives === 1 ? "Life left" : "Lives left", sub: "Shared by the couch: a question nobody gets costs one", lives: { left: c.lives, of: c.of } } : { ...blank, n: String(you.total), label: "Points", sub };
+      return c ? { ...blank, n: String(c.lives), label: c.lives === 1 ? "Life left" : "Lives left", sub: page.facts.saves === "third" ? "Shared by the couch: too few of you right costs one" : "Shared by the couch: a question nobody gets costs one", lives: { left: c.lives, of: c.of } } : { ...blank, n: String(you.total), label: "Points", sub };
     }
     case "card":
       return { ...blank, n: String(g.bingo?.lines ?? you.total), label: g.bingo ? (g.bingo.lines === 1 ? "Line" : "Lines") : unitOf(g, page), sub: g.bingo ? `${epName(ctx.words, g.bingo.episode)} · ${plural(g.bingo.ticked, "square")} ticked · ${sub}` : sub };

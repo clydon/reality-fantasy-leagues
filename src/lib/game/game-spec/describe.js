@@ -1083,7 +1083,7 @@ function knockoutPhrases(s, w) {
 }
 /** A11 part 3: who has to get a question right for a co-op night to cost nothing, in words: "none of you gets it right" is what
  *  costs one with saves 'one'. `it`: the question, or "it". */
-const coopMiss = (saves, it) => ({ one: `none of you gets ${it} right`, most: `half or more of you get ${it} wrong`, all: `any of you gets ${it} wrong` })[saves];
+const coopMiss = (saves, it) => ({ one: `none of you gets ${it} right`, third: `fewer than a third of you get ${it} right`, most: `half or more of you get ${it} wrong`, all: `any of you gets ${it} wrong` })[saves];
 /** The sentence's words for co-op (A11 part 3): "Together you have five lives: each time none of you gets it right, you lose one.
  *  Keep one to the end and you all win." */
 function coopPhrases(s, a) {
@@ -1098,7 +1098,7 @@ function coopPhrases(s, a) {
 function coopRules(s, a, w) {
   const asks = livesAsks(s, a);
   const which = asks ? ` (${listOf(asks)})` : '';
-  const saves = { one: 'one of you gets it right', most: 'more than half of you who answered get it right', all: 'everyone who answered gets it right' }[a.coop.saves];
+  const saves = { one: 'one of you gets it right', third: 'at least a third of you who answered get it right (one of three, two of six)', most: 'more than half of you who answered get it right', all: 'everyone who answered gets it right' }[a.coop.saves];
   return [
     `You play together, against the show: ${say(a.lives)} ${a.lives === 1 ? 'life' : 'lives'} for all of you, not each. A question asked each ${w.part}${which} costs one once it's settled, unless ${saves}.`,
     `Not answering doesn't count against you, but ${article(w.part)} ${w.part} nobody answers costs one.`,
@@ -1847,7 +1847,7 @@ function rulesOf(s, w) {
     rules.push(`Most right calls ${byEnd(s, w)} wins.`);
   } else if (by === 'card') {
     at('each');
-    rules.push('No draft, no team. Every show you get a new bingo card: eight things that might happen, the middle one free.');
+    rules.push('No draft, no team. Every show you get a new bingo card: nine things that might happen.');
     rules.push('Tick a square when it happens. Three in a row, down or across makes a line.');
     rules.push('A square counts once the couch agrees it happened: two of you ticking it, or saying so, settles it.');
     at('win');

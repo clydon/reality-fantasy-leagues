@@ -33,6 +33,8 @@ export interface QuestionChoice {
   season: boolean;
 }
 
+/** What a stage changes where it's the merge: the groups are over, and a jury starts. */
+const MERGE = ["groupsEnd", "juryStarts"];
 /**
  * What the data-can-settle rule checks a game's own questions against (game-spec specProblems' ctx, for RosterLogic.setGame), from
  * the rules the game plays by: their moments, by the ids the results record (a built-in's aliases), and who answers each; whether
@@ -54,7 +56,7 @@ export function contextOf(book: CallBook): SpecContext {
     ...(isStory(blocks) && momentsFor(blocks).some(byHand) ? { counts: true as const } : {}),
     winner: (blocks.waysOut ?? []).some((w) => w.means === "winner"),
     calls: kind === "talk" ? "couch" : "results",
-    phases: (blocks.season?.phases ?? []).map((p) => ({ id: p.id, name: p.name })),
+    phases: (blocks.season?.phases ?? []).map((p) => ({ id: p.id, name: p.name, ...(MERGE.every((c) => (p.changes as string[] | undefined)?.includes(c)) ? { merge: true as const } : {}) })),
     // A6: the secret roles research records (a secretRole twist's: the Traitors and the Faithful), and whether anyone is in a
     // group (tribes, teams), for which group a moment happened to.
     roles: [...new Set((blocks.twists ?? []).flatMap((t) => (t.type === "secretRole" && Array.isArray(t.roles) ? t.roles : [])))],

@@ -201,10 +201,11 @@
    ],
    "plain": "Pick 3, then cheer for them to last",
    "line": "Pick three. The longer they last, the more you score.",
-   "about": "Take turns picking three castaways, then just watch. Each scores a point for everyone who goes home before them, so the last one standing carries you.",
+   "about": "Take turns picking three castaways, then just watch. Each scores a point for everyone who goes home before them. At the merge, everybody's back up to three.",
    "effort": "Pick once, then just watch",
    "len": "Season",
    "ref": "preset outlast",
+   "refill": true,
    "spec": {
     "preset": "outlast"
    }
@@ -220,8 +221,8 @@
    ],
    "plain": "3 people each; what they do scores",
    "line": "Take turns picking three. Most fantasy points wins.",
-   "about": "Take turns picking three castaways, so nobody shares, then just watch. All three score fantasy points for what they do: winning immunity, finding an idol, surviving a vote. Most points wins.",
-   "effort": "Pick once, then just watch",
+   "about": "Take turns picking three castaways, so nobody shares, then just watch. All three score fantasy points for what they do: winning immunity, finding an idol, surviving a vote. When one of yours goes home, pick somebody new. Most points wins.",
+   "effort": "Pick once; again if one goes",
    "len": "Season",
    "ref": "the user, 2026-12-25: a show's Fantasy draft, as a sport's (three each, in turns, nobody shares, everybody drafted counts), scored by the show's moments",
    "spec": {
@@ -240,6 +241,22 @@
     },
     "rank": {
      "by": "total"
+    },
+    "extras": {
+     "waivers": {
+      "feel": "balanced",
+      "replace": "always",
+      "short": null,
+      "windows": {
+       "schedule": "manual",
+       "every": 3,
+       "swaps": 0
+      },
+      "order": "rolling",
+      "hours": 24,
+      "freeAgency": true,
+      "autoFill": true
+     }
     }
    }
   },
@@ -291,6 +308,7 @@
    "effort": "Pick once, then just watch",
    "len": "Season",
    "ref": "s09",
+   "gone": true,
    "spec": {
     "preset": "weekly-lineup",
     "get": {
@@ -413,6 +431,7 @@
    "effort": "Choose who plays each episode",
    "len": "Season",
    "ref": "s01",
+   "people": 6,
    "spec": {
     "preset": "weekly-lineup",
     "get": {
@@ -484,12 +503,35 @@
     "sweepstake",
     "office pool"
    ],
-   "plain": "Dealt at random; just watch",
-   "line": "You're dealt one person. Whoever's lasts longest wins.",
-   "about": "Everyone is dealt a castaway at random: nothing to pick, nothing to set. Whoever's lasts longest wins.",
+   "plain": "Everybody's dealt out",
+   "line": "Everybody's dealt out at random. Whose people last longest?",
+   "about": "Everybody on the show is dealt out at random, as many to each of you as there are: nothing to pick, nothing to set. Yours score a point for everyone who goes home before them.",
    "effort": "Nothing to do",
    "len": "Season",
    "ref": "s38",
+   "deal": true,
+   "stays": {
+    "line": "Everybody's dealt out at random. Most fantasy points wins.",
+    "about": "Everybody on the show is dealt out at random, as many to each of you as there are: nothing to pick, nothing to set. They score fantasy points for what they do.",
+    "spec": {
+     "get": {
+      "by": "draft",
+      "each": 3,
+      "order": "draw",
+      "own": "exclusive"
+     },
+     "count": {
+      "best": 3
+     },
+     "score": {
+      "by": "moments",
+      "points": null
+     },
+     "rank": {
+      "by": "total"
+     }
+    }
+   },
    "spec": {
     "preset": "outlast",
     "get": {
@@ -515,6 +557,7 @@
    "effort": "Pick once, then just watch",
    "len": "Season",
    "ref": "s05",
+   "gone": true,
    "spec": {
     "preset": "outlast",
     "get": {
@@ -563,6 +606,8 @@
    "effort": "Pick once, then just watch",
    "len": "Season",
    "ref": "new (a draft scored by one moment)",
+   "moment": true,
+   "gone": true,
    "spec": {
     "get": {
      "by": "draft",
@@ -585,8 +630,7 @@
     "rank": {
      "by": "total"
     }
-   },
-   "moment": true
+   }
   },
   {
    "id": "pool",
@@ -606,6 +650,7 @@
    "effort": "1 pick an episode",
    "len": "Season",
    "ref": "preset survival-pool",
+   "gone": true,
    "spec": {
     "preset": "survival-pool"
    }
@@ -616,7 +661,9 @@
    "name": "Last one standing",
    "aka": [
     "survivor pool with lives",
-    "second chance pool"
+    "second chance pool",
+    "survivor pool",
+    "last man standing"
    ],
    "shelves": [
     "solo"
@@ -658,6 +705,7 @@
    "effort": "1 pick an episode",
    "len": "Season",
    "ref": "w047",
+   "gone": true,
    "spec": {
     "preset": "survival-pool",
     "get": {
@@ -678,22 +726,29 @@
   {
    "id": "picks",
    "cat": "pools",
-   "name": "Picks for points",
+   "name": "One and done",
    "aka": [
+    "survival pool",
+    "survivor pool",
+    "eliminator pool",
+    "pick pool",
+    "picks for points",
     "weekly picks",
     "pick of the week",
-    "weekly pick"
+    "weekly pick",
+    "one & done"
    ],
-   "plain": "Pick 1; get their points",
-   "line": "Pick one person a week. Their points are yours.",
-   "about": "Before each episode, pick one castaway; you get the points they score in it. Pick anyone, even the same one again.",
+   "plain": "Pick 1; nobody twice",
+   "line": "Pick one person a week, nobody twice. Their points are yours.",
+   "about": "Before each episode, pick one castaway; you get the points they score in it. Nobody twice, till you've used everybody who's still in. Most points wins.",
    "effort": "1 pick an episode",
    "len": "Season",
    "ref": "base picks",
    "spec": {
     "get": {
      "by": "pick",
-     "each": 1
+     "each": 1,
+     "repeat": "cycle"
     },
     "count": {
      "pick": true
@@ -722,6 +777,7 @@
    "effort": "3 picks an episode",
    "len": "Season",
    "ref": "p12",
+   "gone": true,
    "spec": {
     "get": {
      "by": "pick",
@@ -768,10 +824,10 @@
    "shelves": [
     "predict"
    ],
-   "plain": "Rank who's going home, surest first",
-   "line": "Rank who'll go home. Higher on your list pays more.",
-   "about": "Before each episode, rank everyone by how likely they are to go home, surest first. The higher you ranked whoever goes, the more you score.",
-   "effort": "A ranking an episode",
+   "plain": "Name 5, the surest first",
+   "line": "Name five who might go home, surest first.",
+   "about": "Before each episode, name the five likeliest to go home, surest first. Whoever goes scores you 5 if you had them first, then 4, 3, 2, 1.",
+   "effort": "Five names an episode",
    "len": "Season",
    "ref": "s12",
    "spec": {
@@ -787,10 +843,10 @@
     "ask": [
      {
       "id": "confidence",
-      "ask": "Rank everyone from most to least likely to go home",
+      "ask": "Who's most likely to go home?",
       "answer": "confidence",
       "points": 1,
-      "pick": 18,
+      "pick": 5,
       "asked": "each",
       "settle": {
        "by": "results",
@@ -1020,6 +1076,8 @@
    "effort": "1 guess, then just watch",
    "len": "Season",
    "ref": "new (settled by a moment's most)",
+   "moment": true,
+   "gone": true,
    "spec": {
     "get": {
      "by": "none"
@@ -1044,8 +1102,7 @@
       }
      }
     ]
-   },
-   "moment": true
+   }
   },
   {
    "id": "calls",
@@ -1097,6 +1154,7 @@
    "effort": "1 guess an episode",
    "len": "Season",
    "ref": "game-board-shape.md: one night's quickest question, every episode's as well",
+   "gone": true,
    "spec": {
     "get": {
      "by": "none"
@@ -1137,6 +1195,7 @@
    "effort": "Once, then just watch",
    "len": "Season",
    "ref": "w073",
+   "gone": true,
    "spec": {
     "get": {
      "by": "none"
@@ -1177,6 +1236,7 @@
    "effort": "Once, then just watch",
    "len": "Season",
    "ref": "s46",
+   "gone": true,
    "spec": {
     "get": {
      "by": "none"
@@ -1216,6 +1276,7 @@
    "effort": "Once, then just watch",
    "len": "Season",
    "ref": "s47",
+   "gone": true,
    "spec": {
     "get": {
      "by": "none"
@@ -1294,6 +1355,7 @@
    "effort": "1 guess, change it if you like",
    "len": "Season",
    "ref": "p13",
+   "gone": true,
    "spec": {
     "get": {
      "by": "none"
@@ -1340,6 +1402,7 @@
    "effort": "Once, then just watch",
    "len": "Season",
    "ref": "the gallery pass, 2026-12-21 (the user, 2026-12-20: \"a game that results only come from the finale but locks 2-3 episodes before the finale\")",
+   "gone": true,
    "spec": {
     "get": {
      "by": "none"
@@ -1502,6 +1565,7 @@
    "effort": "Bets each episode",
    "len": "Season",
    "ref": "p10",
+   "gone": true,
    "spec": {
     "get": {
      "by": "none"
@@ -1588,6 +1652,7 @@
    "effort": "A ticket of guesses each episode",
    "len": "Season",
    "ref": "s15",
+   "gone": true,
    "spec": {
     "get": {
      "by": "none"
@@ -1649,6 +1714,7 @@
    "effort": "1 guess an episode",
    "len": "Season",
    "ref": "s29",
+   "gone": true,
    "spec": {
     "get": {
      "by": "none"
@@ -1689,6 +1755,7 @@
    "effort": "1 guess an episode",
    "len": "Season",
    "ref": "s34",
+   "gone": true,
    "spec": {
     "get": {
      "by": "none"
@@ -1729,6 +1796,7 @@
    "effort": "1 guess an episode",
    "len": "Season",
    "ref": "s32",
+   "gone": true,
    "spec": {
     "get": {
      "by": "none"
@@ -1773,6 +1841,7 @@
    "effort": "1 pick an episode",
    "len": "Season",
    "ref": "p18",
+   "gone": true,
    "spec": {
     "preset": "survival-pool",
     "rank": {
@@ -1835,6 +1904,7 @@
    "effort": "Choose who plays each episode",
    "len": "Season",
    "ref": "s36 (to 50 in steps, 100 points). It starts with replacements on, as Fantasy league does: a team is always full",
+   "gone": true,
    "spec": {
     "preset": "weekly-lineup",
     "rank": {
@@ -1871,19 +1941,50 @@
     "together",
     "beat the show"
    ],
-   "plain": "Together vs the show; 3 lives",
-   "line": "Guess together. Three misses and you lose.",
-   "about": "Everyone guesses who goes home, together against the show. You share three lives; an episode nobody gets right costs one.",
-   "effort": "1 guess an episode",
+   "plain": "Name 3 each; together vs the show",
+   "line": "Name three each. Too many misses and you all lose.",
+   "about": "You each name three who might go home, together against the show. An episode's a miss when fewer than a third of you named somebody who went. Run out of lives and you all lose.",
+   "effort": "3 names an episode",
    "len": "Season",
    "ref": "dial: co-op",
+   "together": true,
+   "stays": {
+    "line": "Guess together. Three misses and you lose.",
+    "about": "Everyone guesses together, against the show. You share three lives; an episode nobody gets right costs one.",
+    "spec": {
+     "get": {
+      "by": "none"
+     },
+     "score": {
+      "by": "answers",
+      "lives": 3
+     },
+     "rank": {
+      "by": "coop"
+     },
+     "ask": [
+      {
+       "id": "boot",
+       "ask": "Who goes home?",
+       "answer": "person",
+       "points": 2,
+       "asked": "each",
+       "settle": {
+        "by": "results",
+        "take": "out"
+       }
+      }
+     ]
+    }
+   },
    "spec": {
     "get": {
      "by": "none"
     },
     "score": {
      "by": "answers",
-     "lives": 3
+     "lives": 4,
+     "saves": "third"
     },
     "rank": {
      "by": "coop"
@@ -1898,7 +1999,8 @@
       "settle": {
        "by": "results",
        "take": "out"
-      }
+      },
+      "pick": 3
      }
     ]
    }
@@ -1933,10 +2035,11 @@
    ],
    "plain": "Tick off moments as they happen",
    "line": "Tick things off as they happen. Three in a row scores.",
-   "about": "A new bingo card every episode: eight things that might happen. Tick them as they do; three in a row is a line.",
+   "about": "A new bingo card every episode: nine things that might happen. Tick them as they do; three in a row is a line.",
    "effort": "A card while you watch",
    "len": "1 episode",
    "ref": "preset weekly-bingo",
+   "gone": "along",
    "spec": {
     "preset": "weekly-bingo"
    }
@@ -2145,6 +2248,7 @@
    "effort": "1 guess an episode",
    "len": "Season",
    "ref": "s31",
+   "gone": true,
    "spec": {
     "get": {
      "by": "none"
@@ -2439,6 +2543,7 @@
    "effort": "A new team at each shake-up",
    "len": "Season",
    "ref": "p7",
+   "gone": true,
    "spec": {
     "stages": [
      {

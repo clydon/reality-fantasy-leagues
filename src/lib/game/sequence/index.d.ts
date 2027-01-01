@@ -234,7 +234,7 @@ export function matchups(series: SeriesEpisode[], o: {
   tiers: Map<string, number>;
 };
 export function teamStep(run: Map<string, number>, grown: Map<string, number[]>, how: "sum" | "mean" | string): void;
-export function saved(said: number, right: number, saves: "one" | "most" | "all" | string): boolean;
+export function saved(said: number, right: number, saves: "one" | "third" | "most" | "all" | string): boolean;
 export function coop(series: CoopNight[], o: { lives: number; waits?: (k: number) => boolean; kept?: KeptOut | null }): { lives: number; lost: { episode: number; question: string }[]; ends: number | null; walked: SeriesEpisode[]; keep?: KeptOut; waiting: boolean };
 export function total(row: { locked: number; bonus: number; finale: number; questions?: number; bounty?: number; role?: number }, bets: boolean, rounded: boolean): number;
 export function compareKeys(a: number[], b: number[]): number;

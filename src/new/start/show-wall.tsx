@@ -19,7 +19,7 @@ import { WallWaiting } from "./stop";
 import { KindWall, Lengths, WallFoot, type KindWallProps } from "./wall";
 
 type GM = typeof GalleryModule;
-export type Verdict = { state: string; need?: number; bots?: number; still?: boolean };
+export type Verdict = { state: string; need?: number; bots?: number; gone?: "typed" | "along" };
 export interface WallAt {
   len: string;
   group: string;
@@ -64,7 +64,8 @@ export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFac
         const by = l.span.to === null ? verdicts : new Map(gm.galleryFor(pg, l.span as never).map((v) => [v.id, v as Verdict]));
         const w = showWall({ bases, state: (id) => (forYou ? forYou(id, by.get(id), l.span) : by.get(id)), one: l.id === "next", each, own, playing, goes: pg.results, sip, story: pg.ctx.story === true });
         const words = (t: string) => say(t, input.nouns, true);
-        return [[l.id, { ...w, kinds: w.kinds.map((k) => ({ ...k, name: words(k.name), line: words(k.line) })) }] as const];
+        const said = (ks: WallKind[]) => ks.map((k) => ({ ...k, name: words(k.name), line: words(k.line) }));
+        return [[l.id, { ...w, kinds: said(w.kinds), typed: said(w.typed ?? []) }] as const];
       })
     );
   }, [lengths, len.id, every, gm, pg, bases, input, verdicts, own, playing, forYou, sip]);
@@ -73,7 +74,7 @@ export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFac
   const wall = useMemo(() => ((w) => (led && !every ? { ...w, kinds: w.kinds.filter((k) => k.id !== led) } : w))(walls.get(len.id)!), [walls, len.id, led, every]);
   const beyond = useMemo(() => {
     const seen = new Set(wall.kinds.map((k) => k.id));
-    return [...walls].flatMap(([id, w]) => w.kinds.filter((k) => !seen.has(k.id) && seen.add(k.id)).map((k) => ({ ...k, len: id })));
+    return [...walls].flatMap(([id, w]) => [...w.kinds, ...(w.typed ?? [])].filter((k) => !seen.has(k.id) && seen.add(k.id)).map((k) => ({ ...k, len: id })));
   }, [walls, wall]);
   const pick = (k: WallKind) => (k.id === "own" ? p.onOwn() : k.id === "sip" ? p.onSip?.() : p.onKind(k.id, (k as { len?: LenId }).len ?? len.id));
   const art = p.show?.show.backdropUrl || p.show?.show.artUrl || p.o.artUrl;

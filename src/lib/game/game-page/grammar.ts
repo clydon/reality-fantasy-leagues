@@ -78,7 +78,7 @@ export const GRAMMAR: Record<string, Record<string, Place[]>> = {
   'rank.cut.quiet': { cut: L, skip: L },
   'rank.oneLeft': { ends: L, plays: L },
   'rank.allOut': { points: L, share: L, back: L },
-  'score.saves': { one: [['badge', 'saves']], most: [['badge', 'saves']], all: [['badge', 'saves']] },
+  'score.saves': { one: [['badge', 'saves']], third: [['badge', 'saves']], most: [['badge', 'saves']], all: [['badge', 'saves']] },
   'rank.odd': { median: [['main', 'matchup']], bye: [['main', 'matchup']] },
   'rank.quiet': { skip: L, tie: L },
   'rank.teams.made': { draw: [['event', 'teams'], ['table', 'teams']], choose: [['move', 'teams'], ['table', 'teams']] },

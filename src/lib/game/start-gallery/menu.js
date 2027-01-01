@@ -5,12 +5,12 @@
 
 /**
  * The gallery pass (the user took every verdict, 2026-12-20: "take them all"; docs/design-round/gallery-pass-shape.md G1): a
- * show's first view is fifteen tiles in three groups, by how often each is played. A game is something with a season-long arc; a
+ * show's first view is its tiles in three groups, by how often each is played. A game is something with a season-long arc; a
  * tile that's another tile plus one setting is that setting (FOLDS).
  */
 const TILE_GROUPS = [
-  { id: 'team', name: 'Pick a team', tiles: ['fantasy', 'h2h', 'outlast', 'draft', 'bestball', 'cap', 'hat'] },
-  { id: 'each', name: 'Each episode', tiles: ['see', 'pool', 'sheet', 'confidence', 'bank', 'host'] },
+  { id: 'team', name: 'Pick a team', tiles: ['fantasy', 'h2h', 'outlast', 'draft', 'cap', 'hat'] },
+  { id: 'each', name: 'Each episode', tiles: ['see', 'picks', 'sheet', 'confidence', 'bank', 'host'] },
   { id: 'other', name: 'Other ways to play', tiles: ['seasonpred', 'coop', 'traitors'] },
 ];
 const TILES = TILE_GROUPS.flatMap((g) => g.tiles);
@@ -35,11 +35,12 @@ const FOLDS = {
   spread: { into: 'outlast', as: 'One from each' },
   onemoment: { into: 'outlast', as: 'One thing only' },
   bounty: { into: 'outlast', as: 'Bounties' },
-  lives: { into: 'pool', as: 'Last one standing' },
-  norepeat: { into: 'pool', as: 'No repeats' },
-  picks: { into: 'pool', as: 'Picks for points' },
-  objectives: { into: 'pool', as: 'Weekly goals' },
-  h2hpicks: { into: 'pool', as: 'Pick duel' },
+  bestball: { into: 'fantasy', as: 'Best ball' },
+  pool: { into: 'picks', as: 'Survival pool' },
+  lives: { into: 'picks', as: 'Last one standing' },
+  norepeat: { into: 'picks', as: 'No repeats' },
+  objectives: { into: 'picks', as: 'Weekly goals' },
+  h2hpicks: { into: 'picks', as: 'Pick duel' },
   few: { into: 'draft', as: 'Pick a few' },
   out: { into: 'sheet', as: "Who's going home" },
   calls: { into: 'sheet', as: "The show's calls" },
@@ -83,7 +84,7 @@ const tileOf = (id) => (TILES.includes(id) ? id : FOLDS[id] ? FOLDS[id].into : n
  */
 const KIND_GROUPS = [
   { id: 'team', name: 'Pick a team', kinds: ['outlast', 'fantasy', 'draft', 'few', 'cap', 'bestball', 'hat', 'auction', 'market', 'race', 'spread', 'reverse', 'bounty', 'onemoment', 'keeper'] },
-  { id: 'each', name: 'Each episode', kinds: ['see', 'pool', 'sheet', 'out', 'picks', 'lives', 'confidence', 'overunder', 'majority', 'norepeat', 'objectives', 'calls', 'beatbot', 'solo', 'host'] },
+  { id: 'each', name: 'Each episode', kinds: ['see', 'picks', 'sheet', 'out', 'pool', 'lives', 'confidence', 'overunder', 'majority', 'norepeat', 'objectives', 'calls', 'beatbot', 'solo', 'host'] },
   { id: 'bets', name: 'Bets', kinds: ['bank', 'double', 'pot', 'jackpot', 'props', 'parlay'] },
   { id: 'season', name: 'Guess the season', kinds: ['seasonpred', 'most', 'bootorder', 'pairs', 'seal', 'split', 'callearly'] },
   { id: 'twist', name: 'With a twist', kinds: ['h2h', 'guillotine', 'traitors', 'coop', 'teams', 'h2hpicks', 'twovone', 'minis', 'halves', 'redraft', 'twoshows'] },
@@ -118,7 +119,7 @@ const KIND_LINES = {
   out: 'Pick one',
   picks: 'Get their points',
   lives: 'Two misses: out',
-  confidence: 'Rank who goes',
+  confidence: 'Name five',
   overunder: 'Higher or lower?',
   majority: 'Match the others',
   norepeat: 'Never one twice',
