@@ -97,3 +97,33 @@ test("on your own, a draft open to everybody plays with what's new in it", () =>
     assert.ok(C.check(s, pg).ok, `${id}: ${C.check(s, pg).problems}`);
   }
 });
+
+const Often = jiti("../src/lib/game/show-often.ts");
+/** A show's season with `often` read off its seasons before. */
+const with_ = (often, o) => ((pg) => ({ ...pg, ctx: { ...pg.ctx, often } }))(page(o));
+test("One and done: one pick where most people score in an ordinary episode, two where fewer do or nobody knows yet", () => {
+  for (const [scoring, each] of [[0.85, 1], [0.67, 1], [0.44, 2], [0.24, 2]]) assert.equal(made("picks", with_({ scoring, goes: 1, moments: {} })).get.each, each, String(scoring));
+  assert.equal(made("picks", page()).get.each, 2, "a new show");
+  assert.match(C.baseHere(C.baseById("picks"), page()).about, /pick two/);
+  assert.match(C.baseHere(C.baseById("picks"), with_({ scoring: 0.9, goes: 1, moments: {} })).about, /pick one/);
+});
+test("what a question asks about is what somebody wins in a third of the episodes, not what's worth the most", () => {
+  const pg = with_({ scoring: 0.5, goes: 1, moments: {} });
+  const ms = pg.moments.filter((m) => !/^each/i.test(m.label)).slice(0, 3);
+  const [rare, usual, odd] = ms.map((m, i) => ({ ...m, label: ["Defeated a Mercenary", "Won the daily challenge", "Got a clue"][i], defaultPoints: [9, 2, 1][i] }));
+  const on = { ...pg, moments: [rare, usual, odd], ctx: { ...pg.ctx, moments: [rare, usual, odd], often: { ...pg.ctx.often, moments: { [rare.id]: { share: 0.1, many: 1 }, [usual.id]: { share: 0.8, many: 2 }, [odd.id]: { share: 0.5, many: 1 } } } } };
+  const asked = C.baseSpec(C.baseById("sheet"), { from: 1, to: null }, on).ask;
+  assert.deepEqual(asked.slice(1).map((q) => q.ask), ["Who won the daily challenge?", "Does it happen: Got a clue?"]);
+});
+test("how often things happen: ordinary episodes only, who's gone isn't counted, and a season still on is read no further than it's been seen", () => {
+  const blocks = GOES, id = "zz";
+  const S = (through, more = []) => ({
+    book: { blocks: { ...blocks }, aliases: {} }, cast: ["A", "B", "C", "D"], ...(through ? { through } : {}),
+    rows: [1, 2, 3, 4, 5].map((n) => ({ n, kind: "event", name: "A", method: "", event: id })).concat([{ n: 2, kind: "elimination", name: "D", method: "out", event: "" }, { n: 6, kind: "elimination", name: "C", method: "out", event: "" }], more),
+  });
+  const o = Often.oftenFrom([S()]);
+  // Episodes 2 to 5: the first and the last are left out.
+  assert.deepEqual([o.episodes, o.goes, o.moments[id]], [4, 0.25, { share: 1, many: 1 }]);
+  assert.deepEqual(Often.oftenFrom([S(4)]), Often.oftenFrom([S(4, [{ n: 5, kind: "elimination", name: "B", method: "out", event: "" }])]), "nothing after what's been seen changes it");
+  assert.equal(Often.oftenFrom([S(3)]), null, "two episodes say nothing");
+});

@@ -25,7 +25,7 @@ export interface FirstTapped {
 const aboutOf = (on: On, x: Setting): string | null => {
   if (x.from === "describe" || x.from === "again") return null;
   const { spec } = x.g;
-  return sayWhose(fitWords(say(x.base.about, on.input.nouns), sizeFit(on.gm, x.base as Base, spec)), picksPlayers(spec) ? whoseOf(on.o, spanOf(spec)) : null).split(/(?<=\.)\s+/)[0] || null;
+  return sayWhose(fitWords(say(on.gm.baseHere(x.base as Base, on.input.pg)?.about ?? x.base.about, on.input.nouns), sizeFit(on.gm, x.base as Base, spec)), picksPlayers(spec) ? whoseOf(on.o, spanOf(spec)) : null).split(/(?<=\.)\s+/)[0] || null;
 };
 
 export function useStart({ again, door, onGone }: { again: string | null; door: string | null; /** It's started, and Start a game's done with. */ onGone: () => void }) {

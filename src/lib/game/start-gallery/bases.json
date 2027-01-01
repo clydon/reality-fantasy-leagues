@@ -504,7 +504,7 @@
     "office pool"
    ],
    "plain": "Everybody's dealt out",
-   "line": "Everybody's dealt out at random. Whose people last longest?",
+   "line": "Dealt out at random. Whose people last longest?",
    "about": "Everybody on the show is dealt out at random, as many to each of you as there are: nothing to pick, nothing to set. Yours score a point for everyone who goes home before them.",
    "effort": "Nothing to do",
    "len": "Season",
@@ -739,11 +739,34 @@
     "one & done"
    ],
    "plain": "Pick 1; nobody twice",
-   "line": "Pick one person a week, nobody twice. Their points are yours.",
+   "line": "Pick one person a week, never twice. Get their points.",
    "about": "Before each episode, pick one castaway; you get the points they score in it. Nobody twice, till you've used everybody who's still in. Most points wins.",
    "effort": "1 pick an episode",
    "len": "Season",
    "ref": "base picks",
+   "few": {
+    "plain": "Pick 2; nobody twice",
+    "line": "Pick two people a week, never twice. Get their points.",
+    "about": "Before each episode, pick two castaways; you get the points they score in it. Nobody twice, till you've used everybody who's still in. Most points wins.",
+    "effort": "2 picks an episode",
+    "spec": {
+     "get": {
+      "by": "pick",
+      "each": 2,
+      "repeat": "cycle"
+     },
+     "count": {
+      "pick": true
+     },
+     "score": {
+      "by": "moments",
+      "points": null
+     },
+     "rank": {
+      "by": "total"
+     }
+    }
+   },
    "spec": {
     "get": {
      "by": "pick",
@@ -1948,35 +1971,6 @@
    "len": "Season",
    "ref": "dial: co-op",
    "together": true,
-   "stays": {
-    "line": "Guess together. Three misses and you lose.",
-    "about": "Everyone guesses together, against the show. You share three lives; an episode nobody gets right costs one.",
-    "spec": {
-     "get": {
-      "by": "none"
-     },
-     "score": {
-      "by": "answers",
-      "lives": 3
-     },
-     "rank": {
-      "by": "coop"
-     },
-     "ask": [
-      {
-       "id": "boot",
-       "ask": "Who goes home?",
-       "answer": "person",
-       "points": 2,
-       "asked": "each",
-       "settle": {
-        "by": "results",
-        "take": "out"
-       }
-      }
-     ]
-    }
-   },
    "spec": {
     "get": {
      "by": "none"
@@ -2248,7 +2242,7 @@
    "effort": "1 guess an episode",
    "len": "Season",
    "ref": "s31",
-   "gone": true,
+   "gone": "scored",
    "spec": {
     "get": {
      "by": "none"

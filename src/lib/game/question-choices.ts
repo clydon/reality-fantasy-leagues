@@ -45,10 +45,12 @@ export function contextOf(book: CallBook): SpecContext {
   const blocks = book.blocks;
   const aliases = book.aliases as { events?: Record<string, string> } | null | undefined;
   const kind = kindOf(blocks);
+  // What's on every episode, by its rules: the daily challenge.
+  const every = new Set((blocks.segments ?? []).filter((s) => s.often === "everyEpisode").map((s) => s.id));
   return {
     // A couch's own moment our AI looks up (aiFrom) can score and settle like any other; one only the couch answers can't.
     // (Never where somebody came: its number is a place, not a yes or a count to ask about.)
-    moments: momentsFor(blocks).map((m) => ({ id: aliases?.events?.[m.id] ?? m.id, label: m.label, ...(m.asks ? { asks: m.asks } : {}), defaultPoints: m.defaultPoints, answeredBy: m.aiFrom ? ("research" as const) : m.answeredBy, auto: !!m.auto, off: !!m.off })),
+    moments: momentsFor(blocks).map((m) => ({ id: aliases?.events?.[m.id] ?? m.id, label: m.label, ...(m.asks ? { asks: m.asks } : {}), defaultPoints: m.defaultPoints, answeredBy: m.aiFrom ? ("research" as const) : m.answeredBy, auto: !!m.auto, off: !!m.off, ...(m.from?.segment && !m.from.custom && every.has(m.from.segment) ? { each: true as const } : {}) })),
     results: kind !== "series" && kind !== "talk",
     // docs/PLAN-story-games.md: a story (a series that started as one), for what its episodes are asked about. A series that never said: unknown, so it isn't refused.
     ...(kind === "series" && !blocks.start ? {} : { story: isStory(blocks) }),

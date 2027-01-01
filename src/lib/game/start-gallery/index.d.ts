@@ -46,9 +46,11 @@ export interface Base {
   from?: string;
   moment?: boolean;
   /** Start a game doesn't lead with it (index.js goneHere); 'along': only the watch along does. */
-  gone?: true | "along";
+  gone?: true | "scored" | "along";
   /** What it is where nobody's voted out. */
   stays?: { line: string; about: string; spec: Spec };
+  /** The same with two picks an episode, where fewer than two people in three score in an ordinary one (index.js baseHere). */
+  few?: { plain: string; line: string; about: string; effort: string; spec: Spec };
   /** The fewest it's a game with. */
   people?: number;
   /** Everybody's dealt out evenly; back up to three at the merge; the couch's misses go by how long it is. */
@@ -197,7 +199,7 @@ export function leftOut(spec: Spec, pg: PageFacts): { id: string; label?: string
 export function baseSpec(base: Base, span: { from: number | { phase: string }; to: number | { phase: string } | null } | null, pg?: PageFacts, moment?: string): Spec | null;
 /** Whether a game is about who goes home or who's left and nothing else in it moves: of a game as fitted to a season, what happens in it there; of a kind's own, what its words are about. */
 /** Whether Start a game has stopped leading with a kind on this season: still found by typing it, or only in the watch along. */
-export function goneHere(base: Base | null | undefined, pg: Pick<PageFacts, "results" | "sport" | "ctx"> | null): "typed" | "along" | null;
+export function goneHere(base: Base | null | undefined, pg: Pick<PageFacts, "moments" | "sport"> | null): "typed" | "along" | null;
 /** The same draft where anybody can have anybody, each picked in private. */
 export function shareOut(spec: Spec): Spec;
 /** A kind as it is on this season. */

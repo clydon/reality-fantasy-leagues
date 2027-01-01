@@ -245,8 +245,33 @@ function fitCouchWord(s, pg) {
  *  ties (BACKLOG 404's rule for a moment a base names that the season doesn't have; on Survivor it's Individual Immunity, the one
  *  Parlay asks about). */
 const biggestFirst = (pg) => pg.moments.map((m, i) => ({ m, i })).sort((a, b) => worthOf(b.m) - worthOf(a.m) || a.i - b.i).map((x) => x.m);
+/** How often it takes for something to be worth asking about: a third of a show's ordinary episodes. */
+const OFTEN = 1 / 3;
+const WINS = /^(?:won|first|top|best|star|named|earned the (?:top|best|highest)|had the (?:top|best|highest))\b/i;
+/**
+ * The same moments, the ones worth asking somebody about first (note 1221: the biggest is the rarest, so "Who defeated a Mercenary?" hardly ever had an answer): who wins what somebody wins in a third of the
+ * show's ordinary episodes or more, then whatever else comes up as often to a few people, by how often, then by what it's worth. Whether something happens (`take` 'happened') is a question where it does about
+ * every other time. By the show's own seasons (ctx.often: lib/server/show-often.ts); a show with none to go by, by what its rules say is on every episode.
+ */
+function askFirst(pg, take) {
+  const often = pg.ctx && isObj(pg.ctx.often) && isObj(pg.ctx.often.moments) ? pg.ctx.often.moments : null;
+  const team = pg.ctx && pg.ctx.group ? String(pg.ctx.group).toLowerCase() : null;
+  const of = (m) => {
+    const at = often ? often[m.id] : null;
+    const wins = WINS.test(String(m.label || ''));
+    const share = often ? (at ? at.share : 0) : m.each && wins ? 1 : 0;
+    // (Nothing that's counted up ("Each point at the Judges' Total"), nor a whole team's, which is nobody's name.)
+    if (worthOf(m) <= 0 || /^each\b/i.test(String(m.label || '')) || (team && String(m.label || '').toLowerCase().startsWith(`${team} `))) return [-1, 0];
+    if (take === 'happened') return often ? [at ? 1 : 0, -Math.abs(0.5 - share)] : [m.each ? 0 : 1, 0];
+    const few = at ? 1 / (1 + Math.abs(at.many - 1.5)) : 1;
+    return share >= OFTEN ? [few > 0.2 ? (wins ? 3 : 2) : 1, share * few] : [0, often ? share : 0];
+  };
+  return biggestFirst(pg).map((m, i) => ({ m, i, at: of(m) })).sort((a, b) => b.at[0] - a.at[0] || b.at[1] - a.at[1] || a.i - b.i).map((x) => x.m);
+}
 /** What a question about a moment asks, in the engine's words for it (describe.js's card lines: "who does it"). */
 const MOMENT_ASKS = { who: 'Who does it', most: 'Who does it most', first: 'Who does it first', happened: 'Does it happen', count: 'How many times' };
+/** Said of somebody it was done to: "Who's nominated for elimination?" */
+const DONE_TO = /^(?:nominated|accused|targeted|eliminated|banished|murdered|chosen|picked|saved|credited|given|sent|recruited|invited|selected|promoted|demoted|fired)\b/i;
 const DID = /^(was|won|lost|got|had|made|found|gave|took|went|left|led|held|told|sent|said|broke|did|ran|became|[a-z]{2,}ed)\b/i;
 /** A question asked about another moment, in that moment's own words, as a card's line says its moment ("<what it asks>: <the
  *  moment>"): "Who does it: Won the Elimination?", an over or under "Won the Elimination: over or under 6.5 times?". Its id stays, so
@@ -255,7 +280,7 @@ function askAbout(q, m) {
   const label = String(m.label || m.id).replace(/[.?!]\s*$/, '').trim();
   // A moment that says what somebody did is asked as that ("Who received praise from a charter guest?").
   const did = q.settle.take === 'who' && DID.test(label);
-  const ask = q.answer === 'overUnder' && typeof q.line === 'number' ? `${label}: over or under ${q.line} times?` : did ? `Who ${label[0].toLowerCase()}${label.slice(1)}?` : `${MOMENT_ASKS[q.settle.take] || MOMENT_ASKS.who}: ${label}?`;
+  const ask = q.answer === 'overUnder' && typeof q.line === 'number' ? `${label}: over or under ${q.line} times?` : did ? `${DONE_TO.test(label) ? 'Who’s' : 'Who'} ${label[0].toLowerCase()}${label.slice(1)}?` : `${MOMENT_ASKS[q.settle.take] || MOMENT_ASKS.who}: ${label}?`;
   return { ...q, ask: ask.slice(0, 200), settle: { ...q.settle, moment: m.id } };
 }
 
@@ -286,7 +311,7 @@ function fitMoments(s, pg, chosen = null) {
   if (Array.isArray(s.stages)) s.stages.forEach((x) => isObj(x.game) && fitMoments(x.game, pg, chosen));
   // A question about a moment this show doesn't have (Survivor's immunity on The Traitors) is asked about the season's own instead
   // (BACKLOG 404, the user's direction of 2026-12-06: a card adapts rather than drops): its biggest moment not already asked about
-  // (biggestFirst), so the Prediction sheet still asks three things and a parlay keeps both legs. One left with no moment to ask about
+  // (askFirst), so the Prediction sheet still asks three things and a parlay keeps both legs. One left with no moment to ask about
   // leaves, and a ticket's legs with it; a ticket left with fewer than two legs goes too (B1: a base written for Survivor carries to
   // every show by its own moments). Unless the game can't play without it (all it asks, or a parlay's leg): then it stays, and
   // unfitWhy says why.
@@ -299,8 +324,12 @@ function fitMoments(s, pg, chosen = null) {
     const swappable = (q) => missing(q) && q.settle.moment !== chosen;
     if (s.ask.some(swappable)) {
       const asked = new Set(s.ask.filter((q) => !missing(q) && isObj(q.settle) && typeof q.settle.moment === 'string').map((q) => q.settle.moment));
-      const free = biggestFirst(pg).filter((m) => !asked.has(m.id));
-      s.ask = s.ask.map((q) => (swappable(q) && free.length ? askAbout(q, free.shift()) : q));
+      const next = (q) => {
+        const m = askFirst(pg, q.settle.take).find((x) => !asked.has(x.id));
+        if (m) asked.add(m.id);
+        return m ? askAbout(q, m) : q;
+      };
+      s.ask = s.ask.map((q) => (swappable(q) ? next(q) : q));
     }
     const kept = s.ask.filter((q) => !missing(q) || needed(q));
     if (kept.length && kept.length < s.ask.length) {
@@ -471,7 +500,7 @@ function fitResults(s, pg) {
   // (What most of you will say needs no results, only a question somebody here could be the answer to.)
   for (const q of asks(s)) if (isObj(q.settle) && q.settle.by === 'players' && q.answer === 'person') q.ask = String(q.ask).replace(/^Who goes home\?/, 'Who has the best episode?');
   const used = new Set(asks(s).map((q) => isObj(q.settle) && q.settle.moment).filter(Boolean));
-  const said = biggestFirst(pg).filter((m) => m.answeredBy === 'research' && m.label && worthOf(m) > 0);
+  const said = askFirst(pg, 'who').filter((m) => m.answeredBy === 'research' && m.label && worthOf(m) > 0);
   if (!said.length) return;
   for (const q of asks(s)) {
     if (!isObj(q.settle) || q.settle.by !== 'results' || q.settle.take !== 'out' || q.asked !== 'each' || q.answer !== 'person') continue;
@@ -482,10 +511,15 @@ function fitResults(s, pg) {
 }
 
 /** A kind as it is on this season: where nobody's voted out, one that was about who is goes by what people do (`stays`: its game and its words there). */
-const baseHere = (base, pg) => (base && base.stays && pg && !pg.results && !pg.sport ? { ...base, ...base.stays } : base);
-/** Whether Start a game has stopped leading with a kind here (note 1221: played over every season there is, another was better at the same thing): it isn't on the wall, and it's made still by typing it. Never where
- *  nobody's voted out, nor on a story, which have few enough. 'along': it's one for the watch along, on any show. */
-const goneHere = (base, pg) => (!base || !base.gone || (pg && pg.sport) ? null : base.gone === 'along' ? 'along' : pg && (!pg.results || (pg.ctx && pg.ctx.story === true)) ? null : 'typed');
+const baseHere = (base, pg) => (!base || !pg || pg.sport ? base : base.stays && !pg.results ? { ...base, ...base.stays } : base.few && picksHere(pg) === 2 ? { ...base, ...base.few } : base);
+/** Whether anything anybody does in an episode scores here: on a story or a talk show nothing does. */
+const scores = (pg) => !!pg && !(pg.ctx && pg.ctx.story === true) && pg.moments.some((m) => worthOf(m) > 0);
+/** Whether Start a game has stopped leading with a kind here (note 1221: played over every season there is, and on every kind of show, another was better at the same thing): it isn't on the wall, and it's
+ *  made still by typing it. 'scored': only where something scores (Read each other needs no answer from the show, which is all there is on a story). 'along': it's one for the watch along, on any show. */
+const goneHere = (base, pg) => (!base || !base.gone || (pg && pg.sport) ? null : base.gone === 'along' ? 'along' : pg && (base.gone !== 'scored' || scores(pg)) ? 'typed' : null);
+/** How many to pick an episode (`few`): one where at least two people in three score in an ordinary one, two where fewer do, so a pick isn't worth nothing half the time; two till there's something to go by. */
+const MOST_SCORE = 2 / 3;
+const picksHere = (pg) => (pg.ctx && isObj(pg.ctx.often) && pg.ctx.often.scoring >= MOST_SCORE ? 1 : 2);
 /** How many episodes a game started on `span` has in it, where the season's length is known. */
 const nightsIn = (span, pg) => {
   const from = span && isInt(span.from, 1) ? span.from : pg && pg.from;
@@ -521,7 +555,7 @@ function baseSpec(given, span, pg, moment) {
   if (pg && base.deal) dealOut(s, pg);
   const fitted = pg ? fitCouch(s, pg) : null;
   // All together, where somebody goes home: as many lives as the game's long.
-  if (pg && base.together && pg.results) s.score = { ...s.score, lives: missesIn(nightsIn(span, pg)) };
+  if (pg && base.together) s.score = { ...s.score, lives: missesIn(nightsIn(span, pg)) };
   // Back up to three at the merge, in a game that gets to it.
   if (pg && base.refill && S.waiversFit(s) && mergeAhead(pg) && !(span && isInt(span.to, 1))) s = refillAt(s, { phase: mergeAhead(pg).id });
   if (pg) s = fitCouchWord(s, pg);
@@ -598,7 +632,8 @@ function galleryFor(page, span) {
     // (Nobody in a story is scored by what they did, nor asked about: the few things recaps are sure of make no game of it, and "Began a romance: over or under 6.5 times?" of a children's story is
     //  no question. Unless somebody's added their own to count.)
     // The user, 2026-12-26: "Remember Harry Potter is scripted, so it's not a competition show." One who's killed off is still a story's.
-    const still = !pg.results && !pg.sport && aboutLeaving(spec);
+    // (And all of you together against the show is about who goes home, whatever it could ask in its place: it can't be lost there.)
+    const still = !pg.results && !pg.sport && (aboutLeaving(spec) || b.together === true);
     if (still && pg.ctx && pg.ctx.story === true) return { id: b.id, state: 'off', why: 'Nobody goes home in a story' };
     // Who stays and who lasts has nothing in it where nobody's voted out.
     if (still) return { id: b.id, state: 'off', why: 'Nobody’s voted out here' };
@@ -1454,7 +1489,7 @@ const CHANGES = [
     // (A game that replaces people already, with no swaps, gets the trades: they're its swaps. Off, they go with it.)
     apply: (s) => {
       const get = { ...s.get, own: 'shared', order: 'blind', budget: { total: S.BUDGET.total, trade: {} } }, w = waiversOf(s);
-      return { ...s, get, rank: { ...plainRank(s), by: 'worth' }, ...(w ? { extras: { ...s.extras, waivers: traded({ get }, w) } } : {}) };
+      return freeOr({ ...s, get, rank: { ...plainRank(s), by: 'worth' }, ...(w ? { extras: { ...s.extras, waivers: traded({ get }, w) } } : {}) });
     },
     off: (s) => {
       const w = waiversOf(s), its = w && JSON.stringify(w.windows) === JSON.stringify(S.marketWaivers(s.get.each).windows);

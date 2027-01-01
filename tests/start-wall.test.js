@@ -39,11 +39,12 @@ test("what Start a game has stopped leading with isn't on the wall where somebod
   assert.equal(find("best ball")[0], "bestball");
   assert.equal(find("parlay")[0], "parlay");
 });
-test("where nobody's voted out, and on a story, the variations stay", () => {
-  const pg = nobodyGoes(false);
-  const by = new Map(C.galleryFor(pg, { from: pg.from, to: null }).map((v) => [v.id, v]));
-  const on = ids(W.showWall({ bases: C.BASES, state: (id) => by.get(id), goes: false }));
-  for (const id of ["most", "objectives", "overunder", "bestball", "majority", "hat"]) assert.ok(on.includes(id), id);
+test("where nobody's voted out the variations are found by typing too; a story keeps reading each other, which needs no answer from the show", () => {
+  const on = (pg) => ((by) => W.showWall({ bases: C.BASES, state: (id) => by.get(id), goes: false, story: pg.ctx.story === true }))(new Map(C.galleryFor(pg, { from: pg.from, to: null }).map((v) => [v.id, v])));
+  const stays = on(nobodyGoes(false));
+  for (const id of ["most", "objectives", "overunder", "bestball", "majority"]) assert.ok(!ids(stays).includes(id) && stays.typed.some((k) => k.id === id), id);
+  for (const id of ["hat", "guillotine", "picks", "sheet", "bank"]) assert.ok(ids(stays).includes(id), id);
+  assert.ok(ids(on(nobodyGoes(true))).includes("majority"));
 });
 test("bingo is on the watch along's own wall", () => {
   const pg = page(5);
@@ -100,8 +101,8 @@ test("where nobody's voted out, what's about who is isn't offered at all; one wi
   const by = new Map(C.galleryFor(pg, { from: pg.from, to: null }).map((v) => [v.id, v]));
   const on = W.showWall({ bases: C.BASES, state: (id) => by.get(id), own: true, goes: false }).kinds.map((k) => k.id);
   assert.equal(on[0], "fantasy");
-  for (const id of ["outlast", "pool", "lives", "reverse", "norepeat", "h2hpicks", "halves", "redraft"]) assert.ok(!on.includes(id) && by.get(id).state === "off", id);
-  for (const id of ["pot", "coop", "sheet", "bank", "own", "hat", "picks"]) assert.ok(on.includes(id), id);
+  for (const id of ["outlast", "pool", "lives", "reverse", "norepeat", "h2hpicks", "halves", "redraft", "coop", "confidence", "bootorder"]) assert.ok(!on.includes(id) && by.get(id).state === "off", id);
+  for (const id of ["sheet", "bank", "own", "hat", "picks"]) assert.ok(on.includes(id), id);
   const hat = C.baseSpec(C.baseById("hat"), { from: pg.from, to: null }, pg);
   assert.deepEqual([hat.score.by, hat.get.order], ["moments", "draw"]);
 });

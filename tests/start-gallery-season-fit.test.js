@@ -54,6 +54,8 @@ test("Survivor 51: every base's game is exactly the base's own, nothing taken fr
       // open, the season's first, as baseSpec gives it).
       const own = C.baseSpec(b, span, null, b.moment ? S51.moments[0].id : undefined);
       // (All together's lives go by how long it is, and Outlast is back up to three at the merge: tests/plays-build.test.js.)
+      // (And as many to pick an episode as the show's seasons say, two with none to go by: the same file.)
+      if (b.few) own.get.each = s.get.each;
       if (b.together) own.score.lives = s.score.lives;
       if (b.refill && span.to === null) own.extras.waivers = s.extras.waivers;
       // (Who does it most asks about that one, in the season's words for it.)
@@ -118,9 +120,11 @@ test("Parlay keeps both legs: who goes home, and who does the season's biggest m
   assert.equal(biggest(S51)[0].id, "individualImmunity");
 });
 
-test("The Prediction sheet and the Betting pool still ask three things each episode, a ticket of all three: the season's moments, biggest first, never one twice", () => {
+test("The Prediction sheet and the Betting pool still ask three things each episode, a ticket of all three: who wins what's on every episode, then whether the season's biggest of the rest happens, never one twice", () => {
   for (const [name, pg] of OTHERS) {
-    const [first, second] = biggest(pg);
+    const every = new Set(pg.ctx.moments.filter((m) => m.each).map((m) => m.id));
+    const first = biggest(pg).find((m) => every.has(m.id) && /^(won|first|earned the highest)\b/i.test(m.label)) ?? biggest(pg)[0];
+    const second = biggest(pg).find((m) => m.id !== first.id && !every.has(m.id)) ?? biggest(pg).find((m) => m.id !== first.id);
     const sheet = plays("sheet", pg);
     // A show with two ways to send someone home asks them apart (docs/PLAN-at-risk.md), and its last moment makes room.
     if (pg.ways.length) {
