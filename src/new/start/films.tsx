@@ -20,7 +20,7 @@ export function FilmsStart({ open, onBack, on, x, busy, onStart, posters, when }
     <StartFrame open={open} onClose={onBack} data="films-hat">
       <div data-one-page="films-hat" className="relative flex min-h-[100dvh] flex-col overflow-hidden">
         <div aria-hidden className="absolute inset-x-0 top-0 grid grid-cols-6 content-start gap-[2px]">{posters.slice(0, 48).map((src) => <img key={src} src={sized(src, "w185") ?? src} alt="" draggable={false} className="aspect-[2/3] w-full bg-card object-cover" />)}</div>
-        <i aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,9,14,.45),rgba(6,9,14,.05)_14%,transparent_30%,rgba(6,9,14,.72)_52%,var(--background)_66%)]" />
+        <i aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,9,14,.82),rgba(6,9,14,.3)_12%,transparent_24%,rgba(6,9,14,.72)_52%,var(--background)_66%)]" />
         <button type="button" data-start-back onClick={onBack} className="nd-press relative ml-1 mt-[calc(6px+env(safe-area-inset-top,0px))] flex h-11 w-fit items-center gap-1 px-2 text-row font-bold [text-shadow:0_1px_8px_rgba(0,0,0,.8)] focus-visible:outline-2 focus-visible:outline-foreground">
           <ChevronLeft className="size-6" aria-hidden />
           All games

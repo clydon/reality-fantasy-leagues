@@ -110,7 +110,12 @@ function likelyIn(o, in_ = null, top = o) {
     async hatstart() {
       await go(`${BASE}/show/${season}/games`);
       await shot("hat-games", { wait: 2500, inside: "body" });
-      await tap("button:has([data-cover=films-hat])");
+      // Every kind there is, down the page; and it's found by its name.
+      await page.screenshot({ path: path.join(out, `${tag}-${W}-hat-games-all.png`), fullPage: true });
+      console.log(`kinds: ${(await page.locator("[data-kind]").evaluateAll((l) => l.map((e) => e.dataset.kind))).join(", ")}`);
+      await page.locator("[data-find]").first().fill("hat");
+      await shot("hat-find", { wait: 900, inside: "body" });
+      await tap("[data-kind=films-hat]");
       await page.locator("[data-one-page=films-hat]").waitFor({ timeout: 60000 });
       await shot("hat-start", { wait: 2500 });
     },
@@ -396,7 +401,7 @@ function likelyIn(o, in_ = null, top = o) {
       await shot("guest", { wait: 2500, inside: "body" });
       await page.locator("#ballot-name").fill(`Joan${String(Date.now()).slice(-3)}`);
       await tap("[data-by-name-go]");
-      await page.locator("[data-award]").waitFor({ timeout: 90000 });
+      await page.locator("[data-award],[data-hand],[data-at=hat],[data-at=dealing]").first().waitFor({ timeout: 90000 });
       await shot("guest-in", { wait: 2500 });
       await theirs.close();
       page = mine;
