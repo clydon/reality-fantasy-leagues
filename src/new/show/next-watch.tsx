@@ -16,7 +16,7 @@ import { useGoing, useRejoinHere } from "./watch-return";
 // While its watch along is going, or paused, the way in is the way back in (the user, 1147): Rejoin Episode 8, where they are in it, and always the yellow.
 
 /** What you'd watch, on a button: an award show's one night is "it", since its page has its name on it already. */
-const toWatch = (show: ShowData, n: number) => (show.header?.show.kind === "awards" ? "it" : epName(show.words, n));
+export const itsName = (show: ShowData, n: number, form?: "short") => (show.header?.show.kind === "awards" ? "it" : epName(show.words, n, form));
 
 /** Tonight's way in: the episode by name, big. `side`: a word at its end ("Opens at 8:00 PM", "2 ahead of riley"). */
 export function WatchButton({ show, n, yellow, side, round = "rounded-[4px]", data, onClick }: { show: ShowData; n: number; yellow: boolean; side?: ReactNode; round?: string; data?: Record<`data-${string}`, string | number | boolean | undefined>; onClick: () => void }) {
@@ -29,7 +29,7 @@ export function WatchButton({ show, n, yellow, side, round = "rounded-[4px]", da
       {/* A TV: it's watched there. Nothing plays here, so nothing looks as if it does (the hub's rule). */}
       <Tv className="size-6 flex-none" strokeWidth={2.4} aria-hidden />
       <span className="type-caption min-w-0 flex-1 text-left">
-        <FitLine sizes={[24, 21, 18, 15]}>{`${going ? "Rejoin" : "Watch"} ${toWatch(show, n)}`}</FitLine>
+        <FitLine sizes={[24, 21, 18, 15]}>{`${going ? "Rejoin" : "Watch"} ${itsName(show, n)}`}</FitLine>
       </span>
       {word && <small className="ml-auto whitespace-nowrap text-detail font-semibold tabular-nums">{word}</small>}
     </button>
@@ -41,7 +41,7 @@ export function WatchButton({ show, n, yellow, side, round = "rounded-[4px]", da
 export function SeenPair({ show, n, round = "rounded-[4px]", one, upTo, busy = false }: { show: ShowData; n: number; round?: string; one: { run: () => void; data?: Record<`data-${string}`, string | number> }; /** Several out that can be said at once. */ upTo?: { run: () => void; data?: Record<`data-${string}`, string | number> } | null; busy?: boolean }) {
   const btn = "nd-press h-12 type-button disabled:opacity-60";
   return (
-    <div role="group" aria-label={`Seen ${toWatch(show, n)} already?`} className={`mt-2 grid gap-px overflow-hidden bg-border outline-1 -outline-offset-1 outline-input ${upTo ? "grid-cols-2" : ""} ${round}`}>
+    <div role="group" aria-label={`Seen ${itsName(show, n)} already?`} className={`mt-2 grid gap-px overflow-hidden bg-border outline-1 -outline-offset-1 outline-input ${upTo ? "grid-cols-2" : ""} ${round}`}>
       <button type="button" {...one.data} disabled={busy} onClick={one.run} className={`${btn} bg-card`}>
         I&rsquo;ve seen it
       </button>
@@ -85,11 +85,11 @@ export function WatchOrSeen({ show, n, yellow, onSeen, seen, busy = false, class
       >
         {going ? (
           <span className="leading-tight">
-            Rejoin {toWatch(show, n)}
+            Rejoin {itsName(show, n)}
             <small className="block text-detail font-semibold tabular-nums">{going.word}</small>
           </span>
         ) : (
-          <>Watch {toWatch(show, n)}</>
+          <>Watch {itsName(show, n)}</>
         )}
       </Btn>
       <Btn tone="optional" {...seen} disabled={busy} className="min-w-0 flex-1 px-2" onClick={onSeen}>

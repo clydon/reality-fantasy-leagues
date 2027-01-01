@@ -74,12 +74,12 @@ const { open } = require("./browser");
         await page.locator("[data-fill-paste]").first().click();
         await page.waitForTimeout(3000);
         await shot("paste-sheet");
-        await page.locator("[role=dialog] button").filter({ hasText: /Paste it back/ }).last().click();
+        await page.locator("[data-ai-copy]").last().click(); // copied for another AI, which is what brings the box up: no site is opened
         await page.waitForTimeout(800);
         await page.locator("[role=dialog] textarea").last().fill(fs.readFileSync(paste, "utf8"));
         await page.waitForTimeout(800);
         await shot("pasted");
-        await page.locator("[role=dialog]").last().locator("button").filter({ hasText: /use|done|save/i }).last().click();
+        await page.locator("[data-ai-use]").last().click();
         await page.waitForTimeout(5000);
         await shot("after-paste");
       }

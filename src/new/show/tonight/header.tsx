@@ -108,7 +108,8 @@ export function TonightHeader({
       <div key={`strip${play}`} className="mt-auto">
         {lab ? (
           <>
-            <SeasonStrip show={show} lab={lab} now={now} />
+            {/* One night has no season to walk along: its box would only say Ep 1. */}
+            {!(show.header?.show.kind === "awards" && lab.show.total <= 1) && <SeasonStrip show={show} lab={lab} now={now} />}
             <CouchWords show={show} lab={lab} />
           </>
         ) : (

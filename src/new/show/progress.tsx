@@ -16,6 +16,7 @@ import { useOpenReveal } from "./reveal";
 import { upNextEpisode } from "./up-next";
 import { WatchedSheet } from "./reveal-ask";
 import { useCatchingUp } from "./behind-ask";
+import { itsName } from "./next-watch";
 import { useOpenWatch } from "./watch-open";
 import { paceReveal, usePaceReveal } from "./pace-plate";
 import { useStartWatch } from "./start-watch";
@@ -237,10 +238,10 @@ export function ProgressControl({
     ) : toWatch != null ? (
         <span className="flex flex-none gap-1.5">
           <SmallButton primary={watchYellow} data-progress-next-watch={toWatch} className="px-3" onClick={() => (going ? going.rejoin() : openWatch(toWatch))}>
-            {going ? "Rejoin" : "Watch"} {epName(show.words, toWatch, "short")}
+            {going ? "Rejoin" : "Watch"} {itsName(show, toWatch, "short")}
           </SmallButton>
           {/* Both answers on every tab (the cold readers: finished on the TV, the Games tab had no way to say so). */}
-          <SmallButton data-progress-seen={toWatch} aria-label={`I've seen ${epName(show.words, toWatch)}`} className="px-3" disabled={paced.busy} onClick={() => (action!.kind === "pace" ? paced.start() : behind ? setGuard(true) : setConfirm(true))}>
+          <SmallButton data-progress-seen={toWatch} aria-label={`I've seen ${itsName(show, toWatch)}`} className="px-3" disabled={paced.busy} onClick={() => (action!.kind === "pace" ? paced.start() : behind ? setGuard(true) : setConfirm(true))}>
             Seen it
           </SmallButton>
         </span>
@@ -254,7 +255,7 @@ export function ProgressControl({
         </SmallButton>
       ) : action?.kind === "watched" ? (
         <SmallButton data-progress-watched={action.n} onClick={() => setConfirm(true)}>
-          I watched {epName(show.words, action.n, "short")}
+          I watched {itsName(show, action.n, "short")}
         </SmallButton>
       ) : action?.kind === "live" && !watchBelow ? (
         <SmallButton primary={!!going} data-progress-watch={action.n} onClick={() => (going ? going.rejoin() : startWatch(action.n))}>
@@ -341,7 +342,7 @@ export function ProgressControl({
           </GroundButton>
         ) : action.kind === "watched" ? (
           <GroundButton data-progress-watched={action.n} onClick={() => setConfirm(true)}>
-            I watched {epName(show.words, action.n, "short")}
+            I watched {itsName(show, action.n, "short")}
           </GroundButton>
         ) : null
       ) : null;
@@ -487,7 +488,7 @@ export function ProgressControl({
             </PlateButton>
           ) : action.kind === "watched" ? (
             <PlateButton fill data-progress-watched={action.n} onClick={() => setConfirm(true)}>
-              I watched {epName(show.words, action.n, "short")}
+              I watched {itsName(show, action.n, "short")}
             </PlateButton>
           ) : null}
           <PlateButton primary={!!going} fill={action.kind === "live"} data-progress-watch={action.n} onClick={() => (going ? going.rejoin() : startWatch(action.n))}>
