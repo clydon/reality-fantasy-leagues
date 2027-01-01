@@ -139,6 +139,17 @@ What the user sends from December 28 on, in their words, written down and not lo
   What it means: in a game where two people can have the same castaway, a captain (one of your starters, whose points are multiplied) is on from the start, because two people with the same lineup still score differently unless they share the captain too. "Not the same captain twice in a row" is an option, off unless somebody turns it on.
   
   What's there now: the engine has a captain (ActiveRosterLogic.captainTimes, captainFor, setCaptain; x1.5, x2 or x3), computer players already give it to their best, the lineup page has a row for it, and "Pick a captain" is asked for when nobody has it. It's off in every kind of game Start a game offers, and the not-twice rule doesn't exist. Games already going aren't changed without the user's word.
+
+   What it does, tried on 70 finished seasons (2,907 head to head games between computer players, `scripts/dev-test/h2h-ties.js` on `h2h-build`): 811 end level today. With a captain at x2, 806 if everybody names whoever's done best so far, 672 if nobody can name the same one twice in a row, 636 if one in three names somebody else, 475 if they name anybody. x1.5 and x3 do the same. So it breaks ties only as far as people's captains differ.
+
+   Settled (mine, from that): until you choose, your captain is your first pick who's playing, not your best so far, because everybody's best is the same person. There's always one: when yours goes home or sits, it's your next pick, so nobody is asked and nobody loses by forgetting. This undoes November 19's "nobody is named captain for you" (docs/design-round/decisions.md). No game on the live site has a captain, so nothing already played moves.
+- **1187** **Left by head to head's drawing: what's wrong in the app today.** Found while drawing it (docs/design-round/h2h-spec.md, section 5), none of it in the user's words.
+  
+  (1) A head to head league started on a season that's already out never plays a game: everybody counts as catching up, so nobody's put in the schedule (MatchupLogic.settleSeats). Being fixed now on `h2h-build`.
+  (2) Somebody who joins such a league later would have nobody to play either. Same branch.
+  (3) The Matchup tab says the other lineup "shows when it locks", though it's already showing. Goes with the drawing's first question.
+  (4) Playoffs mostly end level where people are shared, and go to the better seed. Goes with the drawing's second question.
+  (5) The game's data keeps only the three biggest reasons for somebody's points, so a page can't show them all. Goes with the build.
 <!-- thursday: new ones go above this line -->
 
 ---
