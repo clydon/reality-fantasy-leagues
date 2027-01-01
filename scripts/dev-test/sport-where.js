@@ -18,7 +18,13 @@ async function put(p, { part, clock, half, outs, copy }) {
   if (copy || !(await seen(p, "[data-board]").count())) await ways.first().click();
   await seen(p, "[data-board]").first().waitFor({ timeout: 5000 });
   if (typeof part === "number") await seen(p, "[data-board] [data-part]").nth(part - 1).click();
-  else if (part) await seen(p, `[data-board] [data-part="${part}"]`).click();
+  else if (part) {
+    // "Q2", "2nd" or 2 is one quarter to whoever's asking: a board calls it what its own sport does.
+    const there = await seen(p, "[data-board] [data-part]").evaluateAll((all) => all.map((e) => e.dataset.part)), no = (x) => x.replace(/\D/g, "");
+    const i = there.includes(part) ? there.indexOf(part) : there.findIndex((x) => no(x) && no(x) === no(part));
+    if (i < 0) throw new Error(`no ${part} on the board: ${there.join(", ")}`);
+    await seen(p, "[data-board] [data-part]").nth(i).click();
+  }
   if (clock) {
     await p.locator("[data-board] [data-where-at]").focus();
     await p.keyboard.type(clock.replace(/\D/g, ""));

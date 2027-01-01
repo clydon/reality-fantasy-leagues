@@ -51,7 +51,7 @@ const watchPlaces = ({ root, settle }) => {
           const seen = (at[key] ??= []);
           const top = Math.round(r.top);
           const last = seen[seen.length - 1];
-          if (!last || Math.abs(last.top - top) > 1) seen.push({ top, h: Math.round(r.height), t: Math.round(now - from) });
+          if (!last || Math.abs(last.top - top) > 1) seen.push({ top, left: r.left, right: r.right, h: Math.round(r.height), t: Math.round(now - from) });
         }
     }
     requestAnimationFrame(step);
@@ -63,7 +63,7 @@ const watchPlaces = ({ root, settle }) => {
 const wrong = (at) => {
   const out = Object.entries(at).filter(([, p]) => p.length > 1).map(([k, p]) => `${k}: ${p.map((x) => `${x.top} at ${x.t} ms`).join(", ")}`);
   const ways = Object.entries(at).filter(([k]) => /^(soon|join-live|stream|seen|set|join)$/.test(k));
-  for (const [a, [p]] of ways) for (const [b, [q]] of ways) if (a < b && p.t !== q.t && Math.abs(p.top - q.top) < 20) out.push(`${a} and ${b} stood in one place`);
+  for (const [a, [p]] of ways) for (const [b, [q]] of ways) if (a < b && p.t !== q.t && Math.abs(p.top - q.top) < 20 && p.left < q.right && q.left < p.right) out.push(`${a} and ${b} stood in one place`);
   return out;
 };
 
@@ -72,15 +72,16 @@ const wrong = (at) => {
   /** The app's reads held back: the card, then what locks, the episode itself last. `on.friend`: the card says riley's on it. */
   const hold = async (page, on) => {
     await page.route(/\/api\/seasons\/[^/]+\/watch(\/\d+(\/locks)?)?(\?|$)/, async (route) => {
+      if (process.env.SAY) console.log("  asked:", route.request().method(), route.request().url().replace(/.*\/seasons\/[^/]+/, ""), on.late ? "late" : "at once", Date.now() % 1000000);
       if (route.request().method() !== "GET" || !on.late) return route.continue();
       const card = /\/watch(\?|$)/.test(route.request().url());
       await wait(card ? LATE : LATE * 2);
       if (!card || !on.friend) return route.continue().catch(() => {});
-      const res = await route.fetch().catch(() => null);
-      if (!res) return;
+      const res = await route.fetch().catch((e) => (console.log(`  the card's read failed: ${e.message.split("\n")[0]}`), null));
+      if (!res) return route.continue().catch(() => {});
       const body = await res.json();
       body.now = [...(body.now ?? []), { userId: on.friend, name: "Riley", episode: EP, mode: "stream", at: 9 * 60_000, running: true, ad: false }];
-      await route.fulfill({ response: res, json: body }).catch(() => {});
+      await route.fulfill({ response: res, json: body }).catch((e) => console.log(`  the card's read wasn't answered: ${e.message.split("\n")[0]}`));
     });
   };
   const judge = async (p, what, need) => {
@@ -126,7 +127,10 @@ const wrong = (at) => {
               await p.goto(`${BASE}/home`, { waitUntil: "load" });
               on.late = true;
               await p.locator("[data-watch-return-open]").first().click({ timeout: 30000 });
-              await p.locator("[data-clock]").first().click({ timeout: 30000 });
+              await p.locator("[data-clock], [data-set]").first().click({ timeout: 30000 }).catch(async (e) => {
+                await p.screenshot({ path: path.join(OUT, `${c}-${height}-stopped.png`) });
+                throw e;
+              });
             }
             await p.locator(c === "clock" ? sheet : "[data-watch-start]").first().waitFor({ timeout: 60000 });
             await wait(700);

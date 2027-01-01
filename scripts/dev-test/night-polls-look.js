@@ -92,8 +92,11 @@ const talk = async (w, ms) => {
 /** What a friend says to one: as the app keeps it, the couch's room moving with it. */
 const says = (w, u, poll, answer, at = 1000, asked = at) => pool.query("INSERT INTO night_poll_answers (user_id, season_id, episode, poll, couch_id, answer, asked_ms, at_ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (user_id, season_id, episode, poll) DO UPDATE SET answer = EXCLUDED.answer", [u.id, w.season, w.episode, poll, w.couch, answer, asked, at]);
 
+/** The last phone that was opened, for its picture where something stops. */
+let lastUp = null;
 async function phone(w, size = [W, H], who = 0, motion = "on") {
   const b = await open({ user: w.users[who].username, pass: PASS, width: size[0], height: size[1], motion });
+  lastUp = b.page;
   b.page.setDefaultTimeout(20_000);
   const p = b.page;
   const read = { last: null };
@@ -114,6 +117,8 @@ async function phone(w, size = [W, H], who = 0, motion = "on") {
     await p.goto("about:blank");
     await p.goto(BASE + "/about", { waitUntil: "commit" }).catch(() => {});
     await p.evaluate(() => Object.keys(localStorage).filter((k) => /^gys-watch/.test(k)).forEach((k) => localStorage.removeItem(k)));
+    // (And what it kept of the episode, its old hour with it.)
+    await p.evaluate(async () => void (await Promise.all((await indexedDB.databases()).map((d) => new Promise((r) => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = r; })))));
     await into();
   };
   const polls = (q) => (read.last?.polls?.polls ?? read.last?.polls ?? []).find?.((x) => x.key === q);
@@ -539,6 +544,7 @@ if (require.main === module) (async () => {
     if (PARTS.includes("full")) await full();
   } catch (e) {
     bad++;
+    await lastUp?.screenshot({ path: path.join(OUT, "stopped.png") }).catch(() => {});
     console.log("FAIL  stopped:", String(e.stack ?? e).slice(0, 900));
   }
   if (!args.includes("--keep")) await down();

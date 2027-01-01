@@ -44,7 +44,7 @@
 //   did it; what the people in it say reaching the rest of them as they reach it (riley's 2:10 at sam's 2:11) while anything said
 //   before it began, and everyone else's, still comes 30 s late; their bingo ticks on each other's cards (never one from before it
 //   began, never to someone not in it), a tick moving the session on; leaving (the clock runs on for the rest; the last one out
-//   stops it, and opening it again picks up there); who's on now; the live airing's night (its clock 70% from airtime, alex
+//   stops it, and opening it again picks up there); who's on now; the live airing's night (its clock how long it's been on, alex
 //   joining in step, his ad break for everyone); By the numbers' most reactions and most watch alongs.
 //   Browser: three at once on Episode 4, sam's shared start: sam opens it from his plate ("Watching together", Start at the same
 //   time), riley says I'm in and opens it from hers, jordan joins from Home ("Watch along, 2 going"); sam's "3, 2, 1"
@@ -564,7 +564,7 @@ const MIN = 60_000;
     await onAir();
     r = await tpost("riley", 6, { plan: liveNight.id, join: true });
     t = r.body.together;
-    check(t?.started && t.running && t.mode === "live" && t.change?.what === "start" && t.at >= 6.5 * MIN && t.at <= 8 * MIN, "on air: riley opens it, its clock the live airing's (70% from airtime: nobody to follow)", JSON.stringify(t));
+    check(t?.started && t.running && t.mode === "live" && t.change?.what === "start" && Math.abs(t.at - (Date.now() - Date.parse(t.startsAt))) < 8000, "on air: riley opens it, its clock the live airing's own (how long it's been on)", JSON.stringify(t));
     r = await tpost("alex", 6, { plan: liveNight.id, join: true });
     const ta = r.body.together;
     check(ta?.id === t.id && Math.abs(ta.at - t.at) < 3000 && here(ta) === "riley,alex", "alex opens it: the same clock", JSON.stringify(ta));
@@ -724,7 +724,7 @@ const MIN = 60_000;
       await pg.waitForTimeout(500);
       check(/page=watch/.test(pg.url()) && /ep=4/.test(pg.url()), "it opens over the show (?page=watch&ep=4)", pg.url());
       const startText = await pg.locator("[data-watch-start]").innerText();
-      check(/Episode 4/i.test(startText) && /Start with your TV/.test(startText), "the start: Episode 4, Start with your TV (the Prime Time start, session 11: each way in says its outcome)", startText);
+      check(/Episode 4/i.test(startText) && /Start with your TV/i.test(startText), "the start: Episode 4, Start with your TV (the Prime Time start, session 11: each way in says its outcome)", startText);
       check((await pg.locator("[data-copy]").count()) === 3 && /Any ads in it\?/.test(startText), "and the one thing it asks: Any ads in it?", startText);
       await S.shot("start");
       await S.wide("the start");
@@ -734,15 +734,15 @@ const MIN = 60_000;
       await pg.locator("[data-watch-bar] [data-emoji-open]").click();
       check(await pg.locator("[data-emoji-panel] [data-gif-button]").waitFor({ timeout: 10_000 }).then(() => true, () => false), "GIFs set up: one button in the box for the emoji, with the way to a GIF under them");
       await pg.locator("[data-watch-bar] [data-emoji-open]").click();
-      // Set the time: 1:40, where riley's 1:00 is 40 s behind.
+      // Set the time: 4:00, past riley's 1:00 by more than what's kept back for a copy nobody's said the length of.
       // (Once the episode's length is in: its ads question comes with it, and the sheet grows as a tap's on its way.)
       await pg.waitForTimeout(2500);
-      await setTime(S, "1:40");
+      await setTime(S, "4:00");
       await pg.waitForFunction(() => /Kristin is SO calm/.test(document.querySelector("[data-watch-chat]")?.textContent ?? ""), null, { timeout: 10_000 }).catch(() => {});
       const stream1 = await pg.locator("[data-watch-chat]").innerText();
-      check(/zt: Kristin is SO calm/.test(stream1) && /zt: sam here/.test(stream1) && !/brutal/.test(stream1), "at 1:40: riley's 1:00 and his own 0:30, nothing later", stream1);
+      check(/zt: Kristin is SO calm/.test(stream1) && /zt: sam here/.test(stream1) && !/brutal/.test(stream1), "at 4:00: riley's 1:00 and his own 0:30", stream1);
       check((await pg.locator("[data-pin]").count()) === 0, "no pins on the bar: its pins are tonight's results (none on Episode 4), not comments");
-      check((await clockOf(pg)) >= 100, "the clock runs on from 1:40", String(await clockOf(pg)));
+      check((await clockOf(pg)) >= 240, "the clock runs on from 4:00", String(await clockOf(pg)));
       await S.shot("stream");
       // The quick reactions went with the split (W1): nothing to tap.
       check((await pg.locator("[data-react], [data-quick], [data-watch-floats], [data-room]").count()) === 0, "no quick reactions, no room button: the chat is on the screen");
@@ -783,14 +783,14 @@ const MIN = 60_000;
       await along.pause(pg);
       const paused = await clockOf(pg);
       await pg.waitForTimeout(1600);
-      check((await clockOf(pg)) === paused && /Paused/.test(await pg.locator(layer).innerText()), "Pause: the clock stands still", `${paused} → ${await clockOf(pg)}`);
+      check((await clockOf(pg)) === paused && /Paused/i.test(await pg.locator(layer).innerText()), "Pause: the clock stands still", `${paused} → ${await clockOf(pg)}`);
       await along.go(pg);
       await pg.waitForTimeout(1300);
       check((await clockOf(pg)) > paused, "All of the yellow is the way back in: it runs on");
       // Half a minute back, in the clock's sheet: nothing moves till Done.
       const before = await clockOf(pg);
       await along.open(pg);
-      await S.sheet().locator("[data-move='-30000']").click();
+      for (let i = 0; i < 3; i++) await S.sheet().locator("[data-move='-10000']").click();
       await pg.waitForTimeout(300);
       const held = await clockOf(pg);
       await S.sheet().locator("[data-sheet-done]").click();

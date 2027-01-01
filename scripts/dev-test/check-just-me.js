@@ -269,12 +269,12 @@ const WORDS = Object.values(SAID).join("|");
           if (SHOTS && ALSO.length) await p.setViewportSize({ width: W, height: H });
           if (SHOTS && ALSO.length) await wait(400);
         },
-        /** What the line over the talk says. */
-        line: () => p.locator("[data-talk-here]").first().innerText().then((t) => t.replace(/\s+/g, " ").trim(), () => ""),
+        /** What the line under what's on says of who's with them. */
+        line: () => p.locator("button[data-who] [data-with-words]").first().innerText().then((t) => t.replace(/\s+/g, " ").trim(), () => ""),
         /** Who's here opened, the couch's switch put to `to`, and the list put away. `at`: a picture of it. On a game it's a row on, under Who can join. */
         couch: async (to, at = null) => {
-          await p.locator("[data-here-open]").first().click();
-          await p.locator("[data-talk-here-list]").waitFor();
+          await p.locator("button[data-who]").first().click();
+          await p.locator("[data-with]").waitFor();
           await wait(350);
           const who = p.locator("[data-come-in-open]");
           if (await who.count()) await who.click();
@@ -286,7 +286,7 @@ const WORDS = Object.values(SAID).join("|");
           await wait(350);
           if (at) await own.shot(at);
           await p.mouse.click(W / 2, 30);
-          await p.locator("[data-talk-here-list], [data-come-in]").waitFor({ state: "detached" });
+          await p.locator("[data-with], [data-come-in]").waitFor({ state: "detached" });
         },
         /** Live, from wherever it opened. */
         toLive: async () => {
@@ -296,7 +296,7 @@ const WORDS = Object.values(SAID).join("|");
             await ask.click();
             await p.locator("[data-watch-show]").click({ timeout: 2500 }).catch(() => {});
           }
-          await p.locator("[data-talk-here]").first().waitFor();
+          await p.locator("button[data-who]").first().waitFor();
         },
       };
       return own;
@@ -342,7 +342,7 @@ const WORDS = Object.values(SAID).join("|");
       sam = await phoneOf("sam");
       await sam.p.goto(matchup(), { waitUntil: "domcontentloaded" });
       await sam.p.locator('[data-matchup-quiet="watch-pre"]').click();
-      await sam.p.locator("[data-talk-here]").first().waitFor();
+      await sam.p.locator("button[data-who]").first().waitFor();
       check(/Friends can join you$/.test(await sam.line()), "in its watch along by himself: his friends can join him", await sam.line());
       await wait(SHOTS ? 1200 : 0);
       await sam.shot("1-before");
