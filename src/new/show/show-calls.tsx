@@ -789,12 +789,13 @@ export function CallsWaiting({ calls, sc, onScore }: { calls: CallView[]; sc: Sc
 
 /** The game button at the thumb (the Games tab's own icon), wearing the ring of an open call's time left. */
 export function GameButton({ onClick, left, of, bar = false }: { onClick: () => void; left: number | null; of: number; bar?: boolean }) {
+  const say = useSay();
   // In the chat bar (W1) it's the sports bar's round 44 px button; the ring runs just inside its edge.
   const box = bar ? 44 : 56;
   const r = box / 2 - 3;
   const c = 2 * Math.PI * r;
   return (
-    <button type="button" data-call-game onClick={onClick} aria-haspopup="dialog" aria-label={`Make a game on this episode${left != null ? `. A call is open, ${Math.ceil(left / 1000)} seconds left` : ""}`} className={`nd-press relative grid flex-none place-items-center bg-card ${bar ? "size-11 rounded-full" : "h-14 rounded-[10px]"}`}>
+    <button type="button" data-call-game onClick={onClick} aria-haspopup="dialog" aria-label={`${say.as("Make a game on this episode")}${left != null ? `. A call is open, ${Math.ceil(left / 1000)} seconds left` : ""}`} className={`nd-press relative grid flex-none place-items-center bg-card ${bar ? "size-11 rounded-full" : "h-14 rounded-[10px]"}`}>
       <svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <line x1="6" x2="10" y1="11" y2="11" />
         <line x1="8" x2="8" y1="9" y2="13" />

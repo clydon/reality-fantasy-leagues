@@ -7,7 +7,7 @@ import { OptionsButton } from "../ui/options";
 import { Hearts } from "../ui/hearts";
 import { CaptainDoor, CaptainTag } from "../ui/captain";
 import { FitLine, FitName } from "../ui/fit-line";
-import { epName, yourTeam, epTitle } from "@/lib/game/show-words";
+import { epName, inShowWords, yourTeam, epTitle } from "@/lib/game/show-words";
 import { missedMove } from "@/lib/game/due-words.js";
 import { chipsOf, type PageModel, type StripM } from "@/lib/game/game-page/model";
 import { has } from "@/lib/game/game-page/compile";
@@ -343,7 +343,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           line={line}
           steps={LEAGUE_STEPS}
           // The game's sentence while it hasn't scored for you yet (the spec's "until your first move").
-          sentence={p.firstVisit && g.sentence ? g.sentence : null}
+          sentence={p.firstVisit && g.sentence ? inShowWords(g.sentence, show.words) : null}
           onAway={p.onAway}
           tag={isBookGame(wg) ? <BookTag /> : null}
         />
