@@ -54,6 +54,7 @@ const NOT_OURS = {
   "src/new/show/questions.tsx#SheetRows": FILLED,
   "src/new/show/waivers.tsx#OpenWeek": FILLED,
   "src/new/show/replace/faces.tsx#TeamLine": FILLED,
+  "src/new/show/cap/parts.tsx#Bar": "yours, in the bar of what they cost: the × on each takes them out, and their cards are on the page under it",
   "src/new/show/story/choices.tsx#WallRow": FILLED,
   "src/new/show/story/result.tsx#Result": ROW,
   "src/new/ui/captain.tsx#CaptainTray": "the few you've just tapped, under the wall they came from, where every face has its i",
