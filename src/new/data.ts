@@ -282,6 +282,8 @@ export interface Move {
   drop?: string;
   drops?: string[];
   watch?: boolean;
+  /** "pickup": a first team still to pick (three people for $100), so there's nobody it's for. */
+  first?: boolean;
   /** Its own page, for a move that has one of its own (Weekly Calls, a sheet of questions); any other goes where its card does (show/moves.ts). */
   href?: string;
   leagueId: string;
@@ -1687,9 +1689,13 @@ export function useCapTap(seasonId: string, couchId: string | null, leagueId: st
       await Promise.all(keys.map((queryKey) => client.cancelQueries({ queryKey })));
       const { turn } = await post<{ turn: CapTurn }>(`/api/leagues/${leagueId}/cap`, { ...move, after, ...(player ? { playerId: player } : {}) });
       if (player) client.setQueryData<Replacements>(keys[0], (d) => d && { ...d, cap: turn });
-      else
+      else {
+        // (Nothing left to fill is nothing to do, on every screen there and then: Home's own list isn't read again till the page is left.)
+        if (!turn.owed)
+          client.setQueryData<Home>(HOME_KEY, (h) => h && { ...h, moves: h.moves.filter((m) => m.kind !== "pickup" || m.leagueId !== leagueId) }, { updatedAt: client.getQueryState(HOME_KEY)?.dataUpdatedAt });
         for (const queryKey of keys)
           client.setQueryData<{ games: GameView[] }>(queryKey, (d) => d && { ...d, games: d.games.map((g) => (g.leagueId === leagueId && g.cap ? { ...g, cap: { ...g.cap, turn, next: turn.team.length ? { n: turn.from, team: turn.team.map((h) => ({ id: h.id, cost: h.cost })) } : null } } : g)) });
+      }
       return turn;
     },
     [client, seasonId, couchId, leagueId, player]

@@ -31,6 +31,9 @@ export function asksWords(draft: LeagueState): string | null {
   // What wins it, or what it does for you, where nothing's asked by name (lane 7 part 13: "4 playing" said nothing of the game).
   const stages = StateLogic.StageLogic.on(draft) ? StateLogic.StageLogic.stages(draft) : [];
   if (stages.length && stages[0].name) return `${stages.length} stages · ${stages[0].name} first`;
+  // (Three people for $100: everybody on it counts, and who they are is what there's to do. As its tile in Start a game has it.)
+  const paid = StateLogic.PaidLogic.config(draft);
+  if (paid) return `${g.get?.each} people for $${paid.total}`;
   const best = StateLogic.ActiveRosterLogic.bestOf(draft);
   if (best) return `your best ${best} count each ${sport ? "week" : "episode"}`;
   if (g.rank?.by === "weeks") return `win the most ${sport ? "weeks" : "episodes"}`;

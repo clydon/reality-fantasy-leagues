@@ -327,7 +327,7 @@ export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: 
   if (!play.length) return null;
   const moves = show.moves.filter(isRequired);
   const due = new Set(moves.filter((m) => m.kind !== "pickup" && m.episode === sit.n).map((m) => m.leagueId));
-  const replace = moves.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, drop: m.drop }));
+  const replace = moves.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, drop: m.drop, drops: m.drops, first: m.first }));
   // (An answer isn't in a game's lineup or pick: asked beside them, so the plate's count is the strip's.)
   const night = [...verbed(show, nightGroups(show, sit.n, due, replace), moves), ...askGroups(show, sit.n, moves).map((g) => ({ ...g, go: () => open.ask(g.leagueId) }))];
   const bingo = bingoEpisode(show);
@@ -361,8 +361,8 @@ export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: 
       due: false,
       locked: false,
       note: isBingo ? (bingo === sit.n ? "Your card is ready" : "Your card") : undefined,
-      // Still in is news only where somebody has gone: on a show nobody leaves, they always all are.
-      still: g.cast.some((c) => c.left),
+      // Still in is news only where somebody has gone: on a show nobody leaves, they always all are. (Nor where whoever goes is replaced: three people for $100.)
+      still: !g.cap && g.cast.some((c) => c.left),
       go: () => (isBingo && bingo != null ? open.bingo(bingo) : open.game(g.leagueId)),
     });
   }

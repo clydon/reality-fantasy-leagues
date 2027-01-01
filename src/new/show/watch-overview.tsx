@@ -899,7 +899,8 @@ export function YoursRow({
       const mine = pic.players.find((p) => p.playerId === me.playerId);
       const best = mine?.best ?? null;
       // Best ball (l3-shape.md A13): tonight's best n, never Outlast's "2 of 3 still in".
-      const yours = best ? (best.tonight !== 0 ? `Your best ${best.of} · ${num(best.tonight)} so far` : `Your best ${best.of} count tonight`) : mine ? (mine.in ? `${mine.in} of ${mine.team.length} still in` : `All ${mine.team.length} out`) : null;
+      // (Three people for $100: all of them count, so it's only what they've made.)
+      const yours = best?.all ? (best.tonight ? `${num(best.tonight)} so far tonight` : null) : best ? (best.tonight !== 0 ? `Your best ${best.of} · ${num(best.tonight)} so far` : `Your best ${best.of} count tonight`) : mine ? (mine.in ? `${mine.in} of ${mine.team.length} still in` : `All ${mine.team.length} out`) : null;
       // Sharing the place, whom with comes first (it finishes the chip's "Tied 1st").
       const fact = game.lead.fact;
       const standing = game.life ? game.life.line : (/^With /.test(fact) ? [level(fact), yours] : yours?.toLowerCase() === fact.toLowerCase() ? [fact] : [yours, fact]).filter(Boolean).join(" · ");
@@ -911,13 +912,15 @@ export function YoursRow({
         const gone = f.outEp != null && !tonight;
         if (best && !gone)
           return (
-            <span key={f.name} className={f.counts || tonight || !mine?.team.some((x) => x.counts) ? "" : "opacity-60"}>
+            <span key={f.name} className={best.all || f.counts || tonight || !mine?.team.some((x) => x.counts) ? "" : "opacity-60"}>
               <Person
                 name={f.name}
                 sc={sc}
                 tone={tonight ? "out" : "rest"}
                 second={
-                  f.counts ? (
+                  best.all && !tonight ? (
+                    <b className={`type-num text-detail ${f.points ? "" : "text-muted-foreground"}`}>{signed(f.points)}</b>
+                  ) : f.counts ? (
                     // A tick on who counts (lane 8 part 3: "+1 counts" broke over two lines and was cut).
                     <span className="flex items-center gap-1">
                       <Check className="size-3" strokeWidth={3.5} aria-hidden />
@@ -930,7 +933,7 @@ export function YoursRow({
                   )
                 }
                 onOpen={() => onFace(f.name)}
-                label={`${f.name}, on your team, ${num(f.points)} points tonight${f.counts ? ", counting" : ""}${tonight ? ", out tonight" : ""}. Opens their page.`}
+                label={`${f.name}, on your team, ${num(f.points)} points tonight${f.counts && !best.all ? ", counting" : ""}${tonight ? ", out tonight" : ""}. Opens their page.`}
               />
             </span>
           );
