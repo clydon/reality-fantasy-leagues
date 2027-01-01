@@ -5,7 +5,7 @@
 //   BASE=http://localhost:3079 node scripts/dev-test/couch-score.js [--out=.ui-atlas/couch-score] [--look] [--logos=real|made|none] [--only=down,half]
 //
 //   --look: pictures alone, nothing checked (an older build, for a before)    --logos: the couch's pictures: ESPN's own, fetched to look at and never kept in the repo (the default); made up here; or none
-//   States: down (live, plays picked for their words), behind (3 min, 1 h 5 min), paused, half, final, before (the kickoff to come), signal (none)
+//   States: down (live, plays picked for their words), behind (3 min, 1 h 5 min), paused, half, final, signal (none). Not before the kickoff: its words are shorter than the half's
 //
 // Needs the dev server (BASE) running this checkout on the same local database as AUTH_DATABASE_URL here. Rows: sport-live-fixture.js's, taken out after. Exits 1 with what was wrong.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
