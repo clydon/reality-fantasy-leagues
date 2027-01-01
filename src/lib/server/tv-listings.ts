@@ -1,7 +1,7 @@
 import { ensureSeasonRulebook, freshenUnstarted } from "@db/rulebooks.js";
 import { hitOf, kindOf, pickSeason, sameShow, seasonStatus, type TvSeason } from "@/lib/game/listing";
 import { easternDay, listingDays, scheduleRows, talkOf, weekListings, type AboutShow, type ListingRow, type ScheduleShow, type TrendingShow, type WeekListing } from "@/lib/game/tv-listings";
-import type { Fame } from "@/lib/game/tv-picks";
+import { TREND, type Fame } from "@/lib/game/tv-picks";
 import { listedSeason, termsOf } from "./add-show";
 import { keepHours } from "./air-hours";
 import { remindLibrary } from "./library/fresh";
@@ -463,7 +463,7 @@ export async function lastNightsTalk(now: Date, base: string, reddit?: string): 
   await pool.query("INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [TALK, JSON.stringify({ night, rows: said })]);
 }
 
-/** How many trending shows Home is told of: enough to fill a quiet day once somebody's own are out of them. */
+/** How many trending shows Home is told of: enough that somebody's own can be out of them. */
 const TRENDING = 8;
 /** The week on TV as Home reads it (/api/listings/week): the same for everyone, from yesterday on, each with whether it's worth a place in its day's row
  *  (tv-picks.ts); what's trending on the streaming services, its latest out in the last few days; and last night's talk, on the day after it. */
@@ -473,18 +473,18 @@ export async function listingsWeek(now = new Date()): Promise<{ listings: WeekLi
     // their listing's (competitionOf).
     `SELECT l.tvmaze_id AS "tvmazeId", l.name, l.network, l.country, l.type, l.art_url AS "artUrl", l.weight, l.air_at AS "airAt",
             l.runtime_min AS "runtimeMin", l.season, l.number, l.binge, COALESCE(s.kind = 'competition', l.competition) AS competition,
-            f.tvmaze_id IS NOT NULL AS looked, f.tmdb_id AS tmdb, f.popularity, f.votes, f.genres, f.trend
+            f.tvmaze_id IS NOT NULL AS looked, f.tmdb_id AS tmdb, f.popularity, f.votes, f.genres, f.trend, to_char(f.aired, 'YYYY-MM-DD') AS aired
        FROM tv_listings l LEFT JOIN shows s ON s.tvmaze_id = l.tvmaze_id AND s.set_up_at IS NOT NULL LEFT JOIN tv_fame f ON f.tvmaze_id = l.tvmaze_id
       WHERE l.day >= $1::date ORDER BY l.air_at, l.episode_id`,
     [easternDay(now, -1)]
   ), pool.query<{ tvmazeId: number; about: AboutShow }>(
     `SELECT tvmaze_id AS "tvmazeId", about FROM tv_fame
-      WHERE trend IS NOT NULL AND (about->>'streaming')::boolean AND COALESCE(about->>'country', 'US') = 'US' AND aired BETWEEN $1::date - $2::int AND $1::date
+      WHERE trend <= $4 AND (about->>'streaming')::boolean AND COALESCE(about->>'country', 'US') = 'US' AND aired BETWEEN $1::date - $2::int AND $1::date
       ORDER BY trend LIMIT $3`,
-    [easternDay(now), FRESH_DAYS, TRENDING]
+    [easternDay(now), FRESH_DAYS, TRENDING, TREND]
   ), pool.query("SELECT value FROM app_settings WHERE key = $1", [TALK])]);
   const said = talk.rows[0]?.value as { night: string; rows: { tvmazeId: number; comments: number }[] } | undefined;
-  const fame = new Map<number, Fame | null>(rows.filter((r) => r.looked).map((r) => [r.tvmazeId, r.tmdb == null ? null : { popularity: r.popularity, votes: r.votes, genres: r.genres, trend: r.trend }]));
+  const fame = new Map<number, Fame | null>(rows.filter((r) => r.looked).map((r) => [r.tvmazeId, r.tmdb == null ? null : { popularity: r.popularity, votes: r.votes, genres: r.genres, trend: r.trend, aired: r.aired }]));
   return {
     ...(said?.night === easternDay(now, -1) && said.rows.length ? { talk: said.rows } : {}),
     listings: weekListings(rows.map((r) => ({ ...r, airAt: (r.airAt as Date).toISOString() })), fame),
