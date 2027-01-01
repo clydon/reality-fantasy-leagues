@@ -26,6 +26,7 @@ import type { LeagueTable, PlayerGame } from "@/lib/server/sports/leaders";
 import type { ChatLine } from "@/lib/server/couch-chat";
 import { isJustMe, setJustMe, useJustMe } from "./just-me";
 import { passOf } from "./pass";
+import { copyQuery, myCopy } from "./show/my-copy";
 import { afterSaying } from "@/lib/after-saying";
 import type { RoomChat, RoomLine } from "@/lib/server/league-chat";
 import type { Backstage, Chosen, PasteResult } from "@/lib/server/backstage";
@@ -3268,6 +3269,7 @@ export const watchApi = {
       seasonUrl(seasonId, `/watch/${episode}`, {
         ...couchQuery(couchId),
         at: String(Math.floor(at)),
+        ...copyQuery(seasonId, episode),
         since: String(Math.floor(since)),
         // The last answer's own time: what's been said since at a moment already passed comes too.
         ...(heard !== null ? { heard: String(heard) } : {}),
@@ -3281,7 +3283,7 @@ export const watchApi = {
     ),
   /** Your watch along's clock for the couch (who's on now): when it starts, pauses or moves; a paused one's beat; closing it. */
   session: (seasonId: string, couchId: string | null, episode: number, body: { at: number; mode: WatchMode; running: boolean; ad: boolean } | { beat: true } | { at: number; leave: true }) =>
-    post<SessionWrite>(seasonUrl(seasonId, `/watch/${episode}/session`, couchQuery(couchId)), "at" in body ? { ...body, at: Math.floor(body.at) } : body),
+    post<SessionWrite>(seasonUrl(seasonId, `/watch/${episode}/session`, couchQuery(couchId)), "at" in body ? { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) } : body),
   /** Closing (or the page going away): sent even as the page unloads. */
   leave: (seasonId: string, couchId: string | null, episode: number, at: number) => {
     void fetch(seasonUrl(seasonId, `/watch/${episode}/session`, couchQuery(couchId)), {
@@ -3293,7 +3295,7 @@ export const watchApi = {
   },
   /** Kept till it's answered (src/new/outbox.ts), at the moment it was said; `done` is { reaction }. */
   say: (seasonId: string, couchId: string | null, episode: number, body: { at: number; kind: string; text?: string; gif?: Gif }) =>
-    outbox.put({ kind: "say", url: seasonUrl(seasonId, `/watch/${episode}`, couchQuery(couchId)), undo: `/api/seasons/${seasonId}/watch/${episode}/:key?sent=1`, body: { ...body, at: Math.floor(body.at) }, note: { place: `watch:${seasonId}:${episode}:${couchId}` } }),
+    outbox.put({ kind: "say", url: seasonUrl(seasonId, `/watch/${episode}`, couchQuery(couchId)), undo: `/api/seasons/${seasonId}/watch/${episode}/:key?sent=1`, body: { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) }, note: { place: `watch:${seasonId}:${episode}:${couchId}` } }),
   unsay: (seasonId: string, episode: number, id: string) => outbox.put({ kind: "unsay", slot: `unsay:${id}`, method: "DELETE", url: `/api/seasons/${seasonId}/watch/${episode}/${encodeURIComponent(id)}` }),
   gifs: (q: string) => get<{ gifs: GifHit[] }>(`/api/gifs${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
 };
@@ -3305,16 +3307,16 @@ export const scoreApi = {
   locks: (seasonId: string, couchId: string | null, episode: number) => get<{ locks: LiveLock[] }>(seasonUrl(seasonId, `/watch/${episode}/locks`, couchQuery(couchId))),
   /** Kept till it's answered, as the rest of these taps are (src/new/outbox.ts): `done` is { id, agreed }. */
   add: (seasonId: string, couchId: string | null, episode: number, body: ScoreAdd) =>
-    outbox.put({ kind: "score", url: seasonUrl(seasonId, `/watch/${episode}/results`, couchQuery(couchId)), undo: `/api/seasons/${seasonId}/watch/${episode}/results/:key?sent=1`, body: { ...body, at: Math.floor(body.at) } }),
+    outbox.put({ kind: "score", url: seasonUrl(seasonId, `/watch/${episode}/results`, couchQuery(couchId)), undo: `/api/seasons/${seasonId}/watch/${episode}/results/:key?sent=1`, body: { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) } }),
   /** Score it by stage (docs/PLAN-watch-along-split.md W4): what's known of a stage's outcome (its entry) at your moment. */
   stage: (seasonId: string, couchId: string | null, episode: number, entry: string, at: number) =>
-    get<StageRead>(seasonUrl(seasonId, `/watch/${episode}/results`, { ...couchQuery(couchId), entry, at: String(Math.floor(at)) })),
+    get<StageRead>(seasonUrl(seasonId, `/watch/${episode}/results`, { ...couchQuery(couchId), entry, at: String(Math.floor(at)), ...copyQuery(seasonId, episode) })),
   /** A covered result's tap (W5): which part it's from, who marked it, when that part usually comes; never what it is. */
   covered: (seasonId: string, couchId: string | null, episode: number, id: string, at: number) =>
-    get<CoveredRead>(seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, { ...couchQuery(couchId), at: String(Math.floor(at)) })),
+    get<CoveredRead>(seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, { ...couchQuery(couchId), at: String(Math.floor(at)), ...copyQuery(seasonId, episode) })),
   /** Confirm a side of a split, or hide one for yourself. */
   act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { action: "confirm"; at: number } | { action: "hide" }) =>
-    outbox.put({ kind: "result", slot: `result:${id}`, url: seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, couchQuery(couchId)), body: "at" in body ? { ...body, at: Math.floor(body.at) } : body }),
+    outbox.put({ kind: "result", slot: `result:${id}`, url: seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, couchQuery(couchId)), body: "at" in body ? { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) } : body }),
   /** Open a covered one: what it says is in the read after, so it's nothing without a signal. */
   reveal: (seasonId: string, couchId: string | null, episode: number, id: string) =>
     post<{ ok: true }>(seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, couchQuery(couchId)), { action: "reveal" }),
@@ -3326,20 +3328,20 @@ export const scoreApi = {
 export const showCallsApi = {
   /** `shut`: the night's polls put away on this phone (show/night-polls.tsx). */
   read: (seasonId: string, couchId: string | null, episode: number, at: number | null, shut: string[] = []) =>
-    get<CallsRead>(seasonUrl(seasonId, `/watch/${episode}/calls`, { ...couchQuery(couchId), ...(at == null ? {} : { at: String(Math.floor(at)) }), ...(shut.length ? { shut: shut.join(",") } : {}) })),
+    get<CallsRead>(seasonUrl(seasonId, `/watch/${episode}/calls`, { ...couchQuery(couchId), ...(at == null ? {} : { at: String(Math.floor(at)), ...copyQuery(seasonId, episode) }), ...(shut.length ? { shut: shut.join(",") } : {}) })),
   /** What you say to one of the night's polls: kept till it's answered, as a call's is. `asked`: where your clock was as it came up. */
   poll: (seasonId: string, couchId: string | null, episode: number, body: { poll: string; answer: string; at: number; asked: number; shut: string[] }) =>
     outbox.put({
       kind: "poll",
       slot: `poll:${seasonId}:${episode}:${body.poll}`,
       url: seasonUrl(seasonId, `/watch/${episode}/polls`, couchQuery(couchId)),
-      body: { ...body, at: Math.floor(body.at), asked: Math.floor(body.asked) },
+      body: { ...body, at: Math.floor(body.at), asked: Math.floor(body.asked), ...myCopy(seasonId, episode) },
       note: { value: body.answer },
     }),
   make: (seasonId: string, couchId: string | null, episode: number, body: { offer: string; at: number; span?: number; mode?: "stream" | "live"; question?: string; choices?: string[]; people?: boolean; pair?: string[]; line?: number; answer?: string | null; bots?: number }) =>
-    post<{ id: string; undoUntil: number; tells?: string[] }>(seasonUrl(seasonId, `/watch/${episode}/calls`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
+    post<{ id: string; undoUntil: number; tells?: string[] }>(seasonUrl(seasonId, `/watch/${episode}/calls`, couchQuery(couchId)), { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) }),
   act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { answer: string | null; at?: number; before?: boolean } | { said: string; at: number } | { end: true } | { carry: true } | { uncarry: true } | { letGo: true }) =>
-    post<{ ok: true; id?: string; undoUntil?: number }>(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)), "at" in body && typeof body.at === "number" ? { ...body, at: Math.floor(body.at) } : body),
+    post<{ ok: true; id?: string; undoUntil?: number }>(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)), "at" in body && typeof body.at === "number" ? { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) } : body),
   /** Your answer while you watch, or what happened on the couch's own: kept till it's answered (src/new/outbox.ts). `stopped`: it's open where you are, and
    *  the couch can't have heard where that is.
    *  `had`: you'd one in already. */
@@ -3348,13 +3350,13 @@ export const showCallsApi = {
       kind: "answer" in body ? "call" : "said",
       slot: `${"answer" in body ? "call" : "said"}:${id}`,
       url: seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)),
-      body: { ...body, at: Math.floor(body.at) },
+      body: { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) },
       stands: had,
       note: { value: "answer" in body ? body.answer : body.said },
     }),
   /** Undo within 10 s; with `at` (your clock), delete one you made while it's open. */
   undo: async (seasonId: string, couchId: string | null, episode: number, id: string, at?: number) => {
-    const res = await fetch(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, { ...couchQuery(couchId), ...(at == null ? {} : { at: String(Math.floor(at)) }) }), { method: "DELETE" });
+    const res = await fetch(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, { ...couchQuery(couchId), ...(at == null ? {} : { at: String(Math.floor(at)), ...copyQuery(seasonId, episode) }) }), { method: "DELETE" });
     const out = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't delete it (${res.status})`), { status: res.status });
   },

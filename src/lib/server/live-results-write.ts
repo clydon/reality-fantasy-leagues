@@ -6,6 +6,7 @@ import { HttpError, pool } from "./db";
 import { couchResults, groupsAt, RESEARCH_ITEM, scoreBook, waysOf } from "./live-results";
 import { isKey, keepMade, madeBefore, takeBackSent } from "./said-once";
 import { watchAccess } from "./watch-along";
+import { keptOf, type SaysCopy } from "./whose-copy";
 
 // Community scoring, the writes (docs/PLAN-community-scoring.md; the rules are src/lib/game/live-results.ts; the read is
 // live-results.ts): add a result at a moment (or agree with the same one: no doubling, at the latest moment), confirm a side
@@ -33,7 +34,7 @@ function msParam(v: unknown, name: string): number {
 }
 
 /** An add's body: its entry and moment (or `out`), whom it names, and when on your clock. */
-export interface AddBody {
+export interface AddBody extends SaysCopy {
   entry?: unknown;
   moment?: unknown;
   out?: unknown;
@@ -137,7 +138,7 @@ async function saidOf(seasonId: string, n: number, rec: LiveRecord, body: AddBod
  */
 export async function addLiveResult(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, body: AddBody, now = new Date()): Promise<{ id: string; agreed: boolean }> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  const { n, couch, aired } = await watchAccess(user, seasonId, couchId, nIn, now);
+  const { n, couch, aired, airing } = await watchAccess(user, seasonId, couchId, nIn, now);
   const at = msParam(body.at, "at");
   if (at > aired + AHEAD_SLACK_MS) throw new HttpError(409, "That moment hasn't aired yet");
   const mode = body.mode === "live" ? "live" : "stream";
@@ -148,6 +149,7 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
   const rec = got.record;
   const said = await saidOf(seasonId, n, rec, body);
   const tapped = tapOf(body.tapped, now.getTime()) ?? now.getTime();
+  const kept = keptOf(body, Math.min(at, aired), airing, now.getTime() - tapped);
   const slot = rec.slot && rec.slotByPerson ? `${rec.slot}:${said.people[0]}` : rec.slot;
   const replaces = typeof body.replaces === "string" && isUuid(body.replaces) ? body.replaces : null;
   // A call it answers: one on this episode and couch (or yours alone), made from this entry.
@@ -204,9 +206,9 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
       id = rows[0].id;
     }
     await client.query(
-      `INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode, confirmed_at) VALUES ($1, $2, $3, $4, ${WHEN("$5")})
-       ON CONFLICT (result_id, user_id) DO UPDATE SET runtime_ms = GREATEST(live_result_taps.runtime_ms, EXCLUDED.runtime_ms), mode = EXCLUDED.mode, ${AGAIN}`,
-      [id, user.id, Math.min(at, aired), mode, tapped]
+      `INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode, confirmed_at, copy_ms, aired_ms) VALUES ($1, $2, $3, $4, ${WHEN("$5")}, $6, $7)
+       ON CONFLICT (result_id, user_id) DO UPDATE SET ${LATER}, mode = EXCLUDED.mode, ${AGAIN}`,
+      [id, user.id, Math.min(at, aired), mode, tapped, kept.copy, kept.aired]
     );
     if (isKey(body.key)) await keepMade(client, user.id, body.key, id);
     // Scored from a call: the result is that call's answer (one already tied to a call keeps it).
@@ -225,6 +227,10 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
 const WHEN = (ms: string) => `to_timestamp(${ms}::float8 / 1000)`;
 /** A phone has the server's time to a second or so. */
 const NEAR = "interval '2 seconds'";
+/** The later of the two minutes, with the copy it was a minute of. */
+const LATER = `runtime_ms = GREATEST(live_result_taps.runtime_ms, EXCLUDED.runtime_ms),
+             copy_ms = CASE WHEN EXCLUDED.runtime_ms >= live_result_taps.runtime_ms THEN EXCLUDED.copy_ms ELSE live_result_taps.copy_ms END,
+             aired_ms = CASE WHEN EXCLUDED.runtime_ms >= live_result_taps.runtime_ms THEN EXCLUDED.aired_ms ELSE live_result_taps.aired_ms END`;
 /** Yours again: from the later of the two, and never over a taking back that came after it. */
 const AGAIN = `confirmed_at = GREATEST(live_result_taps.confirmed_at, EXCLUDED.confirmed_at),
              taken_back_at = CASE WHEN live_result_taps.taken_back_at > EXCLUDED.confirmed_at THEN live_result_taps.taken_back_at END`;
@@ -232,7 +238,7 @@ const AGAIN = `confirmed_at = GREATEST(live_result_taps.confirmed_at, EXCLUDED.c
 /** A result you may act on: on an episode you may score, on this couch (or yours alone), and its episode. */
 async function resultFor(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, resultId: string, now: Date) {
   if (!isUuid(seasonId) || !isUuid(resultId)) throw new HttpError(404, "Result not found");
-  const { n, couch, aired } = await watchAccess(user, seasonId, couchId, nIn, now);
+  const { n, couch, aired, airing } = await watchAccess(user, seasonId, couchId, nIn, now);
   // On a couch, any of its results; on your own, only yours.
   const { rows } = await pool.query(
     `SELECT id FROM live_results r WHERE id = $1 AND season_id = $2 AND episode = $3 AND couch_id IS NOT DISTINCT FROM $4::uuid
@@ -240,17 +246,19 @@ async function resultFor(user: SessionUser, seasonId: string, couchId: string | 
     [resultId, seasonId, n, couch, user.id]
   );
   if (!rows.length) throw new HttpError(404, "Result not found");
-  return { n, aired };
+  return { n, aired, airing };
 }
 
 /** Confirm a side of a split (or agree with a friend's): it's the most recently confirmed, so it counts (B1b). */
-export async function confirmLiveResult(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, resultId: string, body: { at?: unknown; mode?: unknown; tapped?: unknown }, now = new Date()) {
-  const { aired } = await resultFor(user, seasonId, couchId, nIn, resultId, now);
+export async function confirmLiveResult(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, resultId: string, body: { at?: unknown; mode?: unknown; tapped?: unknown } & SaysCopy, now = new Date()) {
+  const { aired, airing } = await resultFor(user, seasonId, couchId, nIn, resultId, now);
   const at = Math.min(msParam(body.at, "at"), aired);
+  const tapped = tapOf(body.tapped, now.getTime()) ?? now.getTime();
+  const kept = keptOf(body, at, airing, now.getTime() - tapped);
   await pool.query(
-    `INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode, confirmed_at) VALUES ($1, $2, $3, $4, ${WHEN("$5")})
-     ON CONFLICT (result_id, user_id) DO UPDATE SET runtime_ms = GREATEST(live_result_taps.runtime_ms, EXCLUDED.runtime_ms), ${AGAIN}`,
-    [resultId, user.id, at, body.mode === "live" ? "live" : "stream", tapOf(body.tapped, now.getTime()) ?? now.getTime()]
+    `INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode, confirmed_at, copy_ms, aired_ms) VALUES ($1, $2, $3, $4, ${WHEN("$5")}, $6, $7)
+     ON CONFLICT (result_id, user_id) DO UPDATE SET ${LATER}, ${AGAIN}`,
+    [resultId, user.id, at, body.mode === "live" ? "live" : "stream", tapped, kept.copy, kept.aired]
   );
   return { ok: true };
 }

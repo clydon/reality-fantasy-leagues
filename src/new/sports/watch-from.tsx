@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Eye, Gamepad2, Play as PlayIcon } from "lucide-react";
 import { momentAtClock, playAt, playMoment } from "@/lib/sports/clock";
 import { readsAtMoment } from "@/lib/sports/moment-read";
+import { canPick, periodsOffered } from "@/lib/sports/offered";
 import type { Play } from "@/lib/sports/sport";
 import { recapStanding, recapYours } from "@/lib/sports/game-glance";
 import { kindOf } from "@/lib/game/spans";
@@ -41,6 +42,7 @@ import { rotoMine } from "./categories";
 export const AWAY_MS = 15 * 60_000;
 
 const NOT_YET = "That part of the game hasn't been played yet. Check the clock on your screen.";
+const NOT_YET_INNING = "That inning hasn't been played yet. Check the one on your screen.";
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 /** What waits in the watch along at its moments, never shown. `said`: who's talked, by name; never how much. */
@@ -55,7 +57,7 @@ export function WatchFrom(p: {
   over: boolean;
   /** The score is held for you (hidden, watching it as if live, or a final you haven't seen): Go live and Skip ask first. */
   held: boolean;
-  /** Where the game is live ("Q2 2:58"), for Go live's line. */
+  /** Where the game is live ("Q2 2:58"), for Go live's line; null where that alone would say how it's gone (offered.ts newestSaid). */
   liveWhere: string | null;
   waiting: Waiting;
   /** The couch's switch (ui/here.tsx), turned here before you're in: just me. Null with nobody on a couch to be told. */
@@ -70,8 +72,8 @@ export function WatchFrom(p: {
   const just = !!p.door && !p.door.on;
   const onCouch = !!useHome().data?.couches.length && !just;
   const plays = p.plays.filter((x) => !x.final);
-  const played = new Set(plays.map((x) => x.period));
-  const count = Math.max(baseball ? 9 : p.regulation, ...played, 1);
+  // (The regular ones, whatever was played: one more would say how it went. offered.ts.)
+  const count = periodsOffered(plays, p.regulation, null);
   const [per, setPer] = useState(1);
   const [text, setText] = useState("");
   const [why, setWhy] = useState<string | null>(null);
@@ -120,7 +122,8 @@ export function WatchFrom(p: {
   const go = () => {
     if (baseball) {
       if (per === 1 && p.firstMoment != null) p.onStart(p.firstMoment);
-      else p.onHalf(per);
+      else if (canPick(plays, per, false)) p.onHalf(per);
+      else setWhy(NOT_YET_INNING);
       return;
     }
     if (!text) {
@@ -137,7 +140,7 @@ export function WatchFrom(p: {
   };
   const other = p.over
     ? { key: "end", title: "Skip to the result", line: "The final score and the recap", ask: "Shows the final now", icon: <Eye className="size-4" aria-hidden /> }
-    : { key: "live", title: "Jump to live", line: `${p.liveWhere ? `${p.liveWhere} now · ` : ""}shows the score`, ask: "Shows the score now", icon: <i className="size-2 rounded-full bg-live" aria-hidden /> };
+    : { key: "live", title: "Jump to live", line: p.liveWhere ? `${p.liveWhere} now · shows the score` : "Shows the score", ask: "Shows the score now", icon: <i className="size-2 rounded-full bg-live" aria-hidden /> };
   const w = p.waiting;
   return (
     <>
@@ -153,7 +156,7 @@ export function WatchFrom(p: {
                 role="radio"
                 aria-checked={per === n}
                 data-watch-period={n}
-                disabled={!played.has(n)}
+                disabled={!canPick(plays, n, p.over)}
                 onClick={() => {
                   setPer(n);
                   setText("");

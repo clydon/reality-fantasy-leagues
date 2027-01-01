@@ -1,4 +1,5 @@
-import { seenFrom } from "@/lib/game/day-only";
+import { dayOnly, seenFrom } from "@/lib/game/day-only";
+import { placeFor, type Where } from "@/lib/game/two-copies";
 import {
   LATE_MS,
   liveClock,
@@ -32,6 +33,8 @@ import { sayOut, seasonFor } from "./said-out";
 import { DEFAULT_RUNTIME_MIN, latestAired, latestBegun, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { planById, inPlan, type PlanHow, type WatchPlan } from "./watch-plans";
+import { tapOf } from "@/lib/sports/late";
+import { keptOf, stampOf, whereOf, type Airing, type SaysCopy } from "./whose-copy";
 import {
   asWatcher,
   beatOwnSession,
@@ -293,18 +296,19 @@ async function couchOf(user: SessionUser, couchId: string | null): Promise<{ id:
  * May this person score episode n live on this couch (community scoring, live-results-write.ts): the same checks as saying
  * something (it's aired, it's theirs to watch), with the couch said to and how much of the episode has aired (ms).
  */
-export async function watchAccess(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, now = new Date()): Promise<{ n: number; couch: string | null; aired: number }> {
-  const { n, couch, aired } = await nightAccess(user, seasonId, couchId, nIn, now);
+export async function watchAccess(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, now = new Date()): Promise<{ n: number; couch: string | null; aired: number; airing: Airing }> {
+  const { n, couch, aired, airing } = await nightAccess(user, seasonId, couchId, nIn, now);
   if (aired === null) throw new HttpError(409, `Episode ${n} hasn't aired yet`);
-  return { n, couch, aired };
+  return { n, couch, aired, airing };
 }
 /** The same, for what can be made before it airs (take a sip's cards: sip.ts): `aired` null till it does. */
-export async function nightAccess(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, now = new Date()): Promise<{ n: number; couch: string | null; aired: number | null }> {
+export async function nightAccess(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, now = new Date()): Promise<{ n: number; couch: string | null; aired: number | null; airing: Airing }> {
   const n = episodeNumber(nIn);
   const ctx = await context(user, seasonId, couchId, now, true);
   const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.open, next: ctx.next, live: ctx.live });
   if (!may.ok) throw new HttpError(may.status, may.error);
-  return { n, couch: ctx.couch, aired: may.status === "soon" ? null : airedFor(ctx.schedule, n, now) };
+  const airing = airingOf(ctx.schedule, n, now);
+  return { n, couch: ctx.couch, aired: may.status === "soon" ? null : airing.aired, airing };
 }
 
 /** Who else on the couch is on this episode right now, and who's dropped off it, as this viewer may be told. */
@@ -327,6 +331,8 @@ function airedFor(schedule: SeasonSchedule, n: number, now: Date): number | null
   const ms = now.getTime() - seenFrom(Date.parse(at));
   return ms >= 0 ? ms : null;
 }
+
+const airingOf = (schedule: SeasonSchedule, n: number, now: Date): Airing => ({ aired: airedFor(schedule, n, now), slot: runtimeOf(schedule, n) * 60_000, dayOnly: !airAtOf(schedule, n) || dayOnly(Date.parse(airAtOf(schedule, n)!)) });
 
 const NOBODY: HeldBy = { who: [], others: false, couch: false };
 
@@ -371,7 +377,7 @@ export async function watchRead(
   couchId: string | null,
   nIn: unknown,
   /** `games`: on no couch, the one whose games of yours come with it (just me: src/new/just-me.ts), which tells it nothing. */
-  q: { at?: unknown; since?: unknown; heard?: unknown; open?: boolean; beat?: boolean; together?: string | null; sv?: unknown; rv?: string | null; games?: string | null },
+  q: { at?: unknown; since?: unknown; heard?: unknown; open?: boolean; beat?: boolean; together?: string | null; sv?: unknown; rv?: string | null; games?: string | null } & SaysCopy,
   gifs: boolean,
   now = new Date()
 ): Promise<WatchRead> {
@@ -391,6 +397,7 @@ export async function watchRead(
   const mate = q.together ? await sessionYoureIn(user, q.together, seasonId, n, ctx) : null;
   // The running watch along's poll is its heartbeat (written now and then: watch-sessions.ts), then who else is on it.
   if (q.beat && ctx.couch) await (mate ? beatTogether(user.id, mate.id, false) : beatOwnSession(user.id, seasonId, n, ctx.couch, false));
+  const where = whereOf(q, at, airingOf(ctx.schedule, n, now));
   const others = onWith(user, seasonId, ctx, n);
   const together = q.together ? togetherFor(user, mate, q.sv) : undefined;
   const aired = airedFor(ctx.schedule, n, now);
@@ -422,12 +429,12 @@ export async function watchRead(
   // Yours on this couch (or on none, alone), and the couch's people's; each through its own moment. Watching together, what the
   // session's people said in it (since it began, while they're in it) comes through your clock, as yours does: the same clock.
   const [said, results, scoredAhead] = await Promise.all([
-    nightLines({ me: user.id, seasonId, episode: n, couch: ctx.couch, others: ctx.others, mark: ctx.mark, ms: mineThrough, session: mate?.id ?? null, since, heard }),
+    nightLines({ me: user.id, seasonId, episode: n, couch: ctx.couch, others: ctx.others, mark: ctx.mark, ms: mineThrough, session: mate?.id ?? null, since, heard, where }),
     // Community scoring, when the poll asks: what's been scored through your clock (the couch's 30 s behind it; your together
     // session's at once), or nothing new while the version it has holds.
-    scoring ? scoredFor(user.id, seasonId, n, ctx.couch, { at: mineThrough, session: mate?.id ?? null, end: runtimeOf(ctx.schedule, n) * 60_000 }, q.rv as string, ctx.couch ?? (q.games && isUuid(q.games) ? q.games : null)) : Promise.resolve(null),
+    scoring ? scoredFor(user.id, seasonId, n, ctx.couch, { at: mineThrough, session: mate?.id ?? null, end: runtimeOf(ctx.schedule, n) * 60_000, where }, q.rv as string, ctx.couch ?? (q.games && isUuid(q.games) ? q.games : null)) : Promise.resolve(null),
     // The night's next moments (night.ts): only for a phone that asks the night, so only with a ticket.
-    night && scoring ? scoredNext(seasonId, n) : Promise.resolve([]),
+    night && scoring ? scoredNext(seasonId, n, where) : Promise.resolve([]),
   ]);
   const end = runtimeOf(ctx.schedule, n) * 60_000;
   return {
@@ -445,13 +452,14 @@ export async function watchRead(
  * LATE_MS after it (the couch's taps reach you then; once research is in, any couch's marks time its results: W6). Generous: an
  * extra moment costs the phone one read.
  */
-async function scoredNext(seasonId: string, n: number): Promise<number[]> {
-  const { rows } = await pool.query<{ m: number }>(
-    `SELECT DISTINCT t.runtime_ms AS m FROM live_results r JOIN live_result_taps t ON t.result_id = r.id
+async function scoredNext(seasonId: string, n: number, where: Where): Promise<number[]> {
+  const { rows } = await pool.query<{ m: number; copy_ms: number | null; aired_ms: number | null }>(
+    `SELECT DISTINCT t.runtime_ms AS m, t.copy_ms, t.aired_ms FROM live_results r JOIN live_result_taps t ON t.result_id = r.id
       WHERE r.season_id = $1 AND r.episode = $2 AND t.taken_back_at IS NULL`,
     [seasonId, n]
   );
-  return rows.flatMap((r) => [Number(r.m), Number(r.m) + LATE_MS]);
+  // (At its own minute for whoever made it, and at its minute on your clock for you.)
+  return rows.flatMap((r) => [Number(r.m), Number(r.m) + LATE_MS, placeFor(stampOf(Number(r.m), r), where) + LATE_MS]);
 }
 
 /** Community scoring's part of the read: their version now, and the results only when it isn't the one the poll has; with your games on `on`, as they'd
@@ -470,7 +478,7 @@ export async function sayAt(
   couchId: string | null,
   nIn: unknown,
   /** `key`: the phone's own for this line, the same however often it's sent (said-once.ts). */
-  body: { at?: unknown; kind?: unknown; text?: unknown; gif?: unknown; key?: unknown },
+  body: { at?: unknown; kind?: unknown; text?: unknown; gif?: unknown; key?: unknown; tapped?: unknown } & SaysCopy,
   src: GifSource | null,
   now = new Date()
 ): Promise<Reaction> {
@@ -512,6 +520,7 @@ export async function sayAt(
     saidIn: kind === "note" ? "note" : "watch",
     episode: n,
     atMs: Math.min(at, aired),
+    kept: keptOf(body, Math.min(at, aired), airingOf(ctx.schedule, n, now), now.getTime() - (tapOf(body.tapped, now.getTime()) ?? now.getTime())),
     // A GIF's words are "GIF", as in Chat, for whatever reads only words.
     text: text ?? "GIF",
     gif,
@@ -529,7 +538,7 @@ export async function sessionWrite(
   seasonId: string,
   couchId: string | null,
   nIn: unknown,
-  body: { at?: unknown; mode?: unknown; running?: unknown; ad?: unknown; beat?: unknown; leave?: unknown },
+  body: { at?: unknown; mode?: unknown; running?: unknown; ad?: unknown; beat?: unknown; leave?: unknown } & SaysCopy,
   now = new Date()
 ): Promise<SessionWrite> {
   const n = episodeNumber(nIn);
@@ -554,7 +563,7 @@ export async function sessionWrite(
   else {
     if (at === null) throw new HttpError(400, "at must be a moment of the episode, in ms");
     if (body.mode !== "stream" && body.mode !== "live") throw new HttpError(400, "mode must be stream or live");
-    session = await writeOwnSession(user.id, seasonId, n, ctx.couch, { at, mode: body.mode, running: body.running === true, ad: body.ad === true });
+    session = await writeOwnSession(user.id, seasonId, n, ctx.couch, { at, mode: body.mode, running: body.running === true, ad: body.ad === true, kept: keptOf(body, at, airingOf(ctx.schedule, n, now)) });
   }
   return { session, ...(await onWith(user, seasonId, ctx, n)) };
 }
