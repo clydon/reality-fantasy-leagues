@@ -1,0 +1,7 @@
+@import "../../../play/motion.css";
+/* The other sports' questions lab: the same two things football's has of its own (questions-lab/lab.css), a line of talk coming in and the shade behind a sheet. */
+@keyframes ql-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .ql-in { animation: ql-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both; }
+}
+.play-sheet::backdrop { background: rgba(4, 6, 10, 0.62); }
