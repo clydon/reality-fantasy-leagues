@@ -31,9 +31,9 @@ export function picturesOn(b: Ballot, has: Record<string, string>): Map<string, 
 const brief = (t: string) => (t.length > 30 ? t.split(/: | \(/)[0] : t);
 const tight = (t: string) => t.length > 15 || t.split(" ").some((w) => w.length > 8);
 
-function Cell({ a, n: has, pic, mark, won, size, onTap, i, calm, fresh, theirs, left }: {
+function Cell({ a, n: has, pic, mark, won, size, onTap, i, calm, fresh, theirs, left, pays }: {
   a: Award; n?: Nominee; pic?: string | null; mark: Mark; won: Nominee[]; size: Size; onTap?: () => void; i: number;
-  /** it was here a moment ago: nothing comes in but what's new */ calm?: boolean; fresh?: boolean; /** somebody else's: an empty place on it isn't yours to fill */ theirs?: boolean; /** our guess, where nobody picked: in one ink, where a pick has its colors */ left?: boolean;
+  /** it was here a moment ago: nothing comes in but what's new */ calm?: boolean; fresh?: boolean; /** somebody else's: an empty place on it isn't yours to fill */ theirs?: boolean; /** our guess, where nobody picked: in one ink, where a pick has its colors */ left?: boolean; /** long shots pay more: a right one says what it paid, every one of them */ pays?: boolean;
 }) {
   const n = mark === "held" ? undefined : has, off = mark === "wrong", small = size === "small";
   // Nobody's got a picture of it: its name has the place.
@@ -53,7 +53,7 @@ function Cell({ a, n: has, pic, mark, won, size, onTap, i, calm, fresh, theirs, 
       {mark === "right" && (
         <>
           <i aria-hidden className="absolute inset-x-0 top-0 h-[4px] bg-good" />
-          <b className={`type-num absolute top-0 ${fresh ? "bal-mark" : ""} bg-good py-[3px] text-good-foreground ${bare && size !== "film" ? "right-0 pl-2.5 pr-1 [clip-path:polygon(0_0,100%_0,100%_100%,7px_100%)]" : "left-0 pl-1.5 pr-3 [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]"} ${small ? "text-body" : "text-num"}`}>{(a.won?.paid ?? 1) > 1 || !a.flat ? `+${a.won?.paid ?? 1}` : <Check className={small ? "size-[17px]" : "size-[22px]"} strokeWidth={3.6} aria-hidden />}</b>
+          <b className={`type-num absolute top-0 ${fresh ? "bal-mark" : ""} bg-good py-[3px] text-good-foreground ${bare && size !== "film" ? "right-0 pl-2.5 pr-1 [clip-path:polygon(0_0,100%_0,100%_100%,7px_100%)]" : "left-0 pl-1.5 pr-3 [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]"} ${small ? "text-body" : "text-num"}`}>{pays ? `+${a.won?.paid ?? 1}` : <Check className={small ? "size-[17px]" : "size-[22px]"} strokeWidth={3.6} aria-hidden />}</b>
         </>
       )}
       {off && won[0] && <span className={`absolute ${fresh ? "bal-new" : ""} overflow-hidden rounded-[2px] shadow-[0_0_0_2px_var(--background)] ${small ? "right-1 top-1 h-[38px] w-[29px]" : "right-1.5 top-1.5 h-[56px] w-[42px]"}`}><Thumb n={won[0]} size="w185" className="absolute inset-0" /></span>}
@@ -85,7 +85,7 @@ export function Paper({ b, has, own, mark = () => "open", won = () => [], onTap,
 }) {
   const pics = picturesOn(b, has);
   const { film, faces, lines } = laidOut(b);
-  const cell = (a: Award, size: Size, i: number) => <Cell key={a.key} a={a} n={nomineeOf(a, has[a.key])} pic={pics.get(a.key)} mark={mark(a)} won={won(a)} size={size} i={still ? 0 : i} calm={calm} theirs={theirs} left={!!has[a.key] && !own[a.key]} fresh={fresh?.(a)} onTap={onTap && (() => onTap(a))} />;
+  const cell = (a: Award, size: Size, i: number) => <Cell key={a.key} a={a} n={nomineeOf(a, has[a.key])} pic={pics.get(a.key)} mark={mark(a)} won={won(a)} size={size} i={still ? 0 : i} calm={calm} theirs={theirs} left={!!has[a.key] && !own[a.key]} fresh={fresh?.(a)} pays={b.page.longShots} onTap={onTap && (() => onTap(a))} />;
   return (
     <div data-paper className="flex h-full flex-col gap-[2px]">
       {film && <div className="flex min-h-0 flex-[1.3]">{cell(film, "film", 0)}</div>}

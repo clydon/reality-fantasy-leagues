@@ -54,7 +54,8 @@ export function useHere(seasonId: string, leagueId: string) {
       const res = await ask(`/api/seasons/${seasonId}/ballot/people`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ league: leagueId, ...body }) });
       const said = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(said.error || "That didn’t go through");
-      await client.invalidateQueries({ queryKey: ballotKey(seasonId, leagueId) });
+      // (Somebody taken off has no page to ask for again.)
+      await client.invalidateQueries({ queryKey: ballotKey(seasonId, leagueId), predicate: (q) => method !== "DELETE" || q.queryKey.at(-1) !== body.seat });
       return said as T;
     };
     return { add: (name: string) => send<{ id: string; name: string }>("POST", { name }), drop: (seat: string) => send<{ ok: true }>("DELETE", { seat }) };

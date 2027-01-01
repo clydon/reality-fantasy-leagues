@@ -56,10 +56,10 @@ export function Handed() {
   return (
     <main data-at="handed" className="bal-page mx-auto flex max-w-[480px] flex-col bg-background">
       <div className="flex min-h-0 flex-1 flex-col justify-center px-4">
-        <Face f={holder} size={112} className="bal-in" />
+        <Face f={holder} size={112} className="bal-in self-start" />
         <h1 className="type-title mt-6"><FitLine sizes={[62, 56, 50, 44, 38, 32]}>{`${holder.name}’s in`}</FitLine></h1>
         <p className="type-body mt-3 text-[#c9d1e0] [text-wrap:balance]">{rest.length ? `${mine.length} picked, and we’ve guessed the other ${rest.length > 1 ? rest.length : "one"}.` : `All ${mine.length} picked.`} Now give the phone back{host ? ` to ${host.name}` : ""}.</p>
-        <div aria-hidden className="mt-6 flex h-[92px] gap-[3px]">{mine.slice(0, 5).map((a) => <span key={a.key} className="relative min-w-0 flex-1 overflow-hidden bg-card"><Thumb n={nomineeOf(a, a.pick)!} named={false} className="absolute inset-0" /></span>)}</div>
+        <div aria-hidden className="mt-6 flex h-[92px] gap-[3px]">{mine.slice(0, 5).map((a) => <span key={a.key} className="relative min-w-0 flex-1 overflow-hidden bg-card"><Thumb n={nomineeOf(a, a.pick)!} className="absolute inset-0" /></span>)}</div>
       </div>
       <div className="flex flex-none gap-2 px-4 pb-[max(20px,env(safe-area-inset-bottom,0px))] pt-4">
         {!!rest.length && <Press onClick={() => go("pick", rest[0].key)} className="flex-none px-4">Keep picking</Press>}

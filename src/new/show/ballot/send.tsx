@@ -97,7 +97,7 @@ async function draw(b: Ballot): Promise<Blob> {
     }
     if (right) {
       g.fillStyle = good; g.fillRect(x, y, w, 9);
-      const s = size === "small" ? 44 : 56, pay = a.won!.paid, label = b.page.longShots && !a.flat ? `+${pay}` : null;
+      const s = size === "small" ? 44 : 56, pay = a.won!.paid, label = b.page.longShots ? `+${pay}` : null;
       set(cap, s * 0.8);
       const tw = label ? g.measureText(label).width + 26 : s;
       const bx = !img && size !== "film" ? x + w - tw : x;
