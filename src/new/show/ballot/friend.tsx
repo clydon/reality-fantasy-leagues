@@ -4,10 +4,11 @@
 import { useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { useApp } from "./app";
-import { useBeside } from "./data";
-import { hasIn, nomineeOf, paysFor, weighed, winnersOf, type Award, type Friend, type Nominee } from "./model";
+import { useBeside, useHere } from "./data";
+import { hasIn, nomineeOf, paysFor, possessive, weighed, winnersOf, type Award, type Friend, type Nominee } from "./model";
 import { Paper, type Mark } from "./paper";
-import { Face, FitLine, Lettering, Small, Thumb, Top } from "./parts";
+import { Btn } from "../../ui/parts";
+import { Face, FitLine, Lettering, Press, Small, Thumb, Top } from "./parts";
 import { Say } from "./say";
 
 /** One half of a split: whose it is, and who they've got. */
@@ -28,7 +29,8 @@ function Half({ n, f, side, lit, pays }: { n: Nominee; f: Friend; side: "l" | "r
 }
 
 export function FriendPage({ f }: { f: Friend }) {
-  const { b, seasonId, leagueId, go, up, shut, couch } = useApp(), { begun } = b.page.night;
+  const { b, seasonId, leagueId, go, up, shut, couch, hand } = useApp(), { begun } = b.page.night;
+  const here = useHere(seasonId, leagueId);
   const beside = useBeside(seasonId, leagueId, f.id);
   const has = (a: Award) => hasIn(b, a, f);
   // (The same and the split: only what each of you picked. Two people who both left one haven't agreed on anything.)
@@ -49,6 +51,9 @@ export function FriendPage({ f }: { f: Friend }) {
         <span className="flex flex-none">{b.you && <Face f={b.you} size={64} />}<Face f={f} size={64} style={{ marginLeft: b.you ? -10 : 0 }} /></span>
         <span className="min-w-0 flex-1"><h1 className="type-title"><FitLine two="first" leading={0.9} sizes={[38, 34, 30, 26]}>{b.you ? `You and ${f.name}` : f.name}</FitLine></h1><span className="type-row mt-1.5 block text-[#c9d1e0]">{both.length ? `The same on ${same.length} of ${both.length}` : !f.picked ? `${f.name} hasn’t picked any yet` : !Object.keys(b.mine).length ? "You haven’t picked any yet" : "Nothing you’ve both picked yet"}</span></span>
       </div>
+      {/* (Typed in on a phone: whose, and where it's yours, the way back into their picks, or off it again.) */}
+      {f.phone && <p className="type-small px-4 pb-3 text-[#c9d1e0]">{f.yours ? `${f.name} is picking on your phone.` : `On ${possessive(f.phone)} phone.`}</p>}
+      {f.yours && !begun && <div className="grid grid-cols-2 gap-2 px-4 pb-4"><Press onClick={() => hand(f.id, f.picked ? "your-ballot" : "pick", f.picked ? undefined : b.awards[0].key)}>{f.picked ? "Their picks" : "Hand it over"}</Press><Btn data-take-off action={async () => { await here.drop(f.id); up("your-ballot"); }}>Take {f.name} off</Btn></div>}
       {!!both.length && <div className="flex px-4 pb-3.5" aria-hidden>{both.map(({ a, theirs: t }) => <i key={a.key} className={`mr-[3px] h-[10px] flex-1 -skew-x-[20deg] last:mr-0 ${a.pick === t ? "bg-foreground" : "bg-[#2a3346]"}`} />)}</div>}
       <div className="mx-4 mb-3 grid grid-cols-2 gap-1 rounded-[4px] bg-card p-1">{([["split", "Where you split"], ["theirs", `${f.name}’s ballot`]] as const).map(([k, t]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className={`type-button min-h-11 min-w-0 truncate rounded-[3px] px-2 ${tab === k ? "chosen" : "text-muted-foreground"}`}>{t}</button>)}</div>
       {tab === "split" ? (

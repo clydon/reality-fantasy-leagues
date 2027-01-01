@@ -7,13 +7,13 @@ import type { SeeKeyItem } from "@/lib/game/game-spec/index.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { Player } from "@/lib/game/types";
 import { storedAnswers, type AnswerRow } from "./answer-points";
-import { answerOnly, gameHere } from "./answers";
+import { gameHere } from "./answers";
 import type { SessionUser } from "./auth-helpers";
 import { awardWords } from "./award-asks";
 import { ballotAsk, openAwards, ready, sayWon, toldTo, wonOf, type Won } from "./award-night";
 import { askableAwards, seasonOf, type Award } from "./awards";
 import { HttpError, pool, withLeagueLock } from "./db";
-import type { Tap } from "./late-pick";
+import { lateMoment, tooLate, type Tap } from "./late-pick";
 import { MAX_NAME } from "./person-name";
 import type { GameHere } from "./season-games";
 import { nameWontDo } from "./typed";
@@ -159,6 +159,8 @@ export interface BallotPage {
   open: boolean;
   ownPace: boolean;
   you: string | null;
+  /** Read as somebody typed in on this phone has it: the seat of whoever's phone it is. */
+  holder?: string;
   /** In the game and not on its couch: who won is for their own screen. */
   guest: boolean;
   /** A pick's worth 1 to 10 by how likely it is, and the favorite's marked; otherwise a point each, and the most right wins. */
@@ -354,8 +356,13 @@ async function saidOf(r: Read): Promise<Map<string, { id: string; key: string }[
 const deservedFor = (r: Read, t: Told, said: Awaited<ReturnType<typeof saidOf>>, award: string): BallotDeserved | null => deservedOf(said.get(award) ?? [], r.me, knows(r, t.told, award), t.won.get(award)?.winners ?? []);
 
 /** The whole page. `at`: the moment of the broadcast somebody's watching (ms), for what's in by then; none is now. */
-export async function ballotPage(user: SessionUser, seasonId: string, league: unknown, at: number | null = null): Promise<BallotPage> {
-  const r = await readBallot(user, seasonId, league, { watching: true });
+export async function ballotPage(user: SessionUser, seasonId: string, league: unknown, at: number | null = null, seat: unknown = null): Promise<BallotPage> {
+  const own = await readBallot(user, seasonId, league, { watching: true });
+  // Somebody typed in on this phone, while it's in their hands: the page is theirs, as if they had one of their own.
+  const here = seat === null ? null : own.h.state.players.find((p) => p.id === seat && p.phone === user.id && !p.disabled);
+  if (seat !== null && !here) throw new HttpError(404, "They aren’t on your phone");
+  if (here && own.begun && !own.ownPace) throw new HttpError(409, "Picks closed when the show started");
+  const r: Read = here ? { ...own, me: here.id } : own;
   const [list, words, s, rows] = await Promise.all([askableAwards(seasonId), awardWords(seasonId), seasonOf(seasonId), storedAnswers(r.leagueId)]);
   const picks = picksOf(rows);
   const [t, said] = await Promise.all([asTold(r, list, at), saidOf(r)]);
@@ -381,7 +388,7 @@ export async function ballotPage(user: SessionUser, seasonId: string, league: un
   });
   const byWeight = list.map((a) => ({ key: a.key, won: t.won.get(a.key)?.winners ?? null, deserved: awards.find((x) => x.key === a.key)!.deserved }));
   return {
-    leagueId: r.leagueId, night: { name: s.show_name, startsAt: r.startsAt?.toISOString() ?? null, begun: r.begun }, open: r.ownPace ? awards.some((a) => !shut(r, t.told, a.key)) : !r.begun, ownPace: r.ownPace, you: r.me, guest: r.guest, longShots: r.way.longShots, leaves: r.way.left, awards,
+    leagueId: r.leagueId, night: { name: s.show_name, startsAt: r.startsAt?.toISOString() ?? null, begun: r.begun }, open: r.ownPace ? awards.some((a) => !shut(r, t.told, a.key)) : !r.begun, ownPace: r.ownPace, you: r.me, ...(here && own.me && { holder: own.me }), guest: r.guest, longShots: r.way.longShots, leaves: r.way.left, awards,
     ...peopleOf(r, picks, t, list), couchAwards: couchAwards(byWeight, seats(r).filter((p) => r.h.userOf(p.id)).length === 1),
   };
 }
@@ -463,27 +470,27 @@ export async function pickAward(user: SessionUser, seasonId: string, body: { lea
   const seat = body.seat === undefined || body.seat === null || body.seat === r.me ? r.h.state.players.find((p) => p.id === r.me) : r.h.state.players.find((p) => p.id === body.seat && p.phone === user.id);
   if (!seat) throw new HttpError(403, "Only whoever's phone they're on picks for them");
   const told = r.ownPace ? await toldTo(user.id, seasonId, r.h.mark) : new Set<string>();
+  let late = false;
   if (shut(r, told, a.key)) {
-    if (r.ownPace || body.tapped === undefined || seat.id !== r.me) throw new HttpError(409, r.ownPace ? "You’ve seen who won that one" : "Picks closed when the show started");
-    const had = { ...(picksOf(await storedAnswers(r.leagueId)).get(seat.id) ?? {}) };
-    if (pick === null) delete had[a.key];
-    else had[a.key] = pick;
-    await answerOnly(user, seasonId, r.leagueId, { answers: { [QUESTION]: Object.keys(had).length ? had : null }, tapped: body.tapped, wall: body.wall, moved: body.moved, phone: body.phone } as { tapped?: unknown } & Tap);
-  } else {
-    // (The start again, in the same breath as it's written.)
-    const inTime = "($1::boolean OR NOT EXISTS (SELECT 1 FROM season_episodes e WHERE e.season_id = $2 AND e.air_at <= now()))";
-    const { rowCount } =
-      pick === null
-        ? await pool.query(`UPDATE game_answers SET answer = answer - $3::text, updated_at = now() WHERE ${inTime} AND league_id = $4 AND player_id = $5 AND question = $6 AND episode = 1`, [r.ownPace, seasonId, a.key, r.leagueId, seat.id, QUESTION])
-        : await pool.query(
-            `INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, updated_at) SELECT $4, $5, $6, 1, $3::jsonb, $7, now() WHERE ${inTime}
-             ON CONFLICT (league_id, player_id, question, episode) DO UPDATE SET answer = game_answers.answer || EXCLUDED.answer, answered_by = EXCLUDED.answered_by, updated_at = now()`,
-            [r.ownPace, seasonId, JSON.stringify({ [a.key]: pick }), r.leagueId, seat.id, QUESTION, user.id]
-          );
-    if (!rowCount && pick !== null) throw new HttpError(409, "Picks closed when the show started");
+    if (r.ownPace) throw new HttpError(409, "You’ve seen who won that one");
+    // Tapped before it started, on a phone with no signal: it counts, by when it was tapped (late-pick.ts). Each award by itself, so one that's come since about another doesn't lose it.
+    const when = body.tapped === undefined ? null : await lateMoment(user.id, body);
+    if (when === null || when >= r.startsAt!.getTime()) throw new HttpError(409, tooLate(body.tapped) ?? "Picks closed when the show started");
+    late = true;
   }
+  // (The start again, in the same breath as it's written.)
+  const inTime = "($1::boolean OR NOT EXISTS (SELECT 1 FROM season_episodes e WHERE e.season_id = $2 AND e.air_at <= now()))", whenever = r.ownPace || late;
+  const { rowCount } =
+    pick === null
+      ? await pool.query(`UPDATE game_answers SET answer = answer - $3::text, updated_at = now(), late_at = CASE WHEN $7 THEN now() ELSE late_at END WHERE ${inTime} AND league_id = $4 AND player_id = $5 AND question = $6 AND episode = 1`, [whenever, seasonId, a.key, r.leagueId, seat.id, QUESTION, late])
+      : await pool.query(
+          `INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, updated_at, late_at) SELECT $4, $5, $6, 1, $3::jsonb, $7, now(), CASE WHEN $8 THEN now() END WHERE ${inTime}
+           ON CONFLICT (league_id, player_id, question, episode) DO UPDATE SET answer = game_answers.answer || EXCLUDED.answer, answered_by = EXCLUDED.answered_by, updated_at = now(), late_at = COALESCE(EXCLUDED.late_at, game_answers.late_at)`,
+          [whenever, seasonId, JSON.stringify({ [a.key]: pick }), r.leagueId, seat.id, QUESTION, user.id, late]
+        );
+  if (!rowCount && pick !== null) throw new HttpError(409, "Picks closed when the show started");
   const picks = picksOf(await storedAnswers(r.leagueId));
-  const mine = (r.me && picks.get(r.me)?.[a.key]) || null;
+  const mine = picks.get(seat.id)?.[a.key] ?? null;
   return { key: a.key, pick: picks.get(seat.id)?.[a.key] ?? null, ...sharesOf(r, picks, a.key, up, mine, false), guesses: withLeft(ballotOf(list, {}, {}, r.way), picks.get(seat.id), seat.id).left };
 }
 

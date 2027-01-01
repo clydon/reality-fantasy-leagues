@@ -8,7 +8,7 @@ import { ask, keepPick, takenOut } from "../../outbox";
 import { toast } from "../../ui/toast";
 import { ballotFrom, withNight, withPick, withSaid, type Ballot } from "./model";
 
-export const ballotKey = (seasonId: string, leagueId: string) => ["new-design", "ballot", seasonId, leagueId] as const;
+export const ballotKey = (seasonId: string, leagueId: string, seat: string | null = null) => ["new-design", "ballot", seasonId, leagueId, ...(seat ? ["for", seat] : [])] as const;
 const urlOf = (seasonId: string, leagueId: string) => `/api/seasons/${seasonId}/ballot?league=${leagueId}`;
 export async function readJson<T>(url: string): Promise<T> {
   const res = await ask(url);
@@ -17,32 +17,47 @@ export async function readJson<T>(url: string): Promise<T> {
   return body as T;
 }
 
-/** The whole of it, read again every so often: friends fill theirs in, and on the night winners come in. */
-export function useBallot(seasonId: string, leagueId: string): { b: Ballot | null; failed: boolean; again: () => void } {
-  const r = useQuery({ queryKey: ballotKey(seasonId, leagueId), queryFn: () => readJson<BallotPage>(urlOf(seasonId, leagueId)), staleTime: 15_000, refetchInterval: (x) => (x.state.data?.night.begun && !x.state.data.ended ? 20_000 : 90_000) });
+/** The whole of it (`seat`: as somebody typed in on this phone has it), read again every so often: friends fill theirs in, and on the night winners come in. */
+export function useBallot(seasonId: string, leagueId: string, seat: string | null = null): { b: Ballot | null; failed: boolean; again: () => void } {
+  const r = useQuery({ queryKey: ballotKey(seasonId, leagueId, seat), queryFn: () => readJson<BallotPage>(`${urlOf(seasonId, leagueId)}${seat ? `&for=${encodeURIComponent(seat)}` : ""}`), staleTime: 15_000, refetchInterval: (x) => (x.state.data?.night.begun && !x.state.data.ended ? 20_000 : 90_000) });
   const b = useMemo(() => (r.data ? ballotFrom(r.data) : null), [r.data]);
   const { refetch } = r;
   return { b, failed: r.isError && !r.data, again: useCallback(() => void refetch(), [refetch]) };
 }
 
 /** One pick, drawn with the tap. The last one tapped on an award is the one that stands, whatever order they're heard back in. */
-export function usePick(seasonId: string, leagueId: string): (award: string, pick: string) => void {
+export function usePick(seasonId: string, leagueId: string, seat: string | null = null): (award: string, pick: string) => void {
   const client = useQueryClient();
   const turn = useRef(new Map<string, number>());
   return useCallback((award: string, pick: string) => {
-    const key = ballotKey(seasonId, leagueId), now = (turn.current.get(award) ?? 0) + 1;
-    turn.current.set(award, now);
-    const last = () => turn.current.get(award) === now;
+    const key = ballotKey(seasonId, leagueId, seat), whose = `${seat ?? ""}:${award}`, now = (turn.current.get(whose) ?? 0) + 1;
+    turn.current.set(whose, now);
+    const last = () => turn.current.get(whose) === now;
     void client.cancelQueries({ queryKey: key });
     client.setQueryData<BallotPage>(key, (p) => p && withPick(p, award, pick));
     const url = `/api/seasons/${seasonId}/ballot`;
-    keepPick<Pick<BallotAward, "key" | "pick" | "picked" | "on"> & { guesses: Record<string, string> }>(`${leagueId}:ballot:${award}`, "POST", url, { do: "pick", league: leagueId, award, pick })
+    keepPick<Pick<BallotAward, "key" | "pick" | "picked" | "on"> & { guesses: Record<string, string> }>(`${leagueId}:ballot:${seat ? `${seat}:` : ""}${award}`, "POST", url, { do: "pick", league: leagueId, award, pick, ...(seat && { seat }) })
       .then((r) => { if (r !== "waiting" && last()) client.setQueryData<BallotPage>(key, (p) => p && withSaid(p, r.body)); })
       .catch((e: Error) => {
         if (takenOut(e) || !last()) return;
         void client.invalidateQueries({ queryKey: key });
         toast.quiet(e.message);
       });
+  }, [client, seasonId, leagueId, seat]);
+}
+
+/** Somebody in the room with no phone: in by name, or off again. Each waits to hear back. */
+export function useHere(seasonId: string, leagueId: string) {
+  const client = useQueryClient();
+  return useMemo(() => {
+    const send = async <T,>(method: "POST" | "DELETE", body: Record<string, unknown>): Promise<T> => {
+      const res = await ask(`/api/seasons/${seasonId}/ballot/people`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ league: leagueId, ...body }) });
+      const said = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(said.error || "That didn’t go through");
+      await client.invalidateQueries({ queryKey: ballotKey(seasonId, leagueId) });
+      return said as T;
+    };
+    return { add: (name: string) => send<{ id: string; name: string }>("POST", { name }), drop: (seat: string) => send<{ ok: true }>("DELETE", { seat }) };
   }, [client, seasonId, leagueId]);
 }
 

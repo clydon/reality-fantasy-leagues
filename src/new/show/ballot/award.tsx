@@ -4,7 +4,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { ChevronRight, LayoutGrid, Play } from "lucide-react";
 import { useApp } from "./app";
-import { listed, nomineeOf, pickedBy, playWord, votedOn, weighed, type Award, type Friend, type Nominee } from "./model";
+import { listed, nomineeOf, pickedBy, playWord, possessive, votedOn, weighed, type Award, type Friend, type Nominee } from "./model";
 import { Close, Face, FitLine, Going, Lettering, Press, Thumb, Worth } from "./parts";
 import { ahead, bigOf, cardsOf, lineUpOf, sized, useLarge, useMark, useTint } from "./pictures";
 import { Everybody, More, Playing } from "./sheets";
@@ -244,7 +244,7 @@ function useAfter<T>(now: T): T {
 }
 
 export function AwardCard({ a }: { a: Award }) {
-  const { b, pick, go, leave, shut } = useApp();
+  const { b, pick, go, leave, shut, holder } = useApp();
   const mine = nomineeOf(a, a.pick), after = useAfter(mine?.key), shown = nomineeOf(a, after), last = nomineeOf(a, useAfter(after));
   const [from, setFrom] = useState<{ x: number; y: number; k: number } | null>(null);
   const [dir, setDir] = useState(0);
@@ -294,8 +294,8 @@ export function AwardCard({ a }: { a: Award }) {
   const other = useCallback((n: Nominee) => now.current(n), []);
   const on = () => {
     if (sweep) return;
-    if (rest) return go("youre-in");
-    if (!next) return go("your-ballot");
+    if (rest) return go(holder ? "handed" : "youre-in");
+    if (!next) return go(holder ? "handed" : "your-ballot");
     setSweep({ to: next.key, name: next.called, what: next.about });
     setTimeout(() => { setFrom(null); setDir(0); setLanded(false); go("pick", next.key); }, 330);
     setTimeout(() => setSweep(null), 900);
@@ -312,9 +312,9 @@ export function AwardCard({ a }: { a: Award }) {
   const shadow = "[text-shadow:0_1px_8px_rgba(0,0,0,.7)]";
   const head = (
     <div className="relative z-20 flex h-[46px] items-center justify-between pl-1.5 pr-1.5">
-      <Close onClick={leave} label="Leave your ballot" />
+      <Close onClick={leave} label={holder ? "Hand it back" : "Leave your ballot"} />
       {mine && <b className={`type-bar-title min-w-0 flex-1 pl-1 ${shadow}`}><FitLine two sizes={[18, 17, 16]} least={13} leading={0.98}>{a.called}</FitLine></b>}
-      <button type="button" onClick={() => go("your-ballot")} className={`nd-press type-button flex h-11 items-center gap-2 rounded-[3px] px-2.5 ${shadow}`}><LayoutGrid className="size-5" aria-hidden />Your ballot</button>
+      <button type="button" onClick={() => go("your-ballot")} className={`nd-press type-button flex h-11 items-center gap-2 rounded-[3px] px-2.5 ${shadow}`}><LayoutGrid className="size-5" aria-hidden />{holder ? `${possessive(holder.name)} ballot` : "Your ballot"}</button>
     </div>
   );
   const bar = firsts ? <Five of={b.first} at={a.key} /> : <div className="h-[4px]" />;

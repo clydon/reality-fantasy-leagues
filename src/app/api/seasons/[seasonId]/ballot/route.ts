@@ -6,7 +6,7 @@ import { HttpError } from "@/lib/server/db";
 import { tapOn } from "@/lib/server/late-pick";
 
 // An award show's ballot (ballot.ts; docs/PLAN-award-shows.md, section 6). `league` is the game.
-//   GET   ?league=&at=            the whole page. `at`: the moment of the broadcast you're watching, in ms; none is now
+//   GET   ?league=&at=&for=<seat>   the whole page; `for`, as somebody typed in on this phone has it, while it's in their hands. `at`: the moment of the broadcast you're watching, in ms; none is now
 //         ?league=&award=&more=   everything about one nominee
 //         ?league=&with=<seat>&at=   you and one friend: the same, and where you split
 //   POST  { do: "pick", league, award, pick | null, seat?, tapped? }   one pick; `seat`: somebody typed in on this phone
@@ -23,7 +23,7 @@ export const GET = apiRoute(async (req, { params }: Params) => {
   if (q.has("more")) return NextResponse.json(await nomineeMore(user, seasonId, q.get("league"), q.get("award"), q.get("more")));
   const at = q.has("at") ? clock(Number(q.get("at"))) : null;
   if (q.has("with")) return NextResponse.json(await ballotBeside(user, seasonId, q.get("league"), q.get("with"), at));
-  return NextResponse.json(await ballotPage(user, seasonId, q.get("league"), at));
+  return NextResponse.json(await ballotPage(user, seasonId, q.get("league"), at, q.get("for")));
 });
 
 export const POST = apiRoute(async (req, { params }: Params) => {

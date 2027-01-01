@@ -32,7 +32,7 @@ import { raceStep } from "@/lib/sports/race";
 import { useRegisterWeekShow } from "../sports/week-show";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, ChartColumn, ChevronRight, ListOrdered, LogOut, SlidersHorizontal } from "lucide-react";
+import { BookOpen, ChartColumn, ChevronRight, ListOrdered, LogOut, SlidersHorizontal, UserPlus } from "lucide-react";
 import { lockOf, lockTime } from "../clock";
 import { JoinStart } from "../couch/join-game";
 import { setCouch, useHome, couches, useAfterCouch, useAfterReveal, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
@@ -72,6 +72,7 @@ import { useLeave } from "../manage/leave";
 import { GameSettingsPage, useGameSettingsPage } from "../manage/settings-page";
 import { BallotGame } from "./ballot/page";
 import { isBallotGame } from "./ballot/open";
+import { toHere } from "./ballot/place";
 import { LeaguePage } from "./league-page";
 import { HowItWorksPage } from "./how-it-works";
 import { ScoringPage, hasScoring, useScoringPage } from "./scoring-page";
@@ -947,6 +948,11 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
         <Sheet open={inviting} onOpenChange={setInviting} title={`Invite to ${nameAlone(g)}`} subtitle={show.header?.show.name}>
           <div data-invite-sheet className="pb-2">
             <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} every />
+            {/* (A party: whoever's here with no phone picks on this one.) */}
+            <Btn wide data-no-phone className="mt-3" onClick={() => { setInviting(false); toHere(); }}>
+              <UserPlus className="size-5" aria-hidden />
+              Somebody here with no phone?
+            </Btn>
           </div>
         </Sheet>
       )}

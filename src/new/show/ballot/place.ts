@@ -2,15 +2,24 @@
 
 // Where somebody is in a ballot: one page of it at a time, in the address (`?b=`), so the phone's Back goes from one to the last and a link opens on any of them. Its sheets have Back of their own
 // (ui/sheet-history.ts).
-//   your-ballot   pick.<award>   youre-in   friend.<seat>   tell.<award>   winner.<award>   covered   end   awards   send
+// `&for=<seat>`: this phone's in the hands of somebody typed in on it (pass.tsx), and every page of it is theirs till it's handed back.
+//   here (who's it for?)   handed   your-ballot   pick.<award>   youre-in   friend.<seat>   tell.<award>   winner.<award>   covered   end   awards   send
 import { useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 
-const PARAM = "b";
+const PARAM = "b", FOR = "for";
 export interface Place { at: string; id?: string }
 const nameOf = (p: Place) => (p.id ? `${p.at}.${p.id}` : p.at);
 const placeOf = (v: string | null): Place | null => { if (!v) return null; const i = v.indexOf("."); return i < 0 ? { at: v } : { at: v.slice(0, i), id: v.slice(i + 1) }; };
-const addressOf = (p: Place) => { const u = new URL(window.location.href); u.searchParams.set(PARAM, nameOf(p)); return u; };
+const addressOf = (p: Place, seat?: string | null) => {
+  const u = new URL(window.location.href);
+  u.searchParams.set(PARAM, nameOf(p));
+  if (seat) u.searchParams.set(FOR, seat);
+  else if (seat === null) u.searchParams.delete(FOR);
+  return u;
+};
+/** To the page that asks who it's for, from a sheet that's over the ballot. */
+export const toHere = () => window.history.pushState(null, "", addressOf({ at: "here" }, null));
 
 interface Entries { currentEntry: { index: number } | null; entries(): { url: string | null }[] }
 /** The page Back would go to. */
@@ -40,5 +49,10 @@ export function usePlace() {
     if (behind() === to.href) window.history.back();
     else window.history.replaceState(null, "", to);
   }, []);
-  return { place, go, instead, up };
+  /** Into somebody else's hands (their seat), or back in yours (null). Handed back, theirs isn't a Back away. */
+  const hand = useCallback((seat: string | null, at: string, id?: string) => {
+    settle();
+    window.history[seat ? "pushState" : "replaceState"](null, "", addressOf({ at, id }, seat));
+  }, []);
+  return { place, seat: params.get(FOR), go, instead, up, hand };
 }

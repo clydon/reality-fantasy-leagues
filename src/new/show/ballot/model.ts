@@ -60,6 +60,8 @@ export const points = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
 export const weighed = (b: Ballot, a: Award) => b.page.longShots && !a.flat;
 /** What the one button that plays says. */
 export const playWord = (n: Nominee) => (n.play?.is === "listen" ? "Listen" : n.play?.is === "scene" ? "Scene" : "Trailer");
+/** "Walt's", "Chris'". */
+export const possessive = (name: string) => (/s$/i.test(name) ? `${name}’` : `${name}’s`);
 export const listed = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 /** What it's called on a lettering or a tile: a film's own name, or the film somebody's up for. */
 export const titleOf = (n: Nominee) => (n.kind === "work" || n.kind === "cover" ? n.name : n.for || n.name);

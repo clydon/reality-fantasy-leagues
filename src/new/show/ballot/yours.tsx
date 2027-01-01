@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Ellipsis, Send, UserPlus } from "lucide-react";
 import { lockTime } from "../../clock";
 import { useApp } from "./app";
-import { besides, filmOf, nomineeOf, ord, winnersOf, type Award, type Nominee } from "./model";
+import { besides, filmOf, nomineeOf, ord, possessive, winnersOf, type Award, type Nominee } from "./model";
 import { IsIn } from "./night";
 import { Crowd, Paper, type Mark } from "./paper";
 import { Face, FitLine, Going, Lettering, Press, Thumb } from "./parts";
@@ -15,31 +15,32 @@ import { Face, FitLine, Going, Lettering, Press, Thumb } from "./parts";
 const last = new Map<string, Record<string, string>>();
 
 export function YourBallot() {
-  const { b, leagueId, go, leave, menu, invite, shut, reveal } = useApp(), { page } = b;
+  const { b, leagueId, go, leave, menu, invite, shut, reveal, holder } = useApp(), { page } = b;
+  const whose = `${leagueId}:${holder?.id ?? ""}`;
   const begun = page.night.begun, all = b.awards.length, mine = Object.keys(b.mine).length, left = b.awards.filter((a) => !a.pick && !shut(a));
   const mark = (a: Award): Mark => (a.covered ? "covered" : a.won && a.won.right !== null ? (a.won.right ? "right" : "wrong") : "open");
   const stood = (a: Award) => `${a.pick ?? ""} ${mark(a)}`;
-  const [was] = useState(() => (mine ? last.get(leagueId) : undefined));
-  useEffect(() => { last.set(leagueId, Object.fromEntries(b.awards.map((a) => [a.key, stood(a)]))); });
+  const [was] = useState(() => (mine ? last.get(whose) : undefined));
+  useEffect(() => { last.set(whose, Object.fromEntries(b.awards.map((a) => [a.key, stood(a)]))); });
   const told = b.awards.some((a) => a.won), playing = page.people.filter((p) => p.playing);
   const people = begun
     ? playing.map((p) => ({ f: p, top: p.points, under: p.name, you: p.you }))
     : b.others.map((f) => ({ f, top: mine ? besides(b, f).same : f.picked, under: f.name })).sort((x, y) => y.top - x.top);
   const waiting = b.awards.filter((a) => a.covered);
-  const starts = page.night.startsAt && !begun ? lockTime(Date.parse(page.night.startsAt)) : null;
+  const starts = page.night.startsAt && !begun ? lockTime(Date.parse(page.night.startsAt)).replace(/^[A-Z][a-z]{2}, (?=[A-Z][a-z]{2} \d)/, "") : null; // (Beside the page's name there's room for the date or the day, not both.)
   return (
     <main data-at={begun ? "ballot-night" : "ballot-before"} className="bal-page-tall mx-auto flex max-w-[480px] flex-col overflow-hidden bg-background">
       <div className="flex h-[56px] flex-none items-center gap-0.5 pl-1 pr-1">
         <button type="button" aria-label="Back" onClick={leave} className="nd-press grid size-11 flex-none place-items-center"><ChevronLeft className="size-6" aria-hidden /></button>
-        <div className="min-w-0 flex-1 pr-3"><h1 className="type-title"><FitLine sizes={[34, 32, 30, 28, 26, 24, 22]}>Your ballot</FitLine></h1></div>
+        <div className="min-w-0 flex-1 pr-3"><h1 className="type-title"><FitLine sizes={[34, 32, 30, 28, 26, 24, 22, 20]}>{holder ? `${possessive(holder.name)} ballot` : "Your ballot"}</FitLine></h1></div>
         {begun && b.you?.playing ? (
-          <span className="flex items-baseline gap-2"><b className="type-score text-headline-card">{b.you.points}</b><span className="type-row text-[#c9d1e0]">{told && b.you.place ? ord(b.you.place) : page.longShots ? "points" : "right"}</span></span>
+          <span className="flex items-baseline gap-2"><b className="type-score text-headline-card">{b.you.points}</b><span className="type-row text-[#c9d1e0]">{told && b.you.place && playing.length > 1 ? ord(b.you.place) : page.longShots ? "points" : "right"}</span></span>
         ) : (
           <span className="flex-none text-right"><b className="type-row block leading-[1.2]">{!mine ? "None yet" : mine < all ? `${mine} of ${all} yours` : `All ${all} yours`}</b>{starts && <span className="type-small block leading-[1.2] text-muted-foreground">Closes {starts}</span>}</span>
         )}
-        <button type="button" aria-label="Options" onClick={menu} className="nd-press grid size-11 flex-none place-items-center"><Ellipsis className="size-5" aria-hidden /></button>
+        {holder ? <span className="w-2" /> : <button type="button" aria-label="Options" onClick={menu} className="nd-press grid size-11 flex-none place-items-center"><Ellipsis className="size-5" aria-hidden /></button>}
       </div>
-      {people.length > (begun ? 1 : 0) && (
+      {!holder && people.length > (begun ? 1 : 0) && (
         <div className="flex-none pb-2.5 pt-1">
           {!begun && <p className="type-small px-3 pb-2 text-[#c9d1e0]">{mine ? "How many of theirs are the same as yours" : "How many they’ve picked so far"}</p>}
           <Crowd list={people} onTap={(f) => go("friend", f.id)} />
@@ -53,13 +54,15 @@ export function YourBallot() {
           <p className="type-row px-1 text-[#c9d1e0]">{b.you?.playing ? (mine < all ? `Picks are closed. We guessed the ${all - mine} you left.` : "Picks are closed.") : "It’s started. Picks are closed."}</p>
         ) : left.length ? (
           <>
-            {invite && <Press onClick={invite} className="!px-3.5"><UserPlus className="size-5" aria-hidden />Invite</Press>}
+            {holder && !!mine && <Press onClick={() => go("handed")} className="!px-4">Done</Press>}
+            {invite && !holder && <Press onClick={invite} className="!px-3.5"><UserPlus className="size-5" aria-hidden />Invite</Press>}
             {mine ? <Going className="flex-1" line={left.length > 1 ? "We’ve guessed them for now" : "We’ve guessed it for now"} onClick={() => go("pick", left[0].key)}>Pick the other {left.length > 1 ? left.length : "one"}</Going> : <Press tone="go" className="flex-1" onClick={() => go("pick", left[0].key)}>Make your picks</Press>}
           </>
         ) : mine ? (
           <>
-            {invite && <Press onClick={invite} className="!px-3.5"><UserPlus className="size-5" aria-hidden />Invite</Press>}
-            <Press tone="go" className="flex-1" onClick={() => go("send")}><Send className="size-[18px]" aria-hidden />Send your ballot</Press>
+            {holder && !!mine && <Press onClick={() => go("handed")} className="!px-4">Done</Press>}
+            {invite && !holder && <Press onClick={invite} className="!px-3.5"><UserPlus className="size-5" aria-hidden />Invite</Press>}
+            {!holder && <Press tone="go" className="flex-1" onClick={() => go("send")}><Send className="size-[18px]" aria-hidden />Send your ballot</Press>}
           </>
         ) : <p className="type-row px-1 text-[#c9d1e0]">You&rsquo;re looking on.</p>}
       </div>

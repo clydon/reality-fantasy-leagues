@@ -3,7 +3,7 @@
 // What every page of a ballot has to hand: the ballot, where you are in it and how to go elsewhere, and your taps.
 import { createContext, useContext, type ReactNode } from "react";
 import type { useNight } from "./data";
-import type { Award, Ballot } from "./model";
+import type { Award, Ballot, Friend } from "./model";
 
 export interface BallotApp {
   b: Ballot;
@@ -14,6 +14,9 @@ export interface BallotApp {
   up: (at: string, id?: string) => void;
   /** Another page in this one's place. */
   instead: (at: string, id?: string) => void;
+  /** Whose hands this phone's in, where that's somebody typed in on it: every page is theirs, and ends with handing it back. */
+  holder: Friend | null;
+  hand: (seat: string | null, at: string, id?: string) => void;
   /** Out of it: where the show's games are. */
   leave: () => void;
   /** The game's ⋯. */
