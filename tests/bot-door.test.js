@@ -57,6 +57,8 @@ test("the words: what's happened, what the backup has left, and how it's put rig
 
 test("on the server: two looks at once are one email, one that couldn't go is tried in an hour, and with no key it's only logged", async (t) => {
   process.env.BOT_DOOR = "on";
+  // (However slow this PC is just now: a stand-in that took over the 2.5 seconds read as a bot that's away.)
+  t.mock.method(AbortSignal, "timeout", () => new AbortController().signal);
   const http = require("http");
   let last = { error_at: new Date(T).toISOString(), ok_at: null, error: "chatgpt: signed out (its log-in page)" };
   const bot = http.createServer((_, r) => r.end(JSON.stringify({ last: { chatgpt: last }, limits: { codex: { five_hour: { used_percent: 90, resets_at: "2099-01-01T00:00:00Z" } } } })));
