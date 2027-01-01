@@ -72,6 +72,8 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart
     const skipped = await along.secs(p);
     is(skipped > five + 180 + 90 && skipped < five + 180 + 260, "Skipped ads: on by about a break", [mmss(five + 180), mmss(skipped)]);
     await shot("1-skipped");
+    // (A button that's just changed doesn't hear a tap for most of a second.)
+    await p.waitForTimeout(1000);
     await seen("[data-late-undo]").first().click();
     await p.waitForTimeout(600);
     is(near(await along.secs(p), five + 180, 12), "...and Undo is where they were", mmss(await along.secs(p)));

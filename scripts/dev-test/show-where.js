@@ -37,6 +37,8 @@ async function start(p, { copy = null, at = null, timeout = 60_000 } = {}) {
   await wait(p, 400);
 }
 async function open(p) {
+  // (Told where to put their television, there's only going on from it.)
+  if ((await seen(p, "[data-go]").count()) && !(await seen(p, "[data-clock], [data-set]").count())) await go(p);
   if (!(await seen(p, '[role="dialog"] [data-where]').count())) await seen(p, "[data-clock], [data-set]").first().click();
   await seen(p, '[role="dialog"] [data-where]').waitFor({ timeout: 10_000 });
   await wait(p, 400);

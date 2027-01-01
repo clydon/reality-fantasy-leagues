@@ -93,7 +93,7 @@ async function main() {
     const seen = (sel) => p.locator(sel).filter({ visible: true });
     const tap = async (sel, ms = 450) => { await seen(sel).first().click({ timeout: 10_000 }); await p.waitForTimeout(ms); };
     const go = async (n, saved = null, answer = null) => {
-      await p.goto(`${BASE}/robots.txt`, { waitUntil: "load" });
+      await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
       await p.evaluate(([sid, n, v, a]) => {
         for (const k of Object.keys(localStorage)) if (k.startsWith("gys-watch") || k.startsWith("gys-live-behind") || k === "gys.in-hand") localStorage.removeItem(k);
         if (v) localStorage.setItem(`gys-watch:${sid}:${n}`, JSON.stringify(v));

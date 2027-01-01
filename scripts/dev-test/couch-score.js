@@ -107,7 +107,7 @@ async function main() {
     /** The game opened with this clock on the phone (null: nobody's said where they are), left `ago` minutes back. */
     const go = async (clock, ago = 0) => {
       // (Left first: a page tells the server where you were as it closes, and that would put the place back.)
-      await p.goto(`${BASE}/robots.txt`, { waitUntil: "load" });
+      await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
       await p.waitForTimeout(1200);
       await pool.query("DELETE FROM sports_places WHERE league = $1", [world.league]);
       await p.evaluate(([k, l, c, left]) => {
