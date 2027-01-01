@@ -362,7 +362,7 @@ function cardOf(g: Alone, a: Asked, now: number, onSkip: () => void, numbers?: {
     pile,
     on,
     waiting: phase === "ask" ? g.inAlready(now) : [],
-    told: call ? { right: off ? null : (call.right?.[0] ?? null), fact: factOf(g.plays, v, st!, off, g.off || !!st!.why), points: netOf(paid) } : null,
+    told: call ? { right: off ? null : (call.right?.[0] ?? null), fact: factOf(g.plays, v, st!, off, g.off || !!st!.why, quickOf(make.part?.asks)?.sport.fact), points: netOf(paid) } : null,
     note: call ? <Came g={g} a={a} v={v} now={now} /> : phase === "closed" ? (g.dark ? "No signal. " : "") + (a.late ? snapped(a) : `We’ll know ${known(g, a)}`) : null,
     words,
     onSkip: g.room ? onSkip : undefined,
@@ -407,15 +407,15 @@ export function cameOf(g: Alone, a: Asked, v: CallView, now: number): ReturnType
   const st = g.standing(a, now);
   const was = resultOf(v, a.q.make, st, g.facts.sides, a.mine?.answer ?? null);
   // What happened as a sentence, and what you said beside it: "A touchdown before halftime. Not this time. You said No" reads as if there wasn't one.
-  const why = whyWords(st.why, { who: ((n) => (n ? surnameOf(n) : null))(g.facts.people[st.who ?? ""]?.name), team: g.facts.sides.find((s) => s.id === v.team)?.short });
+  const why = whyWords(st.why, { snap: !paceWords(LEAGUE).began, who: ((n) => (n ? surnameOf(n) : null))(g.facts.people[st.who ?? ""]?.name), team: g.facts.sides.find((s) => s.id === v.team)?.short });
   const r = { ...was, what: why ?? (st.answer === "off" && g.off ? "The game was stopped" : was.what.replace(/^A touchdown/, "There was a touchdown")), how: was.how.replace(/^Not this time\. /, "") };
   const w = a.q.make.part;
   if (w?.asks?.kind !== "total" || w.asks.of || st.answer !== "no" || st.now !== 0) return r;
   return { ...r, what: w.to.kind !== "period" ? "Nobody scored" : w.to.period === 1 ? "No points in the 1st quarter" : w.to.period === 2 ? "No points by halftime" : `No points by the end of the ${ordinal(w.to.period)}` };
 }
 
-/** Yours was after the ball had been snapped on it, which nobody's phone could know till ESPN had the play. */
-export const snapped = (a: Asked) => `You answered after the snap${a.mine?.bet ? `, so your ${a.mine.bet} came back` : ""}`;
+/** Yours was after the ball had been snapped on it, or play had begun again, which nobody's phone could know till ESPN had the play. */
+export const snapped = (a: Asked) => `You answered after ${paceWords(LEAGUE).began ? "play started again" : "the snap"}${a.mine?.bet ? `, so your ${a.mine.bet} came back` : ""}`;
 
 /** When it'll be known, in words. */
 const known = (g: Alone, a: Asked): string => knownWhen(a.q.make, g.plays);

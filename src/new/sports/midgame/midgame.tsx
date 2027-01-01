@@ -104,7 +104,7 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
   const others = mid.said.filter((x) => !x.you);
   const on: OnTable[] = [...(mine ? [{ who: mid.meId, name: "You", you: true, answer: mine, bet: told ? (mid.paid?.bet ?? null) : bet }] : []), ...others.map((x) => ({ who: x.userId ?? x.who, name: x.name, you: false, bot: x.bot, answer: x.answer, bet: x.bet ?? null }))];
   const was = told && item.make ? resultOf(v, item.make, s, sides, mine) : null;
-  const why = whyWords(s.why, { who: s.who ? surname(mid.nameOf(s.who) ?? "") || null : null, team: sides.find((x) => x.id === v.team)?.short });
+  const why = whyWords(s.why, { who: s.who ? surname(mid.nameOf(s.who) ?? "") || null : null, team: sides.find((x) => x.id === v.team)?.short, snap: !paceWords(league).began });
   const r = was && why ? { ...was, what: why } : was;
   const had = told ? others.filter((x) => x.answer === s.answer) : [];
   const off = told && s.answer === "off";
