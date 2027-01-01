@@ -421,7 +421,8 @@ function RowWatches({ w, sides, league, more, onDoor }: { w: MidStand; sides: Si
       </span>
       {/* Your other calls are behind it: the one still climbing leads. */}
       <button type="button" data-wa-door="calls" aria-label={`Open your calls${more ? `, ${more} more` : ""}`} onClick={onDoor} className="nd-press flex h-full flex-none items-center gap-0.5 pl-1 pr-3 text-muted-foreground">
-        {more > 0 && <small className="type-small tabular-nums">{more} more</small>}
+        {/* (Narrower than that, what was asked has the room: the arrow's enough.) */}
+        {more > 0 && <small className="type-small tabular-nums max-[389px]:hidden">{more} more</small>}
         <ChevronRight className="size-4" aria-hidden />
       </button>
     </>
