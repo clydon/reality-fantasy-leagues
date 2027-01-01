@@ -6,7 +6,8 @@
 //           step, sam's screen has the score of his moment and no question from later; our server never sends him how one came out, or what anybody said to it, before he's there (the words of the later
 //           ones it does send, as it always has: the page keeps them back). riley's sent everybody's answers without a tap, and alex's page, opened again mid-game, still has alex's points
 //   pick    a game that's over, watched from a quarter and a clock picked on the screen: its next question answered the second it's up, and taken
-//   sizes   2, 6 and 12 of them with answers (--people), at 412, 390 and 360 wide (--width): a question, yours in, how it came out, the end and everybody's points, with nothing cut off or past an edge
+//   sizes   2, 6 and 12 of them with answers (--people), at 412, 390 and 360 wide (--width): a question, yours in, how it came out, the end and everybody's points, with nothing cut off or past an edge. On the
+//           longest one of the second half, or one of a kind (--kind=race)
 //   look    only pictures, live, at moments of the game (--at=01:18:46,02:10:11, the recording's own clock in UTC): a page from before there were questions, or a league that has none (--none: and that
 //           nothing asks, nothing's read for it and there's no switch)
 //   top     the two sides, their scores and the clock over the game, live and this far behind (--late=12,101, minutes), early on and at the end of it: nothing cut off, nothing touching
@@ -41,6 +42,8 @@ const BEHIND = Number(arg("behind", "20")) * 60_000;
 const HEIGHT = Number(arg("height", "844"));
 const CALLS = nums("calls", "");
 const NONE = args.includes("--none");
+/** sizes: looked at on one of this kind ("race"), not on the longest. */
+const KIND = arg("kind", "");
 const BASE = process.env.BASE || "http://localhost:3000";
 const readJson = (f) => JSON.parse(/\.gz$/.test(f) ? zlib.gunzipSync(fs.readFileSync(f)) : fs.readFileSync(f, "utf8"));
 const GAME = arg("game", "") ? readJson(arg("game", "")) : null;
@@ -384,7 +387,7 @@ async function sizes() {
         const four = (await db.query('SELECT id, username FROM "user" WHERE username = ANY($1)', [["alex", "riley", "jordan", "sam"].map(fixture.username)])).rows.sort((a, b) => a.username.localeCompare(b.username)).map((r) => r.id);
         const who = [four[0], four[2], four[1], four[3], ...ids].slice(0, people);
         // The one it's looked at on: the one with the most to fit in it, in the second half.
-        const look = plan.slice(6).reduce((a, x) => (x.view.lead.length + x.view.ask.length > a.view.lead.length + a.view.ask.length ? x : a));
+        const look = plan.find((x) => KIND && x.kind.endsWith(`-${KIND}`)) ?? plan.slice(6).reduce((a, x) => (x.view.lead.length + x.view.ask.length > a.view.lead.length + a.view.ask.length ? x : a));
         const left = Object.fromEntries(who.map((k) => [k, 200]));
         for (const [n, x] of plan.entries()) {
           const { rows } = await db.query("INSERT INTO midgame_calls (couch_id, league, event_id, play, at, make) VALUES ($1, $2, $3, $4, to_timestamp($5::float8 / 1000), $6) RETURNING id", [w.couchId, w.league, w.event, x.id, x.at, JSON.stringify(x.make)]);
@@ -454,13 +457,17 @@ async function pick() {
     await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}`, { waitUntil: "load" });
     await p.locator("[data-watch-from]").waitFor({ timeout: 90000 });
     await p.locator(`[data-watch-period="${from.period}"]`).click();
-    await p.locator("[data-watch-clock]").fill(from.clock.replace(":", ""));
+    // (As it's on the screen: hockey's runs up in the plays and down on television.)
+    const [m, s] = from.clock.split(":").map(Number);
+    const left = 20 * 60 - m * 60 - s;
+    const shown = w.league.startsWith("hockey/") ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : from.clock;
+    await p.locator("[data-watch-clock]").fill(shown.replace(":", ""));
     await shot(p, "pick-1-from");
     await p.locator('[data-play="watch-from"]').click();
     await p.waitForTimeout(1500);
     await shot(p, "pick-1-goes");
     const on = await there(p, UP, 90000);
-    ok(on, `asked, from ${from.period} ${from.clock}`, await text(p, ASK));
+    ok(on, `asked, from ${from.period} ${shown}`, await text(p, ASK));
     await shot(p, "pick-2-asked");
     if (!on) return;
     await p.locator(`${ASK} [data-mid-answer]`).first().click();
