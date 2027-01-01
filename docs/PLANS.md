@@ -1,6 +1,6 @@
 # Plans
 
-Every plan and working doc, with where it stands, and the order of the big work. Gone through against the code, git and [HOSTING.md](HOSTING.md)'s changelog on January 1, 2027 (release 5.74).
+Every plan and working doc, with where it stands, and the order of the big work. Gone through against the code, git and [HOSTING.md](HOSTING.md)'s changelog on January 1, 2027 (release 5.75).
 
 The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in hand is in [HANDOFF.md](HANDOFF.md). A plan's own first lines say the same as its row here; what's under them may be older.
 
@@ -10,7 +10,7 @@ The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in han
 
 The same as HANDOFF's "Next", which has the detail.
 
-1. **The award shows' ballot** before the Golden Globes on January 10 (1223, 1225, 1231), then the other three sports' questions, the rest of the games' changes and Salary cap, each out as it's done (BACKLOG 1212; 1219, 1221, 1222; 1213, 1216).
+1. **The award shows' ballot** before the Golden Globes on January 10 (1225, 1231; [PLAN-award-shows.md](PLAN-award-shows.md)), then hockey's questions, the rest of the games' changes and Salary cap's pages, each out as it's done (BACKLOG 1212; 1219, 1221, 1222; 1213, 1216).
 2. **The drawings' answers, then their builds:** one watch along for the couch and the public (1146 and its group, 1198, 1211, 1218, 1220, 1229, 1230), the reveal and betting (1154, 1156, 1178 to 1180, 1214, 1217), Take a sip (1130).
 3. **The rest of the list for Thursday,** at the top of BACKLOG, in its groups.
 4. **With plenty of tokens:** rechecking the library (1166, 1167, 1140), what each moment is worth (1168), the known shows' scoring, one at a time (1183).
@@ -25,6 +25,7 @@ Everything else under "Partly live" and "Not started" waits for the user to pick
 
 | Plan | Where it stands | What's left |
 |---|---|---|
+| [PLAN-award-shows.md](PLAN-award-shows.md) | Its first two parts, adding one and a kind of its own, live since 5.75 (January 1) | The ballot before the Golden Globes on January 10, then parts D to L (BACKLOG 1223, 1225, 1231) |
 | [PLAN-lobbies.md](PLAN-lobbies.md) | Live since 5.60 (December 28), with a way in from Games since 5.61 | The email, longer lobbies, loading a show with your own ChatGPT, football from kickoff (BACKLOG 1109, 1110) |
 | [PLAN-show-nights.md](PLAN-show-nights.md) | Step 1, opinions on a live show, live since 5.54 (December 27) | Steps 2 to 4: what people saw, scored at your own pace, the votes turning over |
 | [PLAN-talk.md](PLAN-talk.md) | Slices 1 to 4 live: 5.8, 5.13, and the one Chat in 5.21 | 5, answering, and 6, the notes (BACKLOG 850) |
