@@ -468,6 +468,26 @@ async function main() {
   const after = await names(ember);
   check(byHand.every((x) => after.includes(x)) && byHand.join("|") === after.filter((x) => byHand.includes(x)).join("|"), "by hand: the name, the one added and the order stand, with the page and the paste both in after", [byHand, after]);
   check(after.some((x) => /Song/.test(x)), "its page, up later: the award our question left out is there the next day", after);
+  // ---- the desk's page of it ----
+  {
+    const at = async () => (await A.deskAwards(ember)).awards.find((x) => x.key === act.key).nominees.find((x) => x.name === "Flora Garnet");
+    await q("INSERT INTO award_facts (key, data) VALUES ('tmdb:person:990999', '{\"picture\":\"https://image.tmdb.org/t/p/h632/zt.jpg\"}') ON CONFLICT DO NOTHING");
+    await q("UPDATE award_nominees SET fact = 'tmdb:person:990999', facts_at = now() WHERE season_id = $1 AND award_key = $2 AND name = 'Flora Garnet'", [ember, act.key]);
+    const flora = await at();
+    check(/zt\.jpg$/.test(flora.picture) && flora.own, "the desk: a nominee with their picture", flora);
+    await A.fixAwards(ann, ember, { do: "picture", award: act.key, nominee: flora.key, wrong: true });
+    await F.fillAwardFacts(ember);
+    await A.pasteNominees(ann, ember, answerOf(emberDay));
+    const bare = await at();
+    check(bare.picture !== flora.picture && !bare.own && bare.taken, "the desk: a wrong picture's taken down and no look-up or answer puts it back", bare);
+    await A.fixAwards(ann, ember, { do: "picture", award: act.key, nominee: flora.key, wrong: false });
+    check(!(await at()).taken, "the desk: and it can be looked for again");
+    const item = async () => (await A.awardsInboxItems()).find((x) => x.href.includes(ember));
+    await q("UPDATE award_nominees SET state = 'ask' WHERE season_id = $1 AND award_key = $2 AND key = $3", [ember, act.key, flora.key]);
+    check(/1 name to check/.test((await A.awardsRow(ember)).line) && (await item())?.href === `/desk/season/${ember}/awards`, "the desk: somebody only one source has is in the Inbox", [await A.awardsRow(ember), await item()]);
+    await A.fixAwards(ann, ember, { do: "nominee", award: act.key, nominee: flora.key, state: "in" });
+    check(!(await A.awardsRow(ember)).line.includes("to check"), "the desk: answered, it's gone", await A.awardsRow(ember));
+  }
   const desk = await A.deskAwards(ember);
   check(desk.reads.map((r) => r.source).sort().join() === "hand,page,paste" && !JSON.stringify(desk).includes('"likely"'), "the desk: who's said what, and never who's thought likeliest");
 

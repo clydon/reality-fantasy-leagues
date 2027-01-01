@@ -398,6 +398,7 @@ export type Fix =
   | { do: "award"; award: string; name?: string; big?: boolean | null; onTv?: boolean | null; state?: "in" | "void" }
   | { do: "nominee"; award: string; nominee: string; name?: string; for?: string; who?: string; state?: "in" | "out" }
   | { do: "add"; award: string; name: string; for?: string; who?: string }
+  | { do: "picture"; award: string; nominee: string; wrong: boolean }
   | { do: "order"; awards: string[] };
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : undefined);
 /** The desk's page of it: the list, what wants looking at, and how each of them went. (Never who anybody thinks will win.) */
@@ -405,17 +406,65 @@ export async function deskAwards(seasonId: string) {
   const s = await seasonOf(seasonId);
   const awards = await awardsOf(seasonId);
   const { rows } = await pool.query("SELECT source, page, awards, to_char(due_on, 'YYYY-MM-DD') AS due, message, tried_at AS tried, worked_at AS worked FROM award_reads WHERE season_id = $1 ORDER BY source", [seasonId]);
+  const { rows: seen } = await pool.query<{ award_key: string; key: string; picture: string | null; own: boolean; taken: boolean }>(
+    `SELECT n.award_key, n.key, COALESCE(f.data->>'picture', w.data->>'picture') AS picture, f.data->>'picture' IS NOT NULL AS own, COALESCE(n.facts_at = 'infinity', false) AS taken
+       FROM award_nominees n LEFT JOIN award_facts f ON f.key = n.fact LEFT JOIN award_facts w ON w.key = n.work_fact WHERE n.season_id = $1`,
+    [seasonId]
+  );
+  const pictures = new Map(seen.map((r) => [`${r.award_key}/${r.key}`, { picture: r.picture, own: r.own, taken: r.taken }]));
   return {
     night: nightOf(s),
     day: s.day,
-    awards: awards.map((a) => ({ ...a, nominees: a.nominees.map(({ likely, ...n }) => ({ ...n, guessed: likely !== null })) })),
+    awards: awards.map((a) => ({ ...a, nominees: a.nominees.map(({ likely, ...n }) => ({ ...n, guessed: likely !== null, ...(pictures.get(`${a.key}/${n.key}`) ?? { picture: null, own: false, taken: false }) })) })),
     look: [...awardProblems(awards), ...awards.flatMap((a) => a.nominees.filter((n) => n.state === "ask").map((n) => ({ why: "ask", award: a.key, nominee: n.key })))],
     reads: rows,
   };
 }
+const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+/** A season page's Awards row on the desk, and whether somebody has to look. Null for a show that isn't an award show. */
+export async function awardsRow(seasonId: string): Promise<{ line: string; need: boolean } | null> {
+  const { rows } = await pool.query("SELECT 1 FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1 AND s.kind = 'awards'", [seasonId]);
+  if (!rows.length) return null;
+  const list = (await awardsOf(seasonId)).filter((a) => a.state === "in");
+  if (!list.length) {
+    const due = await dueOn(seasonId);
+    return { line: due ? `Nominees are announced ${new Date(`${due}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}` : "No nominees yet", need: false };
+  }
+  const waits = list.reduce((n, a) => n + a.nominees.filter((x) => x.state === "ask").length, 0);
+  const off = new Set(awardProblems(list).map((p) => p.award)).size;
+  const first = `${count(list.length, "award")}, ${count(list.reduce((n, a) => n + a.nominees.filter((x) => x.state === "in").length, 0), "nominee")}`;
+  return { line: [first, waits ? `${count(waits, "name")} to check` : "", off ? `${count(off, "award")} not on the ballot` : ""].filter(Boolean).join(" · "), need: !!(waits || off) };
+}
+/** The Inbox's: award shows still to come with a name only one source has, or an award that can't be asked about. */
+export async function awardsInboxItems(): Promise<{ kind: "awards"; title: string; line: string; href: string }[]> {
+  const { rows } = await pool.query<{ id: string; name: string }>(
+    `SELECT ss.id, s.name FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
+      WHERE s.kind = 'awards' AND NOT s.archived AND ss.status <> 'completed' AND EXISTS (SELECT 1 FROM season_awards a WHERE a.season_id = ss.id) ORDER BY ss.premiere_date LIMIT 20`
+  );
+  const out: { kind: "awards"; title: string; line: string; href: string }[] = [];
+  for (const r of rows) {
+    const row = await awardsRow(r.id);
+    if (row?.need) out.push({ kind: "awards", title: `${r.name}: some nominees to check`, line: row.line, href: `/desk/season/${r.id}/awards` });
+  }
+  return out;
+}
+/** A picture of somebody else taken off a nominee, for good (a film's or a show's poster with it, and the scene, which was matched by the same card); or looked for again. */
+async function wrongPicture(seasonId: string, fix: { award: string; nominee: string; wrong: boolean }) {
+  const { rowCount } = await pool.query(
+    fix.wrong
+      ? `UPDATE award_nominees n SET fact = NULL, scene = NULL, work_fact = CASE WHEN n.fact IS NULL OR n.fact = n.work_fact THEN NULL ELSE n.work_fact END, facts_at = 'infinity' WHERE season_id = $1 AND award_key = $2 AND key = $3`
+      : `UPDATE award_nominees SET facts_at = NULL WHERE season_id = $1 AND award_key = $2 AND key = $3`,
+    [seasonId, fix.award, fix.nominee]
+  );
+  if (!rowCount) throw new HttpError(404, "No such nominee");
+}
 /** (The desk's alone: whoever calls it has checked.) One thing put right by hand at the desk: it stands whatever anybody else says after. Everybody's picks stay on the key they're on. */
 export async function fixAwards(user: SessionUser, seasonId: string, fix: Fix): Promise<Award[]> {
   await seasonOf(seasonId);
+  if (fix.do === "picture") {
+    await wrongPicture(seasonId, fix);
+    return awardsOf(seasonId);
+  }
   return tx(async (db) => {
     await db.query("SELECT 1 FROM show_seasons WHERE id = $1 FOR UPDATE", [seasonId]);
     const list = await awardsOf(seasonId, db);

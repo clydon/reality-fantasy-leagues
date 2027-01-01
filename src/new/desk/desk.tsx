@@ -38,6 +38,7 @@ import { RulebooksSheet } from "./settings-flag";
 import { ViewAsButton } from "./view-as";
 import { EpisodePage } from "./episode";
 import { BingoPage } from "./bingo";
+import { AwardsPage } from "./awards";
 import { CastPage } from "./cast";
 import { CastawayPage, OldCastawayPage } from "./castaway";
 import { ResearchPage } from "./research";
@@ -72,6 +73,7 @@ export function DeskScreen({ tab, item }: { tab: Page | null; item: { kind: Desk
   if (item?.sub === "research") return <ResearchPage id={item.id} />;
   if (item?.sub === "bingo") return <BingoPage id={item.id} />;
   if (item?.sub === "cast") return <CastPage id={item.id} />;
+  if (item?.sub === "awards") return <AwardsPage id={item.id} />;
   if (item?.showPage === "sites") return <SitesPage id={item.id} />;
   if (item?.showPage === "art") return <ArtPage id={item.id} />;
   if (item?.visits) return <VisitsPage id={item.id} />;
@@ -140,6 +142,7 @@ const TAGS: Record<InboxItem["kind"], [string, "must" | "quiet"]> = {
   schedule: ["Schedule", "quiet"],
   usual: ["Research", "quiet"],
   cast: ["Cast", "quiet"],
+  awards: ["Awards", "quiet"],
   people: ["People", "quiet"],
   report: ["Report", "quiet"],
   suggestion: ["Fix", "quiet"],

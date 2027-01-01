@@ -5,6 +5,7 @@ import { goneResults, phaseCues, stillCounted } from "@db/rulebooks.js";
 import { pool } from "./db";
 import { SEASON_NAME as seasonName, STRANDED } from "./desk";
 import { lackingUsual, scheduleOf } from "./desk-bot";
+import { awardsInboxItems } from "./awards";
 import { castInboxItems } from "./desk-cast-page";
 import { openReports } from "./desk-reports";
 import { returnDoubts } from "./return-doubts";
@@ -31,7 +32,7 @@ import { oneNight } from "@/lib/game/listing";
 // with no schedule, and Coming up with "research N h later"; what the desk leaves behind is in the plan's As built.
 
 export interface InboxItem {
-  kind: "split" | "stale" | "phase" | "change" | "stranded" | "schedule" | "usual" | "cast" | "people" | "report" | "suggestion" | "made" | "show" | "catchup" | "sports" | "library" | "lobbies";
+  kind: "split" | "stale" | "phase" | "change" | "stranded" | "schedule" | "usual" | "cast" | "awards" | "people" | "report" | "suggestion" | "made" | "show" | "catchup" | "sports" | "library" | "lobbies";
   title: string;
   line: string;
   href: string;
@@ -292,7 +293,7 @@ async function waiting(): Promise<InboxItem[]> {
 /** Only what needs the admin: the community and its couches handle the rest. Most urgent first. */
 export async function inbox(userId: string, now = new Date()): Promise<Inbox> {
   const usual = await usualSchedule(pool);
-  const [split, doubts, fixes, missed, phases, notices, stranded, week, casts, people, reports, lacking] = await Promise.all([
+  const [split, doubts, fixes, missed, phases, notices, stranded, week, casts, awards, people, reports, lacking] = await Promise.all([
     disputes(),
     returnsInDoubt(),
     uncheckedFixes(),
@@ -302,6 +303,7 @@ export async function inbox(userId: string, now = new Date()): Promise<Inbox> {
     strandedCouches(),
     theWeek(usual, now),
     castInboxItems(),
+    awardsInboxItems(),
     waiting(),
     openReports(20),
     lackingUsual(usual),
@@ -323,7 +325,7 @@ export async function inbox(userId: string, now = new Date()): Promise<Inbox> {
       href: `/desk/season/${l.id}/research`,
       add: { seasonId: l.id, kind: l.kind },
     });
-  items.push(...casts, ...people);
+  items.push(...casts, ...awards, ...people);
   // The public lobbies near the end of what Cloudflare gives for nothing, before anybody at /play is told they're full: from 70% (lobbies.ts keeps it a day).
   const used = lobbiesUsed();
   if (used) items.unshift({ kind: "lobbies", title: `Public lobbies have used ${used}% of today’s share`, line: `${used >= 100 ? "Nobody new gets in" : "At 100% nobody new gets in"} till midnight UTC. Friends’ parties aren’t touched`, href: "/desk/lobbies" });
