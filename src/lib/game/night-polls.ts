@@ -234,8 +234,6 @@ export function through(o: { at: number; slotMs: number; airing: number | null; 
   if (o.copyMs) return { least: cap(o.at / o.copyMs), most: cap(o.at / o.copyMs) };
   return { least: cap(o.at / o.slotMs), most: cap(o.at / (o.slotMs * LEAST_SHOW)) };
 }
-/** Put away or run out by somebody who'd got nearly to its end, it's over for them. */
-export const nearEnd = (t: Through) => t.most >= 0.95;
 export const dueNow = (p: Pick<NightPoll, "at" | "when">, t: Through, over: boolean): boolean => (over ? true : p.when === "end" ? t.least >= 1 : p.when === "late" ? t.least >= p.at : t.most >= p.at);
 /** About where it came for somebody, on their own clock, when this phone wasn't there to see it. */
 export const usualMs = (p: Pick<NightPoll, "at">, slotMs: number) => Math.round(p.at * slotMs * LEAST_SHOW);

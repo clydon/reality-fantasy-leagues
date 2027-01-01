@@ -1,26 +1,28 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, Eye, Gamepad2, Play as PlayIcon } from "lucide-react";
-import { momentAtClock, playAt, playMoment } from "@/lib/sports/clock";
+import { ChevronDown, ChevronRight, Gamepad2, Play as PlayIcon } from "lucide-react";
+import type { Copy } from "@/lib/game/tv-clock";
+import { playAt, playMoment } from "@/lib/sports/clock";
 import { readsAtMoment } from "@/lib/sports/moment-read";
-import { canPick, periodsOffered } from "@/lib/sports/offered";
+import { ord, type Kind, type Put } from "@/lib/sports/tv-game";
 import type { Play } from "@/lib/sports/sport";
 import { recapStanding, recapYours } from "@/lib/sports/game-glance";
 import { kindOf } from "@/lib/game/spans";
 import type { RedditComment } from "@/lib/server/reddit";
-import { useCouchGames, useGameSeasons, useHome, useLeagueRoom, useRedditBest, useGameViews, type RoomChat, type RoomLine } from "../data";
+import { useCouchGames, useGameSeasons, useLeagueRoom, useRedditBest, useGameViews, type RoomChat, type RoomLine } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
 import type { CouchDoor } from "../ui/here";
 import { JustMe, JustYou } from "../ui/just-me";
-import { Sheet } from "../ui/sheet";
-import { TimeBox } from "../ui/time-box";
-import { MoreAction, PlayPlate, TeamMark } from "./parts";
+import { RING } from "../watch/parts";
+import { BoardSet, Copies, LiveBy, type Board } from "../watch/sheets";
+import { boardAt, boardPut, NOT_YET, periodWords, startsWith } from "./tv-corner";
+import { TeamMark } from "./parts";
 import type { Side } from "./live-strip";
-import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, scoringOf } from "./play-words";
-import { periodOf } from "./scorebug";
+import { gameTimeAt, scoringOf } from "./play-words";
+import { periodOf } from "@/lib/sports/period";
 import { startWord } from "@/lib/sports/make-game";
 import { useResults } from "./results";
 import { holdingsOf } from "./watch-yours";
@@ -30,53 +32,67 @@ import { SquaresBoard } from "./squares";
 import { rotoMine } from "./categories";
 
 // Coming to a game's watch along late or after (BACKLOG 306; docs/design-round/watch-along-late-journey.md, rounds 2 and 3):
-// - Watch from: the live view's first view when you've no clock on the game yet, held (nothing of the game shown): the periods and
-//   the game clock up front, set to the start of the game, one button that reads the choice, and under it one quieter row, Go live
-//   (a game that's on) or Skip to the end (one that's over), which asks once in its own place when the score's held for you.
-// - Welcome back: back in the live view 15 minutes or more after you left it with the clock running, everything held under it: Back
-//   where you left off, or Carry on (Close carries on, as today).
+// - Watch from: the live view's first view when you've no clock on the game yet, held (nothing of the game shown): what your television
+//   says and whether there are ads in it, as the clock's own sheet asks them (watch/sheets.tsx GameTv), set to the start of the game, or to
+//   live where it's on; one button that reads the choice, and, once it's over, Skip to the result under it, which asks once in its own
+//   place when the score's held for you.
+// - Back after twenty minutes away is the watch along's one cover (watch/parts.tsx Away; live-view.tsx).
 // - The recap: a game watched to the end, or skipped to it: the result, your games on it, and the game on its own clock (every
 //   score, the couch's lines, each team's subreddit's most voted comment a part), each line a way back in at its moment.
-
-/** How long away before Welcome back asks (the user, 2026-11-30: "15 minutes"). */
-export const AWAY_MS = 15 * 60_000;
-
-const NOT_YET = "That part of the game hasn't been played yet. Check the clock on your screen.";
-const NOT_YET_INNING = "That inning hasn't been played yet. Check the one on your screen.";
-const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 /** What waits in the watch along at its moments, never shown. `said`: who's talked, by name; never how much. */
 export type Waiting = { said: { who: string; faces: { id: string; name: string }[] } | null; subs: string[]; games: number };
 
+/** Before you start on a game that's on or over: what your television says, live or its scoreboard, set to the start; whether there are ads in it; and go. */
 export function WatchFrom(p: {
   league: string;
+  kind: Kind;
   /** The game's plays (the final one too). */
   plays: Play[];
   regulation: number;
   firstMoment: number | null;
   over: boolean;
-  /** The score is held for you (hidden, watching it as if live, or a final you haven't seen): Go live and Skip ask first. */
+  /** It's on, and nobody's said they'd watch it later: they're most likely watching it live. */
+  live: boolean;
+  airing: boolean;
+  /** How they said they watch games, the last time. */
+  own: Exclude<Copy, "live">;
+  /** How far behind live theirs runs, as they last put it. */
+  usual: number;
+  /** The score is held for you (hidden, watching it as if live, or a final you haven't seen): Skip asks first. */
   held: boolean;
-  /** Where the game is live ("Q2 2:58"), for Go live's line; null where that alone would say how it's gone (offered.ts newestSaid). */
-  liveWhere: string | null;
   waiting: Waiting;
   /** The couch's switch (ui/here.tsx), turned here before you're in: just me. Null with nobody on a couch to be told. */
   door: CouchDoor | null;
-  onStart: (at: number) => void;
-  onHalf: (inning: number) => void;
-  onLive: () => void;
+  onStart: (to: Put, copy: Exclude<Copy, "live">) => void;
+  onLive: (behind: number) => void;
+  onEnd: () => void;
 }) {
   const sportId = p.league.split("/")[0];
-  const baseball = sportId === "baseball";
-  // (Somebody only in a game of somebody's couch has the plays and Reddit: that couch's chat isn't theirs, docs/PLAN-ways-in.md.)
   const just = !!p.door && !p.door.on;
-  const onCouch = !!useHome().data?.couches.length && !just;
   const plays = p.plays.filter((x) => !x.final);
+  const [picked, setPicked] = useState<Copy | null>(null);
+  const copy: Copy = picked ?? (p.live && p.airing ? "live" : p.own), live = p.airing && copy === "live";
+  const [by, setBy] = useState(p.usual);
   // (The regular ones, whatever was played: one more would say how it went. offered.ts.)
-  const count = periodsOffered(plays, p.regulation, null);
-  const [per, setPer] = useState(1);
-  const [text, setText] = useState("");
-  const [why, setWhy] = useState<string | null>(null);
+  const first = { ...boardAt(p.kind, p.league, plays, p.regulation, -Infinity), part: 0, ...(p.kind === "baseball" ? { half: "top" as const, outs: 0 } : { clock: startsWith(p.league, plays, 1) || "0:00" }) };
+  const [set, setSet] = useState<Board | null>(null);
+  const b = set ?? first;
+  const [why, setWhy] = useState(false);
+  const atStart = b.part === 0 && (p.kind === "baseball" ? b.half === "top" && !b.outs : b.clock === first.clock);
+  const put = (n: Board) => {
+    setWhy(false);
+    // Another part starts where its own clock does, unless theirs has been put in.
+    const was = startsWith(p.league, plays, b.part + 1) || first.clock;
+    setSet(n.part !== b.part && n.clock !== null && n.clock === was ? { ...n, clock: startsWith(p.league, plays, n.part + 1) || n.clock } : n);
+  };
+  const go = () => {
+    if (live) return p.onLive(by);
+    const to = atStart && p.firstMoment !== null ? { at: p.firstMoment, to: null } : boardPut(p.kind, p.league, plays, b);
+    if (!to) return setWhy(true);
+    p.onStart(to, copy === "live" ? p.own : copy);
+  };
+  const where = p.kind === "baseball" ? `${b.half} ${ord(b.part + 1)}` : `${p.kind === "soccer" ? "" : `${periodWords(p.kind, p.league, b.part + 1)} `}${b.clock}`;
   const [asking, setAsking] = useState(false);
   const ask = useRef<HTMLDivElement>(null);
   // The ask goes back with a tap anywhere else, or Escape.
@@ -91,204 +107,71 @@ export function WatchFrom(p: {
       document.removeEventListener("keydown", esc);
     };
   }, [asking]);
-  const here = (n: number) => plays.filter((x) => x.period === n);
-  const firstOf = (n: number) => {
-    const t = here(n).map(playMoment).filter((x): x is number => x != null);
-    return t.length ? Math.min(...t) - 1000 : null;
-  };
-  /** The period's start as its clock says it ("15:00"; hockey's time left, "20:00"). */
-  const startOf = (n: number): string => {
-    const secs = here(n).map((x) => clockSecs(x.clock)).filter((x): x is number => x != null);
-    if (!secs.length) return "";
-    if (elapsedClock(p.league)) return mmss(periodSeconds(n, Math.max(...secs)));
-    return mmss(countsDown(plays, n) ? Math.max(...secs) : Math.min(...secs));
-  };
-  const halfAt = !baseball && p.regulation % 2 === 0 ? p.regulation / 2 : null;
-  const words = periodOf(p.league, per, false, null);
-  const valid = !text || /^\d{1,2}:\d{2}$/.test(text);
-  const label = baseball
-    ? per === 1
-      ? `Watch from ${startWord("baseball")}`
-      : `Watch from the top of the ${ordinal(per)}`
-    : !text
-      ? per === 1
-        ? `Watch from ${startWord(sportId)}`
-        : halfAt && per === halfAt + 1
-          ? "Watch from the 2nd half"
-          : `Watch from the start of the ${words.words}`
-      : `Watch from ${words.short} ${text}`;
-  // (One line whichever it is: what's under it stays put as Just me is tapped.)
-  const line = per === 1 && !text ? (onCouch ? "Plays, chat and Reddit" : "Plays and Reddit") : "Your own clock, from there";
-  const go = () => {
-    if (baseball) {
-      if (per === 1 && p.firstMoment != null) p.onStart(p.firstMoment);
-      else if (canPick(plays, per, false)) p.onHalf(per);
-      else setWhy(NOT_YET_INNING);
-      return;
-    }
-    if (!text) {
-      const at = per === 1 ? (p.firstMoment ?? firstOf(1)) : firstOf(per);
-      if (at == null) return setWhy(NOT_YET);
-      return p.onStart(at);
-    }
-    // Hockey: what's typed is TV's time left; ESPN's plays count the time gone.
-    const typed = clockSecs(text);
-    const asPlays = elapsedClock(p.league) && typed != null ? mmss(periodSeconds(per, Math.max(0, ...here(per).map((x) => clockSecs(x.clock) ?? 0))) - typed) : text;
-    const at = momentAtClock(p.plays, per, asPlays, countsDown(plays, per));
-    if (at == null) return setWhy(NOT_YET);
-    p.onStart(at);
-  };
-  const other = p.over
-    ? { key: "end", title: "Skip to the result", line: "The final score and the recap", ask: "Shows the final now", icon: <Eye className="size-4" aria-hidden /> }
-    : { key: "live", title: "Jump to live", line: p.liveWhere ? `${p.liveWhere} now · shows the score` : "Shows the score", ask: "Shows the score now", icon: <i className="size-2 rounded-full bg-live" aria-hidden /> };
   const w = p.waiting;
+  const small = `nd-press h-12 min-w-0 rounded-[3px] px-3 text-row font-bold ${RING}`;
   return (
-    <>
-      <section data-watch-from data-watch-held={p.held || undefined} className="mx-4 mt-4 flex flex-col">
-        <h2 className="type-caption text-[28px] leading-none">Watch from</h2>
-        <p className="mt-2 text-detail leading-snug text-muted-foreground">Nothing about the game shows until you start.</p>
-        <div className="mt-3 rounded-[4px] bg-card p-3.5">
-          <div role="radiogroup" aria-label={baseball ? "Inning" : "Period"} className={`grid gap-2 ${baseball ? "grid-cols-5" : count > 4 ? "grid-cols-5" : count === 3 ? "grid-cols-3" : count === 2 ? "grid-cols-2" : "grid-cols-4"}`}>
-            {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
-              <button
-                key={n}
-                type="button"
-                role="radio"
-                aria-checked={per === n}
-                data-watch-period={n}
-                disabled={!canPick(plays, n, p.over)}
-                onClick={() => {
-                  setPer(n);
-                  setText("");
-                  setWhy(null);
-                }}
-                className={`h-11 rounded-[4px] text-row font-bold disabled:opacity-35 ${per === n ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}
-              >
-                {baseball ? n : periodOf(p.league, n, false, null).short}
-              </button>
-            ))}
-          </div>
-          {baseball ? (
-            <p className="mt-3 text-detail leading-snug text-muted-foreground">{per === 1 ? "From the first pitch, on your own clock." : `Held just before the top of the ${ordinal(per)}: tap at its first pitch.`}</p>
-          ) : (
-            <form
-              className="mt-3 flex items-center gap-3.5"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (valid) go();
-              }}
-            >
-              <TimeBox
-                data-watch-clock
-                value={text}
-                most={4}
-                onChange={(v) => {
-                  setText(v);
-                  setWhy(null);
-                }}
-                placeholder={startOf(per)}
-                aria-label={`The game clock on your screen, ${words.words}`}
-                style={{ fontSize: 40 }}
-                className="type-num h-16 w-[148px] flex-none rounded-[4px] bg-background text-center outline-[1.5px] -outline-offset-[1.5px] outline-edge placeholder:text-foreground focus:outline-foreground"
-              />
-              <span className="min-w-0">
-                <b className="block text-row">Game clock</b>
-                <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">Type the one on your screen, or keep the {sportId === "hockey" ? "period" : sportId === "soccer" ? "half" : "quarter"}&rsquo;s start</small>
-              </span>
-            </form>
-          )}
-        </div>
-        {why && (
-          <p role="alert" data-watch-why className="mt-2 text-detail text-muted-foreground">
-            {why}
-          </p>
+    <section data-watch-from data-watch-held={p.held || undefined} className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 [scrollbar-width:none]">
+        <b className="block pb-2 pt-1 text-row font-bold">{live ? "Your TV" : "Your TV says"}</b>
+        {/* (One height whichever it is, so the answers under it stay put.) */}
+        <div className="min-h-[168px]">{live ? <LiveBy by={by} onBy={setBy} /> : <BoardSet b={b} onBoard={put} />}</div>
+        <p role={why ? "alert" : undefined} data-watch-why={why || undefined} className={`mt-2 text-detail ${why ? "font-bold" : "text-muted-foreground"}`}>{why ? NOT_YET : live ? "The score shows when you start." : "Nothing about the game shows until you start."}</p>
+        <div className="mt-4"><Copies game copy={live ? "live" : copy === "live" ? p.own : copy} airing={p.airing} onCopy={(x) => (setPicked(x), setWhy(false))} /></div>
+        {p.door?.turn && <div className="mt-3">{just ? <JustYou onBack={() => p.door?.turn?.(true)} /> : <JustMe data="watch-just-me" onClick={() => p.door?.turn?.(false)} />}</div>}
+        {(w.said || w.subs.length > 0 || w.games > 0) && (
+          <section data-watch-waiting className="mt-5">
+            <h3 className="type-label text-muted-foreground">Waiting at their moments</h3>
+            <ul className="mt-1">
+              {w.said && (
+                <li className="flex min-h-11 items-center gap-2.5 border-b border-border text-row last:border-b-0">
+                  <span className="flex">
+                    {w.said.faces.map((f) => (
+                      <span key={f.id} className="-ml-1 rounded-[4px] ring-2 ring-background first:ml-0">
+                        <Avatar id={f.id} name={f.name} size={20} />
+                      </span>
+                    ))}
+                  </span>
+                  <span className="min-w-0 truncate">{w.said.who}</span>
+                  <em className="ml-auto flex-none text-detail not-italic text-muted-foreground">what they said</em>
+                </li>
+              )}
+              {w.subs.length > 0 && (
+                <li className="flex min-h-11 items-center gap-2.5 border-b border-border text-row last:border-b-0">
+                  <span className="flex-none rounded-[3px] bg-[#ff4500] px-1.5 py-px text-badge font-bold text-white">reddit</span>
+                  <span className="min-w-0 truncate">{w.subs.map((s) => `r/${s}`).join(" and ")}</span>
+                  <em className="ml-auto flex-none text-detail not-italic text-muted-foreground">game threads</em>
+                </li>
+              )}
+              {w.games > 0 && (
+                <li className="flex min-h-11 items-center gap-2.5 border-b border-border text-row last:border-b-0">
+                  <Gamepad2 className="size-5 flex-none text-muted-foreground" aria-hidden />
+                  {w.games === 1 ? "Your game on it" : `Your ${w.games} games on it`}
+                  <em className="ml-auto text-detail not-italic text-muted-foreground">{p.over ? "how it went" : "its table"}</em>
+                </li>
+              )}
+            </ul>
+          </section>
         )}
-        <PlayPlate data="watch-from" title={label} line={line} onClick={go} disabled={!valid} />
-        <div className="mt-2.5 min-h-14">
-          {asking ? (
-            <div ref={ask} role="group" aria-label={`${other.ask}. Show it, or Not yet`} data-watch-ask={other.key} className="flex min-h-14 items-center gap-2 rounded-[4px] py-1.5 pl-3.5 pr-1.5 outline-[1.5px] -outline-offset-[1.5px] outline-foreground">
-              <span className="min-w-0 flex-1">
-                <b className="block text-row">{other.ask}</b>
-                <small className="block text-detail text-muted-foreground">{other.title}</small>
-              </span>
-              <button type="button" data-watch-show onClick={p.onLive} className="nd-press h-11 rounded-[4px] bg-plate px-3.5 text-[14.5px] font-bold text-plate-foreground">
-                Show it
-              </button>
-              <button type="button" data-watch-not-yet onClick={() => setAsking(false)} className="nd-press h-11 rounded-[4px] px-3.5 text-[14.5px] font-bold outline-1 -outline-offset-1 outline-edge">
-                Not yet
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              data-watch-other={other.key}
-              onClick={() => (p.held ? setAsking(true) : p.onLive())}
-              className="nd-press flex min-h-14 w-full items-center gap-3 rounded-[4px] px-3.5 py-2 text-left outline-1 -outline-offset-1 outline-edge"
-            >
-              <span className="grid size-8 flex-none place-items-center rounded-[4px] outline-[1.5px] -outline-offset-[1.5px] outline-edge">{other.icon}</span>
-              <span className="min-w-0 flex-1">
-                <b className="block text-row">{other.title}</b>
-                <small className="mt-0.5 block text-detail text-muted-foreground">{other.line}</small>
-              </span>
-              <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-            </button>
-          )}
-        </div>
-        {p.door?.turn && <div className="mt-1.5">{just ? <JustYou onBack={() => p.door?.turn?.(true)} /> : <JustMe data="watch-just-me" onClick={() => p.door?.turn?.(false)} />}</div>}
-      </section>
-      {(w.said || w.subs.length > 0 || w.games > 0) && (
-        <section data-watch-waiting className="mx-4 mt-5">
-          <h3 className="type-label text-muted-foreground">Waiting at their moments</h3>
-          <ul className="mt-1">
-            {w.said && (
-              <li className="flex min-h-11 items-center gap-2.5 border-b border-border text-row last:border-b-0">
-                <span className="flex">
-                  {w.said.faces.map((f) => (
-                    <span key={f.id} className="-ml-1 rounded-[4px] ring-2 ring-background first:ml-0">
-                      <Avatar id={f.id} name={f.name} size={20} />
-                    </span>
-                  ))}
-                </span>
-                <span className="min-w-0 truncate">{w.said.who}</span>
-                <em className="ml-auto flex-none text-detail not-italic text-muted-foreground">what they said</em>
-              </li>
-            )}
-            {w.subs.length > 0 && (
-              <li className="flex min-h-11 items-center gap-2.5 border-b border-border text-row last:border-b-0">
-                <span className="flex-none rounded-[3px] bg-[#ff4500] px-1.5 py-px text-badge font-bold text-white">reddit</span>
-                <span className="min-w-0 truncate">{w.subs.map((s) => `r/${s}`).join(" and ")}</span>
-                <em className="ml-auto flex-none text-detail not-italic text-muted-foreground">game threads</em>
-              </li>
-            )}
-            {w.games > 0 && (
-              <li className="flex min-h-11 items-center gap-2.5 border-b border-border text-row last:border-b-0">
-                <Gamepad2 className="size-5 flex-none text-muted-foreground" aria-hidden />
-                {w.games === 1 ? "Your game on it" : `Your ${w.games} games on it`}
-                <em className="ml-auto text-detail not-italic text-muted-foreground">{p.over ? "how it went" : "its table"}</em>
-              </li>
-            )}
-          </ul>
-        </section>
-      )}
-    </>
-  );
-}
-
-const awayWords = (ms: number) => {
-  const m = Math.max(1, Math.round(ms / 60_000));
-  return m < 60 ? `${m} minutes` : `${Math.floor(m / 60)} h ${m % 60} min`;
-};
-
-/** Back after a while away with the clock running: the game held under it until you say. Close carries on. */
-export function WelcomeBack(p: { open: boolean; awayMs: number; back: string; carry: { title: string; line: string }; onBack: () => void; onCarry: () => void }) {
-  return (
-    <Sheet open={p.open} onOpenChange={(o) => !o && p.onCarry()} title="Welcome back" subtitle={`You were away ${awayWords(p.awayMs)}. Nothing's shown since.`}>
-      <div data-welcome-back className="pb-1">
-        <PlayPlate data="welcome-back" title="Back where you left off" line={`${p.back} · your clock starts from there`} onClick={p.onBack} />
-        <MoreAction data="welcome-carry" title={p.carry.title} line={p.carry.line} onClick={p.onCarry} />
-        <p className="mt-3 text-detail text-muted-foreground">Close carries on, as if you&rsquo;d kept watching.</p>
       </div>
-    </Sheet>
+      <div data-toast-floor className="flex-none px-3 pt-2.5" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}>
+        <button type="button" data-play="watch-from" data-watch-other={live ? "live" : undefined} onClick={go} className="nd-press flex h-[62px] w-full items-center justify-center gap-3 rounded-[3px] bg-chyron px-3 type-caption text-num text-chyron-foreground focus-visible:outline-2 focus-visible:outline-foreground">
+          <PlayIcon className="size-6 flex-none fill-current" strokeWidth={0} aria-hidden />
+          {live ? "Watch live" : `Watch from ${atStart ? startWord(sportId) : where}`}
+        </button>
+        {p.over && (
+          <div className="mt-2 h-12">
+            {asking ? (
+              <div ref={ask} role="group" aria-label="Shows the final now. Show it, or Not yet" data-watch-ask="end" className="grid h-full grid-cols-2 gap-2">
+                <button type="button" data-watch-show onClick={p.onEnd} className={`${small} bg-secondary outline-1 -outline-offset-1 outline-edge`}>Show the final</button>
+                <button type="button" data-watch-not-yet onClick={() => setAsking(false)} className={`${small} bg-card`}>Not yet</button>
+              </div>
+            ) : (
+              <button type="button" data-watch-other="end" onClick={() => (p.held ? setAsking(true) : p.onEnd())} className={`${small} w-full bg-card`}>Skip to the result</button>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -412,7 +295,7 @@ export function Recap(p: {
     .filter((it) => only === "all" || (only === "couch" && it.kind === "couch") || (only === "reddit" && it.kind === "reddit") || (only === "scores" && it.kind === "score"))
     .sort((m, n) => m.at - n.at || (m.kind === "score" ? -1 : n.kind === "score" ? 1 : 0));
   const partOf = (at: number) => (at < firstAt ? 0 : at > lastAt + 120_000 ? 999 : (playAt(plays, at)?.period ?? 1));
-  const partName = (n: number) => (n === 0 ? "Before the start" : n === 999 ? "After the final" : p.league.startsWith("baseball/") ? `${ordinal(n)} inning` : periodOf(p.league, n, false, null).words);
+  const partName = (n: number) => (n === 0 ? "Before the start" : n === 999 ? "After the final" : p.league.startsWith("baseball/") ? `${ord(n)} inning` : periodOf(p.league, n, false, null).words);
   const stamp = (at: number) => (at < firstAt ? "Pre" : at > lastAt + 120_000 ? "Final" : (gameTimeAt(p.league, p.plays, at) ?? ""));
   const sideOf = (id: string | null | undefined) => p.sides.find((s) => s.id === id) ?? null;
   // Each line with the part's heading over its first, and "You stopped here" over the first past where you'd got to.

@@ -18,6 +18,8 @@ const path = require("path");
 const { spawn, spawnSync } = require("child_process");
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
+const tv = require("./sport-where");
+const along = require("./show-where");
 const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const OUT = path.resolve(args.find((a) => !a.startsWith("--")) ?? ".ui-atlas/along-tour");
@@ -145,7 +147,7 @@ async function game(which) {
     await step("1-live");
     if (which === "pre") {
       await till(25);
-      const on = await p.evaluate(() => ({ asks: !!document.querySelector("[data-watch-from]"), clock: document.querySelector("[data-sport-clock]")?.dataset.sportClock, word: document.querySelector("[data-sport-clock]")?.innerText.trim() }));
+      const on = await p.evaluate(() => ({ asks: !!document.querySelector("[data-watch-from]"), clock: document.querySelector("[data-sport-clock]")?.dataset.sportClock, word: document.querySelector("[data-sport-sync]")?.dataset.sportWhere }));
       console.log(`  scores hidden, there before kickoff: ${JSON.stringify(on)}`);
       await step("2-kicked-off");
       await step("3-who", () => tap("[data-here-open], [data-talk-here]"));
@@ -172,7 +174,7 @@ async function game(which) {
         if (was) await l.page.addInitScript(([k, v]) => localStorage.setItem(k, v), ["gys-in-before", JSON.stringify([world.event, Date.now() - was * 60_000])]);
         await l.page.goto(url(), { waitUntil: "load", timeout: 120000 });
         const asked = await l.page.locator("[data-watch-from]").waitFor({ timeout: 25000 }).then(() => true, () => false);
-        console.log(`  ${who}, ${was ? `there ${was} minutes before` : "only now"}: ${asked ? "asked where from" : "NOT ASKED"}, the header says "${(await l.page.locator("[data-sport-where]").innerText()).trim()}"`);
+        console.log(`  ${who}, ${was ? `there ${was} minutes before` : "only now"}: ${asked ? "asked where from" : "NOT ASKED"}, the header says "${await l.page.locator("[data-sport-where]").first().getAttribute("data-sport-where").catch(() => "nothing")}"`);
         await a.call("PUT", "/api/me/profile", { hideSportsScores: false });
         await l.close();
       }
@@ -228,8 +230,8 @@ async function game(which) {
       for (const s of [-8, 4, 9, 16, 30, 55]) (await till(s), await step(`2-${s}`));
       await step("3-calls", () => tap("[data-wa-chip=calls]"));
       await step("4-own-clock", async () => {
-        await tap("[data-sport-sync]");
-        await p.locator("[data-sport-sync-sheet] input").first().fill("1200").catch(() => {});
+        await tv.open(p);
+        await tv.put(p, { part: "Q1", clock: "12:00" }).catch(() => {});
       });
       await esc();
     }
@@ -239,12 +241,12 @@ async function game(which) {
       await p.locator("[data-talk]").first().waitFor({ timeout: 40000 }).catch(() => {});
       await wait(5000);
       await step("2-final");
-      await step("3-recap", () => tap("[data-end-recap]"));
+      await step("3-recap", () => tap("[data-results]"));
       await step("4-out", async () => (await tap("[aria-label=Close]"), await wait(2500)));
     }
     if (which === "end") {
       for (const s of [-10, 6, 25, 60]) (await till(s), await step(`2-${s}`));
-      await step("3-recap", () => tap("[data-end-recap]"));
+      await step("3-recap", () => tap("[data-results]"));
       await step("4-out", async () => (await tap("[aria-label=Close]"), await wait(2500)));
     }
     told(b);
@@ -256,7 +258,7 @@ async function game(which) {
       await w.p.goto(url(), { waitUntil: "load" });
       await c.quiet();
       await wait(2000);
-      await w.step("1-from-the-start", async () => (await w.p.getByRole("button", { name: /watch from kickoff/i }).first().click({ timeout: 8000 }), await wait(9000)));
+      await w.step("1-from-the-start", async () => (await tv.start(w.p, { copy: "ads" }), await wait(9000)));
       await w.step("2-third", async () => {
         await w.tap("[data-sport-sync]");
         await wait(700);
@@ -303,7 +305,7 @@ async function show() {
     await b.quiet();
     await wait(2000);
     await step("0-way-in");
-    await tap("[data-start=join-live]").catch(() => p.getByRole("button", { name: /live/i }).first().click());
+    await along.start(p);
     await p.locator("[data-talk]").first().waitFor({ timeout: 60000 });
     await b.quiet();
     await wait(3000);
@@ -379,14 +381,14 @@ async function show() {
     await p.setViewportSize({ width: W, height: H });
     await step("12-typing", () => p.locator("[data-watch-say]").fill("He has no idea"));
     await p.locator("[data-watch-say]").fill("");
-    await step("13-clock", () => tap("[data-watch-nudge=time]"));
+    await step("13-clock", () => along.open(p));
     await esc();
     await p.context().setOffline(true);
     await wait(15000);
     await step("14-no-signal");
     await p.context().setOffline(false);
     await wait(6000);
-    await step("15-end", async () => (await tap("[data-watch-nudge=time]"), await wait(500), await tap("[data-watch-nudge=end]"), await wait(2500)));
+    await step("15-end", () => along.over(p));
     await step("16-end-below", () => p.evaluate(() => [...document.querySelectorAll("*")].filter((e) => e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY)).pop()?.scrollBy(0, 500)));
     await step("17-out", async () => (await tap("[aria-label=Close]"), await wait(2500)));
     told(b);
@@ -427,7 +429,7 @@ async function story() {
     await b.quiet();
     await wait(2000);
     await step("0-way-in");
-    await tap("[data-start]:not([data-start=just-me]):not([data-start=set])");
+    await along.start(p);
     await p.locator("[data-talk]").first().waitFor({ timeout: 60000 });
     await b.quiet();
     await wait(2500);
@@ -445,8 +447,8 @@ async function story() {
     await esc();
     await step("6-who", () => tap("[data-here-open], [data-talk-here]"));
     await esc();
-    await step("7-clock", () => tap("[data-watch-nudge=time]"));
-    await step("8-end", async () => (await tap("[data-watch-nudge=end]"), await wait(2500)));
+    await step("7-clock", () => along.open(p));
+    await step("8-end", async () => (await p.keyboard.press("Escape"), await wait(500), await along.over(p)));
     await step("9-out", async () => (await tap("[aria-label=Close]"), await wait(2500)));
     told(b);
     await b.close();

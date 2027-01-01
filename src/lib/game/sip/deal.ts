@@ -26,6 +26,7 @@ export interface Card {
   /** What was known of their copy then (two-copies.ts). */
   copy?: number | null;
   aired?: number | null;
+  late?: number | null;
   was?: { id: string; words: string; n: number | null };
   /** Not on the table any more: its count is kept for the end. */
   off?: true;
@@ -126,7 +127,7 @@ const sameWho = (a: Card["who"], b: Card["who"]) => a === "all" || b === "all" ?
  * The table laid: a deal, another one, one put back, or somebody's own words in place of a card. One that's been on it with the same people is that card again, its count with it. Words that
  * aren't the bank's are whoever put them down's own (`by`): they're there for anybody who's got as far as they had when they wrote them (`at`), and till then it's the card they took the place of.
  */
-export function put(d: Dealt, next: readonly Put[], o: { by: string; at: number | null; bank: readonly SipCard[]; kept?: Pick<Card, "copy" | "aired"> }): Dealt {
+export function put(d: Dealt, next: readonly Put[], o: { by: string; at: number | null; bank: readonly SipCard[]; kept?: Pick<Card, "copy" | "aired" | "late"> }): Dealt {
   const round = d.round + 1;
   const had = [...live(d.cards), ...d.cards.filter((c) => c.off).reverse()];
   let n = 0;
@@ -139,7 +140,7 @@ export function put(d: Dealt, next: readonly Put[], o: { by: string; at: number 
     const over = live(d.cards).find((c) => sameWho(c.who, x.who));
     // (Over one somebody else wrote further on, it's what was there before that one: never theirs early.)
     const was = over && (over.was && over.at && over.at > (o.at ?? 0) ? over.was : { id: over.id, words: over.words, n: over.n });
-    return { id, words: x.words, n: null, who: x.who, by: o.by, ...(o.at && was ? { at: o.at, was, ...(o.kept?.copy != null ? { copy: o.kept.copy } : {}), ...(o.kept?.aired != null ? { aired: o.kept.aired } : {}) } : {}) };
+    return { id, words: x.words, n: null, who: x.who, by: o.by, ...(o.at && was ? { at: o.at, was, ...(o.kept?.copy != null ? { copy: o.kept.copy } : {}), ...(o.kept?.aired != null ? { aired: o.kept.aired } : {}), ...(o.kept?.late ? { late: o.kept.late } : {}) } : {}) };
   });
   const on = new Set(cards.map((c) => c.id));
   return { round, cards: [...cards, ...d.cards.filter((c) => !on.has(c.id)).map((c) => ({ ...c, off: true as const }))].map(({ off, ...c }) => (off ? { ...c, off } : c)) };
@@ -164,7 +165,7 @@ export interface At {
   seen?: boolean;
 }
 /** The table as somebody sees it. */
-export function onTable(cards: readonly Card[], v: At): (Omit<Card, "was" | "at" | "copy" | "aired" | "off" | "about" | "own">)[] {
+export function onTable(cards: readonly Card[], v: At): (Omit<Card, "was" | "at" | "copy" | "aired" | "late" | "off" | "about" | "own">)[] {
   return live(cards).map((c) => {
     const early = !!c.at && c.by !== v.me && !v.seen && (v.at ?? 0) < c.at;
     return early && c.was ? { id: c.was.id, words: c.was.words, n: c.was.n, who: c.who } : { id: c.id, words: c.words, n: c.n, who: c.who, ...(c.by ? { by: c.by } : {}) };

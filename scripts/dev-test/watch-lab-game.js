@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
-// Dev-only: a game's clock in the watch along's drawing (src/new/dev/watch-lab/game.ts; docs/design-round/watch-along-one-spec.md, "The clock", 7) on every recorded NFL, NBA, NHL and MLB game there is in
+// Dev-only: a game's clock in the watch along's drawing (src/lib/sports/tv-game.ts; docs/design-round/watch-along-one-spec.md, "The clock", 7) on every recorded NFL, NBA, NHL and MLB game there is in
 // tests/fixtures/espn: what the button says all the way through, tapped from every play there's been; that one tap after a long wait is past it and never past what comes after; that overtime and the bottom of the 9th
 // are never named before the score has; and how near "Your TV says" opens to where somebody really is who's skipped every break and never said. No browser, no server.
 //   node scripts/dev-test/watch-lab-game.js
@@ -8,7 +8,7 @@ const path = require("path");
 const ROOT = path.join(__dirname, "..", "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src") } });
 const { sportOf } = jiti(path.join(ROOT, "src/lib/sports/index.ts"));
-const g = jiti(path.join(ROOT, "src/new/dev/watch-lab/game.ts"));
+const g = jiti(path.join(ROOT, "src/lib/sports/tv-game.ts"));
 const DIR = path.join(ROOT, "tests/fixtures/espn");
 const KINDS = { nfl: ["football", "football/nfl"], nba: ["basketball", "basketball/nba"], nhl: ["hockey", "hockey/nhl"], mlb: ["baseball", "baseball/mlb"] };
 let wrong = 0;

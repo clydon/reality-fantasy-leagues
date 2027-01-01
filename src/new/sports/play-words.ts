@@ -2,7 +2,7 @@
 // share them): where a play happened ("Q2 4:52", "Top 3rd"), the plays that scored, the game's time at a moment, and the clocks.
 import { playMoment } from "@/lib/sports/clock";
 import type { Play } from "@/lib/sports/sport";
-import { periodOf } from "./scorebug";
+import { periodOf } from "@/lib/sports/period";
 
 /** The plays that changed the score, each with the side that scored. */
 export function scoringOf(plays: Play[], sides: string[]): { play: Play; by: string | null }[] {

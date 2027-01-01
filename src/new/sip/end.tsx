@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Shuffle } from "lucide-react";
 import { StartFrame } from "../start/frame";
 import { useAction } from "../ui/busy";
@@ -31,7 +31,7 @@ const seen = (id: string) => {
 };
 
 /** `over`: the night's over where you are. It comes by itself, once, where there's anything to say. */
-export function SipEnd({ place, over, name, on, game = false }: { place: SipPlace; over: boolean; name: string; on: SipGround; /** A real game's: it's not the night that's over. */ game?: boolean }) {
+export function SipEnd({ place, over, name, on, game = false, onDone }: { place: SipPlace; over: boolean; /** It's been read, or there was nothing to say. */ onDone?: () => void; name: string; on: SipGround; /** A real game's: it's not the night that's over. */ game?: boolean }) {
   const { sip } = useSip(place);
   const [gone, setGone] = useState<string | null>(null);
   const due = over && !!sip && sip.in && sip.did.length > 0 && gone !== sip.id && !been(sip.id);
@@ -40,6 +40,13 @@ export function SipEnd({ place, over, name, on, game = false }: { place: SipPlac
     seen(sip.id);
     setGone(sip.id);
   };
+  const done = useRef(onDone);
+  useEffect(() => {
+    done.current = onDone;
+  });
+  useEffect(() => {
+    if (over && !due) done.current?.();
+  }, [over, due]);
   return <Page open={due} onClose={shut} place={place} name={name} on={on} did={sip?.did ?? []} title={game ? "That’s the game" : "That’s the night"} />;
 }
 

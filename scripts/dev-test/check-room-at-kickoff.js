@@ -62,37 +62,37 @@ function before(body) {
     await b.page.goto(`${BASE}/league/${LEAGUE}/week?page=live&league=${encodeURIComponent(LEAGUE)}&event=${EVENT}`, { waitUntil: "domcontentloaded" });
     return b;
   };
-  const there = (p) => p.evaluate(() => ({ asks: !!document.querySelector("[data-watch-from]"), clock: document.querySelector("[data-sport-clock]")?.dataset.sportClock ?? null, where: document.querySelector("[data-sport-where]")?.innerText ?? "", state: document.querySelector("[data-sport-clock]")?.innerText.trim() ?? "" }));
+  const there = (p) => p.evaluate(() => ({ asks: !!document.querySelector("[data-watch-from]"), clock: document.querySelector("[data-sport-clock]")?.dataset.sportClock ?? null, where: document.querySelector("[data-sport-where]")?.innerText ?? "", state: document.querySelector("[data-sport-live-top]") ? [...document.querySelectorAll("[data-sport-live-top] .wl-down, [data-stand]")].map((e) => e.dataset.stand ?? e.textContent.trim()).join(" ") : "" }));
   const shot = (p, name) => p.screenshot({ path: path.join(OUT, `${name}.png`) }).catch(() => {});
   try {
     const [shows, hides] = [await into(arg("shows", "zt_nd_casey"), false), await into(arg("hides", "zt_nd_jordan"), true)];
     for (const [b, who] of [[shows, "who shows scores"], [hides, "who hides them"]]) {
-      await b.page.waitForFunction(() => /not started/i.test(document.querySelector("[data-sport-clock]")?.innerText ?? ""), null, { timeout: 60000 }).catch(() => {});
+      await b.page.waitForFunction(() => document.querySelector("[data-sport-live-top]") && !document.querySelector("[data-watch-from]"), null, { timeout: 60000 }).catch(() => {});
       const t = await there(b.page);
       if (/away/i.test(t.state)) throw new Error("they've been in this game's Watch along before: three others, or a fresh couch");
-      ok(!t.asks && /not started/i.test(t.state), `somebody ${who} waits in the room before it begins`, JSON.stringify(t));
+      ok(!t.asks && t.clock !== "synced" && !/\d/.test(t.where), `somebody ${who} waits in the room before it begins`, JSON.stringify(t));
     }
     await shot(shows.page, "1-waiting");
     begun = true;
     const t0 = Date.now();
-    await shows.page.waitForFunction(() => /^live$/i.test(document.querySelector("[data-sport-clock]")?.innerText.trim() ?? "") || document.querySelector("[data-watch-from]"), null, { timeout: 90000 }).catch(() => {});
+    await shows.page.waitForFunction(() => document.querySelector("[data-sport-clock=live] [data-sport-sync]") || document.querySelector("[data-watch-from]"), null, { timeout: 90000 }).catch(() => {});
     let asked = 0;
     for (let i = 0; i < 12; i++) {
       if ((await there(shows.page)).asks) asked++;
       await shows.page.waitForTimeout(250);
     }
     const now = await there(shows.page);
-    ok(!asked && now.clock === "live" && !/not started/i.test(now.state), "as it begins, whoever shows scores goes on, live, and is asked nothing", `${((Date.now() - t0) / 1000).toFixed(0)} s: ${JSON.stringify(now)}`);
+    ok(!asked && now.clock === "live", "as it begins, whoever shows scores goes on, live, and is asked nothing", `${((Date.now() - t0) / 1000).toFixed(0)} s: ${JSON.stringify(now)}`);
     await shot(shows.page, "2-went-on");
     await shows.page.reload({ waitUntil: "domcontentloaded" });
     await shows.page.waitForSelector("[data-sport-clock]", { timeout: 60000 });
     await shows.page.waitForTimeout(4000);
     const again = await there(shows.page);
     ok(!again.asks && again.clock === "live", "...and still live when the page is opened again", JSON.stringify(again));
-    await hides.page.waitForFunction(() => /^live$/i.test(document.querySelector("[data-sport-clock]")?.innerText.trim() ?? "") || document.querySelector("[data-watch-from]"), null, { timeout: 90000 }).catch(() => {});
+    await hides.page.waitForFunction(() => document.querySelector("[data-sport-clock=live] [data-sport-sync]") || document.querySelector("[data-watch-from]"), null, { timeout: 90000 }).catch(() => {});
     await hides.page.waitForTimeout(1500);
     const held = await there(hides.page);
-    ok(!held.asks && held.clock === "live" && !/not started/i.test(held.state), "and so does whoever hides them", JSON.stringify(held));
+    ok(!held.asks && held.clock === "live", "and so does whoever hides them", JSON.stringify(held));
     await shot(hides.page, "3-hides-went-on");
     await hides.page.reload({ waitUntil: "domcontentloaded" });
     await hides.page.waitForSelector("[data-sport-clock]", { timeout: 60000 });

@@ -189,33 +189,24 @@ const check = (ok, what, detail = "") => {
     await wide("chat");
     await shot("chat");
     // Slice 2: alex's stream is behind live. Set where you are from the screen, never the score; Skip to live comes back.
-    await p.locator("[data-sport-sync]").click();
-    await p.locator("[data-sport-sync-sheet]").waitFor({ timeout: 10000 });
+    await tv.open(p);
     if (SPORT === "mlb") {
-      const halves = p.locator("[data-sport-half]");
-      const pickHalf = (await halves.count()) > 1 ? halves.nth(1) : halves.first();
-      const which = (await pickHalf.getAttribute("data-sport-half")) ?? "";
-      await pickHalf.click();
-      const waiting = await p.locator('[data-sport-first-pitch="waiting"]').waitFor({ timeout: 5000 }).then(() => true, () => false);
-      check(waiting, `sync: picking ${which} holds the game for its first pitch, a tap at the thumb`);
-      await p.waitForTimeout(600);
-      await shot("sync-first-pitch");
-      await p.locator('[data-sport-first-pitch="waiting"]').click();
+      await tv.put(p, { part: "2nd", half: "bottom", outs: 1 });
+      await shot("sync-board");
+      await p.locator("[data-sheet-done]").click();
       await p.waitForTimeout(700);
-      const [half, inning] = which.split("-");
-      const at = ((await p.locator("[data-sport-where]").textContent()) ?? "").trim();
-      check(at === `${half === "top" ? "Top" : "Bot"} ${inning}`, `sync: at its first pitch the game is at ${which} (${at})`);
+      const at = await tv.corner(p);
+      check(at === "Bottom 2nd", `sync: the bottom of the 2nd put in, the game's there (${at})`);
     } else {
-      await p.locator('[data-sport-period="1"]').click();
       // A phone's number pad has no colon: the digits alone, the colon put in.
-      await p.locator("[data-sport-clock-input]").pressSequentially("900");
-      const typed = await p.locator("[data-sport-clock-input]").inputValue();
+      await tv.put(p, { part: FIRST, clock: "9:00" });
+      const typed = (await p.locator("[data-board] [data-tv-says]").innerText()).trim();
       check(typed === "9:00", `sync: 900 typed reads 9:00 (${typed})`);
       await shot("sync-clock");
-      await p.locator("[data-sport-clock-set]").click();
+      await p.locator("[data-sheet-done]").click();
       await p.waitForTimeout(700);
-      const at = ((await p.locator("[data-sport-where]").textContent()) ?? "").trim();
-      check(/^Q1 (9:0\d|8:5\d)$/.test(at), `sync: typing Q1 9:00 puts the game there, the header on your screen's clock (${at})`);
+      const at = await tv.corner(p);
+      check(/^(Q1|P1|H1) (9:0\d|8:5\d)$/.test(at), `sync: typing Q1 9:00 puts the game there, the header on your screen's clock (${at})`);
     }
     check((await p.locator('[data-sport-clock="synced"]').count()) === 1, "sync: on your own clock");
     // Behind, the chat's comments are from your moment, not live's: those said while live go out of sight, and new ones arrive
@@ -292,10 +283,7 @@ const check = (ok, what, detail = "") => {
     check(Math.abs(m3 - m1 - (w3 - w1)) < 2500, `away: reopened, still on your clock, as far on as the time away (${Math.round((m3 - m1) / 1000)} s in ${Math.round((w3 - w1) / 1000)} s)`);
     if (SPORT !== "mlb") {
       // Further in (Q2 2:00): the read goes on, a "more" piece at a time (/api/morechildren), to just past you.
-      await p.locator("[data-sport-sync]").click();
-      await p.locator('[data-sport-period="2"]').click();
-      await p.locator("[data-sport-clock-input]").fill("2:00");
-      await p.locator("[data-sport-clock-set]").click();
+      await tv.set(p, { part: SECOND, clock: "2:00" });
       await p.waitForTimeout(25000);
       const later = await thread();
       check(world.reddit.asked.includes("/api/morechildren") && later.unread < early.unread, `sync: further in, the read goes on (${early.unread - later.unread} more, ${later.unread} unread)`);
@@ -306,17 +294,12 @@ const check = (ok, what, detail = "") => {
       const after = world.reddit.asked.filter((x) => x.startsWith("/comments/") || x === "/api/morechildren").length;
       check(after === asks, `sync: nobody watching, the read pauses (${after - asks} asks while closed)`);
       await p.goto(`${BASE}/league/${world.league}/schedule?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}`, { waitUntil: "load" });
-      // Back on your clock, near live now: Skip to live from the clock's sheet.
-      await p.locator("[data-sport-sync]").click({ timeout: 30000 });
-      await p.locator("[data-sport-live]").click({ timeout: 10000 });
-    } else {
-      await p.locator("[data-sport-sync]").click();
-      await p.locator("[data-sport-live]").click({ timeout: 10000 });
+      await p.locator("[data-sport-sync], [data-set]").first().waitFor({ timeout: 30000 });
     }
-    // From your own clock Skip to live asks in place first (348 g): Go live.
-    if (await p.locator("[data-sport-live-go]").waitFor({ timeout: 2000 }).then(() => true, () => false)) await p.locator("[data-sport-live-go]").click();
+    // Back to live, from the clock's sheet: I'm watching live, and Done.
+    await tv.set(p, "live");
     await p.waitForTimeout(500);
-    check((await p.locator('[data-sport-clock="live"]').count()) === 1, "sync: Skip to live is live again");
+    check((await p.locator('[data-sport-clock="live"]').count()) === 1, "sync: I'm watching live is live again");
     await p.locator("[data-sport-live-top] button[aria-label='Close']").click();
     await p.waitForTimeout(600);
     check((await p.locator("[data-sport-live-top]").count()) === 0 && !/page=live/.test(p.url()), "back: Close closes the view");
@@ -336,6 +319,8 @@ const check = (ok, what, detail = "") => {
       check((await q.locator("[data-sport-feed], [data-sport-cards]").count()) === 0, "as if live: no plays and no tables before you choose");
       await q.waitForTimeout(900);
       await q.screenshot({ path: path.join(OUT, "as-if-live.png") });
+      // (On now, it opens on "I'm watching live": an answer about the ads says it's a copy of her own.)
+      await q.locator('[data-copy="ads"]').click();
       await q.locator('[data-play="watch-from"]').click();
       await q.waitForTimeout(800);
       check((await q.locator('[data-sport-clock="synced"]').count()) === 1, "as if live: Watch from kickoff runs your own clock");

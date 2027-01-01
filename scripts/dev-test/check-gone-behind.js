@@ -38,6 +38,7 @@ const Ways = require("./game-ways");
 const Home = require("./home-ways");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const tv = require("./sport-where");
 const live = require("./sport-live-fixture");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
 const { opened } = jiti("../../src/lib/sports/call-prompt.ts");
@@ -294,10 +295,7 @@ async function drafted(pool, w, d, jordan) {
       await goHome(other);
       await other.quiet(900, 20_000);
       // Behind: the clock on his screen is the 1st quarter's 9:00.
-      await p.locator("[data-sport-sync]").click();
-      await p.locator('[data-sport-period="1"]').click();
-      await p.locator("[data-sport-clock-input]").pressSequentially("900");
-      await p.locator("[data-sport-clock-set]").click();
+      await tv.set(p, { part: "Q1", clock: "9:00" });
       await p.locator('[data-sport-clock="synced"]').waitFor({ timeout: 10_000 });
       check(await until(async () => (await placeOf(alexId))?.place?.mode === "synced"), "behind: his account has the place", await placeOf(alexId));
       const there = scoreAt(Number(await p.locator("[data-sport-live-top]").getAttribute("data-sport-moment")));
@@ -321,12 +319,8 @@ async function drafted(pool, w, d, jordan) {
       }
       // Live again: everything's back.
       await p.goto(watch(b), { waitUntil: "load" });
-      await p.locator("[data-sport-sync]").click({ timeout: 40_000 });
-      // The sheet's own rise first: a tap on it as it comes up does nothing, by design.
-      await p.waitForTimeout(1200);
-      await p.locator("[data-sport-live]").click();
-      await p.waitForTimeout(800);
-      if (await p.locator("[data-sport-live-go]").waitFor({ timeout: 2000 }).then(() => true, () => false)) await p.locator("[data-sport-live-go]").click();
+      await p.locator("[data-sport-sync], [data-set]").first().waitFor({ timeout: 40_000 });
+      await tv.set(p, "live");
       await p.locator('[data-sport-clock="live"]').waitFor({ timeout: 10_000 });
       await p.waitForTimeout(2500);
       const from2 = world.replay.at();
@@ -392,11 +386,7 @@ async function drafted(pool, w, d, jordan) {
       check(closed.status === 409, "holder: live, the couch's call on the drive that's begun is closed to him", [closed.status, closed.body?.error]);
 
       // Behind: the 1st quarter's 9:00.
-      await p.locator("[data-sport-sync]").click();
-      await p.waitForTimeout(1200);
-      await p.locator('[data-sport-period="1"]').click();
-      await p.locator("[data-sport-clock-input]").pressSequentially("900");
-      await p.locator("[data-sport-clock-set]").click();
+      await tv.set(p, { part: "Q1", clock: "9:00" });
       await p.locator('[data-sport-clock="synced"]').waitFor({ timeout: 10_000 });
       check(await until(async () => !(await shownBy(samId)) && (await placeOf(samId))?.place?.mode === "synced"), "holder: behind, his account holds the score again", (await placeOf(samId))?.place);
       const turned = (await placeOf(samId)).place;
@@ -471,11 +461,8 @@ async function drafted(pool, w, d, jordan) {
         check(!(await shownBy(samId)), "holder: nothing shown by any of it");
       }
       // Live again: asked, as the first time, and it's all back.
-      await p.locator("[data-sport-sync]").click({ timeout: 40_000 });
-      await p.waitForTimeout(1200);
-      await p.locator("[data-sport-live]").click();
-      await p.waitForTimeout(800);
-      if (await p.locator("[data-sport-live-go]").waitFor({ timeout: 2000 }).then(() => true, () => false)) await p.locator("[data-sport-live-go]").click();
+      await p.locator("[data-sport-sync], [data-set]").first().waitFor({ timeout: 40_000 });
+      await tv.set(p, "live");
       await p.locator('[data-sport-clock="live"]').waitFor({ timeout: 10_000 });
       check(await until(() => shownBy(samId)), "holder: live again, shown to his account again");
       const back = await screens(b, "8-holder-live-again");
@@ -544,18 +531,19 @@ async function drafted(pool, w, d, jordan) {
       // app brought back up with it still there, and another phone of his opened straight to it.
       const at = world.first + 60 * MIN;
       world.replay.set(world.last + 40 * MIN);
-      const kept = (x, wall) => x?.place?.wall === wall && x?.place?.moment === at;
+      // (While it's asked, their clock's stopped where they left it, on every page and phone of theirs.)
+      const kept = (x) => Math.abs((x?.place?.moment ?? 0) - at) < 1000;
       const leave = async (wall) => {
         await fresh(alexId);
         await alex.call("POST", "/api/sports/places", { game: E, league: L, place: { wall, moment: at, words: "Q2 6:10", mode: "synced", running: true }, clock: { mode: "synced", at, wall, running: true } });
       };
-      const asking = async (p, how, wall) => {
-        const asked = await p.locator("[data-welcome-back]").waitFor({ timeout: 40_000 }).then(() => true, () => false);
-        check(asked, `welcome, ${how}: Welcome back asks where he is`);
+      const asking = async (p, how) => {
+        const asked = await p.locator("[data-away]").waitFor({ timeout: 40_000 }).then(() => true, () => false);
+        check(asked, `welcome, ${how}: all of it's covered, and it asks where he is`);
         await p.waitForTimeout(3500);
         await p.screenshot({ path: path.join(OUT, `4-welcome-${how.replace(/\W+/g, "-")}.png`) });
         const x = await placeOf(alexId);
-        check(kept(x, wall), `welcome, ${how}: while it asks, his place stays where he left it`, x?.place ?? "forgotten");
+        check(kept(x), `welcome, ${how}: while it asks, his place stays where he left it`, x?.place ?? "forgotten");
         check(!(await shownBy(alexId)), `welcome, ${how}: and the game isn't counted as shown`);
       };
       const wall = Date.now() - 150 * MIN;
@@ -565,19 +553,19 @@ async function drafted(pool, w, d, jordan) {
       await p.goto(`${BASE}/home`, { waitUntil: "load" });
       await until(() => p.evaluate((e) => !!localStorage.getItem(`gys-sport-left:${e}`), E));
       await p.goto(watch(b), { waitUntil: "load" });
-      await asking(p, "opened again", wall);
+      await asking(p, "opened again");
       // Left with it still asking: the same.
       await p.goto(`${BASE}/home`, { waitUntil: "load" });
       await b.quiet(900, 20_000);
-      check(kept(await placeOf(alexId), wall) && !(await shownBy(alexId)), "welcome, opened again: left without an answer, the same", (await placeOf(alexId))?.place ?? "forgotten");
+      check(kept(await placeOf(alexId)) && !(await shownBy(alexId)), "welcome, opened again: left without an answer, the same", (await placeOf(alexId))?.place ?? "forgotten");
       await p.goto(watch(b), { waitUntil: "load" });
-      // As a person would, once it's been there a moment: a tap within a third of a second of something being drawn does nothing (kept-reads.tsx onTap).
-      await p.locator('[data-play="welcome-back"]').waitFor({ timeout: 40_000 });
+      // As a person would, once it's been there a moment: a tap within a third of a second of something being drawn does nothing (kept-reads.tsx onTap). Opened again, it's stopped where he left it.
+      await p.locator("[data-back-to], [data-go]").first().waitFor({ timeout: 40_000 });
       await b.quiet(600, 15_000);
       await p.waitForTimeout(800);
-      await p.locator('[data-play="welcome-back"]').click();
+      await p.locator("[data-back-to], [data-go]").first().click();
       const goesOn = await until(async () => ((x) => !!x && x.place.wall > wall + MIN && Math.abs(x.place.moment - at) < 2 * MIN)(await placeOf(alexId)), 15_000);
-      check(goesOn, "welcome: Back where you left off goes on from there", (await placeOf(alexId))?.place ?? "forgotten");
+      check(goesOn, "welcome: back to where he left off goes on from there", (await placeOf(alexId))?.place ?? "forgotten");
       check(!(await shownBy(alexId)), "welcome: still nothing shown");
       check(b.errors.length === 0, "welcome: no page errors", b.errors.slice(0, 3));
       await b.close();
@@ -586,7 +574,7 @@ async function drafted(pool, w, d, jordan) {
       await leave(wall);
       const n = await phone("alex");
       await n.page.goto(watch(n), { waitUntil: "load" });
-      await asking(n.page, "another phone", wall);
+      await asking(n.page, "another phone");
       await n.close();
 
       // The app put down with the watch along up (the page hidden, its timers stopped), and brought back 40 minutes on. The phone's time is the
@@ -617,11 +605,11 @@ async function drafted(pool, w, d, jordan) {
       await q.clock.setSystemTime(Date.now());
       await hide(false);
       for (let i = 0; i < 8; i++) await run(1000);
-      const up = await q.locator("[data-welcome-back]").waitFor({ timeout: 10_000 }).then(() => true, () => false);
-      check(up, "welcome, brought back up: Welcome back asks where he is");
+      const up = await q.locator("[data-away]").waitFor({ timeout: 10_000 }).then(() => true, () => false);
+      check(up, "welcome, brought back up: covered, and it asks where he is");
       await q.screenshot({ path: path.join(OUT, "4-welcome-brought-back-up.png") });
       const after = (await placeOf(alexId))?.place;
-      check(!!after && !!put && after.wall === put.wall && after.moment === put.moment, "welcome, brought back up: while it asks, his place stays where he left it", after ?? "forgotten");
+      check(!!after && !!put && Math.abs(after.moment - put.moment) < 2000, "welcome, brought back up: while it asks, his place stays where he left it", after ?? "forgotten");
       check(!(await shownBy(alexId)), "welcome, brought back up: and the game isn't counted as shown");
       await c.close();
     }
@@ -680,7 +668,7 @@ async function drafted(pool, w, d, jordan) {
         await p.evaluate(([k, c]) => localStorage.setItem(k, JSON.stringify(c)), [`gys-sport-clock:${L}:${E}`, { mode: "synced", at: world.last - 25_000, wall: Date.now(), running: true }]);
         await p.goto(watch(b), { waitUntil: "load" });
         await p.locator('[data-sport-clock="synced"]').waitFor({ timeout: 40_000 });
-        const reached = await p.waitForFunction(() => /Final/.test(document.querySelector("[data-sport-where]")?.textContent ?? ""), null, { timeout: 90_000, polling: 50 }).then(() => true, () => false);
+        const reached = await p.waitForFunction(() => !!document.querySelector("[data-ended]"), null, { timeout: 90_000, polling: 50 }).then(() => true, () => false);
         await p.waitForTimeout(700);
         await p.screenshot({ path: path.join(OUT, `5-${name}.png`) }).catch(() => {});
         if (close) await p.close();

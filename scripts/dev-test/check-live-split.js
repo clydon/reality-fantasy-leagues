@@ -91,12 +91,12 @@ async function gameNow() {
   await p.goto(url, { waitUntil: "load" });
   await p.evaluate(() => localStorage.removeItem("gys-live-split"));
   await p.reload({ waitUntil: "load" });
-  // A show opens on its start: join the live airing (back in one started, carry on).
+  // A show opens on its start: join the live airing (back in one started, it's as it was).
   const begin = async () => {
     if (!SHOW) return;
-    const start = p.locator('[data-start="join-live"], [data-start="carry"]').first();
-    await start.waitFor({ timeout: 60000 });
-    await start.click();
+    const start = p.locator('[data-start="join-live"]').first();
+    await start.or(p.locator("[data-talk]")).first().waitFor({ timeout: 60000 });
+    if (await start.count()) await start.click();
   };
   await begin();
   const seam = p.locator("[data-live-split]");

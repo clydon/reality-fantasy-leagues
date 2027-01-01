@@ -654,7 +654,7 @@ export function rejoinAct(c: Channel, n: number, word: string): { act: Act; asid
   const was = c.act?.kind === "watch" ? c.act : c.also?.n === n ? c.also : null;
   // (Who's in it, where the bar was saying so: nothing else here does.)
   const on = c.act?.kind === "join" && c.act.faces.length ? c.act : null;
-  const back = { title: `Rejoin ${c.w.word} ${n}`, line: on ? `${word}, ${on.line}` : word, due: true, href: paths.watch(c.w.id, n), faces: on?.faces ?? [] };
+  const back = { title: `Watch ${c.w.word} ${n}`, line: on ? `${word}, ${on.line}` : word, due: true, href: paths.watch(c.w.id, n), faces: on?.faces ?? [] };
   return { act: was ? { ...was, ...back } : { kind: "join", ...back }, aside: c.act?.due && c.act.kind !== "join" ? c.act : null };
 }
 

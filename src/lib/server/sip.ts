@@ -117,13 +117,13 @@ const dealtOf = (r: Row): Dealt => ({ cards: r.cards, round: r.round });
 
 // ---------- reading ----------
 
-type TapRow = { key: string; card: string; user_id: string; at_ms: string; wall: string; sip: string; copy_ms: number | null; aired_ms: number | null };
+type TapRow = { key: string; card: string; user_id: string; at_ms: string; wall: string; sip: string; copy_ms: number | null; aired_ms: number | null; late_ms: number | null };
 /** A tap, at its minute on the clock of whoever's asking. */
 const asTap =
   (to: Reader | null) =>
   (r: TapRow): Tap & { key: string } => ({ key: r.key, card: r.card, who: r.user_id, at: to ? placeOn(to, stampOf(Number(r.at_ms), r), r.user_id, Number(r.wall)) : Number(r.at_ms), wall: Number(r.wall), sip: r.sip });
 const readerFor = async (me: string, t: SipNight, at: number | null, ago = 0): Promise<Reader | null> => (t.airing && at !== null ? readerOf(me, t.says ?? {}, at, t.airing, ago) : null);
-const TAPS = `SELECT key, card, user_id, at_ms::text AS at_ms, (extract(epoch FROM wall) * 1000)::text AS wall, sip, copy_ms, aired_ms FROM sip_taps WHERE game_id = $1 AND gone_at IS NULL`;
+const TAPS = `SELECT key, card, user_id, at_ms::text AS at_ms, (extract(epoch FROM wall) * 1000)::text AS wall, sip, copy_ms, aired_ms, late_ms FROM sip_taps WHERE game_id = $1 AND gone_at IS NULL`;
 
 /** The table from where somebody is; `next`, the moment of theirs at which it says something more with nothing written (night.ts). */
 export async function sipRead(user: Pick<SessionUser, "id">, t: SipNight, atIn: number | null, db: Queryable = pool): Promise<{ sip: SipRead | null; next: number | null }> {
@@ -134,7 +134,7 @@ export async function sipRead(user: Pick<SessionUser, "id">, t: SipNight, atIn: 
   const at = atIn === null || t.aired === null ? null : Math.min(atIn, t.aired + AHEAD_SLACK_MS);
   const to = await readerFor(user.id, t, at);
   const taps = (await db.query<TapRow>(TAPS, [row.id])).rows.map(asTap(to));
-  const table = to ? row.cards.map((c) => (c.at ? { ...c, at: placeOn(to, { at: c.at, copy: c.copy, aired: c.aired }, c.by ?? null, 0) } : c)) : row.cards;
+  const table = to ? row.cards.map((c) => (c.at ? { ...c, at: placeOn(to, { at: c.at, copy: c.copy, aired: c.aired, late: c.late }, c.by ?? null, 0) } : c)) : row.cards;
   const seen = at === null && t.season ? (await seenThrough(user.id, t.season.id)) >= t.season.n : false;
   const reached = taps.filter((x) => x.who === user.id || seen || (at !== null && x.at <= at));
   const sips = sipsIn(reached);
@@ -333,8 +333,8 @@ async function tap(user: SessionUser, t: SipNight, body: Record<string, unknown>
     // (One thumb down twice is the tap it was.)
     if (sip && taps.some((x) => x.sip === sip && x.who === user.id)) return null;
     await db.query(
-      `INSERT INTO sip_taps (user_id, key, game_id, card, at_ms, wall, sip, copy_ms, aired_ms) VALUES ($1, $2, $3, $4, $5, to_timestamp($6::float8 / 1000), COALESCE($7::uuid, gen_random_uuid()), $8, $9)`,
-      [user.id, key, row.id, card, at, wall, sip, kept?.copy ?? null, kept?.aired ?? null]
+      `INSERT INTO sip_taps (user_id, key, game_id, card, at_ms, wall, sip, copy_ms, aired_ms, late_ms) VALUES ($1, $2, $3, $4, $5, to_timestamp($6::float8 / 1000), COALESCE($7::uuid, gen_random_uuid()), $8, $9, $10)`,
+      [user.id, key, row.id, card, at, wall, sip, kept?.copy ?? null, kept?.aired ?? null, kept?.late ?? null]
     );
     return {};
   });

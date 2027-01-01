@@ -22,6 +22,7 @@ const { Pool } = require("pg");
 const { open, api: signIn } = require("./browser");
 const fixture = require("./new-fixture");
 const live = require("./sport-live-fixture");
+const tv = require("./sport-where");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
 const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
 const { standingOf, viewOf } = jiti("../../src/lib/sports/call-view.ts");
@@ -452,8 +453,7 @@ async function pick() {
     const p = b.page;
     await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}`, { waitUntil: "load" });
     await p.locator("[data-watch-from]").waitFor({ timeout: 90000 });
-    await p.locator(`[data-watch-period="${from.period}"]`).click();
-    await p.locator("[data-watch-clock]").fill(from.clock.replace(":", ""));
+    await tv.put(p, { part: `Q${from.period}`, clock: from.clock });
     await shot(p, "pick-1-from");
     await p.locator('[data-play="watch-from"]').click();
     await p.waitForTimeout(1500);

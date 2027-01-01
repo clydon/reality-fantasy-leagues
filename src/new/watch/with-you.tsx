@@ -1,0 +1,99 @@
+"use client";
+
+// Who's with you (docs/design-round/watch-along-one-spec.md, "Who's with you, at any size"): in the line under what's on, their faces and the one thing worth saying about them; and behind a tap on it, where each of them is, the way back to
+// whoever's behind, and whether anybody can come in. More than three, and everybody beside you is one row of faces that slides, so whoever's somewhere else is still in sight with twelve.
+import type { ReactNode } from "react";
+import { Check } from "lucide-react";
+import { runtimeText as clock } from "@/lib/game/watch-along";
+import { useMe } from "../session";
+import { Avatar } from "../ui/bars";
+import { isBotSeat } from "../ui/bot-seats";
+import { ALONE, JOIN } from "../ui/couch-door";
+import type { CouchDoor } from "../ui/here";
+import { Sheet } from "../ui/sheet";
+import { RING, With } from "./parts";
+
+/** Somebody else on it. */
+export interface Beside {
+  id: string;
+  name: string;
+  /** About where they are, by the number on your television (ms); null where that isn't known. */
+  at: number | null;
+  /** How far ahead of you that is (ms). */
+  ahead: number;
+  /** `paused`, `away`: nobody's touched theirs for a while, or the phone's stopped answering; `at` is where they were. */
+  state: "on" | "paused" | "away" | "lost";
+}
+const FACE = (w: { id: string; name: string }, size: number) => <Avatar id={w.id} name={w.name} size={size} bot={isBotSeat(w.id)} />;
+/** Under a minute apart is with you: nobody could tell. */
+const minutes = (w: Beside) => (Math.abs(w.ahead) < 60_000 ? 0 : Math.round(w.ahead / 60_000));
+const apart = (w: Beside) => `${Math.abs(minutes(w))} min ${minutes(w) > 0 ? "ahead" : "behind"}`;
+/** Where somebody is, in their row. */
+const place = (w: Beside) => (w.state === "paused" ? "Paused" : w.state === "away" ? "Away" : w.state === "lost" ? "Dropped off" : minutes(w) ? apart(w)[0].toUpperCase() + apart(w).slice(1) : "With you");
+/** The one thing worth saying of them, the fullest way first: whoever's stopped, then whoever's furthest from you. */
+export function sayOf(here: Beside[], door: CouchDoor | null, coming: string | null = null): string[] {
+  if (!here.length) return [coming ?? (!door ? "Just you" : door.on ? JOIN : ALONE), "Just you"];
+  const odd = here.find((w) => w.state === "lost" || w.state === "away") ?? here.find((w) => w.state === "paused");
+  if (odd) return ((x) => [`${odd.name} ${x}`, `${here.length > 1 ? `${odd.name} ` : ""}${x}`, x])(odd.state === "paused" ? "paused" : odd.state === "away" ? "is away" : "dropped off");
+  const far = [...here].sort((a, b) => Math.abs(b.ahead) - Math.abs(a.ahead))[0];
+  if (minutes(far)) return [`${far.name} is ${apart(far)}`, apart(far)];
+  return here.length === 1 ? [`${far.name} is with you`, "With you"] : ["With you"];
+}
+/** The line itself: whoever's stopped or somewhere else first, where there's one thing said and it's about them. */
+export function WithLine({ here, door, coming, signal = null }: { here: Beside[]; door: CouchDoor | null; coming?: string | null; /** There's none, or something's waiting for it: then who's here isn't known. */ signal?: string | null }) {
+  return signal ? <With who={[]} words={[signal]} /> : <With who={here} words={sayOf(here, door, coming)} />;
+}
+
+export function WithYou({ at, on, here, door, onGo, onClose, more }: { /** The number on your television. */ at: number | null; /** "Episode 9". */ on: string; here: Beside[]; /** Your friends, as who can join you (ui/couch-door.ts). */ door: CouchDoor | null; /** Back to where somebody is; null on one clock for everybody. */ onGo: ((w: Beside) => void) | null; onClose: () => void; /** Under everybody, over the switch. */ more?: ReactNode }) {
+  const me = useMe();
+  const many = here.length > 3;
+  const beside = many ? here.filter((w) => w.state === "on" && !minutes(w)) : [];
+  const row = (w: { id: string; name: string }, line: string, n: number | null, go?: () => void) => (
+    <div key={w.id} data-person={w.name} className={`flex ${many ? "min-h-[60px]" : "min-h-[64px]"} items-center gap-3 border-t border-border px-4 first:border-t-0`}>
+      {FACE(w, 40)}
+      <span className="min-w-0 flex-1">
+        <b className="block text-body font-bold leading-tight">{w.name}</b>
+        <span data-person-where className="block whitespace-nowrap text-row text-muted-foreground">{line}</span>
+      </span>
+      {n !== null && <b className="type-num flex-none text-num">{clock(n)}</b>}
+      {go && <button type="button" data-go-to={w.name} aria-label={`Go back to ${w.name}`} onClick={go} className={`nd-press h-11 flex-none rounded-[3px] bg-secondary px-3.5 text-row font-bold ${RING}`}>Go back</button>}
+    </div>
+  );
+  const foot = (
+    <div className={many ? "-mx-4 border-t border-border" : ""}>
+      {more}
+      {door && (
+        <button type="button" role="switch" aria-checked={door.on} data-can data-couch-switch={door.on ? "on" : "off"} onClick={() => door.turn(!door.on)} className={`nd-press flex h-[64px] w-full items-center gap-3 border-border px-4 text-left ${many ? "first:border-t-0" : ""} border-t ${RING}`}>
+          <span className="min-w-0 flex-1">
+            <b className="block text-body font-bold leading-tight">{JOIN}</b>
+            {door.on && door.line !== JOIN && <span className="mt-0.5 block text-detail text-muted-foreground">They aren’t told</span>}
+          </span>
+          <span aria-hidden className={`relative h-8 w-[52px] flex-none rounded-full transition-colors duration-200 ${door.on ? "bg-foreground" : "bg-edge/60"}`}>
+            <i className={`absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-[#06080c] transition-transform duration-200 ${door.on ? "translate-x-5" : ""}`}>{door.on && <Check className="size-4 text-foreground" strokeWidth={3} />}</i>
+          </span>
+        </button>
+      )}
+    </div>
+  );
+  return (
+    <Sheet open onOpenChange={(o) => !o && onClose()} title="Who’s with you" foot={many && (door || more) ? foot : undefined}>
+      <div data-with={here.length} className="-mx-4">
+        {row({ id: me.id, name: "You" }, on, at)}
+        {beside.length > 0 && (
+          <div className="border-t border-border">
+            <span data-slides className="flex gap-1 overflow-x-auto px-3 pb-2 pt-2.5 [scrollbar-width:none]">
+              {beside.map((w) => (
+                <span key={w.id} data-beside={w.name} className="w-[60px] flex-none py-1.5 text-center">
+                  <span className="mx-auto block w-fit">{FACE(w, 44)}</span>
+                  <b className="mt-1.5 block text-detail font-semibold leading-4 [overflow-wrap:anywhere]">{w.name}</b>
+                </span>
+              ))}
+            </span>
+          </div>
+        )}
+        {here.filter((w) => !beside.includes(w)).map((w) => row(w, place(w), w.state === "on" && !minutes(w) ? null : w.at, onGo && w.at !== null && minutes(w) < 0 && w.state !== "lost" ? () => onGo(w) : undefined))}
+        {!many && foot}
+      </div>
+    </Sheet>
+  );
+}

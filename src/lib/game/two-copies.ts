@@ -16,12 +16,16 @@ export interface Stamp {
   copy?: number | null;
   /** Watching the airing itself: how long it had been on (ms). Their clock isn't that: it stands still in the ad breaks. */
   aired?: number | null;
+  /** How much further on than that clock they could have been (tv-clock.ts furtherBy): breaks skipped and not said, or counted and not there. */
+  late?: number | null;
 }
 
 /** Whoever's reading: their clock, and the same of their copy. */
 export interface Where extends Stamp {
   /** How long the airing was, ads and all (ms). */
   slot: number;
+  /** What's unsure of their own clock (tv-clock.ts holdOf): everybody else's things come that much later. */
+  hold?: number;
 }
 
 /** About the same copy: an intro cut, a player that rounds. */
@@ -43,8 +47,11 @@ const noAds = (t: Pick<Stamp, "copy" | "aired">, slot: number): t is { copy: num
 const guessed = (copy: number, slot: number) => copy === guessCopyMs(slot);
 const shortest = (copy: number, slot: number) => (guessed(copy, slot) ? Math.min(copy, Math.floor(slot * SHORTEST)) : copy);
 
+/** As far on as they could have been by their own clock: never past the end for that. */
+const furthest = (t: Stamp, slot: number): Stamp => (t.late ? { ...t, late: 0, at: Math.max(t.at, Math.min(slot, t.at + t.late)), ...(t.aired != null && { aired: Math.max(t.aired, Math.min(slot, t.aired + t.late)) }) } : t);
 /** The furthest into the airing somebody can have been. */
-export function latestOf(t: Stamp, slot: number): number {
+export function latestOf(said: Stamp, slot: number): number {
+  const t = furthest(said, slot);
   if (t.aired != null) return t.aired;
   if (!noAds(t, slot) || t.at >= slot) return t.at;
   const copy = shortest(t.copy, slot);
@@ -55,8 +62,10 @@ export function latestOf(t: Stamp, slot: number): number {
  *  typed and shorter, it may be a cut of it. Two guesses are the same.) */
 const longerBy = (mine: number, theirs: number) => (mine - theirs <= SAME_MS ? 0 : mine - theirs);
 
-/** The moment of your own clock at which something somebody else said has surely gone by for you (before LATE_MS). */
-export function placeFor(t: Stamp, v: Where): number {
+/** The moment of your own clock at which something somebody else said has surely gone by for you (before LATE_MS). Once you've finished there's nothing left to wait for. */
+export const placeFor = (t: Stamp, v: Where): number => placed(furthest(t, v.slot), v) + holdNow(v);
+const holdNow = (v: Where) => (v.hold && v.at < v.slot ? v.hold : 0);
+function placed(t: Stamp, v: Where): number {
   if (t.copy == null && t.aired == null) return t.at;
   const { slot } = v;
   if (v.aired != null) return Math.max(0, v.at + latestOf(t, slot) - v.aired);
@@ -89,9 +98,14 @@ export function joinAt(t: Stamp, v: Where): number {
 }
 
 /** placeFor for a reader, over a row's own columns. Every number in it is ours (whole, in ms): nothing typed goes in. */
-export function placeSql(v: Where, c: { at: string; copy: string; aired: string }): string {
+export function placeSql(v: Where, row: { at: string; copy: string; aired: string; late: string }): string {
   const n = (x: number) => String(Math.floor(x));
   const slot = n(v.slot);
+  const on = (x: string) => `GREATEST(${x}, LEAST(${slot}, ${x} + COALESCE(${row.late}, 0)))`;
+  const c = { at: on(row.at), copy: row.copy, aired: `(CASE WHEN ${row.aired} IS NULL THEN NULL ELSE ${on(row.aired)} END)` };
+  return `(${placedSql(v, c, n, slot)} + ${n(holdNow(v))})`;
+}
+function placedSql(v: Where, c: { at: string; copy: string; aired: string }, n: (x: number) => string, slot: string): string {
   const hold = n(waitMs(v.slot));
   const guess = n(guessCopyMs(v.slot));
   const copy = `CASE WHEN ${c.copy} = ${guess} THEN ${n(shortest(guessCopyMs(v.slot), v.slot))} ELSE ${c.copy} END`;

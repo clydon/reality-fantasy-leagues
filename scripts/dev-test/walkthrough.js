@@ -53,6 +53,7 @@ const Tab = require("./league-tab");
 const Home = require("./home-ways");
 const fixture = require("./new-fixture");
 const world = require("./sport-week-world");
+const tv = require("./sport-where");
 const { ensureSeasonRulebook } = require("../../db/rulebooks.js");
 
 const args = process.argv.slice(2);
@@ -960,9 +961,10 @@ async function lateWorld(pool) {
       { you: "Open the league's This week", expect: "The game's card, its score held until I say how I'm watching", do: openWeek(w), wait: 2500, check: async (x, bf, p) => (await cardState(p, w)) !== "live" },
       { you: "Tap the card's top line", expect: "Its sheet: Watch along, asking where I am before anything shows", do: openSheet(w), wait: 2000, check: async (x, bf, p) => /watch along/i.test(await sheetText(p)) },
       { you: "Tap Watch along", expect: "Watch from: the game clock up front, nothing of the game yet", do: tapAlong, wait: 3500, check: async (x, bf, p) => (await p.locator("[data-watch-from]").count()) > 0 && (await held(p)) },
-      { you: "Tap Q2", expect: "Q2 chosen; the button says Watch from the start of the 2nd quarter", do: (p) => p.locator('[data-watch-period="2"]').click({ timeout: 8000 }), wait: 600, check: async (x, bf, p) => (await p.locator('[data-watch-period="2"]').getAttribute("aria-checked")) === "true" },
-      { you: "Type her TV's clock, 11:14", expect: "The button says Watch from Q2 11:14", do: (p) => p.locator("[data-watch-clock]").fill("1114"), wait: 600, check: async (x, bf, p) => /Q2 11:14/.test((await p.locator('[data-play="watch-from"]').textContent()) ?? "") },
-      { you: "Tap Watch from Q2 11:14", expect: "Her own clock at Q2 11:14: the score as it was then", do: (p) => p.locator('[data-play="watch-from"]').click({ timeout: 8000 }), wait: 2500, check: async (x, bf, p) => (await clockMode(p)) === "synced" && !(await held(p)) },
+      { you: "Any ads in it? I have to watch them", expect: "Her TV's scoreboard, to put in what it shows", do: (p) => tv.put(p, { copy: "ads" }), wait: 600, check: async (x, bf, p) => (await p.locator("[data-board]").count()) === 1 && (await held(p)) },
+      { you: "Tap Q2", expect: "Q2 chosen", do: (p) => tv.put(p, { part: "Q2" }), wait: 600, check: async (x, bf, p) => (await p.locator('[data-part="Q2"]').getAttribute("aria-checked")) === "true" },
+      { you: "Type her TV's clock, 11:14", expect: "It reads 11:14", do: (p) => tv.put(p, { clock: "11:14" }), wait: 600, check: async (x, bf, p) => /11:14/.test((await p.locator("[data-board] [data-tv-says]").textContent()) ?? "") },
+      { you: "Tap the yellow button", expect: "Her own clock at Q2 11:14: the score as it was then", do: (p) => p.locator('[data-play="watch-from"]').click({ timeout: 8000 }), wait: 2500, check: async (x, bf, p) => (await clockMode(p)) === "synced" && !(await held(p)) },
       { you: "Phone Back", expect: "Out of the live view", do: phoneBack, wait: 2000, check: outOfLive },
     ]);
     await r.close().catch(() => {});
@@ -972,8 +974,8 @@ async function lateWorld(pool) {
     await leaveAt(r, w, { mode: "live" }, { wall: Date.now() - 34 * 60_000, moment: w.first + 50 * 60_000, words: "Q2 3:00", mode: "live", running: true }, "riley");
     await scenario("welcome-back", "I stepped out for 34 minutes while watching live", "Back in the watch along: start where I left off, not forced live.", r, [
       { you: "Open This week, the game's sheet", expect: "The sheet", do: async (p) => (await openWeek(w)(p), await openSheet(w)(p)), wait: 2000, check: dialogOpen },
-      { you: "Tap Watch along", expect: "Welcome back: back where I left off, or carry on; nothing new shown", do: tapAlong, wait: 3500, check: async (x, bf, p) => /welcome back/i.test(await sheetText(p)) && (await held(p)) },
-      { you: "Tap Back where you left off", expect: "My own clock from Q2 3:00", do: (p) => p.locator('[data-play="welcome-back"]').click({ timeout: 8000 }), wait: 2500, check: async (x, bf, p) => (await clockMode(p)) === "synced" && !x.dialogs.some((d) => /welcome/i.test(d)) },
+      { you: "Tap Watch along", expect: "All of it covered: back to where I left off, or now; nothing new shown", do: tapAlong, wait: 3500, check: async (x, bf, p) => (await p.locator("[data-away]").count()) === 1 && (await held(p)) },
+      { you: "Tap Back to Q2 3:00", expect: "My own clock there", do: (p) => p.locator("[data-back-to]").click({ timeout: 8000 }), wait: 2500, check: async (x, bf, p) => (await clockMode(p)) === "synced" && !(await p.locator("[data-away]").count()) },
       { you: "Phone Back", expect: "Out of the live view", do: phoneBack, wait: 2000, check: outOfLive },
     ]);
     await r.close().catch(() => {});
@@ -1686,9 +1688,7 @@ async function watchWorld(pool) {
         await openSheet(w)(p);
         await p.waitForTimeout(1500);
         await tapAlong(p);
-        await p.locator('[data-watch-period="2"]').click({ timeout: 8000 });
-        await p.locator("[data-watch-clock]").fill("100");
-        await p.locator('[data-play="watch-from"]').click({ timeout: 8000 });
+        await tv.start(p, { copy: "ads", part: "Q2", clock: "1:00" });
       }, wait: 3000, check: async (x, bf, p) => (await p.locator("[data-sport-clock]").first().getAttribute("data-sport-clock")) === "synced" },
       { you: "Game button", expect: "Make a game \"on your clock\", at Q2 1:00", do: openMake, wait: 1000, check: async (x, bf, p) => /on your clock/i.test((await p.locator("[data-make-sub]").textContent()) ?? "") },
       { you: "Call it › Next drive › Start it › Turnover", expect: "Made at her moment; her call in", do: async (p) => {
@@ -1703,17 +1703,17 @@ async function watchWorld(pool) {
     ]);
     const momentNow = (p) => p.locator("[data-sport-live-top]").first().getAttribute("data-sport-moment").then((x) => Number(x), () => NaN);
     await scenario("w-clock", "Joanna's clock: pause for the door, play, a mis-tap on Skip to live, the plays", "She's behind on her own clock; the doorbell rings.", r, [
-      { you: "Tap the clock button (where you are)", expect: "Where you are: Pause, Skip to live", do: (p) => p.locator("[data-sport-sync]").click({ timeout: 8000 }), wait: 800, check: async (x, bf, p) => (await p.locator("[data-sport-pause]").count()) === 1 },
-      { you: "Tap Pause; wait 5 s", expect: "Her clock stops: the game doesn't move on", do: async (p) => {
-        await p.locator("[data-sport-pause]").click({ timeout: 6000 });
+            { you: "Tap Pause; wait 5 s", expect: "The top turns yellow and her clock stops: the game doesn't move on", do: async (p) => {
+        await p.locator("[data-pause]").click({ timeout: 6000 });
+        await p.waitForTimeout(600);
         const t1 = await momentNow(p);
         await p.waitForTimeout(5000);
         const t2 = await momentNow(p);
         return { note: `moved ${Math.round((t2 - t1) / 1000)} s in 5 s` };
-      }, wait: 300, check: async (x, bf, p) => /play/i.test((await p.locator("[data-sport-pause]").textContent()) ?? "") },
-      { you: "Tap Play", expect: "It runs again from where she paused", do: (p) => p.locator("[data-sport-pause]").click({ timeout: 6000 }), wait: 3000, check: async (x, bf, p) => /pause/i.test((await p.locator("[data-sport-pause]").textContent()) ?? "") },
-      { you: "Mis-tap Skip to live", expect: "It asks first, in place (Skip to live? · Stay), nothing shown yet", do: (p) => p.locator("[data-sport-live]").click({ timeout: 6000 }), wait: 800, check: async (x, bf, p) => (await p.locator("[data-sport-live-ask]").count()) === 1 && (await p.locator("[data-sport-clock]").first().getAttribute("data-sport-clock")) === "synced" },
-      { you: "Tap Stay", expect: "Her own clock, where she was", do: (p) => p.locator("[data-sport-live-stay]").click({ timeout: 6000 }), wait: 800, check: async (x, bf, p) => (await p.locator("[data-sport-live-ask]").count()) === 0 && (await p.locator("[data-sport-clock]").first().getAttribute("data-sport-clock")) === "synced" },
+      }, wait: 300, check: async (x, bf, p) => (await p.locator("[data-stopped]").count()) === 1 },
+      { you: "Tap the yellow", expect: "It runs again from where she paused", do: (p) => p.locator("[data-go]").click({ timeout: 6000 }), wait: 3000, check: async (x, bf, p) => (await p.locator("[data-stopped]").count()) === 0 && (await p.locator("[data-pause]").count()) === 1 },
+      { you: "Tap the clock; mis-tap I'm watching live", expect: "Live in the sheet, nothing moved or shown yet", do: async (p) => (await tv.open(p), await p.locator('[data-copy="live"]').click({ timeout: 6000 })), wait: 800, check: async (x, bf, p) => (await p.locator("[data-live-by]").count()) === 1 && (await p.locator("[data-sport-clock]").first().getAttribute("data-sport-clock")) === "synced" },
+      { you: "Put it away without Done", expect: "Her own clock, where she was", do: closeSheets, wait: 800, check: async (x, bf, p) => (await p.locator("[data-where]").count()) === 0 && (await p.locator("[data-sport-clock]").first().getAttribute("data-sport-clock")) === "synced" },
       { you: "Escape; tap Just the scores, then Every play", expect: "The plays narrow to the scores, then all again", do: async (p) => {
         await closeSheets(p);
         const all = await p.locator("[data-sport-play]").count();

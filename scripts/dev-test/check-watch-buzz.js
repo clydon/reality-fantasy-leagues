@@ -13,6 +13,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const along = require("./show-where");
 const { ensureSeasonRulebook } = require("../../db/rulebooks.js");
 
 const args = process.argv.slice(2);
@@ -60,12 +61,7 @@ const check = (ok, what, extra) => {
     });
     await pg.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=6`, { waitUntil: "load" });
     await pg.locator("[data-watch-along] [data-watch-start]").waitFor({ timeout: 30_000 });
-    await pg.locator('[data-start="set"]').click();
-    const sheet = () => pg.locator("[role=dialog][data-open]").last();
-    await sheet().locator("[data-start-where-time]").fill("20:00");
-    await sheet().locator("[data-start-where-go]").click();
-    await pg.waitForTimeout(800);
-    await pg.keyboard.press("Escape");
+    await along.start(pg, { copy: "ads", at: "20:00" });
     await pg.waitForTimeout(6000);
     const buzzes = () => pg.evaluate(() => window.__buzz.map((p) => p.join(",")));
     // The sheet's drag tick (8 ms) is the sheets', not the watch along's.

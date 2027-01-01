@@ -687,7 +687,7 @@ export async function nightLines(o: {
   where: Where;
 }): Promise<{ lines: NightRow[]; minutes: number[]; next: number | null }> {
   const { rows } = await pool.query(
-    `SELECT r.id, r.at_ms, r.user_id, ${NAME} AS name, r.type, r.said_in, r.episode, r.created_at, r.couch_id, r.copy_ms, r.aired_ms,
+    `SELECT r.id, r.at_ms, r.user_id, ${NAME} AS name, r.type, r.said_in, r.episode, r.created_at, r.couch_id, r.copy_ms, r.aired_ms, r.late_ms,
             ${sharesSql("reactions", "r.user_id", "r.season_id")} AS shares,
             ($5::uuid IS NOT NULL AND ${followsOpenly("r.user_id", "r.season_id")}
               AND EXISTS (SELECT 1 FROM watch_session_people p WHERE p.session_id = $5::uuid AND p.user_id = r.user_id AND p.left_at IS NULL)) AS beside,

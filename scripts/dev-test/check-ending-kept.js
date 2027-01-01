@@ -3,8 +3,8 @@
 // keeps scores from herself (riley, as if live), a pair of each sport, one that ended on time and one that went on, on sport-live-fixture.js's stand-in league:
 //   before   Watch from: the two games offer the same periods or innings, all of them to be picked, and nothing on the page says more were played
 //   in       ten minutes or so in: nothing on the page, in its Plays or its Stats, says so
-//   where    Where are you?: the two offer the same again
-//   live     one that's in overtime now (--live): Jump to live says only that it shows the score
+//   where    Your TV says: the two offer the same again
+//   live     one that's in overtime now (--live): Watch live says nothing of it
 // The rule by itself, and what's offered once somebody has got there: tests/sports-offered.test.js. The eleven-inning game is made (longer-game.js).
 //
 //   node scripts/dev-test/check-ending-kept.js [--only=nfl,mlb,nhl,live] [--width=412] [--height=760] [--shots=<dir>]
@@ -20,6 +20,7 @@ const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const live = require("./sport-live-fixture");
+const tv = require("./sport-where");
 const { extras } = require("./longer-game");
 
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? "").slice(k.length + 3) || d;
@@ -56,28 +57,15 @@ async function watch(pool, name, opts, { to, more, sport }, over) {
     await p.locator("[data-watch-from]").waitFor({ timeout: 60_000 });
     await p.waitForTimeout(1500);
     await shot("1-before");
-    out.before = await choices(p, "[data-watch-period]");
+    out.before = await choices(p, "[data-board] [role=radio]");
     let text = await words(p);
     check(!more.test(text), `${name}, before: nothing says it went on`, around(text, more));
-    out.other = await p.locator("[data-watch-other]").innerText();
+    out.other = await p.locator("[data-watch-other]").first().innerText();
     if (over.into !== undefined) return out;
     // In: from the start, then on to where ten minutes or so gets to.
     await p.locator('[data-play="watch-from"]').click();
     await p.locator('[data-sport-clock="synced"]').waitFor({ timeout: 20_000 });
-    await p.locator("[data-sport-sync]").click();
-    await p.locator("[data-sport-sync-sheet]").waitFor({ timeout: 10_000 });
-    if (to) {
-      await p.locator('[data-sport-period="1"]').click();
-      await p.locator("[data-sport-clock-input]").pressSequentially(to);
-      await p.locator("[data-sport-clock-set]").click();
-    } else {
-      await p.waitForTimeout(600);
-      await shot("2-where-at-the-start");
-      const first = await choices(p, "[data-sport-half]");
-      check(first.includes("Top 1st"), `${name}: opened before the first pitch, it's round the 1st`, first.join(" "));
-      await p.locator('[data-sport-half="bottom-1"]').click({ timeout: 5000 }).catch(() => check(false, `${name}: the bottom of the 1st can be picked from the 1st`));
-      await p.locator("[data-sport-first-pitch]").first().click({ timeout: 5000 }).catch(() => {});
-    }
+    await tv.set(p, to ? { part: sport === "nhl" ? "1st" : "Q1", clock: to } : { part: "1st", half: "bottom", outs: 0 });
     await p.waitForTimeout(2500);
     await shot("3-in");
     text = await words(p);
@@ -89,10 +77,8 @@ async function watch(pool, name, opts, { to, more, sport }, over) {
       check(!more.test(text), `...nor its ${door}`, around(text, more));
       await shot(`4-${door}`);
     }
-    await p.locator("[data-sport-sync]").click();
-    await p.locator("[data-sport-sync-sheet]").waitFor({ timeout: 10_000 });
-    await p.waitForTimeout(700);
-    out.where = await choices(p, "[data-sport-period], [data-sport-half]");
+    await tv.open(p);
+    out.where = await choices(p, "[data-board] [role=radio]");
     await shot("5-where");
     // (The stand-in league's players have no pictures at ESPN.)
     const errors = b.errors.filter((e) => !/headshots/.test(e));
@@ -135,7 +121,7 @@ const ONES = {
     const on = one(`${k}-on-time`);
     const past = one(`${k}-went-on`);
     check(on.before.join() === past.before.join() && !/can't/.test(past.before.join()), `${k}: Watch from offers the same of either (${past.before.join(" ")})`, `${on.before.join(" ")}, and ${past.before.join(" ")}`);
-    check(on.where.join() === past.where.join(), `${k}: Where are you? offers the same of either (${past.where.join(", ")})`, `${on.where.join(", ")}, and ${past.where.join(", ")}`);
+    check(on.where.join() === past.where.join(), `${k}: Your TV says offers the same of either (${past.where.join(", ")})`, `${on.where.join(", ")}, and ${past.where.join(", ")}`);
   }
   if (ONLY.includes("live")) {
     const got = one("nfl-in-overtime-now");

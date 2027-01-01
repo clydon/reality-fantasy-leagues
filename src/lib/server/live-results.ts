@@ -67,6 +67,7 @@ interface TapRow {
   runtime_ms: number;
   copy_ms: number | null;
   aired_ms: number | null;
+  late_ms: number | null;
   beside: boolean;
   mode: "stream" | "live";
   confirmed_at: Date;
@@ -171,7 +172,7 @@ export async function couchResults(
 ): Promise<{ results: LiveResult[]; names: Map<string, string> }> {
   const { rows } = await (opts.db ?? pool).query<TapRow>(
     `SELECT r.id, r.entry, r.kind, r.moment, r.method, r.people, r.segment, r.slot, r.units, r.group_name, r.on_people, r.on_moment, r.member, r.votes,
-            t.user_id, t.runtime_ms, t.copy_ms, t.aired_ms, ${TAP_TOGETHER} AS beside, t.mode, t.confirmed_at, t.taken_back_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
+            t.user_id, t.runtime_ms, t.copy_ms, t.aired_ms, t.late_ms, ${TAP_TOGETHER} AS beside, t.mode, t.confirmed_at, t.taken_back_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
        FROM live_results r
        JOIN live_result_taps t ON t.result_id = r.id
        -- (A tap of somebody who's deleted their account counts as it did, with no name to it: gone.ts.)
@@ -207,7 +208,7 @@ const MARK_SEEN = `r.season_id = $1 AND r.episode = $2 AND t.user_id <> $4 AND (
 export async function markResults(seasonId: string, n: number, couchId: string | null, me: string, where: Where): Promise<LiveResult[]> {
   const { rows } = await pool.query<Omit<TapRow, "user_id" | "name" | "beside">>(
     `SELECT r.id, r.entry, r.kind, r.moment, r.method, r.people, r.segment, r.slot, r.units, r.group_name, r.on_people, r.on_moment, r.member, r.votes,
-            t.runtime_ms, t.copy_ms, t.aired_ms, t.mode, t.confirmed_at, t.taken_back_at
+            t.runtime_ms, t.copy_ms, t.aired_ms, t.late_ms, t.mode, t.confirmed_at, t.taken_back_at
        FROM live_results r JOIN live_result_taps t ON t.result_id = r.id
       WHERE ${MARK_SEEN} AND t.taken_back_at IS NULL`,
     [seasonId, n, couchId, me]
@@ -385,7 +386,7 @@ export async function liveResultsRead(userId: string, seasonId: string, n: numbe
  */
 export async function liveResultsVersion(userId: string, seasonId: string, n: number, couchId: string | null, view: LiveView): Promise<string> {
   // A tap's moment on your clock, as the read places it.
-  const theirs = placeSql(view.where, { at: "t.runtime_ms", copy: "t.copy_ms", aired: "t.aired_ms" });
+  const theirs = placeSql(view.where, { at: "t.runtime_ms", copy: "t.copy_ms", aired: "t.aired_ms", late: "t.late_ms" });
   const place = `CASE WHEN t.user_id = $4 OR ${TAP_TOGETHER} THEN t.runtime_ms ELSE ${theirs} END`;
   const { rows } = await pool.query<{ taps: string; marks: string; rmarks: string; ends: string; over: boolean; research: string; others: string }>(
     `SELECT

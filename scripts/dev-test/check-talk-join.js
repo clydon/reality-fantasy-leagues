@@ -7,7 +7,7 @@
 //   quiet    at 0:00, nothing said till 0:54 in (and each waits a minute): it says when the first one comes, and goes as it does
 //   before   at 0:00, a thread put up two hours early and a pre-episode one: what was said before it, over a divider, and not a word from after
 //   middle   picked up at 24:00
-//   rejoin   left at 24:00 and Rejoin tapped on Tonight, the app loaded afresh
+//   rejoin   left at 24:00 and Watch Episode N tapped on Tonight, the app loaded afresh
 //   jump     on to 41:00 from the clock's sheet
 //   friend   a friend spoke at 23:10 (theirs wait half a minute): their words stay, Reddit's folded
 //   waiting  an episode on in twelve minutes: what's being said before it, and no line across it till it starts
@@ -24,6 +24,7 @@ const fs = require("fs");
 const path = require("path");
 const { open, BASE } = require("./browser");
 const fakeReddit = require("./fake-reddit");
+const along = require("./show-where");
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
@@ -127,8 +128,9 @@ async function show() {
     const come = async (part, { at = 0, wait = 500, soon = false } = {}) => {
       await p.goto(`${BASE}/show/${w.season}/cast`, { waitUntil: "load" });
       await saved(at ? { at, mode: "stream", savedAt: Date.now(), runtimeMs: 90 * MIN } : null);
-      await p.goto(url, { waitUntil: "load", timeout: 180_000 });
-      const go = soon ? p.locator('[data-start="soon"]') : at ? p.locator('[data-start="pick"] button[type=submit]') : p.locator('[data-start="stream"], [data-start="set"]').first();
+      // (Part way through already, it's gone back into from Tonight, where its one button is.)
+      await p.goto(at ? `${BASE}/show/${w.season}/tonight` : url, { waitUntil: "load", timeout: 180_000 });
+      const go = soon ? p.locator('[data-start="soon"]') : at ? p.locator(`[data-watch-rejoin="${EP}"]`).first() : p.locator('[data-start="stream"]').first();
       await go.waitFor();
       // (As long as somebody takes to find the button.)
       await p.waitForTimeout(wait);
@@ -155,9 +157,7 @@ async function show() {
       ok(r.blank < 300, "a quiet start: never an empty list with no word of it", words(r));
       ok(r.words.some((x) => /First comment at 1:54/.test(x)), "it says the first comes at 1:54", r.words.join(" / "));
       const nudge = async (t) => {
-        await p.locator("[data-watch-nudge=time]").click();
-        await p.locator("[data-watch-time]").fill(t);
-        await p.locator("[data-watch-time]").press("Enter");
+        await along.set(p, t);
       };
       await nudge("1:46");
       await p.waitForTimeout(3000);
@@ -190,7 +190,7 @@ async function show() {
     if (PARTS.includes("rejoin")) {
       await fresh("middle");
       await come("rejoin-first", { at: 24 * MIN });
-      await p.locator('[data-watch-along] button[aria-label="Close"]').first().click();
+      await p.locator('[data-watch-along] button[aria-label="Leave the watch along"]').first().click();
       await p.goto(`${BASE}/show/${w.season}/tonight`, { waitUntil: "load" });
       const back = p.locator(`[data-watch-rejoin="${EP}"]`).first();
       await back.waitFor();
@@ -204,15 +204,13 @@ async function show() {
       await shot("rejoin-2-settled");
       const r = told(await seen(p));
       console.log(`      rejoin: ${words(r)}`);
-      ok(r.first != null && r.first < 300, "Rejoin: the comments are there as it opens", words(r));
+      ok(r.first != null && r.first < 300, "gone back into: the comments are there as it opens", words(r));
     }
     if (PARTS.includes("jump")) {
       await fresh("middle");
       await come("jump-first", { at: 4 * MIN });
       await p.evaluate(watch);
-      await p.locator("[data-watch-nudge=time]").click();
-      await p.locator("[data-watch-time]").fill("41:00");
-      await p.locator("[data-watch-time]").press("Enter");
+      await along.set(p, "41:00");
       const last = () => p.evaluate(() => Math.max(...[...document.querySelectorAll("[data-reddit-id]")].map((x) => Number(x.dataset.redditAt))));
       const t = Date.now();
       while (Date.now() - t < 15_000 && (await last()) < airAt + 39.5 * MIN) await p.waitForTimeout(50);

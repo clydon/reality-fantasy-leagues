@@ -16,6 +16,7 @@ const night = require("./night-polls-look");
 const { open, BASE } = require("./browser");
 const fakeReddit = require("./fake-reddit");
 const { sayOnNight } = require("./said-lines");
+const along = require("./show-where");
 
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
@@ -90,9 +91,7 @@ const inSight = (d) => d.rows.filter((r) => r.foot > d.box[0] + 4 && r.at < d.bo
       if (/\/watch\/\d+\/(calls\?.*\bat=|polls\b)/.test(r.url()) && r.ok()) polls = (await r.json().catch(() => null))?.polls ?? polls;
     });
     const setTo = async (t) => {
-      if (!(await p.locator("[data-watch-time]").count())) await p.locator("[data-watch-nudge=time]").click();
-      await p.locator("[data-watch-time]").fill(t);
-      await p.locator("[data-watch-time]").press("Enter");
+      await along.set(p, t);
     };
     const amount = async (k) => {
       if (!(await p.locator("[data-reddit-panel]").count())) await p.locator("[data-talk-reddit]").click();
@@ -103,7 +102,7 @@ const inSight = (d) => d.rows.filter((r) => r.foot > d.box[0] + 4 && r.at < d.bo
     const enter = async () => {
       await p.goto(`${BASE}/show/${w.season}/tonight?page=watch&ep=${EP}`, { waitUntil: "load", timeout: 180_000 });
       // (The second time, it's where you left it.)
-      const start = p.locator("[data-start=stream]").or(p.getByRole("button", { name: /^Carry on/ })).first();
+      const start = p.locator("[data-start=stream]").first();
       await start.or(p.locator("[data-watch-say]")).first().waitFor({ timeout: 90_000 });
       if (await start.count()) await start.click();
       await setTo("55:20");

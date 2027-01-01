@@ -11,6 +11,7 @@ const fs = require("fs");
 const { open, BASE } = require("./browser");
 const F = require("./new-fixture");
 const fakeGifs = require("./fake-gifs");
+const along = require("./show-where");
 const opt = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const only = opt("only", "line,gifs").split(",");
 const out = opt("out", "");
@@ -37,8 +38,7 @@ const check = (ok, what, more = "") => {
     await p.goto(`${BASE}/show/${fx.seasonId}/tonight?page=watch&ep=4`, { waitUntil: "load" });
     await p.locator("[data-watch-start]").waitFor({ timeout: 30_000 });
     await p.waitForTimeout(1500);
-    await p.locator('[data-start="stream"]').click();
-    await p.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 10_000 });
+    await along.start(p);
     await p.waitForTimeout(2500);
     // The bar's box, the line and its X; what's topmost at the X's middle, so a cover over it is named.
     const line = (t) => p.locator("[data-watch-chat] [data-chat-mine]", { hasText: t });

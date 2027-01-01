@@ -99,8 +99,8 @@ export type GameState = "on" | "paused" | "ended" | "away" | "put";
 /** What's just moved a clock that isn't live: which way, and where it was. */
 interface Move { way: number; was: At; told: number }
 export function Sport({ kind = "football", open = false, asking = false, state: first = "on", upTo: from = 10, of = 3, taps = 0, copy: first1 = "live", late: behind = 0, moved: just = false, tv = false, still = false }: { kind?: Kind; /** The public one: nobody's signed in. */ open?: boolean; asking?: boolean; state?: GameState; /** The last play there's been. */ upTo?: number; /** How many of you. */ of?: number; /** How often they've just tapped what's next. */ taps?: number; copy?: Copy; /** Put behind live by this much, and whether it's what they've just done. */ late?: number; moved?: boolean; /** What their television says, open. */ tv?: boolean; still?: boolean }) {
-  const G = kind === "baseball" ? B : D, home = G.sides.find((x) => x.home)!.id, league = kind === "baseball" ? "baseball/mlb" : LEAGUE;
-  const [field, setField] = useState<(FieldState & { down?: string | null; ball?: string; left?: boolean }) | null>(null);
+  const G = kind === "baseball" ? B : D, home = G.sides.find((x) => x.home)!.id;
+  const [field, setField] = useState<(FieldState & { left?: boolean }) | null>(null);
   const [state, setState] = useState(first);
   const [copy, setCopy] = useState<Copy>(first1), live1 = copy === "live";
   const [late, setLate] = useState(behind);
@@ -221,7 +221,7 @@ export function Sport({ kind = "football", open = false, asking = false, state: 
       )}
       {state === "on" && (
         <div className="mt-1.5 flex-none [&>section]:mt-0">
-          <SpotStrip league={league} sides={G.sides} plays={shown} lines={(lastPlay as Told).line ?? {}} people={kind === "baseball" ? PEOPLE_B : {}} onField={setField} rest={{ sport: kind, words: `${startWord(kind)} 8:20` }} />
+          <SpotStrip sides={G.sides} plays={shown} lines={(lastPlay as Told).line ?? {}} people={kind === "baseball" ? PEOPLE_B : {}} onField={setField} rest={{ sport: kind, words: `${startWord(kind)} 8:20` }} />
         </div>
       )}
       {asking && mine && state === "on" && (
@@ -235,7 +235,7 @@ export function Sport({ kind = "football", open = false, asking = false, state: 
           <Table id="down" lead="Cardinals’ ball" ask="Do they score on this drive?" mark={null} league={LEAGUE} bet={bet} left={240} phase="ask" me={{ who: "jo", name: "You" }} tight
             answers={[{ value: "yes", label: "Yes", pc: 46, team: ARI }, { value: "no", label: "No", pc: 54 }]}
             on={open ? [] : [{ who: "dev", name: "Dev", you: false, answer: "yes", bet: 20 }]}
-            onAnswer={(v, n) => (n != null && setBet(n), setMine(v))} onSize={setBet} onSkip={() => {}} />
+            onAnswer={setMine} onChip={(n) => setBet((x) => x + n)} onSkip={() => {}} />
         </div>
       )}
       {!asking && state === "on" && <Counting kind={kind} plays={plays} />}

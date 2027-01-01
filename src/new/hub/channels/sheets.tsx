@@ -80,7 +80,7 @@ export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, ask
         w &&
         toWatch != null && (
           <Btn tone="must" wide data-who-watch data-watch-rejoin={going ? toWatch : undefined} className="w-full" onClick={() => (going ? going.rejoin() : nav.push(paths.watch(w.id, toWatch)))}>
-            {going ? "Rejoin" : "Watch"} {w.word} {toWatch}
+            Watch {w.word} {toWatch}
             {going && <small className="text-detail font-semibold tabular-nums">{going.word}</small>}
           </Btn>
         )

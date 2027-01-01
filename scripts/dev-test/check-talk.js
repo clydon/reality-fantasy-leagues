@@ -29,6 +29,8 @@ const { execFileSync } = require("child_process");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const { sayOnNight } = require("./said-lines");
+const tv = require("./sport-where");
+const along = require("./show-where");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -146,27 +148,19 @@ const drawn = (p) =>
       await p.locator("[data-talk-now]").waitFor({ timeout: 60000 }).catch(async (e) => (await p.screenshot({ path: path.join(OUT, "stuck.png") }), Promise.reject(e)));
       // Where alex was the last time this ran is kept: on to live from there.
       if (await p.locator("[data-sport-clock=synced]").count()) {
-        await p.locator("[data-sport-sync]").click();
-        await p.locator("[data-sport-sync-sheet] [data-sport-live]").click();
-        await p.locator("[data-sport-live-go]").click();
+        await tv.set(p, "live");
       }
       await wait(12000);
       const d = await drawn(p);
       check(d.people.length > 0 && d.ats.length > 0 && Date.now() - Math.max(...d.ats) < 45_000, `game, live: Reddit's as it's posted (the newest ${Math.round((Date.now() - Math.max(...d.ats)) / 1000)} s ago), ${d.people.length} from friends`);
       check(new Set(await p.locator("[data-talk-person] b, [data-talk-person] span[style]").evaluateAll((els) => els.map((e) => e.style.color).filter(Boolean))).size >= Math.min(3, new Set(d.people.map((x) => x.who)).size), "game, live: each friend in a colour of their own");
-      await p.locator("[data-sport-sync]").click();
-      await p.locator("[data-sport-sync-sheet]").waitFor();
-      check((await p.locator("[data-talk]").evaluate((el) => getComputedStyle(el).visibility)) === "hidden", "game: while you set where you are, the talk is out of sight");
-      await p.locator("[data-sport-from-start]").click();
+      await tv.set(p, { part: "Q1", clock: "15:00" });
       await wait(2500);
       const m = await moment();
       const back = await drawn(p);
       check(Number.isFinite(m) && back.ats.every((x) => x <= m - MIN + 1500) && back.people.length === 0, `game, behind: at the start nothing nearer than a minute, no friend's words from ahead (${back.ats.length} drawn, ${back.people.length} from friends)`);
       // On to the third quarter, its own few minutes in place.
-      await p.locator("[data-sport-sync]").click();
-      await p.locator("[data-sport-period='3']").click();
-      await p.locator("[data-sport-clock-input]").fill("0:40");
-      await p.locator("[data-sport-clock-set]").click();
+      await tv.set(p, { part: "Q3", clock: "0:40" });
       await wait(9000);
       const [m3, on3] = [await moment(), await drawn(p)];
       check(on3.ats.length > 0 && on3.ats.every((x) => x <= m3 - MIN + 1500) && !/PICK SIX/.test(on3.text), `game, behind: late in the third nothing nearer than a minute (${on3.ats.length} drawn, the newest ${Math.round((m3 - Math.max(...on3.ats)) / 1000)} s before), nor a friend's word on what's coming`);
@@ -266,8 +260,7 @@ const drawn = (p) =>
           await wait(2500);
           check(!(await opened()).length, `room, ${at}: closed tonight, it's closed after a reload`);
           await tap("cast");
-          const holds = await p.locator("[data-watch-head] [data-watch-ad], [data-watch-head] [data-watch-pause]").count();
-          check(holds === 1 && (await p.locator("[data-watch-ad]").count()) === 1 && (await p.locator("[data-watch-head][data-wake-lock]").count()) === 1, `room, ${at}: live, one button holds the clock, an ad break; the screen stays on`);
+          check((await p.locator("[data-watch-head] [data-pause]").count()) === 1 && (await p.locator("[data-watch-head][data-wake-lock]").count()) === 1, `room, ${at}: live, one button stops the clock; the screen stays on`);
           await p.locator("button[data-here-open], button[data-talk-here]").first().click();
           await wait(400);
           const friends = await p.locator("[data-talk-friend]").allInnerTexts();
@@ -282,18 +275,14 @@ const drawn = (p) =>
           check(!early.length, `spoilers, ${at}: live, nothing nearer than a minute (the nearest ${Math.round(worst / 1000)} s)`, `early at ${early.join(", ")}`);
           check(!/ZTBOOT/.test(d.folded) && d.covers > 0, `spoilers, ${at}: a spoiler tag's words are in no folded row (${d.covers} covered)`);
           // Paused: the airing goes on, nothing comes.
-          // (On live TV the head's one button is an ad break: pausing is in the clock's sheet, and that button is then the way back.)
           {
-            await p.locator("[data-watch-nudge=time]").click();
-            await p.locator("[role=dialog] [data-watch-pause]").click();
-            await wait(600);
-            if (await p.locator("[data-watch-time]").count()) await p.keyboard.press("Escape");
+            await along.pause(p);
             await wait(1500);
             const was = (await drawn(p)).counts.join() + (await p.locator("[data-talk]").innerText());
             await wait(9000);
             const is = (await drawn(p)).counts.join() + (await p.locator("[data-talk]").innerText());
             check(was === is, `spoilers, ${at}: paused, nothing new comes`);
-            await p.locator("[data-watch-head] [data-watch-pause]").click();
+            await along.go(p);
           }
         }
         if (on("stretch")) {
@@ -384,14 +373,12 @@ const drawn = (p) =>
       const { b, p, w } = await enter(height, {
         into: 46,
         how: async (p) => {
-await p.locator("[data-start=set]").click({ timeout: 60000 });
+          await along.start(p, { copy: "ads", at: "26:00" });
         },
       });
       try {
         const setTo = async (m) => {
-          if (!(await p.locator("[data-watch-time]").count())) await p.locator("[data-watch-nudge=time]").click();
-          await p.locator("[data-watch-time]").fill(`${m}:00`);
-          await p.locator("[data-watch-time]").press("Enter");
+          await along.set(p, `${m}:00`);
           await wait(9000);
         };
         for (const m of [26, 16]) {

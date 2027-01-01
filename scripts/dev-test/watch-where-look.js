@@ -1,0 +1,174 @@
+// Dev-only: a show's watch along in the real app, where you are in it (src/new/show/watch-along.tsx, src/new/watch/): every state the drawing has of the clock (docs/design-round/watch-along-one-spec.md), on
+// new-fixture.js's couch, pictured at each width under the drawing's own names (watch-lab-shots.js), with everything checked for being whole, on the phone and big enough for a thumb. A game's are couch-score.js's.
+//
+//   BASE=http://localhost:3079 node scripts/dev-test/watch-where-look.js [--out=.ui-atlas/watch-where] [--widths=412,390,360] [--height=760] [--look] [--only=start,paused] [--cast=<file of pictures>]
+//
+//   sam, Episode 4 on his own copy: start start-open start-typing start-slip start-part | first late rec-twice where where-past paused asleep asleep-where gone ended
+//   alex, Episode 6 on the air: start-live live where-live live-moved live-late
+//   --look: pictures alone, nothing checked
+//
+// Needs the dev server (BASE) on the same local database as AUTH_DATABASE_URL here; zt rows only, taken out after. Exits 1 with what was wrong.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
+const { Pool } = require("pg");
+const { open, BASE } = require("./browser");
+const fixture = require("./new-fixture");
+
+const args = process.argv.slice(2);
+const arg = (k, d = "") => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+const OUT = path.resolve(arg("out", ".ui-atlas/watch-where")), LOOK = args.includes("--look"), ONLY = arg("only").split(",").filter(Boolean), H = Number(arg("height", "760"));
+const WIDTHS = arg("widths", "412,390,360").split(",").map(Number), MIN = 60_000;
+const DB = process.env.AUTH_DATABASE_URL ?? "";
+if (!/@(localhost|127\.0\.0\.1)[:/]/.test(DB)) throw new Error("a local database only");
+fs.mkdirSync(OUT, { recursive: true });
+let [passed, failed] = [0, 0];
+const ok = (cond, what, more = "") => {
+  if (cond) passed++;
+  else failed++;
+  if (!cond) console.log(`  NO  ${what}: ${typeof more === "string" ? more : JSON.stringify(more)}`);
+};
+const wants = (...names) => !ONLY.length || names.some((x) => ONLY.includes(x));
+
+/** What's wrong with what's on the screen. (Run in the page.) */
+const places = () => {
+  const layer = [...document.querySelectorAll("[role=dialog]")].filter((e) => e.getBoundingClientRect().width).pop() ?? document.querySelector("[data-watch-along]") ?? document.body;
+  const box = (e) => e.getBoundingClientRect(), slides = (e) => e.closest("[data-slides], .overflow-x-auto"), vis = (e) => box(e).width > 0 && getComputedStyle(e).visibility !== "hidden" && !e.closest(".sr-only");
+  const text = (e) => (e.getAttribute?.("aria-label") ?? e.textContent).trim().replace(/\s+/g, " ").slice(0, 44);
+  const all = [...layer.querySelectorAll("*")].filter(vis), leaf = all.filter((e) => !e.children.length && e.textContent.trim());
+  return {
+    cut: leaf.filter((e) => !slides(e) && !e.closest("[data-may-cut]") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === "hidden").map(text),
+    off: leaf.filter((e) => !slides(e) && (box(e).right > innerWidth + 1 || box(e).left < -1)).map(text),
+    small: all.filter((e) => e.matches("button, a[href]") && !e.closest("[data-talk], li, p")).filter((e) => box(e).height < 40 || box(e).width < 40).map((e) => `${text(e)} ${Math.round(box(e).width)}x${Math.round(box(e).height)}`),
+    wide: document.documentElement.scrollWidth,
+    screen: innerWidth,
+  };
+};
+async function look(p, name) {
+  if (!wants(name)) return;
+  for (const w of WIDTHS) {
+    await p.setViewportSize({ width: w, height: H });
+    await p.waitForTimeout(300);
+    await p.screenshot({ path: path.join(OUT, `${name}-${w}.png`) });
+    if (LOOK) continue;
+    const x = await p.evaluate(places), at = `${name} at ${w}`;
+    ok(!x.cut.length, `${at}: nothing cut off`, x.cut);
+    ok(!x.off.length, `${at}: nothing off the side`, x.off);
+    ok(!x.small.length, `${at}: every button's big enough for a thumb`, x.small);
+    ok(x.wide <= x.screen, `${at}: no wider than the phone`, x.wide);
+  }
+  await p.setViewportSize({ width: WIDTHS[0], height: H });
+  await p.waitForTimeout(150);
+}
+
+async function main() {
+  const pool = new Pool({ connectionString: DB });
+  const fx = await fixture.up(pool);
+  const open1 = [];
+  const person = async (who) => {
+    const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: WIDTHS[0], height: H, headers: { "x-gys-gifs": "off" } });
+    open1.push(b);
+    const p = b.page;
+    await p.context().addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.appendChild(Object.assign(document.createElement("style"), { textContent: "nextjs-portal{display:none!important}" }))));
+    p.on("pageerror", (e) => ok(false, `${who}: no page errors`, e.message.slice(0, 300)));
+    const seen = (sel) => p.locator(sel).filter({ visible: true });
+    const tap = async (sel, ms = 450) => { await seen(sel).first().click({ timeout: 10_000 }); await p.waitForTimeout(ms); };
+    const go = async (n, saved = null, answer = null) => {
+      await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
+      await p.evaluate(([sid, n, v, a]) => {
+        for (const k of Object.keys(localStorage)) if (k.startsWith("gys-watch") || k.startsWith("gys-live-behind")) localStorage.removeItem(k);
+        if (v) localStorage.setItem(`gys-watch:${sid}:${n}`, JSON.stringify(v));
+        if (a) localStorage.setItem(`gys-watch-ads:${sid}`, JSON.stringify(a));
+      }, [fx.seasonId, n, saved, answer]);
+      const at = `${BASE}/show/${fx.seasonId}/tonight?page=watch&ep=${n}`;
+      await p.goto(at, { waitUntil: "load", timeout: 120_000 }).catch(() => p.goto(at, { waitUntil: "load", timeout: 120_000 }));
+      await p.locator("[data-watch-along]").waitFor({ timeout: 90_000 });
+      await p.waitForTimeout(2200);
+    };
+    const clock = async () => Number(await p.locator("[data-watch-clock]").first().getAttribute("data-watch-clock"));
+    const slide = async (secs) => { await p.locator("[data-slider] input").fill(String(secs * 1000)); await p.evaluate(() => document.activeElement?.blur()); await p.waitForTimeout(300); };
+    return { p, go, tap, seen, clock, slide };
+  };
+  /** A clock kept on the phone: this far in, left this many minutes ago. */
+  const kept = (min, ago, { running = true, mode = "stream" } = {}) => ({ at: min * MIN, savedAt: Date.now() - ago * MIN, mode, clock: { at: min * MIN, since: running ? Date.now() - ago * MIN : null }, spot: { told: min * MIN, taps: [], back: 0, soon: 0, slowed: 0, still: 0 }, runtimeMs: 66 * MIN, told: true });
+  try {
+    await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
+    const sam = await person("sam"), { p, go, tap, clock, slide, seen } = sam;
+    await go(4);
+    await look(p, "start");
+    if (wants("start-open", "start-typing", "start-slip")) {
+      await tap("[data-length]");
+      await look(p, "start-open");
+      await p.locator("[data-len=h]").focus();
+      await p.keyboard.type("1");
+      await p.keyboard.press("Enter");
+      await p.keyboard.type("30");
+      await look(p, "start-typing");
+      await p.locator("[data-len=h]").fill("");
+      await p.locator("[data-len=m]").fill("12");
+      await tap("[data-length-set]");
+      await look(p, "start-slip");
+      await p.locator("[data-len=m]").fill("");
+      await tap("[data-length-set]");
+    }
+    await tap("[data-copy=rec]");
+    await tap("[data-start]", 1500);
+    ok((await clock()) < 20_000, "it starts at the beginning", await clock());
+    await look(p, "first");
+    // What a recording has: the ads skipped once (nothing to say of it but the minutes), twice in a moment, then back half a minute.
+    const t0 = await clock();
+    await p.waitForTimeout(6000);
+    await tap("[data-clock]");
+    await look(p, "where");
+    await slide(12 * 60);
+    await look(p, "where-past");
+    await tap("[data-sheet-done]", 900);
+    const t1 = await clock();
+    ok(Math.abs(t1 - 12 * MIN) < 5000, "set to twelve minutes", [t0, t1]);
+    await look(p, "set");
+    await p.waitForTimeout(1000);
+    await tap("[data-skipped]", 900);
+    await look(p, "rec-skipped");
+    if (await seen("[data-soon]").count()) {
+      await tap("[data-soon]", 900);
+      await look(p, "late");
+    } else ok(false, "Too soon? comes with what's skipped");
+    await tap("[data-pause]", 900);
+    await look(p, "paused");
+    ok((await clock()) === (await p.waitForTimeout(1500).then(clock)), "paused, the clock's still");
+    await tap("[data-go]", 900);
+    await go(4, kept(25, 40), { copy: "rec", lengths: {}, counts: false });
+    ok(await seen("[data-away]").count(), "left forty minutes: all of it's covered");
+    await look(p, "asleep");
+    await tap("[data-other-time]", 700);
+    await look(p, "asleep-where");
+    await go(4, kept(25, 8), { copy: "rec", lengths: {}, counts: false });
+    await look(p, "gone");
+    await go(4, kept(65.8, 0), { copy: "stream", lengths: {}, counts: false });
+    await p.waitForTimeout(16_000);
+    await look(p, "ended");
+    if (!wants("start-live", "live", "where-live", "live-moved", "live-late")) return;
+    await pool.query("UPDATE season_episodes SET air_at = now() - interval '12 minutes' WHERE season_id = $1 AND number = 6", [fx.seasonId]);
+    const alex = await person("alex");
+    await alex.go(6);
+    await look(alex.p, "start-live");
+    await alex.tap("[data-start]", 1500);
+    await look(alex.p, "live");
+    await alex.tap("[data-clock]");
+    await look(alex.p, "where-live");
+    await alex.tap("[data-move='-30000']");
+    await alex.tap("[data-sheet-done]", 900);
+    await look(alex.p, "live-moved");
+  } finally {
+    for (const b of open1) await b.close().catch(() => {});
+    await fixture.down(pool).catch((e) => console.error(e));
+    await pool.end();
+  }
+  console.log(LOOK ? `pictures in ${OUT}` : failed ? `${failed} wrong, ${passed} right` : `ALL RIGHT: ${passed}`);
+  if (failed) process.exitCode = 1;
+}
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

@@ -109,6 +109,18 @@ test("past the end of a copy with no ads it's past the airing's, and it all reac
   }
 });
 
+test("what's unsure of either clock: as far on as whoever spoke could be, and that much later for whoever's reading", () => {
+  const none = v({ copy: at(46) }), rec = v({ copy: SLOT });
+  assert.equal(placeFor({ at: at(24), copy: at(46), late: at(4) }, none), at(28));
+  assert.equal(placeFor({ at: at(24), copy: SLOT, late: at(4) }, rec), at(28));
+  assert.equal(placeFor({ at: at(24), late: at(4) }, none), at(28), "with nothing known of their copy either");
+  assert.equal(placeFor({ at: at(24), aired: at(30), late: at(4) }, rec), at(34));
+  assert.equal(placeFor({ at: at(58), copy: SLOT, late: at(20) }, rec), SLOT, "never past the end for it");
+  assert.equal(placeFor({ at: at(24), copy: at(46) }, { ...none, hold: at(2) }), at(26));
+  assert.equal(placeFor({ at: at(24), copy: at(46) }, { ...none, at: SLOT, hold: at(2) }), at(24), "finished, there's nothing to wait for");
+  assert.equal(nearFor({ at: at(24), copy: at(46), late: at(4) }, { ...none, hold: at(2) }), at(24), "and how far apart they are is where they say");
+});
+
 test("how far apart two people are goes by the airing", () => {
   // Side by side, one on a stream with none: nobody's fourteen minutes behind.
   const near = nearFor({ at: at(40), copy: at(46) }, v({ at: at(52), copy: SLOT }));

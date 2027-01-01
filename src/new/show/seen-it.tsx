@@ -83,7 +83,7 @@ export function SeenItCard({ show, play = false, flush = false }: { show: ShowDa
   // Several out on a show you only watch: the way in under this asks (above, resultsAsk). (A sport's Tonight has no such way in.)
   if (many && show.header?.show.kind !== "sport") return null;
   const w = show.words;
-  // The yellow is never the one that gives the episode away (partway-spec.md): both answers are plain, Watch (or Rejoin) under them holds it.
+  // The yellow is never the one that gives the episode away (partway-spec.md): both answers are plain, Watch under them holds it.
   const answer = async (seen: boolean) => {
     if (busy) return;
     // Playing: Seen it plays the reveal, which moves where you are. Written here first, the button moving and the page held under a

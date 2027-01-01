@@ -15,6 +15,7 @@ const os = require("os");
 const path = require("path");
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
+const tv = require("./sport-where");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -132,9 +133,7 @@ async function game(pool) {
     await leave("sam");
     await wait(5000);
     if (await p.locator("[data-sport-clock=synced]").count()) {
-      await p.locator("[data-sport-sync]").click();
-      await p.locator("[data-sport-sync-sheet] [data-sport-live]").click();
-      await p.locator("[data-sport-live-go]").click();
+      await tv.set(p, "live");
       await wait(1000);
     }
     // Riley on it for a moment, then their phone goes.

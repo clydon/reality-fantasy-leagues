@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { isUuid } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { beatOwnSession, beatTogether, whoIsOn } from "./watch-sessions";
-import type { Dropped, Watcher } from "@/lib/game/watch-along";
+import type { Dropped, LeftAt, Watcher } from "@/lib/game/watch-along";
 
 // Live nights (docs/PLAN-settle-once.md step 4a): one cheap ask for the night in place of the watch along's polls (its reactions
 // every 5 s, its calls every 8 s, the chat's badge every 30 s). The watch along's full reads (watchRead, callsRead) hand the phone
@@ -87,6 +87,7 @@ export interface NightAnswer {
   v: string;
   now?: Watcher[];
   gone?: Dropped[];
+  away?: LeftAt[];
 }
 
 /** The night's ask: the room's version, the heartbeat when it's due (`beat`; together, the session's), who's on with `on`. */

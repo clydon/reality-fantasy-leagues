@@ -13,7 +13,7 @@ import { useGoing, useRejoinHere } from "./watch-return";
 // Somebody with an episode to watch (docs/design-round/partway-spec.md, 2026-12-23). One rule everywhere: the yellow button is never
 // something that isn't true of whoever's reading it, and never the one that gives the episode away. So it's Watch Episode 8 (or the move
 // due before it, and then this is plain), and having seen it is said beside it, smaller; what that opens asks once, then plays the reveal.
-// While its watch along is going, or paused, the way in is the way back in (the user, 1147): Rejoin Episode 8, where they are in it, and always the yellow.
+// While its watch along is going, or paused, or was left part way, the way in is the way back in (the user, 1147): Watch Episode 8 with where they are in it, and always the yellow.
 
 /** What you'd watch, on a button: an award show's one night is "it", since its page has its name on it already. */
 export const itsName = (show: ShowData, n: number, form?: "short") => (show.header?.show.kind === "awards" ? "it" : epName(show.words, n, form));
@@ -29,7 +29,7 @@ export function WatchButton({ show, n, yellow, side, round = "rounded-[4px]", da
       {/* A TV: it's watched there. Nothing plays here, so nothing looks as if it does (the hub's rule). */}
       <Tv className="size-6 flex-none" strokeWidth={2.4} aria-hidden />
       <span className="type-caption min-w-0 flex-1 text-left">
-        <FitLine sizes={[24, 21, 18, 15]}>{`${going ? "Rejoin" : "Watch"} ${itsName(show, n)}`}</FitLine>
+        <FitLine sizes={[24, 21, 18, 15]}>{`Watch ${itsName(show, n)}`}</FitLine>
       </span>
       {word && <small className="ml-auto whitespace-nowrap text-detail font-semibold tabular-nums">{word}</small>}
     </button>
@@ -85,7 +85,7 @@ export function WatchOrSeen({ show, n, yellow, onSeen, seen, busy = false, class
       >
         {going ? (
           <span className="leading-tight">
-            Rejoin {itsName(show, n)}
+            Watch {itsName(show, n)}
             <small className="block text-detail font-semibold tabular-nums">{going.word}</small>
           </span>
         ) : (

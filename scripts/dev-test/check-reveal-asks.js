@@ -42,6 +42,7 @@ const { api, open } = require("./browser");
 const fixture = require("./new-fixture");
 const paceNight = require("./pace-night-fixture");
 const night = require("./night-fixture");
+const along = require("./show-where");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-reveal-asks runs against a local database only");
@@ -472,20 +473,14 @@ async function everyOtherWay(pool) {
       await asksFirst("Home's I've seen it", 5);
     } else check(false, "Home, one behind: Watch Episode 5");
 
-    // The watch along's end: its "Reveal Episode 5" asks (sam has seen 4; 5's results are in).
+    // The watch along's end: its one button to the results asks (sam has seen 4; 5's results are in).
     writes.length = 0;
     await b.page.goto(b.BASE + `/show/${sid}/tonight?page=watch&ep=5`, { waitUntil: "load" });
     const begin = b.page.locator('[data-watch-along] [data-start="stream"]').first();
     if (await begin.waitFor({ timeout: 30000 }).then(() => true, () => false)) {
-      await begin.click();
-      await b.page.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
-      // (At a person's pace: a tap on what has only just moved in under it isn't its own.)
-      await b.page.waitForTimeout(1500);
-      await b.page.locator('[data-watch-nudge="time"]').first().click();
-      await b.page.waitForTimeout(800);
-      await b.page.locator('[data-watch-nudge="end"]').first().click();
-      await b.page.locator("[data-watch-end]").waitFor({ timeout: 10000 });
-      await b.page.locator("[data-watch-reveal]").click();
+      await along.start(b.page);
+      await along.over(b.page);
+      await b.page.locator("[data-results]").click();
       await asksFirst("the watch along's Reveal Episode 5", 5);
     } else check(false, "the watch along opens on Episode 5");
 

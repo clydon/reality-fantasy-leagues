@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { epName } from "@/lib/game/show-words";
 import { knownMark } from "../couch/where";
 import type { ShowData } from "../screens/show-space";
 import { paceReveal, usePaceReveal } from "./pace-plate";
@@ -84,22 +83,4 @@ export function useSeenAlready(show: ShowData, n: number, onClose: () => void) {
       </>
     ) : null,
   };
-}
-
-/** The button, right under the way in and as big: outlined, by the episode's name. Up to a later one beside it with several out. */
-export function SeenAlready({ show, n, seen }: { show: ShowData; n: number; seen: ReturnType<typeof useSeenAlready> }) {
-  if (!seen.one) return null;
-  const btn = "nd-press min-h-[52px] px-3 py-1.5 text-center leading-tight type-button disabled:opacity-60";
-  return (
-    <div role="group" aria-label={`Seen ${epName(show.words, n)} already?`} className="mt-2.5 flex divide-x divide-edge overflow-hidden rounded-[3px] outline-[1.5px] -outline-offset-[1.5px] outline-edge">
-      <button type="button" data-start="seen" disabled={seen.busy} onClick={seen.one} className={`${btn} min-w-0 flex-1`}>
-        I&rsquo;ve already seen {epName(show.words, n)}
-      </button>
-      {seen.upTo && (
-        <button type="button" data-start="seen-upto" aria-label="I've seen up to a later one" disabled={seen.busy} onClick={seen.upTo} className={`${btn} flex-none`}>
-          Up to&hellip;
-        </button>
-      )}
-    </div>
-  );
 }

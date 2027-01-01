@@ -1,7 +1,8 @@
 // Dev-only check that nothing anybody says, scores, calls or taps in a watch along reaches somebody before they've passed that moment, whatever their copy of the
 // episode is (note 1208; src/lib/game/two-copies.ts; migration 0562). A whole 90-minute episode is watched by a couch on different copies, through the app's own
 // routes, in this process with no server up (in-process.js), its clock moved on half a minute at a time: the airing itself; a recording with its ads; a stream with
-// none whose length they've typed; one whose length is a guess; a shorter cut; a recording an hour late; and somebody who's never said. Where the ads really fell is
+// none whose length they've typed; one whose length is a guess; one that stops for ads nobody can skip, its clock a little slow all evening; a recording whose owner skips the ads and never says so;
+// a shorter cut; a recording an hour late; and somebody who's never said. Where the ads really fell is
 // made up (--seed), and no phone knows it. Each of them says things and sends GIFs, scores moments (some of them the same one as somebody else), makes calls and
 // says how they went, answers the night's polls and taps Take a sip, and after every half minute everybody's phone asks as it does: what's new since, the results
 // when they've moved, the calls. What it holds to:
@@ -12,7 +13,7 @@
 //   the rule    placeSql, the rule as the database counts it, says what placeFor does, for every kind of reader
 // The rule by itself, over thousands of made-up airings: tests/two-copies.test.js.
 //
-//   node scripts/dev-test/check-two-copies.js [--people=7] [--seed=1] [--step=30]
+//   node scripts/dev-test/check-two-copies.js [--people=9] [--seed=1] [--step=30]
 //
 // --people  how many on the couch, 2 to 12 (they go round the kinds above, a recording and a stream without ads first)
 // --step    seconds of the night between two looks
@@ -26,7 +27,7 @@ const { Pool } = require("pg");
 const fixture = require("./new-fixture");
 
 const arg = (k, d) => Number((process.argv.find((a) => a.startsWith(`--${k}=`)) ?? "").slice(k.length + 3)) || d;
-const PEOPLE = Math.min(12, Math.max(2, arg("people", 7)));
+const PEOPLE = Math.min(12, Math.max(2, arg("people", 9)));
 const SEED = arg("seed", 1);
 const STEP = arg("step", 30) * 1000;
 const OLD = !!process.env.IN_PROCESS_ROOT;
@@ -64,7 +65,7 @@ function airing(ads) {
   const breaks = share(Array.from({ length: n }, () => 0.7 + R() * 0.6), ads);
   const first = Math.min((8 + R() * 10) * MIN, len * 0.35);
   const at = share(Array.from({ length: n }, () => 0.4 + R() * 1.2), len - first).slice(0, -1).reduce((a, g) => [...a, a.at(-1) + g], [first]);
-  return { len: Math.floor(len), aired: (x) => Math.round(x + at.reduce((a, t, i) => a + (t < x ? breaks[i] : 0), 0)) };
+  return { len: Math.floor(len), at, aired: (x) => Math.round(x + at.reduce((a, t, i) => a + (t < x ? breaks[i] : 0), 0)) };
 }
 const air = airing((18 + R() * 8) * MIN);
 
@@ -78,13 +79,28 @@ const noAds = (start, says, cut = 0) => ({
   real: (t) => (t >= air.len - cut ? SLOT : air.aired(t + cut)),
   says: () => says,
 });
+/** One whose number stops for its ads, four minutes of them an hour, at the show's own breaks: our clock's slow for them from the start (tv-clock.ts). */
+const stops = (C, start) => {
+  const e = C.lengthFor(SLOT, "CBS"), r = C.reading("ads", null, e), spot = C.spotAt(0), each = ((air.len / 3600_000) * 4 * MIN) / air.at.length;
+  const shown = (t) => { let c = t; for (const b of air.at) if (c > b) c = Math.max(b, c - each); return c; };
+  const clock = (t) => Math.min(r.end, Math.round(t * r.pace));
+  return { start, holds: true, own: (t) => (shown(t) >= air.len ? SLOT + t : clock(t)), real: (t) => (shown(t) >= air.len ? SLOT : air.aired(shown(t))), says: (_, t) => ({ copy: C.copyMsOf(r, e, null), hold: C.holdOf(r, spot), late: C.furtherBy(r, spot, clock(t)) }) };
+};
+/** One whose owner's past every break in half a minute and never says: our clock runs through them all. */
+const skips = (C, start) => {
+  const e = C.lengthFor(SLOT, "CBS"), r = C.reading("rec", null, e), spot = C.spotAt(0);
+  const shown = (t) => { let c = t; for (const b of air.at) if (c > b) c = Math.max(b, c - MIN / 2); return c; };
+  const over = (t) => shown(t) >= air.len;
+  return { start, own: (t) => (over(t) ? SLOT + t : Math.min(SLOT, t)), real: (t) => (over(t) ? SLOT : air.aired(shown(t))), says: (_, t) => ({ copy: SLOT, late: C.furtherBy(r, spot, Math.min(SLOT, t)) }) };
+};
 const ads = (start, says) => ({ start, own: (t) => t, real: (t) => Math.min(t, SLOT), says: () => says });
-const KINDS = (guess) => ({
+const KINDS = (guess, C) => ({
   recording: ads(20, { copy: SLOT }),
   "no ads": noAds(34, { copy: air.len }),
-  // (Their clock starts at how much of the hour is the show, and nobody's told it about the ad breaks.)
-  "the airing": { start: 0, own: (t) => Math.round(t * 0.78), real: (t) => Math.min(t, SLOT), says: (behind) => ({ lag: behind }) },
+  "the airing": { start: 0, own: (t) => t, real: (t) => Math.min(t, SLOT), says: (behind) => ({ lag: behind }) },
   "no ads, a guess": noAds(40, { copy: guess }),
+  "ads, can't skip": stops(C, 30),
+  "ads, skipped": skips(C, 24),
   "a shorter cut": noAds(46, { copy: air.len - 4 * MIN }, 4 * MIN),
   "a recording, late": ads(60, { copy: SLOT }),
   "never said": ads(26, {}),
@@ -125,14 +141,14 @@ const SAID_NOTHING = "never said";
       names.push(who);
     }
     const W = A.load("src/lib/game/watch-along.ts");
-    const kinds = Object.entries(KINDS(W.guessCopyMs(SLOT)));
+    const kinds = Object.entries(KINDS(W.guessCopyMs(SLOT), A.load("src/lib/game/tv-clock.ts")));
     const all = [];
     for (const [i, who] of names.entries()) {
       const [kind, how] = kinds[i % kinds.length];
       const ask = await A.signIn(fixture.username(who), fixture.PASSWORD);
       // (Two of a kind aren't at the same minute.)
       const second = i >= kinds.length ? 7 : 0;
-      all.push({ who, id: ids[who], kind, ...how, says: () => how.says(second * MIN), start: (how.start + second) * MIN, ask: (m, u, b) => ask(m, u, b, { "x-gys-gifs": GIFS }), i, since: -1, heard: null, rv: "", lines: new Map(), got: new Map(), sips: 0 });
+      all.push({ who, id: ids[who], kind, ...how, says: (t) => how.says(second * MIN, t), start: (how.start + second) * MIN, ask: (m, u, b) => ask(m, u, b, { "x-gys-gifs": GIFS }), i, since: -1, heard: null, rv: "", lines: new Map(), got: new Map(), sips: 0 });
     }
     console.log(`${PEOPLE} on the couch: ${all.map((p) => `${p.who}, ${p.kind}`).join("; ")}. The show's ${Math.round(air.len / MIN)} of the airing's 90 minutes.\n`);
 
@@ -181,7 +197,7 @@ const SAID_NOTHING = "never said";
     const acts = async (p, t, own, real) => {
       const m = Math.floor(t / MIN);
       const at = Math.min(own, SLOT);
-      const here = { at, ...p.says() };
+      const here = { at, ...p.says(t) };
       // Every three minutes, a word; every third of them a GIF.
       if (m % 3 === p.i % 3) {
         const gif = m % 9 === p.i % 3;
@@ -227,7 +243,7 @@ const SAID_NOTHING = "never said";
         const answer = q.form === "faces" ? polls.people[0].key : "1";
         const r = await p.ask("POST", `${base}/polls?couch=${couch}`, { poll: q.key, answer, asked, ...here });
         // (Where they were when it came up: an answer given within two minutes of that is about the question, and reaches the others as they're asked it, as it always has.)
-        if (r.status === 200) keep("a poll", `${q.key} ${p.id}`, p, p.real(p.kind === "the airing" ? asked / 0.78 : asked));
+        if (r.status === 200) keep("a poll", `${q.key} ${p.id}`, p, p.real(asked));
         else throw new Error(`a poll: ${r.status} ${r.text}`);
       }
       // Take a sip: dealt by the second to arrive, and everybody taps what's everybody's.
@@ -244,9 +260,11 @@ const SAID_NOTHING = "never said";
       }
     };
     // (A poll that's come up for them is put away, which shows what's been said to it.)
-    const looks = async (p, own, real, open = false) => {
+    const looks = async (p, own, real, open = false, t = now - p.start) => {
       const at = Math.round(own);
-      const says = say(p.says());
+      const says = say(p.says(t));
+      // (Once it's over nothing's unsure of their clock any more: the phone reads it all again.)
+      if (!p.over && at >= SLOT) Object.assign(p, { over: true, since: -1, heard: null, rv: "" });
       const asked = realNow();
       const r = ok(await p.ask("GET", `${base}?couch=${couch}&at=${at}&since=${open ? -1 : p.since}${open ? "&open=1" : ""}${p.heard === null || open ? "" : `&heard=${p.heard}`}&rv=${open ? "" : p.rv}${says}`), "a look");
       for (const x of r.reactions) {
@@ -281,7 +299,7 @@ const SAID_NOTHING = "never said";
         const t = w - p.start;
         if (!p.on) {
           p.on = true;
-          ok(await p.ask("POST", `${base}/session?couch=${couch}`, { at: Math.min(p.own(t), SLOT), mode: p.kind === "the airing" ? "live" : "stream", running: true, ad: false, ...p.says() }), "a start");
+          ok(await p.ask("POST", `${base}/session?couch=${couch}`, { at: Math.min(p.own(t), SLOT), mode: p.kind === "the airing" ? "live" : "stream", running: true, ad: false, ...p.says(t) }), "a start");
         }
         // Something a minute, at the minute; nothing once it's over.
         if (Math.floor(t / MIN) !== Math.floor((t - STEP) / MIN) && p.own(t) <= SLOT && p.real(t) < SLOT) await acts(p, t, p.own(t), p.real(t));
@@ -313,25 +331,25 @@ const SAID_NOTHING = "never said";
       const polled = new Map(p.lines);
       p.lines = new Map();
       await looks(p, p.own(over), p.real(over), true);
-      // (On the airing itself a clock stands still in the ad breaks, so how far it is from anybody else's changes as it goes.)
+      // (What's unsure of a clock isn't any more once it's over.)
       // (And one opened again is told the newest hundreds: READ_MAX.)
       const whole = polled.size <= READ_MAX;
       check(whole ? polled.size === p.lines.size : p.lines.size === READ_MAX, `...and a phone opened again has ${whole ? "the same" : `the last ${READ_MAX} of what was said`}`, `${p.lines.size} of ${polled.size}`);
-      check([...p.lines].every(([id, at]) => polled.has(id) && (p.kind === "the airing" || polled.get(id) === at)), "...at the same minutes", [...p.lines].filter(([id, at]) => polled.get(id) !== at).slice(0, 3));
+      check([...p.lines].every(([id, at]) => polled.has(id) && (p.holds || Math.abs(polled.get(id) - at) < 1000)), "...at the same minutes", [...p.lines].filter(([id, at]) => Math.abs(polled.get(id) - at) >= 1000).slice(0, 3).map(([id, at]) => [made.get(id)?.kind, polled.get(id), at]));
     }
 
     // ---------- the rule, twice ----------
     const T = A.load("src/lib/game/two-copies.ts");
     const guess = W.guessCopyMs(SLOT);
     const stamps = [];
-    for (let m = 0; m <= 91; m += 3.5) for (const o of [{}, { copy: SLOT }, { copy: air.len }, { copy: guess }, { copy: air.len - 4 * MIN }, { aired: Math.round(m * 1.2 * MIN) }]) stamps.push({ at: Math.round(m * MIN) + 7, copy: null, aired: null, ...o });
+    for (let m = 0; m <= 91; m += 3.5) for (const o of [{}, { copy: SLOT }, { copy: air.len }, { copy: guess }, { copy: air.len - 4 * MIN }, { aired: Math.round(m * 1.2 * MIN) }, { late: 7 * MIN }, { copy: guess, late: 3 * MIN }, { copy: SLOT, late: 12 * MIN }, { aired: Math.round(m * 1.1 * MIN), late: MIN }]) stamps.push({ at: Math.round(m * MIN) + 7, copy: null, aired: null, late: null, ...o });
     let apart = 0;
-    for (const v of [{}, { copy: SLOT }, { copy: air.len }, { copy: guess }, { copy: air.len - 4 * MIN }, { aired: 50 * MIN }]) {
+    for (const v of [{}, { copy: SLOT }, { copy: air.len }, { copy: guess }, { copy: air.len - 4 * MIN }, { aired: 50 * MIN }, { copy: guess, hold: 105_000 }, { copy: SLOT, hold: 45_000 }, { at: SLOT, copy: SLOT, hold: 45_000 }]) {
       const reader = { at: 40 * MIN, copy: null, aired: null, slot: SLOT, ...v };
-      const { rows } = await pool.query(`SELECT ${T.placeSql(reader, { at: "t.a", copy: "t.c", aired: "t.r" })} AS p FROM unnest($1::int[], $2::int[], $3::int[]) WITH ORDINALITY t(a, c, r, o) ORDER BY t.o`, [stamps.map((x) => x.at), stamps.map((x) => x.copy), stamps.map((x) => x.aired)]);
+      const { rows } = await pool.query(`SELECT ${T.placeSql(reader, { at: "t.a", copy: "t.c", aired: "t.r", late: "t.l" })} AS p FROM unnest($1::int[], $2::int[], $3::int[], $4::int[]) WITH ORDINALITY t(a, c, r, l, o) ORDER BY t.o`, [stamps.map((x) => x.at), stamps.map((x) => x.copy), stamps.map((x) => x.aired), stamps.map((x) => x.late)]);
       apart += rows.filter((r, i) => Number(r.p) !== T.placeFor(stamps[i], reader)).length;
     }
-    check(!apart, `the database's own count of the rule is the rule, ${stamps.length * 6} ways`, `${apart} differ`);
+    check(!apart, `the database's own count of the rule is the rule, ${stamps.length * 9} ways`, `${apart} differ`);
   } finally {
     ahead = 0;
     await clear();

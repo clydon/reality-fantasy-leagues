@@ -228,7 +228,7 @@ export function ProgressControl({
   const sport = show.header?.show.kind === "sport";
   const revealWord = sport ? "Show" : "Reveal";
   const toWatch = !sport && action && action.kind !== "live" && seen != null && action.n <= Math.max(latest, seen + 1) ? (action.kind === "pace" ? action.n : seen + 1) : null;
-  // (One going, or paused, is Rejoin wherever this would have started it.)
+  // (One going, paused or left part way goes straight back in wherever this would have started it.)
   const going = useGoing(seasonId, toWatch ?? action?.n ?? up?.number ?? null);
   const watchYellow = !moveFirst || !!going;
   if (compact) {
@@ -238,7 +238,7 @@ export function ProgressControl({
     ) : toWatch != null ? (
         <span className="flex flex-none gap-1.5">
           <SmallButton primary={watchYellow} data-progress-next-watch={toWatch} className="px-3" onClick={() => (going ? going.rejoin() : openWatch(toWatch))}>
-            {going ? "Rejoin" : "Watch"} {itsName(show, toWatch, "short")}
+            Watch {itsName(show, toWatch, "short")}
           </SmallButton>
           {/* Both answers on every tab (the cold readers: finished on the TV, the Games tab had no way to say so). */}
           <SmallButton data-progress-seen={toWatch} aria-label={`I've seen ${itsName(show, toWatch)}`} className="px-3" disabled={paced.busy} onClick={() => (action!.kind === "pace" ? paced.start() : behind ? setGuard(true) : setConfirm(true))}>
@@ -259,7 +259,7 @@ export function ProgressControl({
         </SmallButton>
       ) : action?.kind === "live" && !watchBelow ? (
         <SmallButton primary={!!going} data-progress-watch={action.n} onClick={() => (going ? going.rejoin() : startWatch(action.n))}>
-          {going ? `Rejoin ${epName(show.words, action.n, "short")}` : "Watch along"}
+          {going ? `Watch ${epName(show.words, action.n, "short")}` : "Watch along"}
         </SmallButton>
       ) : null;
     return (
@@ -492,7 +492,7 @@ export function ProgressControl({
             </PlateButton>
           ) : null}
           <PlateButton primary={!!going} fill={action.kind === "live"} data-progress-watch={action.n} onClick={() => (going ? going.rejoin() : startWatch(action.n))}>
-            {going ? `Rejoin ${epName(show.words, action.n, "short")}` : "Watch along"}
+            {going ? `Watch ${epName(show.words, action.n, "short")}` : "Watch along"}
           </PlateButton>
         </div>
       )}

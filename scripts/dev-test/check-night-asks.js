@@ -24,6 +24,7 @@ const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const { sayOnNight } = require("./said-lines");
+const along = require("./show-where");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-night-asks runs against a local database only");
@@ -103,19 +104,13 @@ function kindOf(method, url, sid) {
       await pg.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=${EP}${plan ? `&plan=${plan}` : ""}`, { waitUntil: "load" });
       await pg.locator("[data-watch-along] [data-watch-start]").waitFor({ timeout: 30_000 });
       if (!plan) {
-        await pg.locator('[data-start="stream"]').click();
-        await pg.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 10_000 });
+        await along.start(pg);
       }
       phones[who] = { pg, b, counts, seen: new Map() };
       return phones[who];
     };
     const setTime = async (who, s) => {
-      const pg = phones[who].pg;
-      await pg.locator('[data-watch-nudge="time"]').click();
-      const sheet = pg.locator("[role=dialog][data-open]");
-      await sheet.locator("[data-watch-time]").fill(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
-      await sheet.getByRole("button", { name: "Set" }).click();
-      await sheet.waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+      await along.set(phones[who].pg, `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
     };
     const look = (who) =>
       phones[who].pg.evaluate(() => ({
@@ -162,7 +157,7 @@ function kindOf(method, url, sid) {
       }
       await phones.sam.pg.waitForTimeout(8000);
       // jordan pauses for everyone: the others' clocks stop.
-      await phones.jordan.pg.locator("[data-watch-pause]").click();
+      await along.pause(phones.jordan.pg);
       for (const who of ["sam", "riley"]) {
         const took = await until(async () => (await phones[who].pg.locator("[data-watch-together-bar='pause']").count()) === 1, 15_000);
         check(took !== null && took <= soon, `${who}: jordan's pause within ${soon} s`, took === null ? "never" : `${took.toFixed(1)} s`);
