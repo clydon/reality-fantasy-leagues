@@ -21,7 +21,7 @@ const WHY: Record<Why, (now: number) => [title: string, line: string]> = {
   signal: () => ["No signal", "Try again once it’s back."],
 };
 
-export function JoinIn({ base, event, game: listed, letters, found, none, me, onMe, onDoor, onAlone, onParty }: { /** ESPN's list is here and it isn't on it. */ none: boolean; /** By these, and what they found. */ letters?: string; found?: FoundOpen; base: string; event: string; /** The game, as ESPN has it; null while it's being asked. */ game: GameOn | null; me: Me | null; onMe: (m: Me) => void; onDoor: () => void; onAlone: (event: string, mode: "live" | "back") => void; onParty: () => void }) {
+export function JoinIn({ base, event, game: listed, letters, found, none, me, onMe, onDoor, onAlone, onParty }: { /** ESPN's list is here and it isn't on it. */ none: boolean; /** By these, and what they found. */ letters?: string; found?: FoundOpen; base: string; event: string; /** The game, as ESPN has it; null while it's being asked. */ game: GameOn | null; me: Me | null; onMe: (m: Me) => void; onDoor: () => void; onAlone: (game: GameOn, mode: "live" | "back") => void; onParty: () => void }) {
   const [id, setId] = useState(() => (letters ? lobbyWith(letters, Date.now()) : lobbyFor(event, Date.now())));
   /** The letters it's still by: once that one's full or over, it's whichever the page puts them in. */
   const [by, setBy] = useState(letters);
@@ -114,12 +114,12 @@ export function JoinIn({ base, event, game: listed, letters, found, none, me, on
 }
 
 /** No seat: why, and what there is instead. */
-export function NoSeat({ why, game, onAgain, onParty, onAlone, onDoor }: { why: Why; game: GameOn | null; onAgain: () => void; onParty: () => void; onAlone: (event: string, mode: "live" | "back") => void; onDoor: () => void }) {
+export function NoSeat({ why, game, onAgain, onParty, onAlone, onDoor }: { why: Why; game: GameOn | null; onAgain: () => void; onParty: () => void; onAlone: (game: GameOn, mode: "live" | "back") => void; onDoor: () => void }) {
   const [now] = useState(() => Date.now());
   const [title, line] = WHY[why](now);
   const end = <ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />;
   const party = <Bar data="party" title="Start a private room" line="Four letters to send your friends" tone={why === "house" ? "must" : "glass"} onClick={onParty} end={end} />;
-  const alone = game && <Bar data="audience" title="Play on your own" line="The same questions, against four bots" tone={why === "house" ? "glass" : "must"} onClick={() => onAlone(game.event, "live")} end={end} />;
+  const alone = game && <Bar data="audience" title="Play on your own" line="The same questions, against four bots" tone={why === "house" ? "glass" : "must"} onClick={() => onAlone(game, "live")} end={end} />;
   return (
     <Page
       teams={game?.teams}

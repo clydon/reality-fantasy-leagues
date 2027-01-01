@@ -10,7 +10,6 @@ import type { Askers, Who } from "../../../rooms/src/protocol";
 import type { Asked } from "../alone";
 import { Sheet } from "../parts";
 import { Pet } from "../pet";
-import { LEAGUE } from "../sports";
 import type { Clock } from "../you-row";
 import type { Asking, Together } from "./together";
 
@@ -52,7 +51,7 @@ export function AskSheet({ g, a, now, open, names, me, onClose }: { g: Together;
       <p role="status" data-ask-said={said ?? undefined} className={said ? "gl-in pointer-events-none absolute bottom-[calc(100%+8px)] right-4 z-40 rounded-[3px] bg-plate px-3.5 py-2.5 text-row font-bold leading-tight text-plate-foreground shadow-[var(--plate-shadow)]" : "sr-only"}>
         {said}
       </p>
-      <Sheet1 a={view} league={LEAGUE} open={open} onClose={onClose} onAsk={ask} onBack={() => (g.unwant(), setSent({ x: null, at: now }))} Frame={Sheet} />
+      <Sheet1 a={view} league={g.facts.league} open={open} onClose={onClose} onAsk={ask} onBack={() => (g.unwant(), setSent({ x: null, at: now }))} Frame={Sheet} />
     </>
   );
 }

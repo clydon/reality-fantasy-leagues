@@ -10,7 +10,7 @@ import { Btn, Say } from "../../../play/room/kit";
 import { RedditMark } from "../../../play/room/foot";
 import { Sheet } from "../../../play/parts";
 import { Pet } from "../../../play/pet";
-import { LEAGUE } from "../../../play/sports";
+import { NFL as LEAGUE } from "../../../play/sports";
 import { Team, TeamCode } from "../../../play/team";
 import { YouRow, type Clock } from "../../../play/you-row";
 import { GameChips, YoursPanel } from "../../show/watch-overview";

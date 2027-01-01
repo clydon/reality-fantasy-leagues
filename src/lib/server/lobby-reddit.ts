@@ -222,7 +222,8 @@ export function lobbyReddit() {
   const turn = async () => {
     let wait = IDLE_MS;
     try {
-      const games = await openNow(base, key);
+      // (Football's alone so far: another sport's rooms have no fans in them, src/play/room/room.tsx.)
+      const games = (await openNow(base, key)).filter((g) => !g.league);
       // The fullest first (lobbies.ts): more than there's room for, and the rest go without.
       for (const g of games.slice(0, GAMES_MOST)) {
         wait = EVERY_MS;

@@ -11,7 +11,7 @@ import { Table } from "../../new/sports/midgame/table";
 import { YOU } from "../alone";
 import { ordinal, textScale } from "../parts";
 import { PaperCrown, Pet } from "../pet";
-import { LEAGUE } from "../sports";
+import { useLeague } from "../league";
 import type { CrownLine, HalfCard, HalfRow } from "./half";
 import type { Together } from "./together";
 import { written } from "./trivia";
@@ -30,13 +30,14 @@ const face = (n: Names, id: string) => (id === n.me ? YOU : id);
 
 /** What's in the question's place at half-time, and the next one's two faces asked for before it's up. */
 export function HalfTile({ z, g, now, names }: { z: HalfCard; g: Together; now: number; names: ReadonlyMap<string, Who> }) {
+  const league = useLeague();
   const quiz = g.link.s.quiz;
   const next = quiz?.ids[quiz.k + 1];
   const pool = g.pool;
   useEffect(() => {
     const q = next && pool ? written(next, pool, true) : null;
-    for (const a of q?.answers ?? []) new Image().src = headshotOf(LEAGUE, a.who);
-  }, [next, pool]);
+    for (const a of q?.answers ?? []) new Image().src = headshotOf(league, a.who);
+  }, [next, pool, league]);
   const n: Names = { me: g.link.s.me, of: (id) => names.get(id)?.name ?? "" };
   return z.phase === "title" ? <Title z={z} n={n} /> : z.phase === "crown" ? <Crowned z={z} n={n} /> : <Asked z={z} g={g} now={now} n={n} />;
 }
@@ -71,6 +72,7 @@ function Title({ z, n }: { z: Extract<HalfCard, { phase: "title" }>; n: Names })
 }
 
 function Asked({ z, g, now, n }: { z: Extract<HalfCard, { phase: "ask" | "closed" | "told" }>; g: Together; now: number; n: Names }) {
+  const league = useLeague();
   const { q, said } = z;
   // Once it's shut, only what the room had in time.
   const mine = z.phase === "ask" ? z.mine : (said.find((x) => x[0] === n.me)?.[1] ?? null);
@@ -98,8 +100,8 @@ function Asked({ z, g, now, n }: { z: Extract<HalfCard, { phase: "ask" | "closed
             <PaperCrown width={36} />
           </span>
         }
-        league={LEAGUE}
-        answers={q.answers.map((a, i) => ({ value: String(i), label: a.label, pc: null, photo: headshotOf(LEAGUE, a.who), shirt: shirts(a.who), n: z.phase === "told" ? a.n : undefined }))}
+        league={league}
+        answers={q.answers.map((a, i) => ({ value: String(i), label: a.label, pc: null, photo: headshotOf(league, a.who), shirt: shirts(a.who), n: z.phase === "told" ? a.n : undefined }))}
         phase={z.shut && phase !== "told" ? "closed" : phase}
         bet={null}
         on={(z.phase === "ask" ? [] : people.filter((x) => !x.you)).concat(mine == null ? [] : [{ who: YOU, name: "You", userId: YOU, you: true, bot: false, answer: String(mine) }]).map((x) => ({ who: x.who, name: x.name, you: x.you, answer: x.answer, bet: null }))}

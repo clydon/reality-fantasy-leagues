@@ -37,6 +37,7 @@ export function quickSport(sport: BreakSport): QuickSport {
       return s && left > 0 ? `${left} ${left === 1 ? s.unit.replace(/s$/, "") : s.unit} to go` : null;
     },
     standing: (a, plays) => sport.standing(whole(a), plays),
+    swings: sport.swings,
     result: (a, name, answer, sides) => sport.result(whole(a), calledIn(a, name), answer, two(sides)),
     came: (a, plays, i, over) => (({ answer, at }) => ({ answer, at }))(sport.came(whole(a), plays, i, over)),
     about: (a) => ((x) => (x === "play" ? "drive" : x))(sport.about(whole(a))),

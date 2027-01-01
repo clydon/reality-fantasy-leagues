@@ -37,16 +37,30 @@ test("one that's up keeps its place as the numbers move; the couch still comes f
   assert.deepEqual(order({ up: ["a", "b"], couchIn: (_, e) => (e === "b" ? ["Mo"] : []) }), ["b", "a", "c"]);
 });
 
-test("no other sport has one, whoever's in its watch along", () => {
-  assert.deepEqual(L.onNow([g("n", { league: "basketball/nba" })], { lobbies: open(), couchIn: () => ["Mo"] }), []);
+test("basketball and hockey have them too, and no sport the party's page can't play, whoever's in its watch along", () => {
+  const on = (league) => L.onNow([g("n", { league })], { lobbies: open(), couchIn: () => ["Mo"] }).length;
+  assert.deepEqual(["basketball/nba", "hockey/nhl", "baseball/mlb", "basketball/wnba", "football/college-football"].map(on), [1, 1, 0, 0, 0]);
 });
 
-test("asked for only while a football game's on or about to be", () => {
+test("on Home whichever show you're on: a football game always, another sport's only with somebody in it or your team", () => {
+  const nba = (id, o) => g(id, { league: "basketball/nba", ...o });
+  const band = (games, o = {}) => L.bandOf(L.onNow(games, { lobbies: open(...(o.in ?? [])), couchIn: o.couchIn ?? nobody, mine: o.mine, back: o.back }), o)?.game.id ?? null;
+  assert.equal(band([nba("a"), nba("b")]), null, "on every night of the week");
+  assert.equal(band([nba("a"), g("f")]), "f");
+  assert.equal(band([nba("a"), nba("b")], { mine: new Set(["basketball/nba|bh"]) }), "b");
+  assert.equal(band([nba("a"), nba("b")], { couchIn: (_, e) => (e === "b" ? ["Rose"] : []) }), "b");
+  assert.equal(band([nba("a"), nba("b")], { back: new Set(["a"]) }), "a");
+  const some = L.onNow([nba("a"), nba("b")], { lobbies: { open: true, games: [{ league: "basketball/nba", event: "b", here: 3, href: "/play#join-b" }] }, couchIn: nobody });
+  assert.equal(L.bandOf(some)?.game.id, "b");
+});
+
+test("asked for only while a game that could have one is on or about to be", () => {
   const now = 10_000_000;
   const at = (min, o = {}) => [g("1", { at: now + min * 60_000, moment: "pre", ...o })];
   assert.equal(L.worthAsking(at(30), now), true);
   assert.equal(L.worthAsking(at(90), now), false);
-  assert.equal(L.worthAsking(at(30, { league: "basketball/nba" }), now), false);
+  assert.equal(L.worthAsking(at(30, { league: "basketball/nba" }), now), true);
+  assert.equal(L.worthAsking(at(30, { league: "baseball/mlb" }), now), false);
   assert.equal(L.worthAsking(at(-60, { moment: "on" }), now), true);
   assert.equal(L.worthAsking(at(-300, { moment: "over" }), now), false);
 });
@@ -64,6 +78,7 @@ test("which game, and where it is only as its clock may be said", () => {
   assert.equal(L.gameLine("Vikings at Lions", "End of the 3rd"), "Vikings at Lions, end of the 3rd");
   assert.equal(L.gameLine("Vikings at Lions", "3:10 left · overtime"), "Vikings at Lions, overtime");
   assert.equal(L.gameLine("Vikings at Lions", null), "Vikings at Lions");
+  assert.equal(L.gameLine("Oilers at Kings", "4:12 left · 2nd", "hockey/nhl"), "Oilers at Kings, 2nd period");
 });
 
 test("chosen once a game, for that game's night", () => {

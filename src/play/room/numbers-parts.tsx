@@ -16,7 +16,7 @@ import { linesOf } from "../espn";
 import { cameOf, label, viewFor } from "../game";
 import { Sheet } from "../parts";
 import { turnsOf } from "../record";
-import { LEAGUE } from "../sports";
+import { NFL } from "../sports";
 import { fantasyOf } from "./along";
 import { behindOf, byKind, todayOf, type Both, type ManNumbers, type Numbers } from "./numbers";
 import type { BoxTeam } from "./use-room";
@@ -136,7 +136,7 @@ export function PlayerSheet({ id, n, g, onClose }: { id: string | null; n: Numbe
       <div data-player={id}>
         <div className="flex items-stretch overflow-hidden rounded-[4px]" style={{ background: teamField(side.color, "rest") }}>
           <span className="block size-[104px] flex-none overflow-hidden" style={{ background: teamField(side.color, "lit") }}>
-            <Shot src={headshotOf(LEAGUE, id)} who={id} name={p.name} alt="" className="block size-full" />
+            <Shot src={headshotOf(NFL, id)} who={id} name={p.name} alt="" className="block size-full" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 px-3.5 py-2">
             <span className="flex items-baseline gap-1.5">

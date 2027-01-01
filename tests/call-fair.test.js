@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
-const { changer, changesAt, snapOf, tooLate } = jiti("../src/lib/sports/call-fair.ts");
+const { changer, changesAt, liveMoment, snapOf, tooLate } = jiti("../src/lib/sports/call-fair.ts");
 const { AFTER_CALL_MS, nextCall, offOf, promptsOf, PROMPT_GAP_MS } = jiti("../src/lib/sports/call-prompt.ts");
 const { factsOf, inputOf } = jiti("../src/play/facts.ts");
 
@@ -162,4 +162,16 @@ test("when the next one comes: never sooner than it says, and nothing said that 
   assert.equal(next(half, { asked: [] }).k, "break");
   assert.equal(next(half, { asked: [{ at: T(facts.plays[half]), off: true }] }).k, "second");
   assert.equal(next(facts.plays.length - 1).k, "none");
+});
+
+test("a play's as old as when it came, but not one that only came in because the phone had been put down", () => {
+  const MIN = 60_000;
+  const [run, came] = [1000 * MIN, 1001 * MIN];
+  // ESPN had it a minute late: ten seconds on, it's ten seconds ago, and its break's still on.
+  assert.equal(liveMoment(run, came, came + 10_000), run + 10_000);
+  // Two minutes and twenty is as long as nine in ten of them take.
+  assert.equal(liveMoment(run, run + 140_000, run + 150_000), run + 10_000);
+  // Taken up again thirteen minutes into an intermission, or there already as it was opened: it's now.
+  for (const at of [run + 13 * MIN, null]) assert.equal(liveMoment(run, at, run + 14 * MIN), run + 14 * MIN);
+  assert.equal(liveMoment(NaN, came, came + 5), came + 5);
 });

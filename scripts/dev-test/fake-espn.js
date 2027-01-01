@@ -347,7 +347,8 @@ async function start(opts = {}) {
       if (r) {
         if (r.down) return send(503, { message: "the stand-in ESPN is down for this game" });
         const at = r.at();
-        const body = replay.asOf(r.summary, at, { sport: r.sport });
+        // (r.tape: what was really answered by then, minutes late, where it was recorded: espn-tape.js.)
+        const body = r.tape ? r.tape(at) : replay.asOf(r.summary, at, { sport: r.sport });
         espn.answers.push({ event: r.event, at, plays: (body.plays ?? []).length + [...(body.drives?.previous ?? []), ...(body.drives?.current ? [body.drives.current] : [])].reduce((n, d) => n + (d.plays ?? []).length, 0) });
         res.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "max-age=5" });
         return res.end(JSON.stringify(body));
