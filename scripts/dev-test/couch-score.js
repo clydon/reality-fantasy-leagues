@@ -186,7 +186,8 @@ async function main() {
       const end = Date.parse(all.at(-1).at);
       await go({ mode: "synced", at: end - MIN / 4, wall: Date.now(), running: true, copy: "rec" });
       await p.waitForFunction(() => /final/i.test(document.querySelector("[data-sport-live-top]")?.textContent ?? ""), null, { timeout: 2 * MIN }).catch(() => ok(false, "over: the top says Final"));
-      await p.waitForTimeout(4_000);
+      // (The last play stays a moment longer, and then it's gone.)
+      await p.waitForTimeout(14_000);
       await look(p, "final");
     } else if (ONLY.includes("final")) console.log("final: ask for it on its own (--only=final)");
   } catch (e) {
