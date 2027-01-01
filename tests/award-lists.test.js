@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { merge, problems, askable, alike } = require('../src/lib/game/awards/lists.js');
-const { same, sameTitle } = require('../src/lib/game/awards/names.js');
+const { same, sameTitle, samePeople } = require('../src/lib/game/awards/names.js');
 
 const p = (name, film) => ({ name, for: film || '' });
 const PAGE = () => [
@@ -126,4 +126,42 @@ test("a name put right by a person isn't put back beside itself by whoever still
     assert.deepEqual(lead.nominees.map((n) => n.name), ['Edie Frost', 'Flora Garnet-Moss', 'Zoë Hale'], source);
     assert.deepEqual(r.changes, [], source);
   }
+});
+
+test("the newest word of who's likely counts till somebody's picked, and never after", () => {
+  const first = hear([], SAID(), 'bot').list;
+  const chances = (l) => l.find((a) => a.key === 'best-picture').nominees.map((n) => n.likely);
+  assert.deepEqual(chances(first), [20, 70, 10]);
+  const again = SAID();
+  Object.assign(again[0], { nominees: again[0].nominees.map((n, i) => ({ ...n, likely: [50, 30, null][i] })) });
+  assert.deepEqual(chances(hear(first, again, 'paste').list), [50, 30, 20]);
+  for (const o of [{ picked: true }, { began: true }]) assert.deepEqual(chances(hear(first, again, 'paste', o).list), [20, 70, 10]);
+  // None known when they picked: a point each, and it stays a point each.
+  const bare = hear([], PAGE(), 'page').list;
+  assert.deepEqual(chances(hear(bare, SAID(), 'bot', { picked: true }).list), [null, null, null]);
+  // (A word with no chances in it takes nobody's away.)
+  assert.deepEqual(chances(hear(first, PAGE(), 'page').list), [20, 70, 10]);
+});
+
+test('a name shortened, and two people the other way round, are who they were', () => {
+  const held = hear([], [{ name: 'Best Director', kind: 'person', nominees: [p('Ada Q. Quill', 'The Long Ferry'), p('Cy Dunn and Di Dunn', 'Hollow Hill'), p('Bo Marsh', 'Salt')] }], 'page').list;
+  const r = hear(held, [{ name: 'Best Director', kind: 'person', nominees: [p('Ada Quinn Quill', 'The Long Ferry'), p('Di Dunn & Cy Dunn', 'Hollow Hill'), p('Bo Marsh', 'Salt')] }], 'bot');
+  assert.equal(r.list[0].nominees.length, 3);
+  assert.deepEqual(r.look, []);
+  assert.ok(!samePeople('Ada Quill', 'Ada Marsh') && !samePeople('Ada B. Quill', 'Ada C. Quill') && !samePeople('Ada Quill', 'Ada Quill and Bo Marsh'));
+});
+
+test('two people up for one award together are one nominee, whoever said them apart', () => {
+  const both = { name: 'Best Director', kind: 'person', nominees: [p('Ada Quill', 'Salt'), p('Cy Dunn and Di Dunn', 'Hollow Hill')] };
+  const apart = { name: 'Best Director', kind: 'person', nominees: [p('Ada Quill', 'Salt'), p('Cy Dunn', 'Hollow Hill'), p('Di Dunn', 'Hollow Hill')] };
+  const inn = (r) => r.list[0].nominees.filter((n) => n.state === 'in').map((n) => n.name).sort();
+  const page = hear(hear([], [both], 'page').list, [apart], 'bot');
+  assert.deepEqual([inn(page), page.look], [['Ada Quill', 'Cy Dunn and Di Dunn'], []]);
+  const bot = hear(hear([], [apart], 'bot').list, [both], 'page');
+  assert.deepEqual([inn(bot), bot.look], [['Ada Quill', 'Cy Dunn and Di Dunn'], []]);
+  // Said again by each of them, nothing moves, and the key's the one it had.
+  const on = hear(hear(bot.list, [apart], 'bot').list, [both], 'page');
+  assert.deepEqual([inn(on), on.changes, on.list[0].nominees.find((n) => n.name.startsWith('Cy')).key], [inn(bot), [], 'cy-dunn']);
+  // Two people for two films are two.
+  assert.equal(inn(hear(hear([], [both], 'page').list, [{ ...apart, nominees: [p('Ada Quill', 'Salt'), p('Cy Dunn', 'Hollow Hill'), p('Di Dunn', 'Low Tide')] }], 'bot')).length, 2);
 });

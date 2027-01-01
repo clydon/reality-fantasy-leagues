@@ -180,11 +180,49 @@ async function main() {
   const lob = await lib("lib/server/show-lobbies.ts").lobbyPage(lan, null, ann.id).catch((e) => ({ said: e.message }));
   log("NOTE  its lobbies:", lob.lobbies ? lob.lobbies.filter((l) => l.open === true).map((l) => l.kind).join(", ") : lob.said);
 
+  // ---- the smaller questions: how likely, the short words, and when it starts ----
+  const W = lib("lib/server/award-asks.ts");
+  const likely = async (name) => (await A.awardsOf(lan)).find((x) => x.name === name).nominees.map((n) => n.likely);
+  const coded = (text, part = text) => [...part.matchAll(/^([B-DF-HJ-NP-TV-XZ]{3}) (.+)$/gm)].map((m) => [m[1], m[2]]);
+  const copied = (text) => /Copy this exactly: (\S+)/.exec(text)?.[1];
+  bot.asked.length = 0;
+  bot.answer = (text) => {
+    if (/out of 100/.test(text)) return `Checked it.\n${copied(text)}&a=${coded(text).map(([c], i) => `${c}${[70, 30][i] ?? 0}`).join(",")}`;
+    const [aw, rest] = text.split(/^THE FILMS/m);
+    const [works, people] = (rest ?? "").split(/^THE PEOPLE/m);
+    return [...coded(text, aw).map(([c], i) => `${c} | Long ${i} | Short ${i} | What it is for | ${4 - (i % 4)}`), ...coded(text, works).map(([c]) => `${c} | Somebody takes a boat.`), ...coded(text, people ?? "").map(([c]) => `${c} | Low Tide`)].join("\n");
+  };
+  const had = await likely("Best Picture");
+  check((await W.awardAskDue())?.ask === "chances", "how likely: asked by itself, for the award that has none", await W.awardAskDue());
+  await fills.runDueFill(o);
+  check(bot.asked.length === 1 && !/Best Picture/.test(bot.asked[0].prompt) && (await likely(song.name)).join() === "70,30" && (await likely("Best Picture")).join() === had.join(), "how likely: it's in, and the others are as they were", await likely(song.name));
+  await fills.runDueFill(o);
+  const words = await W.awardWords(lan);
+  check(words.awards.size === 4 && words.awards.get(list[0].key).known === 4 && words.works.get("long ferry") === "Somebody takes a boat." && words.people.get("edie frost") === "Low Tide", "the short words: an award's, a film's, a person's", [[...words.awards], [...words.works], [...words.people]]);
+  const was = (await q("SELECT air_at, runtime_min, title FROM season_episodes WHERE season_id = $1", [lan]))[0];
+  await q("UPDATE season_episodes SET air_at = now() + interval '2 days' WHERE season_id = $1", [lan]);
+  const due0 = await W.awardAskDue();
+  check(due0?.ask === "starts" && due0.at < Date.now(), "when it starts: asked in the last days", due0);
+  await q("UPDATE season_episodes SET air_at = $2 WHERE season_id = $1", [lan, was.air_at]);
+  const listed = { number: 1, airAt: was.air_at.toISOString(), at: was.air_at.getTime(), day: null, runtimeMin: was.runtime_min, title: was.title };
+  const early30 = new Date(was.air_at.getTime() - 30 * 60_000);
+  await A.saidStart(lan, "bot", early30);
+  const airs = async () => (await q("SELECT air_at, runtime_min FROM season_episodes WHERE season_id = $1", [lan]))[0];
+  check((await airs()).air_at.getTime() === early30.getTime() && (await airs()).runtime_min === was.runtime_min + 30, "when it starts: half an hour earlier than its listing says, it's that, and it ends when it did", await airs());
+  await lib("lib/server/air-hours.ts").writeListed({ query: (...x) => own.query(...x) }, lan, [listed], new Date());
+  check((await airs()).air_at.getTime() === early30.getTime(), "when it starts: the listing read again the next day doesn't put it back", await airs());
+  await A.saidStart(lan, "bot", new Date(was.air_at.getTime() + 30 * 60_000));
+  await lib("lib/server/air-hours.ts").writeListed({ query: (...x) => own.query(...x) }, lan, [listed], new Date());
+  check((await airs()).air_at.getTime() === was.air_at.getTime(), "when it starts: said later than the listing, the listing's stands", await airs());
+
   // ---- a ballot, started as the app starts one ----
   const one = { spec: 1, span: { from: 1, to: 1 }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "see", ask: "Pick the winners", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1, awards: true }] };
   const begun = await lib("lib/server/start-spec.ts").startFromSpec(ann, lan, couch.id, { spec: one, pace: "own", tell: false }).catch((e) => ({ said: e.message }));
   const [kept] = begun.leagueId ? await q("SELECT state->'settings' AS s FROM leagues WHERE id = $1", [begun.leagueId]) : [];
   check(kept && !kept.s.ownPace, "a ballot started at your own pace still locks when the show starts", begun);
+  const wide = JSON.stringify(Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`${i}-best-performance-by-a-female-actor-in-a-limited-series-o`, `${i}-somebody-with-a-long-name`])));
+  const fits = begun.leagueId && (await q("INSERT INTO game_answers (league_id, player_id, question, episode, answer) VALUES ($1, 'wide', 'see', 1, $2::jsonb) RETURNING 1", [begun.leagueId, wide]).then(() => true, (e) => e.message));
+  check(fits === true && wide.length > 2000, "a ballot of thirty awards with long names can be saved", fits);
   await settle();
   if (begun.leagueId) await q("DELETE FROM leagues WHERE id = $1", [begun.leagueId]);
 
@@ -240,6 +278,9 @@ async function main() {
   await q("INSERT INTO game_answers (league_id, player_id, question, episode, answer) VALUES ($1, 'p-ann', 'see', 1, $2), ($1, 'p-bo', 'see', 1, $3)", [
     ballot.id, picks({ [actress]: nom("Best Actress", "Zoë Hale"), [picture]: nom("Best Picture", "The Long Ferry") }), picks({ [actress]: nom("Best Actress", "Edie Frost"), [picture]: nom("Best Picture", "Paper Moons") }),
   ]);
+  await q("UPDATE season_episodes SET air_at = now() + interval '1 hour' WHERE season_id = $1", [lan]);
+  check((await A.picked(lan)) && (await W.setChances(lan, { [picture]: { [nom("Best Picture", "Hollow Hill")]: 90 } })) === 0 && (await W.awardAskDue())?.ask !== "chances", "somebody's picked: what a pick's worth never moves again");
+  await q("UPDATE season_episodes SET air_at = now() - interval '20 minutes' WHERE season_id = $1", [lan]);
   const P = lib("lib/server/answer-points.ts");
   const tableOf = async (playerId, mark) => {
     const w = await P.walked({ leagueId: ballot.id, state: st, playerId, mark });

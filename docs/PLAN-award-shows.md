@@ -1,6 +1,6 @@
 # PLAN: award shows
 
-Written January 1, 2027, for the Golden Globes (Sunday, January 10, 8 PM Eastern), the Grammys (February 7) and the Oscars (March 14). **Settled** the same day: the ballot first; anybody on the couch can say who won, with Undo; one page as the first voice, a second to settle it; points, favorites and which games from `games.md` (section 6). A and B are being built on `awards-build`.
+Written January 1, 2027, for the Golden Globes (Sunday, January 10, 7:30 PM Eastern; TVmaze's listing said 8), the Grammys (February 7) and the Oscars (March 14). **Settled** the same day: the ballot first; anybody on the couch can say who won, with Undo; one page as the first voice, a second to settle it; points, favorites and which games from `games.md` (section 6). A and B are being built on `awards-build`.
 Read from `rfl-awards` at 6d3cc0820. Paths are in that folder. BACKLOG 1089 is the ask.
 
 **How sure each thing is.** *Ran*: I ran the app's own code, or read the real page. Everything else is from reading the code. I had no copy of the live site's award shows (the local copy has none), so whether anybody has already added one is unknown.
@@ -78,9 +78,16 @@ One film is one fact card, whatever it's up for: that's what makes "also up for"
 |---|---|
 | The awards | the one everybody waits for first; five to eight marked as the big ones; given on TV, before it, or nobody says |
 | Each nominee | the name, what it's for, a song's or album's artist, and for an actor one official scene on YouTube |
-| How likely | out of 100, from critics' predictions printed before the night. Never a bookmaker's or a betting market's. Shown as points, never as a percentage (section 6) |
 | The night | day, hour, channel |
 | Not out yet | it says so, with the day they will be |
+
+**Three smaller questions of their own,** asked by our bot once the nominees are in, and never of anybody pasting (`award-asks.ts`; migration 0566):
+
+| | |
+|---|---|
+| **How likely** | every nominee, out of 100, by codes, from critics' predictions printed before the night. Never a bookmaker's or a betting market's. Shown as points, never as a percentage (section 6). Inside the nominees' question it came back empty every time; by itself it came back whole. Three tries at most. Until it's in, or with no bot, every pick's a point. **Settled once somebody's picked:** what a pick's worth never moves after that |
+| **The short words** | an award's name in two or three words, what it's for and how widely it's known; one plain line on a film or show; the one thing most people know somebody from. By codes, 110 at a time. *Not tried on ChatGPT yet* |
+| **What time it starts** | three days before and again that day. The listing and the answer can disagree: **the earlier one is when picks lock**. Never more than three hours earlier, never over a time a person set, and never once it's begun |
 
 *The code doesn't already ask how likely anything is, out of 100.* I looked for it: "What happens next?" pays by how many choices there are, and sports' odds are worked out from scores. This is the first.
 
@@ -118,7 +125,7 @@ Its page is found by the night's own name, and kept only if its date is the aird
 | What counts | not asked: a pick's worth comes from how likely it was |
 | Who's in it | not asked. It has no cast, and never past hosts |
 | What happened in each episode | not asked |
-| **Finding the nominees** | the one step: the page first, which takes seconds. Then our question, by our bot or a paste, **even where the page had the list**: only it knows who's likely, which awards are the big ones, and what order people care about them in. It's merged in, and the picks can start before it's back |
+| **Finding the nominees** | the one step: the page first, which takes seconds. Then our question, by our bot or a paste, **even where the page had the list**: only it knows which awards are the big ones, and what order people care about them in. How likely each is comes after, in a question of its own. It's merged in, and the picks can start before it's back |
 
 **Added before there are nominees.** It's set up at once and says "The nominees haven't been announced yet", with the day when it's known. Who notices when they're out:
 
@@ -156,7 +163,7 @@ Kept six months at most, as TMDB says; the app asks again at five. TMDB needs a 
 What doesn't pass falls back to the trailer. It's settled before the night and then left alone, so nothing on it can give a winner away.
 
 ### What checks them
-2 to 15 nominees an award; no nominee twice in one. Two lists are matched by who's nominated first and by name second, since "Best Actress" and "Actress in a Leading Role" are one award. A nominee goes out only when everybody who had it has dropped it, and never on a page that reads short. An award with something wrong is left off the ballot and marked for the desk; it doesn't hold up the rest.
+2 to 15 nominees an award; no nominee twice in one. People nominated together are one nominee with every name in it, whichever order a source gives them in. Two lists are matched by who's nominated first and by name second, since "Best Actress" and "Actress in a Leading Role" are one award. A nominee goes out only when everybody who had it has dropped it, and never on a page that reads short. An award with something wrong is left off the ballot and marked for the desk; it doesn't hold up the rest.
 
 ### When a nominee changes
 - Renamed: the same key, so picks stand.
@@ -326,7 +333,7 @@ People look for a printable Oscar ballot every year. Ours is a page that opens s
 
 | Source | What it's good for | What to say of it |
 |---|---|---|
-| **Critics' predictions, printed before the night,** read by ChatGPT with our nominees' question | what a pick is worth, and the favorite. January's | "What most critics we read expect." Points, never a percentage |
+| **Critics' predictions, printed before the night,** read by ChatGPT, in a question of its own | what a pick is worth, and the favorite. January's | "What most critics we read expect." Points, never a percentage |
 | **The people playing** | "9 of you picked her", once picks are closed | True, and free |
 | **Nothing** | a point each. Still plays, but whoever follows it all wins | |
 
@@ -385,7 +392,7 @@ Not a game: the same person would win every night. It's a line somewhere, "you'v
 **What could stop it**
 1. **The design.** The ballot's page has to be drawn, shown and answered before it's built. That's the longest wait.
 2. **"What happens next?" was made for five short questions.** Several places count on five (`game-board.ts:283`, `game-steps.ts:40`, `glance.ts:169`, `first-night.ts:21`), and saying what happened takes 20 at a time. Each is a screen that can look wrong.
-3. **Somebody who starts late.** Live, their picks close at 8 PM with everybody's. In a game at their own pace they'd close by their own mark, so they could pick after winners are public. **As built:** a ballot started before the show is always live, whatever pace was asked. One started after the night is at each person's own pace still: whether to offer it at all goes with the screens.
+3. **Somebody who starts late.** Live, their picks close at its start with everybody's. In a game at their own pace they'd close by their own mark, so they could pick after winners are public. **As built:** a ballot started before the show is always live, whatever pace was asked. One started after the night is at each person's own pace, and it's offered (the coordinator, January 1): for an award show that's over it's the only way to play.
 4. **A wrong winner.** With one source, D will show one at some point. It says "one source so far", and puts itself right.
 
 ## 11. Settled, and still to settle

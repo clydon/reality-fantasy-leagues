@@ -29,6 +29,26 @@ function sameTitle(a, b) {
   const [s, l] = text(a).length <= text(b).length ? [text(a), text(b)] : [text(b), text(a)];
   return !!plain(s) && same(s, l.split(/\s*[:(–—]\s*|\s-\s/)[0]);
 }
+/** The same people in another order, or one of them with a name shortened: "Jo Vale & Kit Vale" and "Kit Vale and Jo Vale", "Alejandro G. Iñárritu" and "Alejandro González Iñárritu". A word off is somebody else. */
+const people = (v) => text(v).split(/\s*(?:,|&|;|\band\b)\s*/i).map(plain).filter(Boolean);
+function samePerson(a, b) {
+  const [x, y] = [a.split(' '), b.split(' ')];
+  if (a === b) return true;
+  if (x.length < 2 || y.length < 2 || x[0] !== y[0] || x[x.length - 1] !== y[y.length - 1]) return false;
+  // (What's between the first name and the last: fewer of them, or a letter for one of them.)
+  const [s, l] = [x.slice(1, -1), y.slice(1, -1)].sort((p, q) => p.length - q.length);
+  let i = 0;
+  return s.every((w) => {
+    while (i < l.length && !(l[i] === w || (w.length === 1 && l[i].startsWith(w)) || (l[i].length === 1 && w.startsWith(l[i])))) i++;
+    return i++ < l.length;
+  });
+}
+function samePeople(a, b) {
+  const [x, y] = [people(a), people(b)];
+  return x.length > 0 && x.length === y.length && x.every((p) => y.some((q) => samePerson(p, q)));
+}
+/** Two or more people under one name: each of them, plain. */
+const together = (v) => ((p) => (p.length > 1 ? p : null))(people(v));
 const slug = (v, max = 60) => plain(v).replace(/ /g, '-').slice(0, max).replace(/-+$/, '');
 /** A key no other has: the slug, or the slug with what tells it apart, or with a number. */
 function freeKey(taken, name, more) {
@@ -46,4 +66,4 @@ const KINDS = ['person', 'film', 'show', 'song', 'album', 'game', 'podcast', 'pl
 /** Names in the order of the alphabet, whoever's ahead or won: a list's own order says too much (a page puts the winner first). */
 const byName = (list) => [...list].sort((a, b) => plain(a.name).localeCompare(plain(b.name), 'en') || plain(a.for).localeCompare(plain(b.for), 'en'));
 
-module.exports = { text, plain, same, sameTitle, slug, freeKey, KINDS, byName };
+module.exports = { text, plain, same, sameTitle, samePeople, together, slug, freeKey, KINDS, byName };

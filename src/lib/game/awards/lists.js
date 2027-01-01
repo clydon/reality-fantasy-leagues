@@ -14,7 +14,9 @@
 // Plain CommonJS, pure. tests/award-lists.test.js.
 
 /* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, like the formats */
-const { text, plain, same, sameTitle, freeKey, KINDS } = require('./names.js');
+const { text, plain, same, sameTitle, samePeople, together, freeKey, KINDS } = require('./names.js');
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose */
+const { settleChances } = require('./ballot.js');
 
 /** Fewer than this isn't an award to pick from; more, and it's likely two read as one. */
 const FEWEST = 2;
@@ -68,7 +70,7 @@ function pairNominees(a, b, loose = true) {
     if (same(x.name, y.name)) return 6 + forIs;
     // One a person's put another name to still goes by the key its first name gave it, which is what everybody else goes on calling it.
     if (list(x.by).includes('hand') && x.key && x.key === y.key) return 5;
-    if (sameTitle(x.name, y.name)) return 4 + forIs;
+    if (sameTitle(x.name, y.name) || samePeople(x.name, y.name)) return 4 + forIs;
     if (loose && ((y.for && sameTitle(x.name, y.for)) || (x.for && sameTitle(x.for, y.name)))) return 2;
     return 0;
   };
@@ -108,26 +110,39 @@ function matchLists(A, B) {
   return { pairs, onlyA: A.filter((a) => !used.has(a)), onlyB: B.filter((b) => !used.has(b)) };
 }
 
+/** People up for one award together are one nominee. Where one side has them as one and the other has each by themselves for the same film, those are them: [the one, [each of them]], of `ones` and `apart`. */
+function joined(ones, apart) {
+  return ones.flatMap((one) => {
+    const who = together(one.name);
+    if (!who || apart.some((x) => same(x.name, one.name) || samePeople(x.name, one.name))) return [];
+    const each = who.map((w) => apart.find((x) => samePeople(x.name, w) && (!x.for || !one.for || sameTitle(x.for, one.for))));
+    return each.every(Boolean) ? [[one, each]] : [];
+  });
+}
+
 const put = (by, source) => (by.includes(source) ? by : [...by, source]);
 const less = (by, source) => by.filter((s) => s !== source);
 /** What a later word may fill in, and never write over. */
-const FILL = ['for', 'who', 'link', 'forLink', 'likely', 'scene'];
+const FILL = ['for', 'who', 'link', 'forLink', 'scene'];
 
 /**
  * `source` said `said`. held: the list as it stands (asList's shape), [] at first.
  *   source   'page', 'bot', 'paste' or 'hand'
  *   began    whether the show has begun: nothing goes in or out after that, by anybody but a person
+ *   picked   whether anybody's picked yet: what each is worth is made from how likely they are, and that never moves after
  *   ordered  whether a person put the awards in order: nobody else does after that
  * -> { list, changes: [{ what, award, nominee? }], look: [{ why, award, nominee? }] }
  * @param {any[]} held
  * @param {any[]} said
- * @param {{ source: string, began?: boolean, ordered?: boolean }} o
+ * @param {{ source: string, began?: boolean, picked?: boolean, ordered?: boolean }} o
  */
-function merge(held, said, { source, began = false, ordered = false }) {
+function merge(held, said, { source, began = false, picked = false, ordered = false }) {
   const now = asList(held).map((a) => ({ ...a, nominees: a.nominees.map((n) => ({ ...n })) }));
   const came = asList(said.map((a) => ({ ...a, key: undefined, nominees: list(a.nominees).map((n) => ({ ...n, key: undefined })) })));
   const changes = [];
   const look = [];
+  /** @type {any[][]} */
+  const gone = [];
   const m = matchLists(now, came);
   const mine = RANK[source] || 0;
   const may = !began || source === 'hand';
@@ -139,6 +154,21 @@ function merge(held, said, { source, began = false, ordered = false }) {
 
   for (const p of m.pairs) {
     const a = p.a;
+    // Two we have as one, that they said one by one; and two we have one by one, that they say are one (the first of them is, and the other's gone).
+    let again = false;
+    for (const [one, each] of joined(a.nominees, p.b.nominees)) {
+      p.b.nominees = [...p.b.nominees.filter((y) => !each.includes(y)), { ...each[0], name: one.name, likely: each.reduce((t, y) => t + (y.likely || 0), 0) || null }];
+      again = true;
+    }
+    if (may)
+      for (const [one, each] of joined(p.b.nominees, a.nominees)) {
+        if (each.some((x) => x.by.includes('hand'))) continue;
+        each[0].name = one.name;
+        a.nominees = a.nominees.filter((x) => x === each[0] || !each.includes(x));
+        gone.push(...each.slice(1).map((x) => [a, x]));
+        again = true;
+      }
+    if (again) Object.assign(p, pairNominees(a.nominees, p.b.nominees, alike(a.name, p.b.name) >= ALIKE));
     const before = rank(a.by);
     a.by = put(a.by, source);
     if (a.kind === null) a.kind = p.b.kind;
@@ -148,8 +178,7 @@ function merge(held, said, { source, began = false, ordered = false }) {
     if (p.b.onTv !== null && (a.onTv === null || source === 'hand')) a.onTv = p.b.onTv;
     for (const [x, y] of p.pairs) {
       x.by = put(x.by, source);
-      // (How likely somebody is says what they're worth, and that's fixed once it's begun: ballot.js.)
-      for (const k of FILL) if ((x[k] === undefined || x[k] === null || x[k] === '') && y[k] && (k !== 'likely' || !began)) x[k] = y[k];
+      for (const k of FILL) if ((x[k] === undefined || x[k] === null || x[k] === '') && y[k]) x[k] = y[k];
       if (x.state === 'ask' && mine >= RANK.page && may) {
         x.state = 'in';
         changes.push({ what: 'added', award: a.key, nominee: x.key });
@@ -182,6 +211,12 @@ function merge(held, said, { source, began = false, ordered = false }) {
         } else look.push({ why: 'not-in-both', award: a.key, nominee: x.key });
       }
     else if (p.onlyA.some((x) => x.state === 'in' && x.by.includes(source))) look.push({ why: 'short-read', award: a.key });
+    // How likely each is, an award at a time and the newest word of it, till somebody's picked.
+    if (!began && !picked && p.b.nominees.some((y) => y.likely > 0)) {
+      for (const x of a.nominees) x.likely = (p.pairs.find(([z]) => z === x) || [])[1]?.likely ?? null;
+      for (const y of p.onlyB) ((x) => x && (x.likely = y.likely ?? null))(a.nominees.find((n) => n.name === y.name && n.for === y.for));
+      settleChances(a.nominees);
+    }
     a.state = a.state === 'void' && source !== 'hand' ? 'void' : 'in';
   }
 
@@ -200,6 +235,7 @@ function merge(held, said, { source, began = false, ordered = false }) {
     }
     const key = freeKey(keys, b.name);
     const taken = new Set();
+    settleChances(b.nominees);
     now.push({ ...b, key, by: [source], order: orders ? b.order : now.length + came.length + 1, nominees: b.nominees.map((n) => ({ ...n, key: freeKey(taken, n.name, n.for || n.who), by: [source], state: 'in' })) });
     changes.push({ what: 'award', award: key });
   }
@@ -212,6 +248,10 @@ function merge(held, said, { source, began = false, ordered = false }) {
       a.state = 'void';
       changes.push({ what: 'void', award: a.key });
     }
+  for (const [a, x] of gone) {
+    a.nominees.push({ ...x, state: 'out', by: [], likely: null });
+    changes.push({ what: 'out', award: a.key, nominee: x.key });
+  }
   now.sort((a, b) => a.order - b.order);
   now.forEach((a, i) => (a.order = i + 1));
   return { list: now, changes, look };

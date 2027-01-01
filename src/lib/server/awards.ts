@@ -10,6 +10,8 @@ import { askBot, tellBotClock } from "./ask-bot";
 import { refreshAwardFacts } from "./award-facts";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { latestBegun, seasonSchedules } from "./schedule";
+import { zonedToUtc } from "@/lib/game/air-schedule.js";
+import { startEarlier } from "./air-hours";
 
 // An award show's list: its awards and who's up for each (docs/PLAN-award-shows.md, section 3; migration 0563; the pure half is src/lib/game/awards). It comes in three ways, and each is only a voice:
 //
@@ -101,7 +103,7 @@ interface Asked {
   day: string | null;
   title: string | null;
 }
-async function seasonOf(seasonId: string): Promise<Asked> {
+export async function seasonOf(seasonId: string): Promise<Asked> {
   const { rows } = isUuid(seasonId)
     ? await pool.query<Asked>(
         `SELECT ss.id AS season_id, COALESCE(s.listing->>'name', s.name) AS show_name, to_char(ss.premiere_date, 'YYYY-MM-DD') AS day,
@@ -115,13 +117,23 @@ async function seasonOf(seasonId: string): Promise<Asked> {
   return rows[0];
 }
 /** What the night's called, to somebody who's asked about it: its own name where the listing has one ("The 84th Annual Golden Globe Awards"), else the show's and its year. */
-const nightOf = (s: Asked) => (s.title && !/^(?:tb[acd]|to be announced|episode|season)\b/i.test(s.title) ? s.title.trim() : s.show_name);
+export const nightOf = (s: Asked) => (s.title && !/^(?:tb[acd]|to be announced|episode|season)\b/i.test(s.title) ? s.title.trim() : s.show_name);
 /** Whether it's begun with its list in: from then on nobody goes on or off it but by a person's hand. (One added after it was held has no list from before, and takes what it's told.) */
-async function begun(seasonId: string): Promise<boolean> {
+export async function begun(seasonId: string): Promise<boolean> {
   const schedule = (await seasonSchedules([seasonId], new Date())).get(seasonId);
   if (!latestBegun(schedule)) return false;
   const first = schedule?.episodes.find((e) => e.airAt)?.airAt;
   const { rows } = await pool.query("SELECT 1 FROM season_awards WHERE season_id = $1 AND created_at < $2 LIMIT 1", [seasonId, first ?? new Date()]);
+  return rows.length > 0;
+}
+
+/** Whether anybody's filled in any of this ceremony's ballot yet, in any game: what a pick's worth is fixed from then on. */
+export async function picked(seasonId: string, db: Db = pool): Promise<boolean> {
+  const { rows } = await db.query(
+    `SELECT 1 FROM show_seasons ss JOIN shows s ON s.id = ss.show_id JOIN leagues l ON l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text AND l.deleted_at IS NULL
+      WHERE ss.id = $1 AND l.settings @? '$.**.awards ? (@ == true)' AND EXISTS (SELECT 1 FROM game_answers g WHERE g.league_id = l.id AND g.answer::text NOT IN ('{}', 'null')) LIMIT 1`,
+    [seasonId]
+  );
   return rows.length > 0;
 }
 
@@ -133,7 +145,7 @@ export async function hear(seasonId: string, source: Said, said: unknown[], o: {
     // One at a time: a page and a paste at once would each write what they found.
     await db.query("SELECT 1 FROM show_seasons WHERE id = $1 FOR UPDATE", [seasonId]);
     const { rows: hand } = await db.query<{ ordered: boolean }>("SELECT ordered FROM award_reads WHERE season_id = $1 AND source = 'hand'", [seasonId]);
-    const r = merge(await awardsOf(seasonId, db), said, { source, began, ordered: !!hand[0]?.ordered }) as Heard;
+    const r = merge(await awardsOf(seasonId, db), said, { source, began, picked: await picked(seasonId, db), ordered: !!hand[0]?.ordered }) as Heard;
     await save(db, seasonId, r.list);
     await db.query(
       `INSERT INTO award_reads (season_id, source, page, revision, awards, message, worked_at, by_user, answer) VALUES ($1,$2,$3,$4,$5,NULL,now(),$6,$7)
@@ -240,6 +252,20 @@ export async function nomineesPrompt(seasonId: string): Promise<{ prompt: string
 }
 export const NOT_OUT = "The nominees haven’t been announced yet.";
 
+const ZONES: [RegExp, string][] = [[/^(?:e[sd]?t|eastern)/i, "America/New_York"], [/^(?:c[sd]?t|central)/i, "America/Chicago"], [/^(?:p[sd]?t|pacific)/i, "America/Los_Angeles"], [/^(?:gmt|utc)/i, "UTC"]];
+/** The moment "19:30", "ET" is, on its day; null where it's not a time we can place. */
+export function startOf(day: string | null, time: string | null, zone: string | null): Date | null {
+  const tz = ZONES.find(([x]) => x.test((zone ?? "").trim()))?.[1];
+  return day && time && tz ? zonedToUtc(day, time, tz) : null;
+}
+/** Somebody who was asked said when it starts. The night's own start goes by it where it's the earlier (air-hours.ts startEarlier). Whether it moved. */
+export async function saidStart(seasonId: string, source: Said | "starts", at: Date): Promise<boolean> {
+  await pool.query("UPDATE award_reads SET starts_at = $3 WHERE season_id = $1 AND source = $2", [seasonId, source, at]);
+  const moved = await startEarlier(pool, seasonId);
+  if (moved) console.log(`[awards] ${seasonId} starts at ${at.toISOString()}, as ${source} has it: earlier than its listing`);
+  return moved;
+}
+
 /** An answer to it, read and put in. `out` false: they haven't been announced (`due`: the day they will be, when it's known). Throws in the words of whoever pasted it. */
 async function answered(seasonId: string, source: "paste" | "bot", raw: unknown, user: string | null): Promise<{ out: boolean; due: string | null; awards: number }> {
   const text = typeof raw === "string" ? raw.trim() : "";
@@ -258,6 +284,8 @@ async function answered(seasonId: string, source: "paste" | "bot", raw: unknown,
   const awards = ((got.awards ?? []) as { nominees: unknown[] }[]).filter((a) => a.nominees.length > 1);
   if (!awards.length) throw new HttpError(400, "There are no nominees in that answer. Ask ChatGPT again.");
   const r = await hear(seasonId, source, awards, { user, answer: text });
+  const at = startOf(got.date ?? s.day, got.starts ?? null, got.zone ?? null);
+  if (at) await saidStart(seasonId, source, at);
   return { out: true, due: null, awards: r.list.length };
 }
 export const pasteNominees = (user: SessionUser, seasonId: string, raw: unknown) => answered(seasonId, "paste", raw, user.id);

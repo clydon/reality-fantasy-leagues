@@ -1,6 +1,7 @@
 // The ballot, "Pick the winners" (docs/PLAN-award-shows.md, section 6): what each nominee's worth, who's called the favorite, each award as a question with its choices, and who's ahead when two are level.
 // The picks, the grade and the table are "What happens next?"'s (game-spec/answers.js, seeVerdict): an award is one of its questions, whose choices aren't all worth the same.
 //
+//   settleChances   every nominee of one award given their own chance, once, as it's written down: after that nobody who comes or goes moves anybody else's worth
 //   worths     what each nominee of one award is worth, and who's the favorite
 //   ballotOf   the awards as questions, in the order people care about, with what won where that's known to whoever's asking
 //   levelBy    what puts one of two people level on points ahead: the last award that told them apart
@@ -15,8 +16,23 @@ const FAVORITE_FROM = 40;
 const num = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
 /**
+ * One award's nominees given a chance each, to 100 between them, those nobody said anything of sharing what's left. In place, and only those who are up for it. Nothing where nobody has one.
+ * @param {{ key: string, likely?: number | null, state?: string }[]} nominees */
+function settleChances(nominees) {
+  const up = nominees.filter((n) => !n.state || n.state === 'in');
+  const known = up.filter((n) => num(n.likely));
+  const sum = known.reduce((t, n) => t + n.likely, 0);
+  for (const n of nominees) if (!up.includes(n) || !sum) n.likely = null;
+  if (!sum) return;
+  const blank = up.length - known.length;
+  const scale = !blank || sum > 100 ? 100 / sum : 1;
+  const left = blank ? Math.max(0, 100 - sum * scale) / blank : 0;
+  for (const n of up) n.likely = Math.round((num(n.likely) ? n.likely * scale : left) * 10) / 10;
+}
+
+/**
  * nominees: an award's, with `likely` in 100 or null. -> { worth: { <key>: points }, favorite: key | null }.
- * The chances are held to 100 between them. One that nobody gave a chance shares what's left of it; with none given at all, it's a point each.
+ * They've been settled to 100 between them (settleChances). One that came after that has what's left, which is nothing: nobody else's moves for it. With none given at all, it's a point each.
  * @param {{ key: string, likely?: number | null }[]} nominees
  * @returns {{ worth: Record<string, number>, favorite: string | null }}
  */
@@ -25,7 +41,7 @@ function worths(nominees) {
   const sum = known.reduce((t, n) => t + n.likely, 0);
   if (!sum) return { worth: Object.fromEntries(nominees.map((n) => [n.key, 1])), favorite: null };
   const blank = nominees.length - known.length;
-  const scale = !blank || sum > 100 ? 100 / sum : 1;
+  const scale = sum > 100.5 ? 100 / sum : 1;
   const left = blank ? Math.max(0, 100 - sum * scale) / blank : 0;
   const chance = new Map(nominees.map((n) => [n.key, num(n.likely) ? n.likely * scale : left]));
   const worth = Object.fromEntries([...chance].map(([k, c]) => [k, Math.min(MOST, Math.max(1, Math.round(100 / Math.max(c, 0.1))))]));
@@ -82,4 +98,4 @@ function levelBy(ballot, over = false) {
   };
 }
 
-module.exports = { MOST, FAVORITE_FROM, worths, ballotOf, levelBy };
+module.exports = { MOST, FAVORITE_FROM, settleChances, worths, ballotOf, levelBy };

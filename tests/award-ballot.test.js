@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { worths, ballotOf, levelBy } = require('../src/lib/game/awards/ballot.js');
+const { settleChances, worths, ballotOf, levelBy } = require('../src/lib/game/awards/ballot.js');
 const Spec = require('../src/lib/game/game-spec/index.js');
 const Bots = require('../src/lib/game/bot-logic.js');
 const S = require('../src/lib/game/state-logic.js');
@@ -23,7 +23,22 @@ test('a long shot is worth more: one over the chance, from 1 to 10', () => {
 
 test('chances that come to more or less than 100 are held to it', () => {
   assert.deepEqual(points(120, 50, 20, 10), points(60, 25, 10, 5));
-  assert.deepEqual(points(30, 12.5, 5, 2.5), points(60, 25, 10, 5));
+  const less = up(30, 12.5, 5, 2.5);
+  settleChances(less);
+  assert.deepEqual(Object.values(worths(less).worth), points(60, 25, 10, 5));
+});
+
+test("settled once, and then nobody who comes or goes moves anybody else's worth", () => {
+  const a = up(65, 18, 12, null, null, null);
+  const before = Object.values(worths(a).worth);
+  settleChances(a);
+  assert.deepEqual(a.map((n) => n.likely), [65, 18, 12, 1.7, 1.7, 1.7]);
+  assert.deepEqual(Object.values(worths(a).worth), before);
+  assert.deepEqual(Object.values(worths(a.slice(1)).worth), before.slice(1));
+  assert.deepEqual(Object.values(worths([...a, { key: 'late', likely: null }]).worth), [...before, 10]);
+  const none = up(null, null);
+  settleChances(none);
+  assert.deepEqual(none.map((n) => n.likely), [null, null]);
 });
 
 test("one nobody gave a chance shares what's left, and with nothing left it's a long shot", () => {

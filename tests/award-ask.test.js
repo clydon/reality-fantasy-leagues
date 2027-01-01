@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { nomineesQuestion, readNominees, makeWinners, winnersQuestion, readWinners, youtubeId, AT_MOST } = require('../src/lib/game/awards/ask.js');
+const { nomineesQuestion, readNominees, makeWinners, winnersQuestion, readWinners, chancesQuestion, readChances, wordsWanted, makeWords, wordsQuestion, readWords, WORDS_AT_ONCE, youtubeId, AT_MOST } = require('../src/lib/game/awards/ask.js');
 
 const SHOW = { show: 'The 12th Lantern Awards', year: 2027, date: '2027-03-07' };
 const answer = (o = {}) => ({
@@ -15,7 +15,9 @@ const answer = (o = {}) => ({
 });
 
 test('the question names the ceremony and its day, and never says who is ahead', () => {
-  const q = nomineesQuestion(SHOW);
+  const q = nomineesQuestion({ ...SHOW, now: Date.parse('2027-04-01') });
+  assert.match(nomineesQuestion({ ...SHOW, now: Date.parse('2027-02-01') }), /The 12th Lantern Awards, to be held March 7, 2027/);
+  assert.doesNotMatch(q, /likely to win|out of 100/);
   assert.match(q, /The 12th Lantern Awards, held March 7, 2027/);
   assert.match(q, new RegExp(`more than ${AT_MOST} awards`));
   assert.match(nomineesQuestion({ show: 'X', year: 2027 }), /held in 2027/);
@@ -102,4 +104,66 @@ test('a code that is one out is nobody, a whole list copied is no winner, and no
   assert.deepEqual([listed.winners, listed.missing], [{ actress: ['edie'] }, ['picture']]);
   assert.deepEqual([readWinners(book, `https://x.test/?r=${book.run}-${book.none}`).found, readWinners(book, `https://x.test/?r=${book.run}-${book.found}&a=ABA,ECI,ODU`).ok], [false, false]);
   assert.equal(readWinners(book, 'https://x.test/?r=OTHER1-AAAAA&a=ABC').refused, 'not-ours');
+});
+
+test("an award for work on a film goes to the film, whoever it came back under; a person's and a song's stay", () => {
+  const r = readNominees(JSON.stringify(answer({ awards: [
+    { award: 'Best Picture', goesTo: 'film', nominees: ['The Long Ferry', 'Hollow Hill'] },
+    { award: 'Best Original Score', goesTo: 'person', nominees: [{ name: 'Ira Stone', for: 'The Long Ferry' }, { name: 'Jo Vale', for: 'Hollow Hill' }] },
+    { award: 'Best Costume Design', goesTo: 'film', nominees: [{ name: 'Hollow Hill', by: 'Di Dunn' }, { name: 'Salt', by: 'Cy Dunn' }] },
+    { award: 'Best Director', goesTo: 'person', nominees: [{ name: 'Ada Quill', for: 'The Long Ferry' }, { name: 'Bo Marsh', for: 'Salt' }] },
+    { award: 'Best Original Song Written for a Film', goesTo: 'song', nominees: [{ name: 'Row Me Over', for: 'The Long Ferry' }, { name: 'Paper', for: 'Salt' }] },
+  ] })));
+  const of = (i) => [r.awards[i].kind, ...r.awards[i].nominees.map((n) => [n.name, n.for, n.who].join('/'))];
+  assert.deepEqual(of(1), ['film', 'Hollow Hill//Jo Vale', 'The Long Ferry//Ira Stone']);
+  assert.deepEqual(of(2), ['film', 'Hollow Hill//Di Dunn', 'Salt//Cy Dunn']);
+  assert.deepEqual(of(3), ['person', 'Ada Quill/The Long Ferry/', 'Bo Marsh/Salt/']);
+  assert.deepEqual(of(4), ['song', 'Paper/Salt/', 'Row Me Over/The Long Ferry/']);
+});
+
+const LIST = [{ key: 'bp', name: 'Best Picture', nominees: ['The Long Ferry', 'Hollow Hill', 'Salt', 'Paper Moons'].map((name) => ({ key: name.slice(0, 3), name })) }, { key: 'bd', name: 'Best Director', nominees: [{ key: 'ada', name: 'Ada Quill', for: 'The Long Ferry' }, { key: 'bo', name: 'Bo Marsh', for: 'Salt' }] }];
+test('how likely, asked by itself: a number after each code, however the address came back', () => {
+  const book = makeWinners({ awards: LIST });
+  const q = chancesQuestion(book, { ...SHOW, origin: 'https://x.test/r' });
+  assert.match(q, /to be held March 7, 2027/);
+  const code = (k) => book.awards.flatMap((a) => a.of).find((n) => n.key === k).code;
+  const url = `https://x.test/r/?r=${book.run}-${book.found}&a=`;
+  assert.ok(q.includes(url.slice(0, -3)));
+  const r = readChances(book, `Checked The 12th Lantern Awards.\n\nPlain text\n${url}${code('The')}65,${code('Hol')}18,${code('Sal')}12,\n${code('ada')}70,QQQ9`);
+  assert.deepEqual(r.chances, { bp: { The: 65, Hol: 18, Sal: 12 }, bd: { ada: 70 } });
+  assert.deepEqual([r.ok, r.missing, r.problems.length], [true, [], 1]);
+  // Numbers that can't be chances: that award's left out, not guessed at.
+  assert.deepEqual(readChances(book, `${url}${code('The')}90,${code('Hol')}80,${code('bo')}40`).chances, { bd: { bo: 40 } });
+  for (const no of ['', null, 'I cannot help with that.', `${code('The')}65`]) assert.equal(readChances(book, no).ok, false);
+});
+
+test('the short words: a line each by its code, and one that says too much is left out', () => {
+  const book = makeWords({ awards: [{ key: 'bp', name: 'Best Picture' }, { key: 'sc', name: 'Best Original Score' }], works: [{ key: 'ferry', name: 'The Long Ferry' }, { key: 'salt', name: 'Salt' }], people: [{ key: 'edie', name: 'Edie Frost', for: 'The Long Ferry' }] });
+  const q = wordsQuestion(book, SHOW);
+  const c = (k) => book.of.find((x) => x.key === k).code;
+  for (const x of book.of) assert.ok(q.includes(`\n${x.code} ${x.name}`), x.name);
+  assert.doesNotMatch(wordsQuestion(makeWords({ people: [{ key: 'a', name: 'A B' }] }), SHOW), /THE AWARDS|THE FILMS|undefined/);
+  const r = readWords(book, ['```', `${c('bp')} | Best Picture | Picture | The best film of the year. | 4`, `**${c('sc')}** | Best Score | Score | The music written for the film | 2`, `${c('ferry')} | A widow takes a job on a river ferry`, `${c('salt')} | The frontrunner, nominated for nine awards.`, `${c('edie')} | “Low Tide”`, 'ZZZ | nobody', '```'].join('\n'));
+  assert.deepEqual(r.awards, { bp: { called: 'Best Picture', short: 'Picture', about: 'The best film of the year', known: 4 }, sc: { called: 'Best Score', short: 'Score', about: 'The music written for the film', known: 2 } });
+  assert.deepEqual([r.works, r.people, r.missing, r.problems.length], [{ ferry: 'A widow takes a job on a river ferry.' }, { edie: 'Low Tide' }, 1, 1]);
+  // Two awards by one name tell nobody which is which.
+  assert.deepEqual(Object.values(readWords(book, `${c('bp')} | Best Film | Film | The film | 4\n${c('sc')} | Best Score | Film | The music | 2`).awards).map((x) => [x.called, x.short]), [['Best Film', ''], ['Best Score', '']]);
+  assert.equal(readWords(book, 'Sorry, no.').ok, false);
+  assert.equal(makeWords({ people: Array.from({ length: 300 }, (_, i) => ({ key: `k${i}`, name: `N ${i}` })) }).of.length, WORDS_AT_ONCE);
+});
+
+test('what has no words yet: a person once, a film once with what it is or somebody in it, and nothing said already', () => {
+  const list = [
+    { key: 'actress', name: 'Best Actress', kind: 'person', nominees: [{ name: 'Edie Frost', for: 'Salt' }, { name: 'Ana Reyes', for: 'The Long Ferry' }] },
+    { key: 'picture', name: 'Best Picture', kind: 'film', nominees: [{ name: 'The Long Ferry' }] },
+    { key: 'song', name: 'Best Song', kind: 'song', nominees: [{ name: 'Low Tide', for: 'Salt' }] },
+    { key: 'director', name: 'Best Director', kind: 'person', nominees: [{ name: 'Edie Frost', for: 'The Long Ferry' }] },
+  ];
+  const w = wordsWanted(list);
+  assert.deepEqual(w.works.map((x) => [x.name, x.who]), [['Salt', 'with Edie Frost'], ['The Long Ferry', 'film']]);
+  assert.deepEqual(w.people.map((x) => x.name), ['Edie Frost', 'Ana Reyes']);
+  const keys = (of) => of.map((x) => x.key);
+  const left = wordsWanted(list, { awards: keys(w.awards), people: keys(w.people), works: keys(w.works).slice(1) });
+  assert.deepEqual([left.awards.length, left.people.length, left.works.map((x) => x.name)], [0, 0, ['Salt']]);
+  assert.equal(wordsWanted(list, { awards: keys(w.awards), people: keys(w.people), works: keys(w.works) }), null);
 });
