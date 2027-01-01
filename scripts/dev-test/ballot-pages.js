@@ -1,0 +1,272 @@
+// Dev-only: a ballot's pages on a real server (src/new/show/ballot), walked as somebody would use them, with a picture of each and what's wrong on it: words over words, anything cut or off the edge,
+// buttons too small to touch, a page error, anything the server failed at. And whether anything a phone is sent says who was likely before that award's been uncovered there (--leak).
+//
+// Needs a server on a throwaway database with ballot-copy.js's ceremony and game in it, and a folder of the pictures its nominees have (by their own file names): nothing outside is asked for one.
+//   BASE=http://localhost:3294 DB=<its address> BETTER_AUTH_SECRET=<its secret> node scripts/dev-test/ballot-pages.js --season=<id> --league=<id> --pics=<folder> --out=<folder>
+//     [--width=412] [--height=760] [--tag=6] [--as=zt_bal_you] [--scenes=fill,ballot,sheets,friend,menu,start,around] and, with winners in (ballot-copy.js night, told), [--scenes=night,tell,end,covered,send]
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
+const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
+const { Client } = require("pg");
+const { open } = require("./browser");
+const { overlapsIn } = require("./overlaps");
+
+const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `=${d}`).split("=").slice(1).join("=");
+const [season, league, out, pics, W, H, tag] = [arg("season"), arg("league"), path.resolve(arg("out")), arg("pics"), Number(arg("width", "412")), Number(arg("height", "760")), arg("tag", "ballot")];
+const BASE = process.env.BASE;
+const LIKELY = /"(likely|likelihood|draw|chance|chances|favorites?)":(?!false|null|true)/;
+
+/** Who was likely, said of an award that's still covered here. (Beside a winner you've uncovered it's what the page is for, and so is how the favorites did once it's over for you.) */
+function likelyIn(o, in_ = null, top = o) {
+  if (!o || typeof o !== "object") return null;
+  for (const [k, v] of Object.entries(o)) {
+    if (/^(likely|likelihood|draw|chances?)$/.test(k) && v !== null && typeof v !== "boolean") return [`${k}: ${JSON.stringify(v).slice(0, 60)}`];
+    if (k === "favorite" && typeof v === "string" && in_ !== "won") return [`favorite: ${v}`];
+    if (k === "favorites" && v && typeof v === "object" && !top.ended) return ["favorites before the end"];
+    const deep = likelyIn(v, Array.isArray(o) ? in_ : k, top);
+    if (deep) return deep;
+  }
+  return null;
+}
+
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  const db = new Client({ connectionString: process.env.DB });
+  await db.connect();
+  const token = crypto.randomBytes(24).toString("base64url");
+  await db.query(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1,$2,$3,now() + interval '3 hours',now(),now())`, [crypto.randomUUID(), token, arg("as", "zt_bal_you")]);
+  await db.end();
+  const { page, close } = await open({ width: W, height: H, touch: true });
+  const wrong = [];
+  let where = "";
+  page.on("pageerror", (e) => wrong.push(`${where}: page error: ${e.message.slice(0, 240)}`));
+  page.on("console", (m) => m.type() === "error" && !/Failed to load resource|favicon/.test(m.text()) && wrong.push(`${where}: console: ${m.text().slice(0, 300)}`));
+  page.on("response", async (r) => {
+    if (!r.url().startsWith(BASE)) return;
+    if (r.status() >= 400) wrong.push(`${where}: ${r.status()} ${r.url().replace(BASE, "").slice(0, 140)}`);
+    if (/json|text\/(html|x-component)/.test(r.headers()["content-type"] ?? "")) {
+      const t = await r.text().catch(() => "");
+      let said = null;
+      if (/json/.test(r.headers()["content-type"] ?? "")) { try { said = likelyIn(JSON.parse(t)); } catch { /* not a whole one */ } } else said = LIKELY.exec(t);
+      if (said) wrong.push(`${where}: LEAK ${said[0]} in ${r.url().replace(BASE, "").slice(0, 140)}`);
+    }
+  });
+  const have = new Map(pics ? fs.readdirSync(pics).map((f) => [f, path.join(pics, f)]) : []);
+  // A picture of any size is the one there is. Anything else outside isn't asked for.
+  await page.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (route) => {
+    const u = new URL(route.request().url());
+    const name = path.basename(u.pathname), file = have.get(name);
+    if (!file) return route.fulfill({ status: 404, body: "" });
+    return route.fulfill({ path: file, headers: { "Access-Control-Allow-Origin": "*", "Content-Type": file.endsWith(".png") ? "image/png" : file.endsWith(".svg") ? "image/svg+xml" : "image/jpeg" } });
+  });
+  const value = encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`);
+  await page.context().addCookies([{ name: "better-auth.session_token", value, url: BASE }, { name: "gys_tour", value: "off", url: BASE }]);
+  const at = `${BASE}/show/${season}/game/${league}`;
+  const go = async (to) => {
+    await page.goto(to, { waitUntil: "domcontentloaded", timeout: 240000 });
+    await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  };
+  const still = (ms = 900) => page.waitForTimeout(ms);
+  const shot = async (name, o = {}) => {
+    where = name;
+    await still(o.wait);
+    const inside = o.inside ?? (await page.evaluate(() => (document.querySelector("[data-sheet],[role=dialog]") ? "[role=dialog]" : document.querySelector("[data-ballot]") ? "[data-ballot]" : "body")));
+    const bad = await page.evaluate((sel) => {
+      const all = [...document.querySelectorAll(sel)], root = all[all.length - 1] ?? document.body, out = [];
+      const seen = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && !e.closest("[inert]"); };
+      if (document.documentElement.scrollWidth > innerWidth + 1) out.push("wider than the phone");
+      for (const e of root.querySelectorAll("button,a[href],[role=button]")) {
+        if (!seen(e) || e.closest("[aria-hidden=true]")) continue;
+        const r = e.getBoundingClientRect();
+        if ((r.width < 40 || r.height < 40) && r.top < innerHeight) out.push(`small (${Math.round(r.width)}x${Math.round(r.height)}): ${(e.getAttribute("aria-label") || e.textContent).trim().slice(0, 40)}`);
+        if (r.left < -1 || r.right > innerWidth + 1) if (!e.closest(".bal-swipe,[class*=overflow-x-auto]")) out.push(`off the side: ${(e.getAttribute("aria-label") || e.textContent).trim().slice(0, 40)}`);
+      }
+      for (const e of root.querySelectorAll("*")) {
+        if (e.children.length || !e.textContent.trim() || !seen(e)) continue;
+        const s = getComputedStyle(e);
+        if (e.scrollWidth > e.clientWidth + 1 && s.overflow !== "visible" && s.display !== "inline") out.push(`cut: ${e.textContent.trim().slice(0, 50)}`);
+      }
+      for (const i of root.querySelectorAll("img")) if (seen(i) && i.complete && !i.naturalWidth) out.push(`no picture: ${i.src.slice(-60)}`);
+      return [...new Set(out)];
+    }, inside);
+    for (const x of await overlapsIn(page, H).catch(() => [])) bad.push(`words over words: ${typeof x === "string" ? x : JSON.stringify(x)}`.slice(0, 200));
+    await page.screenshot({ path: path.join(out, `${tag}-${W}-${name}.png`) });
+    console.log(`${name}${bad.length ? `\n   ${bad.slice(0, 8).join("\n   ")}` : ""}`);
+  };
+  const tap = (sel, o = {}) => page.locator(sel).locator("visible=true").nth(o.nth ?? 0).click({ timeout: 8000, ...o.click });
+  const named = (name, o = {}) => page.getByRole("button", { name, exact: false }).locator("visible=true").nth(o.nth ?? 0).click({ timeout: 8000 });
+
+  const SCENES = {
+    // From nothing picked: the first five, one of them changed, and the stop.
+    async fill() {
+      await go(at);
+      await page.locator("[data-award]").waitFor({ timeout: 60000 });
+      await shot("first", { wait: 1800 });
+      for (let i = 0; i < 5; i++) {
+        await tap("[data-nominee]", { nth: (i * 2 + 1) % 5 });
+        if (!i) { await page.waitForTimeout(160); await page.screenshot({ path: path.join(out, `${tag}-${W}-growing.png`) }); }
+        await shot(`picked-${i + 1}`, { wait: 1900 });
+        if (!i) { await tap("[data-picked] [data-nominee]", { nth: 3 }); await shot("changed", { wait: 1200 }); }
+        await named(/^(Next|Done)/);
+        if (i < 4) await shot(`open-${i + 2}`, { wait: 1500 });
+      }
+      await shot("youre-in", { wait: 1800 });
+      await named(/^Keep going/);
+      await shot("open-6", { wait: 1500 });
+      await named(/^Skip/);
+      await shot("open-7", { wait: 1500 });
+      await named(/^Your ballot/);
+      await shot("ballot-after-five", { wait: 1500 });
+    },
+    async ballot() {
+      await go(at);
+      await page.locator("[data-ballot] main").waitFor({ timeout: 60000 });
+      await shot("ballot", { wait: 2200 });
+    },
+    // One from the ballot, its three sheets, and back to it.
+    async sheets() {
+      await go(at);
+      await page.locator("[data-ballot] [data-cell],[data-ballot] main button[aria-label*=':']").first().waitFor({ timeout: 60000 });
+      await tap("[data-ballot] main button[aria-label*=':']", { nth: 1 });
+      await shot("from-ballot", { wait: 1600 });
+      await named(/^More$/);
+      await shot("more", { wait: 1300 });
+      await page.goBack();
+      await still(700);
+      if (await page.getByRole("button", { name: /^(Trailer|Scene|Listen)$/ }).count()) { await named(/^(Trailer|Scene|Listen)$/); await shot("play", { wait: 1200 }); await page.goBack(); await still(700); }
+      const every = page.locator("[data-picked] button:has(.lucide-chevron-right)").locator("visible=true");
+      if (await every.count()) { await every.first().click(); await shot("everybody", { wait: 1300 }); await page.goBack(); await still(700); }
+      await page.goBack();
+      await shot("back-on-ballot", { wait: 1200 });
+      for (const n of arg("awards", "").split(",").filter(Boolean)) { await go(`${at}?b=pick.${n}`); await shot(`award-${n.slice(0, 24)}`, { wait: 2000 }); }
+    },
+    // You and a friend: where you split, the whole of theirs, something said about one.
+    async friend() {
+      await go(`${at}?b=your-ballot`);
+      await page.locator("[data-ballot] [data-who]").first().waitFor({ timeout: 60000 });
+      await tap("button[data-who]", { nth: Number(arg("friend", "0")) });
+      await shot("friend", { wait: 1800 });
+      const say = page.getByRole("button", { name: /^Say something about/ });
+      if (await say.count()) {
+        await say.first().click();
+        await shot("say", { wait: 1200 });
+        if (arg("go")) { await page.locator("textarea").fill("Hear me out, I've seen it twice"); await page.getByRole("button", { name: "Send", exact: true }).click(); await shot("said", { wait: 1800 }); await named(/^Done/); } else await page.goBack();
+        await still(700);
+      }
+      await page.locator("[data-at=friend]").evaluate((e) => e.parentElement.scrollTo(0, 99999));
+      await shot("friend-foot", { wait: 700 });
+      await page.locator("[data-at=friend]").evaluate((e) => e.parentElement.scrollTo(0, 0));
+      await named(/ballot$/, { nth: 1 });
+      await shot("friend-theirs", { wait: 1200 });
+    },
+    // It's on, with some in: the ballot, one uncovered, who deserved it, the next, and back.
+    async night() {
+      await go(at);
+      await page.locator("[data-ballot] main").waitFor({ timeout: 60000 });
+      await shot("night", { wait: 2200 });
+      await tap("[data-is-in]");
+      await page.locator("[data-at=winner]").waitFor({ timeout: 20000 });
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: path.join(out, `${tag}-${W}-winner-opening.png`) });
+      await shot("winner", { wait: 2200 });
+      await named(/^Who deserved it/);
+      await shot("deserved", { wait: 1200 });
+      await tap("[data-deserved]", { nth: 1 });
+      await shot("deserved-said", { wait: 1400 });
+      await page.goBack();
+      await still(700);
+      for (let i = 2; i < 2 + Number(arg("more", "3")) && (await page.getByRole("button", { name: /^Next one/ }).count()); i++) { await named(/^Next one/); await shot(`winner-${i}`, { wait: 2600 }); }
+      await go(`${at}?b=your-ballot`);
+      await shot("night-after", { wait: 2000 });
+    },
+    // Somebody here says who won one, and takes it back.
+    async tell() {
+      await go(`${at}?b=your-ballot`);
+      await page.locator("[data-award][data-mark=open]").first().waitFor({ timeout: 60000 });
+      await tap("[data-award][data-mark=open]", { nth: 1 });
+      await shot("tell", { wait: 1500 });
+      await named(/^It was a tie/);
+      await tap("[data-nominee]");
+      await shot("tell-tie", { wait: 700 });
+      await named(/^Just one/);
+      await tap("[data-nominee]", { nth: 1 });
+      await page.locator("[data-at=winner]").waitFor({ timeout: 20000 });
+      await shot("told", { wait: 2400 });
+      await named(/^That.s wrong/);
+      await page.locator("[data-at=tell]").waitFor({ timeout: 20000 });
+      await shot("taken-back", { wait: 900 });
+      await named(/^It was a tie/);
+      await tap("[data-nominee]");
+      await tap("[data-nominee]", { nth: 2 });
+      await page.locator("[data-at=winner]").waitFor({ timeout: 20000 });
+      await shot("told-tie", { wait: 2400 });
+      await named(/^That.s wrong/);
+      await page.locator("[data-at=tell]").waitFor({ timeout: 20000 });
+    },
+    async covered() {
+      await go(at);
+      await page.locator("[data-at=covered]").waitFor({ timeout: 60000 });
+      await shot("covered", { wait: 1800 });
+      await named(/^Show me all/);
+      await shot("all-of-it", { wait: 2200 });
+    },
+    async end() {
+      await go(`${at}?b=end`);
+      await page.locator("[data-at=end]").waitFor({ timeout: 60000 });
+      await shot("end", { wait: 2200 });
+      const down = (y) => page.locator("[data-at=end]").evaluate((e, y) => e.parentElement.scrollTo(0, y), y);
+      for (const [n, y] of [["end-2", 620], ["end-3", 1240], ["end-4", 1900], ["end-foot", 99999]]) { await down(y); await shot(n, { wait: 600 }); }
+      await go(`${at}?b=awards`);
+      if (await page.locator("[data-at=awards]").count()) { await shot("awards", { wait: 2000 }); await page.locator("[data-at=awards]").evaluate((e) => e.parentElement.scrollTo(0, 660)); await shot("awards-2", { wait: 600 }); }
+    },
+    async send() {
+      await go(`${at}?b=send`);
+      await page.locator("[data-at=send] img").waitFor({ timeout: 60000 });
+      await shot("send", { wait: 1200 });
+      const url = await page.locator("[data-at=send] img").getAttribute("src");
+      const b64 = await page.evaluate(async (u) => { const b = await (await fetch(u)).blob(); return new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.readAsDataURL(b); }); }, url);
+      fs.writeFileSync(path.join(out, `${tag}-${W}-the-picture.png`), Buffer.from(b64, "base64"));
+    },
+    async menu() {
+      await go(at);
+      await page.locator("[data-ballot] main").waitFor({ timeout: 60000 });
+      await named("Options");
+      await shot("menu", { wait: 1200 });
+      await named(/How to play|How it plays/);
+      await shot("how-to-play", { wait: 1200 });
+      await go(`${at}?page=game-settings&game=${at.split("/").pop()}&from=game`);
+      await page.getByText(/Most right wins|Long shots pay more/).first().waitFor({ timeout: 60000 }).catch(() => wrong.push("settings: nothing says how it's won"));
+      await shot("settings", { wait: 2500, inside: "body" });
+      await go(at);
+      const inv = page.getByRole("button", { name: /^Invite/ }).locator("visible=true");
+      if (await inv.count()) { await inv.first().click(); await shot("invite", { wait: 1800 }); }
+    },
+    // The show's pages around it, and starting one.
+    async around() {
+      for (const t of ["tonight", "games"]) { await go(`${BASE}/show/${season}/${t}`); await shot(`show-${t}`, { wait: 2500, inside: "body" }); }
+      await go(`${BASE}/home`);
+      await shot("home", { wait: 2500, inside: "body" });
+      await go(`${BASE}/games`);
+      await shot("games-all", { wait: 2500, inside: "body" });
+    },
+    async start() {
+      await go(`${BASE}/show/${season}/games`);
+      await shot("games-none", { wait: 2500, inside: "body" });
+      await tap("[data-play-start]");
+      await page.locator("[data-one-page=winners]").waitFor({ timeout: 30000 });
+      await shot("start", { wait: 1800 });
+      await tap("[data-way=long]");
+      await shot("start-long", { wait: 900 });
+      if (arg("go")) { await tap("[data-start-it]"); await page.locator("[data-award]").waitFor({ timeout: 60000 }); await shot("started", { wait: 2500 }); console.log(page.url()); }
+    },
+  };
+  let failed = null;
+  for (const s of arg("scenes", "fill").split(",")) {
+    await SCENES[s]().catch(async (e) => { failed = e; console.log(`!! ${s}: ${e.message.split("\n").slice(0, 3).join(" ")}`); await page.screenshot({ path: path.join(out, `${tag}-${W}-stopped-${s}.png`) }).catch(() => {}); });
+  }
+  const all = [...new Set(wrong)];
+  console.log(all.length ? `\nwrong:\n  ${all.join("\n  ")}` : "\nnothing wrong");
+  await close();
+  process.exit(failed || all.length ? 1 : 0);
+})();

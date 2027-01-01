@@ -262,8 +262,8 @@ async function main() {
   await settle();
   const stood = night.leagueId ? await lib("lib/server/couch-hub.ts").gameWordsAt(ann.id, night.leagueId, 0) : null;
   const told = (await q("SELECT title, body, safe FROM notifications WHERE season_id = $1", [lan])).flatMap((n) => [n.title, n.body, ...Object.values(n.safe ?? {})].filter((x) => typeof x === "string"));
-  check(night.name?.startsWith("Bingo · ") && !EPISODE.test(night.name), "one night: a game on it is named for the show", night);
-  check(stood?.glance.line.startsWith("Starts with the show"), "one night: a game starts with the show", stood?.glance);
+  check(night.name === "Bingo", "one night: a game on it goes by what it is, with no other night to tell it from", night);
+  check(!!stood && !/^Starts|\bEp\b|pisode/.test(stood.glance.line), "one night: a game's line says what it is, never an episode it starts on", stood?.glance);
   check(told.some((x) => /the show/i.test(x)) && !told.some((x) => EPISODE.test(x)), "one night: nobody's told of an episode", told);
   if (night.leagueId) await q("DELETE FROM leagues WHERE id = $1", [night.leagueId]);
   await q("DELETE FROM notifications WHERE season_id = $1", [lan]);
@@ -424,6 +424,23 @@ async function main() {
   await q("UPDATE season_episodes SET air_at = now() - interval '20 minutes' WHERE season_id = $1", [lan]);
   check((await refused(pick(ann, actress, nom("Best Actress", "Zoë Hale")))) === 409 && (await refused(B.dropHere(ann, lan, two.id, gran.id))) === 409 && (await refused(pick(ann, actress, nom("Best Actress", "Flo Garnet"), { seat: gran.id }))) === 409 && !(await page(ann)).open, "begun: nothing's picked or changed, for anybody");
   check((await award(bo, picture)).on !== null, "begun: everybody's picks are there, picked or not");
+  // One tapped before it started, on a phone with no signal, that gets here once it has: it counts, and nothing else on the ballot moves. Tapped after the start, it doesn't.
+  {
+    const MIN = 60_000, onPhone = () => `zt-aw-phone-1.${Date.now()}`;
+    await q("DELETE FROM phone_clocks WHERE user_id = $1", [bo.id]);
+    await q("INSERT INTO phone_clocks (user_id, phone, off_ms, since, seen_at) VALUES ($1, 'zt-aw-phone-1', 0, now() - interval '1 day', now() - interval '1 hour')", [bo.id]);
+    await q("UPDATE season_episodes SET air_at = now() - interval '3 minutes' WHERE season_id = $1", [lan]);
+    const mineOf = async () => Object.fromEntries((await page(bo)).awards.map((a) => [a.key, a.pick]));
+    const had = await mineOf(), other = (await award(bo, picture)).nominees.find((n) => n.key !== had[picture]).key;
+    const late = (ago, n) => pick(bo, picture, n, { tapped: Date.now() - ago, wall: Date.now() - ago, phone: onPhone() });
+    const no = await refused(late(2 * MIN, other));
+    check(no >= 400 && JSON.stringify(await mineOf()) === JSON.stringify(had), "no signal: tapped after it started, it isn't taken", [no, had, await mineOf()]);
+    const r = await late(4 * MIN, other).catch((e) => e.message);
+    check(r.pick === other && JSON.stringify(await mineOf()) === JSON.stringify({ ...had, [picture]: other }), "no signal: tapped before it started and here three minutes after, it counts, and no other pick moves", [r, had, await mineOf()]);
+    await q("UPDATE season_episodes SET air_at = now() + interval '1 hour' WHERE season_id = $1", [lan]);
+    await pick(bo, picture, had[picture]);
+    await q("UPDATE season_episodes SET air_at = now() - interval '20 minutes' WHERE season_id = $1", [lan]);
+  }
   // The same picks as a ballot comes: a point each, nobody called the favorite, and what somebody left is a guess of their own.
   const Ballot = require("../../src/lib/game/awards/ballot.js");
   const way = async (o) => {
