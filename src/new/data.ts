@@ -2076,6 +2076,8 @@ export const couches = {
   ask: (door: Door, leagueId: string) => atDoor<{ asked: true }>(door, leagueId, { action: "ask" }),
   /** Whether whoever's signed in can come into a game by its own link: a 403 while early access hasn't let them in, where links don't. */
   mayJoin: (code: string) => get<JoinOptions>(`/api/games/join?code=${code}`),
+  /** Into a game by its link with only a name: an account of its own on this phone, signed in by the answer. */
+  joinByName: (code: string, who: { name: string; face?: string; colour?: string }) => post<{ leagueId: string; seasonId: string | null }>("/api/games/join", { code, action: "name", ...who }),
   withdraw: (door: Door, leagueId: string) => atDoor<{ asked: false }>(door, leagueId, { action: "withdraw" }),
   answer: (couchId: string, requestId: string, letIn: boolean) => post<{ ok: true }>(`/api/couches/${couchId}/requests/${requestId}`, { letIn }),
   /** Catching up: reveal the next episode of your own season in a game you joined late. */

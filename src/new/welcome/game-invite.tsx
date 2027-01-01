@@ -14,6 +14,7 @@ import { Btn, BtnLink } from "../ui/parts";
 import { BookDoor } from "../show/story/book-tag";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
+import { BallotDoor, ComeByName } from "./ballot-door";
 import { InviteWayIn } from "./invite";
 import { Faces } from "./invite-faces";
 import { seasonTail } from "@/lib/game/season-name.js";
@@ -133,7 +134,9 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
     if (!inv.onIt) setCouch((await couchApi.join(code)).couchId);
     await enter(inv.couch.id);
   };
-  const label = playing ? "Open it" : late ? "See how it’s going" : g.mode === "ask" && !g.you?.letIn ? `Ask ${runner} to let you in` : "Play it";
+  // An award show's ballot: nobody picks once it's started, at the one pace it's played live.
+  const shut = !!g.ballot?.begun && !g.ownPace;
+  const label = playing ? (g.ballot ? "Your ballot" : "Open it") : late || shut ? "See how it’s going" : g.mode === "ask" && !g.you?.letIn ? `Ask ${runner} to let you in` : g.ballot ? "Start picking" : "Play it";
   const wayInto = <InviteWayIn code={code} inv={{ ...inv, seasons: [season] }} way={way} welcome={welcome} game={{ leagueId: g.leagueId, name, label, from: g.ownPace && !g.sport ? g.start : null, open: enter }} />;
   const playNow = (
     <Btn tone="must" wide data-invite-play action={play} busyLabel="Getting you in…">
@@ -147,6 +150,47 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
   const faces = g.faces.slice(0, 5);
   const names = g.faces.map((f) => f.name);
   const who = !names.length ? null : names.length === 1 ? `${names[0]} is playing` : names.length === 2 ? `${names[0]} and ${names[1]} are playing` : names.length === 3 ? `${names[0]}, ${names[1]} and ${names[2]} are playing` : `${names[0]}, ${names[1]} and ${names.length - 2} more are playing`;
+  // By a game's own link, somebody with no account needs only a name for a ballot: it's a party, and there are picks to make.
+  const byName = !!g.ballot && !!inv.just && !way.me && g.mode === "open";
+  const act = closed && inv.just ? (
+        <>
+          <p data-invite-closed className="text-body text-muted-foreground">
+            {over ? "This one’s over." : "Nobody new can join this one now."}{inv.onIt || !inv.from ? "" : ` Ask ${inv.from} about the next one.`}
+          </p>
+          <BtnLink wide className="mt-3" href={inv.onIt ? paths.gamePage(season.seasonId, g.leagueId) : way.me ? paths.home : paths.welcome}>
+            {inv.onIt ? "See how it’s going" : way.me ? "Home" : "Game Your Show"}
+          </BtnLink>
+        </>
+      ) : asked ? (
+        <p data-invite-asked className="flex min-h-[52px] items-center gap-3 rounded-[3px] bg-secondary px-4 py-2 text-row font-bold">
+          <Check className="size-4 flex-none text-good" strokeWidth={3} aria-hidden />
+          <span>
+            Asked {runner}
+            <span className="block text-detail font-normal text-muted-foreground">We’ll tell you when you’re let in, and this link opens the game.</span>
+          </span>
+        </p>
+      ) : closed ? (
+        <>
+          <p data-invite-closed className="text-body text-muted-foreground">Nobody new can join this one now. {inv.onIt ? "" : `${inv.couch.name} is still open to you.`}</p>
+          <BtnLink tone="must" wide className="mt-3" href={inv.onIt ? paths.gamePage(season.seasonId, g.leagueId) : paths.join(code)}>
+            {inv.onIt ? "See how it's going" : `Join ${inv.couch.name}`}
+          </BtnLink>
+        </>
+      ) : newcomer ? (
+        byName ? <ComeByName code={code} label={label} signIn={paths.signin(paths.join(code))} go={paths.gamePage(season.seasonId, g.leagueId)} /> : wayInto
+      ) : inv.just && !playing && g.mode === "ask" && !g.you?.letIn ? (
+        <JoinStart door={{ code }} game={g} noPlaying />
+      ) : inv.onIt || g.sport || playing ? (
+        playNow
+      ) : (
+        <KnowsTheShow seasonId={season.seasonId} yes={playNow} no={wayInto} />
+      );
+  if (g.ballot)
+    return (
+      <BallotDoor id={g.leagueId} ballot={g.ballot} from={inv.from} host={g.faces.find((f) => f.name === inv.from) ?? null} show={season.name} who={who} faces={faces} home={way.me ? paths.home : paths.welcome} note={playing || closed || asked ? null : shut ? "Picks closed when the show started." : g.ownPace ? "You can change a pick till you’ve seen who won it." : "You can change your picks till it starts."}>
+        {act}
+      </BallotDoor>
+    );
   return (
     <div className="min-h-dvh pb-16" data-game-invite={g.leagueId}>
       <section className="dark relative isolate flex min-h-[56dvh] flex-col overflow-hidden px-4 pb-5 pt-[calc(14px+env(safe-area-inset-top,0px))] text-foreground">
@@ -184,39 +228,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
           </p>
         )}
         <div className="mt-5">
-          {closed && inv.just ? (
-            <>
-              <p data-invite-closed className="text-body text-muted-foreground">
-                {over ? "This one’s over." : "Nobody new can join this one now."}{inv.onIt || !inv.from ? "" : ` Ask ${inv.from} about the next one.`}
-              </p>
-              <BtnLink wide className="mt-3" href={inv.onIt ? paths.gamePage(season.seasonId, g.leagueId) : way.me ? paths.home : paths.welcome}>
-                {inv.onIt ? "See how it’s going" : way.me ? "Home" : "Game Your Show"}
-              </BtnLink>
-            </>
-          ) : asked ? (
-            <p data-invite-asked className="flex min-h-[52px] items-center gap-3 rounded-[3px] bg-secondary px-4 py-2 text-row font-bold">
-              <Check className="size-4 flex-none text-good" strokeWidth={3} aria-hidden />
-              <span>
-                Asked {runner}
-                <span className="block text-detail font-normal text-muted-foreground">We’ll tell you when you’re let in, and this link opens the game.</span>
-              </span>
-            </p>
-          ) : closed ? (
-            <>
-              <p data-invite-closed className="text-body text-muted-foreground">Nobody new can join this one now. {inv.onIt ? "" : `${inv.couch.name} is still open to you.`}</p>
-              <BtnLink tone="must" wide className="mt-3" href={inv.onIt ? paths.gamePage(season.seasonId, g.leagueId) : paths.join(code)}>
-                {inv.onIt ? "See how it's going" : `Join ${inv.couch.name}`}
-              </BtnLink>
-            </>
-          ) : newcomer ? (
-            wayInto
-          ) : inv.just && !playing && g.mode === "ask" && !g.you?.letIn ? (
-            <JoinStart door={{ code }} game={g} noPlaying />
-          ) : inv.onIt || g.sport || playing ? (
-            playNow
-          ) : (
-            <KnowsTheShow seasonId={season.seasonId} yes={playNow} no={wayInto} />
-          )}
+          {act}
           {!playing && !closed && !asked && (
             <p className="mt-3 text-center text-body-small leading-snug text-muted-foreground">
               {/* (A sport's live: there's no episode of it to be on.) */}
