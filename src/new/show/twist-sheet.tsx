@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { epName } from "@/lib/game/show-words";
+import { epTitle } from "@/lib/game/show-words";
 import { twistWhy } from "@/lib/game/move-words";
 import { lockTime } from "../clock";
 import { useLeagueTwist } from "../data";
@@ -19,7 +19,7 @@ export function TwistSheet({ show, leagueId, game, bar, onClose }: { show: ShowD
   if (!t || !n?.youChoose || !g) return null;
   const by = n.closesAt ? lockTime(Date.parse(n.closesAt)) : null;
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title={`${epName(show.words, n.episode, "short")}'s twist`} subtitle={[game, by && `by ${by}`].filter(Boolean).join(" · ")}>
+    <Sheet open onOpenChange={(o) => !o && onClose()} title={`${epTitle(show.words, n.episode, "short")}'s twist`} subtitle={[game, by && `by ${by}`].filter(Boolean).join(" · ")}>
       {bar && <div className="-mx-4">{bar}</div>}
       <div data-twist-sheet className="pb-4">
         <p className="text-row">

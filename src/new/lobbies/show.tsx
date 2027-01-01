@@ -3,6 +3,7 @@
 // A show, and everything on it you could walk into (docs/PLAN-lobbies.md; the user, 2026-12-28: "I want this to feel almost like a video game lobby selector"). One thing here changes the page, the episode;
 // everything else is a way in, and there's no yellow till you're at a door. What's still to come stands after what's open. Nothing here says what happened, whichever episode's looked at: a cover's people are
 // the season's as it began (lib/server/lobby-pages.ts castOf).
+import { epTitle } from "@/lib/game/show-words";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
@@ -42,7 +43,7 @@ function Episodes({ all, on, word, onPick }: { all: LobbyEpisode[]; on: number; 
         {all.map((e) => {
           const lit = e.n === on;
           return (
-            <button key={e.n} type="button" data-ep={e.n} aria-pressed={lit} aria-label={`${word} ${e.n}${e === next ? (when ? `, ${when}` : "") : day(e.airAt) ? `, ${day(e.airAt)}` : ""}`} onClick={() => onPick(e.n)} className={`nd-press h-[54px] flex-none rounded-[3px] leading-none ${e === next ? "min-w-[104px] px-3.5 text-body font-bold" : "w-[52px]"} ${lit ? "chosen" : "bg-foreground/[.07] text-foreground/85"}`}>
+            <button key={e.n} type="button" data-ep={e.n} aria-pressed={lit} aria-label={`${epTitle({ episode: word }, e.n)}${e === next ? (when ? `, ${when}` : "") : day(e.airAt) ? `, ${day(e.airAt)}` : ""}`} onClick={() => onPick(e.n)} className={`nd-press h-[54px] flex-none rounded-[3px] leading-none ${e === next ? "min-w-[104px] px-3.5 text-body font-bold" : "w-[52px]"} ${lit ? "chosen" : "bg-foreground/[.07] text-foreground/85"}`}>
               {e === next ? (
                 (when ?? "Next")
               ) : (
@@ -202,7 +203,7 @@ export function ShowLobbies({ first, cast, me, friends }: { first: LobbyPage; ca
         {night.some((t) => t.open === true) && (
           <>
             {/* (By its day too: it's what tells somebody they're on the right season.) */}
-            <Head right={date && <span data-date className="text-body font-medium">{date}</span>}>{`${s.words.episode} ${ep}`}</Head>
+            <Head right={date && <span data-date className="text-body font-medium">{date}</span>}>{epTitle(s.words, ep)}</Head>
             <div className="grid gap-2 px-4">
               {night.filter((t) => t.open === true).map((t) => (
                 <LobbyRow key={t.kind} t={t} own={friends} href={t.yours && !friends ? lobbyPaths.mine(t.yours) : lobbyPaths.door(s.id, t.kind, at)} quiet={quiet} />

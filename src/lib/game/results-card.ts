@@ -5,6 +5,8 @@
 // Two layers, each in or not: who went home, then the full scores. Whoever brought one in is named inside the couch only
 // ("another couch" is never a person). The card never says results are coming unless something is getting them.
 
+import { startsWell } from "./show-words";
+
 /** Who brought a layer in. `agree`: two couches (or a couch and our bot) said the same; `couch`: the couch's own Score it taps. */
 export type ResultsBy =
   | { kind: "you"; how: "chatgpt" | "hand" }
@@ -108,7 +110,7 @@ function byShort(by: ResultsBy): string {
 
 export function resultsCardView(r: ResultsInput): ResultsView {
   const ep = r.episode;
-  const whose = possessive(ep);
+  const whose = possessive(ep), Whose = startsWell(whose);
   const fetching: "who" | "full" | null = r.getting ? (r.who ? "full" : "who") : null;
   const stage = (label: string, by: ResultsBy | null, layer: "who" | "full"): ResultsStage => {
     if (r.split || r.flag) if (by) return { label, under: byShort(by), mark: "split" };
@@ -126,7 +128,7 @@ export function resultsCardView(r: ResultsInput): ResultsView {
   const undo = r.canUndo ? [{ id: "undo" as const, label: "Undo" }] : [];
   const hand = r.watched ? [{ id: "hand" as const, label: "I watched it: tap who went home" }] : [];
 
-  if (r.changed) return view({ state: "changed", title: `${whose} results changed`, line: r.changed, primary: { id: "changed", label: "See what changed", must: false }, quiet: [] });
+  if (r.changed) return view({ state: "changed", title: `${Whose} results changed`, line: r.changed, primary: { id: "changed", label: "See what changed", must: false }, quiet: [] });
   if (r.split) return view({ state: "split", title: `Two answers for ${ep} disagree`, line: "One more settles it.", primary: { id: "second", label: "Get one more", must: true }, quiet: r.watched ? [{ id: "both", label: "See both" }] : [] });
   if (r.flag)
     return view({
@@ -149,7 +151,7 @@ export function resultsCardView(r: ResultsInput): ResultsView {
   if (r.offered)
     return view({
       state: "offered",
-      title: r.who ? `${whose} full scores are in from another couch` : `${whose} results are in from another couch`,
+      title: r.who ? `${Whose} full scores are in from another couch` : `${Whose} results are in from another couch`,
       line: "Use them, or get your own.",
       primary: { id: "use", label: "Use them", must: true },
       quiet: [{ id: "get", label: "Get our own" }],
@@ -165,7 +167,7 @@ export function resultsCardView(r: ResultsInput): ResultsView {
   if (r.bot)
     return view({
       state: "bot",
-      title: `${whose} results are on their way`,
+      title: `${Whose} results are on their way`,
       line: r.bot.late ? "Our bot checks after each episode. It's taking a while." : "Our bot checks after each episode.",
       primary: { id: "get", label: "Get them now", must: false },
       quiet: hand,
@@ -178,5 +180,5 @@ export function resultsCardView(r: ResultsInput): ResultsView {
       primary: { id: "get", label: "Get the results", must: true },
       quiet: [{ id: "score-it", label: "Score it" }],
     });
-  return view({ state: "nothing", title: `${whose} results aren't in`, line: "Anyone on the couch can get them. About a minute.", primary: { id: "get", label: "Get the results", must: true }, quiet: hand });
+  return view({ state: "nothing", title: `${Whose} results aren't in`, line: "Anyone on the couch can get them. About a minute.", primary: { id: "get", label: "Get the results", must: true }, quiet: hand });
 }

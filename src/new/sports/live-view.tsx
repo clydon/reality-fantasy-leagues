@@ -51,7 +51,6 @@ import { useLiveGame, useSides, clockKey, readClock, writeClock } from "./live-g
 import { TeamHere } from "./team-here";
 import { useRedditText, useNameCover, surnames } from "../ui/reddit-words";
 import { TeamMark } from "./parts";
-import { Face } from "../show/parts";
 import { SpotStrip, type FieldState, type Side } from "./live-strip";
 import { downOf } from "./score-clock";
 import { elapsedClock, fmt, gameTimeAt, mmss, scoringOf, tvSeconds, whenOf } from "./play-words";
@@ -72,7 +71,7 @@ import { PlayersCard, playersLine, playersDoor, PlayersPanel, playersAt, usePlay
 import { MidChip, MidPlate, MidRow, midRowOn, nextWords } from "./midgame/midgame";
 import { LineAt } from "./midgame/field-line";
 import { OftenPick } from "./midgame/night-parts";
-import { NightTable, Tray } from "./midgame/parts";
+import { NightTable, ShirtsContext, shirtsOf, Shot, Tray } from "./midgame/parts";
 import { setOften } from "./midgame/switches";
 import { midAnswers, nightOf, pointOf, useMidgame, type Midgame } from "./midgame/use-midgame";
 import { rowsShown } from "@/lib/game/people-named";
@@ -659,6 +658,8 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   }, [threadOn, isLive]);
   const ahead = !clock && !away && begun ? { upto: Math.ceil(Date.parse(redditPlace.at) / 60_000) * 60_000 } : null;
   const reddit = useRedditThread(redditPlace, { at: threadOn ? openAt : ahead, soon: !!game && !!clock && (game.asOf == null ? !game.failures : threadOn), on: threadOn, win, every: win ? 20_000 : 10_000, added: redditAdded });
+  /** A player nobody has a picture of is his number on his team's color (midgame/parts.tsx Shot). */
+  const shirts = useMemo(() => shirtsOf(sides, game?.people, read.matchup?.sides.map((s) => s.roster)), [sides, game?.people, read.matchup]);
   // The calls that come up by themselves, and the couch's own beside them (midgame/use-midgame.ts).
   const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, seen: places[event]?.seen ?? 0, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), drawing: !!field?.hold, paused: !!tv || !!stand, cards: sp.looking && tab === "plays", couchId, just, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
   if (!game) {
@@ -1141,6 +1142,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const lastSeen = [...seenPlays].reverse().find((p) => !p.final && p.text && !isStop(p));
 
   return (
+    <ShirtsContext value={shirts}>
     <Layer label={`Live: ${name}`}>
       {/* Where you are (watch/parts.tsx): the score and the game's clock, stopped, or over. */}
       <div {...head} className="relative z-[16] flex-none bg-background">
@@ -1336,6 +1338,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
       )}
       {tvSheet}
     </Layer>
+    </ShirtsContext>
   );
 }
 
@@ -1890,7 +1893,7 @@ function PicksHere({ ask, worth, answers }: { ask: string; worth: number; answer
       <ul className="mt-1">
         {answers.map((a) => (
           <li key={a.key} data-pick-here={a.key} data-pick-state={a.state ?? undefined} className={`flex items-center gap-2.5 py-1.5 ${a.state === "wrong" ? "opacity-55" : ""}`}>
-            {a.mark && "photo" in a.mark && <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-8 flex-none rounded-full bg-secondary text-detail" />}
+            {a.mark && "photo" in a.mark && <Shot src={a.mark.photo} who={a.mark.who} name={a.mark.name} aria-hidden alt="" className="size-8 flex-none rounded-full bg-secondary text-detail" />}
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
               <span className="flex min-w-0 items-center gap-1 text-row font-semibold">
                 <span className="truncate">{a.person?.name ?? a.label}</span>
@@ -1969,7 +1972,7 @@ function CallsList({ answers, league }: { answers: Answer[]; league: string }) {
           {a.mark && "team" in a.mark ? (
             <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} alt={a.mark.team.alt} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-8" />
           ) : a.mark ? (
-            <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-8 flex-none rounded-full bg-secondary text-detail" />
+            <Shot src={a.mark.photo} who={a.mark.who} name={a.mark.name} aria-hidden alt="" className="size-8 flex-none rounded-full bg-secondary text-detail" />
           ) : (
             <span aria-hidden className="grid size-8 flex-none place-items-center rounded-[4px] bg-secondary text-detail font-bold">
               {a.glyph ?? "O/U"}

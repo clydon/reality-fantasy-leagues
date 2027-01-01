@@ -1,6 +1,7 @@
 "use client";
 
 import { artInUse } from "@/lib/sports/league-art";
+import { epTitle, showWords } from "@/lib/game/show-words";
 import { useCurrentCouch, useLeagueArt, type Home, type HomeShow, type Profile } from "../data";
 import { paths } from "../routes";
 import { useNow } from "../ui/bars";
@@ -20,7 +21,7 @@ function watched(s: HomeShow) {
   if (s.show.kind === "sport" || s.seenThrough === null) return null;
   if (!s.latestAired) return "Not on yet";
   if (s.seenThrough >= s.latestAired) return s.status === "completed" ? "Finished" : "Up to date";
-  return s.seenThrough ? `Episode ${s.seenThrough}` : "Not started";
+  return s.seenThrough ? epTitle(showWords(s.show.terms), s.seenThrough) : "Not started";
 }
 
 export function ShowsPage({ page, home, p }: { page: Page; home: Home | undefined; p: Profile | undefined }) {

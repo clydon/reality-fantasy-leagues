@@ -27,6 +27,7 @@ import { dayOnly, dayPoint } from "@/lib/game/day-only";
 import { dayDiff, dayOf, hourOf } from "../../clock";
 import { colourField } from "../../sports/team-field";
 import { useShowColour } from "../../tune-in";
+import { useSay } from "../say";
 
 /** The show's own colour (sampled from its art) as a field white type holds on: under a box with no picture to fill it. */
 const useField = (show: ShowData) => colourField(useShowColour(show.header?.seasonId ?? "", show.header?.show.backdropUrl || show.header?.show.artUrl || null), "rest");
@@ -96,6 +97,8 @@ const nextWhen = (at: number | null, now: number) => {
  * with their number in them. One component, so the two tabs never tell an episode two ways.
  */
 export function SeasonStrip({ show, lab, now, slim }: { show: ShowData; lab: Lab; now: number; slim?: Slim }) {
+  // An award show is one night: nothing to pick between, so no strip with one box in it.
+  if (slim && show.header?.show.kind === "awards") return null;
   return slim ? <SlimStrip show={show} lab={lab} slim={slim} /> : <WideStrip show={show} lab={lab} now={now} />;
 }
 
@@ -136,15 +139,16 @@ function SlimStrip({ show, lab, slim }: { show: ShowData; lab: Lab; slim: Slim }
 
 /** One episode, slim: who left (greyed), who won it all, its standout or who its write-up is about, under its number. */
 function SlimBox({ n, e, lab, field, on, waits, onOpen }: { n: number; e: EpisodeRow | null; lab: Lab; field: string; on: boolean; /** Results in, not revealed. */ waits: boolean; onOpen?: () => void }) {
+  const say = useSay();
   const name = (who: string) => lab.short[who] ?? first(who);
   const base = `relative h-[58px] w-12 flex-none overflow-hidden rounded-[2px] ${on ? "shadow-[0_0_0_2px_#fff]" : ""}`;
   if (!e)
     return onOpen ? (
-      <button type="button" data-strip-ep={n} aria-current={on ? "true" : undefined} aria-label={`Episode ${n}, ${waits ? "results in, not revealed" : "not seen yet"}`} onClick={onOpen} className={`nd-press type-num grid place-items-center text-num-row outline-1 -outline-offset-1 ${base} bg-[rgba(11,14,21,.6)] ${on ? "text-white" : "text-white/85"} ${waits ? "outline-white/60" : "outline-white/30"}`}>
+      <button type="button" data-strip-ep={n} aria-current={on ? "true" : undefined} aria-label={`${say.Ep(n)}, ${waits ? "results in, not revealed" : "not seen yet"}`} onClick={onOpen} className={`nd-press type-num grid place-items-center text-num-row outline-1 -outline-offset-1 ${base} bg-[rgba(11,14,21,.6)] ${on ? "text-white" : "text-white/85"} ${waits ? "outline-white/60" : "outline-white/30"}`}>
         {n}
       </button>
     ) : (
-      <span role="img" aria-label={`Episode ${n}, not aired yet`} className={`type-num grid place-items-center bg-[rgba(11,14,21,.6)] text-num-row text-white/70 outline-1 -outline-offset-1 outline-white/20 ${base}`}>
+      <span role="img" aria-label={`${say.Ep(n)}, not aired yet`} className={`type-num grid place-items-center bg-[rgba(11,14,21,.6)] text-num-row text-white/70 outline-1 -outline-offset-1 outline-white/20 ${base}`}>
         {n}
       </span>
     );
@@ -303,13 +307,14 @@ function WideStrip({ show, lab, now }: { show: ShowData; lab: Lab; now: number }
 
 /** One episode's box. */
 function Box({ n, kind, e, lab, field, focused, news, newsAt, next, onOpen }: { n: number; kind: "seen" | "next" | "ahead"; e: EpisodeRow | null; lab: Lab; /** The show's colour, where there's no picture. */ field: string; focused: boolean; news: boolean; newsAt: number; next: { big: string; small: string | null } | null; onOpen?: () => void }) {
+  const say = useSay();
   const ring = focused ? "shadow-[0_0_0_2px_#fff]" : "";
   // A short phone (390x667: fix 1) keeps the strip, the couch, Due and the one action in its first view: the boxes shorten.
   const base = `relative block h-[120px] w-full overflow-hidden rounded-[2px] [@media(max-height:700px)]:h-[96px] ${ring}`;
-  if (kind === "ahead") return <span aria-label={`Episode ${n}, not seen yet`} role="img" className={`${base} bg-white/[.04] outline-1 -outline-offset-1 outline-white/15`} />;
+  if (kind === "ahead") return <span aria-label={`${say.Ep(n)}, not seen yet`} role="img" className={`${base} bg-white/[.04] outline-1 -outline-offset-1 outline-white/15`} />;
   if (kind === "next")
     return (
-      <span role="img" aria-label={`Episode ${n}, ${next?.small ? `next: ${next.big} ${next.small}` : "on now"}`} className={`${base} grid place-content-center bg-[linear-gradient(rgba(255,255,255,.12),rgba(255,255,255,.12)),linear-gradient(rgba(11,14,21,.55),rgba(11,14,21,.55))] text-center`}>
+      <span role="img" aria-label={`${say.Ep(n)}, ${next?.small ? `next: ${next.big} ${next.small}` : "on now"}`} className={`${base} grid place-content-center bg-[linear-gradient(rgba(255,255,255,.12),rgba(255,255,255,.12)),linear-gradient(rgba(11,14,21,.55),rgba(11,14,21,.55))] text-center`}>
         {/* On now: the live red on its edge and its dot, never yesterday's "Tonight 8 PM". */}
         <Draw className={`absolute inset-x-0 top-0 h-[2px] ${next?.small ? "bg-white" : "bg-live"}`} delay={newsAt} />
         {!next?.small && <i aria-hidden className="mx-auto mb-1.5 size-2 rounded-full bg-live motion-safe:animate-pulse" />}
@@ -448,6 +453,7 @@ const pillEpisodes = (people: Person[], side: "left" | "right") => [...new Set(p
 /** Who's off screen at one edge, grouped by the episode they're on (one pill an episode, faces overlapped: "Sam · 6"; you too, once
  *  you've swiped away from your own), each a tap to that episode; or a quiet cue that the season goes on that way. */
 function EdgeHints({ side, people, eps, go, cue }: { side: "left" | "right"; people: Person[]; /** The episodes with room for a pill. */ eps: number[]; go: (n: number) => void; cue: string | null }) {
+  const say = useSay();
   const { look, hold } = useLook();
   if (!eps.length && (people.length || !cue)) return null;
   const Chev = side === "left" ? ChevronLeft : ChevronRight;
@@ -464,7 +470,7 @@ function EdgeHints({ side, people, eps, go, cue }: { side: "left" | "right"; peo
             animate={hold && look === "news" ? undefined : { x: 0, opacity: 1 }}
             transition={{ duration: T.standard, delay: 0.9, ease: EASE }}
             className={`nd-press pointer-events-auto relative flex h-7 items-center gap-1 bg-[rgba(8,10,16,.82)] px-1.5 text-white backdrop-blur-sm after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] ${side === "left" ? "rounded-r-[3px]" : "flex-row-reverse rounded-l-[3px]"}`}
-            aria-label={`${here.map((p) => p.name).join(", ")} ${here.length === 1 && !here[0].you ? "is" : "are"} on Episode ${n}: go there`}
+            aria-label={`${here.map((p) => p.name).join(", ")} ${here.length === 1 && !here[0].you ? "is" : "are"} on ${say.ep(n)}: go there`}
           >
             <Chev className="size-3.5 flex-none text-white/70" aria-hidden />
             <span className="flex">
@@ -474,7 +480,7 @@ function EdgeHints({ side, people, eps, go, cue }: { side: "left" | "right"; peo
                 </span>
               ))}
             </span>
-            <span className="whitespace-nowrap type-num text-num-row">{here.length > 3 ? `+${here.length - 3} · ` : ""}Ep {n}</span>
+            <span className="whitespace-nowrap type-num text-num-row">{here.length > 3 ? `+${here.length - 3} · ` : ""}{say.ep(n, "short")}</span>
           </m.button>
         );
       })}

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { Check, Info } from "lucide-react";
+import { useSay } from "../show/say";
 import { useWakeLock } from "./keep-awake";
 
 // (Over a page that goes on at a tap anywhere, `data-taps-through`, the plate lets the tap by and only Undo takes one: new.css.)
@@ -67,6 +68,8 @@ toast.dismiss = dismiss;
 /** Mounted once, in the new design's layout. */
 export function ToastHost() {
   const { current, shown, lift } = useToasts();
+  // (On an award show's pages, ours and the server's alike: "The show", never "Episode 1".)
+  const say = useSay();
   // A working toast ("Starting your game…") is a wait too: the screen stays on while it's up (keep-awake.ts).
   useWakeLock(shown && !!current?.working);
   useEffect(() => () => clearTimeout(hideTimer), []);
@@ -107,7 +110,7 @@ export function ToastHost() {
           )}
         </span>
         <span className="tag-tuck flex flex-1 items-center justify-between gap-2 py-3 pl-[18px] pr-3 text-sm font-semibold [--tag-slant:10px]">
-          {current?.text}
+          {current && say.as(current.text)}
           {current?.undo && (
             <button
               type="button"

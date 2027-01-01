@@ -3,7 +3,7 @@
 // Channels' sheets (docs/design-round/hub-channels.md): everyone on one show, and the shelf of finished seasons.
 import { memo, useMemo, useState, type ReactNode } from "react";
 import { ArrowUpRight, BarChart3, History } from "lucide-react";
-import { canAsk, canLeave, eps, factOf, nowOf, type Hub, type Note, type Watch } from "@/lib/hub/channels";
+import { canAsk, canLeave, epIn, eps, factOf, nowOf, awardNight, type Hub, type Note, type Watch } from "@/lib/hub/channels";
 import { cap, finishedWords } from "@/lib/hub/words";
 import { useSeasonEpisodes, type Couch, type CouchHub } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
@@ -80,7 +80,7 @@ export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, ask
         w &&
         toWatch != null && (
           <Btn tone="must" wide data-who-watch data-watch-rejoin={going ? toWatch : undefined} className="w-full" onClick={() => (going ? going.rejoin() : nav.push(paths.watch(w.id, toWatch)))}>
-            Watch {w.word} {toWatch}
+            Watch {epIn(w, toWatch)}
             {going && <small className="text-detail font-semibold tabular-nums">{going.word}</small>}
           </Btn>
         )
@@ -114,7 +114,7 @@ function More({ h, hub, couch, w, close, read }: { read: (x: Note) => void; h: H
           }}
           className="nd-press flex min-h-[60px] w-full items-center gap-3.5 border-t border-border text-left"
         >
-          <Line icon={<BarChart3 className="size-5" aria-hidden />} title="The season in numbers" line={`Everyone on it, up to ${w.word} ${me}`} />
+          <Line icon={<BarChart3 className="size-5" aria-hidden />} title={awardNight(w) ? "The show in numbers" : "The season in numbers"} line={`Everyone on it, up to ${epIn(w, me ?? 0)}`} />
         </button>
       )}
       {/* Back to it after a while: what happened up to where I stopped. */}
@@ -128,7 +128,7 @@ function More({ h, hub, couch, w, close, read }: { read: (x: Note) => void; h: H
           }}
           className="nd-press flex min-h-[60px] w-full items-center gap-3.5 border-t border-border text-left"
         >
-          <Line icon={<History className="size-5" aria-hidden />} title="The story so far" line={`What happened, up to ${w.word} ${me}`} />
+          <Line icon={<History className="size-5" aria-hidden />} title="The story so far" line={`What happened, up to ${epIn(w, me ?? 0)}`} />
         </button>
       )}
     </div>
@@ -164,7 +164,7 @@ export const Shelf = ({ watches, now }: { watches: Watch[]; now: number }) => (
           <Poster w={w} />
         </span>
         <span className="mt-2 block text-row font-semibold leading-tight">{w.full}</span>
-        <span className="mt-0.5 block text-detail text-muted-foreground">{w.finishedAt ? cap(finishedWords(w.finishedAt, now)) : `All ${eps(w, w.total)}`}</span>
+        <span className="mt-0.5 block text-detail text-muted-foreground">{w.finishedAt ? cap(finishedWords(w.finishedAt, now)) : awardNight(w) ? "All of it" : `All ${eps(w, w.total)}`}</span>
       </NavLink>
     ))}
   </div>

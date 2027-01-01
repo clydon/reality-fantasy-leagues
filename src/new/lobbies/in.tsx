@@ -2,6 +2,7 @@
 
 // A lobby you've a seat in (docs/PLAN-lobbies.md; /lobbies/<id>, for whoever's in it alone), wherever you are in it: picking (pick.tsx), watching, what happened, and how you did (went.tsx). A private one opens on who's
 // come and its link; its picking's a tap from there.
+import { epName } from "@/lib/game/show-words";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Check, ListPlus } from "lucide-react";
@@ -52,7 +53,7 @@ function Seats({ l, me, up }: { l: LobbyRead; me: LobbyMe; up: string }) {
   const others = l.who.filter((w) => !w.you);
   const you = l.who.find((w) => w.you);
   const episodeSaid = useEpisodeSaid();
-  const ep = `${l.season.words.episode} ${l.episode.n}`;
+  const ep = epName(l.season.words, l.episode.n);
   const mine = (l.you.picks?.people ?? []).flatMap((id) => l.people.find((p) => p.id === id) ?? []);
   const waiting = l.you.done;
   const hosts = !!l.private?.host;

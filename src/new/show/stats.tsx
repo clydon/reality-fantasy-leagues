@@ -12,6 +12,7 @@ import { useGameDrill } from "./game-sheets";
 import { Face } from "./parts";
 import { Mark } from "./chapters";
 import { epName } from "@/lib/game/show-words";
+import { useSay } from "./say";
 
 // A sport's stats, no game needed (the mock's stats.js; docs/PLAN-new-design.md step 3): its Tonight's Stats card (the stat of the week, two
 // short boards, then every stat), and the stats page it opens, every stat sorted (the one you came for with everyone, the rest top five
@@ -133,6 +134,7 @@ export function StatsCard({ seasonId, show }: { seasonId: string; show: ShowData
 
 /** The page's body: the stat you came for (`focus`) with everyone, then every other stat's top five. */
 function StatsBody({ d, focus, onCast }: { d: SeasonStats; focus: string | null; onCast?: (name: string) => void }) {
+  const say = useSay();
   const focused = focus && d.stats.some((s) => s.key === focus) ? focus : null;
   const order = [...d.stats.filter((s) => s.key === focused), ...d.stats.filter((s) => s.key !== focused && s.key !== "points")];
   const refocus = (key: string) => {
@@ -147,7 +149,7 @@ function StatsBody({ d, focus, onCast }: { d: SeasonStats; focus: string | null;
   return (
     <>
       <p className="mb-1.5 mt-3 text-detail leading-normal text-muted-foreground">
-        Counted from each episode&apos;s results, up to Episode {d.through}. Nothing past where you are.
+        Counted from each episode&apos;s results, up to {say.ep(d.through)}. Nothing past where you are.
       </p>
       {order.map((s) => {
         const on = s.key === focused;

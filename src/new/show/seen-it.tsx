@@ -6,7 +6,7 @@ import { useAfterWatching, useAiredEpisodes, watching } from "../data";
 import { lockTime } from "../clock";
 import { knownMark } from "../couch/where";
 import { type ShowData } from "./use-show";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { useWakeLock } from "../ui/keep-awake";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
@@ -110,7 +110,7 @@ export function SeenItCard({ show, play = false, flush = false }: { show: ShowDa
       await watching.follow(seasonId, seen ? { seenThrough: n } : { notYet: n });
       await after();
       if (seen) toast(`Caught up through ${epName(w, n, "long")}`);
-      else if (play) toast(`${epName(w, from, "short")}'s results stay hidden until you say`);
+      else if (play) toast(`${epTitle(w, from, "short")}'s results stay hidden until you say`);
       else toast("It stays hidden until you say you've seen it");
     } catch (e) {
       toast.quiet((e as Error).message);
@@ -122,10 +122,10 @@ export function SeenItCard({ show, play = false, flush = false }: { show: ShowDa
   const heading = play
     ? many
       ? `Results are in for ${several}`
-      : `${epName(w, n, "short")}'s results are in`
+      : `${epTitle(w, n, "short")}'s results are in`
     : many
       ? `${several} have aired`
-      : `${epName(w, n, "long")} just aired`;
+      : `${epTitle(w, n, "long")} just aired`;
   return (
     <section className={`${flush ? "mt-2" : "mt-[18px] px-4"} ${busy && play ? "relative z-[71]" : ""}`} data-seen-it={n} data-seen-it-kind={play ? "results" : "live"}>
       {/* The page held while the reveal is written: a layer over it takes every tap, the card above it. */}
@@ -141,7 +141,7 @@ export function SeenItCard({ show, play = false, flush = false }: { show: ShowDa
         {title && !play && <small className="text-[13.5px] font-semibold leading-snug">{title}</small>}
         <small className="text-detail leading-snug text-muted-foreground">
           {/* Several out: the one it asks about, by the night it aired (a watcher doesn't always count episodes). */}
-          {many ? (firstAired ? `${epName(w, from, "short")} aired ${firstAired}. Seen it?` : `Seen ${epName(w, from, "short")}?`) : "Seen it?"}{" "}
+          {many ? (firstAired ? `${epTitle(w, from, "short")} aired ${firstAired}. Seen it?` : `Seen ${epName(w, from, "short")}?`) : "Seen it?"}{" "}
           {play ? (many ? "Its results play when you say." : "They play when you say, not before.") : <>Its results, stats and the couch&rsquo;s chat open when you say, not before.</>}
         </small>
         {play &&

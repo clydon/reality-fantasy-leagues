@@ -5,7 +5,7 @@ import { countsOf, countsSaid } from "@/lib/sports/fantasy";
 import { HowToPlayBody, VersusBody } from "./league-sheets";
 import { hasScoring, useScoringPage } from "./scoring-page";
 import { finishedWords } from "@/lib/game/finished";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { WE_GUESSED } from "@/lib/game/due-words.js";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -251,9 +251,9 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
         onOpenChange={onOpenChange}
         crumb={crumb}
         plain={plain}
-        title={`${epName(show.words, d.episode, "long")}`}
+        title={`${epTitle(show.words, d.episode, "long")}`}
         subtitle={episodeLine(g, d.episode)}
-        stepper={eps.length > 1 ? { prev: at > 0 ? `${epName(show.words, eps[at - 1], "tag")}` : null, next: at >= 0 && at < eps.length - 1 ? `${epName(show.words, eps[at + 1], "tag")}` : null, onStep: step } : undefined}
+        stepper={eps.length > 1 ? { prev: at > 0 ? `${epTitle(show.words, eps[at - 1], "tag")}` : null, next: at >= 0 && at < eps.length - 1 ? `${epTitle(show.words, eps[at + 1], "tag")}` : null, onStep: step } : undefined}
       >
         <EpisodeBody key={d.episode} {...gctx} episode={d.episode} go={go} />
       </Sheet>
@@ -290,7 +290,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
         plain={plain}
         title={t.title}
         subtitle={sport && !wg.categories ? (crumb ? undefined : ownName(wg)) : t.subtitle}
-        stepper={eps.length > 1 ? { prev: at > 0 ? `${epName(show.words, eps[at - 1], "tag")}` : null, next: at >= 0 && at < eps.length - 1 ? `${epName(show.words, eps[at + 1], "tag")}` : null, onStep: step } : undefined}
+        stepper={eps.length > 1 ? { prev: at > 0 ? `${epTitle(show.words, eps[at - 1], "tag")}` : null, next: at >= 0 && at < eps.length - 1 ? `${epTitle(show.words, eps[at + 1], "tag")}` : null, onStep: step } : undefined}
       >
         <MatchupBody key={`${d.playerId}:${d.episode}`} g={wg} pid={d.playerId} n={d.episode} words={show.words} sport={sport} league={show.header?.sportsLeague ?? null} onFace={(id) => go.open({ kind: "cast", id, episode: d.episode })} onCompare={(a, b) => go.open({ kind: "compare", a, b, episode: d.episode })} onPerson={(playerId) => go.open({ kind: "person", playerId, episode: d.episode })} onGame={(playerId, episode) => go.open({ kind: "matchup", playerId, episode })} />
       </Sheet>
@@ -410,9 +410,9 @@ function NightLevel({ show, seasonId, d, sheet, open, onStep }: { show: ShowData
   return (
     <Sheet
       {...sheet}
-      title={`${epName(show.words, d.episode, "long")}`}
+      title={`${epTitle(show.words, d.episode, "long")}`}
       subtitle={[e?.title, season].filter(Boolean).join(" · ") || undefined}
-      stepper={seen.length > 1 ? { prev: at > 0 ? `${epName(show.words, seen[at - 1], "tag")}` : null, next: at >= 0 && at < seen.length - 1 ? `${epName(show.words, seen[at + 1], "tag")}` : null, onStep: step } : undefined}
+      stepper={seen.length > 1 ? { prev: at > 0 ? `${epTitle(show.words, seen[at - 1], "tag")}` : null, next: at >= 0 && at < seen.length - 1 ? `${epTitle(show.words, seen[at + 1], "tag")}` : null, onStep: step } : undefined}
     >
       {e ? (
         <div key={d.episode} data-night-sheet={d.episode}>
@@ -555,10 +555,10 @@ function Strip({ g, r, sel, onPick, words }: { g: GameView; r: TableRow; sel: nu
           {sq.map((s) => {
             const on = s.episode === sel;
             return (
-              <button key={s.episode} type="button" data-strip-ep={s.episode} aria-pressed={on} aria-label={`${epName(words, s.episode, "long")}${s.late ? `. ${LATE_SET}` : ""}`} onClick={() => onPick(s.episode)} className={`relative flex min-h-11 flex-col items-center rounded-[3px] py-1.5 ${on ? "bg-secondary" : ""}`}>
+              <button key={s.episode} type="button" data-strip-ep={s.episode} aria-pressed={on} aria-label={`${epTitle(words, s.episode, "long")}${s.late ? `. ${LATE_SET}` : ""}`} onClick={() => onPick(s.episode)} className={`relative flex min-h-11 flex-col items-center rounded-[3px] py-1.5 ${on ? "bg-secondary" : ""}`}>
                 <StripCell g={g} s={s} on={on} max={max} colour={colour} />
                 {s.late && <LateMark className="right-0.5 top-0.5" />}
-                <span className={`mt-1.5 text-[12px] ${on ? "font-bold" : "text-muted-foreground"}`}>{many ? epName(words, s.episode, "col") : epName(words, s.episode, "tag")}</span>
+                <span className={`mt-1.5 text-[12px] ${on ? "font-bold" : "text-muted-foreground"}`}>{many ? epTitle(words, s.episode, "col") : epTitle(words, s.episode, "tag")}</span>
               </button>
             );
           })}
@@ -568,7 +568,7 @@ function Strip({ g, r, sel, onPick, words }: { g: GameView; r: TableRow; sel: nu
               <span className="mt-1 flex w-full items-end justify-center" style={{ height: k === "pick" || k === "result" ? 40 : BAR }}>
                 <span className="h-[18px] w-6 rounded-t-[2px] border-[1.5px] border-dashed border-muted-foreground/60" />
               </span>
-              <span className="mt-1.5 text-[12px] text-muted-foreground">{many ? epName(words, next.episode, "col") : epName(words, next.episode, "tag")}</span>
+              <span className="mt-1.5 text-[12px] text-muted-foreground">{many ? epTitle(words, next.episode, "col") : epTitle(words, next.episode, "tag")}</span>
             </span>
           )}
         </div>
@@ -647,7 +647,7 @@ function EpisodeBlock({ g, show, seasonId, r, n, go }: { g: GameView; show: Show
       <div className="flex items-end gap-3">
         <div className="min-w-0 flex-1">
           <button type="button" data-door-episode={n} onClick={() => go.open({ kind: "episode", episode: n })} className="type-caption -my-1 py-1 text-left text-[26px] underline decoration-border decoration-2 underline-offset-[5px]">
-            {epName(show.words, n, "long")}
+            {epTitle(show.words, n, "long")}
           </button>
           <p className="mt-1 text-detail text-muted-foreground">
             {blockLine(g, r, n, s)}
@@ -907,7 +907,7 @@ function TeamBlock({ g, r, go, show }: BlockProps) {
       {r.team.map((id) => {
         const c = faceIn(g, id);
         const paid = g.prices?.paid[id];
-        return <CastRow key={id} g={g} id={id} go={go} line={c?.knocked ? `Out${c.out ? ` · ${epName(show.words, c.out, "tag")}` : ""}` : c?.left ? `${finishedWords(c)}${c.out ? ` · ${epName(show.words, c.out, "tag")}` : ""}` : "Still in"} dim={!!c?.knocked} end={c?.points != null ? <PriceEnd points={c.points} paid={paid} /> : undefined} />;
+        return <CastRow key={id} g={g} id={id} go={go} line={c?.knocked ? `Out${c.out ? ` · ${epTitle(show.words, c.out, "tag")}` : ""}` : c?.left ? `${finishedWords(c)}${c.out ? ` · ${epTitle(show.words, c.out, "tag")}` : ""}` : "Still in"} dim={!!c?.knocked} end={c?.points != null ? <PriceEnd points={c.points} paid={paid} /> : undefined} />;
       })}
     </>
   );
@@ -1042,7 +1042,7 @@ function SeasonBlock({ g, r, go, words }: { g: GameView; r: TableRow; go: Drill;
         {r.team.map((id) => {
           const c = faceIn(g, id);
           const paid = prices?.paid[id];
-          return <CastRow key={id} g={g} id={id} go={go} line={c?.knocked ? `Out${c.out ? ` · ${epName(words, c.out, "long")}` : ""}${c.place ? ` · finished ${ordinal(c.place)}` : ""}` : c?.left ? `${finishedWords(c)}${c.place && !c.won ? ` · finished ${ordinal(c.place)}` : ""}${c.out ? ` · ${epName(words, c.out, "long")}` : ""}` : "Still in"} dim={!!c?.knocked} end={<PriceEnd points={c?.points ?? 0} paid={paid} />} />;
+          return <CastRow key={id} g={g} id={id} go={go} line={c?.knocked ? `Out${c.out ? ` · ${epTitle(words, c.out, "long")}` : ""}${c.place ? ` · finished ${ordinal(c.place)}` : ""}` : c?.left ? `${finishedWords(c)}${c.place && !c.won ? ` · finished ${ordinal(c.place)}` : ""}${c.out ? ` · ${epTitle(words, c.out, "long")}` : ""}` : "Still in"} dim={!!c?.knocked} end={<PriceEnd points={c?.points ?? 0} paid={paid} />} />;
         })}
       </>
     );

@@ -21,6 +21,7 @@ import { useGameChanges } from "./live-cards";
 import { CardMini, sipsOf, sipWord, squaresToLine, useSips } from "./bingo";
 import { answerWords, momentMark, openSheet, payTag, shortAsk } from "./questions";
 import { levelWords } from "@/lib/game/level-split";
+import { useSay, type Say } from "./say";
 
 // The watch along's overview (docs/design-round/wa-overview-intent.md, -pfd.md, -shape.md; its shelf: ui/shelf.tsx; the user, 2026-12-19: "a quick reference
 // up (show what our picks were, our lineup, predictions, etc) ... With shows it's also very important to have the cast quick
@@ -455,11 +456,12 @@ function callAtMoment(q: CallQuestion, yours: string, night: OwnNight): boolean 
 /** Weekly Calls' row (lane 5, C20): your calls tonight, a face for Who goes home? and the moment in words ("Journey? · No"), each
  *  wearing its mark once your clock reaches it (the Win Green tick lands; a wrong one fades with the muted cross). */
 function CallsTonight({ n, sc, night, onFace }: { n: number; sc: ScoreIt | null; night: OwnNight; onFace: (name: string) => void }) {
+  const say = useSay();
   const c = useEpisodeCalls(night.seasonId, night.couchId, n);
   const d = c.data;
   if (!d) return <span className="flex h-11 items-center text-detail text-muted-foreground">{c.isPending ? "" : "Couldn't load your calls"}</span>;
   const mine = d.questions.filter((q) => d.mine[q.key]);
-  if (!mine.length) return <span className="flex h-11 items-center text-detail text-muted-foreground">No calls from you for Ep {n}</span>;
+  if (!mine.length) return <span className="flex h-11 items-center text-detail text-muted-foreground">No calls from you for {say.ep(n, "short")}</span>;
   return (
     <>
       {mine.map((q) => {
@@ -502,9 +504,10 @@ function CallsTonight({ n, sc, night, onFace }: { n: number; sc: ScoreIt | null;
 /** Bingo Night's row (lane 5, C22): your card as a mini and how far from a line. */
 function CardTonight({ n, night }: { n: number; night: OwnNight }) {
   const q = useEpisodeBingo(night.seasonId, night.couchId, n);
+  const say = useSay(night.seasonId);
   const [sips] = useSips();
   const b = q.data;
-  if (!b || b.status === "none" || !b.squares.length) return <span className="flex h-11 items-center text-detail text-muted-foreground">{q.isPending ? "" : "No card for this episode"}</span>;
+  if (!b || b.status === "none" || !b.squares.length) return <span className="flex h-11 items-center text-detail text-muted-foreground">{q.isPending ? "" : say.as("No card for this episode")}</span>;
   const left = squaresToLine(b.squares, b.ticked);
   const lines = b.calls ? b.called.length : fullLines(b.squares, new Set(b.ticked)).length;
   const sipped = sips ? sipsOf(b, b.ticked) : null;
@@ -533,7 +536,7 @@ const ordinal = (k: number) => `${k}${k % 10 === 1 && k % 100 !== 11 ? "st" : k 
  * has settled it; a bank's open bets and what's on the line (W12); a ranking's boot as you ranked them, else your 1st (W13); season
  * calls, your winner, final three and who you said goes next (W9). Never the cast strip.
  */
-function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number, sc: ScoreIt | null, night: OwnNight, onFace: (name: string) => void, onMove: () => void, bankNow: number | null = null): { kicker: string | null; people: React.ReactNode[] } {
+function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number, sc: ScoreIt | null, night: OwnNight, onFace: (name: string) => void, onMove: () => void, bankNow: number | null, say: Say): { kicker: string | null; people: React.ReactNode[] } {
   const note = (s: string) => [
     <span key="note" className="flex h-11 items-center text-detail text-muted-foreground">
       {s}
@@ -591,7 +594,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
     // At your moment, as the door's ladder has it: a bet that's come in is in it.
     const bank = `Bank ${Math.round(bankNow ?? d.bank.balance).toLocaleString("en-US")}`;
     const waiting = bets.filter((q) => markOf(q, pickOf(mineOf(q))) == null).length;
-    if (!bets.length) return { kicker: bank, people: d.questions.some((q) => openNow(q) && q.wager != null) ? move("Place your bets") : note(`No bets for Ep ${n}`) };
+    if (!bets.length) return { kicker: bank, people: d.questions.some((q) => openNow(q) && q.wager != null) ? move("Place your bets") : note(`No bets for ${say.ep(n, "short")}`) };
     return {
       kicker: `${bank} · ${waiting ? `${waiting} ${waiting === 1 ? "bet" : "bets"} open` : "every bet in"}`,
       people: bets.map((q) => {
@@ -618,7 +621,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
       return { kicker: `${called(name)} went home · your ${ordinal(at + 1)}`, people: [face(ranking.id, name, <span className="text-muted-foreground">Your {ordinal(at + 1)}</span>, true, `${name}, your ${ordinal(at + 1)}`)] };
     }
     const top = order.map(nameOf).filter((x): x is string => !!x).slice(0, 3);
-    return { kicker: null, people: top.length ? top.map((name, i) => face(`${ranking.id}:${i}`, name, <span className="text-muted-foreground">Your {ordinal(i + 1)}</span>, null, `${name}, your ${ordinal(i + 1)}`)) : note(`No ranking for Ep ${n}`) };
+    return { kicker: null, people: top.length ? top.map((name, i) => face(`${ranking.id}:${i}`, name, <span className="text-muted-foreground">Your {ordinal(i + 1)}</span>, null, `${name}, your ${ordinal(i + 1)}`)) : note(`No ranking for ${say.ep(n, "short")}`) };
   }
   // Season calls (W9): your winner, your final three, and who you said goes next.
   const once = d.questions.filter((q) => q.asked === "once" && mineOf(q) != null);
@@ -649,7 +652,7 @@ function sheetTonight(d: GameQuestions | undefined, pending: boolean, n: number,
   // A sheet (W8): your answers tonight.
   if (!tonight.length) {
     const open = d.questions.filter((q) => q.episode === n && q.status === "open");
-    return { kicker: null, people: open.length ? move(open.every((q) => q.answer === "trivia") ? "Play the trivia" : `Answer ${open.length} ${open.length === 1 ? "question" : "questions"}`) : note(`No answers from you for Ep ${n}`) };
+    return { kicker: null, people: open.length ? move(open.every((q) => q.answer === "trivia") ? "Play the trivia" : `Answer ${open.length} ${open.length === 1 ? "question" : "questions"}`) : note(`No answers from you for ${say.ep(n, "short")}`) };
   }
   const marks = tonight.map((q) => markOf(q, pickOf(mineOf(q))));
   const decided = marks.filter((m) => m !== null);
@@ -737,6 +740,7 @@ export function YoursRow({
   onDoor: () => void;
   onAnswer: (id: string) => void;
 }) {
+  const say = useSay();
   let kicker = "";
   let people: React.ReactNode[] = [];
   let door = "";
@@ -815,7 +819,7 @@ export function YoursRow({
       kicker = "Your card";
       people = [<CardTonight key="card" n={n} night={night} />];
     } else if (sheetOn && night) {
-      const s = sheetTonight(sheet.data, sheet.isPending, n, sc, night, onFace, () => openSheet({ seasonId: night.seasonId, leagueId: game.leagueId, episode: null, game: game.name }), me?.total ?? null);
+      const s = sheetTonight(sheet.data, sheet.isPending, n, sc, night, onFace, () => openSheet({ seasonId: night.seasonId, leagueId: game.leagueId, episode: null, game: game.name }), me?.total ?? null, say);
       // The sheet's news, else the standing; the finale named first either way (lane 7 part 5).
       kicker = s.kicker ? (game.life?.state === "final" ? `Finale · ${s.kicker.charAt(0).toLowerCase()}${s.kicker.slice(1)}` : s.kicker) : factOf(game);
       people = s.people;
@@ -941,7 +945,7 @@ export function YoursRow({
             sc={sc}
             tone={tonight ? "out" : gone ? "gone" : "rest"}
             // Still in or out, never the season's total dressed as tonight's "+6" (lane 3, l3-shape.md §D: the door carries totals).
-            second={tonight ? <b className="text-[12px] font-bold text-live">Out</b> : gone ? <span className="text-muted-foreground">Out Ep {f.outEp}</span> : f.slot ? <GroupTag word={`for ${f.slot.word}`} colour={f.slot.colour} /> : <span className="text-[12px] text-muted-foreground">Still in</span>}
+            second={tonight ? <b className="text-[12px] font-bold text-live">Out</b> : gone ? <span className="text-muted-foreground">Out {say.ep(f.outEp, "short")}</span> : f.slot ? <GroupTag word={`for ${f.slot.word}`} colour={f.slot.colour} /> : <span className="text-[12px] text-muted-foreground">Still in</span>}
             onOpen={() => onFace(f.name)}
             label={`${f.name}, on your team${tonight ? ", out tonight" : gone ? `, out in episode ${f.outEp}` : `, ${num(f.points)} points`}${f.slot ? `, for ${f.slot.word}` : ""}. Opens their page.`}
           />
@@ -977,7 +981,7 @@ export function YoursRow({
           })
         : [
             <span key="none" className="flex h-11 items-center text-detail text-muted-foreground">
-              No picks for Ep {n}
+              No picks for {say.ep(n, "short")}
             </span>,
           ];
     } else if (sc && me && pic?.kind === "picks") {
@@ -1003,7 +1007,7 @@ export function YoursRow({
         : [
             // Locked with none (l4-shape.md A2): what that costs, said once.
             <span key="none" className="flex h-11 items-center text-detail text-muted-foreground">
-              No pick for Ep {n} · counts as a miss
+              No pick for {say.ep(n, "short")} · counts as a miss
             </span>,
           ];
     } else {

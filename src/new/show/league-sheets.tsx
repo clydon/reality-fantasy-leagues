@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { firstName, glanceOf, num, playsOf, plural, recordWords, signed, versusOf } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
 import type { ShowData } from "../screens/show-space";
@@ -11,6 +11,7 @@ import { HowItPlaysPictures, threeBeats } from "./life-cards";
 import { FantasyPoints } from "./scoring-page";
 import { Face } from "./parts";
 import { PersonTile, useLook } from "./people-look";
+import { useSay } from "./say";
 
 // The league page's two new sheets (docs/design-round/game-compare.md, "You and them"; game-page-league.md, Rules), levels of the
 // page's one drill (game-sheets.tsx DrillSheets), so the crumb and Back work as every other sheet's do.
@@ -114,7 +115,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
           </p>
           {me && th && (me.played || th.played) && (
             <>
-              <p className="mb-1.5 mt-4 type-label text-muted-foreground">{epName(show.words, ep, "short")}, side by side</p>
+              <p className="mb-1.5 mt-4 type-label text-muted-foreground">{epTitle(show.words, ep, "short")}, side by side</p>
               <div className="grid grid-cols-2 gap-3">
                 {[
                   { r: me, who: "You" },
@@ -162,6 +163,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
 /** How to play (the league page's header button and its ⋯): how this game plays, one row to Scoring for what everything's worth
  *  (scoring-page.tsx: never a list of points here), waivers, and how the show works. */
 export function HowToPlayBody({ g, show, rules, waiverNote, onScoring, onHow }: { g: GameView; show: ShowData; rules: string[]; waiverNote: string | null; onScoring: (() => void) | null; onHow: () => void }) {
+  const say = useSay();
   return (
     <div data-league-rules className="grid gap-3 pb-2">
       {/* Its pictures first (part 6: the before-the-start card's moved here), Start a game's own drawings. */}
@@ -186,7 +188,7 @@ export function HowToPlayBody({ g, show, rules, waiverNote, onScoring, onHow }: 
         </section>
       )}
       <section className="rounded-[4px] bg-background p-3.5" data-rules-plays>
-        {g.sentence && <p className="text-row">{g.sentence}</p>}
+        {g.sentence && <p className="text-row">{say.as(g.sentence)}</p>}
         <ol className="mt-1 list-decimal pl-[18px] text-body-small leading-[1.45] text-muted-foreground">
           {rules.map((r) => (
             <li key={r} className="mt-1.5 pl-1">

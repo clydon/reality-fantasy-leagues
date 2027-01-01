@@ -21,6 +21,7 @@ import { GetAnswers } from "./get-answers";
 import { doneGetting, isGetting, sayingFor, STORY_OWNS, STORY_PAGE } from "./open";
 import { Guessed, guessesOf, Result } from "./result";
 import { answerLine, calledAs, episodeWon, namesOf, waitingLine } from "./words";
+import { useSay, type Say } from "../say";
 
 // "What happens next?" (docs/PLAN-story-games.md; first drawn in src/new/dev/scripted-lab/, the shape: docs/design-round/scripted-games-shape.md). One page an episode, pushed over whatever you're on:
 //   before you watch   "Your guesses for Episode 5": a card a question, then the five of them listed, yours to change till you do
@@ -35,7 +36,7 @@ import { answerLine, calledAs, episodeWon, namesOf, waitingLine } from "./words"
 
 const isPerson = (p: StoryPerson | undefined): p is StoryPerson => !!p;
 /** What the page is, at its head and in its bar. */
-const headOf = (d: Pick<StoryPage, "moment" | "episode">) => (d.moment === "after" ? `What happened in Episode ${d.episode}` : `Your guesses for Episode ${d.episode}`);
+const headOf = (d: Pick<StoryPage, "moment" | "episode">, named: Say) => (d.moment === "after" ? `What happened in ${named.ep(d.episode)}` : `Your guesses for ${named.ep(d.episode)}`);
 
 // ---------- the page, from anywhere ----------
 
@@ -55,9 +56,10 @@ export function StoryHost() {
 }
 
 function StoryScreen({ seasonId, leagueId, episode, open, onClose }: { seasonId: string; leagueId: string; episode: number | null; open: boolean; onClose: () => void }) {
+  const named = useSay();
   const read = useStory(seasonId, leagueId, episode, open);
   const d = read.data ?? null;
-  const title = d ? headOf(d) : "";
+  const title = d ? headOf(d, named) : "";
   return (
     <PushedPage
       open={open}
@@ -84,12 +86,13 @@ function StoryScreen({ seasonId, leagueId, episode, open, onClose }: { seasonId:
 }
 /** The same inside a game's own page (league-page.tsx): the five you're up to, answered where they are, or how an episode's went. */
 export function StoryInline({ seasonId, leagueId, episode = null }: { seasonId: string; leagueId: string; episode?: number | null }) {
+  const named = useSay();
   const read = useStory(seasonId, leagueId, episode);
   const d = read.data;
   return (
     <div className="stp-inline" data-story-inline={d?.moment ?? "loading"}>
       {/* (Which it is stays in sight as it's scrolled, under the game's own bar.) */}
-      {d && d.items.length > 0 && (d.you || d.moment === "after") && <h2 className="type-section sticky top-14 z-[1] bg-background py-2">{headOf(d)}</h2>}
+      {d && d.items.length > 0 && (d.you || d.moment === "after") && <h2 className="type-section sticky top-14 z-[1] bg-background py-2">{headOf(d, named)}</h2>}
       {d ? d.moment === "after" ? <After d={d} seasonId={seasonId} /> : <Before d={d} seasonId={seasonId} inline /> : read.error ? <Failed e={read.error} again={() => read.refetch()} /> : <Bars />}
     </div>
   );
@@ -115,6 +118,7 @@ const Bars = () => (
 
 type Said = Record<string, string>;
 function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryPage; seasonId: string; onClose?: () => void; /** In a game's own page: listed from the start, with that page's own button over it. */ inline?: boolean }) {
+  const named = useSay();
   const [mine, setMine] = useState<Said>(() => Object.fromEntries(d.items.flatMap((t) => (t.mine ? [[t.id, t.mine]] : []))));
   const firstOpen = (m: Said) => d.items.findIndex((t) => !m[t.id]);
   /** The card it's on; null: the list. */
@@ -158,16 +162,16 @@ function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryP
   if (d.moment === "behind")
     return (
       <p className="type-body px-4 pt-6 text-muted-foreground">
-        These open once you’ve seen Episode {d.episode - 1}.
+        These open once you’ve seen {named.ep(d.episode - 1)}.
       </p>
     );
-  if (!d.items.length) return <p className="type-body px-4 pt-6 text-muted-foreground">Episode {d.episode}’s aren’t in yet.</p>;
+  if (!d.items.length) return <p className="type-body px-4 pt-6 text-muted-foreground">{named.Ep(d.episode)}’s aren’t in yet.</p>;
   // On the couch and not in the game: whose are in, and what everybody said once it's been.
   if (!d.you)
     return (
       <div className="px-4 pt-4">
         {done.length > 0 && <InAlready done={done} />}
-        <p className="type-body mt-3 text-muted-foreground">What everybody said shows once you’ve seen Episode {d.episode}.</p>
+        <p className="type-body mt-3 text-muted-foreground">What everybody said shows once you’ve seen {named.ep(d.episode)}.</p>
       </div>
     );
   const me = d.people.find((p) => p.you) ?? null;
@@ -178,7 +182,7 @@ function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryP
       <ul className="flex flex-col gap-1.5 px-4 pt-3" data-story-list>
         {d.items.map((t) => (
           <li key={t.id} className="rounded-[4px] bg-card p-3" data-story-guess={mine[t.id] ? "yours" : "open"} data-shape={t.shape ?? "before"}>
-            {t.shape === "few" && <Hanging ep={d.episode - 1} />}
+            {t.shape === "few" && <Hanging ep={named.ep(d.episode - 1)} />}
             <span className="flex items-baseline gap-3">
               <b className="min-w-0 flex-1 text-body font-semibold leading-snug [text-wrap:pretty]">{t.question}</b>
               <span className="flex-none text-body-small text-muted-foreground">{worth(t.points * d.points)}</span>
@@ -191,13 +195,13 @@ function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryP
       </ul>
       <div className="px-4 pb-8 pt-4">
         {inline ? (
-          <p className="text-center text-body-small text-muted-foreground">Yours to change till you watch Episode {d.episode}</p>
+          <p className="text-center text-body-small text-muted-foreground">Yours to change till you watch {named.ep(d.episode)}</p>
         ) : all ? (
           <>
             <Btn tone="ink" wide className="h-[52px]" data-story-done onClick={onClose}>
               Done
             </Btn>
-            <p className="mt-2.5 text-center text-body-small text-muted-foreground">Yours to change till you watch Episode {d.episode}</p>
+            <p className="mt-2.5 text-center text-body-small text-muted-foreground">Yours to change till you watch {named.ep(d.episode)}</p>
           </>
         ) : (
           <MustPlate title={Object.keys(mine).length ? "Guess the rest" : "Make your guesses"} onClick={() => setStep(firstOpen(mine))} />
@@ -207,7 +211,7 @@ function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryP
       {card && (
         <Card item={card} art={d.art} at={step!} n={d.items.length} title="Your guesses" ep={d.episode} onClose={() => setStep(null)}>
           {d.book && <BookTag className="mb-3" />}
-          {card.shape === "few" && <Hanging ep={d.episode - 1} />}
+          {card.shape === "few" && <Hanging ep={named.ep(d.episode - 1)} />}
           <Ask>{card.question}</Ask>
           <p className="mt-1.5 text-row font-semibold text-white/80">{worth(card.points * d.points)}</p>
           <div className={isWall(card) ? "mt-4" : "mt-5"}>
@@ -236,9 +240,9 @@ function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryP
   );
 }
 /** Why it's only these few: the last episode ended on them. The one kind of question that isn't about everybody. */
-const Hanging = ({ ep }: { ep: number }) => (
+const Hanging = ({ ep }: { ep: string }) => (
   <p data-story-hanging className="mb-1 text-body-small font-semibold text-white/80">
-    Left hanging at the end of Episode {ep}
+    Left hanging at the end of {ep}
   </p>
 );
 /** "Rose and Mo’s are in": who's answered theirs, never what. */

@@ -7,11 +7,11 @@ export { reachedAt };
 import { holdingsOf, type Holding } from "@/lib/sports/holdings";
 export { holdingsOf, type Holding };
 import type { Play, Stats } from "@/lib/sports/sport";
-import { Face } from "../show/parts";
 import { gapWords } from "../show/watch-overview";
 import { castName } from "../show/moves";
 import { leadOf, leadWords } from "@/lib/game/modules";
 import { TeamMark } from "./parts";
+import { Shot } from "./midgame/parts";
 import type { Side } from "./live-strip";
 import type { MatchupAsk, MatchupModel } from "./matchup/model";
 import type { MatchupCouchGame } from "../data";
@@ -142,7 +142,7 @@ export type Answer = {
   /** How it stands at your moment; null where that can't be read (before it begins). */
   second: string | null;
   state: "right" | "wrong" | null;
-  mark: { team: Side } | { photo: string | null; name: string } | null;
+  mark: { team: Side } | { photo: string | null; name: string; /** By the league's number for him, where there may be no picture (midgame/parts.tsx Shot). */ who?: string } | null;
   aria: string;
   /** What's on it, or what it came to, where the calls have points ("20 on it", "+41"). */
   points?: { text: string; won?: boolean };
@@ -675,7 +675,7 @@ function AnswerChip({ a, league, onOpen }: { a: Answer; league: string; onOpen: 
       {a.mark && "team" in a.mark ? (
         <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} alt={a.mark.team.alt} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-6" />
       ) : a.mark ? (
-        <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-6 flex-none rounded-full bg-secondary text-[12px]" />
+        <Shot src={a.mark.photo} who={a.mark.who} name={a.mark.name} aria-hidden alt="" className="size-6 flex-none rounded-full bg-secondary text-[12px]" />
       ) : null}
       <span className="flex min-w-0 flex-col leading-tight">
         <b data-wa-answer-name className={`font-semibold ${p ? `whitespace-nowrap ${p.long ? "text-badge" : "text-detail"}` : "truncate text-[12.5px]"}`}>{label}</b>

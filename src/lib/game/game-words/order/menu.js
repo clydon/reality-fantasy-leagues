@@ -72,7 +72,7 @@ function menu() {
   const options = controls.flatMap((k) => k.options.map((o) => ({ change: k.change, control: k.id, ...o })));
   const slots = controls.filter((k) => k.slot);
   const questions = C.QUESTION_KINDS.map((q) => ({ ...q, doc: q.name }));
-  const questionControls = C.QUESTION_CONTROLS.map((k) => controlEntry("q", k));
+  const questionControls = C.QUESTION_CONTROLS.filter((k) => !k.ballot).map((k) => controlEntry("q", k));
   MENU = { bases, changes, controls, options, slots, questions, questionControls, cats: C.CATS, rows: C.ROWS };
   return MENU;
 }

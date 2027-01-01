@@ -3472,9 +3472,14 @@ function questionProblems(q, at, s, ids, league) {
     if (q.awards !== undefined && q.awards !== true) add('awards', 'awards is true, or leave it out');
     if (q.awards && q.book) add('awards', "An award show's awards don't come out of a book");
     if (q.awards && q.closes !== undefined && q.closes !== 'start') add('closes', 'A ballot closes as the show starts');
+    // How a ballot goes (awards/ballot.js wayOf): a point each, or long shots worth more; and what an award somebody leaves goes to, a guess by the chances (left out) or its favorite.
+    if (q.longShots !== undefined && (q.longShots !== true || !q.awards)) add('longShots', q.awards ? 'longShots is true, or leave it out' : "Only a ballot's long shots pay more");
+    if (q.left !== undefined && (!q.awards || !['guess', 'favorite'].includes(q.left))) add('left', q.awards ? 'left is guess or favorite' : 'Only a ballot fills in what you leave');
   } else {
     if (q.book !== undefined) add('book', "Only an episode's questions can come out of the book");
     if (q.awards !== undefined) add('awards', "Only an episode's questions can be its awards");
+    if (q.longShots !== undefined) add('longShots', "Only a ballot's long shots pay more");
+    if (q.left !== undefined) add('left', 'Only a ballot fills in what you leave');
   }
   // The show's calls: Weekly Calls' one question.
   if (q.answer === 'calls') {
@@ -3544,7 +3549,7 @@ const KEYS = {
   windows: ['schedule', 'every', 'swaps'],
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
-  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'usual', 'teams', 'split', 'share', 'rollover', 'shrink', 'book', 'awards', 'opens', 'early', 'since', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
+  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'usual', 'teams', 'split', 'share', 'rollover', 'shrink', 'book', 'awards', 'longShots', 'left', 'opens', 'early', 'since', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
   settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about', 'ways', 'points', 'byPosition'],
   beat: ['by', 'none'],
 };
@@ -5103,6 +5108,8 @@ function settleProblems(s, ctx, opts) {
     // docs/PLAN-story-games.md: any show with episodes. A sport's are games, asked about their own way (ctx.stats: what its players are counted by).
     if (st.by === 'see' && Array.isArray(ctx.stats) && ctx.stats.length) out.push([`ask[${i}].settle`, "A sport's games are asked about their own way: who wins, a stat, the total"]);
     if (q.book && ctx.book === false) out.push([`ask[${i}].book`, "This show isn't from a book"]);
+    // What a long shot pays, and who the favorite is, come from how likely each of them is. (A guess needs neither: with nobody saying, it's any of them.)
+    if ((q.longShots || q.left === 'favorite') && ctx.chances === false) out.push([`ask[${i}].${q.longShots ? 'longShots' : 'left'}`, "Nobody's said how likely any of the nominees is, so there are no long shots and no favorites yet"]);
     // A13 part 2: an episode fact only where research says it reliably on the show (ctx.facts: what it returned there, the season
     // tapes' measure and the show's stored episodes: episode-facts.js ratingOf); at the bar (BAR, reliable only until the user says
     // usually too). Left out (a reader that didn't say), not checked, as ctx.trivia.

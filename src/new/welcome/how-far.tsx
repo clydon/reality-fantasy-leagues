@@ -1,5 +1,6 @@
 "use client";
 
+import { epName } from "@/lib/game/show-words";
 import { useState } from "react";
 import { numbersOf } from "@/lib/game/adding";
 import { SeasonGrid, type Standing } from "../watching/season-grid";
@@ -81,7 +82,7 @@ export function FarChoices({
       {known && numbers && (
         <>
           <div className={`flex items-center justify-between gap-3 text-row font-bold ${onDone ? "min-h-14" : "mb-2 mt-4"}`}>
-            <span data-far-line aria-live="polite">{waits ? `Through ${word} ${seen}` : "Or tap the last one you’ve seen"}</span>
+            <span data-far-line aria-live="polite">{waits ? `Through ${epName({ episode: word }, seen)}` : "Or tap the last one you’ve seen"}</span>
             {waits ? (
               <button type="button" data-far-done onClick={() => onDone(seen)} className={`nd-press h-11 flex-none rounded-[3px] bg-chyron px-4 type-button text-chyron-foreground ${RING}`}>
                 Done

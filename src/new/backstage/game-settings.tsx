@@ -1,5 +1,6 @@
 "use client";
 
+import { epTitle, isOneNight } from "@/lib/game/show-words";
 import { useState } from "react";
 import { backstage, gamesApi, type GameSettings } from "../data";
 import { lockTime } from "../clock";
@@ -19,7 +20,7 @@ function waitsOn(g: GameSettings, word: string): { value: string; what?: string 
   if (g.span.over) return { value: "Over" };
   if (g.span.from === null) return { value: `Starts with ${g.span.phase ?? "a later stage"}` };
   const airs = g.lock && !g.lock.closed && g.lock.airsAt ? g.lock.airsAt : null;
-  if (g.lock?.closed) return { value: `${word} ${g.lock.episode} is in` };
+  if (g.lock?.closed) return { value: `${epTitle({ episode: word, ep: word }, g.lock.episode, "short")} is in` };
   // Whoever runs it is asked on their own pages, so it's the others: "The other 3 still to pick", "2 of the other 3 still to set a lineup".
   const n = g.missing?.n ?? 0;
   const who = g.missing && (n >= g.missing.of ? (n === 1 ? "The other one" : `The other ${n}`) : `${n} of the other ${g.missing.of}`);
@@ -44,8 +45,10 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
   const E = show.words.episode;
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const after = useAfter();
-  const running = games.filter((g) => !g.span.over && !oneEpisode(g));
-  const nights = games.filter((g) => !g.span.over && oneEpisode(g));
+  // (An award show is one night: every game on it is, so none of them is shut away under which.)
+  const one = isOneNight(show.words);
+  const running = games.filter((g) => !g.span.over && (one || !oneEpisode(g)));
+  const nights = games.filter((g) => !g.span.over && !one && oneEpisode(g));
   // Finished: newest first (by where each ended).
   const done = games.filter((g) => g.span.over).sort((a, b) => (b.span.to ?? Infinity) - (a.span.to ?? Infinity) || a.name.localeCompare(b.name));
   // The finished ones put away at once, one Undo for them all (the user's call on Round 4's story).
@@ -74,7 +77,7 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
         {on && (
           <UnderRows>
             {list.map((g) => (
-              <ListRow key={g.leagueId} g={g} word={show.words.ep} onOpen={onOpen} />
+              <ListRow key={g.leagueId} g={g} word={one ? E : show.words.ep} onOpen={onOpen} />
             ))}
             {key === "done" && toArchive.length > 1 && (
               <div className="p-3.5">
@@ -93,7 +96,7 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
       {running.length > 0 && (
         <Rows data="running">
           {running.map((g) => (
-            <ListRow key={g.leagueId} g={g} word={show.words.ep} onOpen={onOpen} />
+            <ListRow key={g.leagueId} g={g} word={one ? E : show.words.ep} onOpen={onOpen} />
           ))}
         </Rows>
       )}
