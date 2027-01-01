@@ -703,7 +703,7 @@ server.
      1,214 and the bots draft only Bills; one Bills game the two teams' 157; Game settings to the season's end and back; Pick a few's
      question for a game names its two teams' 157; a slate draft unlimited; the slate's weeks stamp their teams playing; Best Ball
      refused for eight. tests/pool-filter.test.js (a question about one episode). The unit suite (2,521); check-sports-through-playoffs
-     (one FAIL once, unrelated and not reproduced: BACKLOG 233); tsc.
+     (one FAIL once, unrelated and not reproduced: BACKLOG 1189, then 233); tsc.
    - *Left:* **the design round on how the scopes are offered** (DESIGN-PROCESS.md): the team page's four ways in and the sheet,
      which says nothing about whose players are in it, and learns of a pool too small only at Start (the sheet's check runs without
      the scope's limit). A team's season's question asked once ("who leads the team in rushing?") names anyone on the season, every

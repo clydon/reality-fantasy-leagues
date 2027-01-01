@@ -1398,7 +1398,7 @@ and 23): with `CARDS_WARM` unset, no warm-up 40 s after the start and every card
 people's marks, in 5.2 s`; the format bump, `65 cards made ... in 5.3 s`; after each the 24-seat person's first view twice: Home `24
 cards, 0 made` and the hub `21 cards, 0 made`. Home opened while the warm-up was making (1, the review's case): Home `24 cards, 21
 made, 1 joined` (Home's part alone), then `46 cards made ... 19 made by a look first` (the cards with no other part) and the hub `21
-cards, 0 made`. Home opened before the warm-up had read its list is BACKLOG 520 (the hub `21 cards, 5 made`: a look's keep over another
+cards, 0 made`. Home opened before the warm-up had read its list is BACKLOG 1190, then 520 (the hub `21 cards, 5 made`: a look's keep over another
 engine's card drops its other parts, and the warm-up's list never sees it). Each run made two sports-season cards' Games tab and
 episodes parts once a wave: they read a game being played on the copy's clock and are never kept, as before. cards-proof.js, all three
 servers this build (today's reads didn't change), cards off, on and on, the warm-up off: Home 147 and the hub 147, **every one byte for
@@ -1415,7 +1415,7 @@ never told: push-targets.ts notifyAfter now sends at once where after() throws, 
 a background making, `1 picked, 1 told, 1 kept`, where before `0 told, 0 kept`); (2) an empty hostname, or a socket's path as one, counts
 as a local database (tests/cards.test.js; HOSTING's CARDS_WARM note says to set `on` if the database ever moves onto the server); (3) the
 warm-up's line says `N cards made (K kept)`, warmCard telling a kept card (`kept`) from one made and not kept (`made`). Left for later:
-BACKLOG 542 and 522. cards-misses.js all 130 passed; cards-cold-start.js's engine bump on one core (a fresh `restore_cards_cold`, the
+BACKLOG 542 and 1191 (then 522). cards-misses.js all 130 passed; cards-cold-start.js's engine bump on one core (a fresh `restore_cards_cold`, the
 three people's 65 cards and 23 marks made first, dropped after): `65 cards made (65 kept), 3 people's marks, in 4.8 s`, nothing failed
 or logged. `npm test` 3,156 of 3,157 (BACKLOG 486's), `npx tsc --noEmit -p .` clean, `npx eslint src` the three known errors. Not
 run: golden.js, blind.js and season-forward.js (nothing changes what a game scores), cards-proof.js (no read changed).
