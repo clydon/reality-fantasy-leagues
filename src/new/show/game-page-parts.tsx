@@ -14,6 +14,7 @@ import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { type ShowData } from "./use-show";
 import { Avatar } from "../ui/bars";
+import { FitLine } from "../ui/fit-line";
 import { ordinal } from "../games";
 // A true minus, quarter points exact and thousands grouped, as everywhere on the page.
 import { num } from "@/lib/game/glance";
@@ -530,17 +531,20 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // A categories season is its categories, so a week's square says how many they took, never a W a lower place had more of (lane 6 part
   // 64's critique: three W's sat under two).
   const catsTook = p.kind === "result" && g.categories?.by === "categories" ? new Map(all.flatMap((s) => eps.flatMap((n) => ((w) => (w ? [[`${s.playerId}|${n}`, String(w.won)] as const] : []))(weekFor(g.categories!, s.playerId, n))))) : null;
-  const many = cols > (every ? 5 : tiles ? 6 : VISIBLE + 1);
-  // The tiles fill the room exactly, so a scrolled grid never shows a sliver of a column at its edge.
+  // As many as the room beside the names holds, whole: they fill it exactly, so a scrolled grid never shows a sliver of a column at its edge.
   const [room, setRoom] = useState<number | null>(null);
+  const [gap, least, edge] = tiles ? [3, 31, 1] : [0, 30, 0];
+  const most = every ? 5 : tiles ? 6 : VISIBLE + 1;
+  const shown = Math.min(cols, most, room ? Math.max(1, Math.floor((room - edge + gap) / (least + gap))) : most);
+  const many = cols > shown;
   // An episode whose points multiply (lane 4, A19): its column head says so under its number, so the head grows a line. "Double" at
   // 11 px is about 36 px, past a 30 px column, so the grid says "2×" (its aria the words); the page's header and Scores' head say it
   // in words.
   const times = !tiles && p.times && eps.some((n) => p.times![n]) ? p.times : null;
   const HH = times ? "h-[40px]" : "h-[26px]";
-  const shown = Math.min(cols, every ? 5 : 6);
-  const tileW = room ? (room - 3 * (shown - 1)) / shown : 34;
-  const tmpl = many ? `repeat(${cols}, ${tiles ? tileW : 30}px)` : `repeat(${cols}, minmax(0, 1fr))`;
+  // (A tile's own line is whole at the left edge: a pixel spare, inside the gap, since a room of part pixels shaved it.)
+  const colW = room ? (room - edge - gap * (shown - 1)) / shown : least;
+  const tmpl = many ? `repeat(${cols}, ${colW}px)` : `repeat(${cols}, minmax(0, 1fr))`;
   // A pool's tiles carry the pick's first name under its face (faces always with names: piece 6's check), so their rows are as tall as
   // the tallest one's names: Every pick draws a counted second pick's under the first's (lane 4 part 5), and a name of two words too long
   // for its column takes two lines ("Johnny Bananas").
@@ -562,13 +566,13 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   }, [many, cols, room]);
   useLayoutEffect(() => {
     const c = scroller.current;
-    if (!c || !tiles) return;
+    if (!c) return;
     const fit = () => setRoom(c.clientWidth);
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(c);
     return () => ro.disconnect();
-  }, [tiles]);
+  }, []);
   const rowOf = new Map(g.table.map((r) => [r.playerId, r]));
   const person = (playerId: string, episode: number | null) => drill.open({ kind: "person", playerId, episode });
   const name = (playerId: string) => (onPerson ? onPerson(playerId) : person(playerId, latest));
@@ -608,8 +612,9 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
       {m.couch.teams && !tiles && <p className="mb-2 text-detail text-muted-foreground">{m.couch.teams}</p>}
       <div ref={box} className="flex">
         {/* The names, pinned. */}
-        {/* Names whole (round e3r §4: "Drive-…", "Forge…" at 390 while the cells had room): the column fits the longest first name. */}
-        <div className="flex-none" style={{ width: Math.min(108, Math.max(tiles ? 80 : 84, 30 + 8.4 * Math.max(...rows.map((s) => (s.you ? 3 : s.name.split(" ")[0].length))))) }}>
+        {/* Names whole (round e3r §4: "Drive-…", "Forge…" at 390 while the cells had room): the column's as wide as the longest first name, by the name itself
+            and not its letters counted, with room after it; one longer than that steps down a size. */}
+        <div data-grid-names className={`w-max max-w-[150px] flex-none ${tiles ? "min-w-[80px]" : "min-w-[84px]"}`}>
           <div className={HH} />
           {rows.map((s, i) => (
             <div key={s.playerId}>
@@ -621,10 +626,14 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
                 data-player={s.name}
                 data-door-person={s.playerId}
                 onClick={() => name(s.playerId)}
-                className={`nd-press flex ${RH} items-center gap-1.5 ${line} text-left ${s.you && !tiles ? "-ml-2 w-[calc(100%+8px)] rounded-l-[3px] bg-secondary pl-2" : "w-full"}`}
+                className={`nd-press flex ${RH} items-center gap-1.5 ${line} pr-2.5 text-left ${s.you && !tiles ? "-ml-2 w-[calc(100%+8px)] rounded-l-[3px] bg-secondary pl-2" : "w-full"}`}
               >
                 <Avatar id={s.userId ?? s.playerId} name={s.name} size={20} colour={look?.colour(s.userId ?? s.playerId)} />
-                <span className={`min-w-0 truncate text-body-small ${tiles ? "font-bold" : "font-semibold"} ${s.out && p.kind !== "result" ? "text-muted-foreground" : tiles && s.you ? "text-foreground font-extrabold" : ""}`}>{s.you ? "You" : s.name.split(" ")[0]}</span>
+                <span className={`min-w-0 flex-1 ${tiles ? "font-bold" : "font-semibold"} ${s.out && p.kind !== "result" ? "text-muted-foreground" : tiles && s.you ? "text-foreground font-extrabold" : ""}`}>
+                  <FitLine sizes={[14, 13, 12, 11]} least={8} className="align-middle">
+                    {s.you ? "You" : s.name.split(" ")[0]}
+                  </FitLine>
+                </span>
               </button>
             </div>
           ))}
@@ -792,7 +801,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
 /** The next cut's line across the grid, in each of its three columns: the label on the names' side. */
 export function CutRow({ label }: { label?: string }) {
   return (
-    <div aria-hidden={!label} data-game-cut={label ? "" : undefined} className="type-label flex h-[18px] items-center gap-1.5 whitespace-nowrap text-muted-foreground after:flex-1 after:border-t after:border-dashed after:border-edge after:content-['']">
+    <div aria-hidden={!label} data-game-cut={label ? "" : undefined} className="type-label flex h-[18px] w-0 min-w-full items-center gap-1.5 whitespace-nowrap text-muted-foreground after:flex-1 after:border-t after:border-dashed after:border-edge after:content-['']">
       {/* (The label runs past the names into the squares' column: its backing stops that column's dashes at it.) */}
       {label ? <span className="relative z-[1] bg-card pr-1.5">{label}</span> : null}
     </div>
