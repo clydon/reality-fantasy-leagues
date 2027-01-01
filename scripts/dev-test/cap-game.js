@@ -5,9 +5,9 @@
 //   node scripts/dev-test/cap-game.js check --db=restore_<name> [--seasons=survivor:50,the-challenge:41] [--from=2] [--each=3] [--changes=1]
 //        each season from its first pick to its end: every price, offer and total beside the page the rule was said yes to (src/new/dev/cap-play/rules.ts), the same tap twice at
 //        once, two phones after one place, a phone still on the last episode, and who's told what. Counts only: nobody who went home, and nobody who won, is ever printed.
-//   node scripts/dev-test/cap-game.js up --db=restore_<name> [--season=survivor:50] [--through=6] [--people=2] [--bots=3] [--from=2] [--gone=0] [--whole] [--pace=live]
+//   node scripts/dev-test/cap-game.js up --db=restore_<name> [--season=survivor:50] [--through=6] [--people=2] [--bots=3] [--from=2] [--gone=0] [--whole] [--late] [--ahead] [--odd] [--pace=live]
 //        leaves one up with Jo that far along (1: nobody's picked yet; 99: to its end). `--gone=2`: Jo has two who go home the same night, and it stops there (a season where that
-//        many do). `--whole`: on past --through to a night all of Jo's are still in. `--pace=live` with --from=<the next to air> and
+//        many do). `--whole`: on past --through to a night all of Jo's are still in. `--late`: and Vic, on the couch and not in the game yet (the last of its people). `--ahead`: everybody but Jo plays on to its end. `--odd`: Jo's own are called something long, and two have no picture (in this game only). `--pace=live` with --from=<the next to air> and
 //        --through=1: a season that's on now, everything so far watched, and nobody's picked yet. Ids and Jo's cookie: .ui-atlas/cap-game/up.json. Its pages, looked at and pictured: cap-page.js.
 //   node scripts/dev-test/cap-game.js down --db=restore_<name>
 //
@@ -175,7 +175,7 @@ async function told(w, p, n, make, why) {
     const [x, again, y] = reads.map((m) => m.get(u)), own = differs(x.json, again.json);
     ok += x.status === 200;
     const at = [...differs(x.json, y.json)].filter((k) => !own.has(k));
-    if (at.length || x.status !== y.status) bad.push(`${u.replace(/[0-9a-f-]{36}/g, "…")}: ${at.slice(0, 5).join(", ")}`);
+    if (at.length || x.status !== y.status) bad.push(`${u.replace(/[0-9a-f-]{36}/g, "…")}: ${at.slice(0, 5).map((k) => `${k} (${[x, y].map((r) => JSON.stringify(k.split(".").slice(1).reduce((v, key) => v?.[key], r.json)) ?? "nothing").map((v) => v.slice(0, 160)).join(" / ")})`).join(", ")}`);
   }
   assert.deepEqual(bad, [], `${why}: told`);
   assert.ok(ok > urls.length * 0.7, `${why}: only ${ok} of ${urls.length} answered`);
@@ -281,8 +281,9 @@ const CMD = {
           asked += await told(w, mo, from - 1, (s, k) => {
             // (Everything Jo's done, done another way from Jo's first team on.)
             const x = S.migrateLeagueState(structuredClone(s));
+            // (Each move undone, the last first: a log with them only cut out leaves who Jo once had marked Jo's on the cast.)
+            x.midSeason.log.filter((tx) => tx.playerId === jo.seat).map((tx) => tx.id).reverse().forEach((id) => S.AsYouGoLogic.unmake(x, id));
             P.unpick(x, [jo.seat]);
-            x.midSeason.log = x.midSeason.log.filter((tx) => tx.playerId !== jo.seat);
             Gh.lateJoinOf(x, jo.seat).seenThrough = from - 1;
             playOn(x, jo.seat, from - 1, n, k);
             Object.assign(s, x);
@@ -328,18 +329,27 @@ const CMD = {
     if (arg("pace") === "live") for (let n = 1; n < start; n++) await reveal(w, w.jo, n);
     // (Everybody has another id in another league.)
     going = all.cast.filter((x) => going.includes(x.name)).map((x) => x.id);
+    const played = async (p, i, n) => {
+      let t = await tap(w, p, { back: 0 });
+      const mine = p === w.jo ? going : [];
+      const out = t.team.filter((h) => h.out && !h.fresh && !mine.includes(h.id)).sort((a, b) => a.cost - b.cost)[0];
+      if (out && !t.need && (n + i) % 2) t = await tap(w, p, { out: out.id });
+      for (const id of mine) if (t.need && !t.team.some((h) => h.id === id)) t = await tap(w, p, { buy: id });
+      while (t.need) { const can = t.market.filter((m) => m.can && !t.team.some((h) => h.id === m.id)); t = await tap(w, p, { buy: can[(i * 3 + n) % Math.min(5, can.length)].id }); }
+      await reveal(w, p, n);
+    };
     for (let n = start; n <= to; n++) {
-      for (const [i, p] of [w.jo, ...w.rest].entries()) {
-        let t = await tap(w, p, { back: 0 });
-        const mine = p === w.jo ? going : [];
-        const out = t.team.filter((h) => h.out && !h.fresh && !mine.includes(h.id)).sort((a, b) => a.cost - b.cost)[0];
-        if (out && !t.need && (n + i) % 2) t = await tap(w, p, { out: out.id });
-        for (const id of mine) if (t.need && !t.team.some((h) => h.id === id)) t = await tap(w, p, { buy: id });
-        while (t.need) { const can = t.market.filter((m) => m.can && !t.team.some((h) => h.id === m.id)); t = await tap(w, p, { buy: can[(i * 3 + n) % Math.min(5, can.length)].id }); }
-        await reveal(w, p, n);
-      }
+      for (const [i, p] of [w.jo, ...w.rest].entries()) await played(p, i, n);
       // (`--whole`: on to a night Jo has everybody still in.)
       if (n === to && n < all.episodes - 1 && process.argv.includes("--whole") && (await tap(w, w.jo, { back: 0 })).gone.length) to++;
+    }
+    if (process.argv.includes("--ahead")) for (let n = Math.max(start, to + 1); n <= all.episodes; n++) for (const [i, p] of w.rest.entries()) await played(p, i + 1, n);
+    if (process.argv.includes("--late")) w.rest.push(await person("Vic", season, w.couch));
+    if (process.argv.includes("--odd")) {
+      // (Jo's own, and whoever's just gone: three long ones, and nobody with a picture after the first.)
+      const s = await read(w.league), now = await tap(w, w.jo, { back: 0 });
+      [...now.team, ...now.gone].slice(0, 3).forEach((h, k) => Object.assign(s.castaways.find((x) => x.id === h.id), { name: `${["Christopher", "Maximiliana", "Bartholomew"][k]} Featherstonehaugh`, goesBy: ["Christopher", "Maximiliana", "Bartholomew"][k] }, k ? { photoUrl: null } : {}));
+      await q("UPDATE leagues SET state = $2, updated_at = now() WHERE id = $1", [w.league, s]);
     }
     fs.mkdirSync(KEPT, { recursive: true });
     fs.writeFileSync(path.join(KEPT, "up.json"), JSON.stringify({ league: w.league, couch: w.couch, seasonId: season.id, user: w.jo.id, cookie: w.jo.cookie, people: w.rest.map((p) => ({ id: p.id, cookie: p.cookie })) }));

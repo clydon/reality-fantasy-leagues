@@ -287,7 +287,8 @@ async function game(srv) {
   const fs = require("fs");
   const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
   const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
-  const { sportOf, windowOpenedAt } = jiti("../../src/lib/sports/index.ts");
+  const { sportOf } = jiti("../../src/lib/sports/index.ts");
+  const { shutsAt } = jiti("../../src/lib/sports/mid-judge.ts");
   const GAME = "nfl-401872958.json";
   const signedIn = async ({ user, pass, headers }) => {
     const f = await srv.signIn(user, pass);
@@ -307,10 +308,11 @@ async function game(srv) {
     const plays = sport.timeline(s).filter((x) => !x.final);
     const sides = [w.away, w.home].map((t) => ({ id: t.id, short: t.short, abbr: t.abbreviation }));
     const plan = questionsOf({ league: w.league, plays, sides, total: s.pickcenter?.[0]?.overUnder ?? null, homeBy: null, projections: [], people: Object.values(sport.readBox(s).people), injuries: [], calls: [], starts: Date.parse(s.header.competitions[0].date) });
-    const opensAt = (x) => windowOpenedAt(plays, x.make.part);
+    // (As the server has it: a timeout or a play called back in between isn't the play that shuts it.)
+    const opensAt = (x) => shutsAt({ play: x.id, at: x.at, make: x.make }, plays, w.league);
     const url = `/api/sports/midgame?couch=${w.couchId}`;
     const v = (x) => Object.keys(x.make.odds ?? x.odds);
-    const say = (who, x, answer, tappedAgo, o = {}) => who("POST", url, { league: w.league, event: w.event, play: x.id, at: x.at, make: x.make, answer, bet: 20, moment: x.at + 9000, live: true, tapped: Date.now() - tappedAgo, ...o });
+    const say = (who, x, answer, tappedAgo, o = {}) => who("POST", url, { v: 3, league: w.league, event: w.event, play: x.id, at: x.at, make: x.make, answer, bet: 20, moment: x.at + 9000, live: true, tapped: Date.now() - tappedAgo, ...o });
     const kept = async (x) => (await pool.query("SELECT a.answer, a.bet, a.late_at IS NOT NULL AS late FROM midgame_call_answers a JOIN midgame_calls c ON c.id = a.call_id WHERE c.couch_id = $1 AND c.play = $2 AND a.user_id = $3", [w.couchId, x.id, me])).rows[0] ?? null;
     /** The game as it stood at `at`, and nothing the server's read of it kept. */
     const to = (at) => {
@@ -370,7 +372,8 @@ async function game(srv) {
     check(r.status === 200, "game: live, its moment reckoned past a play nobody had yet: in time", r.text);
 
     // A person's call, on the next drive's own window: made by riley, answered by alex.
-    x = calls.find((y) => y.at > calls[3].at + 5 * MIN) ?? calls[4];
+    // (One of the longer ones: a quick one's the app's alone to ask.)
+    x = calls.find((y) => y.at > calls[3].at + 5 * MIN && y.make.call !== "quick") ?? calls[4];
     to(x.at + 9_000);
     const home = sides[1];
     const start = await riley("POST", `/api/sports/start?couch=${w.couchId}`, { game: "make", tell: false, league: w.league, team: home.id, games: [w.event], only: true, make: { ...x.make, odds: undefined } });

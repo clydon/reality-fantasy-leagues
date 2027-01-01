@@ -7,6 +7,8 @@ import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { NOBODY } from "../../ui/just-me";
 import { Btn } from "../../ui/parts";
+import { SipDoor } from "../../sip/door";
+import { gameDay, gameList } from "../../sip/when";
 import { useHideSports } from "../scores";
 import { openCouchSheet } from "../../couch/couch-sheets";
 import { MorePicks } from "./asks";
@@ -81,6 +83,8 @@ export function MatchupScreen({ league, event }: { league: string; event: string
   // Records and form are results: before kickoff they're held as the shield holds them, in the head as in Going in, and one Show
   // brings both back (the check's P0: the head showed them while the row said they were held).
   const recordsHeld = m.moment === "pre" && hide && !records;
+  // Take a sip (src/new/sip): under Watch along while it's on, and held as it's held (its going at the final would say so); by it before the start.
+  const sip = <SipDoor target={{ place: { league, event, couchId: way.just ? null : m.couchId }, name: `${g.sides[0].name} at ${g.sides[1].name}`, when: gameDay(g.at), on: { league } }} list={gameList(g.at)} />;
   const more = <MorePicks g={g} league={league} leagueName={m.leagueName} event={event} moment={m.moment} held={m.held} asks={m.asks} couchId={m.couchId} meId={m.meId} proj={m.projection} players={m.players} onChanged={refresh} />;
   const games = <MatchupGames g={g} league={league} event={event} moment={m.moment} held={m.held} games={m.games} couchId={m.couchId} week={m.week} onChanged={refresh} />;
   // Live or over and in no game on it, with a longer game still taking you: On this game comes up, under Watch along and above the locked
@@ -106,6 +110,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
             <>
               <WatchPlate watching={m.held ? [] : m.watching} way={way} held={m.held} behind={m.behind} />
               <OtherWays way={way} held={m.held} league={league} event={event} />
+              <div className="mt-3 px-4">{sip}</div>
             </>
           )}
           {/* At the final, how the picks went leads (the result, then each one's outcome), the box after. While it's on, the game's own
@@ -133,7 +138,9 @@ export function MatchupScreen({ league, event }: { league: string; event: string
           {m.moment !== "pre" && !upFront && games}
           {/* Held, none of these once it's begun: Start a game on this one going at the final said it was over (the live test of 12-22). */}
           {!(m.held && begun) && (
-            <div className="mt-8 border-t border-border">
+            <div className="mt-8">
+              {m.moment === "pre" && <div className="px-4 pb-4">{sip}</div>}
+              <div className="border-t border-border" />
               {/* Before the start it's in More picks' fold (More ways to play), when that draws. */}
               {!(m.moment === "pre" && m.couchId && m.asks.length) && <StartRow league={league} leagueName={m.leagueName} event={event} moment={m.moment} />}
               {m.moment === "pre" && <QuietRow data="watch-pre" title="Watch along" line={way.just ? NOBODY : `${playsAnd}, from ${startWord(league)}`} onClick={way.watch} />}

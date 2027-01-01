@@ -777,11 +777,12 @@ function verdictOf(q, episode, facts, answers) {
   if (q.odds === 'likely' && v.state === 'known') return { ...v, could: couldBe(q, episode, facts) };
   return isBeat(q) ? beatVerdict(q, episode, facts, v) : v;
 }
-/** What a bet paying by how likely it is goes by, in the window it opens at: { of (how many it could be: the people still in, or the teams), last (the night the season ends) }. */
+/** What a bet paying by how likely it is goes by, in the window it opens at: { of (how many it could be: the people still in, or the teams), last (the night the season ends), best (going by the record: the likeliest person's chance, AnswerLogic.likeliest) }. */
 function couldBe(q, episode, facts) {
   const at = q.asked === 'once' ? facts.from : episode;
   const e = facts.episodes.get(at);
-  return { of: e ? (q.answer === 'group' ? e.teams : e.of) || 0 : 0, last: Number.isInteger(facts.endedAt) && facts.endedAt === at };
+  const best = q.record && typeof facts.likeliest === 'function' ? facts.likeliest(q, at) : 0;
+  return { of: e ? (q.answer === 'group' ? e.teams : e.of) || 0 : 0, last: Number.isInteger(facts.endedAt) && facts.endedAt === at, ...(best ? { best } : {}) };
 }
 /**
  * What a right bet returns, times what's on it: a fixed one its number, even money 2, and one paying by how likely it is worked out from `could` (couldBe's, or for an episode still to
@@ -794,7 +795,7 @@ function timesOf(q, could, answer) {
   if (q.answer === 'yesNo') return Likely.yesNoTimes(q.usual, norm(answer) === 'yes');
   if (!NAMES.includes(q.answer)) return 2;
   const c = could || { of: 0, last: false };
-  return Likely.nameTimes({ of: c.of, usual: q.usual, last: c.last && !!q.settle && q.settle.by === 'results' && q.settle.take === 'out', team: q.answer === 'group' });
+  return Likely.nameTimes({ of: c.of, usual: q.usual, last: c.last && !!q.settle && q.settle.by === 'results' && q.settle.take === 'out', team: q.answer === 'group', best: q.record ? c.best : 0 });
 }
 /** What a ticket pays with these parts ([{ q, could, answer }]), times what's on it. Two names on one bet come true twice as often, so they pay half (bet-times.ts says the same before it's placed). */
 const ticketTimes = (parts, most) => Likely.ticketTimes(parts.map((p) => (timesOf(p.q, p.could, p.answer) || 1) / (Array.isArray(p.answer) ? p.answer.length : 1)), most);

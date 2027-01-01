@@ -65,7 +65,7 @@ function Cell({ a, n: has, pic, mark, won, size, onTap, i, calm, fresh, theirs, 
           {/* (Its name has the place a picture would.) */}
           {spelled && <b className={`type-caption min-h-0 flex-1 overflow-hidden ${left ? "text-[#c9d1e0]" : ""} ${off ? "text-muted-foreground" : ""}`}><FitLine two="first" least={6} leading={0.95} tall sizes={!small ? [26, 22, 19, 16, 14] : tight(brief(n.name)) ? [11.5, 10.5, 9.5] : [16, 14, 12.5, 11]}>{small ? brief(n.name) : n.name}</FitLine></b>}
           {size === "face" && n && !bare && <b className="type-caption block"><FitLine two="first" least={12} leading={0.94} className="name-gap" sizes={[17, 16, 15, 14]}>{n.name}</FitLine></b>}
-          <span className={`type-caption block flex-none ${bare ? "mt-1" : ""} ${size === "face" ? "mt-1 text-[#c9d1e0]" : `max-h-[38px] overflow-hidden ${left ? "text-[#c9d1e0]" : ""}`}`}><FitLine two={spelled || "first"} least={9} leading={1} lines={long ? 3 : 2} className="name-gap" sizes={size === "face" ? [12, 11] : [12.5, 11.5, 11, 10]}>{a.short}</FitLine></span>
+          <span className={`type-caption block flex-none ${bare ? "mt-1" : ""} ${size === "face" ? "mt-1 text-[#c9d1e0]" : `max-h-[38px] overflow-hidden ${left ? "text-[#c9d1e0]" : ""}`}`}><FitLine two={spelled || "first"} least={9} leading={1} lines={long ? 3 : 2} className="name-gap" sizes={size === "face" ? [12, 11] : spelled && small && mark === "right" ? [10, 9.5, 9] : [12.5, 11.5, 11, 10]}>{a.short}</FitLine></span>
         </span>
       )}
     </>

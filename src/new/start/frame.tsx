@@ -19,6 +19,8 @@ interface FrameProps {
   over?: ReactNode;
   children: ReactNode;
   data?: string;
+  /** All of a phone on its side, past the phone's column (Take a sip: src/new/sip/list-page.tsx). */
+  wide?: boolean;
 }
 export function StartFrame(p: FrameProps) {
   const page = useOnPage();
@@ -42,7 +44,7 @@ function OnIt({ foot, over, children, data, findOver }: FrameProps & { findOver?
   );
 }
 
-function Over({ open, onClose, foot, over, children, data }: FrameProps) {
+function Over({ open, onClose, foot, over, children, data, wide }: FrameProps) {
   const popup = useRef<HTMLDivElement>(null);
   const keyboard = useKeyboardLift(open);
   useSheetHistory(open, onClose);
@@ -54,7 +56,7 @@ function Over({ open, onClose, foot, over, children, data }: FrameProps) {
           ref={popup}
           initialFocus={popup}
           data-start-frame={data ?? ""}
-          className="nd-fixed-x fixed inset-y-0 z-[78] flex flex-col bg-background text-foreground outline-none transition-transform duration-[380ms] ease-[cubic-bezier(.16,1,.3,1)] data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full motion-reduce:transition-none"
+          className={`${wide ? "inset-x-0" : "nd-fixed-x"} fixed inset-y-0 z-[78] flex flex-col bg-background text-foreground outline-none transition-transform duration-[380ms] ease-[cubic-bezier(.16,1,.3,1)] data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full motion-reduce:transition-none`}
           style={keyboard ? { bottom: "auto", height: keyboard.height } : undefined}
         >
           <div data-start-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]">

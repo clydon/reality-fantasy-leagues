@@ -25,7 +25,7 @@ const LEAGUE_TABLES = [
   // secret role, each episode's twist, the host's card, the couch's word, the line an over/under plays by, the bot's own calls, the votes
   // on a change. Then what the couch did and set.
   "secret_role_deals", "twist_choices", "host_cards", "couch_words", "question_lines", "bot_calls", "stage_change_votes", "seat_moves",
-  "midgame_calls", "midgame_call_answers", "sports_laps", "league_chat_reads", "couch_pictures", "test_couches", "test_players",
+  "midgame_calls", "midgame_call_answers", "midgame_asks", "sports_laps", "league_chat_reads", "couch_pictures", "test_couches", "test_players",
 ];
 const SEASON_TABLES = [
   "shows", "show_cuts", "show_formats", "show_seasons", "season_cast", "season_cast_changes", "season_decisions",
@@ -116,8 +116,8 @@ const NOT_KEPT = {
     live_preview_entries: "a way in to a preview, used once; empty in the app's database",
     live_preview_months: "the preview service's own count; empty in the app's database",
     preview_uses: "a count against the week's allowance",
-    sip_games: "a night's table of cards, with no points and nobody winning: over by the morning (0531)",
-    sip_taps: "who saw what happen on TV that night: nothing's counted from it, and it's nobody's to keep (0531)",
+    sip_games: "a night's list of things to sip at, with no points and nobody winning: over by the morning (0531, 0585)",
+    sip_taps: "who saw what happen on TV that night, from before Take a sip was a list: not read any more (0531)",
     story_sets: "which episodes our bot's writing or answering just now, and when it last did (0530): it works that out again; the questions and answers are story_questions, kept",
     late_moves: "a count of one night's late picks, for its limit; the picks themselves are kept where every pick is (0529)",
     phone_clocks: "how far each phone's clock is from the server's, learned again the next time it asks for anything (0529)",
@@ -216,6 +216,7 @@ const LATER_TABLES = {
   season_hours: { since: "0538", fill: null },
   season_calls: { since: "0539", fill: null },
   season_outs: { since: "0538", fill: null },
+  midgame_asks: { since: "0580", fill: null },
   season_awards: { since: "0563", fill: null },
   award_nominees: { since: "0563", fill: null },
   award_reads: { since: "0563", fill: null },

@@ -22,15 +22,16 @@ const { needPositions } = jiti("../src/lib/sports/your-way.ts");
 const NOT_SET = {
   // What the kind that's picked is, or what the server fills in.
   spec: "which version of the shape it's written in", preset: "the kind that was picked", part: "a part of one game: a watch along's own", "span.from.at": "filled in once data says when the stage starts", "span.to.at": "filled in once data says when the stage starts",
-  "get.by": "the kind that was picked", "score.captain.from": "filled in where one's put in a game that's going: from the next one on", "score.roles.deal": "one value", "score.bounty.on": "one value",
+  "get.by": "the kind that was picked", "get.budget.holds": "the kind that was picked", "score.captain.from": "filled in where one's put in a game that's going: from the next one on", "score.roles.deal": "one value", "score.bounty.on": "one value",
   // Dropped (BACKLOG 1165): one that has it still shows it, in its own settings.
   "score.roles": "no new game has secret roles (start-gallery/no-screen.js)", "score.roles.count": "no new game has secret roles (start-gallery/no-screen.js)", "score.roles.name": "no new game has secret roles (start-gallery/no-screen.js)", "score.roles.points": "no new game has secret roles (start-gallery/no-screen.js)", "score.roles.on": "no new game has secret roles (start-gallery/no-screen.js)", "score.roles.reveal": "no new game has secret roles (start-gallery/no-screen.js)", "score.roles.mates": "no new game has secret roles (start-gallery/no-screen.js)",
+  // Prices that move on people you already have (docs/design-round/salary-cap-spec.md): one that has them still shows them, in its own settings.
+  ...Object.fromEntries(["ceiling", "gone", "left", "trade", "trade.fee"].map((k) => [`get.budget.${k}`, "no new game has prices that move (start-gallery/no-screen.js)"])),
   // A game in stages is picked as one; each stage has settings of its own.
   "stages[].id": "picked on the wall", "stages[].name": "picked on the wall", "stages[].game": "its own settings", "stages[].side": "picked on the wall", "stages[].alongside": "picked on the wall", "stages[].season": "picked on the wall",
   "stages[].on.again": "picked on the wall", "stages[].side.held": "picked on the wall", "stages[].season.show": "picked on the wall", "stages[].season.number": "picked on the wall",
   // Nothing to press for it yet, so no new game has it (start-gallery/no-screen.js).
   "get.keep": "no screen to say who's kept", "get.keep.each": "no screen to say who's kept", "get.keep.from": "no screen to say who's kept", "get.keep.cost": "no screen to say who's kept", "get.keep.fallback": "no screen to say who's kept",
-  "get.budget.holds": "no screen to pick a team at what you paid",
   "rank.teams.made": "no screen to pick a side", "extras.seats": "no screen to join somebody's team", "extras.seats.people": "no screen to join somebody's team", "extras.changes.ok": "no screen to say yes to a new draft", "card.closes": "a host's, who has no screen", "card.hostAnswers": "a host's, who has no screen",
   // Gone, or the season's.
   "extras.changes.unanswered": "goes with somebody saying yes", "extras.hideStarters": "how it's run, not what it is: Lineups stay hidden, in Advanced, sent as it starts (start-board.ts startWith)",

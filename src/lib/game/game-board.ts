@@ -424,12 +424,19 @@ function seasonCell(s: Spec, se: BoardSeason, f: BoardFacts): Cell {
 // ---------- the rest ----------
 
 const WAYS = { snake: "Draft in turns", blind: "Secret draft", draw: "From a hat", auction: "Draft by bids" } as const;
+/** Three people for $100: what you paid is what they cost while they're yours (game-spec paidOf). */
+export const holdsPaid = (s: Spec): boolean => s.get?.budget?.holds === "paid";
 /** What happens when somebody of yours is out; null where nothing could (one night, a sport's game with no waivers). */
 function outCell(s: Spec, se: BoardSeason, f: BoardFacts): Cell | null {
   if (once(s)) return null;
   const w = has(s.extras?.waivers) ? s.extras.waivers : null;
   const swaps: number = w && w.windows?.schedule !== "manual" ? (w.windows?.swaps ?? 0) : 0;
   const cell = (name: string, to: Extract<Draw, { as: "out" }>["to"]): Cell => ({ id: "out", w: 4, name, draw: { as: "out", to } });
+  // What you paid holds: whoever goes home's always replaced, and what's yours to choose is how many can be changed besides.
+  if (holdsPaid(s)) {
+    const n = w ? swaps : 1;
+    return n ? cell(n >= (s.get.each ?? 3) ? "Change anybody" : `Change ${n} each ${se.part}`, "swap") : cell("Pick new", "new");
+  }
   if (f.sport) return w && (swaps > 0 || w.replace !== "never") ? cell(w.daily ? "Waivers, daily" : f.waivers ? `Waivers, ${f.waivers}` : "Waivers", "swap") : null;
   if (!w) return cell("Out is out", "none");
   if (has(w.from)) {
@@ -485,7 +492,8 @@ export function cellsOf(s: Spec, se: BoardSeason, f: BoardFacts = {}): Cell[] {
     const out = outCell(s, se, f);
     if (out) small.push(out);
     const way = (s.get.order ?? "snake") as keyof typeof WAYS;
-    put("way", WAYS[way] ?? WAYS.snake, { as: "way", way: way in WAYS ? way : "snake" });
+    // (There's no draft where you pay for who you want: you pick them.)
+    if (!holdsPaid(s)) put("way", WAYS[way] ?? WAYS.snake, { as: "way", way: way in WAYS ? way : "snake" });
     if (has(s.get.across)) put("spread", spreadSays(s, f), { as: "spread" });
     if (has(s.get.groups)) put("slots", s.get.groups.slots > 1 ? `Plus ${s.get.groups.slots} ${slotSays(f)}s` : `Plus a ${slotSays(f)}`, { as: "pair", n: s.get.groups.slots ?? 1, of: f.pairs === false ? 3 : 2 });
     if (has(s.get.keep)) put("keepers", `Keep ${s.get.keep.each}`, { as: "keep", n: s.get.keep.each });

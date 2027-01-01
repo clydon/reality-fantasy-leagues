@@ -9,7 +9,8 @@ import { askWith, whenYours, type By } from "@/lib/sports/ask-words";
 import { Avatar } from "../../ui/bars";
 import { headshotOf, Shot } from "./parts";
 
-const YOU = "you";
+/** You, by the name of your own face: a room's is plain "you", a couch's is yours like anybody's. */
+const you = (by: By) => by.me ?? "you";
 const Faces = ({ ids, size }: { ids: string[]; size: number }) => (
   <span className="flex flex-none items-center gap-1" aria-hidden>
     {ids.map((x) => (
@@ -44,14 +45,14 @@ export function AskList({ items, league, onAsk }: { items: { item: AskItem; /** 
 }
 
 /** Yours, while it waits: the question, when it comes, and what you can do about it. Faces of those before it only where they're people you know: of strangers it's how many, in the words. */
-export function AskWaiting({ words, by, ahead, at, children }: { words: string; by: By; ahead: By[]; at: string; /** The two buttons. */ children: ReactNode }) {
+export function AskWaiting({ words, by, ahead, at, later = false, children }: { words: string; by: By; ahead: By[]; at: string; /** Further on than you are: after what your friends have had already. */ later?: boolean; /** The two buttons. */ children: ReactNode }) {
   const before = ahead.every((a) => a.names.length) ? ahead.map((a) => a.faces[0]) : [];
   const most = 4;
   return (
     <>
       <div data-ask-waits={ahead.length} className="rounded-[3px] bg-foreground/[.06] px-3.5 py-3">
         <b className="type-title block text-balance text-num leading-[1]">{words}</b>
-        <p className="mt-2 text-pretty text-row text-muted-foreground">{whenYours(by, ahead, at)}</p>
+        <p className="mt-2 text-pretty text-row text-muted-foreground">{whenYours(by, ahead, at, later)}</p>
       </div>
       {(before.length > 0 || by.faces.length > 0) && (
         <div className="mt-3 flex items-center gap-2" aria-hidden>
@@ -63,7 +64,7 @@ export function AskWaiting({ words, by, ahead, at, children }: { words: string; 
           {before.length > most && <span className="text-body-small font-bold text-muted-foreground">+{before.length - most}</span>}
           {before.length > 0 && <ChevronRight className="size-4 flex-none text-muted-foreground" />}
           <span className="rounded-[3px] outline-2 outline-foreground">
-            <Avatar id={YOU} name="" size={36} />
+            <Avatar id={you(by)} name="" size={36} />
           </span>
           {/* As many as there's room for at 360. */}
           {by.faces.slice(0, before.length ? 5 - Math.min(before.length, most) : 6).map((x) => (
@@ -79,7 +80,7 @@ export function AskWaiting({ words, by, ahead, at, children }: { words: string; 
 /** Whoever's asking, where the question's own picture would be: their face, and a second's behind it where they aren't the only one. Null where there's nobody to show: of a crowd of strangers a face by itself
  *  isn't fair to anybody, and the question's own picture is there. */
 export function AskedFaces({ by, size = 40 }: { by: By; size?: number }) {
-  const [one, two] = [...(by.you ? [YOU] : []), ...by.faces];
+  const [one, two] = [...(by.you ? [you(by)] : []), ...by.faces];
   if (!one) return null;
   if (!two) return <Avatar id={one} name="" size={size} />;
   const [big, small] = [Math.round(size * 0.72), Math.round(size * 0.68)];

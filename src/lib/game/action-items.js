@@ -12,7 +12,7 @@ const { calledOf } = require("./cast-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { askedToPick, seatDone } = require("./seat-done.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
-const { replaceWords } = require("./replace-words.js");
+const { replaceWords, teamWords } = require("./replace-words.js");
 
 // Everything in one league that's waiting on this player right now, as a pure function of league
 // state. Most urgent first: turns (others are waiting on you) before weekly choices (a deadline, but
@@ -46,7 +46,8 @@ function actionItems(state, playerId, seenThrough, opts = {}) {
 // blind draft (shared teams, everyone picks in private), a draw or an auction; null for a game with nothing to draft.
 function draftKindOf(state) {
   const get = StateLogic.gameOf(state).get;
-  if (get.by !== "draft") return null;
+  // (Where what you paid is what they cost nobody drafts: everybody has a first team to pick, and it's a turn like any other. PaidLogic, newItems.)
+  if (get.by !== "draft" || StateLogic.PaidLogic.on(state)) return null;
   if (get.order === "draw") return "draw";
   if (get.order === "auction") return "auction";
   return get.own === "shared" ? "blind" : "snake";
@@ -254,6 +255,14 @@ function newItems(state, playerId, seenThrough, now) {
   const A = StateLogic.AsYouGoLogic;
   const w = A.window(state, playerId, Number.isInteger(seenThrough) ? seenThrough : null, now);
   if (!w || (w.watch && A.unfilled(state, now).some((x) => x.playerId === playerId))) return [];
+  // A first team, where what you paid is what they cost (PaidLogic): empty places are empty places, and there's nobody in them to name. (Somebody who's only taken
+  // one of theirs out owes nothing: whoever it was stays.)
+  const P = StateLogic.PaidLogic, seat = P.on(state) ? P.at(state, playerId, w.after) : null;
+  if (seat && seat.first) {
+    return P.owed(seat) && P.short(state, playerId, w.after)
+      ? [{ kind: "pickup", first: true, text: teamWords(seat.places, seat.team.length), by: w.until, deadline: w.until, detail: "pick your team", episode: w.after + 1, watch: w.watch }]
+      : [];
+  }
   const view = StateLogic.GhostLogic.viewFor(state, playerId, w.after);
   const asked = A.askedBy(state, playerId, w.after).out;
   const lossIds = askedToPick(view, playerId, w.after).lossIds.filter((id) => !asked.includes(id));
@@ -270,7 +279,7 @@ function liveItems(state, playerId, seenThrough) {
   const done = (type.hasActiveRoster || type.hasWeeklyPicks) && !!seatDone(state, playerId, seenThrough);
 
   // Draft: a snake-draft turn, or a blind draft still open to your picks (a draw, A10 part 3: nothing to do, the draw deals).
-  if (type.hasRoster && StateLogic.isDraftStarted(state)) {
+  if (type.hasRoster && StateLogic.isDraftStarted(state) && !StateLogic.PaidLogic.on(state)) {
     if (StateLogic.BlindDraftLogic.on(state)) {
       const B = StateLogic.BlindDraftLogic;
       if (!B.isRevealed(state) && B.eligiblePlayers(state).some((p) => p.id === playerId) && !B.hasLocked(state, playerId)) {
@@ -301,7 +310,7 @@ function liveItems(state, playerId, seenThrough) {
     if (ep && !StateLogic.ActiveRosterLogic.isLineupLocked(state, ep.id)) {
       const available = state.castaways.filter((c) => c.ownerIds.includes(playerId) && c.status !== "eliminated");
       const fielded = StateLogic.activeRosterLineupFor(state, ep.id, playerId).filter((id) => available.some((c) => c.id === id));
-      const need = Math.min(StateLogic.ActiveRosterLogic.activeSlots(state), available.length);
+      const need = Math.min(StateLogic.ActiveRosterLogic.activeSlots(state, ep.number), available.length);
       // Behind, a gap is news: someone of theirs went home in an episode they haven't watched. So only whether a lineup stands at all is
       // said, as the show's strip says it (game-view.ts aheadOf's `has`), never how many places are empty (the due check, 2026-12-23).
       if (Number.isInteger(seenThrough) && seenThrough < StateLogic.SpoilerLogic.latestWithResults(state)) {

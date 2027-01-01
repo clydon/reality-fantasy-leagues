@@ -39,9 +39,8 @@ import { alone, boardOf, movedTo, openToAll, settingOf, spanOf, type Door, type 
 import { showLengths } from "./lengths";
 import { ShowWall, type StartWallProps, type Verdict, type WallAt } from "./show-wall";
 import { SportWall } from "./sport-wall";
-import { SipDeal } from "../sip/deal-page";
+import { SipList } from "../sip/list-page";
 import { gameDay } from "../sip/when";
-import { useOpenSportLive } from "../sports/live-open";
 import { WallStop, WallWaiting } from "./stop";
 import { useOn } from "./use-on";
 import { useStart } from "./use-start";
@@ -132,7 +131,6 @@ type Page = { k: "sip" } | { k: "one" } | { k: "own" } | { k: "words" } | { k: "
 
 function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; onOpenChange: (o: boolean) => void; on: On; start: StartCtx; waiting: boolean }) {
   const { gm, o, input, sport } = on;
-  const nav = useNav();
   const { data: home } = useHome();
   const pg = input.pg;
   const bases = sport ? sport.bases : gm.BASES;
@@ -310,21 +308,19 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
 
   // ---------- drawn ----------
   const invite = input.couch.id ? () => openCouchSheet({ kind: "invite", couchId: input.couch.id! }) : undefined;
-  // Take a sip: on the episode you'd watch along next, or the game it's on. It's no game of the engine's: its deal is all there is to it.
+  // Take a sip: on the episode you'd watch along next, or the game it's on. It's no game of the engine's: its list is all there is to it.
   const night = useWatchCard(input.seasonId, input.couch.id, !sport).data?.episode ?? null;
-  const openLive = useOpenSportLive();
   const sipping = sport ? !!game?.id : !!night;
   const sipPage = (isOpen: boolean, over: ReactNode) => {
-    const couch = (home?.couches.find((c) => c.id === input.couch.id)?.members ?? []).map((m) => ({ id: m.userId, name: m.name }));
-    const at = { open: isOpen, onClose: back, over, couch };
+    const at = { open: isOpen, onClose: back, over };
     if (sport)
       return game?.id ? (
-        <SipDeal {...at} place={{ league: sport.league, event: game.id, couchId: input.couch.id }} name={matchName(game, marks)} when={gameDay(game.at ?? null)} on={{ league: sport.league }} onWatch={() => (onOpenChange(false), openLive(sport.league, game.id!))} />
+        <SipList {...at} place={{ league: sport.league, event: game.id, couchId: input.couch.id }} name={matchName(game, marks)} when={gameDay(game.at ?? null)} on={{ league: sport.league }} />
       ) : null;
     if (!night) return null;
     const art = here?.show.backdropUrl || here?.show.artUrl || o.artUrl;
     return (
-      <SipDeal {...at} place={{ seasonId: input.seasonId, n: night, couchId: input.couch.id }} name={input.show} when={epOf(input, night, "long")} on={{ seasonId: input.seasonId, art: art ?? null, name: input.show }} onWatch={() => (onOpenChange(false), nav.push(paths.watch(input.seasonId, night)))} />
+      <SipList {...at} place={{ seasonId: input.seasonId, n: night, couchId: input.couch.id }} name={input.show} when={epOf(input, night, "long")} on={{ seasonId: input.seasonId, art: art ?? null, name: input.show }} />
     );
   };
   const shared: Pick<OneProps, "starting" | "people" | "marks" | "onInvite"> = { starting, people, marks, onInvite: invite };

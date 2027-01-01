@@ -478,7 +478,8 @@ const SPORT_WAITS = { 'get.order': { auction: 'now' } };
 //           likely (the user, 2026-12-31: "what a bet pays follows how likely it is"), worked out for each episode and known before
 //           staking (likely.js): somebody by name by how many it could be, a yes or no by how often it's happened on the show, a ticket
 //           its parts multiplied (`legs.most` times at the most). `usual` is what it goes by, put in when the game's made: a yes or no's share of episodes (0 to 1),
-//           a name's how many it usually is at once
+//           a name's how many it usually is at once. `record: true` (2027-01-01; a new game's, so one going pays as it did): a name for something that happens to them pays
+//           less once somebody keeps doing it, by how often the likeliest person has so far this season (likely.js likeliest); one number a question, whoever you name
 //   teams   { moment, ask, points } (asked each, one person, settled by who a moment happened to): in an episode they go into in teams, so nobody
 //           can win it alone, it's asked of the teams instead: `ask`, settled by `moment`, the show's own moment for a team's win, worth `points` (the question's own where it doesn't say).
 //           askOf makes it two questions, `<id>` and `<id>.team`, and one of them is asked an episode (AnswerLogic.asksIn)
@@ -1715,8 +1716,8 @@ function byTeams(ask) {
     if (!isObj(q) || !isObj(q.teams)) return [q];
     two.add(q.id);
     // (A bet on a team is never split: it's one of two or three.)
-    const { teams, split, usual, ...rest } = q;
-    return [{ ...rest, ...(split ? { split } : {}), ...(usual === undefined ? {} : { usual }), when: 'alone' }, { ...rest, ...(isNum(teams.points) ? { points: teams.points } : {}), id: teamId(q.id), ask: teams.ask, answer: 'group', settle: { ...q.settle, moment: teams.moment }, when: 'teams' }];
+    const { teams, split, usual, record, ...rest } = q;
+    return [{ ...rest, ...(split ? { split } : {}), ...(usual === undefined ? {} : { usual }), ...(record ? { record } : {}), when: 'alone' }, { ...rest, ...(isNum(teams.points) ? { points: teams.points } : {}), id: teamId(q.id), ask: teams.ask, answer: 'group', settle: { ...q.settle, moment: teams.moment }, when: 'teams' }];
   });
   // A ticket takes whichever of the two is asked: no more parts than it had.
   const out = flat.map((q) => (isTicket(q) && isObj(q.settle) && Array.isArray(q.settle.of) && q.settle.of.some((id) => two.has(id))
@@ -2952,7 +2953,7 @@ function specProblems(spec, ctx, opts) {
   if (s.count !== null) {
     const drafted = count === 'start' || count === 'all' || count === 'best';
     // Cast properties (chunk 5): a lineup's or best ball's slots (count.slots) beside its count.
-    const keysBut = Object.keys(s.count).filter((k) => k !== 'slots');
+    const keysBut = Object.keys(s.count).filter((k) => k !== 'slots' && k !== 'upTo');
     if (!count || keysBut.length !== 1) add('count', 'count is one of { start: n }, { all: true }, { pick: true }, { best: n }');
     else if (s.count.slots !== undefined && count !== 'start' && count !== 'best') add('count.slots', 'Slots go with a lineup ({ start: n }) or best ball ({ best: n })');
     else if (drafted && get.by !== 'draft') add('count', `{ ${count} } counts a draft's`);
@@ -2960,6 +2961,7 @@ function specProblems(spec, ctx, opts) {
     else if ((count === 'start' || count === 'best') && !(isInt(s.count[count], 1) && (!isInt(get.each, 1) || s.count[count] <= get.each))) add(`count.${count}`, `It counts 1 to the ${get.each || 'number'} drafted`);
     else if ((count === 'all' || count === 'pick') && s.count[count] !== true) add(`count.${count}`, `${count} is true`);
     else if (s.count.slots !== undefined) slotsProblems(s.count.slots, s.count[count]).forEach(([at, p]) => add(`count.slots${at}`, p));
+    if (s.count.upTo !== undefined && !(s.count.upTo === 'half' && count === 'start' && s.count.slots === undefined)) add('count.upTo', "No more start than half of who's left: half, for a lineup you set with no places in it");
   }
 
   // score and rank
@@ -3366,6 +3368,9 @@ function questionProblems(q, at, s, ids, league) {
     if (q.odds !== 'likely' || q.answer === 'ticket') add('usual', 'Only a bet paying by how likely it is goes by what usually happens');
     else if (!isNum(q.usual) || q.usual < 0 || q.usual > (q.answer === 'yesNo' ? 1 : MAX_PICK)) add('usual', q.answer === 'yesNo' ? 'How often it happens: 0 to 1, a share of episodes' : `How many it usually is at once: 0 to ${MAX_PICK}`);
   }
+  if (q.record !== undefined && !(q.record === true && q.odds === 'likely' && q.answer === 'person' && isObj(q.settle) && q.settle.by === 'moment' && q.settle.take === 'who')) {
+    add('record', "Only a bet on who something happens to, paying by how likely it is, goes by who keeps doing it: true, or left out");
+  }
   // Asked of the teams while they're in teams.
   if (q.teams !== undefined) {
     const t = q.teams;
@@ -3553,7 +3558,7 @@ const KEYS = {
   windows: ['schedule', 'every', 'swaps'],
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
-  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'usual', 'teams', 'split', 'share', 'rollover', 'shrink', 'book', 'awards', 'longShots', 'left', 'films', 'opens', 'early', 'since', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
+  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'usual', 'record', 'teams', 'split', 'share', 'rollover', 'shrink', 'book', 'awards', 'longShots', 'left', 'films', 'opens', 'early', 'since', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
   settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about', 'ways', 'points', 'byPosition'],
   beat: ['by', 'none'],
 };
@@ -3946,7 +3951,7 @@ function holdsProblems(b, s) {
     if (middle * each > b.total) out.push(['.ceiling', `Before anyone's scored everyone costs ${middle}, so a team of ${each} would cost ${middle * each}, more than the ${b.total} everyone has: a highest price of at most ${ceilingFor(b.total, each, b.floor)} fits`]);
   }
   const w = isObj(s.extras) && isObj(s.extras.waivers) ? s.extras.waivers : null;
-  if (w && (w.replace !== 'always' || w.from !== undefined)) out.push(['.holds', "Where what you paid holds, whoever goes home is always replaced, from the start: waivers' replace 'always'"]);
+  if (w && (w.replace !== 'always' || w.from !== undefined)) out.push(['.holds', "Where what you paid holds, whoever goes home is always replaced, from the start"]);
   return out;
 }
 

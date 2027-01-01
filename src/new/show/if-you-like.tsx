@@ -78,16 +78,19 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
   if ((plays && wv.isPending) || (more && lk.isPending)) return null;
   const items: Item[] = [];
   // One of yours for somebody free, right here (replace/): who goes, then who comes in.
-  for (const g of swapsNow(wv.data?.games ?? []))
+  for (const g of swapsNow(wv.data?.games ?? [])) {
+    // (Three people for $100: who's worth having is a matter of what they cost, which is on its own page.)
+    const cap = show.play?.find((x) => x.leagueId === g.leagueId)?.cap;
     items.push({
       key: "swap",
-      what: `swap a player in ${g.name}`,
-      short: "a swap",
-      title: "Swap a player",
-      line: [g.name, swapWhy(g.turn!), `until ${whenOf(g.turn!, show.words).until}`.replace(/(\d) ([AP]M)/, "$1 $2")],
+      what: cap ? `change one in ${g.name}` : `swap a player in ${g.name}`,
+      short: cap ? "a change" : "a swap",
+      title: cap ? "Change one" : "Swap a player",
+      line: [g.name, cap ? null : swapWhy(g.turn!), `until ${whenOf(g.turn!, show.words).until}`.replace(/(\d) ([AP]M)/, "$1 $2")],
       go: () => openPick({ leagueId: g.leagueId, swap: true }),
       away: (on) => waivers.away(seasonId, [{ leagueId: g.leagueId, periodId: `swap:${g.turn!.after}` }], on),
     });
+  }
   for (const l of more ? (lk.data?.likes ?? []) : []) {
     // In a game that scores the calls they're its move, and due.
     if (l.kind === "calls" && show.games.some((g) => g.yourRole && g.gameType === "weekly-calls")) continue;

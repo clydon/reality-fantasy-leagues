@@ -4,6 +4,7 @@
 'use strict';
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ../game-spec/schema.js */
 const { KIND_GROUPS, KIND_LINES } = require('./menu.js');
+const { NIGHT_ORDER } = require('./leads.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 /** What people reach for first; the rest follow by group. ("What happens next?" is any show's, and a story's first: STORY_ORDER.) */
@@ -13,14 +14,13 @@ const SEASON_ORDER = ['winners', 'films-hat', 'fantasy', 'outlast', 'draft', 'se
  *  page still takes it down to one. [how long it takes you before it starts, a line of its own where the season's wouldn't be so] */
 const NIGHT = {
   quick: { winners: ['2 min', 'Who wins each award'], 'films-hat': ['10 sec', 'Nothing to pick'], see: ['1 min', 'Five guesses'], out: ['10 sec', 'Pick one'], sheet: ['1 min', 'About tonight'], sip: ['10 sec', 'See it, sip'], own: ['1 min', 'Ask anything'], overunder: ['10 sec', 'Higher or lower?'], pool: ['10 sec', 'Pick 1 who stays'], most: ['10 sec', 'Name one person'], confidence: ['1 min', 'Name five'], pot: ['10 sec', 'Right ones share'], calls: ['1 min', 'Who goes, who’s safe'], beatbot: ['10 sec', 'Outguess it'], solo: ['10 sec', 'Just you'], bingo: ['1 min', 'Tick what happens'] },
-  team: { draft: ['5 min', '3 people each'], few: ['1 min', 'Fantasy points'], cap: ['3 min', '$100 for a team'], picks: ['10 sec', 'Get their points'], onemoment: ['1 min', 'One thing scores'], bestball: ['1 min', 'Your best 3 count'], objectives: ['1 min', 'Hit the goals'], reverse: ['1 min', 'First out scores'], auction: ['5 min', 'Bid for people'] },
+  team: { draft: ['5 min', '3 people each'], few: ['1 min', 'Fantasy points'], cap: ['1 min', '3 people for $100'], picks: ['10 sec', 'Get their points'], onemoment: ['1 min', 'One thing scores'], bestball: ['1 min', 'Your best 3 count'], objectives: ['1 min', 'Hit the goals'], reverse: ['1 min', 'First out scores'], auction: ['5 min', 'Bid for people'] },
   bets: { bank: ['2 min', 'Bet on guesses'], parlay: ['1 min', 'Both right: ×3'], props: ['2 min', 'A few bets'], double: ['10 sec', 'Risk your points'] },
   twist: { majority: ['1 min', 'Say what they’ll say'], coop: ['1 min', 'You vs the show'], host: ['3 min', 'You ask'], teams: ['5 min', 'Split into sides'], h2hpicks: ['10 sec', 'Pick vs pick'], bounty: ['5 min', 'Vote theirs out'] },
 };
 const NIGHT_GROUPS = [['quick', 'Quick'], ['team', 'Pick people'], ['bets', 'Bets'], ['twist', 'Twists']];
-const NIGHT_ORDER = ['winners', 'films-hat', 'see', 'draft', 'few', 'picks', 'sheet', 'sip', 'bank', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
 /** Room for a word or two more than under a small picture (menu.js KIND_LINES). */
-const LINES = { calls: 'Who goes, who’s safe', split: 'How the jury votes', majority: 'Say what they’ll say', bank: 'Bet on anything', few: 'Fantasy points', own: 'Ask anything' };
+const LINES = { calls: 'Who goes, who’s safe', split: 'How the jury votes', majority: 'Say what they’ll say', bank: 'Bet on anything', few: 'Fantasy points', own: 'Ask anything', cap: '3 people for $100' };
 /** A story's: what somebody can say of an episode nobody's written up yet, then whatever goes by the things somebody's added to count on it. (Trivia is on Tonight for every other show; here it's a game too, with so
  *  much of the rest about who goes home or what they did.) */
 const STORY_ORDER = ['see', 'majority', 'trivia', 'sip', 'own'];
@@ -60,9 +60,10 @@ const grouped = (groups, kinds) => ({ groups: groups.map(([id, name]) => ({ id, 
 /**
  * A show's wall. `state(id)`: its verdict here for this long ({ state, need, bots }, start-gallery's galleryFor). `one`: just one episode. `each`: how a season's comes round.
  * A kind it doesn't lead with (its verdict's `gone`) is in `typed` instead, to be found by typing; one for the watch along's there alone (`along`: this is the watch along's). `story`: it's a story.
- * `own`: your own question can be asked here. `sip`: there's a night of it to watch along. `playing`: the kinds the couch has going here already. `goes`: somebody's voted out on it.
+ * `leads`: what this show leads with for this long, and the order of the rest (leads.js): first, and larger (`lead`: who it's for), each place by the first that plays here. None said: one first, by how the
+ * rest stand. `own`: your own question can be asked here. `sip`: there's a night of it to watch along. `playing`: the kinds the couch has going here already. `goes`: somebody's voted out on it.
  */
-function showWall({ bases, state, one = false, each = 'Weekly', own = false, playing = new Set(), goes = true, sip = false, story = false, along = false }) {
+function showWall({ bases, state, leads = null, one = false, each = 'Weekly', own = false, playing = new Set(), goes = true, sip = false, story = false, along = false }) {
   const byId = new Map(bases.map((b) => [b.id, b]));
   const quiz = one ? 'quick' : 'each';
   const groups = (one ? Object.entries(NIGHT).map(([g, of]) => [g, Object.keys(of)]) : KIND_GROUPS.map((g) => [g.id, g.kinds])).map(([g, of]) => [g, story && g === quiz ? [...of, 'trivia'] : of]);
@@ -81,6 +82,18 @@ function showWall({ bases, state, one = false, each = 'Weekly', own = false, pla
   if (sip && (one || story)) kinds.push({ ...SIP, group: quiz, ...(one ? {} : { often: 'Any night' }) });
   if (own) kinds.push({ id: 'own', group: one ? 'quick' : 'each', name: 'Your own', line: LINES.own, often: one ? '1 min' : each, need: null, bots: 0, n: null });
   const order = one ? NIGHT_ORDER : SEASON_ORDER;
+  if (leads) {
+    const on = new Map(kinds.map((k) => [k.id, k])), top = [];
+    for (const place of leads.leads) {
+      const here = place.filter((x) => on.has(x.id) && !top.some((t) => t.id === x.id));
+      // (One that plays as it is before one bots would have to make up.)
+      const x = here.find((y) => !on.get(y.id).need) ?? here[0];
+      if (x) top.push({ ...on.get(x.id), lead: x.why });
+    }
+    const rest = kinds.filter((k) => !top.some((t) => t.id === k.id));
+    const then = [...leads.order, ...(story ? STORY_ORDER : []), ...order];
+    return { ...grouped(one ? NIGHT_GROUPS : KIND_GROUPS.map((g) => [g.id, g.name]), [...top.filter((k) => !playing.has(k.id)), ...top.filter((k) => playing.has(k.id)), ...inOrder(rest, then)]), typed };
+  }
   const all = led(inOrder(kinds, story ? [...STORY_ORDER, ...order.filter((id) => !STORY_ORDER.includes(id))] : order), playing);
   return { ...grouped(one ? NIGHT_GROUPS : KIND_GROUPS.map((g) => [g.id, g.name]), all), typed };
 }

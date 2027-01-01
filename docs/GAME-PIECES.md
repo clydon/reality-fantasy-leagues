@@ -149,7 +149,8 @@ Beside a draft, optional:
 - **Prices** `budget: { total, floor, ... }`: everyone's `total` (1 to 1,000) and the lowest price or bid (`floor`).
   - With `order: "auction"`: what someone costs is the winning bid; a team the bids didn't fill is filled at the floor or left
     short (`fallback: fill | short`).
-  - With any other order, a **salary cap**: each person's price comes from their points so far by the game's rules, `floor` to
+  - With any other order, a **salary cap** whose prices move on people you already have (dropped from every new game on 2027-01-01, as
+    buying and selling below is: start-gallery/no-screen.js; what's offered is `holds: "paid"`, below): each person's price comes from their points so far by the game's rules, `floor` to
     `ceiling`, and a team's prices together stay within `total`; someone gone home counts as nothing or their last price
     (`gone`: `zero` or `last`). Needs a draft scored by moments (scored by place, everyone still in has the same points).
   - Add `trade: { fee }` for a **stock market**: buy and sell each week at the data's prices; its trades are its waiver windows'
@@ -245,7 +246,7 @@ Of what you hold, what scores. One of:
 | `count` | What counts | Goes with |
 |---|---|---|
 | `{ "all": true }` | your whole team | a draft (Outlast) |
-| `{ "start": n }` | the n you start each episode (a lineup); the rest sit on the bench | a draft; 1 to 8 starters, a bench of up to 6 |
+| `{ "start": n }` | the n you start each episode (a lineup); the rest sit on the bench | a draft; 1 to 8 starters, a bench of up to 6. With `"upTo": "half"`, never more than half of who's still on the show going into an episode (three, then two, then one; at the least one): a lineup left as it was plays its first ones |
 | `{ "best": n }` | your best n each episode, worked out for you (best ball, no lineups) | a draft; 1 to 8 |
 | `{ "pick": true }` | your pick | a pick |
 | `null` | nothing is held | a card, or `none` |
@@ -571,6 +572,10 @@ On one question:
   usually is at once (`usual`), at least 1.5; a team out of two or three, a little under how many there are. A yes or no: by how often
   it's happened on the show (`usual`, the share of its last five seasons' episodes). A ticket: its parts multiplied, no `pays` of its
   own. Nothing under 1.1 or over 10. Start a game fills `usual` in from the show's own seasons (`show-often.ts`).
+  `record: true` (2027-01-01, on every new game's "who does it" bet; one going before it pays as it did): less once somebody keeps
+  doing it. How often the likeliest person still in has done it, out of the season's episodes so far it happened in, less what luck
+  could come to, and half an episode's lean on the even share (`likely.js` `likeliest`). Never more than `usual` alone would pay, and
+  one number a question, whoever you name. Who goes home, a team and a yes or no never go by it.
 - `teams: { moment, ask, points? }` (note 1221): while the cast plays in teams nobody can win the question's moment alone, so it's asked
   of the teams instead ("Which tribe wins immunity?"), settled by the whole team's own moment, for its own points.
 - `beat: { by: "bot", none }`: played against the bot's own call (see "The players' own mechanics").
@@ -1024,7 +1029,7 @@ a few fields on top (every one of these plays now):
 | Names out of a hat | Outlast, `get: { ..., "order": "draw" }` |
 | Auction | Outlast, `get: { ..., "order": "auction", "budget": { "total": 100, "floor": 1 } }` |
 | Salary cap | Weekly Lineup, `get: { by: "draft", each: 3, order: "blind", own: "shared", budget: { total: 100, holds: "paid" } }`, `count: { best: 3 }` |
-| Stock market | Weekly Lineup, `budget: { total: 100, floor: 5, ceiling: 25, trade: { fee: 0 } }`, `rank: { by: "worth" }` |
+| Stock market (no new game since 2027-01-01) | Weekly Lineup, `budget: { total: 100, floor: 5, ceiling: 25, trade: { fee: 0 } }`, `rank: { by: "worth" }` |
 | A pool with lives, a buyback and a mulligan | Survival Pool, `score: { ..., lives: 2, buyback: { times: 1, before: { phase: "merged" }, cost: 0 }, mulligans: 1 }`, `rank: { by: "standing" }` |
 | Split the pot | a game of calls, `points: 10, share: "split"` |
 | Parlay | two questions, `score: { by: "answers", parlays: [{ of: ["boot", "imm"], times: 3 }] }` |

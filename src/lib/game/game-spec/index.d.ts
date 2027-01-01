@@ -91,7 +91,7 @@ export type SpecGet =
   | { by: "squares"; grid?: 10 | 5; take?: "pick" | "deal"; each?: number };
 
 export type SpecCount =
-  | { start: number; slots?: LineupSlot[] }
+  | { start: number; slots?: LineupSlot[]; /** Never more than half of who's left going into an episode (and never fewer than one). */ upTo?: "half" }
   | { all: true }
   | { pick: true }
   /** A9 part 2: best ball, your best n each episode (no lineups); shows and sports. */
@@ -319,6 +319,8 @@ export interface SpecQuestion {
   odds?: "even" | "pool" | "likely" | number;
   /** Paying by how likely it is: what it goes by. A yes or no's share of episodes (0 to 1), a name's how many it usually is at once. */
   usual?: number;
+  /** Paying by how likely it is, somebody by name for a moment: it pays less once somebody keeps doing it, by this season's episodes so far. */
+  record?: true;
   /** In an episode they go into in teams, it's asked of the teams instead: these words, settled by this moment (schema.js `teams`). */
   teams?: { moment: string; ask: string; points?: number };
   /** As askOf makes one of those: which episodes it's asked in. */
@@ -803,6 +805,8 @@ export interface SpecContext {
   moments?: { id: string; label?: string; asks?: string; defaultPoints?: number | { exclusive: number; shared: number }; answeredBy?: "research" | "league"; auto?: boolean; off?: boolean; /** It's part of something that's on every episode, by the show's rules. */ each?: boolean }[];
   /** How often things happen on the show, by its seasons gone by (lib/game/show-often.ts); null where there's nothing to go by. Start a game's alone. */
   often?: import("../show-often").Often | null;
+  /** What its rules say of an ordinary episode, where there are no seasons to count: the show sends people home; nearly everybody in it gets something. */
+  usual?: { goes: boolean; scoring: boolean };
   /** The sport's stat keys (the Sport's, on the sports branch); a label is a singular noun ("home run"); `place`: its value is a
    *  place (golf's POS), scored only by place. */
   stats?: ({ key: string; label?: string; place?: boolean } | string)[];

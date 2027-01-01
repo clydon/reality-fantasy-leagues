@@ -95,7 +95,7 @@ function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean;
   const none = (fact: string) => ({ chip: null, won: false, fact });
   const seats = seatsOf(g);
   // Not counting yet: what the game is, so one card isn't the next (l7-p16-card-shape.md A13); when it starts is the card's last row.
-  if (o.drafting || life.life === "before") return none(headLine(g, show.words.episode, g.lineup?.slots ?? null, { people: show.words.people.toLowerCase(), group: "group" }) || seats);
+  if (o.drafting || life.life === "before") return none(headLine(g, show.words.episode, g.lineup?.fewer?.usual ?? g.lineup?.slots ?? null, { people: show.words.people.toLowerCase(), group: "group" }) || seats);
   const over = life.life === "end" || life.life === "archived";
   const lead = glanceLead(gl, g);
   if (!over && nothingIn(g)) return none(TO_COME);

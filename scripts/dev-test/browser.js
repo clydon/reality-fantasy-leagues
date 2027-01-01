@@ -301,6 +301,12 @@ async function openFold(page, id) {
 /** On through a reveal: a tap at the top edge of its stage ([data-stage]), never its middle, where "Your night" has a line a game, each a
  *  button that opens that game's slide (src/new/show/your-night.tsx). `x`: how far across; the left (0.1) goes back one. */
 async function tapStage(stage, x = 0.7) {
+  // (The night's own pages, a list of your games, a card each and your guesses, have buttons to go by and no stage: src/new/show/night/.)
+  const night = stage.page().locator("[aria-label='The reveal'] [data-night]");
+  if (await night.count()) {
+    const by = night.locator(x < 0.3 ? "[data-back]" : "[data-next]").last();
+    return (await by.count()) ? by.click() : undefined;
+  }
   const box = await stage.boundingBox();
   if (!box) throw new Error("no reveal stage to tap");
   await stage.click({ position: { x: Math.round(box.width * x), y: 8 } });

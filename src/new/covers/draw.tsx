@@ -3,9 +3,10 @@
 // Every kind of game, drawn as the thing you'd do in it (docs/design-round/game-board-shape.md): filled to the edges, no words but a number, the people the season's own and the couch
 // yours (cast.ts says who). One drawing at every size: `z` scales what isn't a picture. A kind with none here fails tests/covers.test.js.
 import { Fragment, type ComponentType, type ReactNode } from "react";
-import { ArrowDown, ArrowRight, ArrowUp, Eye, GlassWater, Mic, RefreshCw, Trophy, Tv } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Eye, Mic, RefreshCw, Trophy, Tv } from "lucide-react";
 import { splitOf, sportOf } from "@/lib/team-look/draw";
 import { SportMark } from "@/lib/team-look/view";
+import { Glass } from "../sip/glass";
 import { Badge, Big, Chips, Foot, Gone, Heart, Num, Pick, Plate, Row, Team, Tick, useCovers, useField, usePoints, useTheirs, You } from "./parts";
 
 export interface DrawProps {
@@ -355,21 +356,18 @@ const host: Draw = ({ z }) => (
     </span>
   </span>
 );
-// A thing each, and the glass.
+// The list, and the glass.
 const sip: Draw = ({ z }) => (
   <span className="flex size-full items-stretch gap-[4%] p-[7%]">
-    <span className="flex min-w-0 flex-1 flex-col justify-center" style={{ gap: z(4) }}>
-      {[86, 62, 74].map((w, i) => (
-        <span key={i} className="flex items-center rounded-[3px] bg-foreground/[.16]" style={{ gap: z(5), padding: z(3) }}>
-          <You i={i} size={z(20)} />
-          <span className="min-w-0 flex-1">
-            <i className="block rounded-[1px] bg-foreground/60" style={{ height: z(4), width: `${w}%` }} />
-          </span>
+    <span className="flex min-w-0 flex-1 flex-col justify-center">
+      {[88, 60, 76, 52].map((w, i) => (
+        <span key={i} className={i ? "border-t border-foreground/25" : ""} style={{ paddingBlock: z(6) }}>
+          <i className="block rounded-[1px] bg-foreground/80" style={{ height: z(7), width: `${w}%` }} />
         </span>
       ))}
     </span>
     <span className="grid w-[36%] place-items-center">
-      <GlassWater style={{ width: z(46), height: z(46) }} strokeWidth={1.75} />
+      <Glass size={z(48)} />
     </span>
   </span>
 );

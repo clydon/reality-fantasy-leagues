@@ -735,7 +735,9 @@ function Bar({ a, seen }: { a: Act; /** It shares the line with I've seen it. */
   // the show changes. Under 360 the words have the face's room too: the line on where everyone is says who's seen it.
   const beside = 64 + (a.kind === "note" ? 36 : 0) + (seen ? 116 : 52);
   const face = !faces ? "" : `${a.kind === "join" && a.faces.length > 1 ? "[--face:72px]" : "[--face:46px]"} max-[359px]:[--face:0px]`;
-  const size = `clamp(14px, calc((min(100vw, var(--nd-col)) - ${beside}px - var(--face, 0px)) / ${(a.title.length * 0.45).toFixed(2)}), 26px)`;
+  // (Two long names to replace are two lines: one cut a name in half.)
+  const two = a.title.length > 28;
+  const size = two ? "17px" : `clamp(14px, calc((min(100vw, var(--nd-col)) - ${beside}px - var(--face, 0px)) / ${(a.title.length * 0.45).toFixed(2)}), 26px)`;
   return (
     <>
       <span aria-hidden className={`absolute inset-0 -z-10 ${SLANT} ${a.due ? "bg-chyron" : GOOD.has(a.kind) ? "bg-good" : "bg-white/[.24]"}`} />
@@ -747,7 +749,7 @@ function Bar({ a, seen }: { a: Act; /** It shares the line with I've seen it. */
         </span>
       )}
       <span className={`min-w-0 flex-1 text-left ${face}`}>
-        <b className="type-caption block truncate" style={{ fontSize: size }}>
+        <b className={`type-caption block ${two ? "text-balance leading-[1.05]" : "truncate"}`} style={{ fontSize: size }}>
           {a.title}
         </b>
         <span className={`mt-1 flex items-center gap-1.5 text-body-small font-semibold ${a.due || GOOD.has(a.kind) ? "opacity-80" : "text-white/85"}`}>

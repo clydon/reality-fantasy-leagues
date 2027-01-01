@@ -1,4 +1,4 @@
-import { winOf, type BoardFacts, type CellId, type Spec, type WinWay } from "./game-board";
+import { holdsPaid, winOf, type BoardFacts, type CellId, type Spec, type WinWay } from "./game-board";
 import { inWords, type LeverWords } from "./game-levers";
 import { outWay, type BoardRun } from "./game-taps";
 
@@ -36,6 +36,7 @@ export const WHY: Record<string, string | Record<string, string>> = {
   "size.each": "How many people are on your team.",
   "size.n": "How many of them score for you each {part}. The rest sit out, and you can switch them before the next one.",
   "size.plays": { start: "You say who plays before each {part}, and only they score.", best: "Your best ones count, worked out for you after each {part}. There’s nothing to set.", all: "Everybody on your team scores. There’s nothing to set." },
+  "size.late": { half: "Never more than half of who’s left play, so with five left two of yours do, and with three left one does. Whoever you’d put first stays in.", same: "As many of yours play as ever, right to the end. With very few left, everybody’s playing the same people." },
   "size.places": "How many of each play. Whoever’s left over is on your bench, and scores nothing till you play them.",
   "ir.n": "Places beside your team for whoever’s hurt. They don’t take up a place on it, and they don’t score.",
   "ir.takes": "Only somebody their own team lists as one of these can go there.",
@@ -58,7 +59,8 @@ export const WHY: Record<string, string | Record<string, string>> = {
   "room.opens": { any: "The draft can open any time before the game starts.", start: "The draft opens once it’s known when the game starts." },
   "room.away": { wait: "If it’s somebody’s turn and they’re away, everybody waits for them.", queue: "If it’s somebody’s turn and they’re away, the first one left on their own list is picked for them." },
   "room.timer": { 0: "Nobody’s hurried. Each of you picks when you can.", "*": "How long you have for each pick, once it’s your turn." },
-  "cap.total": "Everybody costs something, and your team can’t add up to more than this.",
+  "cap.total": { paid: "What you have for your people. What you pay for somebody comes back when you change them or they go home, and money is never points.", "*": "Everybody costs something, and your team can’t add up to more than this." },
+  "cap.changes": { 0: "Nobody’s changed: somebody new only comes in for one who goes home.", any: "After each {part} you can change any of them, and never have to. Somebody new for one who goes home is besides.", "*": "After each {part} you can change this many, and never have to. Somebody new for one who goes home is besides." },
   "cap.floor": "What the one who’s scored least costs. Everybody else costs more, by how they’re doing.",
   "cap.ceiling": "What the one who’s scored most costs. Everybody else costs less, by how they’re doing.",
   "cap.gone": { zero: "Somebody who’s out doesn’t count against what you have to spend.", last: "Somebody who’s out still counts for what they cost when they went." },
@@ -271,7 +273,7 @@ const SIDES = "Each {part} your side’s up against another. Score more than the
 export function whyOf(key: string, v: unknown, w: LeverWords, s: Spec = {}): string | null {
   const said = WHY[key];
   // (The first out scores most: lasting's the other way about. Nobody's ever gone home from a sport.)
-  const at = key === "what.by" && v === "place" && s.score?.reverse ? "reverse" : key === "pool.where" && v === "stillIn" && w.start ? "any" : String(v);
+  const at = key === "cap.total" && holdsPaid(s) ? "paid" : key === "what.by" && v === "place" && s.score?.reverse ? "reverse" : key === "pool.where" && v === "stillIn" && w.start ? "any" : String(v);
   const text = typeof said === "string" ? said : (said?.[at] ?? said?.["*"] ?? null);
   return text && say(text.replace("{n}", String(s.extras?.waivers?.windows?.every ?? 3)), w);
 }
@@ -287,7 +289,10 @@ export function whyPart(id: CellId | "people", o: { spec: Spec; run: BoardRun; f
     case "season":
       return of("span.to");
     case "out":
-      return facts.sport ? "Swap somebody on your team for somebody nobody has. Everybody’s go through together." : of("out", outWay(s));
+      return facts.sport ? "Swap somebody on your team for somebody nobody has. Everybody’s go through together." : holdsPaid(s) ? null : of("out", outWay(s));
+    case "own":
+      // (Where it can't be anybody's alone, there's no control of it to say so.)
+      return holdsPaid(s) ? of("draft.own", "shared") : null;
     case "asks":
       return s.score?.bank ? "Bet on your answers. Right, and you win what it pays. Wrong, and you lose what you bet." : of("asked");
     case "card":

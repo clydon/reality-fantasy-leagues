@@ -310,7 +310,7 @@ function lineups(state) {
   if (!piecesOf(state).hasActiveRoster) return 0;
   const ep = currentEpisode(state);
   if (!ep || !inPlay(state, ep.number) || ActiveRosterLogic.isLineupLocked(state, ep.id)) return 0;
-  const slots = ActiveRosterLogic.activeSlots(state);
+  const slots = ActiveRosterLogic.activeSlots(state, ep.number);
   if (!slots) return 0;
   let made = 0;
   // Step A11 part 1: nobody knocked out of the game sets one (validateLineup would refuse it).
@@ -541,7 +541,7 @@ function playWeek(state, p, week) {
     if (!vEp || !inPlay(view, week) || closedForPlay(vEp) || PickEmLogic.decided(vEp, view)) return;
     if (piecesOf(view).hasWeeklyPicks) made += eliminatorPickFor(view, vEp, p.id);
     if (piecesOf(view).hasActiveRoster && !ActiveRosterLogic.isLineupLocked(view, vEp.id)) {
-      const slots = ActiveRosterLogic.activeSlots(view);
+      const slots = ActiveRosterLogic.activeSlots(view, week);
       if (slots) made += lineupFor(view, vEp, p.id, slots);
     }
   });
@@ -1352,6 +1352,20 @@ function guessAt(view, rec, q, n, pid) {
   const list = drawn(rec, what, ids, most, key);
   return !list.length ? null : Spec.RANKS.includes(q.answer) || (q.pick || 1) > 1 ? list : list[0];
 }
+/** guessAt's, where it's an answer the question takes; else null. */
+function guessed(view, rec, q, n, pid) {
+  const answer = guessAt(view, rec, q, n, pid);
+  return answer === null || Spec.answerProblem(q, answer, faceSet(view, q, StateLogic.AnswerLogic.faces(view, q, { playerId: pid, episode: n }))) ? null : answer;
+}
+/**
+ * The guess that goes in for a seat at one question if they leave it, before it has: what's filled in on the page to start from is this one, so whoever saves it as it stands has no more than
+ * whoever never looks. null in a game that doesn't guess.
+ */
+function guessAhead(state, q, n, pid) {
+  if (!StateLogic.GuessLogic.on(state) || !Spec.guessable(q)) return null;
+  const view = StateLogic.GhostLogic.lateCopy(state, n);
+  return guessed(view, records(view), q, n, pid);
+}
 /**
  * The guesses due now for people who left an episode: { picks: [{ playerId, epId, pick }], answers: [{ playerId, question, episode, answer }] }, each drawn on the league as it stood
  * before that episode (GhostLogic.lateCopy), however late it's put in. `rows`: the game's answers; `o`: { now, seats } as GuessLogic.left. Changes nothing.
@@ -1372,8 +1386,8 @@ function guesses(state, rows, o) {
     for (const { playerId, ep, q } of left.filter((x) => x.ep.number === n)) {
       tried.add(`${playerId}|${q ? q.id : ""}|${n}`);
       if (q) {
-        const answer = guessAt(view, rec, q, n, playerId);
-        if (answer === null || Spec.answerProblem(q, answer, faceSet(view, q, StateLogic.AnswerLogic.faces(view, q, { playerId, episode: n })))) continue;
+        const answer = guessed(view, rec, q, n, playerId);
+        if (answer === null) continue;
         const row = { playerId, question: q.id, episode: n, answer };
         out.answers.push(row);
         have.push({ ...row, guessed: true });
@@ -1396,4 +1410,4 @@ function guesses(state, rows, o) {
   return out;
 }
 
-module.exports = { guesses, LEVELS, DEFAULT_LEVEL, ruledOut, isBot, botIds, ratings, run, hasWork, draftFill, catchUpTo, readyFor, paceTeams, blindSubmissions, auctionBids, waiverClaim, placeChoice, groupSlotPicks, ANSWERS, answersQuestion, answersAll, answeredQuestions, answers, catchUpAnswers, catchUpWeeks, stakesPoints, needsRoom, hostLines, needsFacts, factsDue };
+module.exports = { guesses, guessAhead, LEVELS, DEFAULT_LEVEL, ruledOut, isBot, botIds, ratings, run, hasWork, draftFill, catchUpTo, readyFor, paceTeams, blindSubmissions, auctionBids, waiverClaim, placeChoice, groupSlotPicks, ANSWERS, answersQuestion, answersAll, answeredQuestions, answers, catchUpAnswers, catchUpWeeks, stakesPoints, needsRoom, hostLines, needsFacts, factsDue };
