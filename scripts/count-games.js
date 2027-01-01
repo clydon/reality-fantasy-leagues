@@ -16,7 +16,7 @@
 // built on it. So every game counted can be reached tap by tap.
 //
 // What makes two games different (PARTS below):
-//   a draft   how you get them (in turns, in private, out of a hat, by bids), prices (none, a cap, buying and selling), what scores (the
+//   a draft   how you get them (in turns, in private, out of a hat, by bids), prices (none, or a salary cap, which is one game), what scores (the
 //             show's points, how long they last, out first), who scores (the ones you play, your best few, everyone), how
 //             you win, whether a team changes, teams or everyone for themselves, and at most one extra
 //   a pick    what a pick is (stays, scores, their points), picking the same one again, how you win, teams, one extra
@@ -37,7 +37,7 @@
 //     sharing a team; playing alone or with computer players; who can join; the draft's clock; waiver order; one half of the cast only;
 //   seasons in parts (a redraft or two halves is one game each, not a copy of every draft; trivia alongside isn't counted);
 //   what has no screen yet (keepers, a rotating host), what's coming, what needs another season, what the gallery moved out (bingo, trivia,
-//     the title quote, live calls: they're played elsewhere in the app) or dropped (twist of the week, secret traitors), and every sport.
+//     the title quote, live calls: they're played elsewhere in the app) or dropped (twist of the week, secret traitors, buying and selling), and every sport.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the engine */
 const fs = require("fs");
 const path = require("path");
@@ -95,10 +95,9 @@ const extrasOf = (kind) => [asIs, off(...Object.keys(EXTRAS[kind])), ...Object.k
 const DIALS = {
   draft: [
     [asIs, ...["snake", "blind", "draw", "auction"].map((v) => on("draft", ["order", v]))],
-    [asIs, off("cap", "market"), on("cap"), on("market")],
     [asIs, on("what", ["by", "moments"]), on("what", ["by", "place"]), (s) => on("reverse")(on("what", ["by", "place"])(s))],
     [asIs, on("size", ["plays", "start"]), on("size", ["plays", "best"]), on("size", ["plays", "all"])],
-    [asIs, ...Object.values(WINS), on("worth")],
+    [asIs, ...Object.values(WINS)],
     TEAMS,
     [asIs, off("refill", "waivers", "replacements"), on("replacements"), on("refill"), (s) => on("waivers")(off("refill", "waivers", "replacements")(s))],
     ...Array(Math.max(1, MOST_EXTRAS)).fill(extrasOf("draft")),
@@ -169,13 +168,11 @@ function partsOf(spec) {
   const last = { win: winOf(s), teams, extra: extras.join(" and ") || "no extra" };
   if (kind === "draft") {
     const b = s.get.budget;
-    // A price is something to weigh when you choose: a hat chooses for you, so a cap on one is the hat's game again.
-    if (isObj(b) && !b.trade && s.get.order === "draw") return null;
     const all = !isObj(s.count) || s.count.all || (s.count.best || s.count.start) >= s.get.each;
     return {
       kind,
       draft: { snake: "drafted in turns", blind: "picked in private", draw: "dealt from a hat", auction: "bid for" }[s.get.order] || s.get.order,
-      prices: isObj(b) && b.trade ? "bought and sold" : isObj(b) && s.get.order !== "auction" ? "a salary cap" : "no prices",
+      prices: isObj(b) && s.get.order !== "auction" ? "a salary cap" : "no prices",
       scores: s.score.by === "place" ? (s.score.reverse ? "out first scores most" : "lasting scores") : "the show's points",
       who: all ? "everyone counts" : s.count.start ? "you choose who plays" : "your best few count",
       changes: changeOf(s),

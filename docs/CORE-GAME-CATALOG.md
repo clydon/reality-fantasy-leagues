@@ -96,7 +96,7 @@ Also supported as compatible structures/modifiers:
 - **Race to a target** (`rank.race`).
 - **Guillotine / cuts / last-player-standing** (`rank.cut`), or lives-based elimination for eligible pools/question games.
 - **Co-op survival**: shared lives against the show; this is a question-game structure, not arbitrary co-op on every base.
-- **Stock-market play**: buy/sell holdings; compatible moment-scored drafted games can rank by cash plus holdings’ worth. A market can also rank by points.
+- **Stock-market play** (dropped from every new game on 2027-01-01; "Salary cap", three people for $100, is the one offered): buy/sell holdings; compatible moment-scored drafted games can rank by cash plus holdings’ worth. A market can also rank by points.
 - **Objective collection** (`score.hits: objective`): complete each objective rather than repeatedly scoring every hit.
 - **Category head-to-head or roto**: compare actual stat columns rather than adding incompatible stat units into a points total.
 - **Teams of people**: combine seats into teams by sum/mean; this is distinct from a player’s drafted cast roster.

@@ -1,6 +1,6 @@
 import type * as Catalogue from "./start-gallery/index.js";
 import type { Control, PageFacts } from "./start-gallery/index.js";
-import { winOf, type Cell, type CellId, type Draw, type Spec } from "./game-board";
+import { holdsPaid, winOf, type Cell, type CellId, type Draw, type Spec } from "./game-board";
 import { isOpen, type BoardRun, type Open } from "./game-taps";
 import { timesSay } from "./scoring-words";
 import { startOf } from "./spans";
@@ -53,7 +53,7 @@ export const SAY: Record<string, [string, Record<string, string>?]> = {
   "pot.pot": ["The pot"], "parlay.times": ["It pays"], "ticket.min": ["At least"], "ticket.max": ["At most"],
   "size.each": ["On your team"], "size.plays": ["Who scores", { start: "You choose", best: "Your best", all: "Everyone" }], "size.n": ["Play"], "size.places": ["Lineup"], "ir.n": ["Injured list", { 0: "None" }], "ir.takes": ["Who it takes"], "ir.healthy": ["Healthy again", { blocks: "Bring back first", stays: "Can stay" }],
   "draft.own": ["Whose they are", { shared: "Anyone’s", exclusive: "Yours alone" }], "draft.order": ["The draft", { snake: "Take turns", blind: "In secret", draw: "From a hat", auction: "Bids" }], "draft.budget": ["To bid"], "draft.floor": ["Lowest bid"], "draft.short": ["Not enough bids", { fill: "Fill it", short: "Left short" }],
-  "cap.total": ["To spend"], "cap.floor": ["Cheapest"], "cap.ceiling": ["Most expensive"], "market.floor": ["Cheapest"], "market.ceiling": ["Most expensive"], "cap.gone": ["Somebody out", { zero: "Costs nothing", last: "Still costs" }], "market.left": ["Left over", { cash: "Keep it", lost: "It’s gone", bids: "For bids" }], "market.fee": ["A trade costs"], "spread.of": ["One from each", { group: "{Group}", gender: "Men, women" }],
+  "cap.total": ["To spend"], "cap.changes": ["Changes each {part}", { 0: "None", any: "Any of them" }], "cap.floor": ["Cheapest"], "cap.ceiling": ["Most expensive"], "market.floor": ["Cheapest"], "market.ceiling": ["Most expensive"], "cap.gone": ["Somebody out", { zero: "Costs nothing", last: "Still costs" }], "market.left": ["Left over", { cash: "Keep it", lost: "It’s gone", bids: "For bids" }], "market.fee": ["A trade costs"], "spread.of": ["One from each", { group: "{Group}", gender: "Men, women" }],
   "slots.slots": ["{Slot}s"], "slots.swap": ["Change your {slot}"], "slots.own": ["Whose they are", { shared: "Anyone’s", exclusive: "Yours alone" }], "slots.fallback": ["Not sure who", { void: "Doesn’t count", "carry-on": "Follow them", "next-stage": "Next stage" }], "slots.points": ["Their points", { mean: "Average", sum: "Added up" }],
   "keepers.each": ["Keep"], "keepers.cost": ["It costs", { place: "A place", round: "Early pick", price: "Their price" }], "keepers.fallback": ["Nobody named", { best: "Your best", none: "Nobody" }], "replacements.replace": ["What happens", { always: "Pick new", whenShort: "When short", windows: "At set times", never: "Out is out" }], "replacements.own": ["Choose from", { exclusive: "Who’s free", shared: "Anyone in" }], "replacements.short": ["Short means"], "replacements.first": ["Who chooses first", { leastPoints: "Whoever’s behind", mostPoints: "Whoever’s ahead", rolling: "Take turns" }], "refill.first": ["Who chooses first", { leastPoints: "Whoever’s behind", mostPoints: "Whoever’s ahead", rolling: "Take turns" }], "pool.where": ["Choose from", { stillIn: "Everyone in", props: "One kind", teams: "One team", positions: "One position", group: "One {group}" }], "pool.who": ["You can pick"], "pool.positions": ["You can pick"], "pool.needs": ["Has to have"],
   "squares.grid": ["How many"], "squares.take": ["You get them", { pick: "By picking", deal: "Dealt out" }], "squares.pays": ["Each pays"], "squares.empty": ["Nobody’s square", { void: "Pays nobody", next: "Adds up" }], "squares.unread": ["Score not known", { final: "Final score pays", void: "Pays nobody" }], "lines.worth": ["A line’s worth"],
@@ -100,7 +100,7 @@ export const OPENS: Record<CellId | "people", { title: string; changes: string[]
   lives: { title: "Lives", changes: ["standing", "coop"] },
   buyback: { title: "Way back in", changes: ["standing"] },
   own: { title: "Whose they are", changes: ["draft"] },
-  out: { title: "Somebody’s out", changes: ["replacements", "refill", "waivers", "joined"] },
+  out: { title: "Somebody’s out", changes: ["cap", "replacements", "refill", "waivers", "joined"] },
   way: { title: "The draft", changes: ["draft", "room"] },
   cap: { title: "Prices", changes: ["cap", "market", "draft"] },
   repeat: { title: "Same one again", changes: ["repeat"] },
@@ -117,7 +117,7 @@ export const OPENS: Record<CellId | "people", { title: string; changes: string[]
   people: { title: "Who’s in", changes: ["join", "teams", "share", "handicap", "bot", "solo"] },
 };
 /** What a part's called over what it opens. Nobody's ever out of a sport: who comes in for whom there is its waivers. */
-export const partTitle = (id: CellId | "people", sport: boolean, w: LeverWords): string => (id === "out" && sport ? "Waivers" : inWords(OPENS[id].title, w));
+export const partTitle = (id: CellId | "people", sport: boolean, w: LeverWords, s?: Spec): string => (id === "out" && sport ? "Waivers" : id === "out" && s && holdsPaid(s) ? "Changes" : id === "cap" && s && holdsPaid(s) ? "To spend" : inWords(OPENS[id].title, w));
 /** The parts whose changes count from the next episode, never in one that's been played: their sheets say from when. The rest are so at once (who can come in, when a move's due, how long),
  *  or count for every episode there's been (a show's named scorings, as its Scoring page has them). */
 export const FROM_NEXT: readonly (CellId | "people")[] = ["team", "pick", "asks", "win", "lives", "buyback", "out", "cap", "repeat", "captain", "roles", "bounty", "odds", "handicap", "book", "twist", "slots"];
@@ -128,7 +128,8 @@ const MINE: Partial<Record<CellId | "people", (change: string, control: string, 
   own: (_, c) => c === "own",
   way: (ch, c) => ch !== "draft" || c === "order",
   // An auction's budget is what there is to bid; any other draft's is the cap's own.
-  cap: (ch, c, s) => (s.get?.order === "auction" ? ch !== "cap" && (ch !== "draft" || c === "budget" || c === "floor" || c === "short") : ch !== "draft"),
+  out: (ch, c) => ch !== "cap" || c === "changes",
+  cap: (ch, c, s) => c !== "changes" && (s.get?.order === "auction" ? ch !== "cap" && (ch !== "draft" || c === "budget" || c === "floor" || c === "short") : ch !== "draft"),
   buyback: (_, c) => BACK.includes(c),
   lives: (_, c) => !BACK.includes(c),
 };
@@ -142,6 +143,8 @@ export const opensIn = (id: CellId | "people", key: string, s: Spec): boolean =>
 export const RUN: Record<string, CellId | "people"> = { pace: "due", byhand: "due", "span.to": "season", asked: "asks", out: "out", win: "win", points: "points" };
 /** Whether anything in this part can change now: it has its arrow. */
 export function canChange(id: CellId | "people", open: Open, s: Spec): boolean {
+  // (Three people for $100: anybody can have anybody, and it's the most points that wins.)
+  if (holdsPaid(s) && (id === "own" || id === "win")) return false;
   if (Object.keys(RUN).some((k) => RUN[k] === id && isOpen(open, k))) return true;
   if (id === "asks" && ["questions", "another", "ask"].some((k) => isOpen(open, k))) return true;
   return Object.keys(SAY).some((k) => !RARER.has(k) && opensIn(id, k, s) && isOpen(open, k));
@@ -240,7 +243,7 @@ export const pictured = (d: Draw): readonly string[] =>
   // A team whose best count, or that everybody on it plays for, has how many are on it in its words too.
   d.as === "team" && d.best ? ["size.n", "size.plays", "size.each"] : d.as === "team" && !d.beside ? ["size.n", "size.each"] : (PICTURED[d.as] ?? []);
 export const PICTURED: Partial<Record<Draw["as"], readonly string[]>> = {
-  team: ["size.n"], picks: ["pickmeans.each"], win: ["race.to"], due: ["lock.closes"], hearts: ["standing.lives", "coop.lives"], own: ["draft.own"], out: ["replacements.replace"], way: ["draft.order"], money: ["cap.total", "draft.budget"], again: ["repeat.repeat"],
+  team: ["size.n"], picks: ["pickmeans.each"], win: ["race.to"], due: ["lock.closes"], hearts: ["standing.lives", "coop.lives"], own: ["draft.own"], out: ["replacements.replace", "cap.changes"], way: ["draft.order"], money: ["cap.total", "draft.budget"], again: ["repeat.repeat"],
   squares: ["squares.grid"], captain: ["captain.times"], masks: ["traitors.count"], bounty: ["bounty.points"], right: ["parlay.times", "ticket.max"], start: ["handicap.points"], spread: ["spread.of"], pair: ["slots.slots"], keep: ["keepers.each"],
 };
 
@@ -356,7 +359,7 @@ export function advancedOf(cat: C, { spec: s, run, open, pg, cells, words, usual
       // (Settled, and it only says that nothing's been asked for: anybody can be picked, nothing counts double, no day for the draft.)
       if (!can && limitsNobody(x)) continue;
       const came = usual[key] ?? (can && !(key in usual) ? putIn(x.change).find((c) => c.id === x.c.id)?.value : null) ?? x.c.def ?? null;
-      put(part === "win" ? winOf(s).name : partTitle(part, !!pg.sport, words), { key, name: sayOf(x.change, x.c, words, s), value, can, changed: can && !same(x.c.value ?? x.c.def ?? null, came), came, lever: x });
+      put(part === "win" ? winOf(s).name : partTitle(part, !!pg.sport, words, s), { key, name: sayOf(x.change, x.c, words, s), value, can, changed: can && !same(x.c.value ?? x.c.def ?? null, came), came, lever: x });
     }
   // When: where it starts, till it has, and whether lineups are kept back.
   if (cells.some((c) => c.id === "season") && !Array.isArray(s.stages) && !s.part) {
@@ -371,11 +374,13 @@ export function advancedOf(cat: C, { spec: s, run, open, pg, cells, words, usual
 
 /** The parts that were put in, not dealt: what takes each out again. */
 export const TAKES_OUT: Partial<Record<CellId, string[]>> = { captain: ["captain"], roles: ["traitors"], bounty: ["bounty"], odds: ["parlay", "ticket"], cap: ["cap"], handicap: ["handicap"], book: ["book"], twist: ["toptwist"], out: ["waivers"], spread: ["spread"], slots: ["slots"], keepers: ["keepers"] };
+/** Those of one part, of this game as it stands. (Three people for $100 has no taking out the $100: it's what the game is.) */
+export const takesOut = (id: CellId, s: Spec): string[] => (id === "cap" && holdsPaid(s) ? [] : (TAKES_OUT[id] ?? []));
 
 /** What a game could still have, most wanted first, and what each is called on its tile. */
 export const EXTRAS: [string, string][] = [
   ["book", "The book too"], ["captain", "Captain"], ["times", "Double finale"], ["bounty", "Get theirs out"], ["second", "Second pick"], ["standing", "Lives"], ["bank", "Chips to bet"], ["teams", "Teams"], ["bot", "A bot"], ["handicap", "Head start"],
-  ["majority", "Read each other"], ["beatbot", "Beat the bot"], ["double", "Double or nothing"], ["jackpot", "Jackpot"], ["early", "Early pays more"], ["only", "Only some count"], ["reverse", "Backwards"], ["stake", "Stakes"], ["pot", "Split the pot"], ["cap", "On a budget"], ["spread", "One a {group}"], ["toptwist", "Weekly twist"], ["slots", "Plus a {slot}"], ["joined", "New ones half"],
+  ["majority", "Read each other"], ["beatbot", "Beat the bot"], ["double", "Double or nothing"], ["jackpot", "Jackpot"], ["early", "Early pays more"], ["only", "Only some count"], ["reverse", "Backwards"], ["stake", "Stakes"], ["pot", "Split the pot"], ["spread", "One a {group}"], ["toptwist", "Weekly twist"], ["slots", "Plus a {slot}"], ["joined", "New ones half"],
   ["parlay", "All right pays"], ["ticket", "Combine bets"], ["bootcall", "Guess who goes"], ["finalepicks", "Call the finale"], ["waivers", "Waivers"],
 ];
 /** Those this game, this couch and this season can take, by the catalogue's own check. A game in stages has none: each stage has its own. (A sport's season has no finale to count double: which

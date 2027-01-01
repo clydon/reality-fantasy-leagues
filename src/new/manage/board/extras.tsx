@@ -32,7 +32,6 @@ const PICS: Record<string, (b: Board) => ReactNode> = {
   beatbot: (b) => <span className="flex items-center gap-1.5"><Person who={b.p.people[0] ?? null} size={26} /><Num size={16} className="text-muted-foreground">VS</Num><Person who={BOT} size={26} /></span>,
   majority: (b) => <span className="flex gap-1">{[0, 1, 2].map((i) => <Person key={i} who={b.p.people[i] ?? null} size={26} />)}</span>,
   early: () => <Bars hs={[34, 26, 18, 10]} />,
-  cap: () => <Num size={32}>$100</Num>,
   spread: (b) => <span className="flex gap-1">{[0, 3, 6].map((i) => <Cast key={i} face={someOf(b, i)} w={24} h={32} />)}</span>,
   parlay: () => <span className="flex items-center gap-1.5"><Tick size={20} /><Tick size={20} /><Num size={28}>×3</Num></span>,
   ticket: () => <span className="flex items-center gap-1.5"><Tick size={18} /><Num size={18} className="text-muted-foreground">+</Num><Tick size={18} /><Num size={18} className="text-muted-foreground">+</Num><Tick size={18} /></span>,

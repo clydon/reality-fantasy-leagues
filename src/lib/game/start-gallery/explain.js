@@ -24,6 +24,14 @@ const Num = (x) => {
 const lives = (x) => `${Num(x)} ${x === 1 ? 'life' : 'lives'}`;
 const calls = (k) => (k === 1 ? 'One call' : `${Num(k)} calls`);
 
+/** A budget where what was paid is what they cost (schema.js paidOf), and how many of them can be changed after an episode: none in a game of one. */
+const paid = (get) => !!get.budget && get.budget.holds === 'paid';
+const changesIn = (spec) => {
+  if (spec.span && spec.span.from && spec.span.from === spec.span.to) return 0;
+  const w = spec.extras && spec.extras.waivers;
+  return w && w.windows ? n(w.windows.swaps) || 0 : 1;
+};
+
 /** The beats of one stretch of the game, from the spec's parts (the same parts its setup draws). Words stay at three or fewer. */
 function beatsOf(spec) {
   if (!spec || typeof spec !== 'object') return [];
@@ -38,7 +46,7 @@ function beatsOf(spec) {
     const each = n(get.each);
     if (get.order === 'draw') out.push({ when: 'start', pic: 'dealt', n: each, words: 'Dealt at random' });
     else if (get.order === 'auction') out.push({ when: 'start', pic: 'bid', n: each, words: `Bid for ${each}` });
-    else if (get.budget) out.push({ when: 'start', pic: 'buy', n: each, words: `Buy ${each}` });
+    else if (get.budget) out.push({ when: 'start', pic: 'buy', n: each, words: paid(get) ? `Pick ${each}` : `Buy ${each}` });
     else out.push({ when: 'start', pic: get.own === 'exclusive' ? 'snake' : 'draft', n: each, words: `Draft ${each}` });
   }
   if (get.by === 'squares') out.push({ when: 'start', pic: 'grid', n: n(get.grid), words: 'Take squares' });
@@ -50,6 +58,11 @@ function beatsOf(spec) {
   if (Array.isArray(spec.stages) && spec.stages.length) out.push({ when: 'start', pic: 'stages', n: spec.stages.length, words: `${spec.stages.length} stages` });
   // Each episode: your move.
   if (get.budget && get.budget.trade) out.push({ when: 'each', pic: 'trade', words: 'Buy and sell' });
+  // (What you paid holds: some of them can be changed after each episode, where there's another to come.)
+  else if (paid(get)) {
+    const some = changesIn(spec);
+    if (some) out.push({ when: 'each', pic: 'trade', words: some >= get.each ? 'Change anybody' : `Change ${NUM[some] || some}` });
+  }
   else if (n(count.start)) out.push({ when: 'each', pic: 'lineup', n: count.start, of: n(get.each), words: `Start ${count.start}` });
   if (get.by === 'pick') out.push({ when: 'each', pic: 'pick', n: n(get.each) || 1, words: score.means === 'staysIn' ? 'Pick who stays' : `Pick ${n(get.each) || 1}` });
   if (get.by === 'card') out.push({ when: 'each', pic: 'card', words: 'A new card' });

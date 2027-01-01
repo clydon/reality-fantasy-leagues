@@ -68,6 +68,10 @@ const isPool = (s) => isPick(s) && isObj(s.score) && s.score.by === 'survive';
 const byMoments = (s) => isObj(s.score) && s.score.by === 'moments';
 /** Everyone on the team counts: { all: true }, or (scored by moments) your best N of N. */
 const allCount = (s) => isObj(s.count) && (s.count.all === true || (isInt(s.count.best, 1) && isObj(s.get) && isInt(s.get.each, 1) && s.count.best >= s.get.each));
+/** Three people for $100: what somebody paid is what they cost while they're theirs (schema.js paidOf), and how many can be changed after an episode. */
+const holdsPaid = (s) => isObj(s) && isObj(s.get) && isObj(s.get.budget) && s.get.budget.holds === 'paid';
+const priced = (s) => !holdsPaid(s);
+const changesIn = (s) => { const w = isObj(s.extras) && isObj(s.extras.waivers) ? s.extras.waivers : S.paidWaivers(); return isObj(w.windows) && isInt(w.windows.swaps, 0) ? w.windows.swaps : 0; };
 const byPlace = (s) => isObj(s.score) && s.score.by === 'place';
 const rankBy = (s) => (isObj(s.rank) ? s.rank.by : 'total');
 
@@ -903,6 +907,7 @@ const takesShape = (k, v) => (SHAPES[k.kind] || isOne)(v);
 const teamOf = (s, each) => {
   const next = pathSet(clone(s), 'get.each', each);
   const swaps = pathGet(next, 'extras.waivers.windows.swaps');
+  if (holdsPaid(s)) next.count = { best: each };
   return isInt(swaps, 1) && (swaps > each || swaps === pathGet(s, 'get.each')) ? pathSet(next, 'extras.waivers.windows.swaps', each) : next;
 };
 const nth = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
@@ -1539,10 +1544,12 @@ const CHANGES = [
     homes: { count: ['start', 'best', 'all'] },
     on: () => true,
     controls: [
-      stepper('each', 'On a team', [1, S.MAX_LINEUP_TEAM], 3, { ...field('get.each', 3), rangeFor: (pg) => [1, mostOnTeam(pg)], write: (s, v) => teamOf(s, v) }),
+      stepper('each', 'On a team', [1, S.MAX_LINEUP_TEAM], 3, { ...field('get.each', 3), rangeFor: (pg, s) => (holdsPaid(s) ? [S.PAID_EACH.min, S.PAID_EACH.max] : [1, mostOnTeam(pg)]), write: (s, v) => teamOf(s, v) }),
       // Each way as the engine plays it (BACKLOG 412): a game scored by place counts everyone, whatever's asked; one scored by moments
       // counts everyone as its best N of N ("count the whole team: best ball with all of it"), which reads back as everyone counting.
       segment('plays', 'Who scores each week', null, [['start', 'You choose who plays'], ['best', 'Your best count'], ['all', 'Everyone counts']], 'all', {
+        // (Where what you paid holds, everybody you paid for plays.)
+        when: priced,
         read: (s) => (allCount(s) ? 'all' : isObj(s.count) ? Object.keys(s.count)[0] : 'all'),
         write: (s, v) => {
           const each = (s.get && s.get.each) || 3;
@@ -1617,7 +1624,9 @@ const CHANGES = [
     ],
   },
   {
-    id: 'cap', row: 'play', kinds: ['draft'], name: 'Prices and a cap', line: 'Each castaway has a price; stay under the cap', icon: 'tag',
+    // (A kind of its own, bases.json's `cap`: three people for $100, and what you paid is what they cost. Never an extra on another kind; one from before it was has its own controls still.)
+    id: 'cap', row: 'play', kept: true, kinds: ['draft'], name: 'Prices and a cap', line: 'Each castaway has a price; stay under the cap', icon: 'tag',
+    nameFor: (s) => (holdsPaid(s) ? ['The money', 'What you have to spend, and how many you can change'] : null),
     // A price is someone's points so far by what happens (schema.js's rule): a game scored another way says so plainly, never the
     // engine's own problem words (the user, 2026-12-13, on a sports draft: "a draft scored by moments (scored by place…").
     fits: (s) => fitsOr(isDraft(s) && s.get.order !== 'auction', 'Prices go with a draft that isn’t bid for') || fitsOr(isObj(s.score) && s.score.by === 'moments', 'Prices come from points for what happens, not from stats'),
@@ -1626,13 +1635,20 @@ const CHANGES = [
     off: (s) => ({ ...s, get: Object.fromEntries(Object.entries(s.get).filter(([k]) => k !== 'budget')) }),
     controls: [
       chips('total', 'The cap', [[100, '100'], [200, '200']], { min: 1, max: S.MAX_BUDGET }, 100, field('get.budget.total', 100)),
-      chips('floor', 'The lowest price', [[0, '0'], [1, '1'], [5, '5'], [10, '10']], { min: 0, max: S.MAX_BUDGET }, S.BUDGET.floor, field('get.budget.floor', S.BUDGET.floor), true),
-      chips('ceiling', 'The highest price', [[25, '25'], [40, '40'], [50, '50']], { min: 1, max: S.MAX_BUDGET }, null, ceiling, true),
-      segment('gone', 'Someone gone home counts', 'get.budget.gone', [['zero', 'Nothing against the cap'], ['last', 'What they cost when they left']], S.CAP.gone, field('get.budget.gone', S.CAP.gone), true),
+      // How many of theirs somebody can change after an episode, where what they paid holds: none of it has to be done. (Whoever goes home is always replaced besides.)
+      segment('changes', 'Changes each episode', null, [[0, 'None'], [1, '1'], [2, '2'], ['any', 'As many as you like']], 1, {
+        when: holdsPaid,
+        optionsFor: (pg, s) => { const now = changesIn(s); return [[0, 'None'], ...[1, 2, 3, 4].filter((n) => n < s.get.each && (n < 3 || n === now)).map((n) => [n, String(n)]), ['any', 'As many as you like']]; },
+        read: (s) => (changesIn(s) >= s.get.each ? 'any' : changesIn(s)),
+        write: (s, v) => { const w = waiversOf(s) || S.paidWaivers(); return { ...s, extras: { ...(s.extras || {}), waivers: { ...w, windows: { ...w.windows, schedule: 'everyEpisode', swaps: v === 'any' ? s.get.each : v } } } }; },
+      }),
+      chips('floor', 'The lowest price', [[0, '0'], [1, '1'], [5, '5'], [10, '10']], { min: 0, max: S.MAX_BUDGET }, S.BUDGET.floor, { ...field('get.budget.floor', S.BUDGET.floor), when: priced }, true),
+      chips('ceiling', 'The highest price', [[25, '25'], [40, '40'], [50, '50']], { min: 1, max: S.MAX_BUDGET }, null, { ...ceiling, when: priced }, true),
+      segment('gone', 'Someone gone home counts', 'get.budget.gone', [['zero', 'Nothing against the cap'], ['last', 'What they cost when they left']], S.CAP.gone, { ...field('get.budget.gone', S.CAP.gone), when: priced }, true),
     ],
   },
   {
-    id: 'market', row: 'play', kinds: ['draft'], name: 'Buy and sell', line: 'Trade castaways like shares each week', icon: 'chart',
+    id: 'market', row: 'play', kept: true, kinds: ['draft'], name: 'Buy and sell', line: 'Trade castaways like shares each week', icon: 'chart',
     fits: (s) => fitsOr(isDraft(s) && s.get.order !== 'auction', 'Trading goes with a priced draft') || fitsOr(isObj(s.score) && s.score.by === 'moments', 'Prices come from points for what happens, not from stats'),
     on: (s) => isDraft(s) && isObj(s.get.budget) && isObj(s.get.budget.trade),
     // (A game that replaces people already, with no swaps, gets the trades: they're its swaps. Off, they go with it.)
@@ -2990,6 +3006,16 @@ function changeStates(spec, row, pg) {
     return { id: c.id, name, line, icon: c.icon, on, why, coming: c.coming || null, sheet: c.sheet || null, start: c.start || null, controls };
   });
 }
+// Three people for $100 is one plain rule, and its page says that and nothing else: who you have, who replaces them and how are its own (the money's changes, above), and it's won on the most points.
+// So none of the ways another team changes is in it, and what can be put in is only what its page has room for.
+const ITS_OWN = ['draft', 'market', 'replacements', 'refill', 'waivers', 'joined'];
+const GOES_WITH_PAID = ['couch', 'solo', 'bot', 'total', 'nobets', 'size', 'cap', 'pool', 'what', 'shows', 'only', 'times', 'onegame', 'room', 'join'];
+for (const c of CHANGES) {
+  if (GOES_WITH_PAID.includes(c.id)) continue;
+  const { on, fits } = c;
+  if (on && ITS_OWN.includes(c.id)) c.on = (s, pg) => priced(s) && !!on(s, pg);
+  c.fits = (s, pg) => (holdsPaid(s) ? 'Salary cap is its people, its money and the most points' : fits ? fits(s, pg) : null);
+}
 const changeById = (id) => CHANGES.find((c) => c.id === id) || null;
 /**
  * Round e3b: a bank's numbers worked through with the settings as they stand, for Start a game's example ("A great night: +400 ·
@@ -3109,8 +3135,7 @@ const CHANGE_AKA = {
   jackpot: "rollover carry over",
   repeat: "never twice same pick again",
   second: "two picks double pick",
-  cap: "salary budget price",
-  market: "trade buy sell stocks",
+  cap: "salary budget price trade buy sell stocks",
   waivers: "pickups free agents add drop",
   keepers: "dynasty keep",
   redraft: "redraft new draft merge",

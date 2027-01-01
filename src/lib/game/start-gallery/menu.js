@@ -30,7 +30,6 @@ const FOLDS = {
   halves: { into: 'fantasy', as: 'Two halves' },
   redraft: { into: 'fantasy', as: 'Redraft' },
   twoshows: { into: 'fantasy', as: 'Two shows' },
-  market: { into: 'cap', as: 'Buy and sell' },
   reverse: { into: 'outlast', as: 'Reverse draft' },
   spread: { into: 'outlast', as: 'One from each' },
   onemoment: { into: 'outlast', as: 'One thing only' },
@@ -63,7 +62,7 @@ const FOLDS = {
 
 /** Where the rest went (G5): played in the moment (the watch along), a ritual for the night (Tonight), or dropped. None is a tile or
  *  an option; games already made of them keep working, since a game's pages read its spec, never the gallery. */
-const MOVED = { bingo: 'watch', livecalls: 'watch', quote: 'watch', trivia: 'tonight', bingotrivia: 'dropped', twist: 'dropped', vsbot: 'dropped', traitors: 'dropped' };
+const MOVED = { bingo: 'watch', livecalls: 'watch', quote: 'watch', trivia: 'tonight', bingotrivia: 'dropped', twist: 'dropped', vsbot: 'dropped', traitors: 'dropped', market: 'dropped' };
 
 /** The name a game made from an option carries: the option's own, less a leading "A"/"An" ("An auction draft" is "Auction draft");
  *  null for a base that isn't an option. */
@@ -83,7 +82,7 @@ const tileOf = (id) => (TILES.includes(id) ? id : FOLDS[id] ? FOLDS[id].into : n
  * counts every kind of it that plays here, a tile's folded ways (FOLDS) among them.
  */
 const KIND_GROUPS = [
-  { id: 'team', name: 'Pick a team', kinds: ['outlast', 'fantasy', 'draft', 'few', 'cap', 'bestball', 'hat', 'auction', 'market', 'race', 'spread', 'reverse', 'bounty', 'onemoment', 'keeper'] },
+  { id: 'team', name: 'Pick a team', kinds: ['outlast', 'fantasy', 'draft', 'few', 'cap', 'bestball', 'hat', 'auction', 'race', 'spread', 'reverse', 'bounty', 'onemoment', 'keeper'] },
   { id: 'each', name: 'Each episode', kinds: ['see', 'picks', 'sheet', 'out', 'pool', 'lives', 'confidence', 'overunder', 'majority', 'norepeat', 'objectives', 'calls', 'beatbot', 'solo', 'host'] },
   { id: 'bets', name: 'Bets', kinds: ['bank', 'double', 'pot', 'jackpot', 'props', 'parlay'] },
   { id: 'season', name: 'Guess the season', kinds: ['seasonpred', 'most', 'bootorder', 'pairs', 'seal', 'split', 'callearly'] },
@@ -102,11 +101,10 @@ const KIND_LINES = {
   few: 'Fantasy points',
   draft: '3 people each',
   fantasy: 'Set a lineup',
-  cap: 'Stay on a budget',
+  cap: 'Three for $100',
   bestball: 'No lineup to set',
   hat: 'Dealt at random',
   auction: 'Bid for people',
-  market: 'Trade people',
   race: 'A race to 100',
   spread: 'One a side',
   reverse: 'First out scores',

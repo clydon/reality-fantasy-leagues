@@ -39,13 +39,14 @@ test("the engine places its rules: a draft's draft before it starts, the lineup 
   assert.match(read.each[0], /^Before each episode, start three/);
   assert.deepEqual(read.win, ["Most points wins."]);
   assert.ok(read.odd.some((r) => /^Scoring starts at/.test(r)));
-  // Secret roles are dealt before it starts; a stock market's worth is how it's won, its trades each episode.
+  // Secret roles are dealt before it starts; three people for $100: who you can have is said before it starts, and what you can change each episode.
   // (No new game has them: one that's going does.)
   const roles = C.baseSpec(C.baseById("traitors"), { from: pg.from, to: null }, pg);
   assert.ok(E.readOf(C.check(roles, { ...pg, had: roles })).start.some((r) => /^Secret roles/.test(r)));
-  const market = E.readOf(byId("market").v);
-  assert.ok(market.win.some((r) => /^Most worth wins/.test(r)));
-  assert.ok(market.each.some((r) => /sell one of yours/.test(r)));
+  const cap = E.readOf(byId("cap").v);
+  assert.ok(cap.start.some((r) => /^Pick three people for \$100/.test(r)));
+  assert.ok(cap.each.some((r) => /you can change one, and never have to/.test(r)));
+  assert.ok(cap.win.some((r) => /^Most points wins/.test(r)));
   // A pool's finale is an odd case; its lives are each episode's.
   const lives = E.readOf(byId("lives").v);
   assert.ok(lives.odd.some((r) => /^In the finale/.test(r)));
