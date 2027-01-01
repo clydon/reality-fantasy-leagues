@@ -951,8 +951,9 @@ const MIN = 60_000;
       const join = xp.locator('[data-start="join-live"]');
       await join.waitFor({ timeout: 10_000 });
       const joinText = await join.innerText();
-      const airedSecs = async () => Number((await pool.query("SELECT extract(epoch FROM now() - ((premiere_date + 35 + air_time) AT TIME ZONE air_tz)) AS s FROM show_seasons WHERE id = $1", [sid])).rows[0].s);
-      check(/Watch live/.test(joinText) && (await xp.locator('[data-copy="live"][aria-checked="true"]').count()) === 1, "on air: Watch live is the one yellow button, and live is picked already", joinText);
+      // (It airs on the minute: the app reads no seconds of it.)
+      const airedSecs = async () => Number((await pool.query("SELECT extract(epoch FROM now() - (date_trunc('minute', premiere_date + 35 + air_time) AT TIME ZONE air_tz)) AS s FROM show_seasons WHERE id = $1", [sid])).rows[0].s);
+      check(/Watch live/i.test(joinText) && (await xp.locator('[data-copy="live"][aria-checked="true"]').count()) === 1, "on air: Watch live is the one yellow button, and live is picked already", joinText);
       await X1.shot("join-live");
       // (What locks comes in over the button a moment after it: BACKLOG 859.)
       await xp.waitForTimeout(2500);
@@ -982,7 +983,7 @@ const MIN = 60_000;
       }
       const rJoin = rp.locator('[data-start="join-live"]');
       await rJoin.waitFor({ timeout: 10_000 });
-      check(/Watch live/.test(await rJoin.innerText()) && (await until(async () => /zt_nd_alex/.test(await rp.locator("[data-watch-start]").innerText()))), "her start: Watch live, and alex is on it", await rp.locator("[data-watch-start]").innerText());
+      check(/Watch live/i.test(await rJoin.innerText()) && (await until(async () => /zt_nd_alex/.test(await rp.locator("[data-watch-start]").innerText()))), "her start: Watch live, and alex is on it", await rp.locator("[data-watch-start]").innerText());
       // (What locks comes in over the button a moment after it.)
       await rp.waitForTimeout(2500);
       await R.shot("join-with-alex");
@@ -1218,7 +1219,7 @@ const MIN = 60_000;
       const soloSeason = await sp.locator("[data-door]").first().getAttribute("data-door");
       await watchIt.click();
       await sp.locator(`${layer} [data-watch-start]`).waitFor({ timeout: 20_000 });
-      check(sp.url().includes(`/show/${soloSeason}/tonight`) && (await sp.locator('[data-start="stream"]').count()) === 1 && !/couch/i.test(await sp.locator("[data-watch-start]").innerText()), "it opens the show's watch along, and says nothing of a couch (there's none)", await sp.locator("[data-watch-start]").innerText());
+      check(sp.url().includes(`/show/${soloSeason}/tonight`) && (await sp.locator('[data-start="stream"]').count()) === 1 && !/couch/i.test(await sp.locator("[data-watch-start]").innerText()), "it opens the show's watch along, and says nothing of a couch (there's none)", `${sp.url()} ${soloSeason} ${await sp.locator('[data-start]').evaluateAll((b) => b.map((x) => x.dataset.start).join())}`);
       await started(sp, sp.locator('[data-start="stream"]'));
       check(await until(async () => /Just you/.test(await sp.locator(layer).innerText())), "alone: what you say stays yours");
       await SO.shot("solo-watch");
