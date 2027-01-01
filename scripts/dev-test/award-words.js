@@ -57,10 +57,19 @@ const LAST = /seen it|seen up to|not yet|watched/i;
   const others = (await q("SELECT DISTINCT s.name FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE s.kind <> 'awards'")).map((r) => r.name.replace(/^The /, "").toLowerCase()).filter((n) => n.length > 3);
   const note = (where, lines) => lines.filter((l) => WRONG.test(l) && !others.some((n) => l.toLowerCase().includes(n))).filter((l) => !found.has(l) && found.set(l, where));
   const TAPS = 'button:visible, a:visible, [role="button"]:visible, [role="tab"]:visible, [role="switch"]:visible, summary:visible';
+  // Filled in: what it says hasn't changed for two seconds, and it's more than its frame (a busy computer takes its time).
+  const settled = async () => {
+    for (let i = 0, was = "", same = 0; i < 60 && same < 4; i++) {
+      const now = await page.evaluate(() => document.body.innerText).catch(() => "");
+      same = now === was && now.split("\n").length > 6 && !(await page.locator(".animate-pulse:visible, [aria-busy=true]:visible").count().catch(() => 1)) ? same + 1 : 0;
+      was = now;
+      await page.waitForTimeout(500);
+    }
+  };
   const load = async (to) => {
     await page.goto(BASE + to, { timeout: 180000, waitUntil: "domcontentloaded" }).catch((e) => broke.push(`${to}: ${e.message.slice(0, 120)}`));
     await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
-    await page.waitForTimeout(700);
+    await settled();
   };
   const labelOf = (el) => el.evaluate((e) => ((e.getAttribute("aria-label") || e.innerText || "") + "").replace(/\s+/g, " ").trim().slice(0, 80)).catch(() => "");
   const shot = (n) => page.screenshot({ path: path.join(out, `${tag}-${width}-${n}.png`) }).catch(() => {});
@@ -70,7 +79,7 @@ const LAST = /seen it|seen up to|not yet|watched/i;
     await page.context().addCookies([{ name: "better-auth.session_token", value, url: BASE }, { name: "gys_tour", value: "off", url: BASE }]);
     for (const [name, to, first] of pages) {
       // (`first`: what's tapped on it to get there. Start a game is a page over the one you're on.)
-      const go = async (x) => { await load(x); if (first) { await page.getByRole("button", { name: first }).first().click({ timeout: 8000 }).catch(() => broke.push(`${name}: no "${first}" to tap`)); await page.waitForTimeout(1600); } };
+      const go = async (x) => { await load(x); if (first) { await page.getByRole("button", { name: first }).first().click({ timeout: 8000 }).catch(() => broke.push(`${name}: no "${first}" to tap`)); await settled(); } };
       await go(to);
       const base = await says();
       all[name] = base.lines;
