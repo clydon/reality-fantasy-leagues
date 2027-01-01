@@ -719,6 +719,9 @@ export interface DraftBudget {
   trade?: { fee: number };
   /** What the draft's money left over does: cash to trade with (a market's default), lost, or bids on waivers (no step yet). */
   left?: "cash" | "lost" | "bids";
+  /** What counts against a cap while somebody's on a team: today's price (left out), or what was paid for them, for as long as they're theirs (state-logic.js
+   *  PaidLogic: "Three people for $100. Change one each episode."). Its changes are the waivers' swaps. */
+  holds?: "now" | "paid";
 }
 
 /** A10 part 4: keepers across seasons (get.keep): a game that continues `from` (the couch's game on an earlier season of the
@@ -766,7 +769,7 @@ export interface SpecContext {
   /** "Survivor 51", "the Red Sox–Yankees series". */
   show?: string;
   /** Settings Round 4 (BACKLOG 243): a running game's rules kept in its settings, for How it plays (game-rules.ts runningOf). */
-  running?: { benchFill?: number; newMoments?: "start" | "next" | "vote" };
+  running?: { benchFill?: number; newMoments?: "start" | "next" | "vote"; /** Side bets were made in it, before they went. */ bets?: true };
   /** Everybody plays it at their own pace: nobody waits for anybody, so a rule or two is said otherwise. */
   ownPace?: boolean;
   /** At your own pace on what's already out: somebody's knocked out once everybody still in has watched (KnockoutLogic.waitsForAll). */
@@ -1414,7 +1417,13 @@ export interface BudgetParts {
   fallback?: "fill" | "short";
   trade?: { fee: number };
   left?: "cash" | "lost" | "bids";
+  holds?: "paid";
 }
+/** A budget that holds what was paid: how big a team can be, whether a spec is one, and its waivers where the spec leaves them out (whoever goes home replaced,
+ *  one change besides after every episode). */
+export const PAID_EACH: { min: number; max: number };
+export function paidOf(spec: unknown): boolean;
+export function paidWaivers(): SpecWaivers;
 /** A10 part 3c: a stock market's defaults (a trade costs nothing; the money left over is cash), its waivers when the spec leaves
  *  them out (a window after every episode, the whole team each), and whether a spec is one. */
 export const TRADE: { fee: number };

@@ -1,7 +1,7 @@
 import type { PoolClient } from "pg";
 import type { LeagueState } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
-import { pool } from "./db";
+import { HttpError, pool } from "./db";
 
 // The server half of blind draft. Everything that touches blind_draft_picks lives here so there's
 // exactly one file to audit for the privacy property the whole mechanic rests on: a player's
@@ -48,6 +48,13 @@ export async function lockBlindPicks(
   playerId: string,
   castawayIds: string[]
 ): Promise<BlindDraftLockResult> {
+  // Where what you paid holds (StateLogic.PaidLogic) nobody locks in: a first team is theirs to change until the game's first episode starts, so it's in `state` from
+  // the moment it's picked, and GhostLogic.viewFor leaves it out of everybody else's copy till then.
+  if (StateLogic.PaidLogic.on(state)) {
+    const why = StateLogic.PaidLogic.pickFirst(state, playerId, castawayIds);
+    if (why) throw new HttpError(409, why);
+    return { lockedPlayerIds: [], revealed: false };
+  }
   await client.query(
     `INSERT INTO blind_draft_picks (league_id, player_id, castaway_ids)
      VALUES ($1,$2,$3::jsonb)

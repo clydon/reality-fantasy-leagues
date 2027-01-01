@@ -30,6 +30,7 @@ const NOT_SET = {
   "stages[].on.again": "picked on the wall", "stages[].side.held": "picked on the wall", "stages[].season.show": "picked on the wall", "stages[].season.number": "picked on the wall",
   // Nothing to press for it yet, so no new game has it (start-gallery/no-screen.js).
   "get.keep": "no screen to say who's kept", "get.keep.each": "no screen to say who's kept", "get.keep.from": "no screen to say who's kept", "get.keep.cost": "no screen to say who's kept", "get.keep.fallback": "no screen to say who's kept",
+  "get.budget.holds": "no screen to pick a team at what you paid",
   "rank.teams.made": "no screen to pick a side", "extras.seats": "no screen to join somebody's team", "extras.seats.people": "no screen to join somebody's team", "extras.changes.ok": "no screen to say yes to a new draft", "card.closes": "a host's, who has no screen", "card.hostAnswers": "a host's, who has no screen",
   // Gone, or the season's.
   "extras.changes.unanswered": "goes with somebody saying yes", "extras.hideStarters": "how it's run, not what it is: Lineups stay hidden, in Advanced, sent as it starts (start-board.ts startWith)",

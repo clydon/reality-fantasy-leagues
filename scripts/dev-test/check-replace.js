@@ -151,7 +151,7 @@ async function main() {
       check("live, aired and not picked: Home's first look asks for nobody, since the app has them", !asked.length, asked);
       const then = await sam2.table(m.live);
       t = await sam2.turn(m.live);
-      check("live, aired and not picked: the best one free is in, and it can still be changed till they watch", t?.open && t.watch && t.places[0].now?.name === t.free[0].name && t.places[0].how === "app", t && [t.open, t.watch, t.places]);
+      check("live, aired and not picked: the best one free is in, and it can still be changed till they watch", t?.open && t.watch && t.places[0].now?.points === t.free[0].points && t.places[0].how === "app", t && [t.open, t.watch, t.places]);
       r = await sam2.pick(m.live, { drop: c("Brady"), add: c("Kilby") });
       check("changed, late", r.status === 200 && (await sam2.turn(m.live)).places[0].now.name === "Kilby", r);
       await sam2.post(`/api/seasons/${m.live.seasonId}/lock-in`, { episode: 8 });

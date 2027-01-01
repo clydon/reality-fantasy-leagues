@@ -367,6 +367,9 @@ const VOCAB = {
   // over does (an auction's, or a cap's): cash to trade with, lost (trading is a sale to buy), or a budget to bid on free agents
   // with on waivers (blind bidding: no step yet).
   'get.budget.left': { cash: 'now', lost: 'now', bids: 'later' },
+  // What holds somebody's place in a budget that neither trades nor is bid: today's price, whoever's it is, so a team's cost moves with the prices (what a cap
+  // has always done: left out); or what was paid, for as long as they're yours, and it comes back whole when they're changed or go home.
+  'get.budget.holds': { now: 'now', paid: 'now' },
   // A10 part 4: keepers across seasons (get.keep: a game that continues last season's). What a keeper costs (a place on your
   // team and nothing else; one of a snake's earliest rounds; their price at the draft, from a budget priced by the data), and
   // what happens for someone who names nobody by the draft (they keep their best who are back, or nobody).
@@ -801,6 +804,9 @@ const MAX_BUDGET = 1000;
 const BUDGET = { total: 100, floor: 1 };
 const CAP = { gone: 'zero' };
 const AUCTION = { fallback: 'fill' };
+/** A budget that holds what was paid (get.budget.holds 'paid'): how big a team can be. Its changes are its waivers' swaps (paidWaivers): one after each
+ *  episode unless the game says another number, up to the whole team, or none; whoever goes home is always replaced, and is besides. */
+const PAID_EACH = { min: 2, max: 5 };
 const MAX_BIDS = 40;
 
 /**
@@ -819,7 +825,7 @@ function ceilingFor(total, each, floor) {
  * their price from the data, a salary cap), total (everyone's), floor (the lowest price or bid), ceiling and gone (a cap's, and a
  * market's after an auction: its prices from the data), fallback (an auction's), trade ({ fee }: part 3c's stock market, buying
  * and selling each week at the data's prices; absent without it), left (what the draft's money left over does: a market's, or one
- * said) }, or null for a draft without them.
+ * said), holds ('paid': what was paid is what they cost while they're yours; absent, today's price is) }, or null for a draft without them.
  */
 function budgetParts(s) {
   const g = isObj(s) && isObj(s.get) ? s.get : null;
@@ -836,12 +842,16 @@ function budgetParts(s) {
     out.gone = own(VOCAB['get.budget.gone'], b.gone) ? b.gone : CAP.gone;
   }
   if (trade) out.trade = trade;
+  if (!auction && !trade && b.holds === 'paid') out.holds = 'paid';
   const left = own(VOCAB['get.budget.left'], b.left) ? b.left : trade ? MARKET_LEFT : null;
   if (left) out.left = left;
   return out;
 }
 /** A stock market (A10 part 3c): a draft with a budget that trades. */
 const marketOf = (s) => !!(isObj(s) && isObj(s.get) && s.get.by === 'draft' && isObj(s.get.budget) && isObj(s.get.budget.trade));
+
+/** A budget that holds what was paid: nobody's price moves while they're yours (state-logic.js PaidLogic). */
+const paidOf = (s) => (budgetParts(s) || {}).holds === 'paid';
 
 /** A10 part 4: keepers' defaults when the spec leaves them out (the user's to set: Noticed). One keeper each; someone who names
  *  nobody by the draft keeps their best who are back. What a keeper costs: their price where the draft is a stock market's (its
@@ -954,6 +964,8 @@ const NO_WAIVERS = {
 const TRADE = { fee: 0 };
 const MARKET_LEFT = 'cash';
 const marketWaivers = (each) => ({ ...NO_WAIVERS, replace: 'always', windows: { schedule: 'everyEpisode', every: 3, swaps: isInt(each, 1) ? each : 1 } });
+/** Whoever goes home replaced, and one change besides after every episode: a budget that holds what was paid, where its spec leaves its waivers out. */
+const paidWaivers = () => ({ ...NO_WAIVERS, replace: 'always', windows: { schedule: 'everyEpisode', every: 3, swaps: 1 } });
 const DRAFT_ROOM = { at: null, timer: 0, away: 'wait' };
 const BETS = { points: 1 };
 /** A10 part 4b: a seat two people share. Its default when the spec says `seats: {}` (the user's to set: Noticed), and the most
@@ -2140,7 +2152,7 @@ function fullSpec(spec) {
   const pe = fits ? p.extras : null;
   const dflt = {
     // A10 part 3c: a stock market trades on its waivers (marketWaivers).
-    waivers: waiversFit(s) ? (marketOf(s) ? marketWaivers(s.get.each) : NO_WAIVERS) : null,
+    waivers: waiversFit(s) ? (marketOf(s) ? marketWaivers(s.get.each) : paidOf(s) ? paidWaivers() : NO_WAIVERS) : null,
     bets: pe ? pe.bets : null,
     calls: pe ? pe.calls : false,
     draft: isObj(s.get) && s.get.by === 'draft' ? DRAFT_ROOM : null,
@@ -3479,7 +3491,7 @@ const KEYS = {
   groups: ['slots', 'own', 'swap', 'fallback', 'points'],
   keep: ['each', 'from', 'cost', 'fallback'],
   across: ['of', 'then'],
-  budget: ['total', 'floor', 'ceiling', 'gone', 'fallback', 'trade', 'left'],
+  budget: ['total', 'floor', 'ceiling', 'gone', 'fallback', 'trade', 'left', 'holds'],
   trade: ['fee'],
   second: ['fallback'],
   score: { moments: ['by', 'points', 'captain', 'times', 'multiply', 'only', 'hits', 'bounty', 'roles', 'twist'], place: ['by', 'reverse', 'multiply', 'bounty', 'roles'], survive: ['by', 'means', 'points', 'lives', 'buyback', 'mulligans', 'ways'], lines: ['by', 'points'], answers: ['by', 'parlays', 'lives', 'livesOn', 'saves', 'bank'], stages: ['by'], stats: ['by', 'points', 'byPosition', 'byPlace', 'byFormat', 'categories', 'captain', 'times'], squares: ['by', 'pays', 'empty', 'unread'] },
@@ -3877,10 +3889,36 @@ function budgetProblems(b, s) {
       if (middle * each > b.total) out.push(['.ceiling', `Before anyone's scored everyone costs ${middle}, so a team of ${each} would cost ${middle * each}, more than the ${b.total} everyone has: a highest price of at most ${ceilingFor(b.total, each, b.floor)} fits`]);
     }
   }
+  if (b.holds !== undefined) out.push(...holdsProblems(b, s));
   if (b.left !== undefined) {
     if (own(VOCAB['get.budget.left'], b.left) === undefined) out.push(['.left', "The draft's money left over is cash to trade with, lost, or a budget to bid on waivers with: cash, lost or bids"]);
     else if (b.left === 'cash' && !trade) out.push(['.left', "The draft's money left over is cash to trade with only where the game trades: without trading it's worth nothing after the draft (lost)"]);
   }
+  return out;
+}
+
+/**
+ * What holds in a budget (get.budget.holds), as [[at, problem]]. Paid: three people for $100, and what you paid is what they cost for as long as they're yours.
+ * It's one plain rule, so it goes with a team anybody can pick for themselves (shared, picked in private), of two to five, everybody priced so that a team
+ * costs what there is before anybody's scored, and whoever goes home always replaced.
+ */
+function holdsProblems(b, s) {
+  if (own(VOCAB['get.budget.holds'], b.holds) === undefined) return [['.holds', "What counts against the budget is today's price, or what was paid for as long as they're yours: now, or paid"]];
+  if (b.holds !== 'paid') return [];
+  if (isObj(s.score) && s.score.by !== 'moments') return [['.holds', "What was paid holds in a game scored by what happens on a show: a sport's has its own budget"]];
+  if (s.get.order === 'auction' || b.trade !== undefined) return [['.holds', 'What was paid holds in a budget that neither trades nor is bid: leave it out']];
+  const out = [], g = s.get, each = isInt(g.each, 1) ? g.each : null;
+  if (g.own !== 'shared' || g.order !== 'blind') out.push(['.holds', 'Where what you paid holds, everybody picks their own team, and two of you can have the same person: shared, in private (blind)']);
+  if (each !== null && !(each >= PAID_EACH.min && each <= PAID_EACH.max)) out.push(['.holds', `Where what you paid holds, a team is ${PAID_EACH.min} to ${PAID_EACH.max}`]);
+  if (b.gone !== undefined && b.gone !== CAP.gone) out.push(['.gone', 'What you paid comes back whole when somebody goes home: zero, or leave it out']);
+  if (b.left !== undefined && b.left !== 'lost') out.push(['.left', "What you don't spend is still yours to spend after any episode, and is never points: leave it out"]);
+  for (const [k, what] of [['keep', 'keepers'], ['across', 'a team spread across groups'], ['needs', 'what a team needs'], ['groups', 'group slots'], ['ir', 'IR']]) if (g[k] !== undefined && g[k] !== null) out.push(['.holds', `Where what you paid holds, there's no room for ${what}: anybody can have anybody they can pay for`]);
+  if (isInt(b.total, 1) && isInt(b.floor, 0) && isInt(b.ceiling, 0) && each !== null) {
+    const middle = Math.round((b.floor + b.ceiling) / 2);
+    if (middle * each > b.total) out.push(['.ceiling', `Before anyone's scored everyone costs ${middle}, so a team of ${each} would cost ${middle * each}, more than the ${b.total} everyone has: a highest price of at most ${ceilingFor(b.total, each, b.floor)} fits`]);
+  }
+  const w = isObj(s.extras) && isObj(s.extras.waivers) ? s.extras.waivers : null;
+  if (w && (w.replace !== 'always' || w.from !== undefined)) out.push(['.holds', "Where what you paid holds, whoever goes home is always replaced, from the start: waivers' replace 'always'"]);
   return out;
 }
 
@@ -5378,7 +5416,7 @@ module.exports = {
   KEYS, SPEC_VERSION, VOCAB, SPORT_WAITS, TAKES, SETTLES_FOR, SEASON_TAKES, EACH_SETTLES_FOR, NAMES, NUMBERS, MAX_WINDOW, LATE_HOURS, windowed,
   RANKS, MAX_ORDER, MAX_WITHIN, MAX_CHIPS, MAX_PAIRS, WAGERS, WAGER_TOTAL, ODDS, oddsTimes, MAX_SPLIT, SPLIT_LEAST, SPLIT_STEP, splitBet, MAX_BANK, BANK, MAX_BONUS, BONUS_LINE, bankOf, drawsOnBank, isTicket, ticketOf, MAX_TICKET_LEGS, MAX_PAYS, TICKET, SHARES, SHRINK_PER, LEGS, MAX_LEGS, MAX_TIMES, MAX_WHEN, WHEN, MAX_JOINED, JOINED, multipliersOf, MAX_BOUNTY, BOUNTY, bountyOf, MAX_ROLE_SEATS, MAX_ROLE_POINTS, MAX_ROLE_NAME, ROLES, rolesOf, MAX_TWISTS, MAX_TWIST_NAME, MAX_TWIST_HOURS, TWIST, twistOf, PRESETS, PRESET_TYPES, TYPE_PRESETS, PRESET_LABELS, NO_WAIVERS, DRAFT_ROOM,
   MAX_GROUP_SLOTS, GROUP_SLOTS, MAX_IR, covers, poolFilter, needsPeople, poolCount, inFilter, MAX_LIVES, MAX_COOP_LIVES, MAX_BUYBACKS, MAX_MULLIGANS, MAX_BUYBACK_COST, BUYBACK, SECOND_PICK, NEVER, poolParts, poolWays,
-  DRAFT_ACROSS, DRAW_OWN, spreadBounds, needsProblems, slotsProblems, MAX_BUDGET, BUDGET, CAP, AUCTION, MAX_BIDS, ceilingFor, budgetParts, TRADE, MARKET_LEFT,
+  DRAFT_ACROSS, DRAW_OWN, spreadBounds, needsProblems, slotsProblems, MAX_BUDGET, BUDGET, CAP, AUCTION, MAX_BIDS, ceilingFor, budgetParts, PAID_EACH, paidOf, paidWaivers, TRADE, MARKET_LEFT,
   marketWaivers, marketOf, waiverOwnOf, waiverMoves, KEEP, keepParts, SEATS, MAX_SEAT_PEOPLE, seatPeople, teamsOf,
   MAX_RACE, MAX_CUTS, MAX_CUT_OUT, CUT, CUT_AT, knockoutParts, DRAFT_END, POOL_END, ANSWERS_END, COOP, answerParts, livesQuestion, questionsGame, isPool, poolByPoints, lastedQuestion,
   MATCHUPS, MATCHUP_KEYS, NEW_TIE, newTies, MAX_PLAYOFF_TEAMS, playoffRounds, matchupParts, TEAMS, MAX_PLAYER_TEAMS, MAX_TEAM_NAME, teamParts,

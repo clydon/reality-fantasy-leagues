@@ -25,6 +25,7 @@ const Spec = require("./game-spec/index.js");
 const { SCALE } = require("./formats/scale.js");
 const { copyState } = require("./copy-state.js");
 const { ruledOut } = require("../sports/ruled-out.js");
+const Cap = require("./cap.js");
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const {
@@ -254,6 +255,8 @@ function blindSubmissions(state) {
   if (!botIds(state).length) return [];
   if (!BlindDraftLogic.on(state) || !piecesOf(state).hasRoster) return [];
   if (!DraftLogic.isStarted(state) || BlindDraftLogic.isRevealed(state)) return [];
+  // (Where what you paid holds nobody locks in: its first team is a turn like the rest, paidTurn.)
+  if (StateLogic.PaidLogic.on(state)) return [];
   // G3 part 3b: only those in the game's pool (PoolLogic).
   const active = PoolLogic.offered(state).map((c) => c.id);
   return botIds(state)
@@ -570,6 +573,7 @@ function placeChoice(state, playerId, after) {
 function pickNew(state, playerId) {
   const A = StateLogic.AsYouGoLogic;
   if (!A.on(state)) return 0;
+  if (StateLogic.PaidLogic.on(state)) return paidTurn(state, playerId);
   const w = A.window(state, playerId, null);
   if (!w || !(A.open(state, playerId, w.after).count || A.swapsLeft(state, playerId, w.after))) return 0;
   // Read on its own copy, at its own episode: nothing past it exists there.
@@ -593,6 +597,33 @@ function pickNew(state, playerId) {
     made++;
   }
   return made;
+}
+// The same, where what you paid is what they cost (StateLogic.PaidLogic: "Three people for $100. Change one each episode."): its whole team for the next episode, its
+// first too, the best it can think of from who the last one left it with (cap.js best): one goes by who's been busy lately, the next by the whole season, each with
+// its own luck, and none of them sees past its own episode. Thought of once a turn, and again only if the results it went by are put right.
+function paidTurn(state, playerId) {
+  const P = StateLogic.PaidLogic;
+  const w = StateLogic.AsYouGoLogic.window(state, playerId, null);
+  if (!w || KnockoutLogic.outs(state).has(playerId)) return 0;
+  const view = StateLogic.GhostLogic.viewFor(state, playerId, w.after);
+  const seat = P.seat(view, playerId, w.after);
+  if (!seat) return 0;
+  const from = `${w.after}|${seat.since.map((h) => `${h.id}:${h.paid}`).join()}|${[...seat.prices].map((x) => x.join(":")).join()}`;
+  const thought = (state.midSeason && state.midSeason.thought) || {};
+  if (thought[playerId] === hashOf(from)) return 0;
+  const byEpisode = new Map(view.episodes.filter((ep) => ep.number <= w.after).map((ep) => [ep.number, new Map()]));
+  view.episodes.forEach((ep) => {
+    const of = byEpisode.get(ep.number);
+    if (of && EpisodeLogic.hasResults(ep)) ActiveRosterLogic.episodeEvents(view, ep).forEach((ev) => of.set(ev.castawayId, (of.get(ev.castawayId) || 0) + ActiveRosterLogic.eventPoints(view, ev, ep.number)));
+  });
+  const played = [...byEpisode.keys()].sort((a, b) => a - b);
+  const cast = view.castaways.filter((c) => seat.prices.has(c.id)).map((c) => ({ id: c.id, points: played.map((n) => byEpisode.get(n).get(c.id) || 0) }));
+  const before = seat.changes + seat.since.filter((h) => !seat.team.some((x) => x.id === h.id)).length;
+  const team = Cap.best({ cast, prices: seat.prices, total: seat.total, places: seat.places, team: seat.since, changes: before, mind: state.players.filter((p) => p.automated).findIndex((p) => p.id === playerId), luck: Cap.dice(0, playerId, w.after + 1) });
+  state.midSeason = state.midSeason || {};
+  state.midSeason.thought = { ...(state.midSeason.thought || {}), [playerId]: hashOf(from) };
+  if (!sameSet(team.map((h) => h.id), seat.team.map((h) => h.id))) P.write(state, playerId, seat, team);
+  return 1;
 }
 const picksNew = (state) => (StateLogic.AsYouGoLogic.on(state) ? state.players.filter(isBot).reduce((n, p) => n + pickNew(state, p.id), 0) : 0);
 
@@ -725,6 +756,7 @@ function squarePicks(state) {
 function paceTeams(state) {
   const G = StateLogic.GhostLogic;
   let made = 0;
+  if (StateLogic.PaidLogic.on(state)) return picksNew(state);
   state.players.filter((p) => isBot(p) && G.needsTeam(state, p.id)).forEach((p) => {
     const start = p.lateJoin.startEpisode;
     const view = StateLogic.SpoilerLogic.viewThrough(state, Math.max(0, start - 1));

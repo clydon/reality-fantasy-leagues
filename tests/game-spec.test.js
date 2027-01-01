@@ -150,7 +150,7 @@ function roundTrip(state, label, sport) {
   // `running`: the rules a running game keeps in its settings, as game-rules.ts runningOf reads them (benchFill: always full from that
   // episode, release 1; newMoments where it plays the show's rulebook).
   // `ownPace`: at your own pace two of you can have the same new person, so nobody goes first.
-  const running = { ...(typeof st.benchFill === "number" ? { benchFill: st.benchFill } : {}), ...(st.rulebook && st.newMoments ? { newMoments: st.newMoments } : {}) };
+  const running = { ...(typeof st.benchFill === "number" ? { benchFill: st.benchFill } : {}), ...(st.rulebook && st.newMoments ? { newMoments: st.newMoments } : {}), ...(state.episodes.some((e) => e.bets?.length) ? { bets: true } : {}) };
   const ctx = { castaway: f.terms.castaway.toLowerCase(), groups: f.eventCategories.map((c) => c.label).filter(Boolean), group: f.terms.tribe, winner: f.winnerExitMethod != null, running, ownPace: S.GhostLogic.ownPace(state) };
   // The Rules sheet reads the league's spec (A2): the one it carries, or this one.
   assert.deepEqual(G.describeSpec(spec, ctx).rules, gameRules(state), `${label}: How it works is the Rules sheet's`);
@@ -292,8 +292,10 @@ test("every kind of league round-trips through its spec", () => {
 
 test("the Rules sheet (game-rules.ts, describeSpec since A2) says what it always did, and now a sport's pool and finale predictions", () => {
   const sheet = (type, after) => gameRules(made(type, after));
-  // Side bets ended (BACKLOG 607): a game that had them on says what stays.
+  // Side bets ended (BACKLOG 607): a game with some made in it says what stays, and one without says nothing of them.
   const BETS = "Side bets have ended; any made earlier keep their points.";
+  assert.ok(!sheet("classic-draft").includes(BETS));
+  assert.ok(sheet("classic-draft", (g) => { S.ensureEpisodeNumber(g, 1, false); g.episodes[0].bets = [{ id: "b1", points: 2 }]; }).includes(BETS));
   assert.deepEqual(sheet("classic-draft"), [
     "Snake-draft a team of three: once someone picks a castaway, nobody else can have them.",
     "Each castaway earns 1 point, plus 1 every time someone goes home before them.",
@@ -303,7 +305,6 @@ test("the Rules sheet (game-rules.ts, describeSpec since A2) says what it always
     "Most points wins.",
     // An Outlast's tie-break (the user, 2026-12-11).
     "Level on points, whoever's best castaway lasted longest is ahead; level on that too, you share the place.",
-    BETS,
   ]);
   assert.deepEqual(sheet("active-roster", (s) => { S.updateSettings(s, "startEpisode", 3); S.updateSettings(s, "endEpisode", 9); }), [
     "Draft a team of five in private; everyone's picks are revealed at once, and the same castaway can be on more than one team.",
@@ -311,7 +312,6 @@ test("the Rules sheet (game-rules.ts, describeSpec since A2) says what it always
     "Fantasy points come from what happens: Idols & Advantages, Challenges, Tribal Council, Journeys & Exile, Endgame and Leaving the game.",
     "Lineups lock when the episode starts. Change yours as often as you like until then.",
     "Most points wins.",
-    BETS,
     "Scoring starts at Episode 3; the episodes before it are history.",
     "It ends with Episode 9: nothing after it scores, and the table there is final.",
   ]);
@@ -670,7 +670,6 @@ test("describeSpec: the sentence for each game, and the details nobody asked abo
     draft: ["In private, revealed at once · No clock on a pick · no time set", true],
     join: ["Anyone on the couch", true],
     waivers: ["No replacements · no swaps", true],
-    bets: ["Ended; any made earlier keep their points", true],
     finale: ["Off", true],
     // Settings Round 4: no Starters detail (the app hides others' lineups until the lock whatever it says); the freeze in Manage's words.
     lockedDown: ["Off", true],

@@ -22,10 +22,11 @@ export function gameRules(state: LeagueState, castaway = StateLogic.formatOf(sta
 
 /** Settings Round 4 (BACKLOG 243): the game's own rules that live in its settings, not its spec, for How it plays: an empty slot filled
  *  from the bench (Round 3b, 165), and when a moment the show adds counts (A17; only for a game on the show's rulebook). */
-function runningOf(state: LeagueState, fallback?: "start" | "next"): { benchFill?: number; newMoments?: "start" | "next" | "vote" } {
+function runningOf(state: LeagueState, fallback?: "start" | "next"): { benchFill?: number; newMoments?: "start" | "next" | "vote"; bets?: true } {
   const s = state.settings;
-  const out: { benchFill?: number; newMoments?: "start" | "next" | "vote" } = {};
+  const out: { benchFill?: number; newMoments?: "start" | "next" | "vote"; bets?: true } = {};
   if (typeof s.benchFill === "number") out.benchFill = s.benchFill;
+  if (state.episodes.some((e) => e.bets?.length)) out.bets = true;
   const rule = s.newMoments ?? fallback;
   if (s.rulebook && rule) out.newMoments = rule;
   return out;

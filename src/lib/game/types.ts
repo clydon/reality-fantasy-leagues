@@ -30,6 +30,9 @@ export interface Player {
   /** Step A11 part 5c of docs/PLAN-start-a-game-gpt.md: what a team given after the draft cost under a price (a late joiner's own
    *  draft, or castaways whoever runs the game gave them): a stock market's cash counts it as it counts the draft's log. */
   joinPaid?: number;
+  /** Where what you paid is what they cost (state-logic.js PaidLogic): what each of its first team cost it, and whoever of them it left to the app. */
+  paidFor?: Record<string, number>;
+  paidAuto?: string[];
   /** The order this seat picked its team in, where the draft's log doesn't have it (a private draft's sheet, a team of its own at its own pace, a late joiner's):
    *  StateLogic.PickOrder (BACKLOG 1186). Absent: a team made before it was kept, or one the log has. */
   teamOrder?: string[];
@@ -893,7 +896,8 @@ export interface MidSeasonLogEntry {
   passed?: { castawayId: string; byPlayerId: string | null }[];
   /** The waiver week it belongs to. */
   periodId?: string;
-  /** A stock market (step A10 part 3c): what the move sold for and paid, at the prices then, and its fee (the cash ledger). */
+  /** A stock market (step A10 part 3c): what the move sold for and paid, at the prices then, and its fee (the cash ledger). Where what you paid holds
+   *  (PaidLogic), what whoever came in cost. */
   sold?: number;
   paid?: number;
   fee?: number;
@@ -1072,6 +1076,10 @@ export interface LeagueState {
     priority?: string[];
     /** Waivers: every waiver week, oldest first. */
     waivers?: { periods: WaiverPeriod[] };
+    /** Where what you paid holds (state-logic.js PaidLogic), each seat's own, in nobody else's copy: its team before each thing it's done this turn, for Back; and
+     *  what a computer player chose from. */
+    backs?: Record<string, { after: number; of: string; was: { id: string; paid: number; fresh?: boolean; via?: "pick" | "for" | "auto"; at?: string; by?: string }[][] }>;
+    thought?: Record<string, number>;
     /** One-of-a-kind teams, live: whose turn it is to pick someone new. */
     queue?: PickQueue;
     /** A game that replaces as you go: the rule it's going by, and the episode its first turn is after (null: from the start). A place empty before that is never filled behind anybody

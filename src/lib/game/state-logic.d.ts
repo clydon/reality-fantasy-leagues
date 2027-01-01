@@ -6,6 +6,32 @@ import type { AuctionTable, PlacedBid, SheetBid } from "./auction-team.js";
 import type { GameFormat, SeasonChange, SeasonChangeSkip } from "./formats/index.js";
 import type { GameSpec, SpecContext, SpecInput, SpecProblem, Question, AnswerFacts, Verdict, GroupSlots, PoolParts, flagsOf } from "./game-spec/index.js";
 
+/** Somebody on a team where what you paid holds (PaidLogic): `fresh`, they came in for the next episode, and how (`via`), when and whose doing it was. */
+export interface PaidHeld {
+  id: string;
+  paid: number;
+  fresh?: boolean;
+  via?: "pick" | "for" | "auto";
+  at?: string;
+  by?: string;
+  tx?: string;
+}
+/** A seat as it stands between two episodes: who the last one left it with, who it has now, the places whoever went left and who's in each, and how many it can still
+ *  change. `first`: before its first episode, when anybody in it can go again. */
+export interface PaidSeat {
+  after: number;
+  first: boolean;
+  total: number;
+  places: number;
+  prices: Map<string, number>;
+  since: PaidHeld[];
+  team: PaidHeld[];
+  gone: { id: string; paid: number; in: string | null }[];
+  changes: number;
+}
+/** One thing done. `back`: how many things there were to take back when it was tapped. */
+export type PaidMove = { buy: string } | { out: string } | { swap: [string, string] } | { fill: true } | { back: number };
+
 /** Step R1: what a game is made of, read from its spec (state-logic.js piecesOf): its draft mechanic and its scorer (the two
  *  strategies), the parts of the spec that pick them, and what it has (game-spec flagsOf). */
 export type GamePieces = ReturnType<typeof flagsOf> & {
@@ -1367,6 +1393,27 @@ declare const StateLogic: {
     moveProblem(state: LeagueState, playerId: string, dropId: string | null, addId: string, prices?: Map<string, number>): string | null;
     worth(state: LeagueState, playerId: string, prices?: Map<string, number>): number;
     view(state: LeagueState): { prices: Record<string, number>; cash: Record<string, number>; worth: Record<string, number> } | null;
+  };
+  /** Where what you paid is what they cost for as long as they're yours (get.budget.holds 'paid'): "Three people for $100. Change one each episode." */
+  PaidLogic: {
+    config(state: LeagueState): import("./game-spec/index.js").BudgetParts | null;
+    on(state: LeagueState): boolean;
+    changes(state: LeagueState): number;
+    seat(view: LeagueState, playerId: string, after: number): PaidSeat | null;
+    at(state: LeagueState, playerId: string, after: number): PaidSeat | null;
+    turn(view: LeagueState, playerId: string): number;
+    shop(seat: PaidSeat): import("./cap.js").Shop;
+    canBuy(seat: PaidSeat, castawayId: string): boolean;
+    canTakeOut(seat: PaidSeat, castawayId: string): boolean;
+    fill(seat: PaidSeat): { team: PaidHeld[]; same?: undefined } | { same: true; team?: undefined };
+    act(state: LeagueState, playerId: string, after: number, move: PaidMove, opts?: { via?: "pick" | "for" | "auto"; by?: string; at?: string }): { seat: PaidSeat; error?: undefined } | { error: string; seat?: undefined };
+    backs(state: LeagueState, playerId: string, seat: PaidSeat): PaidHeld[][];
+    pickFirst(state: LeagueState, playerId: string, castawayIds: string[]): string | null;
+    picked(state: LeagueState, but?: Set<string>): boolean;
+    unpick(state: LeagueState, playerIds: string[]): void;
+    fillSeat(state: LeagueState, playerId: string, after: number, opts?: { at?: string }): MidSeasonLogEntry[];
+    mend(state: LeagueState, now?: number): boolean;
+    started(state: LeagueState, viewerId: string | null, seenThrough: number | null | undefined, opts?: { full?: boolean }): number;
   };
   /** Step A14 part 3: a draft's bounty (score.bounty), from each episode's stamped record of who voted for whom. */
   BountyLogic: {

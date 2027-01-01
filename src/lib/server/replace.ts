@@ -46,6 +46,26 @@ function closedWhy(state: LeagueState, playerId: string, mark: number | null, wh
 }
 
 /**
+ * Whose turn a tap is, and that they can have it: your own seat's or, where you run the game, a friend's; still open, at the episode it's after; and nothing you haven't
+ * watched yourself. Else what to say to whoever asked. `mark`: how far that seat has watched.
+ */
+export async function openTurn(s: LeagueState, client: PoolClient, user: SessionUser, leagueId: string, membership: LeagueMembership, playerId: string, runsOnly = false): Promise<{ own: boolean; name: string; mark: number | null; after: number; until: string | null; watch: boolean }> {
+  const own = playerId === membership.playerId;
+  const seat = StateLogic.getPlayer(s, playerId);
+  if (!seat) throw new HttpError(404, "No such player");
+  if ((!own || runsOnly) && !roleAtLeast(membership.role, "admin")) throw new HttpError(403, "Only whoever runs the game can do that");
+  const mark = own ? await markOf(s, leagueId, user, playerId, client) : G.isCatchingUp(s, playerId) ? markOr(G.lateJoinOf(s, playerId)?.seenThrough) : markOr(await watchMark(leagueId, playerId, client));
+  const turn = A.window(s, playerId, mark);
+  if (!turn) throw new HttpError(409, closedWhy(s, playerId, mark, own ? null : seat.name));
+  if (!own) {
+    // Whose place is empty is that episode's news: whoever runs it sees it first.
+    const mine = await markOf(s, leagueId, user, membership.playerId, client);
+    if (mine !== null && mine < turn.after) throw new HttpError(409, seeFirst(s, turn.after));
+  }
+  return { own, name: seat.name, mark, after: turn.after, until: turn.until, watch: turn.watch };
+}
+
+/**
  * One tap of a pick. Body: { drop, add } (add null: whoever came in for them goes back, or whoever they'd picked), with `ifNot`, who they'd have instead where
  * somebody goes first, and `playerId` where whoever runs the game picks for a friend; or { undo }, one move put back by whoever runs it. Saved there and then, at
  * the seat's own episode, so nothing that's been played moves. A friend's is a line in Recent changes that names nobody, with its Undo.
@@ -71,19 +91,9 @@ export async function replaceSomebody(user: SessionUser, leagueId: string, membe
       if (body.undo !== undefined && !undone) throw new HttpError(409, "That’s been changed since");
       who = undone ? undone.playerId : typeof body.playerId === "string" && body.playerId ? body.playerId : (membership.playerId ?? "");
       if (!who) throw new HttpError(400, "You don’t have a team in this game");
-      const own = who === membership.playerId;
-      const seat = StateLogic.getPlayer(s, who);
-      if (!seat) throw new HttpError(404, "No such player");
-      if ((!own || undone) && !roleAtLeast(membership.role, "admin")) throw new HttpError(403, "Only whoever runs the game can do that");
-      const mark = own ? await markOf(s, leagueId, user, who, client) : G.isCatchingUp(s, who) ? markOr(G.lateJoinOf(s, who)?.seenThrough) : markOr(await watchMark(leagueId, who, client));
-      const turn = A.window(s, who, mark);
-      if (!turn) throw new HttpError(409, closedWhy(s, who, mark, own ? null : seat.name));
+      const turn = await openTurn(s, client, user, leagueId, membership, who, !!undone);
+      const { own, name, mark } = turn;
       after = turn.after;
-      if (!own) {
-        // Whose place is empty is that episode's news: whoever runs it sees it first.
-        const mine = await markOf(s, leagueId, user, membership.playerId, client);
-        if (mine !== null && mine < turn.after) throw new HttpError(409, seeFirst(s, turn.after));
-      }
       if (undone) {
         if (!A.isOne(undone) || undone.episode !== turn.after) throw new HttpError(409, "Too late: they’ve played on with them");
         const why = A.backProblem(s, undone);
@@ -98,7 +108,7 @@ export async function replaceSomebody(user: SessionUser, leagueId: string, membe
       const waits = A.inTurn(s) && !!A.queueOf(s, turn.after);
       const asks: Record<string, PickAsk[]> = waits ? await readAsks(client, leagueId, turn.after) : {};
       const had = asks[who] ?? [], asked = had.find((a) => a.dropId === drop);
-      if (asked && !own && !asked.by) throw new HttpError(409, `${seat.name} has picked already`);
+      if (asked && !own && !asked.by) throw new HttpError(409, `${name} has picked already`);
       // What's waiting is kept as it now is, where the tap changed it.
       const keep = async () => void (asks[who] !== undefined && asks[who] !== had && (await writeAsks(client, leagueId, s, turn.after, asks, who, user.id)));
       if (!add) {
@@ -112,7 +122,7 @@ export async function replaceSomebody(user: SessionUser, leagueId: string, membe
       const ifNot = body.ifNot === undefined ? undefined : typeof body.ifNot === "string" && body.ifNot ? body.ifNot : null;
       const { error } = A.pick(s, who, turn.after, drop, add, asks, { ifNot, by: own ? null : membership.playerId });
       // (A friend further back: they're not out yet, as far as that friend knows.)
-      if (error) throw new HttpError(409, !own && mark !== null && mark < StateLogic.SpoilerLogic.latestWithResults(s) ? closedWhy(s, who, mark, seat.name) : error);
+      if (error) throw new HttpError(409, !own && mark !== null && mark < StateLogic.SpoilerLogic.latestWithResults(s) ? closedWhy(s, who, mark, name) : error);
       await keep();
       if (!own && !said) line = "pick";
     },

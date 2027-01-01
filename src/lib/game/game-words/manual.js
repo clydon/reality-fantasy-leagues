@@ -234,6 +234,7 @@ const WORDS = {
   'get.across.then': { what: 'a drafted person whose group ends', values: { keep: 'stays yours' } },
   'get.budget.gone': { what: "a salary cap's price for someone gone home (get.budget: { total, floor, ceiling })", values: { zero: 'nothing', last: 'their last price' } },
   'get.budget.fallback': { what: "an auction's team the bids didn't fill", values: { fill: 'filled at the floor', short: 'left short' } },
+  'get.budget.holds': { what: "what counts against a salary cap while somebody's yours (get.budget: { total, holds })", values: { now: "today's price, so a team's cost moves with the prices", paid: 'what you paid, for as long as they\'re yours: it comes back whole when they\'re changed or go home ("three people for $100, change one each episode": own shared, order blind, each 2 to 5; the changes are extras.waivers.windows.swaps)' }, screens: ['now', 'paid'] },
   'get.budget.left': { what: "a draft's money left over", values: { cash: 'cash to trade with (a stock market: get.budget.trade { fee })', lost: 'lost', bids: 'bids on waivers' } },
   'get.keep.cost': { what: "keepers from the couch's last game (get.keep: { each, from })", values: { place: 'a place on the team', round: "one of a snake's earliest rounds", price: 'their price' }, screens: ['place', 'round', 'price'] },
   'get.keep.fallback': { what: 'keepers nobody named', values: { best: "their best who are back", none: 'nobody' }, screens: ['best', 'none'] },
