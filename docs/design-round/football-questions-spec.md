@@ -320,8 +320,29 @@ saved by.
   by its rule (12 a game), till it's opened again; then it's the new night for all of them. In a public room the new ones are asked, and an old page isn't
   shown the quick ones. The group's server never sends one to an old page, and tells it to open the app again if it answers at that break. Checked with a
   whole recorded game: `scripts/dev-test/two-pages.js`.
-- **The order to release**: the rooms' Worker, then the site with migration 0561 (what an answer was before it was changed). The old page works with the
-  new room.
+
+### Putting it out, and putting it back
+
+**Out:** the rooms' Worker first (`cd rooms && npx wrangler deploy`), then the site, with migration 0561 (one column added: what an answer was before it
+was changed). Each pairing was played through a whole recorded game (`two-pages.js`), except the couch's, which is `check-call-prompts.js` and its server's own tests:
+
+| The page | The rooms | What happens |
+|---|---|---|
+| Yesterday's | New | The night it had yesterday: 12 a game, one chip each. This is how it is between the two releases |
+| Yesterday's and today's in one private room | New | Everybody's asked by yesterday's rule, and the table's the same on every phone. Once the old one is opened again, the new night from there |
+| Yesterday's and today's in a public room | New | The new night; the old page isn't shown the quick ones |
+| Today's | Yesterday's | **Not one to leave up.** Nothing breaks, but an amount yesterday's rooms don't know (15, 25, 30, 35, or over 40) isn't kept, and counts for nothing |
+| Yesterday's, on a couch | (our server) | It isn't sent a quick question, and is told to open the app again if it answers at that break |
+
+**Back:** the site first, by `rollback.sh`. The Worker can stay: yesterday's page is right with it. If it has to go back as well, it goes second
+(`npx wrangler rollback`). The migration stays: nothing from before reads the column. One thing beside it: a couch's quick questions are rows the release
+before can't read (no words, and it takes them for "who scores next"), so after the site's back:
+
+```sql
+DELETE FROM midgame_calls WHERE make->>'call' = 'quick';
+```
+
+Their answers go with them; that couch's night keeps its other questions and their points. Rooms keep nothing there.
 
 ## Seen in the pictures, for the build
 

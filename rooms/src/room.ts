@@ -33,7 +33,7 @@ const REST_MS = 30_000;
 /** How long whose a place was is known after it's run out. */
 const PLACE_MS = 15 * 60_000;
 /** What one person can send in a night, of all of it and of typing. */
-export const MOST = { all: 400, typed: 120, named: 40, late: 12, halves: 6, worn: 40, renamed: 8 };
+export const MOST = { all: 400, typed: 120, named: 40, late: 8, halves: 6, worn: 40, renamed: 8 };
 /** Another round's the same half-time's, this long after the last was called: nobody's television has to get there first. */
 const SAME_HALF_MS = 20 * 60_000;
 /** From one connection, before the host's asked about the rest. */
