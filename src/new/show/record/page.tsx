@@ -606,7 +606,7 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab 
       {s?.watch && <WatchOrSeen show={show} n={s.watch.n} yellow={stripState(show)?.tone !== "due"} className="mt-5" seen={{ "data-not-seen-act": true, ...(hidden ? { "data-reveal-plate": true } : {}) }} busy={paced.busy} onSeen={s.watch.seen} />}
       {out && !ro && knownMark(show) != null && (
         <button type="button" data-where-door onClick={() => openWhere(show, openReveal)} className="nd-press type-row mt-3 flex min-h-11 items-center font-semibold text-muted-foreground underline decoration-border underline-offset-4">
-          {mark ? `You’re on Episode ${mark}. Change it` : "You haven’t started. Change it"}
+          {show.header?.show.kind === "awards" ? (mark ? "You’ve seen it. Change it" : "You haven’t seen it. Change it") : mark ? `You’re on Episode ${mark}. Change it` : "You haven’t started. Change it"}
         </button>
       )}
       {paced.node}

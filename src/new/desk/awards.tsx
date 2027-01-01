@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, ClipboardPaste, RotateCcw } from "lucide-react";
+import { ChevronRight, ClipboardPaste, Images, RotateCcw } from "lucide-react";
 import { AskAiPasteSheet, type AnswerCheck } from "../backstage/ask-ai";
 import { paths } from "../routes";
 import { Btn, EmptyState } from "../ui/parts";
@@ -63,6 +63,15 @@ const whole: AnswerCheck = (text) => {
 /** Why an award isn't on anybody's ballot. */
 const WHY: Record<string, string> = { "too-few": "Needs at least two nominees to be on the ballot", "too-many": "Too many nominees: it isn't on the ballot", twice: "Somebody's on it twice: it isn't on the ballot" };
 const SAYS: Record<string, string> = { page: "its page", bot: "our bot", paste: "a pasted answer", hand: "an admin" };
+/** Every picture the ballot could show, once each, with a nominee who wears it. */
+function allPictures(awards: Award[]) {
+  const out = new Map<string, { src: string; name: string; award: string; nominee: string }>();
+  for (const a of awards)
+    for (const n of a.nominees)
+      for (const [c, name] of [[n.own, n.name], [n.film, n.for]] as [Card | null, string][])
+        for (const src of [c?.picture, c?.still]) if (src && n.state !== "out" && !out.has(src)) out.set(src, { src, name: name || n.name, award: a.key, nominee: n.key });
+  return [...out.values()];
+}
 const inOf = (a: Award) => a.nominees.filter((n) => n.state === "in");
 
 export function AwardsPage({ id }: { id: string }) {
@@ -71,6 +80,7 @@ export function AwardsPage({ id }: { id: string }) {
   const after = useAfterDesk();
   const [open, setOpen] = useState<{ award: string; nominee?: string | "new" } | null>(null);
   const [pasting, setPasting] = useState(false);
+  const [looking, setLooking] = useState(false);
   const back = { label: "Season", href: paths.deskItem("season", id) };
   if (!q.data)
     return (
@@ -92,6 +102,7 @@ export function AwardsPage({ id }: { id: string }) {
   const wrong = new Map(d.look.filter((l) => WHY[l.why]).map((l) => [l.award, WHY[l.why]]));
   const due = d.reads.find((r) => r.due)?.due;
   const page = d.reads.find((r) => r.source === "page");
+  const pictures = allPictures(live);
   const shown = open && d.awards.find((a) => a.key === open.award);
   return (
     <div className="pb-16" data-desk-awards={d.awards.length}>
@@ -123,6 +134,14 @@ export function AwardsPage({ id }: { id: string }) {
         </Section>
       )}
 
+      {pictures.length > 0 && (
+        <Section title="Before it goes up">
+          <div className="border-b border-border">
+            <DeskRow data="awards-pictures" onClick={() => setLooking(true)} lead={<IconLead icon={Images} />} title="Look at the pictures" line={`${plural(pictures.length, "picture")}, found by a program. Tap a wrong one to change it`} />
+          </div>
+        </Section>
+      )}
+
       {live.length > 0 && (
         <Section title="The awards">
           <div className="border-b border-border">
@@ -149,6 +168,21 @@ export function AwardsPage({ id }: { id: string }) {
         </div>
       </Section>
 
+      <Sheet open={looking && !shown} onOpenChange={setLooking} title="The pictures" subtitle="Tap a wrong one to change it" tall>
+        <ul data-all-pictures className="grid grid-cols-3 gap-2">
+          {pictures.map((x) => (
+            <li key={x.src}>
+              <button type="button" onClick={() => setOpen({ award: x.award, nominee: x.nominee })} className="nd-press block w-full text-left">
+                <span className="flex h-32 items-center justify-center overflow-hidden rounded-[3px] bg-secondary">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- TMDB's and Apple's own addresses, at the size asked for */}
+                  <img src={x.src} alt="" referrerPolicy="no-referrer" loading="lazy" className="max-h-full max-w-full" />
+                </span>
+                <span className="mt-1 line-clamp-2 block min-h-[2.5em] text-detail leading-tight">{x.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
       {shown && <AwardSheet key={shown.key} a={shown} wrong={wrong.get(shown.key)} at={open.nominee} go={(nominee) => setOpen({ award: shown.key, nominee })} onClose={() => setOpen(null)} fix={fix} />}
       <AskAiPasteSheet
         open={pasting}
@@ -184,7 +218,7 @@ function ReadRow({ line, read }: { line: string; read: () => Promise<void> }) {
 
 function Picture({ src, box = "h-14 w-10" }: { src: string | null | undefined; box?: string }) {
   // eslint-disable-next-line @next/next/no-img-element -- TMDB's and Apple's own addresses, at the size asked for
-  return src ? <img src={src} alt="" referrerPolicy="no-referrer" loading="lazy" className={`${box} flex-none rounded-[3px] bg-card object-cover`} /> : <span aria-hidden className={`${box} flex-none rounded-[3px] bg-card`} />;
+  return src ? <img src={src} alt="" referrerPolicy="no-referrer" loading="lazy" className={`${box} flex-none rounded-[3px] bg-secondary object-cover`} /> : <span aria-hidden className={`${box} flex-none rounded-[3px] bg-secondary`} />;
 }
 
 /** Each picture a nominee's card uses, whole, with Not this one under it: the next one comes in its place, or none, for everybody. */
@@ -223,7 +257,7 @@ function Pictures({ a, n, fix }: { a: Award; n: Nominee; fix: (f: Fix, said: str
       ))}
       {found.length > 0 && (
         <Btn data-card-wrong wide className="mt-3" action={() => fix({ do: "card", ...at, wrong: true }, "Taken off")}>
-          {a.kind === "person" ? "That's somebody else" : "That's a different one"}
+          {a.kind === "person" ? "That's somebody else" : "That isn't it at all"}
         </Btn>
       )}
       {n.taken && (
