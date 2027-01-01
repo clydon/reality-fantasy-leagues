@@ -1,7 +1,7 @@
 // The phone's line to its room (docs/PLAN-guests.md, "How it runs"; the room itself: rooms/src/room.ts): joined, dropped and joined again, what's
 // been told put together, and the room's clock. It decides nothing, and it's the only thing on this page that speaks to the room: about twenty
 // messages (rooms/src/protocol.ts In), with nowhere to put anything else.
-import { CLOSED, isLobby, PAGE, SAY_EVERY_MS, STREAM, TEXT_MAX, type Asker, type Body, type Call, type Fan, type Found, type FoundOpen, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
+import { CLOSED, isLobby, PAGE, SAY_EVERY_MS, STREAM, TEXT_MAX, type Asker, type Body, type Call, type Fan, type Found, type FoundOpen, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Wanted, type Who, type Yours } from "../../../rooms/src/protocol";
 import { isOurPhone } from "../../lib/own-phone";
 import { isApart, onApart } from "../../lib/apart";
 import { faceFrom } from "../../lib/faces";
@@ -24,6 +24,9 @@ export interface Told {
   vote: Vote | null;
   quiz: Quiz | null;
   picks?: Picks;
+  /** Who's waiting to ask one, first first; and what's yours of it. */
+  wants?: Wanted[];
+  yours?: Yours;
   reddit?: Record<string, Reddit[]>;
   fans?: Reddit[];
   asks: Asker[];
@@ -63,6 +66,8 @@ export function told(s: Told, o: Out): Told {
   const had = o.quiz?.ids && o.quiz.k === -1 ? null : n.quiz;
   if (o.quiz) n.quiz = { ids: [], ...had, ...o.quiz, shut: o.quiz.shut, said: { ...had?.said, ...o.quiz.said }, at: { ...had?.at, ...o.quiz.at } } as Quiz;
   if (o.picks) n.picks = { ...n.picks, ...o.picks };
+  if (o.wants) n.wants = o.wants;
+  if (o.yours) n.yours = o.yours;
   if (o.reddit) n.reddit = { ...n.reddit, ...o.reddit };
   if (o.fans) n.fans = [...(n.fans ?? []), ...o.fans].slice(-STREAM);
   if (o.gone) n.lines = n.lines.filter((l) => !o.gone!.includes(l.id));
