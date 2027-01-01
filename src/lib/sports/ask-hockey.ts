@@ -187,6 +187,7 @@ function spanOf(a: BreakAsk, seen: Play[]): string {
   const p = seen[seen.length - 1];
   return `in the next ${Math.round((a.clock! - (!p || p.period !== a.period ? 0 : gone(p))) / 60)} minutes`;
 }
+// (One about two players has both their faces beside it, and what it's called has a row's width: two names don't fit.)
 function says(a: BreakAsk, called: Called, seen: Play[], sides: [AskSide, AskSide]): Says {
   const last = seen.length - 1;
   const p = seen[last];
@@ -201,29 +202,29 @@ function says(a: BreakAsk, called: Called, seen: Play[], sides: [AskSide, AskSid
     case "opens":
       return { lead: `${sides[0].short} at ${sides[1].short}`, ask: "Who scores first?", short: "Who scores first?", title: "Who scores first", chip: "First to score", answers: twoOf(sides) };
     case "draw":
-      return { lead: p && ends(p) ? `${ord(p.period + 1)} period next` : time, ask: "Who wins the face-off?", short: "Who wins the face-off?", title: "The next face-off", chip: "The face-off", answers: twoOf(sides) };
+      return { lead: p && ends(p) ? `${ord(p.period + 1)} period next` : time, ask: "Who wins the face-off?", short: "Who wins the face-off?", title: "The face-off", chip: "The face-off", answers: twoOf(sides) };
     case "shot":
-      return { lead: `Shots: ${sides[0].short} ${sa}, ${sides[1].short} ${sh}`, ask: "Who gets the next shot on goal?", short: "Who gets the next shot?", title: "The next shot on goal", chip: "Next shot", answers: twoOf(sides) };
+      return { lead: `Shots: ${sides[0].short} ${sa}, ${sides[1].short} ${sh}`, ask: "Who gets the next shot on goal?", short: "Who gets the next shot?", title: "The next shot", chip: "Next shot", answers: twoOf(sides) };
     case "goal":
       return { lead: time, ask: `Does anybody score ${spanOf(a, seen)}?`, short: "Anybody score?", title: "Somebody scores", chip: "Somebody scores", answers: YES_NO };
     case "penalty":
       return { lead: time, ask: `A penalty ${spanOf(a, seen)}?`, short: "A penalty?", title: "A penalty", chip: "A penalty", answers: YES_NO };
     case "two":
-      return { lead: `Shots: ${name} ${shots(a.who)}, ${other} ${shots(a.and)}`, ask: `Does either get a shot on goal ${spanOf(a, seen)}?`, short: `A shot for ${name} or ${other}?`, title: `A shot for ${name} or ${other}`, chip: `${name} or ${other} shoots`, answers: YES_NO };
+      return { lead: `Shots: ${name} ${shots(a.who)}, ${other} ${shots(a.and)}`, ask: `Does either get a shot on goal ${spanOf(a, seen)}?`, short: "Either gets a shot?", title: "Either gets a shot", chip: "Either shoots", answers: YES_NO };
     case "five":
       return { lead: `${sa + sh || "No"} ${sa + sh === 1 ? "shot" : "shots"} so far`, ask: `${a.to} shots on goal or more ${spanOf(a, seen)}?`, short: `${a.to} shots or more?`, title: `${a.to} shots or more`, chip: `${a.to} shots`, answers: YES_NO };
     case "race":
-      return { lead: `Shots: ${name} ${shots(a.who)}, ${other} ${shots(a.and)}`, ask: "Who gets a shot on goal first?", short: `First shot: ${name} or ${other}?`, title: `First shot: ${name} or ${other}`, chip: `${name} or ${other} first`, answers: [a.who!, a.and!].map((w, n) => ({ value: w, label: [name, other][n], team: sides[n].id, person: bare(w) })) as Says["answers"] };
+      return { lead: `Shots: ${name} ${shots(a.who)}, ${other} ${shots(a.and)}`, ask: "Who gets a shot on goal first?", short: "First shot on goal?", title: "The first shot", chip: "First shot", answers: [a.who!, a.and!].map((w, n) => ({ value: w, label: [name, other][n], team: sides[n].id, person: bare(w) })) as Says["answers"] };
     case "man":
       return { lead: so(name, shots(a.who), "shot"), ask: `Does he get a shot on goal ${spanOf(a, seen)}?`, short: `${name} gets a shot?`, title: `${name} gets a shot`, chip: `${name} shoots`, answers: YES_NO };
     case "next":
       return { lead: time, ask: "Who scores next?", short: "Who scores next?", title: "Who scores next", chip: "Next goal", answers: twoOf(sides) };
     case "shots":
-      return { lead: `Shots so far: ${sides[0].short} ${sa}, ${sides[1].short} ${sh}`, ask: `Who gets more shots in the ${ord(a.period!)}?`, short: `More shots in the ${ord(a.period!)}?`, title: `More shots in the ${ord(a.period!)}`, chip: `Shots in the ${ord(a.period!)}`, answers: twoOf(sides) };
+      return { lead: `Shots so far: ${sides[0].short} ${sa}, ${sides[1].short} ${sh}`, ask: `Who gets more shots in the ${ord(a.period!)}?`, short: `More shots in the ${ord(a.period!)}?`, title: `Shots in the ${ord(a.period!)}`, chip: `Shots in the ${ord(a.period!)}`, answers: twoOf(sides) };
     case "total":
       return { lead: sum ? `${sum} ${sum === 1 ? "goal" : "goals"} so far` : "No goals yet", ask: `${a.to} goals or more by the end?`, short: `${a.to} goals or more?`, title: `${a.to} goals or more`, chip: `${a.to} goals`, answers: YES_NO };
     case "point":
-      return { lead: `${name} has no points yet`, ask: "Does he get a goal or an assist?", short: `A goal or assist for ${name}?`, title: `A goal or assist for ${name}`, chip: `${name} gets a point`, answers: YES_NO };
+      return { lead: `${name} has no points yet`, ask: "Does he get a goal or an assist?", short: `A goal or assist for ${name}?`, title: `${name} gets a point`, chip: `${name}: a point`, answers: YES_NO };
     case "saves":
       return { lead: so(name, sumStat(seen, 0, last, bare(a.who), "SV"), "save"), ask: `Does he get to ${a.to} by the end?`, short: `${name} to ${a.to} saves?`, title: `${name} to ${a.to} saves`, chip: `${name} to ${a.to}`, answers: YES_NO };
     case "more":
