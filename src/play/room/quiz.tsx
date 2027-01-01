@@ -12,7 +12,7 @@ import { whoIn } from "../../new/sports/midgame/table";
 import { Compare, fitOf, heightOfCompare, type NextUp } from "./compare";
 import type { Told } from "./link";
 import { Fit, textScale } from "../parts";
-import { LEAGUE } from "../sports";
+import { useLeague } from "../league";
 import { botsSay, comparedOf, crownsOf, inBy, runsOf, tableOf, written, type Answer, type Compared, type Pool, type Question, type Scored, type Went } from "./trivia";
 
 /** How long nobody's seen of whoever was wrong. */
@@ -148,6 +148,7 @@ const STAND = 44;
 const LINES = 5;
 /** The question on its answers, its time along its own top edge. Nothing in it moves till the time's up. */
 export function Trivia({ z, small, colours, onPick, onNext }: { z: Quizzing; small: boolean; /** The two teams'. */ colours: (string | null | undefined)[]; onPick: (a: 0 | 1) => void; onNext: () => void }) {
+  const league = useLeague();
   const q = z.q;
   // How many lines there's room for: what the people over it can give up, and the question with it where they can't give up enough (what was asked is the first line).
   const box = useRef<HTMLElement>(null);
@@ -173,7 +174,7 @@ export function Trivia({ z, small, colours, onPick, onNext }: { z: Quizzing; sma
   const face = (a: Answer, i: number, right: boolean) => (
     <>
       <span className="relative block flex-none">
-        <Shot src={headshotOf(LEAGUE, a.who)} who={a.who} name={a.label} alt="" className={`block rounded-[2px] bg-white/10 ${small ? "size-10" : "size-[50px]"}`} />
+        <Shot src={headshotOf(league, a.who)} who={a.who} name={a.label} alt="" className={`block rounded-[2px] bg-white/10 ${small ? "size-10" : "size-[50px]"}`} />
         {right && <Tick className={`absolute -top-1.5 ${i ? "-left-1.5" : "-right-1.5"}`} />}
       </span>
       <span className="min-w-0 flex-1">

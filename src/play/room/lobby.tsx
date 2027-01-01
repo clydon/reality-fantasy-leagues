@@ -14,6 +14,7 @@ import { Crowd } from "./crowd";
 import { CloseIt, Letters, outToo, Say, useSend } from "./kit";
 import { DOOR, seenOf, Switch, TriviaSwitch } from "./people";
 import { Trivia, useQuiz } from "./quiz";
+import { isFootball } from "../sports";
 import { joinedOf } from "./joined";
 import { cameNow, justSaid, TalkButton } from "./talk-button";
 import type { InRoom } from "./use-room";
@@ -368,7 +369,7 @@ function Tools({ open, onClose, r, others, onPeople, onEnd, elsewhere }: { /** E
     >
       <div data-tools-sheet>
         <div className="-mx-3">
-          <TriviaSwitch on={m.quiz} live={m.game.mode === "live"} onChange={(on) => r.link.send({ k: "set", quiz: on })} />
+          {isFootball(m.game.league) && <TriviaSwitch on={m.quiz} live={m.game.mode === "live"} onChange={(on) => r.link.send({ k: "set", quiz: on })} />}
           <Switch id="climb" name="Standing on each other" note={m.climb ? "Tap somebody to climb on them" : "Nobody can"} on={m.climb} onChange={(on) => r.link.send({ k: "set", climb: on })} />
         </div>
         <button type="button" data-tools-people onClick={() => (onClose(), onPeople())} className={row}>

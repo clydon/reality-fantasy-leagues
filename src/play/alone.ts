@@ -20,7 +20,8 @@ import { HOME_MS } from "../new/sports/midgame/told";
 import { answerOf, COMPUTERS, type Computer } from "./computers";
 import type { DayClock } from "./espn";
 import { inputOf, type Facts } from "./facts";
-import { LEAGUE } from "./sports";
+import { NFL } from "./sports";
+import { endedBy, extraTime, goneBy } from "./times";
 
 export const YOU = "you";
 
@@ -36,7 +37,7 @@ export interface Given {
 /** How one stands, and why, where it's been called off. */
 export type Stood = Standing & { why?: OffWhy; who?: string };
 /** When the next question comes: at `at` at the soonest (this phone's clock), or as nextCall has it. */
-export type Next = { k: "at"; at: number } | { k: NextCall["k"] };
+export type Next = { k: "at"; at: number } | { k: NextCall["k"]; part?: string };
 
 /** A question that's come up, or gone by while you were away. Kept as it was asked: a play put right later doesn't change the question. */
 export interface Asked {
@@ -56,6 +57,8 @@ export interface Asked {
 export interface Saved {
   v: 1;
   event: string;
+  /** Where it isn't football's. */
+  league?: string;
   mode: "live" | "back";
   /** Your moment when you came in (ms on the game's timeline). */
   joined: number;
@@ -109,7 +112,7 @@ const GAME_MS = 16 * 60_000;
 const timeOf = (p: Play | undefined) => (p?.at ? Date.parse(p.at) : NaN);
 const STOPPED = /timeout|warning|^end/;
 
-export const fresh = (event: string, mode: Saved["mode"], now: number): Saved => ({ v: 1, event, mode, joined: NaN, asked: [], first: null, upTo: 1, bank: START, seenAt: now, done: false });
+export const fresh = (event: string, mode: Saved["mode"], now: number, league = NFL): Saved => ({ v: 1, event, ...(league !== NFL && { league }), mode, joined: NaN, asked: [], first: null, upTo: 1, bank: START, seenAt: now, done: false });
 
 export interface Back {
   /** Questions that went by, and what became of yours. */
@@ -221,7 +224,7 @@ export class Alone {
     return inputOf(this.facts, plays, this.averages, this.saved.first ? [this.saved.first] : []);
   }
   protected prompts(): CallPrompt[] {
-    const sig = `${this.plays.length}:${this.asRead}:${this.averages.length}:${this.saved.first?.at}:${this.facts.starts}`;
+    const sig = `${this.plays.length}:${this.asRead}:${this.averages.length}:${this.saved.first?.at}:${this.facts.starts}:${this.facts.edge ?? ""}`;
     if (this.asks?.sig !== sig) this.asks = { sig, all: questionsOf(this.input()) };
     return this.asks.all;
   }
@@ -286,8 +289,8 @@ export class Alone {
     if (!d || !last || this.behind || this.mode !== "live" || this.over || this.off) return null;
     // Too old itself only once the plays are too: dropped any sooner, the clock would go back to theirs.
     if (now - d.at > OLD_MS && this.old(now)) return null;
-    const gone = (period: number, clock: string | null, ended: boolean) => period * 900 - (ended ? 0 : ((m) => (m ? Number(m[1]) * 60 + Number(m[2]) : 900))(/^(\d+):(\d\d)/.exec(clock ?? "")));
-    return gone(d.period, d.clock, !!d.between) > gone(last.period, last.clock, /^end/.test(last.kind)) ? d : null;
+    const league = this.facts.league;
+    return goneBy(league, d.period, d.clock, { ended: !!d.between, left: true }) > goneBy(league, last.period, last.clock, { ended: !!endedBy(league, last), left: false }) ? d : null;
   }
   learn(averages: ProjectedPlayer[]) {
     this.averages = averages;
@@ -429,11 +432,11 @@ export class Alone {
   next(now: number): Next | null {
     if (this.mode === "back" || this.stopped) return null;
     const o = { plays: this.plays, asked: this.saved.asked.map((a) => ({ at: a.q.at, off: !!this.offNow(a) })), quiet: this.firstAt(), over: this.ended, starts: this.facts.starts };
-    const n = this.paced ? nextAsk(LEAGUE, o) : this.plays.length ? nextCall(o) : null;
+    const n = this.paced ? nextAsk(this.facts.league, o) : this.plays.length ? nextCall(o) : null;
     const at = n?.at == null ? null : this.here(n.at);
     // (Nothing's being played yet: a count once it's nearly here, and nothing before that.)
     if (!n || (!this.plays.length && at != null && !(at > now && at - now < SOON_MS))) return null;
-    return at != null && at > now ? { k: "at", at } : { k: n.k };
+    return at != null && at > now ? { k: "at", at } : { k: n.k, ...(n.part && { part: n.part }) };
   }
   /** The one you walked in on: it quiets the rest for longer. */
   protected firstAt(): number | null {
@@ -570,7 +573,7 @@ export class Alone {
     if (this.often === "none") return null;
     // Nothing's been asked yet: the best there is this moment, never five minutes of waiting for the next break.
     if (s.asked.some((a) => a.seen)) return null;
-    if (last && last.period > 4) return null;
+    if (last && extraTime(this.facts.league, last.period)) return null;
     const q = firstAt(this.input(), at);
     if (!q) return null;
     s.first = { at: q.at, text: q.text };

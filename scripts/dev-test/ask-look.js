@@ -7,6 +7,7 @@
 //   --mine: nobody asks but the phones' own: theirs comes up at the break; else the others have asked before they do
 //   --shut: the other ways it can be, one to a phone, as the game runs out: no time left with one waiting, turned off by whoever's room it is, and no signal (a private room; three widths)
 //   --pick: which the phones ask for (drive)
+//   --league: another sport's, and its kept game: --league=basketball/nba --event=401810157 (play-stage.js says where they are)
 //   --was: a page from before there was an Ask: the same minute without it
 //   --break: which of the game's turns, from the first; --into: how long before it they come in (s, 75)
 // It measures as it goes, and says what's wrong: anything off the side or cut, a name on a public room's screen, and how many taps it took. Reads and writes nothing of the app's.
@@ -15,9 +16,11 @@ const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const { stage, phone, liveGame, there, wait, jiti } = require("./check-rooms-page");
+const { recorded, teamPage } = require("./play-stage");
 const { Phone } = require("./room-stage");
 const { askedAt, asksOf, questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
 const { factsOf, inputOf } = jiti("../../src/play/facts.ts");
+const { averagesOf } = jiti("../../src/play/espn.ts");
 
 const ROOT = path.join(__dirname, "..", "..");
 const args = process.argv.slice(2);
@@ -27,7 +30,10 @@ const HERE = Number(arg("here", "6"));
 const WIDTHS = arg("widths", "412,390,360").split(",").map(Number).slice(0, HERE);
 const HEIGHT = { 412: 760, 390: 844, 360: 640 };
 const OUT = path.resolve(ROOT, arg("out", ".ui-atlas/ask"));
-const LEAGUE = "football/nfl";
+const LEAGUE = arg("league", "football/nfl");
+const FOOTBALL = LEAGUE === "football/nfl";
+/** What there is to ask as the phones come in (another sport's: football's are named below). */
+let menu = [];
 const NAMES = "Rose Theo Hank Priya Faye Gwen Mo Christopher Jo Lee Nia Abe Val Gus Tess Bea Kit Al Sid Una Ray Ned Ida Max Eve Ted Omar Lena Kofi Ruth Cal Wes Ivy Rob Sana Lou Fern Wren Leo".split(" ");
 const FACES = ["octopus.bow.stars.laugh", "bear.headphones.shades.smirk", "tv.none.googly.teeth", "owl.wizard.brows.oh", "frog.crown.open.smile", "toast.cap.wink.tongue", "alien.none.hearts.grin", "dino.cowboy.glasses.mustache"];
 const COLOURS = ["#e86f9a", "#f2804b", "#8db85e", "#a78bea", "#42b7a4", "#d8a24a", "#6fc3d6", "#c96a5a"];
@@ -37,6 +43,7 @@ const say = (bad, what) => (bad && wrong++, console.log(`${bad ? "WRONG" : "  ok
 
 /** The recorded game, its teams' colors with it (the recording hasn't them), what its players have made of the season, and the turn that's wanted. */
 function game() {
+  if (!FOOTBALL) return other();
   const s = JSON.parse(fs.readFileSync(path.join(ROOT, `tests/fixtures/espn/nfl-${arg("event", "401873105")}.json`), "utf8"));
   for (const c of s.header.competitions[0].competitors) c.team.color ??= TEAMS[c.team.abbreviation] ?? "";
   const facts = factsOf(String(s.header.id ?? s.header.competitions[0].id), s);
@@ -56,6 +63,28 @@ function game() {
   const from = t.at - Date.parse(facts.plays[0].at);
   console.log(`the break: ${facts.plays[askedAt(t, facts.plays)].text.slice(0, 90)} (${facts.plays[askedAt(t, facts.plays)].period}, ${facts.plays[askedAt(t, facts.plays)].clock})`);
   return () => liveGame(from - Number(arg("into", "75")) * 1_000, { s, teams });
+}
+/** The same of another sport's: what's asked is by what its players make a game. */
+function other() {
+  const g = recorded(arg("event", LEAGUE === "hockey/nhl" ? "401803462" : "401810157"), LEAGUE);
+  const s = g.summary;
+  const facts = factsOf(g.event, s, LEAGUE);
+  const teams = (u) => ((id) => (id ? teamPage(id, [g], LEAGUE) : { results: [] }))(/teams\/(\d+)/.exec(u.pathname)?.[1]);
+  const men = facts.sides.flatMap((x) => averagesOf(teamPage(x.id, [g], LEAGUE), x.id, null, LEAGUE));
+  const o = inputOf(facts, facts.plays, men, []);
+  const first = Date.parse(facts.plays[0].at);
+  const go = (at, into) => {
+    const plays = facts.plays.filter((p) => Date.parse(p.at) <= at - into * 1_000);
+    menu = asksOf(LEAGUE).menu(inputOf({ ...facts, plays }, plays, men, []));
+    console.log(`to ask for: ${menu.map((m) => `${m.kind}${m.man ? ` ${facts.people[m.man]?.name}` : ""}`).join(", ")}`);
+    return () => liveGame(at - first - into * 1_000, { s, teams, league: LEAGUE });
+  };
+  if (has("shut")) return go(Date.parse(facts.plays.find((_, i) => asksOf(LEAGUE).over(facts.plays.slice(0, i + 1))).at), Number(arg("into", "60")));
+  const turns = questionsOf(o).filter((q) => ((i) => i != null && i >= 0 && asksOf(LEAGUE).turn(o, i, q))(askedAt(q, facts.plays)));
+  const t = turns[Number(arg("break", "4"))];
+  const p = facts.plays[askedAt(t, facts.plays)];
+  console.log(`the break, one of ${turns.length} turns: ${p.text.slice(0, 90)} (${p.period}, ${p.clock}); ours there: ${t.text}`);
+  return go(t.at, Number(arg("into", "75")));
 }
 /** What runs off the side, or is cut where it says something. */
 const cut = (p) =>
@@ -140,7 +169,7 @@ const cut = (p) =>
     if (has("shut")) {
       const [late, hushed, dark] = phones;
       await main.p.locator("[data-ask-open]").click();
-      await main.p.locator('[data-ask-one="drive"]').click();
+      await main.p.locator(`[data-ask-one="${arg("pick", FOOTBALL ? "drive" : menu[1].kind)}"]`).first().click();
       await wait(600);
       say(!(await there(main.p, '[data-ask-open="asked"]', 3_000)), "one's waiting");
       guests[0].send({ k: "hush", who: guests[0].s.who.find((w) => w.name === hushed.name).id, on: true });
@@ -160,7 +189,7 @@ const cut = (p) =>
     await wait(2_500);
     await shot("1-room");
     if (!has("was")) {
-      const KINDS = ["football-line", "football-line", "drive", "football-how", "football-line", "football-first"];
+      const KINDS = FOOTBALL ? ["football-line", "football-line", "drive", "football-how", "football-line", "football-first"] : menu.filter((m) => !m.man).map((m) => m.kind);
       // (Nobody can stop a hundred of them all asking.)
       if (!has("mine")) for (const [i, g] of guests.entries()) if (HERE <= 12 ? i < 4 : i % 3) g.send({ k: "want", kind: KINDS[i % KINDS.length] });
       await wait(900);
@@ -168,7 +197,7 @@ const cut = (p) =>
       await wait(700);
       await shot("2-ask");
       // One tap, and it's asked.
-      await all((s, i) => (!has("mine") || i === 0) ? s.p.locator(`[data-ask-one="${arg("pick", "drive")}"]`).click() : s.p.keyboard.press("Escape"));
+      await all((s, i) => (!has("mine") || i === 0) ? s.p.locator(`[data-ask-one="${arg("pick", FOOTBALL ? "drive" : menu[1].kind)}"]`).first().click() : s.p.keyboard.press("Escape"));
       await wait(650);
       await shot("3-asked");
       say(!(await main.p.locator("[data-ask-said]").innerText().catch(() => "")).startsWith("Asked."), `two taps, and it says: ${await main.p.locator("[data-ask-said]").innerText().catch(() => "nothing")}`);

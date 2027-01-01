@@ -1,4 +1,4 @@
-import { allOf, bare, evenest, gained, hasN, leadOf, maker, OPEN, OPENS_MS, ord, person, reach, scoreAt, settler, shaped, shortOf, sumStat, timeOf, twoOf, YES_NO, type AskGame, type AskPerson, type AskSide, type BreakAsk, type BreakSport, type Called, type Came, type Made, type Says, type Stop } from "./ask-breaks";
+import { allOf, bare, evenest, gained, hasN, leadOf, maker, OPEN, OPENS_MS, ord, person, reach, scoreAt, settler, shaped, shortOf, sumStat, timeOf, twoOf, YES_NO, type AskGame, type AskPerson, type AskSide, type BreakAsk, type BreakSport, type Called, type Came, type Made, type Says, type Stop, type Wish } from "./ask-breaks";
 import type { Play } from "./sport";
 
 // Basketball's questions (docs/design-round/other-sports-questions-spec.md; what every sport's share, and the rule: ask-breaks.ts). Counted and fitted on 2025-26's NBA.
@@ -324,6 +324,28 @@ function came(a: BreakAsk, ps: Play[], i0: number, over: boolean): Came {
   return OPEN;
 }
 
+// ---- what anybody watching can ask ----
+
+const sides2 = (g: AskGame, n: (team: string) => number) => g.sides.map((s) => `${s.short} ${n(s.id)}`).join(", ");
+const him = (g: AskGame, id: string): Wish | null => ((p) => p && { kind: "man", man: id, words: `Does ${p.called} score by the next timeout?`, says: hasN(p.called, sumStat(g.plays, 0, g.plays.length - 1, id, "PTS"), "point") })(g.people[id]) || null;
+/** (The times in 100 are counted at every break of 2025-26's games: scripts/dev-test/sports-questions.js --fit.) */
+function menu(g: AskGame): Wish[] {
+  const ps = g.plays;
+  const last = ps.length - 1;
+  const points = (w: AskPerson) => sumStat(ps, 0, last, w.id, "PTS");
+  // Whoever's scored most of each side's best, and is still in it.
+  const who = g.sides.flatMap((s) => scorers(g, s.id).slice(0, 2)).filter((w) => !ps.length || floorOf(ps, w.id).seen).sort((a, b) => points(b) - points(a) || g.avg[b.id].PTS - g.avg[a.id].PTS)[0];
+  const threes = (team: string) => ps.filter((p) => p.kind === "three" && p.team === team).length;
+  const from = Math.max(-1, ps.slice(0, last).findLastIndex((p) => p.kind === "timeout" || ends(p)));
+  return [
+    ...(who ? [him(g, who.id)!] : []),
+    { kind: "three", words: "Who hits the next three?", says: `So far: ${sides2(g, threes)}` },
+    { kind: "trip", words: "Does the next trip down the floor score?", says: "It does 47 times in 100" },
+    { kind: "first", words: "Next shot: a two or a three?", says: "It\u2019s a two 60 times in 100" },
+    { kind: "run", words: "Who scores more by the next timeout?", says: `Since the last one: ${sides2(g, (t) => scoreAt(ps, last, t) - scoreAt(ps, from, t))}` },
+  ];
+}
+
 export const BASKETBALL: BreakSport = {
   name: "basketball",
   league: "basketball/nba",
@@ -355,6 +377,11 @@ export const BASKETBALL: BreakSport = {
     const spent = ps.filter((x) => x.period === p.period && x.kind === "timeout").length >= 2 && (done || p.kind !== "timeout");
     if (p.period > 4 || (p.period === 4 && (ends(p) || clockS(p.clock) < 120 || spent))) return "none";
     return p.period !== 2 ? "break" : ends(p) ? (done ? "second" : "break") : spent ? "half" : "break";
+  },
+  wishes: {
+    menu,
+    him,
+    near: { man: ["run", "three", "first", "trip"], three: ["run", "first", "trip"], trip: ["first", "three", "run"], first: ["three", "trip", "run"], run: ["three", "first", "trip"] },
   },
   late: (ps, i) => i >= 0 && (ps[i].period >= 4 || (ps[i].period === 3 && ends(ps[i]))),
   snap: (p) => PLAYED.has(p.kind),

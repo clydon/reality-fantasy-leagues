@@ -29,7 +29,7 @@ import { DRIP_MS } from "./fans";
 import type { RoomLink } from "./link";
 import { BEAT_MS, bodyOf, checked, clean, costsOf, firstOf, pacedOf, promptOf, questionsOf, reachedAt, RESULT_MS, timeOf } from "./questions";
 import { dealt, type Pool } from "./trivia";
-import { LEAGUE } from "../sports";
+import { extraTime } from "../times";
 
 /** Everyone's answers are up this long, once it's shut. */
 const CLOSED_MS = 3_200;
@@ -445,7 +445,7 @@ export class Together extends Alone {
     let q: CallPrompt | null = due && !had(due) && this.named.get(due.id) !== -1 && (!this.paced || changesAt(due, this.facts.plays) == null) ? due : null;
     let first = false;
     // Started between breaks: the host's phone asks the best there is, never five minutes of nothing.
-    if (!q && last && !calls.length && this.link.leads(this.at(now) - start - 1_200) && this.at(now) - start > 1_200 && last.period <= 4 && this.averages.length && now >= this.noneTill) {
+    if (!q && last && !calls.length && this.link.leads(this.at(now) - start - 1_200) && this.at(now) - start > 1_200 && !extraTime(this.facts.league, last.period) && this.averages.length && now >= this.noneTill) {
       q = firstOf(this.facts, this.averages, this.facts.plays, live, this.paced);
       first = !!q;
       // Nothing near even just now: looked for again in a moment, not ten times a second.
@@ -490,7 +490,7 @@ export class Together extends Alone {
   /** Null where nobody can ask at all: played back, before it's begun and once it's over, in a room from before it, or with a friend's page from before there was anything at a break to give up. */
   asking(now: number): Asking | null {
     const { meta, wants: line, yours, me } = this.link.s;
-    const of = asksFor(LEAGUE);
+    const of = asksFor(this.facts.league);
     if (!of || this.mode !== "live" || !meta?.asks || this.started == null || this.at(now) < this.started || this.ended || this.stopped || !this.paced) return null;
     // By this television's plays, and not the game's: who's been thrown to most is news.
     const plays = this.plays;

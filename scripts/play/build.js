@@ -131,13 +131,13 @@ async function styles(files, js, own) {
   return root.toString();
 }
 
-/** What /play says of itself to a search, and to whoever's sent a link to it. Football alone, since that's all it plays (src/play/sports.ts). */
+/** What /play says of itself to a search, and to whoever's sent a link to it. The sports are the ones it plays (src/play/sports.ts). */
 const PARTY = {
   url: "https://www.gameyourshow.com/play",
-  title: "A game to play while watching football · Game Your Show",
+  title: "Play along with NFL, NBA and NHL games · Game Your Show",
   // With the rooms shut there's nobody to play but the bots, and it doesn't say there is.
-  alone: "A free game to play while you watch NFL football. Call what happens next, against four bots. Nothing to sign up for.",
-  line: "A free watch party game for NFL football. Call what happens next, against your friends or bots. Send four letters and they’re in, with nothing to sign up for.",
+  alone: "A free game to play while you watch the NFL, NBA or NHL. Call what happens next, against four bots. Nothing to sign up for.",
+  line: "A free watch party game for the NFL, NBA and NHL. Call what happens next, against your friends or bots. Send four letters and they’re in, with nothing to sign up for.",
 };
 /** The same for a link to somebody's four letters, whose page is rooms.html. Our server puts what they are in its place, from the rooms (rooms/src/card.ts: which game, and its picture), for a chat
  *  that's reading it for somebody it's been sent to; not for a tap (`Sec-Fetch-User`), which has the file as it is, so nobody waits on it to play. With nothing said, late, or a server from before
@@ -149,7 +149,7 @@ const found = (line) => [
   '<meta property="og:type" content="website">',
   '<meta property="og:site_name" content="Game Your Show">',
   `<meta property="og:url" content="${PARTY.url}">`,
-  '<meta property="og:title" content="Call what happens next in the football game">',
+  '<meta property="og:title" content="Call what happens next in the game">',
   `<meta property="og:description" content="${line}">`,
   `<meta property="og:image" content="https://www.gameyourshow.com${BASE}a/${PICTURE}">`,
   '<meta property="og:image:width" content="1200">',
@@ -157,7 +157,7 @@ const found = (line) => [
   '<meta property="og:image:alt" content="A touchdown on this drive? Seven people’s chips, four on Yes and three on No">',
   '<meta name="twitter:card" content="summary_large_image">',
   // (Data, not code: the page's rule for scripts has nothing to say about it.)
-  `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "WebApplication", name: "Game Your Show: the party game for football on TV", url: PARTY.url, description: line, applicationCategory: "GameApplication", operatingSystem: "Any", browserRequirements: "Requires JavaScript", isAccessibleForFree: true, isPartOf: { "@type": "WebSite", name: "Game Your Show", url: "https://www.gameyourshow.com/" } })}</script>`,
+  `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "WebApplication", name: "Game Your Show: the party game for what’s on TV", url: PARTY.url, description: line, applicationCategory: "GameApplication", operatingSystem: "Any", browserRequirements: "Requires JavaScript", isAccessibleForFree: true, isPartOf: { "@type": "WebSite", name: "Game Your Show", url: "https://www.gameyourshow.com/" } })}</script>`,
 ];
 const ESPN_FIRST = '<link rel="preconnect" href="https://site.api.espn.com" crossorigin>';
 

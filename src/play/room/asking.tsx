@@ -12,7 +12,6 @@ import type { Askers, Who } from "../../../rooms/src/protocol";
 import type { Asked } from "../alone";
 import { Sheet } from "../parts";
 import { Pet } from "../pet";
-import { LEAGUE } from "../sports";
 import type { Clock } from "../you-row";
 import { Btn } from "./kit";
 import type { Asking, Together } from "./together";
@@ -72,9 +71,9 @@ export function AskSheet({ g, a, now, open, names, me, onClose }: { g: Together;
         ) : a.shut ? (
           a.mine && <p className="rounded-[3px] bg-foreground/[.06] px-3.5 py-3 text-row">We ran out of game before yours</p>
         ) : (
-          <AskList league={LEAGUE} onAsk={ask} items={a.items.map(({ mine, by: w, ...item }) => ({ item, mine, by: w && !mine ? by(w, false) : null }))} />
+          <AskList league={g.facts.league} onAsk={ask} items={a.items.map(({ mine, by: w, ...item }) => ({ item, mine, by: w && !mine ? by(w, false) : null }))} />
         )}
-        <OftenPick at={often} league={LEAGUE} own onPick={setOften} />
+        <OftenPick at={often} league={g.facts.league} own onPick={setOften} />
       </Sheet>
     </>
   );

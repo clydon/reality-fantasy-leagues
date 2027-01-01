@@ -46,6 +46,8 @@ export interface PaceSport {
   quick: (o: PromptIn, i: number, even?: number) => CallPrompt[];
   /** The first of a night that starts while they're playing. */
   first: (o: PromptIn, moment: number) => CallPrompt | null;
+  /** Every one that could have been, for holding another phone's to (`quick`); not said, and it's by football's own rules. */
+  firsts?: (o: PromptIn, moment: number) => CallPrompt[];
   /** When the next one comes. `starts`: when it was to begin. */
   next: (o: Parameters<typeof nextCall>[0] & { starts?: number | null }) => NextCall | null;
   /** Which of its kinds are about the next few minutes, and not one of the big ones. */
@@ -129,6 +131,8 @@ export function theirTurn(o: PromptIn, q: CallPrompt, line: Ahead[], all: CallPr
 }
 /** The first of a night that starts while they're playing, before any break; null where there's nothing near even to ask. */
 export const firstAt = (o: PromptIn, moment: number): CallPrompt | null => two(o)?.first(o, moment) ?? null;
+/** Every one it could have been; null where the sport doesn't say. */
+export const firstsAt = (o: PromptIn, moment: number): CallPrompt[] | null => two(o)?.firsts?.(o, moment) ?? null;
 /** When the next one comes, for whoever's looked away; null where there's nothing to say yet. */
 export const nextAsk = (league: string, o: Parameters<PaceSport["next"]>[0]): NextCall | null => (paceOf(league)?.next ?? nextCall)(o);
 /** Where among the plays one was asked: its break's own, or -1 for one from before the first of them. Null for a play that hasn't come. */
