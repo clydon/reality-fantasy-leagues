@@ -271,6 +271,8 @@ export function nextWords(mid: Midgame): { chip: string; said: string } | null {
   if (!n) return null;
   if (n.k === "open") return n.ms == null ? { chip: "Call open", said: "One's open" } : { chip: `${minutes(n.ms)} to call`, said: `${minutes(n.ms)} to answer` };
   if (n.k === "at") return { chip: `Call in ${minutes(n.ms)}`, said: `The next in ${minutes(n.ms)} at the soonest` };
+  // (A sport with two long rests says which.)
+  if (n.part && n.k !== "none") return n.k === "half" ? { chip: `Call after ${n.part}`, said: `The next when the ${n.part} ends` } : { chip: `Call in ${n.part}`, said: `The next in the ${n.part}` };
   return n.k === "none" ? { chip: "", said: "No more tonight" } : n.k === "half" ? { chip: "Call at half", said: "The next at the half" } : n.k === "second" ? { chip: "Call in 3rd", said: "The next in the 3rd quarter" } : { chip: "Call at break", said: "The next at a break" };
 }
 

@@ -503,6 +503,8 @@ const FEED_LEAST_MS = 15_000;
 export interface NextCall {
   /** At a break, whenever that is; at the half's own; in the 2nd half, with the half's asked already; or there are no more. */
   k: "break" | "half" | "second" | "none";
+  /** Which part that's after, or in ("1st", "2nd"), in a game with more than one long rest. */
+  part?: string;
   /** The soonest it can be, on the game's timeline, where there's a wait first. */
   at?: number;
 }

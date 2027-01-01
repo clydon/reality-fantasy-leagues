@@ -79,7 +79,7 @@ export function breakPace(sport: BreakSport): PaceSport {
       const rest = stopsOf(sport, plays, o.starts).findLast((s) => s.i === last && s.at > timeOf(plays[last]));
       if (rest && newest < rest.at) return newest < timeOf(plays[last]) - 1_000 ? { k: "break" } : { k: "break", at: Math.max(rest.at, least) + SETTLE_MS };
       const at = least + SETTLE_MS + FEED_MS;
-      return { k: ahead, ...(Number.isFinite(at) && { at }) };
+      return { k: ahead, ...(sport.part && ahead !== "break" && { part: sport.part(plays[last]) }), ...(Number.isFinite(at) && { at }) };
     },
     soon: (kind) => kind.startsWith(`${sport.name}-`) && sport.soon.has(kind.slice(sport.name.length + 1)),
     words: sport.words,

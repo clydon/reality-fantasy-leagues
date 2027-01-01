@@ -151,6 +151,8 @@ export interface BreakSport {
   late: (plays: Play[], i: number) => boolean;
   /** What's next after these plays, by where the game is: another break, halftime's own, the 2nd half's, or there are no more. `done`: whether the break they end at has had its question. */
   ahead?: (plays: Play[], done: boolean) => "break" | "half" | "second" | "none";
+  /** In a game with more than one long rest, which part that's after or in, from its last play: "1st", "2nd". */
+  part?: (p: Play) => string;
   /** A play that's played and not only written down: nobody has anything on anybody till the first of these. */
   snap: (p: Play) => boolean;
   /** Whether one's as this sport makes them: nothing missing, and nothing there that shouldn't be. For one that comes from somebody else's phone. */
