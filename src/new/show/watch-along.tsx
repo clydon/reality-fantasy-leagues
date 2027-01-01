@@ -83,6 +83,7 @@ import { ChatCallLine, ChatNote, type CallLineStatus } from "../ui/live-chat";
 import { useOutside } from "./outside";
 import { useTalkFaces } from "../watch/talk-faces";
 import { Begins, RedditButton, TakeDown, Talk, type TalkLine } from "../ui/talk";
+import { CheerFoot, useCheers } from "../lobbies/cheers";
 import { useLobbyWatch, type FromLobby } from "../lobbies/watching";
 import { useSignalLine } from "../ui/signal";
 import { keepBehind, readAnswer, readSaved, usualBehind, writeAnswer, writeSaved } from "../watch/kept";
@@ -1906,6 +1907,15 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   ].sort((a, b) => a.at - b.at);
   // What people outside say about it, each at its moment: one source, which is Reddit's thread for the episode (outside.ts).
   const outside = useOutside({ seasonId, n, theirs, just, open: phase !== "end", on: phase === "on", covered, live: mode === "live", preAir, still: paused || !!left, clock: clockRef, heldTo, heldAt, pos, upTo, hold, lag, now, runtimeMs, copyMs, airFrom, firstAt: () => (saved ? (left?.at ?? clockAt(saved.clock, Date.now())) : 0), hidden: fromLobby.hidden });
+  // A public lobby's: nobody types, and an emoji's one tap.
+  const cheers = useCheers({
+    on: !!lobby && phase === "on" && !covered,
+    seasonId,
+    episode: n,
+    where: { at: heldAt, slot: runtimeMs, copy: mode === "live" ? null : copySaid, aired: mode === "live" ? heldAt : null, hold },
+    now: () => ((at) => ({ at, copy: mode === "live" ? null : copySaid, aired: mode === "live" ? at : null, late: furtherBy(how, spot, at) }))(placeNow(wallClock())),
+    upTo,
+  });
   const faces = useTalkFaces(couchId && !toYourself && !lobby && phase === "on" ? { couch: couchId, season: seasonId, n } : null, me ? { id: me, name: myName } : null, here.length > 0);
   // Something about the episode has been shown here: somebody else's result, or their word or Reddit's from inside it. (What Reddit says before it's on is about nothing in it.)
   if (!told && phase === "on" && (shown.some((r) => !r.mine) || lines.some((l) => !l.mine && l.runtimeMs <= upTo && l.runtimeMs > 0) || outside.talk.said.some((c) => c.place > 60_000))) setTold(true);
@@ -2170,6 +2180,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         </p>
       )}
       {/* Your night: how you stand and who to root for, and your games behind a tap on it. What isn't read yet holds its place, without a word. */}
+      {phase === "on" && lobby && fromLobby.night}
       {overviewOn && !lobby && ((!info || !scAsked) ? <div aria-busy data-wa-waiting="yours" className="mx-3 mt-2.5 h-[60px] flex-none animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" /> : says && <NightRow says={says} root={riding && sc ? { name: firstOf(sc, riding.who), face: <Photo sc={sc} name={riding.who} className="size-11" /> } : null} onOpen={() => setGamesOpen("")} />)}
       {/* The night's polls come down from under the bar, over the overview and the talk's oldest lines, and nothing under them moves. */}
       {overviewOn && stand !== "gone" && nightAsks.card && <div className="relative z-[15] h-0">{nightAsks.card}</div>}
@@ -2224,21 +2235,20 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
                 onCard={showCallCard}
               />
             }
-            lines={begins ? [begins, ...talk.map(asLine)] : talk.map(asLine)}
+            lines={((x) => (begins ? [begins, ...x] : x))(lobby ? cheers.lines : talk.map(asLine))}
             reddit={outside.talk}
             faces={faces}
             finder={lobby ? null : { ...outside.finder, couch: !!couchId }}
             empty={
               (
                 <li data-watch-chat-empty className="pb-1 text-detail leading-snug text-muted-foreground">
-                  {lobby ? (outside.off ? "Everybody’s comments land here, each at its moment." : "No comments found for this episode.") : toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode."}
+                  {lobby ? "Tap one as it happens. Whoever watches after you gets it right there." : toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode."}
                 </li>
               )
             }
           />
           </TakeDown.Provider>
           {stand === "gone" && left && <Gone at={runtimeText(left.at)} now={nowWords ?? "I saw it end"} onBack={backTo} onNow={() => (nowWords ? stayed() : sawAll())} />}
-          {lobby && fromLobby.foot}
         </>
       )}
 
@@ -2282,8 +2292,14 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             </button>
           )}
         </span>
-        {(!lobby || outside.talk.threads.length > 0) && <RedditButton threads={outside.talk.threads} open={talkPanel !== null} onOpen={() => setTalkPanel((x) => (x ? null : "main"))} />}
+        <RedditButton threads={outside.talk.threads} open={talkPanel !== null} onOpen={() => setTalkPanel((x) => (x ? null : "main"))} />
       </form>
+      )}
+
+      {phase === "on" && lobby && (
+        <CheerFoot onSay={cheers.say}>
+          {outside.talk.threads.length > 0 && <RedditButton threads={outside.talk.threads} open={talkPanel !== null} onOpen={() => setTalkPanel((x) => (x ? null : "main"))} />}
+        </CheerFoot>
       )}
 
       {gamesOpen !== null && overviewOn && !lobby && (

@@ -49,8 +49,8 @@ export function usePop(box: RefObject<HTMLElement | null>): { open: boolean; set
 }
 
 /** The emoji. In its own order for as long as it's open: one that jumped to the front as it was tapped would have another under the thumb. */
-export function Emojis({ onTap, onGif }: { onTap: (e: string) => void; /** GIFs, by the same button: a row under them, where there are any to be had. */ onGif?: () => void }) {
-  const [all] = useState(() => withLately(readLately()));
+export function Emojis({ onTap, onGif, of }: { /** Only these, where not all of them will do. */ of?: readonly (readonly [string, string])[]; onTap: (e: string) => void; /** GIFs, by the same button: a row under them, where there are any to be had. */ onGif?: () => void }) {
+  const [all] = useState(() => withLately(readLately()).filter(([e]) => !of || of.some(([x]) => x === e)));
   const [hop, setHop] = useState<{ e: string; n: number }>({ e: "", n: 0 });
   return (
     <>

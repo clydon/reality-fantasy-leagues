@@ -26,7 +26,7 @@ const signed = (x: number) => (x > 0 ? `+${num(x)}` : x < 0 ? `−${num(-x)}` : 
 export const ROW = `nd-press flex w-full items-center gap-3 border-t border-border px-4 text-left first:border-t-0 ${RING}`;
 
 /** How you stand, and who to root for. One row, one tap, and worth reading before it. */
-export function NightRow({ says, root, onOpen }: { says: YourNight; root: { name: string; face: ReactNode } | null; onOpen: () => void }) {
+export function NightRow({ says, root = null, right = null, onOpen }: { says: YourNight; root?: { name: string; face: ReactNode } | null; /** What a lobby has there instead: whoever they picked. */ right?: ReactNode; onOpen: () => void }) {
   // (It rolls as it goes up, and only then.)
   const [last, setLast] = useState(says.n), [up, setUp] = useState(false);
   if (says.n !== last) {
@@ -52,6 +52,7 @@ export function NightRow({ says, root, onOpen }: { says: YourNight; root: { name
           {root.face}
         </span>
       )}
+      {right}
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
   );

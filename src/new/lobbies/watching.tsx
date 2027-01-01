@@ -1,14 +1,16 @@
 "use client";
 
 // What the app's own watch along (../show/watch-along.tsx) is for somebody who's come to it from a lobby (docs/PLAN-lobbies.md, "One watch along, whatever you're playing" and "What's said in one"): the episode's clock and
-// everybody's comments at their moments, and nothing of a couch's, since they may have none. Nobody types in one of an episode that's aired; one of Reddit's lines is taken down with a tap; how many are here is said on the
-// talk's edge; and their own picks stand at its foot. As it ends it's told so, and goes back to the lobby, where how they did is.
+// everybody's comments at their moments, and nothing of a couch's, since they may have none. Nobody types in one of an episode that's aired: an emoji's a tap (./cheers.tsx). One of Reddit's lines is taken down with a tap; how
+// many are here is under what's on, never who; and their own picks are where somebody's games are. As it ends it's told so, and goes back to the lobby, where how they did is.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { lobbyPaths } from "@/lib/lobbies";
 import { step } from "@/lib/step";
 import type { LobbyRead } from "@/lib/server/show-lobbies";
 import { useNav } from "../nav";
 import { toast } from "../ui/toast";
+import { Sheet } from "../ui/sheet";
+import { NightRow } from "../watch/night";
 import { With } from "../watch/parts";
 import { Yellow } from "./parts";
 import { Shot } from "./pick";
@@ -115,7 +117,8 @@ export function useLobbyWatch(l: FromLobby | null, seasonId: string, episode: nu
         <With who={[]} words={[here > 1 ? `${here.toLocaleString("en-US")} watching` : "Just you"]} />
       </span>
     ),
-    foot: data ? <Yours l={data} /> : null,
+    /** What they picked, under what's on. (Its room's kept while it's read.) */
+    night: data ? <Yours l={data} /> : l && !l.only ? <div aria-hidden className="mx-3 mt-2.5 h-[60px] flex-none rounded-[4px] bg-card motion-safe:animate-pulse" /> : null,
     over: (
       <div data-lobby-over className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
         <b className="type-title !leading-[.9]" style={{ fontSize: 40 }}>
@@ -136,30 +139,56 @@ export function useLobbyWatch(l: FromLobby | null, seasonId: string, episode: nu
   };
 }
 
-/** Theirs, at the foot as they watch: who they picked, or what they said. */
+const LEAD = { few: (n: number) => `Your ${n} picks`, pot: () => "Who goes home?", see: (n: number) => (n === 1 ? "Your guess" : `Your ${n} guesses`) };
+/** What they picked, where somebody with games of their own has their night: a line of it, and all of it behind a tap. (Nothing's known to be right till it's over: src/lib/server/show-lobbies.ts.) */
 function Yours({ l }: { l: LobbyRead }): ReactNode {
+  const [open, setOpen] = useState(false);
   const people = (l.you.picks?.people ?? []).flatMap((id) => l.people.find((p) => p.id === id) ?? []);
   const said = l.asks.flatMap((q) => ((key) => (key ? [{ q: q.question, a: q.choices.find((c) => c.key === key)?.label ?? "Nobody", id: q.id }] : []))(l.you.picks?.answers?.[q.id]));
-  if (!people.length && !said.length) return null;
+  const n = l.kind === "see" ? said.length : people.length;
+  if (!n) return null;
+  const lead = LEAD[l.kind](n);
+  const first = people[0];
   return (
-    <div data-lobby-foot={l.kind} className="relative z-20 flex flex-none items-center gap-3 border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-3">
-      <b className="flex-none text-body font-bold">Yours</b>
-      {people.map((p) => (
-        <span key={p.id} className="relative block">
-          <Shot src={p.photo} name={p.name} className="h-[74px] w-[64px]" />
-          <b className="absolute inset-x-0 bottom-0 block truncate rounded-b-[3px] bg-background/85 px-1 py-[3px] text-center text-detail font-bold leading-none">{p.name}</b>
-        </span>
-      ))}
-      {said.length > 0 && (
-        <ul className="-mr-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto pr-4 [scrollbar-width:none]">
+    <>
+      <NightRow
+        says={{ lead, n: null, of: "", under: null }}
+        right={
+          l.kind === "see" ? null : people.length > 1 ? (
+            <span className="flex flex-none gap-1">
+              {people.map((p) => <Shot key={p.id} src={p.photo} name={p.name} className="size-11 rounded-[2px]" />)}
+            </span>
+          ) : (
+            <span className="flex flex-none items-center gap-2.5 text-right">
+              <span>
+                <span className="block text-detail text-muted-foreground">You said</span>
+                <b className="block text-body font-bold leading-tight">{first.name}</b>
+              </span>
+              <Shot src={first.photo} name={first.name} className="size-11 rounded-[2px]" />
+            </span>
+          )
+        }
+        onOpen={() => setOpen(true)}
+      />
+      <Sheet open={open} onOpenChange={setOpen} title={lead}>
+        <ul data-lobby-picks={l.kind} className="-mx-4 -mt-1">
+          {people.map((p) => (
+            <li key={p.id} className="flex min-h-[68px] items-center gap-3 border-t border-border px-4 first:border-t-0">
+              <Shot src={p.photo} name={p.name} className="size-12 rounded-[2px]" />
+              <span className="min-w-0 flex-1">
+                <b className="block text-body font-bold leading-tight [overflow-wrap:anywhere]">{p.name}</b>
+                {p.team && <span className="block text-detail text-muted-foreground">{p.team}</span>}
+              </span>
+            </li>
+          ))}
           {said.map((x) => (
-            <li key={x.id} className="w-[132px] flex-none rounded-[3px] bg-card px-2.5 py-2">
-              <span className="line-clamp-2 min-h-[34px] text-detail font-semibold leading-tight text-foreground/85">{x.q}</span>
-              <b className="mt-1 block truncate text-body font-extrabold leading-tight">{x.a}</b>
+            <li key={x.id} className="flex min-h-[60px] items-center gap-3 border-t border-border px-4 py-2 first:border-t-0">
+              <span className="min-w-0 flex-1 text-row leading-snug text-muted-foreground">{x.q}</span>
+              <b className="max-w-[45%] flex-none text-right text-body font-bold leading-tight [overflow-wrap:anywhere]">{x.a}</b>
             </li>
           ))}
         </ul>
-      )}
-    </div>
+      </Sheet>
+    </>
   );
 }
