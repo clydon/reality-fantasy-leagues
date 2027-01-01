@@ -101,14 +101,15 @@ test("what's said by yourself is there to be taken back", () => {
   assert.equal(alone().calls.length, 3, "nothing else goes with it");
 });
 
-test("the couch's switch: a name, what it does in five words at the most, and nothing at all with nobody to come in", () => {
+test("the couch's switch: a name, which it is in plain words, and nothing at all with nobody to join you", () => {
   const { couchDoor } = jiti("../src/new/ui/couch-door.ts");
   const couch = { id: "c", name: "Tuesday people", members: [{ userId: "me", name: "Sam" }, { userId: "r", name: "Riley" }] };
-  const door = (o) => couchDoor({ couch, many: false, me: "me", told: true, just: false, of: "game", turn: () => {}, ...o });
-  assert.deepEqual([door().name, door().on, door().line, door().who.map((w) => w.name)], ["The couch", true, "Can walk in", ["Riley"]]);
+  const door = (o) => couchDoor({ couch, many: false, me: "me", told: true, just: false, turn: () => {}, ...o });
+  assert.deepEqual([door().name, door().on, door().line, door().who.map((w) => w.name)], ["The couch", true, "Friends can join you", ["Riley"]]);
   assert.equal(door({ many: true }).name, "Tuesday people", "on two of them, which");
-  assert.deepEqual([door({ just: true }).on, door({ just: true }).line, door({ just: true, of: "episode" }).line], [false, "Can’t see you this game", "Can’t see you this episode"]);
-  assert.equal(door({ told: false }).line, "Can walk in, isn’t told", "with Who sees what I watch off in Settings");
-  for (const o of [{}, { told: false }, { just: true }, { just: true, of: "episode" }]) assert.ok(door(o).line.split(" ").length <= 5, door(o).line);
+  assert.deepEqual([door({ just: true }).on, door({ just: true }).line], [false, "Watching alone"]);
+  assert.deepEqual([door({ kept: true }).on, door({ kept: true }).line], [false, "Watching alone"], "a show kept from them, or not on your shows: the switch is off, whatever this episode's own says");
+  assert.equal(door({ told: false }).line, "Friends can join you, but aren’t told", "with Who sees what I watch off in Settings");
+  for (const o of [{}, { told: false }, { just: true }]) assert.ok(door(o).line.split(" ").length <= 7, door(o).line);
   assert.deepEqual([door({ couch: null }), door({ couch: { ...couch, members: couch.members.slice(0, 1) } })], [null, null]);
 });

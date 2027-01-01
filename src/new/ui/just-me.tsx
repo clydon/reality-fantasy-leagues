@@ -1,8 +1,9 @@
 import { DoorClosed } from "lucide-react";
+import { ALONE } from "./couch-door";
 
 // Just me (../just-me.ts), as every door has it: the shut door the line over the talk wears inside (here.tsx), and what it says once it's chosen.
 
-export const NOBODY = "Just you. Nobody can see you";
+export const NOBODY = `${ALONE}. Nobody can see you`;
 
 /** At a door, as quiet as the other ways in beside it. */
 export const JustMe = ({ data, onClick }: { data: string; onClick: () => void }) => (

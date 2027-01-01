@@ -20,7 +20,7 @@ import { flushSteps } from "./visits";
 // nothing more: never an answer, a claim, a bet, a role, a result, or a word anybody wrote. A pick, a lineup, a claim and a draft pick all say "Saved
 // a pick", so which kind it was gives nothing away. Two things are left out whole: a note left for a friend (its module promises nobody else
 // hears there is one: episode-notes.ts) and a sport's season moving on, which the app does by itself. And what they do on an episode by themselves, on no
-// couch, isn't here at all, nor that they've seen it, if that's how (src/new/just-me.ts: "Nobody can see you").
+// couch, isn't here at all, nor that they've seen it, if that's how (src/new/just-me.ts: "Watching alone").
 
 const DAYS = 30;
 /** The most lines a read takes, newest first. */

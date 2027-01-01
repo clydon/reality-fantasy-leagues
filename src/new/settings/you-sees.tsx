@@ -2,7 +2,8 @@
 
 import { SHARE_DEFAULT } from "@/lib/sharing";
 import SMALL from "@/lib/small-print.json";
-import { useAfterWatching, watching, type Home, type Profile } from "../data";
+import type { Home, Profile } from "../data";
+import { useOneTap, useSaySees, useSeesOf } from "../couch-sees";
 import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { plain } from "./keep-up";
@@ -15,17 +16,23 @@ import { useMine, YouPage, type Page, type Save } from "./you-page";
 // you follow either. GIFs and picks always show (posting is the choice, and the games need picks). The server enforces it (guard.ts rule 3).
 
 export function SeesPage({ page, p, home, me, save }: { page: Page; p: Profile | undefined; home: Home | undefined; me: string; save: Save }) {
-  const after = useAfterWatching();
+  const saySees = useSaySees();
+  const hidden = useSeesOf();
+  const once = useOneTap();
   const on = p?.sharing.on.where ?? SHARE_DEFAULT.where;
   const people = [...new Map((home?.couches ?? []).flatMap((c) => c.members).filter((m) => m.userId !== me).map((m) => [m.userId, m])).values()];
   const { shows, leagues, count } = useMine(home);
   const names = people.map((m) => m.name);
   const who = names.length < 3 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
-  /** `write`: the one that sets it. Undo is the same one the other way, so it puts back just what it changed. */
-  const hide = async (name: string, priv: boolean, write: (priv: boolean) => Promise<unknown>, undo = true): Promise<void> => {
-    await write(priv);
-    await after();
-    toast(priv ? `${name}: only you see it` : `${name}: your couch sees it`, undo ? { undo: () => hide(name, !priv, write, false).catch((e) => toast.quiet((e as Error).message)) } : {});
+  /** `of`: a show, or a league's seasons. Undo is the same one the other way, so it puts back just what it changed. It moves as it's tapped (couch-sees.ts). */
+  const hide = async (name: string, priv: boolean, of: string | string[], undo = true): Promise<void> => {
+    if (undo && !once()) return;
+    try {
+      await saySees(of, { following: true, private: priv });
+      toast(priv ? `${name}: only you see it` : `${name}: your couch sees it`, undo ? { undo: () => void hide(name, !priv, of, false) } : {});
+    } catch (e) {
+      toast.quiet((e as Error).message);
+    }
   };
   return (
     <YouPage page={page} title="Who sees what I watch">
@@ -56,13 +63,13 @@ export function SeesPage({ page, p, home, me, save }: { page: Page; p: Profile |
           <RowsHead>Show by show</RowsHead>
           <Rows data="share-shows">
             {shows.map((s) => (
-              <ToggleRow key={s.seasonId} data={`share-${s.seasonId}`} mark={<EyeMark shut={s.private} />} title={plain(s)} on={!s.private} waits onChange={(next) => hide(plain(s), !next, (p) => watching.follow(s.seasonId, { following: true, private: p }))} />
+              <ToggleRow key={s.seasonId} data={`share-${s.seasonId}`} mark={<EyeMark shut={hidden(s)} />} title={plain(s)} on={!hidden(s)} onChange={(next) => void hide(plain(s), !next, s.seasonId)} />
             ))}
             {leagues.map(({ league, name, all }) => {
               // Seen while any season of it is. Off hides those that are, and nothing else; on, from all of them hidden, shows them all.
-              const open = all.filter((s) => !s.private);
+              const open = all.filter((s) => !hidden(s));
               const ids = (open.length ? open : all).map((s) => s.seasonId);
-              return <ToggleRow key={league} data={`share-${league}`} mark={<EyeMark shut={!open.length} />} title={name} on={open.length > 0} waits onChange={(next) => hide(name, !next, (p) => watching.hide(ids, p))} />;
+              return <ToggleRow key={league} data={`share-${league}`} mark={<EyeMark shut={!open.length} />} title={name} on={open.length > 0} onChange={(next) => void hide(name, !next, ids)} />;
             })}
           </Rows>
         </section>

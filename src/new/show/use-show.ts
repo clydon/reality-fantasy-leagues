@@ -15,6 +15,7 @@ import { ownPace } from "@/lib/game/streaming";
 import { showWords } from "@/lib/game/show-words";
 import { seasonTail } from "@/lib/game/season-name.js";
 import { markGames } from "../ui/fold";
+import { useSaidSees } from "../couch-sees";
 import { pickedSince, tapsHeard, tapsVersion } from "./replace/turn";
 
 // A show, as every screen with a part of it reads it: its header, your couch on it, its games and yours in them, where you are. Its own file, so a page
@@ -70,6 +71,8 @@ export function useShow(seasonId: string) {
   // the window, the server's rule since 2026-11-19).
   // (Somebody picked a moment ago is in, whatever the home's list was read with: the results' end asked for them again till it was read.)
   useSyncExternalStore(tapsHeard, tapsVersion, () => 0);
+  // Said a moment ago, by any switch for it: that, till it's in what's been read.
+  const sees = useSaidSees(seasonId);
   const moves = movesByDue(home.data?.moves.filter((m) => yours.some((g) => g.leagueId === m.leagueId) && !(m.drops?.length && m.drops.every((id) => pickedSince(m.leagueId, id, home.dataUpdatedAt)))) ?? []);
   return {
     home: home.data,
@@ -87,9 +90,9 @@ export function useShow(seasonId: string) {
     /** What the show calls its episodes and its people ("Game 4", "Players": lib/game/show-words.ts, 0142). */
     words: showWords(header?.show.terms, header?.gameNames),
     /** You follow it (step 10): on your shows, openly or privately. */
-    following: space.data ? space.data.you.following : (cached?.following ?? false),
+    following: sees?.following ?? (space.data ? space.data.you.following : (cached?.following ?? false)),
     /** Watched privately: the couch doesn't see it on your list. */
-    watchingPrivately: space.data ? space.data.you.private : (cached?.private ?? false),
+    watchingPrivately: sees?.private ?? (space.data ? space.data.you.private : (cached?.private ?? false)),
     /** How where you are keeps up as episodes air (keep-up.ts): off, Live ("ask") or by itself ("auto"). */
     keepUp: (space.data ? space.data.you.keepUp : cached?.keepUp) ?? "off",
     /** When results show on this season, set on its settings page (settings Round 2, A7): null follows your account's. */
