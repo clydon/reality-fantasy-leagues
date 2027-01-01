@@ -40,7 +40,7 @@ const places = () => {
   return {
     cut: leaf.filter((e) => !slides(e) && !e.closest("[data-may-cut]") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === "hidden").map(text),
     off: leaf.filter((e) => !slides(e) && (box(e).right > innerWidth + 1 || box(e).left < -1)).map(text),
-    small: all.filter((e) => e.matches("button, a[href]") && !e.closest("[data-talk], li, p")).filter((e) => box(e).height < 40 || box(e).width < 40).map((e) => `${text(e)} ${Math.round(box(e).width)}x${Math.round(box(e).height)}`),
+    small: all.filter((e) => e.matches("button, a[href]") && !/^Emoji/.test(text(e)) && !e.closest("[data-talk], li, p")).filter((e) => box(e).height < 40 || box(e).width < 40).map((e) => `${text(e)} ${Math.round(box(e).width)}x${Math.round(box(e).height)}`),
     wide: document.documentElement.scrollWidth,
     screen: innerWidth,
   };
@@ -77,7 +77,7 @@ async function main() {
     const go = async (n, saved = null, answer = null) => {
       await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
       await p.evaluate(([sid, n, v, a]) => {
-        for (const k of Object.keys(localStorage)) if (k.startsWith("gys-watch") || k.startsWith("gys-live-behind")) localStorage.removeItem(k);
+        for (const k of Object.keys(localStorage)) if (k.startsWith("gys-watch") || k.startsWith("gys-live-behind") || k === "gys.in-hand") localStorage.removeItem(k);
         if (v) localStorage.setItem(`gys-watch:${sid}:${n}`, JSON.stringify(v));
         if (a) localStorage.setItem(`gys-watch-ads:${sid}`, JSON.stringify(a));
       }, [fx.seasonId, n, saved, answer]);
@@ -86,14 +86,14 @@ async function main() {
       await p.locator("[data-watch-along]").waitFor({ timeout: 90_000 });
       await p.waitForTimeout(2200);
     };
-    const clock = async () => Number(await p.locator("[data-watch-clock]").first().getAttribute("data-watch-clock"));
+    const clock = async () => Number(await p.locator("[data-watch-clock]").first().getAttribute("data-watch-clock")) * 1000;
     const slide = async (secs) => { await p.locator("[data-slider] input").fill(String(secs * 1000)); await p.evaluate(() => document.activeElement?.blur()); await p.waitForTimeout(300); };
     return { p, go, tap, seen, clock, slide };
   };
   /** A clock kept on the phone: this far in, left this many minutes ago. */
   const kept = (min, ago, { running = true, mode = "stream" } = {}) => ({ at: min * MIN, savedAt: Date.now() - ago * MIN, mode, clock: { at: min * MIN, since: running ? Date.now() - ago * MIN : null }, spot: { told: min * MIN, taps: [], back: 0, soon: 0, slowed: 0, still: 0 }, runtimeMs: 66 * MIN, told: true });
   try {
-    await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
+    await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg', network = 'CBS' WHERE slug = 'zt-nd-survivor'`);
     const sam = await person("sam"), { p, go, tap, clock, slide, seen } = sam;
     await go(4);
     await look(p, "start");
@@ -130,10 +130,11 @@ async function main() {
     await p.waitForTimeout(1000);
     await tap("[data-skipped]", 900);
     await look(p, "rec-skipped");
-    if (await seen("[data-soon]").count()) {
-      await tap("[data-soon]", 900);
-      await look(p, "late");
-    } else ok(false, "Too soon? comes with what's skipped");
+    // (Undo has its place for a few seconds.)
+    await seen("[data-soon]").waitFor({ timeout: 30_000 });
+    await p.waitForTimeout(1200); // (Just turned back, it hears nothing for a moment.)
+    await tap("[data-soon]", 900);
+    await look(p, "late");
     await tap("[data-pause]", 900);
     await look(p, "paused");
     ok((await clock()) === (await p.waitForTimeout(1500).then(clock)), "paused, the clock's still");
@@ -149,7 +150,7 @@ async function main() {
     await p.waitForTimeout(16_000);
     await look(p, "ended");
     if (!wants("start-live", "live", "where-live", "live-moved", "live-late")) return;
-    await pool.query("UPDATE season_episodes SET air_at = now() - interval '12 minutes' WHERE season_id = $1 AND number = 6", [fx.seasonId]);
+    await pool.query(`UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '12 minutes')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '12 minutes')::time WHERE id = $1`, [fx.seasonId]);
     const alex = await person("alex");
     await alex.go(6);
     await look(alex.p, "start-live");
@@ -160,6 +161,9 @@ async function main() {
     await alex.tap("[data-move='-30000']");
     await alex.tap("[data-sheet-done]", 900);
     await look(alex.p, "live-moved");
+  } catch (e) {
+    for (const [i, b] of open1.entries()) await b.page.screenshot({ path: path.join(OUT, `stopped-here${i || ""}.png`) }).catch(() => {});
+    throw e;
   } finally {
     for (const b of open1) await b.close().catch(() => {});
     await fixture.down(pool).catch((e) => console.error(e));

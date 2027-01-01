@@ -2,11 +2,11 @@
 
 import { kindOf } from "@/lib/game/spans";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronRight, Gamepad2, Send, X } from "lucide-react";
+import { Check, ChevronRight, Gamepad2, Send } from "lucide-react";
 import { AWAY_MS, GONE_MS } from "@/lib/game/watch-saved";
 import { span, type Copy } from "@/lib/game/tv-clock";
 import { behind, clockAtMoment, leftSince, live, momentOf, nudge, pause, playAt, playMoment, resume, runsOn, type GameClock, type LeftSince } from "@/lib/sports/clock";
-import { atOf, backTo, kindOf as gameKind, likelyAt, nextWords as nextOn, onTo, putClockAt, stopped as isStop, WIDEST, withNone, type Put } from "@/lib/sports/tv-game";
+import { atOf, backTo, kindOf as gameKind, likelyAt, nextWords as nextOn, onTo, putClockAt, stopped as isStop, WIDEST, withNone } from "@/lib/sports/tv-game";
 import { fullLines } from "@/lib/sports/full-lines";
 import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { keepBehind, readAnswer, usualBehind, writeAnswer } from "../watch/kept";
@@ -217,6 +217,8 @@ function cameBack(event: string, clock: GameClock | null): { clock: GameClock | 
   const was = readLeft(event);
   return (clock && was && was.moment != null && was.running && leftSince(clock, was.wall, Date.now())) || { clock, stand: null };
 }
+/** The wall clock, read when something's tapped (never while drawing). */
+const wallClock = () => Date.now();
 /** Live, as far behind it as their television runs (kept.ts): a stream's half a minute. */
 const onAir = (by = usualBehind("game")): GameClock => (by >= 15_000 ? nudge(live(), Date.now(), -by) : live());
 /** Further behind than a stream ever runs, it isn't live any more. */
@@ -751,7 +753,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const firstMoment = startMoment(game.plays, started, game.startsAt);
   const goLive = async (by = over ? 0 : usualBehind("game")) => {
     // Skipping on from your own clock: where you'd got to marks the recap's "You stopped here".
-    const was = clock?.mode === "synced" ? { ...clock, at: momentOf(clock, Date.now()) } : null;
+    const was = clock?.mode === "synced" ? { ...clock, at: momentOf(clock, wallClock()) } : null;
     // What a skip passes counts as seen (lane 6 part 59), in every game of yours on it: they've said so, by going. Otherwise
     // showing it asks where that counts it as watched (show-ask.tsx), and Not yet stays where you are.
     if (was) void showScore(event, league, { asked: true, lockIn: true });
@@ -791,7 +793,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const board = (at: number, guess: number | null = null) => boardAt(kind, league, game.plays, reg, at, guess);
   const openTv = () => {
     if (!clock) return;
-    const wall = Date.now(), at = clock.mode === "live" ? wall : momentOf(clock, wall);
+    const wall = wallClock(), at = clock.mode === "live" ? wall : momentOf(clock, wall);
     const on = clock.mode === "synced" && clock.to != null && at < clock.to ? atOf(kind, real, at, clock.to).go : null;
     const here = atOf(kind, real, at).i;
     // Somebody who skips the ads is most likely further on than our clock: every break skipped since they last told us.
@@ -802,7 +804,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   /** What their television says, as they put it. Nothing moved till now. */
   const setFromTv = (x: { copy: Copy; behind: number; board: Board | null }) => {
     if (!clock || !tv) return;
-    const wall = Date.now();
+    const wall = wallClock();
     if (x.copy === "live") {
       keepBehind("game", x.behind);
       // (Done with nothing changed moves nothing.)
@@ -830,7 +832,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   };
   const back30 = () => {
     if (!clock) return;
-    const wall = Date.now();
+    const wall = wallClock();
     setWait(null);
     if (copy !== "live") return moveTo(putClockAt(clock, backTo(kind, real, momentOf(clock, wall), clock.mode === "synced" ? clock.to : null), wall), -1);
     const c = nudge(clock, wall, -30_000);
@@ -839,7 +841,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   };
   const skip = () => {
     if (clock?.mode !== "synced") return;
-    const wall = Date.now(), at = momentOf(clock, wall), to = onTo(kind, real, at, clock.to);
+    const wall = wallClock(), at = momentOf(clock, wall), to = onTo(kind, real, at, clock.to);
     if (to) setWait((x) => x ?? at);
     moveTo(to ? putClockAt(clock, to, wall) : clock, 1);
   };

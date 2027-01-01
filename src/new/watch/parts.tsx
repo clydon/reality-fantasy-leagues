@@ -49,7 +49,7 @@ export function Head({ title, by, time, jumps = 0, over = null, far, marks = [],
         ) : (
           <span data-who className="flex h-14 min-w-0 flex-1 flex-col items-start justify-center">{left}</span>
         )}
-        <span className={`flex ${over ? "h-[58px]" : "h-12"} flex-none overflow-hidden rounded-[3px] bg-card`}>
+        {time && <span className={`flex ${over ? "h-[58px]" : "h-12"} flex-none overflow-hidden rounded-[3px] bg-card`}>
           <button type="button" data-clock {...attrs} disabled={!onTime} aria-label={`${time}. Where you are`} onClick={onTime ?? undefined} className={`nd-press flex flex-col items-end justify-center ${over ? "gap-1.5 px-1.5" : "px-3"} ${RING}`}>
             {over}
             <b key={jumps} className={`type-num ${jumps ? "gl-roll" : ""} ${over ? "pr-1 text-body" : time.length > 7 ? "text-num-lead" : "text-headline-card"}`}>{time}</b>
@@ -59,7 +59,7 @@ export function Head({ title, by, time, jumps = 0, over = null, far, marks = [],
               <Pause className="size-6 fill-current" strokeWidth={0} aria-hidden />
             </button>
           )}
-        </span>
+        </span>}
       </div>
       {far !== null && <Bar far={far} marks={marks} onTap={onTime ?? undefined} />}
     </header>

@@ -233,7 +233,7 @@ async function look(world, users, who, couchId, size) {
 
     // ---------- the end ----------
     if (want("end") && world.kind === "show") {
-      await page.locator("[data-watch-clock]").click();
+      await page.locator("[data-clock]").click();
       await page.getByText(/^End/).last().click();
       await page.locator("[data-sip-end]").waitFor();
       await page.waitForTimeout(900);

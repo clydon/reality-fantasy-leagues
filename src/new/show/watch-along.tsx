@@ -2350,7 +2350,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     );
   return (
     <Layer>
-      <div data-watch-head data-wake-lock={held || undefined} data-stand={stand ?? undefined} className="relative z-[16] flex-none bg-background">
+      <div data-watch-head {...(phase === "on" ? clockAttrs : {})} data-wake-lock={held || undefined} data-stand={stand ?? undefined} className="relative z-[16] flex-none bg-background">
         {ended && stand !== "gone" ? (
           <Ended title={`${named} ended`} by={by} results={lobby ? "Back to the lobby" : resultsWait ? "See the results" : "Finish"} over="Not over yet?" onResults={() => setLeaving(true)} onOver={notOver} onLeave={close} />
         ) : paused && phase === "on" ? (
@@ -2369,7 +2369,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             onPause={phase === "on" && !counting ? pause : null}
             onLeave={close}
             jumps={jumps}
-            attrs={clockAttrs}
           />
         )}
         {ended && !lobby && !(show.plays && !(info?.you.seen ?? (show.seenThrough ?? 0) >= n)) && (

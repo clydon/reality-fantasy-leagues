@@ -117,6 +117,7 @@ async function main() {
       // (The first time of all the dev server's still making the page, and the one before it can be sent on meanwhile.)
       await p.goto(at, { waitUntil: "load", timeout: 90_000 }).catch(() => p.goto(at, { waitUntil: "load", timeout: 90_000 }));
       await p.locator("[data-sport-live-top]").waitFor({ timeout: 90_000 });
+      await p.getByText("Getting the game").waitFor({ state: "detached", timeout: 60_000 });
       await p.waitForTimeout(2500);
     };
     const wants = (x) => !ONLY.length || ONLY.includes(x);
@@ -181,6 +182,9 @@ async function main() {
       await p.waitForTimeout(MIN / 2 + 14_000);
       await look(p, "final");
     }
+  } catch (e) {
+    await b?.page.screenshot({ path: path.join(OUT, "stopped-here.png") }).catch(() => {});
+    throw e;
   } finally {
     await b?.close();
     await live.down(pool, world);
