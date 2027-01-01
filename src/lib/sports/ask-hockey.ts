@@ -261,7 +261,7 @@ function when(a: BreakAsk): string {
   // (By the clock that's on the screen, which counts down.)
   if (a.clock != null) return a.clock === PERIOD ? `when the ${ord(a.period!)} ends` : `with ${mmss(PERIOD - a.clock)} left in the ${ord(a.period!)}`;
   if (a.period != null) return `when the ${ord(a.period)} ends`;
-  return { opens: "on the first goal", draw: "as the puck drops", shot: "on the next shot", race: "on his next shot", next: "on the next goal" }[of] ?? "by the end";
+  return { opens: "on the first goal", draw: "as the puck drops", shot: "on the next shot", race: "when either gets one", next: "on the next goal" }[of] ?? "by the end";
 }
 function result(a: BreakAsk, called: Called, answer: string, sides: [AskSide, AskSide]): string {
   const yes = answer === "yes";
