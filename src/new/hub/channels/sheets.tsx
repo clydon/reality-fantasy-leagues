@@ -3,15 +3,17 @@
 // Channels' sheets (docs/design-round/hub-channels.md): everyone on one show, and the shelf of finished seasons.
 import { memo, useMemo, useState, type ReactNode } from "react";
 import { ArrowUpRight, BarChart3, History } from "lucide-react";
-import { canAsk, canLeave, eps, factOf, type Hub, type Note, type Watch } from "@/lib/hub/channels";
+import { canAsk, canLeave, eps, factOf, nowOf, type Hub, type Note, type Watch } from "@/lib/hub/channels";
 import { cap, finishedWords } from "@/lib/hub/words";
 import { useSeasonEpisodes, type Couch, type CouchHub } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
 import { ordinal } from "../../games";
-import { NavLink } from "../../nav";
+import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
 import { useOpenStats } from "../../show/every/pieces";
+import { useGoing } from "../../show/watch-return";
 import { usePushedPage } from "../../ui/page";
+import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import type { WhereTarget } from "../../watching/sheets";
 import { resultsOf, type At } from "../../watching/where";
@@ -27,6 +29,9 @@ export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, ask
   const [last, setLast] = useState(id);
   if (id && id !== last) setLast(id);
   const w = h.watches.find((x) => x.id === (id ?? last));
+  const nav = useNav();
+  const toWatch = w && w.left > 0 ? nowOf(w) : null;
+  const going = useGoing(w?.id ?? "", toWatch);
   // (Whose results are in, and who left in each I've seen: asked for as it's opened.)
   const plays = !!w?.games.length;
   const episodes = useSeasonEpisodes(w?.id ?? "", couch?.id ?? null, !!id && !!w).data;
@@ -72,11 +77,12 @@ export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, ask
       onOpenChange={(o) => !o && onClose()}
       onPerson={couch ? (userId) => (onClose(), openCouchSheet({ kind: "person", couchId: couch.id, userId })) : undefined}
       idle={
-        w?.mine != null &&
-        w.left > 0 && (
-          <NavLink href={paths.watch(w.id, w.mine + 1)} data-who-watch className="nd-press flex h-[52px] items-center justify-center rounded-[3px] bg-foreground text-row font-bold text-background">
-            Watch {w.word} {w.mine + 1}
-          </NavLink>
+        w &&
+        toWatch != null && (
+          <Btn tone="must" wide data-who-watch data-watch-rejoin={going ? toWatch : undefined} className="w-full" onClick={() => (going ? going.rejoin() : nav.push(paths.watch(w.id, toWatch)))}>
+            {going ? "Rejoin" : "Watch"} {w.word} {toWatch}
+            {going && <small className="text-detail font-semibold tabular-nums">{going.word}</small>}
+          </Btn>
         )
       }
       under={w && <More h={h} hub={hub} couch={couch} w={w} close={onClose} read={read} />}

@@ -1004,10 +1004,14 @@ const MIN = 60_000;
       const home = (await xp.locator("[data-stage]").innerText()).replace(/\s+/g, " ");
       check(/zt_nd_riley/i.test(home) && /On now|is in|watching/i.test(home), "Home: riley is on it now", home.slice(0, 300));
       await X1.shot("home-on-now");
+      // (He's been in it himself and only stepped out: it's the way back in, and still says who's there.)
+      const wayText = (await way.innerText()).replace(/\s+/g, " ");
+      check((await way.getAttribute("data-watch-rejoin")) === "6" && /Rejoin Episode 6/i.test(wayText) && /\d:\d\d, zt_nd_riley is in/.test(wayText), "its big button: Rejoin Episode 6, his clock, riley is in", wayText);
       await way.click();
-      await xp.locator(`${layer} [data-watch-start]`).waitFor({ timeout: 20_000 });
-      const his = `${await xp.locator('[data-start="join-live"]').innerText()} | ${await xp.locator("[data-start-who]").innerText().catch(() => "")}`.replace(/\s+/g, " ");
-      check(/ep=6/.test(xp.url()) && /Join (the )?live/.test(his) && /zt_nd_riley/.test(his), "and it opens his watch along of Episode 6: join it live, and riley is on it", `${his} ${xp.url()}`);
+      await xp.locator(layer).waitFor({ timeout: 20_000 });
+      const withHim = xp.locator("button[data-talk-here]:not([data-talk-here='0'])");
+      await withHim.waitFor({ timeout: 10_000 }).catch(() => {});
+      check(/ep=6/.test(xp.url()) && (await xp.locator("[data-watch-start]").count()) === 0 && /zt_nd_riley/.test((await withHim.getAttribute("aria-label").catch(() => "")) ?? ""), "and it goes straight back in, with riley", xp.url());
       // The story so far, from who's on it.
       await xp.goto(`${BASE}/home?page=previously`, { waitUntil: "load" });
       const poWatch = xp.locator(`[data-previously="${sid}"] [data-po-watch]`);
@@ -1055,6 +1059,24 @@ const MIN = 60_000;
       check(r.status === 200 && !!bn?.id, "sam plans Episode 4 together, five minutes from now");
       const sessionNow = async () => (await pool.query("SELECT * FROM watch_sessions WHERE plan_id = $1", [bn.id])).rows[0];
 
+      // jordan, before anybody has opened it: Home has the night, with who's going and I'm in (not tapped here).
+      const JT = await browse(u("jordan"), "jordan3");
+      const jp = JT.pg;
+      const jHome = async () => {
+        await jp.goto(`${BASE}/home`, { waitUntil: "load" });
+        await jp.locator(`[data-tile="${sid}"]`).waitFor({ timeout: 30_000 });
+        if ((await jp.locator(`[data-tile="${sid}"][aria-current]`).count()) === 0) await jp.locator(`[data-tile="${sid}"]`).click();
+      };
+      const livingOr = async (line) => ((await line.count()) ? await line.innerText() : await jp.locator("[data-stage]").innerText()).replace(/\s+/g, " ");
+      await jHome();
+      const night = jp.locator('[data-living="plan"]:visible');
+      await night.waitFor({ timeout: 30_000 }).catch(() => {});
+      await jp.waitForTimeout(800);
+      const upText = await livingOr(night);
+      check(/Watch along, 1 going/.test(upText) && /Episode 4/.test(upText) && /I.m in/.test(upText), "jordan's Home, before anybody's in it: Watch along, 1 going, Episode 4, I'm in", upText.slice(0, 600));
+      await JT.shot("home-planned");
+      await JT.wide("Home with a planned night");
+
       // sam: his plate's Open. (His phone's Home is asked again once it's a minute old: a night planned since isn't on it till then.)
       await pg.waitForTimeout(61_000);
       await pg.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
@@ -1086,26 +1108,22 @@ const MIN = 60_000;
       await rp3.locator("[data-watch-here]").waitFor();
       check(await until(async () => /zt_nd_sam is here/.test(await rp3.locator("[data-watch-here]").innerText())), "riley: I'm in, then Open: zt_nd_sam is here", await rp3.locator("[data-watch-here]").innerText());
 
-      // jordan: Home has the night, with who's going, and one tap is in and there.
-      const JT = await browse(u("jordan"), "jordan3");
-      const jp = JT.pg;
-      await jp.goto(`${BASE}/home`, { waitUntil: "load" });
-      await jp.locator(`[data-tile="${sid}"]`).waitFor({ timeout: 30_000 });
-      if ((await jp.locator(`[data-tile="${sid}"][aria-current]`).count()) === 0) await jp.locator(`[data-tile="${sid}"]`).click();
-      const night = jp.locator('[data-living="plan"]:visible');
-      await night.waitFor({ timeout: 30_000 }).catch(() => {});
+      // jordan: with the two of them in it, Home says so, and Join is in the night, with them, never a start of his own.
+      await jHome();
+      const inIt = jp.locator('[data-living="now"]:visible');
+      await inIt.waitFor({ timeout: 30_000 }).catch(() => {});
       await jp.waitForTimeout(800);
-      const upText = (await night.count()) ? (await night.innerText()).replace(/\s+/g, " ") : (await jp.locator("[data-stage]").innerText()).replace(/\s+/g, " ");
-      check(/Watch along, 2 going/.test(upText) && /Episode 4/.test(upText), "jordan's Home: Watch along, 2 going, Episode 4", upText.slice(0, 300));
-      const imIn = jp.locator(`[data-plan="${bn.id}"]:visible`);
-      check((await imIn.count()) === 1 && /I.m in/.test(await imIn.innerText()), "with I'm in (he hasn't said)");
+      const nowText = await livingOr(inIt);
+      check(/zt_nd_(riley and zt_nd_sam|sam and zt_nd_riley) are in/.test(nowText) && /Episode 4/.test(nowText), "jordan's Home: riley and sam are in, Episode 4", nowText.slice(0, 600));
+      const imIn = inIt.locator(`[data-plan="${bn.id}"]`);
+      check((await imIn.count()) === 1 && /^Join$/.test((await imIn.innerText()).trim()), "with Join, the night's own");
       if (await imIn.count()) {
-        await JT.shot("home-planned");
-        await JT.wide("Home with a planned night");
+        await JT.shot("home-night-on");
+        await JT.wide("Home with the night on");
         await imIn.click();
       }
       await jp.locator("[data-together-start='ready']").waitFor({ timeout: 30_000 });
-      check(/plan=/.test(jp.url()) && (await pool.query("SELECT answer FROM watch_plan_people WHERE plan_id = $1 AND user_id = $2", [bn.id, U.jordan])).rows[0]?.answer === "in", "I'm in: he's in, and the night's watch along opens (it's due)", jp.url());
+      check(/plan=/.test(jp.url()) && (await pool.query("SELECT answer FROM watch_plan_people WHERE plan_id = $1 AND user_id = $2", [bn.id, U.jordan])).rows[0]?.answer === "in", "Join: he's in, and the night's watch along opens (it's due)", jp.url());
       check(await until(async () => /zt_nd_sam and zt_nd_riley are here/.test(await pg.locator("[data-watch-here]").innerText()) || /zt_nd_riley and zt_nd_jordan are here/.test(await pg.locator("[data-watch-here]").innerText()), 15_000), "sam's start: the others are here", await pg.locator("[data-watch-here]").innerText());
       await S.shot("together-start-here");
 

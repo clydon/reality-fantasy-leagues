@@ -115,7 +115,25 @@ const check = (ok, what, detail = "") => {
     check((await bar.innerText()) !== text, "its clock moves on", await bar.innerText());
     await pg.goto(`${BASE}/`, { waitUntil: "load" });
     check(await bar.waitFor({ timeout: 15_000 }).then(() => true, () => false), "on the hub too");
+    // Home's own button on that show says what Tonight's does, and goes straight in the same way.
+    const homes = async () => {
+      await pg.goto(`${BASE}/home`, { waitUntil: "load" });
+      await pg.locator(`[data-tile="${tsid}"]`).waitFor({ timeout: 30_000 });
+      if (!(await pg.locator(`[data-tile="${tsid}"][aria-current]`).count())) await pg.locator(`[data-tile="${tsid}"]`).click();
+      const b = pg.locator('[data-channel] [data-watch-rejoin="3"]:visible').first();
+      await b.waitFor({ timeout: 15_000 }).catch(() => {});
+      await pg.waitForTimeout(1000);
+      return b;
+    };
+    const hb = await homes();
+    const onHome = (await hb.count()) ? (await hb.innerText()).replace(/\n/g, " | ") : "(none)";
+    check(/Rejoin Episode 3/i.test(onHome) && /\d:\d\d/.test(onHome) && !/Paused/.test(onHome), "Home's big button: Rejoin Episode 3, with its clock", onHome);
+    await wide("Home with Rejoin");
     await shot("bar-hub");
+    await hb.click();
+    await pg.locator(layer).waitFor({ timeout: 20_000 });
+    await pg.waitForTimeout(800);
+    check((await pg.locator("[data-watch-start]").count()) === 0, "from Home: straight back in, nothing asked");
 
     // Opened again by its address: the three ways in.
     const asked = () => pg.goto(`${BASE}/show/${tsid}/tonight?page=watch&ep=3`, { waitUntil: "load" });
@@ -160,6 +178,8 @@ const check = (ok, what, detail = "") => {
     check(await rejoin.waitFor({ timeout: 8000 }).then(async () => /Paused at/.test(await rejoin.innerText()), () => false), "paused and closed: Rejoin says where it's paused");
     await elsewhere();
     check((await bar.getAttribute("data-watch-return-state")) === "paused" && /paused/i.test(await bar.innerText()), "paused and closed: the bar says Paused", await bar.innerText());
+    const hp = await homes();
+    check((await hp.count()) === 1 && /Paused at \d+:\d\d/.test(await hp.innerText()), "and so does Home's button", (await hp.count()) ? (await hp.innerText()).replace(/\n/g, " | ") : "(none)");
     await shot("bar-paused");
     await pg.waitForTimeout(2000);
     await bar.locator("[data-watch-return-open]").click();

@@ -80,7 +80,7 @@ export function RevealAsk({
 /** A reveal's Yes: while its write is under way it keeps its colour, the app's busy band crosses it (ui/busy.tsx) and a tap does
  *  nothing; the page is held (every other tap, Back and Escape do nothing and ping it) until the write settles. The second tap of a double
  *  one on the button that asked isn't an answer. */
-export function BusyYes({ busy, off = false, label, onClick, tone = "ink", className = "mt-4", data = { "data-watched-yes": true, "data-reveal-yes": true } }: { busy: boolean; /** Blocked while another button's reveal waits. */ off?: boolean; label: string; onClick: () => void; tone?: "ink" | "optional" | "must"; className?: string; data?: Record<`data-${string}`, string | boolean> }) {
+export function BusyYes({ busy, off = false, label, onClick, tone = "lift", className = "mt-4", data = { "data-watched-yes": true, "data-reveal-yes": true } }: { busy: boolean; /** Blocked while another button's reveal waits. */ off?: boolean; label: string; onClick: () => void; tone?: "lift" | "optional" | "must"; className?: string; data?: Record<`data-${string}`, string | boolean> }) {
   const held = useHeld(busy);
   return (
     <Btn tone={tone} wide={!className.includes("flex-1")} className={`relative ${busy ? "nd-held" : ""} ${className}`} {...data} disabled={off} aria-busy={busy || undefined} aria-disabled={busy || undefined} data-busy={busy || undefined} onClick={() => !busy && !secondTap() && onClick()}>
