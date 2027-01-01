@@ -20,6 +20,7 @@ import { Block, Face } from "./parts";
 import { useOpenReveal } from "./reveal";
 import { RevealAsk } from "./reveal-ask";
 import { seasonTail } from "@/lib/game/season-name.js";
+import { useSay, type Say } from "./say";
 
 // Playing solo (docs/PLAN-new-design.md step 9 part 3; the mock's solo.js): a season's public pool ("Survivor 51 ·
 // Everyone": Survival Pool and a weekly Who goes home? against everyone on the app, usernames only, no chat), on Home's
@@ -39,11 +40,11 @@ const scored = (g: GameView) => g.from !== null && g.through >= g.from;
 const day = (iso: string | null) => (iso ? airTime(Date.parse(iso)).split(" ")[0] : null);
 
 /** The pool card's line once you're in: your streak and standing, then the pick (a reveal first, due, or made). */
-function poolLine(g: GameView): string {
+function poolLine(g: GameView, say: Say): string {
   const you = g.you;
   const bits = [inARow(you?.week ?? 0)];
   if (you && scored(g)) bits.push(standing(you.place, g.players));
-  if (g.revealFirst) bits.push(`reveal Episode ${g.revealFirst} first`);
+  if (g.revealFirst) bits.push(`reveal ${say.ep(g.revealFirst)} first`);
   else if (g.pick?.open && !g.pick.pick) bits.push(day(g.pick.airsAt) ? `pick by ${day(g.pick.airsAt)}` : "pick due");
   else if (g.pick?.pick) bits.push(`${first(faceIn(g, g.pick.pick)?.name ?? "")} to stay`);
   return bits.join(", ").replace(/^./, (c) => c.toUpperCase());
@@ -58,6 +59,7 @@ const SEEN = "They see your username, nothing else.";
 
 /** A season's pool as a card: what you do in it, how many are in, or how yours is going. */
 export function PoolCard({ info, art, onOpen }: { info: PoolInfo; art: string | null; onOpen: () => void }) {
+  const say = useSay();
   return (
     <button type="button" data-pool={info.seasonId} onClick={onOpen} className="nd-press mt-2 flex w-full items-center gap-3 rounded-[4px] bg-card p-2.5 text-left first:mt-0">
       {art ? (
@@ -71,7 +73,7 @@ export function PoolCard({ info, art, onOpen }: { info: PoolInfo; art: string | 
       <span className="min-w-0 flex-1">
         <b className="type-row block">{poolName(info.label)}</b>
         <small className="type-small mt-0.5 block text-pretty text-muted-foreground">
-          {info.game ? poolLine(info.game) : info.full ? `Full, with ${info.players} playing` : `Pick who stays, every week${info.players ? `, against ${others(info.players)}` : ""}`}
+          {info.game ? poolLine(info.game, say) : info.full ? `Full, with ${info.players} playing` : `Pick who stays, every week${info.players ? `, against ${others(info.players)}` : ""}`}
         </small>
       </span>
       <span className="flex h-10 flex-none items-center rounded-[3px] bg-card px-3.5 text-body-small font-bold outline-1 -outline-offset-1 outline-input">{info.joined ? "Open" : "Join"}</span>
@@ -141,6 +143,7 @@ export function PoolPage({ show }: { show: ShowData }) {
 
 /** Not in it: what you'd do, with the faces you'd do it with (as far as you've watched), how it stands, and Join. */
 function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
+  const say = useSay();
   const after = useAfterSolo();
   const stats = useSeasonStats(info.seasonId, null).data;
   const cast = (stats?.cast ?? []).filter((c) => c.out == null);
@@ -158,7 +161,7 @@ function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
       if (g?.pick?.open && id && g.pick.available.includes(id)) picked = await moves.pick(g.leagueId, g.pick.epId, g.playerId, id).then(() => true, () => false);
     }
     await after();
-    toast(`You're in the ${info.label} pool${picked ? `, with ${first(who!)} to stay` : r.start > 1 ? ` from Episode ${r.start}` : ""}`);
+    toast(`You're in the ${info.label} pool${picked ? `, with ${first(who!)} to stay` : r.start > 1 ? ` from ${say.ep(r.start)}` : ""}`);
   };
   const can = !behind && !info.blocked && !info.full;
   const top = info.look?.top ?? [];
@@ -185,7 +188,7 @@ function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
         </div>
       )}
       {/* Asked over them, the faces say the rest; else what they are. */}
-      {cast.length > 0 && (!can || cast.length > 14) && <p className="type-small px-4 pt-2 text-muted-foreground">{[!can && (seen ? `Still in after Episode ${seen}` : `${cast.length} to choose from`), cast.length > 14 && `${can ? "And" : "and"} ${cast.length - 14} more`].filter(Boolean).join(", ")}</p>}
+      {cast.length > 0 && (!can || cast.length > 14) && <p className="type-small px-4 pt-2 text-muted-foreground">{[!can && (seen ? `Still in after ${say.ep(seen)}` : `${cast.length} to choose from`), cast.length > 14 && `${can ? "And" : "and"} ${cast.length - 14} more`].filter(Boolean).join(", ")}</p>}
       <div className="mt-5">
         {started ? (
           <PeopleTable data="pool-look" head="Longest streak" first={3} all={info.players > top.length ? `The top ${top.length}` : undefined} rows={top.map((r) => ({ id: r.userId ?? r.name, name: r.name, place: r.place, n: r.total }))} />
@@ -200,7 +203,7 @@ function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
       <div className="px-4 pt-5">
         {behind && !info.blocked && (
           <p className="type-small mb-3 text-foreground" data-pool-behind>
-            You’re on Episode {seen}. Picking for Episode {next} shows who’s still in.
+            You’re on {say.ep(seen)}. Picking for {say.ep(next)} shows who’s still in.
           </p>
         )}
         {info.blocked ? (
@@ -221,6 +224,7 @@ function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
 }
 
 function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
+  const say = useSay();
   const after = useAfterSolo();
   const openReveal = useOpenReveal();
   const [busy, setBusy] = useState<string | null>(null);
@@ -255,12 +259,12 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
   const place = you && scored(g) ? `${standing(you.place, g.players).replace(/^t/, "T")}. ` : "";
   const mine = pick?.pick ? face(pick.pick) : null;
   // What there is to do, then what's riding on it; with nothing to do, how you stand.
-  const head = g.revealFirst ? `Episode ${g.revealFirst} is in` : pick?.open ? (mine ? `${mine} to stay` : "Pick who stays") : streak ? `${streak} in a row` : "Picks are in";
+  const head = g.revealFirst ? `${say.Ep(g.revealFirst)} is in` : pick?.open ? (mine ? `${mine} to stay` : "Pick who stays") : streak ? `${streak} in a row` : "Picks are in";
   const line = g.revealFirst
     ? "Reveal it, then pick who stays next."
     : pick?.open
-      ? `Episode ${pick.episode}${mine ? `, yours to change${when ? ` till ${when}` : ""}` : when ? `, by ${when}` : ""}. ${streak ? `Right makes ${streak + 1} in a row.` : place}`
-      : `${place}${pick ? `Episode ${pick.episode} has started.` : "The next pick opens with the next episode."}`;
+      ? `${say.Ep(pick.episode)}${mine ? `, yours to change${when ? ` till ${when}` : ""}` : when ? `, by ${when}` : ""}. ${streak ? `Right makes ${streak + 1} in a row.` : place}`
+      : `${place}${pick ? `${say.Ep(pick.episode)} has started.` : "The next pick opens with the next episode."}`;
   return (
     <>
       <div data-pool-hero>
@@ -270,7 +274,7 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
       {g.revealFirst ? (
         <div className="px-4">
           <Btn tone="must" wide onClick={() => setAsking(true)} data-pool-reveal>
-            Reveal Episode {g.revealFirst}
+            Reveal {say.ep(g.revealFirst)}
           </Btn>
         </div>
       ) : (
@@ -322,7 +326,7 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
           />
         )}
         <p className="type-small px-4 pt-2.5 text-muted-foreground">
-          {scored(g) ? `Through Episode ${g.through}.` : g.from === null ? "Picks count once it starts." : `Picks count from Episode ${g.from}.`} {SEEN}
+          {scored(g) ? `Through ${say.ep(g.through)}.` : g.from === null ? "Picks count once it starts." : `Picks count from ${say.ep(g.from)}.`} {SEEN}
         </p>
       </section>
 
@@ -339,7 +343,7 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
         <RevealAsk
           open={asking}
           onOpenChange={setAsking}
-          title={`Watched all of Episode ${g.revealFirst}?`}
+          title={`Watched all of ${say.ep(g.revealFirst)}?`}
           subtitle={info.label}
           data={{ "data-reveal-ask": g.revealFirst }}
           line={`Who went home plays next, then all your games on ${info.label}.`}

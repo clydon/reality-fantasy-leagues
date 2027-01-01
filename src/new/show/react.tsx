@@ -11,6 +11,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import type { Gif } from "@/lib/game/watch-along";
 import { seasonTail } from "@/lib/game/season-name.js";
+import { useSay } from "./say";
 
 // React with a GIF (docs/PLAN-gif-reactions.md; the user, 2026-11-01, in place of Rate it's stars, shelved that day), opened from
 // anywhere signed in with openGif: "How was Episode 5?", the GIF picker (anything you search for, KLIPY's: ui/gif-sheet.tsx), a
@@ -84,6 +85,7 @@ export const showLabel = (show: ShowData) =>
 // ---------- the sheet ----------
 
 function EpisodeGifSheet({ target, onOpenChange }: { target: GifTarget | null; onOpenChange: (open: boolean) => void }) {
+  const say = useSay();
   const open = !!target;
   const v = useEpisodeGifs(target?.seasonId ?? null, target?.couchId ?? null, target?.episode ?? null, open);
   const afterGif = useAfterGif();
@@ -110,17 +112,17 @@ function EpisodeGifSheet({ target, onOpenChange }: { target: GifTarget | null; o
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title={picking ? `How was ${target?.name ?? `Episode ${n}`}?` : `Your GIF for ${target?.name ?? `Episode ${n}`}`}
+      title={picking ? `How was ${target?.name ?? say.ep(n)}?` : `Your GIF for ${target?.name ?? say.ep(n)}`}
       subtitle={target ? (picking ? `${target.label} · ${goesOf(target)}` : target.label) : undefined}
     >
       {v.isPending && open ? (
         <div aria-busy className="h-[260px] animate-pulse rounded-[4px] bg-secondary" />
       ) : !v.data ? (
-        <p className="py-4 text-sm text-muted-foreground">{status === 403 ? `You haven't seen ${target?.name ?? `Episode ${n}`} yet.` : "Couldn't load it. Try again in a moment."}</p>
+        <p className="py-4 text-sm text-muted-foreground">{status === 403 ? `You haven't seen ${target?.name ?? say.ep(n)} yet.` : "Couldn't load it. Try again in a moment."}</p>
       ) : picking ? (
         <div data-gif-react="pick" aria-busy={saving || undefined}>
           {target?.just && !mine && (
-            <span className="type-caption tag-cut mb-3 inline-block bg-chyron py-1 pl-2 pr-5 text-xs tracking-[0.06em] text-chyron-foreground">You watched Episode {n}</span>
+            <span className="type-caption tag-cut mb-3 inline-block bg-chyron py-1 pl-2 pr-5 text-xs tracking-[0.06em] text-chyron-foreground">You watched {say.ep(n)}</span>
           )}
           {v.data.people.length > 0 && !mine && (
             <p className="mb-2.5 text-detail text-muted-foreground">
@@ -286,6 +288,7 @@ export function EpisodeGifButton({ target }: { target: GifTarget }) {
 
 /** A row that opens React with a GIF (Tonight, the episode page): React, or yours and how many on the couch too. */
 export function GifRow({ target, line }: { target: GifTarget; line: EpisodeGifLine | undefined }) {
+  const say = useSay();
   const others = (line?.n ?? 0) - (line?.mine ? 1 : 0);
   return (
     <button
@@ -297,7 +300,7 @@ export function GifRow({ target, line }: { target: GifTarget; line: EpisodeGifLi
     >
       {!line?.urls.length && <span className="type-num grid size-11 flex-none place-items-center rounded-[4px] bg-chyron text-num-row text-chyron-foreground">GIF</span>}
       <span className="min-w-0 flex-1">
-        <b className="block text-row font-semibold">{line?.mine ? `Your GIF for ${target.name ?? `Episode ${target.episode}`}` : `React to ${target.name ?? `Episode ${target.episode}`}`}</b>
+        <b className="block text-row font-semibold">{line?.mine ? `Your GIF for ${target.name ?? say.ep(target.episode)}` : `React to ${target.name ?? say.ep(target.episode)}`}</b>
         <small className="mt-0.5 block text-detail text-muted-foreground">
           {line?.mine
             ? target.solo
@@ -354,6 +357,7 @@ const BEAT_MAX = 4;
  * one big Next; Add your GIF is the slide's action under it (GifsAction).
  */
 export function GifsBeat({ target }: { target: GifTarget }) {
+  const say = useSay();
   const v = useEpisodeGifs(target.seasonId, target.couchId, target.episode);
   const d = v.data;
   const shown = d?.people.slice(0, BEAT_MAX) ?? [];
@@ -372,7 +376,7 @@ export function GifsBeat({ target }: { target: GifTarget }) {
   return (
     <div data-gifs-beat={d ? d.people.length : "loading"}>
       <span className="type-caption mb-3 block text-row tracking-[0.06em] text-muted-foreground">
-        {target.label} · Episode {target.episode}
+        {target.label} · {say.Ep(target.episode)}
       </span>
       <h2 className="type-caption text-[52px] leading-[.92]">{target.solo ? "Your reaction" : "The couch reacts"}</h2>
       {!d ? (

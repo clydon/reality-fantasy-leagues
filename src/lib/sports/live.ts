@@ -482,7 +482,7 @@ export class LiveGame extends Poller {
     const teams = headerTeams(summary);
     if (teams.length) this.teams = teams.map((t) => ({ ...t, score: 0, winner: null }));
     const box = this.sport.readBox(summary);
-    if (box) this.people = Object.fromEntries(Object.entries(box.people).map(([id, p]) => [id, { id: p.id, name: p.name, team: p.team, position: p.position }]));
+    if (box) this.people = Object.fromEntries(Object.entries(box.people).map(([id, p]) => [id, { id: p.id, name: p.name, team: p.team, position: p.position, ...(p.number && { number: p.number }) }]));
     if (Array.isArray((summary as { injuries?: unknown }).injuries)) this.injuries = readInjuries(summary);
     const date = msOf(comp?.date ?? null);
     if (status === "pre" ? date != null : this.startsAt == null) this.startsAt = date;

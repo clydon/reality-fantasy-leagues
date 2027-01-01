@@ -14,7 +14,7 @@ import { gameColour, ordinal } from "../games";
 import { NavLink, useCameFrom, useNav } from "../nav";
 import { paths, type ShowTab } from "../routes";
 import { episodesOf, isTabOf, type ShowData } from "./use-show";
-import { allOutWords, epName, type GameLabel } from "@/lib/game/show-words";
+import { allOutWords, epName, type GameLabel, epTitle } from "@/lib/game/show-words";
 import { cap } from "@/lib/hub/words";
 import { PushedPage, usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
@@ -39,9 +39,10 @@ import { movesIn, playsWaivers, WaiverEpisodeRow } from "./waivers";
 import { RecapsCard } from "./recaps";
 import { EpisodesComing } from "./getting-ready";
 import { CallsAfter } from "./show-calls";
-import { NoRecap } from "./coming";
+import { looksUp, NoRecap } from "./coming";
 import { BackTag, ExitTag } from "./exit-tag";
 import { seasonTail } from "@/lib/game/season-name.js";
+import { useSay } from "./say";
 
 // The design round's step 4 (docs/design-round/step4-episodes-spec.md, -first-view.md, -shape.md): the season as one list under the
 // compact progress control (which holds the reveal: no plate, no Reveal on a row), the next episode its top row with the couch's
@@ -178,7 +179,7 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
             className="nd-press flex min-h-14 w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate"
           >
             <span className="type-caption -mr-[13px] flex items-center whitespace-nowrap bg-chyron py-0 pl-[11px] pr-[22px] text-sm tracking-[0.04em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">
-              {epName(show.words, eps.reveal.episode, "tag")}
+              {epTitle(show.words, eps.reveal.episode, "tag")}
             </span>
             <span className="flex flex-1 flex-col justify-center gap-[3px] py-[7px] pl-5 pr-2.5">
               <span className="type-caption text-[19px]">{eps.reveal.stage === "early" ? "Early results are in" : "Final results are in"}</span>
@@ -374,7 +375,7 @@ function AiredRow({ e, who, streaming, word = "Episode", names, looking, onGif, 
     <>
       <EpNum n={e.number} names={names} className={e.watched ? "" : "text-muted-foreground"} />
       <span className="min-w-0 flex-1">
-        <b className="block text-base font-semibold">{e.title ?? epName({ episode: word, names }, e.number, "long")}</b>
+        <b className="block text-base font-semibold">{e.title ?? epTitle({ episode: word, names }, e.number, "long")}</b>
         <small className="mt-0.5 block text-detail text-muted-foreground">
           {/* A streaming season's all came out at once: when isn't news. */}
           {e.airAt && !streaming ? `Aired ${airedAt(Date.parse(e.airAt))} · ` : ""}
@@ -456,7 +457,7 @@ function SeenRow({ e, who, ro, word, names }: { e: EpisodeRow; who?: Mark[]; ro:
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <b className="block text-base font-semibold leading-snug">{out.length || back.length ? [back.length ? `${back.map((c) => first(c.name)).join(" and ")} back` : null, out.length ? `${out.map((c) => first(c.name)).join(" and ")} out` : null].filter(Boolean).join(" · ") : word ? (e.title ?? epName({ episode: word, names }, e.number, "long")) : "No one out"}</b>
+        <b className="block text-base font-semibold leading-snug">{out.length || back.length ? [back.length ? `${back.map((c) => first(c.name)).join(" and ")} back` : null, out.length ? `${out.map((c) => first(c.name)).join(" and ")} out` : null].filter(Boolean).join(" · ") : word ? (e.title ?? epTitle({ episode: word, names }, e.number, "long")) : "No one out"}</b>
         <small className="mt-0.5 block truncate text-detail text-muted-foreground">
           {rowLine(e, ro)}
           {e.stage === "early" ? " · full scores to come" : ""}
@@ -488,12 +489,12 @@ function EpisodePage({ seasonId, show }: { seasonId: string; show: ShowData }) {
     ? { label: tabLabel(fromTab, { episodes: show.words.episodesTab, cast: show.words.peopleTab }), close: () => nav.back(paths.show(seasonId, fromTab)) }
     : { label: show.words.episodesTab, close: page.close };
   return (
-    <PushedPage open={ep != null} onClose={back.close} title={shown != null ? epName(show.words, shown, "long") : `${show.words.episode} `} back={back.label}>
+    <PushedPage open={ep != null} onClose={back.close} title={shown != null ? epTitle(show.words, shown, "long") : `${show.words.episode} `} back={back.label}>
       {e ? (
         <>
           <EpisodeNight seasonId={seasonId} show={show} e={e} open={drill.open} />
           {/* Show calls: how the couch's calls on it went (only a seen episode's page shows it). */}
-          {show.header?.show.kind !== "sport" && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={e.number} title={epName(show.words, e.number, "short")} />}
+          {show.header?.show.kind !== "sport" && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={e.number} title={epTitle(show.words, e.number, "short")} />}
         </>
       ) : (
         <p className="px-4 pt-6 text-sm text-muted-foreground">Reveal this episode to see it.</p>
@@ -521,7 +522,7 @@ export function EpisodeNight({ seasonId, show, e, open, flush = false }: { seaso
       open={open}
       flush={flush}
       runs={show.runs.length > 0 && !show.readOnly}
-      canAsk={!show.readOnly && show.header?.show.kind !== "sport"}
+      canAsk={!show.readOnly && show.header?.show.kind !== "sport" && looksUp(show)}
     />
   );
 }
@@ -590,6 +591,7 @@ function EpisodeBody({
   /** Its recap can be looked up from here (not the desk's read-only view, nor a sport's game). */
   canAsk?: boolean;
 }) {
+  const say = useSay();
   const out = e.out ?? [];
   const results = useEpisodeResults(seasonId, couchId, e.number);
   const finalWords = useFinalLine(e.stage, e.finalAt);
@@ -604,7 +606,7 @@ function EpisodeBody({
       )}
       <div className="flex flex-col gap-2.5">
         {(e.back ?? []).map((c) => (
-          <PersonPlate key={`back-${c.id}`} data={{ "data-ep-back": c.name }} c={c} tag={<BackTag />} line={c.left === e.number ? "Left and came back the same night" : `Back in the game, out since Ep ${c.left}`} onOpen={() => open({ kind: "cast", name: c.name })} />
+          <PersonPlate key={`back-${c.id}`} data={{ "data-ep-back": c.name }} c={c} tag={<BackTag />} line={c.left === e.number ? "Left and came back the same night" : `Back in the game, out since ${say.ep(c.left, "short")}`} onOpen={() => open({ kind: "cast", name: c.name })} />
         ))}
         {/* The finale (round e3o): a finalist by their place, the winner Won in the good colour; Out (red) only for a boot. */}
         {out.map((c) => (

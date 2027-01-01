@@ -51,6 +51,7 @@ export function Sheet({
   crumb,
   plain,
   tall,
+  full,
   low,
   bar,
   busy,
@@ -74,6 +75,8 @@ export function Sheet({
   plain?: boolean;
   /** Its full height whatever it holds (a search: the field and its results never move as the results change). */
   tall?: boolean;
+  /** All of the screen: what's on it is a place of its own, and wants the room (an episode's bets: show/bets.tsx). */
+  full?: boolean;
   /** At most two thirds of the screen (How it plays, B5b: its glance first, the read scrolled to; PFD's first view). */
   low?: boolean;
   /** A line under the header, over what scrolls (a moves run's place: moves-run.tsx RunBar). */
@@ -84,8 +87,9 @@ export function Sheet({
   cover?: ReactNode;
   /** That picture as it is and as tall as the title, not darkened under it (a face: src/new/face/card.tsx keeps the title's side dark itself). */
   clear?: boolean;
-  /** What's tapped here is kept as it's tapped (a game's settings: src/new/manage/board/sheet.tsx): it shuts on Done, never an X, which looked like taking it back. */
-  done?: boolean;
+  /** What's tapped here is kept as it's tapped (a game's settings: src/new/manage/board/sheet.tsx): it shuts on Done, never an X, which looked like taking it back. In words of its own ("Close"), for one
+   *  whose own button says Done. */
+  done?: boolean | string;
   /** Beside its title: the small mark that says what what's in it does (manage/board/why.tsx). */
   ask?: ReactNode;
   /** What the sheet is about is its whole head (Add to my shows: watching/add-it.tsx): a picture edge to edge, `kicker` and the title big over its foot,
@@ -121,7 +125,7 @@ export function Sheet({
           }}
           {...swipe}
           data-keyboard={keyboard ? "" : undefined}
-          className={`nd-fixed-x fixed bottom-0 z-[81] flex ${low ? "max-h-[68dvh]" : hero ? "max-h-[96dvh]" : "max-h-[88dvh]"} ${tall ? "h-[88dvh]" : ""} flex-col rounded-t-[14px] bg-card text-foreground shadow-sheet outline-none transition-transform duration-[380ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none data-[ending-style]:translate-y-[105%] data-[starting-style]:translate-y-[105%]`}
+          className={`nd-fixed-x fixed bottom-0 z-[81] flex ${full ? "h-dvh" : low ? "max-h-[68dvh]" : hero ? "max-h-[96dvh]" : "max-h-[88dvh]"} ${tall && !full ? "h-[88dvh]" : ""} flex-col ${full ? "bg-background pt-[env(safe-area-inset-top,0px)]" : "rounded-t-[14px] bg-card"} text-foreground shadow-sheet outline-none transition-transform duration-[380ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none data-[ending-style]:translate-y-[105%] data-[starting-style]:translate-y-[105%]`}
           style={
             keyboard
               ? // Over the keyboard: its bottom on it, and no taller than the viewport that's left (the handle at the top of it).
@@ -164,14 +168,14 @@ export function Sheet({
                   <ChevronLeft className="size-5" aria-hidden />
                 </button>
                 <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <Dialog.Title className="type-sheet-title" style={done ? { fontSize: 30 } : undefined}>{title}</Dialog.Title>
+                  <Dialog.Title className="type-sheet-title" style={done === true ? { fontSize: 30 } : undefined}>{title}</Dialog.Title>
                   {subtitle && <Dialog.Description className="type-sub mt-[5px] font-medium leading-[inherit] text-muted-foreground">{subtitle}</Dialog.Description>}
                 </div>
               </div>
             ) : (
               <div ref={head} className={`min-w-0 [overflow-wrap:anywhere] ${clear ? "relative" : ""}`}>
                 {/* (`ask` stays by the title's last word, on whichever line that is.) */}
-                <Dialog.Title className={`type-sheet-title ${ask ? "inline" : ""}`} style={done ? { fontSize: 30 } : undefined}>{title}</Dialog.Title>
+                <Dialog.Title className={`type-sheet-title ${ask ? "inline" : ""}`} style={done === true ? { fontSize: 30 } : undefined}>{title}</Dialog.Title>
                 {ask && <span className="relative -top-[3px] whitespace-nowrap">{"\u2060"}{ask}</span>}
                 {subtitle && <Dialog.Description className="type-sub mt-[5px] font-medium leading-[inherit] text-muted-foreground">{subtitle}</Dialog.Description>}
               </div>
@@ -188,7 +192,9 @@ export function Sheet({
                   <span aria-hidden className="mx-1 h-5 w-px bg-border" />
                 </>
               )}
-              {done ? (
+              {typeof done === "string" ? (
+                <Dialog.Close data-sheet-done className="nd-press -mr-2 h-11 flex-none rounded-[3px] px-2 text-row font-bold">{done}</Dialog.Close>
+              ) : done ? (
                 <Dialog.Close data-sheet-done className="nd-press h-11 flex-none rounded-[3px] bg-foreground/[.12] px-4 text-row font-bold">Done</Dialog.Close>
               ) : (
                 <Dialog.Close aria-label="Close" disabled={busy} className="grid size-11 flex-none place-items-center rounded-[3px] hover:bg-secondary disabled:pointer-events-none disabled:opacity-30">
@@ -201,9 +207,9 @@ export function Sheet({
           {bar}
           {/* A tall sheet's body takes the room, so its foot sits at the bottom however short the body (BACKLOG 348 b: Start it rode up
               under a short setup, half the screen empty below it). */}
-          <div className={`min-h-0 ${tall ? "flex-1" : ""} overflow-y-auto overscroll-contain px-4 ${hero ? "pb-4" : foot ? "pb-3" : "pb-[22px]"} ${stepper ? "overflow-x-hidden" : ""}`}>{stepper ? <div ref={body}>{children}</div> : children}</div>
+          <div className={`min-h-0 ${tall || full ? "flex-1" : ""} overflow-y-auto overscroll-contain px-4 ${hero ? "pb-4" : foot ? "pb-3" : "pb-[22px]"} ${stepper ? "overflow-x-hidden" : ""}`}>{stepper ? <div ref={body}>{children}</div> : children}</div>
           {foot && (
-            <div data-sheet-foot className={`relative flex-none px-4 pb-4 ${hero ? "" : "pt-2"} before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-gradient-to-t before:from-card before:to-transparent`}>
+            <div data-sheet-foot className={`relative flex-none px-4 pb-4 ${hero ? "" : "pt-2"} before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-gradient-to-t ${full ? "before:from-background" : "before:from-card"} before:to-transparent`}>
               {foot}
             </div>
           )}

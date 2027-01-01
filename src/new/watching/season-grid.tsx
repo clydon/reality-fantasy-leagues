@@ -3,6 +3,7 @@
 // A season, a number an episode: the ones you've seen are lit up to the last, the ones to come only said, and everybody's on the last one they've seen. A
 // tap, or the arrows. One grid wherever somebody says how far they are: adding a show (welcome/how-far.tsx: the numbers are what's looked for, so faces stand
 // on their corners), and where everyone is (where-you-are.tsx, `tall`: the faces are, so they're in it, yours ringed, and it goes with you as you move).
+import { epName } from "@/lib/game/show-words";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ACROSS, rowsIn, standing } from "@/lib/game/adding";
 import { m } from "@/new/ui/motion";
@@ -136,7 +137,7 @@ export function SeasonGrid({
               disabled={n < from || n > to}
               aria-pressed={n === seen}
               tabIndex={n === here ? 0 : -1}
-              aria-label={`I’ve seen ${names?.[n] ?? `${word} ${n}`}${who.length ? `. ${namesLine(who.map((p) => p.name), 12)} ${who.length === 1 ? "is" : "are"} there` : ""}`}
+              aria-label={`I’ve seen ${names?.[n] ?? epName({ episode: word }, n)}${who.length ? `. ${namesLine(who.map((p) => p.name), 12)} ${who.length === 1 ? "is" : "are"} there` : ""}`}
               onClick={() => {
                 setStop(n);
                 onSay(n);

@@ -6,9 +6,8 @@ import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { AskItem } from "@/lib/sports/ask-pace";
 import { askWith, whenYours, type By } from "@/lib/sports/ask-words";
-import { Face } from "../../show/parts";
 import { Avatar } from "../../ui/bars";
-import { headshotOf } from "./parts";
+import { headshotOf, Shot } from "./parts";
 
 /** You, by the name of your own face: a room's is plain "you", a couch's is yours like anybody's. */
 const you = (by: By) => by.me ?? "you";
@@ -35,7 +34,7 @@ export function AskList({ items, league, onAsk }: { items: { item: AskItem; /** 
               <Faces ids={by.faces.slice(0, 3)} size={26} />
             ) : item.man ? (
               <span className="relative block size-11 flex-none" aria-hidden>
-                <Face src={headshotOf(league, item.man)} name={item.says} alt="" className="absolute inset-0 size-full rounded-full bg-secondary object-cover" />
+                <Shot src={headshotOf(league, item.man)} who={item.man} alt="" className="absolute inset-0 size-full rounded-full bg-secondary object-cover" />
               </span>
             ) : null}
           </button>

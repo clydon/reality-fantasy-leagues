@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { BusyBits, useHeld } from "../ui/busy";
 
 /** Start it, pinned to the foot: when it starts, and who hears of it, on the button itself. What stops it is said in their place. */
-export function StartIt({ when, hears, off = null, busy, onStart }: { when: ReactNode; hears?: ReactNode; off?: string | null; busy: boolean; onStart: () => void }) {
+export function StartIt({ does = "Start it", when, hears, off = null, busy, onStart }: { /** What the button says it does. */ does?: string; when: ReactNode; hears?: ReactNode; off?: string | null; busy: boolean; onStart: () => void }) {
   const held = useHeld(busy);
   const no = !!off && !busy;
   return (
@@ -12,7 +12,7 @@ export function StartIt({ when, hears, off = null, busy, onStart }: { when: Reac
       <span aria-hidden className={`absolute inset-0 -z-10 overflow-hidden [clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)] ${no ? "bg-secondary" : "bg-chyron"}`}>
         <BusyBits {...held} />
       </span>
-      <b className="type-caption block flex-none whitespace-nowrap leading-none" style={{ fontSize: 25 }}>{busy ? "Starting…" : "Start it"}</b>
+      <b className="type-caption block flex-none whitespace-nowrap leading-none" style={{ fontSize: 25 }}>{busy ? "Starting…" : does}</b>
       <span className="ml-auto mr-4 min-w-0 text-right text-body-small font-bold leading-tight">
         {off ?? when}
         {!off && hears && <small className="mt-0.5 block text-detail font-semibold">{hears}</small>}

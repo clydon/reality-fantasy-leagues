@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { glanceOf } from "@/lib/game/glance";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { gapWords, pairOf, usIn } from "@/lib/game/show-us";
 import { Steps } from "../../couch/us/steps";
 import { PairGroup, YouAndThem } from "../../couch/us/you-and-them";
@@ -136,7 +136,7 @@ function Nights({ show, both, me, who, name, ep, seen, nameOf, href }: { show: S
       <h2 className="type-section">{`${show.words.episode} by ${show.words.episode.toLowerCase()}`}</h2>
       <div className="mt-4 overflow-hidden rounded-[4px] bg-card">
         <div className="px-1 pt-1">
-          <Steps label={epName(show.words, on, "long")} prev={said(eps[i - 1])} next={said(eps[i + 1])} onStep={(n) => setOn(Number(n))} />
+          <Steps label={epTitle(show.words, on, "long")} prev={said(eps[i - 1])} next={said(eps[i + 1])} onStep={(n) => setOn(Number(n))} />
         </div>
         {rows.map(({ g, m, t }) => {
           const best = bestNight([m, t]);

@@ -7,8 +7,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Check, Users } from "lucide-react";
 import { QUIZ, RUN, type Who } from "../../../rooms/src/protocol";
-import { Face } from "../../new/show/parts";
-import { headshotOf } from "../../new/sports/midgame/parts";
+import { headshotOf, Shot } from "../../new/sports/midgame/parts";
 import { Compare, fitOf, heightOfCompare, type NextUp } from "./compare";
 import type { Told } from "./link";
 import { Fit, textScale } from "../parts";
@@ -170,7 +169,7 @@ export function Trivia({ z, small, colours, bots = false, onPick, onNext }: { z:
   const face = (a: Answer, i: number, right: boolean) => (
     <>
       <span className="relative block flex-none">
-        <Face src={headshotOf(LEAGUE, a.who)} name={a.label} alt="" className={`block rounded-[2px] bg-white/10 ${small ? "size-10" : "size-[50px]"}`} />
+        <Shot src={headshotOf(LEAGUE, a.who)} who={a.who} name={a.label} alt="" className={`block rounded-[2px] bg-white/10 ${small ? "size-10" : "size-[50px]"}`} />
         {right && <Tick className={`absolute -top-1.5 ${i ? "-left-1.5" : "-right-1.5"}`} />}
       </span>
       <span className="min-w-0 flex-1">

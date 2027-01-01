@@ -1,5 +1,5 @@
 import { easternDay } from "@/lib/game/tv-listings";
-import { eventLabel, type GameLabel } from "@/lib/game/show-words";
+import { eventLabel, nightLabel, type GameLabel } from "@/lib/game/show-words";
 import { namedDay } from "@/lib/sports/big-days";
 import { weekAt } from "@/lib/sports/league-now";
 import { pool } from "../db";
@@ -35,7 +35,7 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
   if (!seasonIds.length) return out;
   // An event with no teams (a golf tournament, a tennis major: a tour's season, lane 6 part 25) by its own name, whatever season it's
   // in ("TOUR Championship", never "Game 1"); a team's game below takes its episode's name over it.
-  // An award show's one night goes by the show's own name the same way, never "Episode 1".
+  // An award show's one night is "the show", and a game on it is named after the show (show-words.ts nightLabel).
   // And a league's season cut by the day, a day at a time: "Christmas", "Sat, Dec 26" (it was "Day 63").
   const eventsRead = ask(
     pool,
@@ -46,7 +46,7 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
      SELECT x.season_id, e.episode, NULL, min(e.starts_at), x.league FROM sports_slates x JOIN season_events e ON e.season_id = x.season_id
       WHERE x.season_id = ANY($1::uuid[]) AND x.cadence = 'day' AND e.starts_at IS NOT NULL GROUP BY x.season_id, x.league, e.episode
      UNION ALL
-     SELECT ss.id, 1, s.name, NULL, NULL FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = ANY($1::uuid[]) AND s.kind = 'awards' AND COALESCE(ss.episode_count, 1) <= 1
+     SELECT ss.id, 1, s.name, NULL, 'awards' FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = ANY($1::uuid[]) AND s.kind = 'awards' AND COALESCE(ss.episode_count, 1) <= 1
       ORDER BY 1, 2`,
     [seasonIds]
   );
@@ -65,7 +65,7 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
     const said = day ?? date;
     return { long: said, short: said, tag: day ?? date.replace(/^\w+, /, ""), col: NUMBERS.format(at) };
   };
-  for (const e of events) (out.get(e.season_id) ?? out.set(e.season_id, {}).get(e.season_id)!)[e.episode as number] = e.at ? dayLabel(e.league as string, new Date(e.at)) : eventLabel(e.name as string);
+  for (const e of events) (out.get(e.season_id) ?? out.set(e.season_id, {}).get(e.season_id)!)[e.episode as number] = e.at ? dayLabel(e.league as string, new Date(e.at)) : e.league === "awards" ? nightLabel(e.name as string) : eventLabel(e.name as string);
   if (!rows.length) return out;
   // The providers' short names ("Bengals", "Red Sox"), from the league's team list (cached; an outage falls back to the last word).
   const nicks = new Map<string, string>();

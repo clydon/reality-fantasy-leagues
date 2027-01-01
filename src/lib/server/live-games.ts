@@ -6,6 +6,7 @@ import { tableOf, weeksOf, type TableRow } from "@/lib/game/game-view";
 import { seasonBench } from "@/lib/game/lineup-night";
 import { compileGame } from "@/lib/game/game-page/compile";
 import { aloneEnd, endHowOf, firstNightWords, leadOf, leadWords, lifeWords, matchOf, ordinal, roundName, togetherWords, type LifeState, type MatchIn, type ModuleId } from "@/lib/game/modules";
+import { inShowWords, isOneNight, showWords } from "@/lib/game/show-words";
 import { asksWords as asksOf, isBank } from "@/lib/game/first-night";
 import { nextCut } from "@/lib/game/game-twists";
 import { cutRule, cutSide } from "@/lib/game/cut-stand";
@@ -595,8 +596,8 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
 export async function liveGames(userId: string, seasonId: string, n: number, couchId: string | null, seen: LiveSeen[]): Promise<LiveGames> {
   if (!couchId) return { games: [], yours: {}, moved: {} };
   const [{ rows: leagues }, { rows: cast }, { rows: merged }] = await Promise.all([
-    pool.query<{ id: string; name: string; player_id: string }>(
-      `SELECT l.id, l.name, m.player_id
+    pool.query<{ id: string; name: string; player_id: string; term: string | null }>(
+      `SELECT l.id, l.name, m.player_id, s.episode_term AS term
          FROM leagues l ${LEAGUE_SEASON_JOIN}
          JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $3
         WHERE ss.id = $1 AND l.couch_id = $2 AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = ''
@@ -880,7 +881,8 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       picture: pictured,
       rows: (weekly && pictured?.kind !== "lineup" ? began : rows).map(rowOf),
       lead,
-      life,
+      // An award show's one night has no finale: its words are the show's.
+      life: life && isOneNight(showWords({ episode: l.term })) ? { ...life, line: inShowWords(life.line, showWords({ episode: l.term })) } : life,
       door,
       season: pictured?.kind === "lineup" ? standing.map(rowOf) : [],
     };

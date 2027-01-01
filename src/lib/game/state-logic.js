@@ -13013,11 +13013,14 @@ class GhostLogic {
   //   'own'     at your own pace (settings.ownPace): the game waits for people.
   //   'live'    the calendar runs it, and a move stays open late (below). The default: nothing is stored for it, so every live game
   //             made before the setting plays this way.
-  //   'strict'  live, and everything locks at airtime (settings.lockAtAir; set true, never stored false).
+  //   'strict'  live, and everything locks at airtime (settings.lockAtAir; set true, never stored false). A ballot played live always is: an
+  //             award show says who won as it goes, so nobody picks once it's started, whatever the setting says.
   // It replaced a switch on each seat (player.ownPace, 2026-11-09: "Plays at their own pace", set per game by its Commissioner): how
   // late someone watches is already theirs on the show (their mark), so the game only says what it does about it. A seat still
   // carrying the old flag is covered by 'live'; setPace clears them.
-  static pace(state){ return GhostLogic.ownPace(state) ? 'own' : state && state.settings && state.settings.lockAtAir ? 'strict' : 'live'; }
+  static pace(state){ return GhostLogic.ownPace(state) ? 'own' : state && state.settings && (state.settings.lockAtAir || GhostLogic.isBallot(state)) ? 'strict' : 'live'; }
+  // Who wins each award of an award show (docs/PLAN-award-shows.md). Read off the stored game, which every ballot has: pace is asked for every seat.
+  static isBallot(state){ const ask = state && state.settings && state.settings.game && state.settings.game.ask; return Array.isArray(ask) && ask.some(q => !!q && q.awards === true); }
   // Whoever runs the game chooses between live and strict (a Commissioner's write: backstage-games.ts paceWrite). A reason, or null.
   // Own pace is chosen when the game starts (the user, 2026-11-13: a game that starts live stays live).
   static setPace(state, mode){

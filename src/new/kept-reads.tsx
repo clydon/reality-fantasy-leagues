@@ -13,6 +13,7 @@ import { NoSignalLine } from "./kept-app/line";
 import { keepHidden } from "./kept-app/me";
 import { forgetReads, keepRead, keptAll, keptOf } from "./kept-store";
 import { readOnlyNow } from "./read-only";
+import { noteBallots } from "./show/ballot/open";
 import { noteStories } from "./show/story/open";
 import { markBotSeats } from "./ui/bot-seats";
 import { toast } from "./ui/toast";
@@ -226,6 +227,7 @@ function putBack(qc: QueryClient, r: KeptRead) {
     const games = (data as { games?: GameView[] }).games ?? [];
     markBotSeats(games.flatMap((g) => (g.table ?? []).filter((x) => x.bot).map((x) => x.playerId)));
     noteStories(games);
+    noteBallots(games);
   }
   if (r.name === "answers") sheetSeen(String(r.key[3]), data as GameQuestions);
   kept.set(q.queryHash, r.at);

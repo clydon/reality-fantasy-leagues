@@ -5,7 +5,7 @@ import { ChevronRight } from "lucide-react";
 import type { CastStats } from "@/lib/game/cast-stats";
 import { gameKind } from "@/lib/game/game-kind";
 import type { RaceSeat } from "@/lib/game/game-race";
-import { epName, showWords } from "@/lib/game/show-words";
+import { epTitle, isOneNight, showWords } from "@/lib/game/show-words";
 import { seasonTail } from "@/lib/game/season-name.js";
 import { gapOf, standOf } from "@/lib/game/your-words";
 import { yourGames, type RowGame, type ShowRow, type YourItem } from "@/lib/game/your-row";
@@ -58,12 +58,13 @@ const behindOn = (s: HomeShow) => s.seenThrough !== null && s.seenThrough < s.la
 /** What's next for it, where nothing's asked: the one you haven't watched, else the next to air. */
 function nextOf(s: HomeShow | undefined, now: number): string | null {
   if (!s) return null;
-  const ep = (n: number) => epName(wordsOf(s), n, "long");
+  const ep = (n: number) => epTitle(wordsOf(s), n, "long");
   if (behindOn(s)) return `${ep(s.seenThrough! + 1)} is yours to watch`;
   const up = s.upNext;
   if (!up) return null;
   const t = up.airAt ? Date.parse(up.airAt) : NaN;
   if (up.live) return `${ep(up.number)} is on now`;
+  if (isOneNight(wordsOf(s))) return t ? `On ${dayWord(t, now)}`.replace(/^On (today|tonight|tomorrow)$/, (_, w: string) => w.replace(/^./, (c) => c.toUpperCase())) : null;
   return t ? `${ep(up.number)}, ${dayWord(t, now)}` : ep(up.number);
 }
 

@@ -1,6 +1,7 @@
 // Add to my shows, what it works out before it's drawn (docs/design-round: the redrawn sheet, 2026-12-25): which picture heads it, what's said over the
 // name and on the yellow, and how much of the season is numbers to tap. Checked by tests/adding.test.js; nothing here reads the network or the page.
 
+import { epName } from "./show-words";
 import { seasonWord } from "./season-name.js";
 import { longOver, type SeasonChoice } from "./listing";
 
@@ -106,12 +107,12 @@ export function kickerOf(s: AddingSeason, mine: boolean, now = new Date()): stri
 /** What the yellow says is next, once it's added at `seen`. `word`: what the show calls one ("Game"). */
 export function nextWords(s: AddingSeason, seen: number, word = "Episode", now = new Date()): string {
   if (s.aired === 0) return s.status === "completed" ? "" : startsWords(s.premiere, now);
-  if (s.aired == null) return seen > 0 ? "Nothing left to watch" : `Next: ${word} 1`;
+  if (s.aired == null) return seen > 0 ? "Nothing left to watch" : `Next: ${epName({ episode: word }, 1)}`;
   // (One night, and it's been: there's nothing to say of which.)
   if (s.aired === 1 && seen === 0 && s.status === "completed") return "";
-  if (seen < s.aired) return `Next: ${word} ${seen + 1}`;
+  if (seen < s.aired) return `Next: ${epName({ episode: word }, seen + 1)}`;
   if (allOut(s)) return "Nothing left to watch";
-  return s.next?.airAt ? `Next: ${dayWords(s.next.airAt, now)}` : `Next: ${word} ${s.aired + 1}`;
+  return s.next?.airAt ? `Next: ${dayWords(s.next.airAt, now)}` : `Next: ${epName({ episode: word }, s.aired + 1)}`;
 }
 
 /** Which season, on the pill: short, where the picker says the rest. */

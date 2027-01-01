@@ -1,5 +1,6 @@
 "use client";
 
+import { epTitle } from "@/lib/game/show-words";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { dayPoint } from "@/lib/game/day-only";
 
@@ -33,7 +34,7 @@ export function useDay(): (iso: string | null | undefined, whole?: boolean) => s
 /** "Episode 4 · Oct 14", and its number alone where the day isn't known. */
 export function useEpisodeSaid(): (word: string, e: { n: number; airAt: string | null }) => string {
   const day = useDay();
-  return (word, e) => [`${word} ${e.n}`, day(e.airAt)].filter(Boolean).join(" \u00b7 ");
+  return (word, e) => [epTitle({ episode: word }, e.n), day(e.airAt)].filter(Boolean).join(" \u00b7 ");
 }
 /** Until then, in the middle of a sentence: "before 8:00" where it's today, "before Thursday, 8:00". */
 export const before = (when: string) => `before ${when.replace(/^(Tonight|Today), /, "").replace(/^Tomorrow/, "tomorrow")}`;

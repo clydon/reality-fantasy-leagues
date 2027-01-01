@@ -14,6 +14,7 @@ import { Sheet } from "../ui/sheet";
 import { RunBar, runClosed, runSaved } from "./moves-run-store";
 import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
+import { useSay } from "./say";
 
 // Call it (docs/PLAN-new-design.md step 12 part 2; the mock's watching.js callSheet, show.js predictSheet, rulebook.js's talk
 // show and Formula 1 calls), opened from anywhere signed in with openCall: before an episode airs, two one-tap calls about it
@@ -86,6 +87,7 @@ export const callRight = (v: Verdict | undefined, answer: string | undefined) =>
 // ---------- the sheet ----------
 
 function CallSheet({ target, onOpenChange }: { target: CallTarget | null; onOpenChange: (open: boolean) => void }) {
+  const say = useSay();
   const open = !!target;
   const c = useEpisodeCalls(target?.seasonId ?? null, target?.couchId ?? null, target?.episode ?? null, open);
   const status = (c.error as { status?: number } | null)?.status;
@@ -100,7 +102,7 @@ function CallSheet({ target, onOpenChange }: { target: CallTarget | null; onOpen
         ? `${target.label} · how the calls went`
         : target.label;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={`Call it · Episode ${target?.episode ?? ""}`} subtitle={subtitle} bar={<RunBar sheet="calls" />}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={say.one ? "Call it" : `Call it · ${say.Ep(target?.episode)}`} subtitle={subtitle} bar={<RunBar sheet="calls" />}>
       {c.isPending && open ? (
         <div aria-busy className="h-[260px] animate-pulse rounded-[4px] bg-secondary" />
       ) : !d || !target ? (
@@ -109,7 +111,7 @@ function CallSheet({ target, onOpenChange }: { target: CallTarget | null; onOpen
         <OpenCalls key={JSON.stringify(d.mine)} target={target} d={d} onDone={() => onOpenChange(false)} />
       ) : d.status === "behind" ? (
         <div data-call-sheet={d.episode} data-call-status="behind" className="pb-2">
-          <p className="mt-2 type-body ">Episode {d.episode}&apos;s calls say who&apos;s still in, so they wait until you&apos;ve seen Episode {d.catchUp}.</p>
+          <p className="mt-2 type-body ">{say.Ep(d.episode)}&apos;s calls say who&apos;s still in, so they wait until you&apos;ve seen {say.ep(d.catchUp)}.</p>
           <Btn wide className="mt-4" onClick={() => onOpenChange(false)}>
             OK
           </Btn>
@@ -120,8 +122,8 @@ function CallSheet({ target, onOpenChange }: { target: CallTarget | null; onOpen
         <div data-call-sheet={d.episode} data-call-status="closed" className="pb-2">
           <p className="mt-2 type-body ">
             {Object.keys(d.mine).length
-              ? `Episode ${d.episode} has aired. Your calls are in: see how they did once you've seen it.`
-              : `Calls for Episode ${d.episode} closed when it started.`}
+              ? `${say.Ep(d.episode)} has aired. Your calls are in: see how they did once you've seen it.`
+              : `Calls for ${say.ep(d.episode)} closed when it started.`}
           </p>
           <Btn wide className="mt-4" onClick={() => onOpenChange(false)}>
             OK
@@ -348,6 +350,7 @@ export const callAnswer = (q: CallQuestion, key: string | undefined) => (q.kind 
  * answered in its row (Yes or No, yours the `chosen` lift). Every save says what it saved, with Undo. `last` follows the rows (C6).
  */
 export function CallRows({ target, last }: { target: CallTarget; last?: ReactNode }) {
+  const say = useSay();
   const c = useEpisodeCalls(target.seasonId, target.couchId, target.episode);
   const after = useAfterCalls();
   const [over, setOver] = useState<Record<string, string | null>>({});
@@ -363,7 +366,7 @@ export function CallRows({ target, last }: { target: CallTarget; last?: ReactNod
       </div>
     );
   if (!d) return <p className="type-row text-muted-foreground">Couldn&apos;t load your calls · Try again</p>;
-  const ep = `Ep ${d.episode}`;
+  const ep = `${say.Ep(d.episode, "short")}`;
   const valueOf = (q: CallQuestion) => (q.key in over ? over[q.key] : (d.mine[q.key] ?? null));
   const made = d.questions.filter((q) => valueOf(q)).length;
   const open = d.status === "open";
@@ -391,7 +394,7 @@ export function CallRows({ target, last }: { target: CallTarget; last?: ReactNod
     <div data-call-rows={d.episode} data-call-status={d.status}>
       <b className="type-head block">
         {open && made < d.questions.length && <i aria-hidden data-head-due className="mr-2 inline-block size-2 rounded-full bg-chyron-line align-[0.12em]" />}
-        {d.status === "behind" ? `${ep} · see Ep ${d.catchUp} first` : open ? `${ep} · make ${d.questions.length === 1 ? "1 call" : `${d.questions.length} calls`}` : `${ep} · your calls`}
+        {d.status === "behind" ? `${ep} · see ${say.ep(d.catchUp, "short")} first` : open ? `${ep} · make ${d.questions.length === 1 ? "1 call" : `${d.questions.length} calls`}` : `${ep} · your calls`}
       </b>
       {open && d.questions.length > 0 && (
         <p data-call-pips={`${made}/${d.questions.length}`} className="mt-1.5 flex items-center gap-2">
@@ -528,6 +531,7 @@ export function CallsNight({ target }: { target: CallTarget }) {
 /** How an episode's calls went, under My calls (lane 5, C18 with C6's row): "Ep 5: 1 of 2 right" (never "0 points"), your calls
  *  wearing their marks; a row that opens Calls at that episode. Nothing before you've seen it or when you made none. */
 export function CallResultLine({ target, onOpen }: { target: CallTarget; onOpen: () => void }) {
+  const say = useSay();
   const c = useEpisodeCalls(target.seasonId, target.couchId, target.episode);
   const d = c.data;
   if (!d || !d.verdicts || !Object.keys(d.mine).length) return null;
@@ -536,7 +540,7 @@ export function CallResultLine({ target, onOpen }: { target: CallTarget; onOpen:
   return (
     <button type="button" data-call-result-line={d.episode} onClick={onOpen} className="nd-press mt-2 flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2.5 text-left">
       <span className="min-w-0 flex-1">
-        <b className="type-row block">{known.length ? `Ep ${d.episode}: ${got} of ${known.length} right` : `Ep ${d.episode}: still settling`}</b>
+        <b className="type-row block">{known.length ? `${say.Ep(d.episode, "short")}: ${got} of ${known.length} right` : `${say.Ep(d.episode, "short")}: still settling`}</b>
         <span data-call-marks className="mt-2 flex flex-wrap items-start gap-2.5">
           {d.questions.map((q) => (
             <MarkedCall key={q.key} q={q} answer={d.mine[q.key]} v={d.verdicts?.[q.key]} />
@@ -551,6 +555,7 @@ export function CallResultLine({ target, onOpen }: { target: CallTarget; onOpen:
 /** Calls (lane 5, C19): an episode's calls from the calls store, each with what happened (one verdict line) and everyone's answer as
  *  faces, marked. Before it locks, who has called (a count, nobody's answer); behind your mark, held. */
 export function CallsSaid({ target }: { target: CallTarget }) {
+  const say = useSay();
   const c = useEpisodeCalls(target.seasonId, target.couchId, target.episode);
   const d = c.data;
   if (c.isPending) return <div aria-busy className="h-40 rounded-[2px] bg-secondary/60" />;
@@ -561,8 +566,8 @@ export function CallsSaid({ target }: { target: CallTarget }) {
         {d.called ? `${d.called} ${d.called === 1 ? "has" : "have"} called it · calls show once it starts` : "Nobody has called it yet · calls show once it starts"}
       </p>
     );
-  if (!d.verdicts) return <p data-calls-said="held" className="type-row text-muted-foreground">{d.catchUp ? `See Ep ${d.catchUp} first` : "Calls show once you've seen it"}</p>;
-  if (!d.people.length) return <p data-calls-said="none" className="type-row text-muted-foreground">Nobody called Ep {d.episode}</p>;
+  if (!d.verdicts) return <p data-calls-said="held" className="type-row text-muted-foreground">{d.catchUp ? `See ${say.ep(d.catchUp, "short")} first` : "Calls show once you've seen it"}</p>;
+  if (!d.people.length) return <p data-calls-said="none" className="type-row text-muted-foreground">Nobody called {say.ep(d.episode, "short")}</p>;
   return (
     <div data-calls-said={d.episode} className="grid gap-4">
       {d.questions.map((q) => {
@@ -594,15 +599,16 @@ export function CallsSaid({ target }: { target: CallTarget }) {
 /** A row that opens Call it for the next episode: Call it for Episode 7, or your calls are in (Tonight's Extras, This week, where
  *  its rows have icons). */
 export function CallRow({ target, icon }: { target: CallTarget; icon?: boolean }) {
+  const say = useSay();
   const c = useEpisodeCalls(target.seasonId, target.couchId, target.episode);
   const d = c.data;
   if (!d || (!d.questions.length && d.status !== "behind")) return null;
   const { made, of } = callsMade(d);
   const done = d.status === "open" && of > 0 && made === of;
-  const title = d.status === "behind" ? `Call it for Episode ${d.episode}` : done ? `Your calls for Episode ${d.episode} are in` : `Call it for Episode ${d.episode}`;
+  const title = d.status === "behind" ? `Call it for ${say.ep(d.episode)}` : done ? `Your calls for ${say.ep(d.episode)} are in` : `Call it for ${say.ep(d.episode)}`;
   const line =
     d.status === "behind"
-      ? `See Episode ${d.catchUp} first`
+      ? `See ${say.ep(d.catchUp)} first`
       : done
         ? `Change until ${d.paced ? "you've seen it" : d.airAt ? airTime(Date.parse(d.airAt)) : "it airs"}`
         : `${of === 1 ? "One quick call" : "Two quick calls"} · see who got it after`;
@@ -628,6 +634,7 @@ export function CallRow({ target, icon }: { target: CallTarget; icon?: boolean }
 
 /** How an episode's calls went, for one you've seen: a row that opens them (Tonight's Extras); nothing when nobody called it. */
 export function CallResultRow({ target, need = "any" }: { target: CallTarget; need?: "mine" | "any" }) {
+  const say = useSay();
   const c = useEpisodeCalls(target.seasonId, target.couchId, target.episode);
   const d = c.data;
   const mine = Object.keys(d?.mine ?? {}).length > 0;
@@ -644,7 +651,7 @@ export function CallResultRow({ target, need = "any" }: { target: CallTarget; ne
     >
       <span className="min-w-0 flex-1">
         <b className="block text-row font-semibold">
-          {mine ? (known.length ? `Episode ${d.episode}: you called ${got} of ${known.length}` : `Your calls for Episode ${d.episode}`) : `Episode ${d.episode}: the couch's calls`}
+          {mine ? (known.length ? `${say.Ep(d.episode)}: you called ${got} of ${known.length}` : `Your calls for ${say.ep(d.episode)}`) : `${say.Ep(d.episode)}: the couch's calls`}
         </b>
         <small className="mt-0.5 block text-detail text-muted-foreground">
           {settling ? (d.questions.some((q) => q.by === "couch") ? "What happened? Say, and see the couch's calls" : "Still settling · see the couch's calls") : "See the couch's calls"}

@@ -1,6 +1,7 @@
 "use client";
 
 import { paysDown } from "@/lib/game/ranking-words";
+import { epTitle } from "@/lib/game/show-words";
 import { firstOut, type Away } from "@/lib/game/away";
 import { timesOf } from "@/lib/game/bet-times";
 import { called as first } from "@/lib/game/cast-name.js";
@@ -11,6 +12,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Check, ChevronRight, ListChecks, X } from "lucide-react";
 import { calm, lockTime, ticks } from "../clock";
 import { answersApi, useAfterAnswers, useGameQuestions, useSeasonStats, type GameQuestions, type QuestionFace, type QuestionView, type SheetMove } from "../data";
+import { useNav } from "../nav";
+import { paths } from "../routes";
 import { Avatar, useNow } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { Btn } from "../ui/parts";
@@ -22,10 +25,12 @@ import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
 import { Answer, ANSWERED_HERE, shortNames } from "./answer-controls";
 import { PairsWent } from "./pairs";
-import { BetFlow } from "./bet-flow";
+import { BetRows, betting, useBetsSheet } from "./bets";
 import { RunBar, runClosed, runSaved } from "./moves-run-store";
+import { isBallot } from "./ballot/open";
 import { isStory, openStory } from "./story/open";
 import { someNamed } from "@/lib/game/people-named";
+import { useSay } from "./say";
 import { FORGET, WE_GUESSED } from "@/lib/game/due-words.js";
 
 // A game's questions (docs/PLAN-start-a-game-gpt.md step A4 part 2; the server's answers.ts): a Prediction Sheet's, or a draft's
@@ -48,7 +53,13 @@ export type SheetTarget = {
   /** The game's name ("Prediction Sheet", or a draft's, for its finale predictions). */
   game: string;
   finale?: boolean;
+  /** An episode's bets: the question it opens on, and what follows once they're done (the next game's move). */
+  at?: string | null;
+  then?: () => void;
 };
+
+/** Goes to a ballot's page, while the host below is there. */
+let toBallot: ((target: SheetTarget) => void) | null = null;
 
 type Store = { target: SheetTarget | null; n: number };
 let store: Store = { target: null, n: 0 };
@@ -60,6 +71,8 @@ const SERVER: Store = { target: null, n: 0 };
 export function openSheet(target: SheetTarget) {
   // "What happens next?" has a page of its own (story/page.tsx).
   if (isStory(target.leagueId)) return openStory(target);
+  // A ballot's its game's page (ballot/page.tsx).
+  if (isBallot(target.leagueId)) return toBallot?.(target);
   store = { ...store, target: null };
   emit();
   setTimeout(() => {
@@ -86,6 +99,11 @@ export function QuestionSheets() {
     () => store,
     () => SERVER
   );
+  const nav = useNav();
+  useEffect(() => {
+    toBallot = (t) => nav.push(paths.gamePage(t.seasonId, t.leagueId));
+    return () => void (toBallot = null);
+  });
   return <QuestionSheet key={n} target={target} onOpenChange={(o) => !o && close()} />;
 }
 
@@ -94,7 +112,7 @@ export function QuestionSheets() {
 const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
 /** An episode as people name it: a team's game by its opponent ("Week 11 at Bengals"), else the season's word ("Episode 4", a slate's
  *  "Week 9": show-words.ts epName). */
-export const epOf = (d: Pick<GameQuestions, "names" | "word">, n: number) => d.names?.[n]?.long ?? `${d.word ?? "Episode"} ${n}`;
+export const epOf = (d: Pick<GameQuestions, "names" | "word">, n: number) => epTitle({ episode: d.word ?? "Episode", names: d.names }, n);
 const isIn = (v: unknown) => v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0);
 export const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** A stake in an answer ({ answer, stake } or a ticket's { legs, stake }), 0 for none. */
@@ -376,9 +394,12 @@ function QuestionSheet({ target, onOpenChange }: { target: SheetTarget | null; o
   // A sports pick game shows its picks as they're made (2026-12-19); a show's stay sealed until the lock.
   const shownAll = !!d && d.questions.some((q) => q.status === "open") && d.questions.filter((q) => q.status === "open").every((q) => q.shown);
   const subtitle = !target ? undefined : answering ? `${when ? `${when} · ` : ""}${shownAll ? "picks show as they're made" : "private until it locks"}` : when ? `${when} · how it went` : target.game;
+  const bets = useBetsSheet(target, d, onOpenChange, target?.then);
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle} bar={<RunBar sheet="questions" />}>
-      {r.isPending && open ? (
+    <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle} bar={<RunBar sheet="questions" />} {...bets}>
+      {bets ? (
+        bets.children
+      ) : r.isPending && open ? (
         <div aria-busy className="h-[300px] animate-pulse rounded-[4px] bg-secondary" />
       ) : !d || !target ? (
         <p className="py-4 text-sm text-muted-foreground">{status && status < 500 ? ((r.error as Error)?.message ?? "Not open.") : "Couldn't load it. Try again in a moment."}</p>
@@ -391,16 +412,11 @@ function QuestionSheet({ target, onOpenChange }: { target: SheetTarget | null; o
   );
 }
 
-/** A sheet's body. A betting pool's open bets are placed one at a time (bet-flow.tsx); every other game's questions, and a pool's once they've
- *  closed, are the form below. */
+/** A sheet's body. A betting pool's open bets have a sheet of their own (bets.tsx), and on the game's page a row each; every other game's questions, and a pool's once they've closed, are the
+ *  form below. */
 export function QuestionsBody(p: { target: SheetTarget; d: GameQuestions; onDone: () => void; place?: "sheet" | "page"; onPlayer?: (id: string, name: string) => void; titled?: boolean }) {
-  if (!p.d.bank || !p.d.questions.some((q) => q.status === "open" && q.wager !== null)) return <QuestionsForm {...p} />;
-  const finish = () => {
-    // In a run (moves-run.tsx) the run says "Saved" and what's next.
-    if ((p.place ?? "sheet") === "sheet") runSaved();
-    p.onDone();
-  };
-  return <BetFlow target={p.target} d={p.d} onDone={finish} place={p.place ?? "sheet"} onPlayer={p.onPlayer} />;
+  if (!betting(p.d)) return <QuestionsForm {...p} />;
+  return <BetRows target={p.target} d={p.d} onOpen={(at) => openSheet({ ...p.target, at, then: p.onDone })} />;
 }
 /** What a sheet's body is keyed by: its questions as they stand, so a form starts from what's saved; a pool's bets keep their place as each
  *  one's placed. */
@@ -411,6 +427,7 @@ export const bodyKey = (d: GameQuestions, form = (q: QuestionView): unknown => q
  *  Save is a white confirm that names what it saves, and the score is the page's big graphic, not a plate here. */
 /** `onPlayer`: open a named player's season (a sport's pick table: the game page's drill, BACKLOG 263). */
 function QuestionsForm({ target, d, onDone, place = "sheet", onPlayer, titled = false }: { target: SheetTarget; d: GameQuestions; onDone: () => void; place?: "sheet" | "page"; onPlayer?: (id: string, name: string) => void; titled?: boolean }) {
+  const say = useSay();
   const after = useAfterAnswers();
   // The groups (tribes) too, for a group answer (A6): their ids never meet a castaway's.
   const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
@@ -460,9 +477,9 @@ function QuestionsForm({ target, d, onDone, place = "sheet", onPlayer, titled = 
   };
   const groups = [
     // Asked each episode, and over a run or a phase (A7): this week's.
-    { key: "each", label: d.episode ? epOf(d, d.episode) : "This episode", list: d.questions.filter((q) => q.asked !== "once") },
+    { key: "each", label: d.episode ? epOf(d, d.episode) : say.one ? "The show" : "This episode", list: d.questions.filter((q) => q.asked !== "once") },
     // Calls that close at the finale are the finale's (round e3o: Outlast's one call read "Episode 13 · … · For the season").
-    { key: "once", label: target.finale || d.questions.filter((q) => q.asked === "once").every((q) => q.closes === "finale") ? "The finale" : "For the season", list: d.questions.filter((q) => q.asked === "once") },
+    { key: "once", label: target.finale || d.questions.filter((q) => q.asked === "once").every((q) => q.closes === "finale") ? (say.one ? "The show" : "The finale") : say.one ? "For the night" : "For the season", list: d.questions.filter((q) => q.asked === "once") },
   ].filter((g) => g.list.length);
   const closedOnes = d.questions.filter((q) => q.status === "closed");
   const mineEarned = closedOnes.flatMap((q) => q.people.filter((p) => p.you)).reduce((n, p) => n + p.earned, 0);
@@ -533,7 +550,7 @@ function QuestionsForm({ target, d, onDone, place = "sheet", onPlayer, titled = 
           {/* Bonus bets still unplaced once some are (the user, 2026-12-11: use them or lose them): said, never a second "due". */}
           {d.bank?.bonus && stakedNow(d, picked) > 0 && stakedNow(d, picked) < d.bank.bonus.each && (
             <p data-bonus-leftover className="mt-5 text-body-small leading-snug text-foreground">
-              {n0(d.bank.bonus.each - stakedNow(d, picked))} bonus bets not placed yet: they&rsquo;re gone when {d.episode ? epOf(d, d.episode) : "this"} locks.
+              {n0(d.bank.bonus.each - stakedNow(d, picked))} free chips not bet yet: they&rsquo;re gone when {d.episode ? epOf(d, d.episode) : "this"} locks.
             </p>
           )}
           <p data-sheet-count className="mt-4 text-detail leading-snug text-muted-foreground">
@@ -581,6 +598,7 @@ function QuestionsForm({ target, d, onDone, place = "sheet", onPlayer, titled = 
 /** One question: its answer to give (open), why it waits (behind, its game's line not out yet, or a call that opens late), or how it
  *  went (closed). */
 function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false }: { q: QuestionView; d: GameQuestions; cast: Map<string, QuestionFace>; value: unknown; onValue: (v: unknown) => void; others: QuestionView[]; onPlayer?: (id: string, name: string) => void; titled?: boolean }) {
+  const say = useSay();
   // `titled`: the panel's head already asks it (a game of one question on the league page), so its own heading is for screen readers.
   return (
     <div data-question={q.id} data-question-status={q.status} className={`border-b border-border last:border-b-0 ${titled ? "pb-3.5 pt-0" : q.bonusBets ? "py-6" : "py-3.5"}`}>
@@ -646,13 +664,13 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
               ? // Playing together and behind (the user, 2026-12-11: strict stays strict): said with what it costs, before it locks.
                 // (Your bonus bets go with the lock only when no other bet is open to take them: a yes or no names nobody, so it
                 // stays open to a seat behind.)
-                `This bet opens once you've seen ${epOf(d, q.catchUp)}.${q.closesAt ? ` It locks ${lockTime(Date.parse(q.closesAt))}${d.questions.some((o) => o.status === "open" && o.stakeRoom != null && o.answer !== "ticket") ? "." : `, and your bonus bets for ${d.episode ? epOf(d, d.episode) : "it"} go with it.`}` : ""}`
-              : `Who's still in decides this one, so it waits until you've seen Episode ${q.catchUp}.`}
+                `This bet opens once you've seen ${epOf(d, q.catchUp)}.${q.closesAt ? ` It locks ${lockTime(Date.parse(q.closesAt))}${d.questions.some((o) => o.status === "open" && o.stakeRoom != null && o.answer !== "ticket") ? "." : `, and your free chips for ${d.episode ? epOf(d, d.episode) : "it"} go with it.`}` : ""}`
+              : `Who's still in decides this one, so it waits until you've seen ${say.ep(q.catchUp)}.`}
         </p>
       ) : q.status === "later" ? (
         // A call open only for the finale's last episodes (`opens`): it waits until you know who's left.
         <p data-question-later-opens={q.opensAfter ?? ""} className="mt-2.5 rounded-[4px] bg-background p-3 text-sm leading-snug text-muted-foreground outline-1 -outline-offset-1 outline-border">
-          This one opens once you&apos;ve seen Episode {q.opensAfter}, when you know who&apos;s left.
+          This one opens once you&apos;ve seen {say.ep(q.opensAfter)}, when you know who&apos;s left.
         </p>
       ) : q.status === "waiting" ? (
         // L3 part 3b: an over/under on the game's own line, before the line's out (impeccable clarify's words).
@@ -711,15 +729,16 @@ function HowItWent({ q, d, cast }: { q: QuestionView; d: GameQuestions; cast: Ma
 
 /** A row that opens this week's sheet: "Fill in your sheet for Episode 7", or yours is in (This week, Tonight's Extras). */
 export function SheetRow({ target, move: m, icon }: { target: SheetTarget; move: SheetMove; icon?: boolean }) {
+  const say = useSay();
   // The Games read's summary of it (answers.ts sheetOf), so a row costs no read of its own.
   const done = m.of > 0 && m.answered === m.of;
   const lock = m.closesAt;
-  const what = target.finale ? "your finale predictions" : `your sheet${m.episode ? ` for Episode ${m.episode}` : ""}`;
+  const what = target.finale ? "your finale predictions" : `your sheet${m.episode ? ` for ${say.ep(m.episode)}` : ""}`;
   const title = done ? `${what.charAt(0).toUpperCase()}${what.slice(1)} ${target.finale ? "are" : "is"} in` : target.finale ? "Finale predictions" : `Fill in ${what}`;
   const line = done
     ? `Change until ${lock ? lockTime(Date.parse(lock)) : "it locks"}`
     : !m.of
-      ? `See Episode ${m.behind} first`
+      ? `See ${say.ep(m.behind)} first`
       : target.finale
         ? `Your final three and the winner${lock ? ` · until ${lockTime(Date.parse(lock))}` : ""}`
         : `${m.of} ${m.of === 1 ? "question" : "questions"}${lock ? ` · locks ${lockTime(Date.parse(lock))}` : ""}`;
@@ -796,6 +815,7 @@ export function MarkedAnswer({ q, cast, size = 32, at = null }: { q: QuestionVie
  *  its mark. A row that opens it (`onOpen`: the game page's Answers at that episode; else the sheet). Tonight's Extras; the episode
  *  page, under the game's name as a `heading`; nothing when nobody answered it. */
 export function SheetResultRow({ target, heading, onOpen, short = false }: { target: SheetTarget & { episode: number }; heading?: boolean; onOpen?: () => void; short?: boolean }) {
+  const say = useSay();
   const r = useGameQuestions(target.seasonId, target.leagueId, target.episode);
   const d = r.data;
   const each = (d?.questions ?? []).filter((q) => q.asked !== "once" && q.status === "closed");
@@ -810,7 +830,7 @@ export function SheetResultRow({ target, heading, onOpen, short = false }: { tar
   const tally = rightN ? `${rightN} right${wrongN ? `, ${wrongN} wrong` : ""}` : wrongN ? "none right" : "no points";
   // Off (nobody went home) is settled too: it just doesn't count.
   const settling = each.some((q) => !q.verdict || q.verdict.state === "waiting");
-  const ep = short ? `Ep ${d.episode}` : epOf(d, d.episode!);
+  const ep = short ? `${say.Ep(d.episode, "short")}` : epOf(d, d.episode!);
   // All together counts no points: what an episode did is the lives it cost.
   const went = !known.length ? "still settling" : d.coop ? ((n) => (n === 1 ? "a life lost" : n ? `${n} lives lost` : "no lives lost"))(d.coop.lost.filter((x) => x.episode === d.episode).length) : `${tally}${earned ? ` · +${pts(earned)}` : tally === "no points" ? "" : " · no points"}`;
   const row = (
@@ -919,6 +939,7 @@ export function callStands(q: QuestionView, mine: unknown, cast: CallCast[]): st
 
 /** A face in a season call: dimmed and greyed once out, with "Out Ep 4" under it (C12). */
 function CallFace({ c, size, label = true }: { c: CallCast | undefined; size: number; label?: boolean }) {
+  const say = useSay();
   if (!c) return null;
   const out = gone(c);
   return (
@@ -927,7 +948,7 @@ function CallFace({ c, size, label = true }: { c: CallCast | undefined; size: nu
       <Face src={c.photo} name={c.name} out={out} className={`rounded-[2px] text-detail ${out ? "opacity-45" : ""}`} style={{ width: size, height: size }} />
       {label && <small className={`whitespace-nowrap text-detail font-semibold ${out ? "text-muted-foreground" : ""}`}>{first(c.name)}</small>}
       {label && c.won && <small className="text-badge font-semibold text-good">Won</small>}
-      {label && out && <small className="text-badge text-muted-foreground">{c.knocked === false && c.place ? `Finished ${ordinal(c.place)}` : `Out Ep ${c.out ?? "?"}`}</small>}
+      {label && out && <small className="text-badge text-muted-foreground">{c.knocked === false && c.place ? `Finished ${ordinal(c.place)}` : `Out ${say.ep(c.out ?? "?", "short")}`}</small>}
     </span>
   );
 }
@@ -1223,6 +1244,7 @@ export function rowsFit(d: GameQuestions | null | undefined): boolean {
  * save says what it saved, with Undo.
  */
 export function SheetRows({ target, d, lock, onPlayer, last, rule }: { target: SheetTarget; d: GameQuestions; lock: string; onPlayer?: (id: string, name: string) => void; last?: ReactNode; /** What it takes, where the points don't say it: a couch's game. */ rule?: string }) {
+  const say = useSay();
   const after = useAfterAnswers();
   const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
   // What's been tapped and not read back yet, over the server's answers.
@@ -1232,7 +1254,7 @@ export function SheetRows({ target, d, lock, onPlayer, last, rule }: { target: S
   const open = live.filter((q) => q.status === "open");
   const valueOf = (q: QuestionView) => (q.id in over ? over[q.id] : q.mine);
   const answered = open.filter((q) => isIn(valueOf(q))).length;
-  const ep = d.episode ? `Ep ${d.episode}` : "This episode";
+  const ep = d.episode ? `${say.Ep(d.episode, "short")}` : say.one ? "The show" : "This episode";
   const behind = live.find((q) => q.status === "behind");
   // The questions with a save in flight (release 1's double-tap gate): a second tap on a Yes/No chip read the first's answer back and
   // took it back, two writes racing; now it waits for the first to land.
@@ -1264,7 +1286,7 @@ export function SheetRows({ target, d, lock, onPlayer, last, rule }: { target: S
     <div data-sheet-rows={target.leagueId} data-sheet-episode={d.episode ?? ""}>
       <b className="type-head block">
         {open.length > answered && <i aria-hidden data-head-due className="mr-2 inline-block size-2 rounded-full bg-chyron-line align-[0.12em]" />}
-        {live.every((q) => q.asked === "once") ? `Make your ${live.length === 1 ? "call" : `${live.length} season calls`}` : open.length ? (answered >= open.length ? `${ep} · your ${live.length === 1 ? "answer is" : `${live.length} answers are`} in` : `${ep} · answer ${live.length === 1 ? "1 question" : `${live.length} questions`}`) : behind?.catchUp ? `${ep} · see Ep ${behind.catchUp} first` : `${ep} · ${live.length} questions`}
+        {live.every((q) => q.asked === "once") ? `Make your ${live.length === 1 ? "call" : `${live.length} season calls`}` : open.length ? (answered >= open.length ? `${ep} · your ${live.length === 1 ? "answer is" : `${live.length} answers are`} in` : `${ep} · answer ${live.length === 1 ? "1 question" : `${live.length} questions`}`) : behind?.catchUp ? `${ep} · see ${say.ep(behind.catchUp, "short")} first` : `${ep} · ${live.length} questions`}
       </b>
       {/* The count and the lock on one line under the head (at 390 the head and the lock beside it wrapped). */}
       <p data-sheet-pips={`${answered}/${open.length}`} className="mt-1.5 flex items-center gap-2">
@@ -1278,7 +1300,7 @@ export function SheetRows({ target, d, lock, onPlayer, last, rule }: { target: S
         {open.length > 0 && (
           <span className="type-small text-muted-foreground">
             {/* Behind (sam): what's open counted, what waits said ("1 answered · 3 after Ep 5"), never "All 1 answered". */}
-            {live.length > open.length ? `${answered} answered · ${live.length - open.length} after Ep ${behind?.catchUp ?? ""}`.trim() : answered === open.length ? `All ${open.length} answered` : `${answered} of ${open.length} answered`}
+            {live.length > open.length ? `${answered} answered · ${live.length - open.length} after ${say.ep(behind?.catchUp, "short")}`.trim() : answered === open.length ? `All ${open.length} answered` : `${answered} of ${open.length} answered`}
           </span>
         )}
         {lock && <span className="type-small ml-auto whitespace-nowrap font-semibold text-muted-foreground">{lock}</span>}
@@ -1301,7 +1323,7 @@ export function SheetRows({ target, d, lock, onPlayer, last, rule }: { target: S
               <li key={q.id} data-sheet-row-q={q.id} data-question-status={q.status} className="flex min-h-14 items-center gap-3 border-t border-border py-2 first:border-t-0">
                 {ask}
                 <span className="type-small flex-none text-muted-foreground">
-                  {q.status === "behind" ? (q.catchUp ? `See Ep ${q.catchUp} first` : "Catch up first") : q.status === "later" ? `Opens after Ep ${q.opensAfter}` : "Line coming"}
+                  {q.status === "behind" ? (q.catchUp ? `See ${say.ep(q.catchUp, "short")} first` : "Catch up first") : q.status === "later" ? `Opens after ${say.ep(q.opensAfter, "short")}` : "Line coming"}
                 </span>
               </li>
             );
@@ -1446,6 +1468,7 @@ function payoffOf(q: QuestionView): string | null {
 }
 
 export function SheetDoor({ target, gone, night }: { target: SheetTarget & { episode: number }; gone: { name: string; episode: number }[]; /** What's happened at your moment (live-cast-card.tsx momentsOf), so the door marks what the row marks. */ night: { left: Set<string>; happened: Set<string>; did: Map<string, Set<string>> } }) {
+  const say = useSay();
   const r = useGameQuestions(target.seasonId, target.leagueId, target.episode);
   const d = r.data;
   if (!d)
@@ -1461,7 +1484,7 @@ export function SheetDoor({ target, gone, night }: { target: SheetTarget & { epi
     );
   const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
   const mineOf = (q: QuestionView) => q.mine ?? q.people.find((p) => p.you)?.answer ?? null;
-  const ep = `Ep ${target.episode}`;
+  const ep = `${say.Ep(target.episode, "short")}`;
   const markOf = (q: QuestionView, answer: unknown, right?: boolean | null) => (answer == null ? null : momentMark(q, answer, right, night, (id) => cast.get(id)?.name ?? null));
   const mineMark = (q: QuestionView) => markOf(q, mineOf(q), q.people.find((p) => p.you)?.right);
   // What's settled first, right before wrong, then what's still open: the news on top.
@@ -1609,6 +1632,7 @@ export function SheetDoor({ target, gone, night }: { target: SheetTarget & { epi
  * season calls, your winner and final three (one out dimmed). `out`: who's gone home as far as you've seen. Nothing while it loads.
  */
 export function SheetNight({ seasonId, leagueId, episode, out, bare = false }: { seasonId: string; leagueId: string; episode: number; out: Set<string>; /** The card's night says it when there's nothing here (lane 7 part 16): draw nothing. */ bare?: boolean }) {
+  const say = useSay();
   const r = useGameQuestions(seasonId, leagueId, episode);
   const d = r.data;
   if (!d) return <span aria-hidden className="block h-11" />;
@@ -1618,7 +1642,7 @@ export function SheetNight({ seasonId, leagueId, episode, out, bare = false }: {
   const quiet = (s: string) => <small className="type-small text-muted-foreground">{s}</small>;
   if (d.bank) {
     const won = d.questions.filter((q) => q.episode === episode && isIn(mineOf(q)) && q.verdict && q.verdict.state !== "waiting");
-    if (!won.length) return quiet(tonight.length ? `${tonight.length} ${tonight.length === 1 ? "bet" : "bets"} waiting on Ep ${episode}` : `No bets on Ep ${episode}`);
+    if (!won.length) return quiet(tonight.length ? `${tonight.length} ${tonight.length === 1 ? "bet" : "bets"} waiting on ${say.ep(episode, "short")}` : `No bets on ${say.ep(episode, "short")}`);
     const said = (q: QuestionView) => {
       const me = q.people.find((p) => p.you);
       const v = mineOf(q);
@@ -1662,7 +1686,7 @@ export function SheetNight({ seasonId, leagueId, episode, out, bare = false }: {
       </span>
     );
   }
-  if (!tonight.length) return bare ? null : quiet(`No answers on Ep ${episode}`);
+  if (!tonight.length) return bare ? null : quiet(`No answers on ${say.ep(episode, "short")}`);
   return (
     <span data-sheet-night="answers" className="flex items-center gap-2.5">
       {(bare ? tonight.filter((q) => q.verdict?.state !== "off") : tonight).slice(0, 4).map((q) =>
@@ -1707,6 +1731,7 @@ function useLikelyOrder(q: QuestionView | null): { order: string[]; /** The numb
  * until you save (the main session's choice 2). Save toasts with Undo.
  */
 export function RankingRows({ target, d, lock, onPlayer, last }: { target: SheetTarget; d: GameQuestions; lock: string; onPlayer?: (id: string, name: string) => void; last?: ReactNode }) {
+  const say = useSay();
   const after = useAfterAnswers();
   const q = rankingOf(d)!;
   const { order: all, coming } = useLikelyOrder(q);
@@ -1741,7 +1766,7 @@ export function RankingRows({ target, d, lock, onPlayer, last }: { target: Sheet
         Rank who goes home · surest first
       </b>
       <p className="mt-1 flex items-center gap-2">
-        <span data-ranking-filled={prefilled || undefined} className="type-small text-muted-foreground">{open ? (waits ? "\u00a0" : prefilled ? "Filled in for you. Change anything" : `${value.length} of ${top} ranked`) : q.status === "behind" && q.catchUp ? `See Ep ${q.catchUp} first` : "Locked"}</span>
+        <span data-ranking-filled={prefilled || undefined} className="type-small text-muted-foreground">{open ? (waits ? "\u00a0" : prefilled ? "Filled in for you. Change anything" : `${value.length} of ${top} ranked`) : q.status === "behind" && q.catchUp ? `See ${say.ep(q.catchUp, "short")} first` : "Locked"}</span>
         {lock && <span className="type-small ml-auto whitespace-nowrap font-semibold text-muted-foreground">{lock}</span>}
       </p>
       <small data-ranking-pays className="type-small mt-1 block text-muted-foreground">

@@ -478,6 +478,8 @@ export const HOME_KEY = ["new-design", "home"] as const;
 
 /** The home read, saying the time zone this phone is in (kept so a push says your time: step 15 part 2). */
 const homeUrl = () => `/api/me/home?tz=${encodeURIComponent(phoneTimeZone())}`;
+/** Home as it's kept, for something that only looks at what's been read (`enabled: false`). */
+export const homeKept = { queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), enabled: false } as const;
 
 /** What came with the home read for Home's first paint that no other read of the page's says: the real game each of my sports games is on, and
  *  when my scores show. Used till those reads are in. */
@@ -651,6 +653,7 @@ export function useSeasonGames(seasonId: string, couchId: string | null, enabled
       get<{ seenThrough: number | null; games: GameView[]; settled?: true }>(`/api/seasons/${seasonId}/games${query}`).then((r) => {
         markBotSeats((r.games ?? []).flatMap((g) => (g.table ?? []).filter((x) => x.bot).map((x) => x.playerId)));
         noteStories(r.games ?? []);
+        noteBallots(r.games ?? []);
         return r;
       }),
     staleTime: 60_000,
@@ -2095,6 +2098,8 @@ export const couches = {
   ask: (door: Door, leagueId: string) => atDoor<{ asked: true }>(door, leagueId, { action: "ask" }),
   /** Whether whoever's signed in can come into a game by its own link: a 403 while early access hasn't let them in, where links don't. */
   mayJoin: (code: string) => get<JoinOptions>(`/api/games/join?code=${code}`),
+  /** Into a game by its link with only a name: an account of its own on this phone, signed in by the answer. */
+  joinByName: (code: string, who: { name: string; face?: string; colour?: string }) => post<{ leagueId: string; seasonId: string | null }>("/api/games/join", { code, action: "name", ...who }),
   withdraw: (door: Door, leagueId: string) => atDoor<{ asked: false }>(door, leagueId, { action: "withdraw" }),
   answer: (couchId: string, requestId: string, letIn: boolean) => post<{ ok: true }>(`/api/couches/${couchId}/requests/${requestId}`, { letIn }),
   /** Catching up: reveal the next episode of your own season in a game you joined late. */
@@ -3042,8 +3047,8 @@ export const answersApi = {
       ago: o.ago,
       note: { value: Object.values(answers)[0] ?? null },
     }),
-  /** Answer, change or take back (null) yours before each locks. */
-  answer: async (seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>, at?: number): Promise<GameQuestions> => {
+  /** Answer, change or take back (null) yours before each locks. `slot`: answers that are one thing together (an episode's bets), so the ones just sent take the place of any still waiting. */
+  answer: async (seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>, at?: number, slot?: string): Promise<GameQuestions> => {
     const url = seasonUrl(seasonId, "/answers", { league: leagueId });
     const body = { ...(episode ? { episode } : {}), answers };
     const had = sheets.get(`${leagueId}:${episode ?? ""}`) ?? [...sheets].find(([k]) => k.startsWith(`${leagueId}:`))?.[1];
@@ -3051,7 +3056,7 @@ export const answersApi = {
     if (at || !had) return post<GameQuestions>(url, { ...body, ...(at ? { at } : {}) });
     // Kept till it's in: tapped before it closes with no signal, it still counts (late-pick.ts). Till then the page has it as it'll be, and the
     // picks' line says it's still to send. Each question's own, so one never takes another's place.
-    const sent = await keepPick<GameQuestions>(`${leagueId}:${episode ?? ""}:${Object.keys(answers).sort().join(",")}`, "POST", url, body);
+    const sent = await keepPick<GameQuestions>(`${leagueId}:${episode ?? ""}:${slot ?? Object.keys(answers).sort().join(",")}`, "POST", url, body);
     return sheetSeen(leagueId, sent === "waiting" ? withMine(had, answers) : sent.body);
   },
 };
@@ -3141,6 +3146,17 @@ export function useAfterAnswers() {
       void client.invalidateQueries({ queryKey: ["new-design", "games", seasonId] });
       void client.invalidateQueries({ queryKey: HOME_KEY });
       void client.invalidateQueries({ queryKey: COUCH_PICKS });
+    },
+    [client]
+  );
+}
+
+/** A ballot picked on, or its winners seen, in pages of its own (show/ballot): every list that says how it stands, read again. */
+export function useAfterBallot() {
+  const client = useQueryClient();
+  return useCallback(
+    (seasonId: string) => {
+      for (const queryKey of [["new-design", "games", seasonId], ["new-design", "answers", seasonId], HOME_KEY, COUCH_PICKS]) void client.invalidateQueries({ queryKey });
     },
     [client]
   );
@@ -3973,6 +3989,7 @@ export function useMakeLine(league: string | null, athlete: string | null, stat:
 export type { LoggedGame } from "@/lib/server/sports/player-log";
 import type { LoggedGame } from "@/lib/server/sports/player-log";
 import { markBotSeats } from "./ui/bot-seats";
+import { noteBallots } from "./show/ballot/open";
 import { noteStories } from "./show/story/open";
 import type { Errand } from "@/lib/outbox";
 import { ask, keepPick, outbox } from "./outbox";

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { epName } from "@/lib/game/show-words";
+import { epTitle } from "@/lib/game/show-words";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -183,7 +183,7 @@ export function PastChapter({ show, n, children }: { show: ShowData; n: number; 
         <Mark kind="you" n={n} />
         <span className="min-w-0">
           <span className="block text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">You last watched</span>
-          <span className="type-caption mt-[5px] block text-[30px] leading-none">{epName({ ...show.words, ep: show.words.episode }, n, "tag")}</span>
+          <span className="type-caption mt-[5px] block text-[30px] leading-none">{epTitle({ ...show.words, ep: show.words.episode }, n, "tag")}</span>
         </span>
         {aired && <span className="ml-auto self-end whitespace-nowrap pb-[3px] text-detail text-muted-foreground">{aired}</span>}
         <ChevronRight className={`size-4 flex-none text-muted-foreground ${aired ? "" : "ml-auto"}`} aria-hidden />

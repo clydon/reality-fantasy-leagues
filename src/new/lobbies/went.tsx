@@ -2,6 +2,7 @@
 
 // How you did, in a lobby (docs/PLAN-lobbies.md): your points and your place, what each of yours got and what for, everybody else at the table, and how that is against whoever's played it. All of it's known the
 // moment you've finished, but where our results can't answer a question: then what happened is asked first, of the one person here who's just watched it.
+import { epName } from "@/lib/game/show-words";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Play, X } from "lucide-react";
@@ -168,7 +169,7 @@ export function HowYouDid({ l, me, up, next, onKeep, onSayAgain }: { l: LobbyRea
     onOn();
   };
   const onOn = () => goTo(router, next ? lobbyPaths.show(l.season.id, { episode: next }) : up);
-  const onward = next ? `On to ${l.season.words.episode} ${next}` : "More to play";
+  const onward = next ? `On to ${epName(l.season.words, next)}` : "More to play";
   return (
     <main data-went={r.place ?? ""} className="relative flex min-h-[100svh] flex-col">
       <i aria-hidden className="absolute inset-x-0 top-0 block h-[300px] bg-[radial-gradient(130%_100%_at_20%_0%,#23365f,transparent_72%)]" />

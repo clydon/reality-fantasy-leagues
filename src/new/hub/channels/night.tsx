@@ -4,7 +4,7 @@
 // talked about it, and a tap reads what it liked most, up to that episode. Whether there was a thread is asked once an episode and kept on the
 // phone, so the line is simply there the next time (nothing in the first view moves for it).
 import { memo, useEffect, useState } from "react";
-import type { Watch } from "@/lib/hub/channels";
+import { epIn, type Watch } from "@/lib/hub/channels";
 import { hourOf } from "../../clock";
 import type { RedditComment } from "@/lib/server/reddit";
 import { useNightSaid, useNightThere } from "../../data";
@@ -58,7 +58,7 @@ export const NightSheet = memo(function NightSheet({ x, onClose }: { x: Night | 
   if (x && x !== last) setLast(x);
   const s = x ?? last;
   return (
-    <Sheet open={!!x} onOpenChange={(o) => !o && onClose()} title="What Reddit said" subtitle={s ? `${s.w.full}, ${s.w.word} ${s.n}, the night it aired` : ""}>
+    <Sheet open={!!x} onOpenChange={(o) => !o && onClose()} title="What Reddit said" subtitle={s ? `${s.w.full}, ${epIn(s.w, s.n)}, the night it aired` : ""}>
       {s && <Said key={`${s.w.id}|${s.n}`} x={s} />}
     </Sheet>
   );

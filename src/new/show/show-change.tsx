@@ -4,6 +4,7 @@ import { useState } from "react";
 import { answerShowChange, useAfterResults, useShowChange, type ShowChange } from "../data";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
+import { useSay } from "./say";
 
 // Something the rulebook doesn't have, on an episode's page (docs/PLAN-new-design.md step 6c part 2; the mock's rulebook.js
 // rbNewCard): research about this episode said the show changed how it's played, and anyone who plays here and has seen
@@ -73,6 +74,7 @@ const plain = (summary: string) =>
     .join(" · ");
 
 function Body({ c, episode, seasonName }: { c: ShowChange; episode: number; seasonName: string }) {
+  const say = useSay();
   // The note as research wrote it, its own sentence: no second full stop after one it already has.
   const said = (
     <>
@@ -85,7 +87,7 @@ function Body({ c, episode, seasonName }: { c: ShowChange; episode: number; seas
       <>
         <b className="block text-row leading-snug">It&apos;s in the rulebook now</b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
-          {c.added?.summary ? `${plain(c.added.summary)}. ` : ""}From Episode {c.added?.from ?? episode}, for every couch on {seasonName}. A couch with its own rulebook is asked first, in This season&apos;s rules.
+          {c.added?.summary ? `${plain(c.added.summary)}. ` : ""}From {say.ep(c.added?.from ?? episode)}, for every couch on {seasonName}. A couch with its own rulebook is asked first, in This season&apos;s rules.
         </small>
       </>
     );

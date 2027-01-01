@@ -5,7 +5,7 @@
 import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Lock, Send } from "lucide-react";
-import { canWrite, leftYou, lifeOf, questionsFor, SAID_SOMETHING, type Asked, type Hub, type Person, type Said } from "@/lib/hub/channels";
+import { canWrite, EpIn, epIn, leftYou, lifeOf, questionsFor, SAID_SOMETHING, type Asked, type Hub, type Person, type Said } from "@/lib/hub/channels";
 import { agoOf, names } from "@/lib/hub/words";
 import { postToCouch } from "../../data";
 import { NavLink, useNav } from "../../nav";
@@ -44,7 +44,7 @@ export function AskPill({ a, asking, className, short }: { a: Asked; asking: Ask
       </NavLink>
     );
   return (
-    <button type="button" data-ask={a.p.id} aria-label={`Ask ${a.p.name} about ${a.w.name}, ${a.w.word} ${a.n}`} onClick={() => asking.ask({ p: a.p, w: a.w, n: a.n })} className={className}>
+    <button type="button" data-ask={a.p.id} aria-label={`Ask ${a.p.name} about ${a.w.name}, ${epIn(a.w, a.n)}`} onClick={() => asking.ask({ p: a.p, w: a.w, n: a.n })} className={className}>
       {/* A long name's in the line beside it already. */}
       {short || a.p.name.length > 8 ? "Ask" : `Ask ${a.p.name}`}
     </button>
@@ -57,7 +57,7 @@ const AskSheet = memo(function AskSheet({ a, couchId, onClose, onAsked }: { a: A
   if (a && a !== last) setLast(a);
   const x = a ?? last;
   return (
-    <Sheet open={!!a} onOpenChange={(o) => !o && onClose()} title={x ? `Ask ${x.p.name}` : ""} subtitle={x ? `${x.w.name}, ${x.w.word} ${x.n}` : ""}>
+    <Sheet open={!!a} onOpenChange={(o) => !o && onClose()} title={x ? `Ask ${x.p.name}` : ""} subtitle={x ? `${x.w.name}, ${epIn(x.w, x.n)}` : ""}>
       {x && couchId && <Ask key={askKey(x)} a={x} couchId={couchId} onClose={onClose} onAsked={onAsked} />}
     </Sheet>
   );
@@ -135,7 +135,7 @@ export const SmallGif = ({ x }: { x: Said }) => (
 /** Where something said is read: on its episode, where it says which; everything else in the show's chat. */
 export const placeOf = (x: Said) => (x.on ? paths.episode(x.w.id, x.on) : paths.show(x.w.id, "chat"));
 
-const epOf = (x: Said, now: number) => (x.n ? `${x.w.word} ${x.n}` : agoOf(x.at, now));
+const epOf = (x: Said, now: number) => (x.n ? `${EpIn(x.w, x.n)}` : agoOf(x.at, now));
 
 /** A face with a lock on it: something of theirs waits. */
 export const LockedFace = ({ p, page }: { p: Person; /** On the page under the picture, in its own colours; else over the picture. */ page?: boolean }) => (
@@ -183,7 +183,7 @@ export function Life({ h, people }: { h: Hub; people: ReactNode }) {
           <span className={`block px-4 text-row font-semibold ${gifs.who.length > 1 ? "mt-3" : ""}`}>
             {gifs.who.length > 1 ? "GIFs" : "A GIF"} from {names([...gifs.who].sort((a, b) => Number(b.p.you) - Number(a.p.you)).map((x) => (x.p.you ? { name: "you" } : x.p)))}{" "}
             <span className="font-normal text-muted-foreground">
-              on {gifs.w.name}, {gifs.w.word} {gifs.n}
+              on {gifs.w.name}, {epIn(gifs.w, gifs.n)}
             </span>
           </span>
         </NavLink>
@@ -204,7 +204,7 @@ export function Life({ h, people }: { h: Hub; people: ReactNode }) {
           {ahead.map((x) => (
             <NavLink key={x.key} href={paths.watch(x.w.id, x.w.mine! + 1)} data-ahead={x.p.id} className="nd-press flex min-h-[72px] items-center gap-3.5 px-4 py-2">
               <LockedFace p={x.p} page />
-              <Two title={<><b className="font-bold">{x.p.name}</b> {x.note ? leftYou(x.count ?? 1) : SAID_SOMETHING}</>} line={`Watch ${x.w.name}, ${x.w.word} ${x.n} to ${x.note ? "read" : "see"} ${(x.count ?? 1) > 1 ? "them" : "it"}`} />
+              <Two title={<><b className="font-bold">{x.p.name}</b> {x.note ? leftYou(x.count ?? 1) : SAID_SOMETHING}</>} line={`Watch ${x.w.name}, ${epIn(x.w, x.n)} to ${x.note ? "read" : "see"} ${(x.count ?? 1) > 1 ? "them" : "it"}`} />
               <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
             </NavLink>
           ))}

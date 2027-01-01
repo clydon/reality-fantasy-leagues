@@ -34,6 +34,8 @@ export interface Nominee {
   scene: string | null;
   by: string[];
   state: "in" | "out" | "ask";
+  /** Taken out since the show began (by a person: nothing else can). */
+  late?: boolean;
 }
 export interface Award {
   key: string;
@@ -46,6 +48,8 @@ export interface Award {
   by: string[];
   state: "in" | "void";
   nominees: Nominee[];
+  /** Who it goes to on a ballot that leaves it, or null (ballot.js likeliest); on a list a ballot's made of (askableAwards). */
+  fill?: string | null;
 }
 export type Said = "page" | "bot" | "paste" | "hand";
 export interface Heard {
@@ -58,13 +62,13 @@ type Db = Pool | PoolClient;
 export async function awardsOf(seasonId: string, db: Db = pool): Promise<Award[]> {
   const [{ rows: awards }, { rows: nominees }] = [
     await db.query("SELECT * FROM season_awards WHERE season_id = $1 ORDER BY position, key", [seasonId]),
-    await db.query("SELECT * FROM award_nominees WHERE season_id = $1", [seasonId]),
+    await db.query("SELECT n.*, n.out_at >= (SELECT min(e.air_at) FROM season_episodes e WHERE e.season_id = $1) AS late FROM award_nominees n WHERE n.season_id = $1", [seasonId]),
   ];
   const of = new Map<string, Nominee[]>();
   for (const n of nominees)
     of.set(n.award_key, [
       ...(of.get(n.award_key) ?? []),
-      { key: n.key, name: n.name, for: n.for_what, who: n.who, link: n.link, forLink: n.for_link, likely: n.likely, scene: n.scene_asked, by: n.said_by, state: n.state },
+      { key: n.key, name: n.name, for: n.for_what, who: n.who, link: n.link, forLink: n.for_link, likely: n.likely, scene: n.scene_asked, by: n.said_by, state: n.state, ...(n.late ? { late: true } : {}) },
     ]);
   // (The alphabet, always: nobody can read anything into where a name stands.)
   const abc = (a: Nominee, b: Nominee) => a.name.localeCompare(b.name, "en") || a.for.localeCompare(b.for, "en");
@@ -90,6 +94,7 @@ async function save(db: Db, seasonId: string, list: Award[]): Promise<void> {
          FROM jsonb_to_recordset($3::jsonb) AS x(key text, name text, "for" text, who text, link text, "forLink" text, likely real, scene text, "by" text[], state text)
        ON CONFLICT (season_id, award_key, key) DO UPDATE SET name = EXCLUDED.name, for_what = EXCLUDED.for_what, who = EXCLUDED.who, link = EXCLUDED.link, for_link = EXCLUDED.for_link,
               likely = EXCLUDED.likely, scene_asked = EXCLUDED.scene_asked, said_by = EXCLUDED.said_by, state = EXCLUDED.state,
+              out_at = CASE WHEN EXCLUDED.state = 'in' THEN NULL WHEN award_nominees.state = 'in' THEN now() ELSE award_nominees.out_at END,
               -- Another name, or another film, is another card: it's looked up again.
               facts_at = CASE WHEN (award_nominees.name, award_nominees.for_what, award_nominees.scene_asked) IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.for_what, EXCLUDED.scene_asked) THEN NULL ELSE award_nominees.facts_at END`,
       [seasonId, a.key, JSON.stringify(a.nominees.map((n) => ({ ...n, name: n.name.slice(0, 200), for: (n.for || "").slice(0, 200), who: (n.who || "").slice(0, 300), link: n.link ?? null, forLink: n.forLink ?? null, likely: n.likely ?? null, scene: n.scene ?? null })))]
@@ -210,7 +215,7 @@ export async function moveOver(): Promise<number> {
   const ids = types.filter((t) => kindOf(t.type, [], t.name ?? "") === "awards").map((t) => t.id);
   if (!ids.length) return 0;
   await tx(async (db) => {
-    await db.query("UPDATE shows SET kind = 'awards', castaway_term = 'Nominee', castaway_plural = NULL, updated_at = now() WHERE id = ANY($1::uuid[])", [ids]);
+    await db.query("UPDATE shows SET kind = 'awards', castaway_term = 'Nominee', castaway_plural = NULL, episode_term = 'Show', updated_at = now() WHERE id = ANY($1::uuid[])", [ids]);
     const { rows: bare } = await db.query<{ id: string }>(
       `SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.id = ANY($1::uuid[])
           AND NOT EXISTS (SELECT 1 FROM leagues l WHERE l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text)`,

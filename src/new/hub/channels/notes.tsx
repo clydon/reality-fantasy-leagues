@@ -6,7 +6,7 @@
 import { memo, useState } from "react";
 import { Mail, MailOpen } from "lucide-react";
 import { NOTE_MOST } from "@/lib/game/episode-notes";
-import type { Hub, Note, Person, Watch } from "@/lib/hub/channels";
+import { epIn, awardNight, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
 import { agoOf } from "@/lib/hub/words";
 import { useEpisodeNotes } from "../../data";
 import { paths } from "../../routes";
@@ -35,7 +35,7 @@ export const LeaveSheet = memo(function LeaveSheet({ x, couchId, onClose }: { x:
   if (x && x !== last) setLast(x);
   const s = x ?? last;
   return (
-    <Sheet open={!!x} onOpenChange={(o) => !o && onClose()} title={s ? `A note for ${s.p.name}` : ""} subtitle={s ? `${s.w.full}. It waits at the ${s.w.word.toLowerCase()} you pick` : ""}>
+    <Sheet open={!!x} onOpenChange={(o) => !o && onClose()} title={s ? `A note for ${s.p.name}` : ""} subtitle={s ? `${s.w.full}. ${awardNight(s.w) ? "It waits till they’ve seen the show" : `It waits at the ${s.w.word.toLowerCase()} you pick`}` : ""}>
       {s && <Leave key={`${s.p.id}|${s.w.id}`} x={s} couchId={couchId} onClose={onClose} />}
     </Sheet>
   );
@@ -50,7 +50,7 @@ function Leave({ x: { p, w, n }, couchId, onClose }: { x: Leaving; couchId: stri
   const send = async () => {
     const id = await notes.leave(p.id, w.id, ep, text.trim());
     onClose();
-    toast(`It waits for ${p.name} at ${w.word} ${ep}`, { undo: () => void notes.takeBack(id).catch(() => toast.quiet("It’s been read already")) });
+    toast(`It waits for ${p.name} at ${epIn(w, ep)}`, { undo: () => void notes.takeBack(id).catch(() => toast.quiet("It’s been read already")) });
   };
   return (
     <div data-leave-note={p.id}>
@@ -62,7 +62,7 @@ function Leave({ x: { p, w, n }, couchId, onClose }: { x: Leaving; couchId: stri
         ))}
       </div>
       <p className="mt-3 text-row leading-snug text-pretty text-muted-foreground">
-        {n ? `${p.name} is on ${w.word} ${n}` : `${p.name} hasn’t started`}. They read it once they’ve seen {w.word} {ep}, and not a word before. Nobody else sees it.
+        {n ? `${p.name} is on ${epIn(w, n)}` : `${p.name} hasn’t started`}. They read it once they’ve seen {epIn(w, ep)}, and not a word before. Nobody else sees it.
       </p>
       <textarea
         value={text}
@@ -76,7 +76,7 @@ function Leave({ x: { p, w, n }, couchId, onClose }: { x: Leaving; couchId: stri
       />
       <Btn tone="must" wide className="mt-3" data-note-leave disabled={!text.trim() || !ep} action={send} fail="It wasn’t left. Try again">
         <Mail className="size-[18px]" aria-hidden />
-        Leave it at {w.word} {ep}
+        Leave it at {epIn(w, ep)}
       </Btn>
     </div>
   );
@@ -87,7 +87,7 @@ export const ReadSheet = memo(function ReadSheet({ x, now, onClose }: { x: Note 
   if (x && x !== last) setLast(x);
   const s = x ?? last;
   return (
-    <Sheet open={!!x} onOpenChange={(o) => !o && onClose()} title={s ? `From ${s.p.name}` : ""} subtitle={s ? `${s.w.full}, left at ${s.w.word} ${s.n}` : ""}>
+    <Sheet open={!!x} onOpenChange={(o) => !o && onClose()} title={s ? `From ${s.p.name}` : ""} subtitle={s ? `${s.w.full}, left at ${epIn(s.w, s.n)}` : ""}>
       {s && (
         <div data-note-read={s.id}>
           <div className="flex items-start gap-3.5">
@@ -121,14 +121,14 @@ export function Between({ h, w, couchId, read }: { h: Hub; w: Watch; couchId: st
             <span className="min-w-0 flex-1 py-2">
               <b className="line-clamp-2 text-row font-semibold [overflow-wrap:anywhere]">{x.text}</b>
               <span className="block text-detail text-muted-foreground">
-                For {x.p.name}, {x.opened ? "read" : "waits"} at {w.word} {x.n}
+                For {x.p.name}, {x.opened ? "read" : "waits"} at {epIn(w, x.n)}
               </span>
             </span>
           ) : (
             <button type="button" onClick={() => read(x)} className="nd-press min-h-11 min-w-0 flex-1 py-2 text-left">
               <b className="line-clamp-2 text-row font-semibold [overflow-wrap:anywhere]">{x.text}</b>
               <span className="block text-detail text-muted-foreground">
-                From {x.p.name}, at {w.word} {x.n}
+                From {x.p.name}, at {epIn(w, x.n)}
               </span>
             </button>
           )}
