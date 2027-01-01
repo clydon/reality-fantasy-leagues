@@ -884,7 +884,9 @@ const Living = memo(function Living({ h, c, go, asking, opening, onNight, read, 
     case "now":
       return line(
         <Faces who={x.who} size={38} max={3} live />,
-        x.w ? (
+        x.plan ? (
+          <JoinNight plan={x.plan} word={x.w!.word} join />
+        ) : x.w ? (
           <NavLink href={paths.watch(x.w.id, x.n)} data-join className={PILL}>
             Join
           </NavLink>
@@ -1007,8 +1009,8 @@ const SmallPoster = ({ w, children }: { w: Watch; children: ReactNode }) => (
   </span>
 );
 
-/** A planned night: in with one tap (and, once it's due, into its watch along); in already, open it. */
-function JoinNight({ plan, word }: { plan: WatchPlan; word: string }) {
+/** A planned night: in with one tap (and, once it's due, into its watch along); in already, open it. `join`: they're in it now. */
+function JoinNight({ plan, word, join: on = false }: { plan: WatchPlan; word: string; join?: boolean }) {
   const setPlans = useSetPlans();
   const openTogether = useOpenTogether();
   const { state, run, id } = useAction();
@@ -1024,7 +1026,7 @@ function JoinNight({ plan, word }: { plan: WatchPlan; word: string }) {
   };
   return (
     <button type="button" data-plan={plan.id} data-busy={state === "busy" || undefined} onClick={join} className={`${PILL} overflow-hidden`}>
-      {inIt ? "Open" : "I’m in"}
+      {on ? "Join" : inIt ? "Open" : "I’m in"}
       <BusyBits state={state} id={id} />
     </button>
   );

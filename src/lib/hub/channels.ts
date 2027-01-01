@@ -8,7 +8,7 @@ import { dayOnly, dayPoint } from "@/lib/game/day-only";
 import { frameWindow, splitFrame } from "@/lib/art-frame";
 import { SETTLED_MS } from "@/lib/game/chat-fold";
 import { allOutWords, epCount, showWords } from "@/lib/game/show-words";
-import type { Gif } from "@/lib/game/watch-along";
+import { nightDue, type Gif } from "@/lib/game/watch-along";
 import { dayDiff, hourOf } from "@/new/clock";
 import { plainName } from "@/new/couch/where";
 import type { Couch, CouchHub, GameRef, Home, HomeShow, Move, PlayingGame, WatchPlan } from "@/new/data";
@@ -831,7 +831,8 @@ export type Line = { title: string; under: string } & (
   // A game of mine in this league; and who else has picked in its week (`href`: theirs and mine), or follows it.
   | { kind: "game"; href: string }
   | { kind: "fans"; who: Person[]; href?: string }
-  | { kind: "now"; who: Person[]; w: Watch | null; n: number | null }
+  // `plan`: the planned night they're in, so joining them is joining that, on its one clock.
+  | { kind: "now"; who: Person[]; w: Watch | null; n: number | null; plan: WatchPlan | null }
   | { kind: "plan"; plan: WatchPlan }
   | { kind: "news"; news: News; other: boolean }
   | { kind: "said"; said: Said }
@@ -865,7 +866,8 @@ export function lineOf(h: Hub, c: Chan): Line | null {
   if (here.length) {
     const x = here.find(inThis) ?? here[0];
     const who = here.filter((y) => y.what === x.what).map((y) => y.p);
-    return { kind: "now", who, w: x.w, n: x.n, title: `${names(who)} ${who.length > 1 ? "are" : "is"} ${x.w ? "in" : "watching"}`, under: x.w ? x.what : cap(x.what) };
+    const plan = h.plans.find((p) => p.seasonId === x.w?.id && p.episode === x.n && nightDue(p, h.now) && p.people.some((y) => y.answer === "in" && who.some((z) => z.id === y.userId))) ?? null;
+    return { kind: "now", who, w: x.w, n: x.n, plan, title: `${names(who)} ${who.length > 1 ? "are" : "is"} ${x.w ? "in" : "watching"}`, under: x.w ? x.what : cap(x.what) };
   }
   // One I've reached and not read yet wherever it is, on the first; a day and a half more on its own show's.
   const found = h.notes.find((x) => !x.mine && !x.opened && (x.w.id === c.id || (first && !c.live))) ?? h.notes.find((x) => !x.mine && x.w.id === c.id && x.openedAt != null && h.now - x.openedAt < WARM);

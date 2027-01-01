@@ -790,3 +790,11 @@ test("while a watch along is going the bar is the way back in, and a move that's
   assert.equal(nowOf(w({ seenThrough: 8, upNext: { number: 9, airAt: at(0, 19), runtimeMin: 90, live: true } }).w), 9);
   assert.equal(nowOf(the(make({ couchShows: [show("s")], people: [member("casey", { s: 7 })] }), "s").w), null);
 });
+
+test("whoever's in a planned night that's open is joined in that night, on its one clock", () => {
+  const night = (o = {}) => ({ id: "p", couchId: "c", seasonId: "s", episode: 8, how: "start", startsAt: new Date(NOW + 5 * 60_000).toISOString(), people: [{ userId: "casey", name: "Casey", answer: "in" }], you: "invited", ...o });
+  const line = (plans) => ((h) => lineOf(h, h.row[0]))(make({ shows: [show("s", { seenThrough: 7 })], people: [member("casey", { s: 7 })], hub: { games: [], watching: [{ userId: "casey", name: "Casey", what: "s · Ep 8", seasonId: "s" }] }, plans }));
+  assert.deepEqual([line([night()]).kind, line([night()]).title, line([night()]).plan?.id], ["now", "Casey is in", "p"]);
+  // Not open yet, another episode's, or one they haven't said yes to: they're on it by themselves.
+  for (const o of [{ startsAt: new Date(NOW + 3 * 3_600_000).toISOString() }, { episode: 7 }, { people: [{ userId: "casey", name: "Casey", answer: "invited" }] }]) assert.equal(line([night(o)]).plan, null);
+});
