@@ -14,6 +14,7 @@
 //   counter  ids as they were until this autumn (a plain counter): read in order from the start
 //   live     someone live costs one ask and three trips to the database a read, as before
 //   recap    each part of a long game has its most upvoted comment at once; a show's history fills from your mark back
+//   opening  coming in: one ask has all said up to your moment, a game's too; nothing said yet, when the first is; Reddit not answering
 //   finder   GDT, posted 13 hours before, yesterday's against the same team, a doubleheader, codes, no word for a thread, two at once,
 //            the front page alone, Reddit not answering; and a subreddit's likely threads, the busiest first
 //
@@ -286,6 +287,37 @@ const cases = {
     check(!h.filling && h.list.length === Math.min(1500, due.length), `recap: and all of it after ${n} (${h.list.length} of ${due.length})`);
     return r;
   },
+  async opening() {
+    // Coming in (note 1199): one ask has what was said up to there, the best of each minute, what's around it, and where nothing has been said yet, when the first is.
+    const now = Date.now();
+    const S = now - 6 * H;
+    const x = threadOf(S, S + 3 * H, 10);
+    const quiet = threadOf(S + 54_000, S + H, 10);
+    const r = await start([x, quiet]);
+    const upto = S + 24 * MIN;
+    const show = await R.openComments(x.t, { upto, begins: S, pace: 5, whole: true, again: false }, r.url);
+    check(show.history.length > 0 && show.history.every((c) => c.at <= upto) && show.comments.some((c) => c.at > upto) && show.comments.every((c) => c.at <= upto + 2 * MIN), `opening: up to your moment in the history (${show.history.length}), and what's next in the rest (${show.comments.length})`);
+    check(Math.max(...show.history.map((c) => c.at)) > upto - MIN, "opening: right up to it, the newest first");
+    const asked = r.asked.length;
+    let again = show;
+    for (let i = 0; again.filling && i < 12; i++) again = await R.openComments(x.t, { upto, begins: S, pace: 5, whole: true, again: true }, r.url);
+    check(!again.filling && Math.min(...again.history.map((c) => c.at)) < S + 2 * MIN, `opening: asked again, back to its start (${r.asked.length - asked} asks)`);
+    const first = await R.openComments(quiet.t, { upto: S, begins: S, pace: 5, whole: true, again: true }, r.url);
+    const due = Math.min(...quiet.list.filter((c) => c.at >= S && c.score > -3).map((c) => c.at));
+    check(!first.history.length && Math.abs(first.next - due) < 1000, `opening: nothing said yet, and the first is ${Math.round((first.next - S) / 1000)} s in (${Math.round((due - S) / 1000)})`);
+    // A game, behind: what was said before you came is there, and its thread is never read whole for it.
+    const g = threadOf(S, S + 3 * H, 20);
+    r.threads.push({ sub: g.t.sub, id: g.t.id, title: g.t.title, created: S });
+    r.comments[g.t.id] = g.list;
+    const was = r.asked.length;
+    const game = await R.openComments(g.t, { upto: S + 75 * MIN, begins: S, pace: 3, whole: false, again: false }, r.url);
+    check(game.history.length > 20 && game.history.every((c) => c.at <= S + 75 * MIN) && r.asked.length - was <= 5, `opening: a game at 75 minutes has ${game.history.length} from before, in ${r.asked.length - was} asks`);
+    r.fail = () => 503;
+    const other = threadOf(S, S + H, 5);
+    const away = await R.openComments(other.t, { upto, begins: S, pace: 5, whole: true, again: false }, r.url);
+    check(away.away === true && !away.filling, "opening: Reddit doesn't answer, and it says so (never that there's nothing)");
+    return r;
+  },
   async finder() {
     const S = Date.parse("2026-12-23T00:00:00Z") + Math.round((Date.now() - Date.parse("2026-12-23T00:00:00Z")) / (24 * H)) * 24 * H - 24 * H;
     const day = (ms) => new Date(ms - 5 * H).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
@@ -346,7 +378,11 @@ const cases = {
     r.fail = () => 0;
     on.unsearched = true;
     Date.now = () => real() + 22 * MIN;
+    // (The one in use is had at once while it's looked for again: nobody coming in waits for that, and the next read has the answer.)
+    const still = await find("zt_on", nhl(two, startsAt));
+    await new Promise((ok) => setTimeout(ok, 300));
     const gone = await find("zt_on", nhl(two, startsAt));
+    check(still === "zto1", "finder: looked for again, nobody waits for it");
     Date.now = real;
     check(stays === "zto1" && gone === null, `finder: a thread in use stays while Reddit's search fails (${stays}), and goes once Reddit answers without it (${gone})`);
     // 4:05 PM and 7:30 PM Eastern on S's day (S is 7 PM there).

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronUp, Loader, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronUp, Clock, Loader, X } from "lucide-react";
 import { countWords, foldTalk, footFor, isQuiet, nextNow, plainSince, readNext, standsFor, tallOf, topOf, TWO_LINES, type Count, type Placed, type Stretch } from "@/lib/talk";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { RedditWindow } from "../data";
@@ -41,6 +41,11 @@ export type TalkReddit = {
   /** The first look for threads is in; it couldn't be had. */
   ready: boolean;
   failed?: boolean;
+  /** More's on its way (1199): "first", there's nothing of it here yet; "more", what's here is from before where you are. And what was said earlier still is. */
+  coming?: "first" | "more" | null;
+  earlier?: boolean;
+  /** Nobody's said anything yet: when the first is ("at 1:54", "in 3 min"), or null where that isn't known. Left out once somebody has. */
+  wait?: string | null;
   /** A place's moment in the thread's own time, and back; a part of the thread, whole. */
   momentOf: (place: number) => number;
   placeOf: (at: number) => number;
@@ -86,6 +91,36 @@ function OneLine({ body, text, cover }: { body: string } & Words) {
         {" ".repeat(Math.max(1, Math.round(p.text.length / 2)))}
       </span>
     )
+  );
+}
+
+// ---- on its way ----
+
+/** How wide each one's words are, in turn: as uneven as talk is. */
+const BARS = [[92, 48], [74], [88, 66], [58], [96, 34], [81], [90, 72], [66]];
+/** Comments on their way, in the shape of them and where they'll be: as many as `tall` px hold (1199: an empty list looked broken). Hidden from a screen reader, which has it said. */
+function Coming({ tall, top }: { tall: number; top?: boolean }) {
+  const rows: number[][] = [];
+  for (let i = 0, y = 0; y < tall && i < 24; i++) {
+    rows.push(BARS[i % BARS.length]);
+    y += BARS[i % BARS.length].length * 20 + 10;
+  }
+  return (
+    <li data-talk-coming={top ? "earlier" : ""} {...(top ? { "data-reddit-filling": true } : {})} className="flex flex-none flex-col gap-2.5">
+      <span className="sr-only">{top ? "Earlier comments coming in" : "Comments coming in"}</span>
+      {rows.reverse().map((bars, i) => (
+        <span key={i} data-line aria-hidden className="flex gap-2 motion-safe:animate-pulse" style={{ animationDelay: `${i * -140}ms` }}>
+          <i className="mt-1.5 size-2 flex-none rounded-full bg-edge/45" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            {bars.map((w) => (
+              <span key={w} className="flex h-5 items-center">
+                <i className="h-2.5 rounded-full bg-edge/30" style={{ width: `${w}%` }} />
+              </span>
+            ))}
+          </span>
+        </span>
+      ))}
+    </li>
   );
 }
 
@@ -344,7 +379,6 @@ export function Talk({
   text,
   cover,
   left,
-  before,
   empty,
   over,
   hidden = false,
@@ -361,8 +395,7 @@ export function Talk({
   list: React.RefObject<HTMLOListElement | null>;
   /** On the talk's edge, across from Reddit's word. */
   left?: React.ReactNode;
-  /** A row before everything (the thread's early part still coming in), and what's said with nothing in it. */
-  before?: React.ReactNode;
+  /** What's said with nothing in it, and nothing on its way. */
   empty?: React.ReactNode;
   /** Over the talk (a call that asks). */
   over?: React.ReactNode;
@@ -604,8 +637,19 @@ export function Talk({
   };
 
   const none = reddit.ready && !reddit.threads.length;
-  const footEl =
-    foot > 0 && (since || lately) ? (
+  const on = amount !== "off" && !allOff;
+  // On its way: with nothing of it here (or not drawn yet: At a few are chosen a moment after they're in), the room it will have; else a line or two under what's here already.
+  const coming = on && !reddit.failed && (reddit.coming || (amount === "few" && said.length > 0 && !chosen.size));
+  const comingTall = !coming ? 0 : !alone ? 20 : said.length && reddit.coming === "more" ? 60 : room;
+  const waiting = on && !coming && !reddit.failed && reddit.wait !== undefined;
+  const footEl = coming ? (
+      <Coming tall={comingTall} />
+    ) : waiting ? (
+      <li data-talk-wait className="flex h-11 flex-none items-center gap-2 text-body-small text-muted-foreground">
+        <Clock className="size-3.5 flex-none" aria-hidden />
+        {reddit.wait ? `${alone ? "First comment" : "Reddit’s first comment"} ${reddit.wait}` : alone ? "No comments yet" : "Nothing from Reddit yet"}
+      </li>
+    ) : foot > 0 && (since || lately) ? (
       // (Its two lines held for whoever on Reddit's next, so nothing moves as they come.)
       small && !since && <li data-talk-now="two" aria-hidden style={{ minHeight: TWO_LINES }} className="flex-none" />
     ) : amount !== "off" && reddit.failed ? (
@@ -654,7 +698,7 @@ export function Talk({
             aria-label="Chat"
             className="relative flex h-full flex-col gap-2.5 overflow-y-auto overscroll-contain px-4 pb-2 [overflow-anchor:none] [&>:first-child]:mt-auto"
           >
-            {before}
+            {on && reddit.earlier && said.length > 0 && start === 0 && <Coming top tall={said.length < 6 ? room / 2 : 90} />}
             {drawn.map((r, i) =>
               r.said ? (
                 <li key={r.key} data-k={r.key} data-talk-now={r.key !== newest ? undefined : small ? "two" : "plain"} style={small && r.key === newest ? { minHeight: TWO_LINES } : undefined} className="flex-none">
@@ -682,7 +726,7 @@ export function Talk({
                 </li>
               )
             )}
-            {!rows.length && !since && empty}
+            {!rows.length && !since && !coming && !waiting && empty}
             {footEl}
           </ol>
           {(away.below > 0 || away.above || away.back) && (

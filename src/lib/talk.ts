@@ -197,6 +197,28 @@ export function nextNow<C extends RedditComment>(cs: C[], seen: Set<string>, cho
   return { show: [...by].flatMap(([m, of]) => topOf(of, Math.max(0, A_MINUTE - (had.get(m) ?? 0)), mine)), wait: 1_200 };
 }
 
+// ---- coming in ----
+
+/** How long one of Reddit's waits past its moment, and the whole minutes what's asked for is in (so viewers near one moment share an answer at the edge). */
+const MIN_MS = 60_000;
+/** Your moment in the thread's own time, and the wall's, as last looked at. */
+export type Stood = { moment: number; wall: number };
+/** Whether you've just come to where you are, so all that's been said up to there is asked for: opened, gone back or on, or the phone had it put away a while (nothing was
+ *  read meanwhile). Never a pause, which only stands still. */
+export const cameIn = (last: Stood | null, now: Stood): boolean =>
+  !last || now.moment < last.moment - 5_000 || now.moment > last.moment + (now.wall - last.wall) + 20_000 || now.wall - last.wall > 90_000;
+/** How far into an episode's airing (ms, whole minutes) what you've reached goes, `aired` into it yourself: to the minute after it, the last of it held here till it's due. All
+ *  that was said before it began, from its very start. */
+export const intoFor = (aired: number, delay: number): number => Math.max(0, Math.ceil((aired - delay) / MIN_MS) * MIN_MS);
+
+/** When the first comment from `begins` on was said, of the subreddits that aren't off, where none has reached you: what the server told (`next`), or one that's been read since. */
+export function firstOf({ next, pool, begins, off }: { next: { sub: string; at: number }[]; pool: RedditComment[]; begins: number; off: string[] }): number | null {
+  const ats = [...next, ...pool.filter((c) => c.score > -3)].filter((c) => c.at >= begins && !off.includes(c.sub.toLowerCase())).map((c) => c.at);
+  return ats.length ? Math.min(...ats) : null;
+}
+/** How long till then, in minutes: a game's own clock could say what's still to come in it (an inning, a quarter). */
+export const inMinutes = (ms: number): string => (ms <= MIN_MS ? "in a minute" : `in ${Math.ceil(ms / MIN_MS)} min`);
+
 // ---- how much room ----
 
 export type RedditAmount = "off" | "few" | "all";

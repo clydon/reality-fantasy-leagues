@@ -46,10 +46,12 @@ export function useRedditPacer(p: Pace): { came: Came[]; ticks: CameTick[] } {
   useEffect(() => {
     ref.current = p;
   });
+  const look = useRef(() => {});
+  const said = useRef(new Set<string>());
   useEffect(() => {
     let t = 0;
     const kept = new Map<string, RedditComment>();
-    const sent = new Set<string>();
+    const sent = said.current;
     const newest = new Map<string, number>();
     const after = new Set<string>();
     let poolWas: RedditComment[] | null = null;
@@ -92,16 +94,19 @@ export function useRedditPacer(p: Pace): { came: Came[]; ticks: CameTick[] } {
       tick();
       t = window.setTimeout(loop, 1000);
     };
+    look.current = tick;
     t = window.setTimeout(loop, 1200);
     return () => window.clearTimeout(t);
   }, []);
+  // A read's comments are there as it lands, not at the next second.
+  useEffect(() => look.current(), [p.pool]);
   return out;
 }
 
-export type History = { history: RedditComment[]; upto?: number; counts?: RedditCounts[] };
+export type History = { history?: RedditComment[]; upto?: number; counts?: RedditCounts[] };
 
 /**
- * All that's come of the thread, in the list's order, and how many: what was said before you came in (`before`, a show's: the best of
+ * All that's come of the thread, in the list's order, and how many: what was said before you came in (`before`: the best of
  * each minute, and every one counted) and what's come since. `placeOf`: where a moment of the thread's sits in the list. `end`: nothing
  * from there on is in it (your moment; a covered result's). `off`: the subreddits you've switched off. `threads`: the ids of those in use.
  */
