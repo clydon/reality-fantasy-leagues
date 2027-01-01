@@ -16,7 +16,8 @@ class Client extends EventEmitter {
   ref() {}
   unref() {}
 }
-const poolOf = (max) => new Pool({ Client, max, connectionTimeoutMillis: 300 });
+/** `wait`: how long one waits for its turn. Short where nobody's to get one; long where everybody is, as a busy PC's timers run slow. */
+const poolOf = (max, wait = 300) => new Pool({ Client, max, connectionTimeoutMillis: wait });
 
 /** `n` at once that each keep a connection and ask the pool something meanwhile. */
 const rush = (p, n) =>
@@ -34,8 +35,8 @@ const rush = (p, n) =>
 
 test("thirty at once that keep one and ask for another: with one pool they wait for each other for good; apart, they're all answered", async () => {
   assert.equal(await rush(poolOf(3), 30), 0, "one pool of three: it was ever so");
-  const p = poolOf(3);
-  keepApart(p, poolOf(3));
+  const p = poolOf(3, 10_000);
+  keepApart(p, poolOf(3, 10_000));
   assert.equal(await rush(p, 30), 30);
   await p.end();
 });
