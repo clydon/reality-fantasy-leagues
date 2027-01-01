@@ -122,7 +122,8 @@ async function watch(b, w, at = null, said = false) {
   const p = b.page;
   // (A server that's just up can still be building the page as it's asked for, and the first load is cut short.)
   const to = (url) => p.goto(url, { waitUntil: "load" }).catch(() => p.waitForTimeout(3000).then(() => p.goto(url, { waitUntil: "load" })));
-  await to(`${BASE}/offline.html`);
+  // (A picture, to have our address with none of our code. offline.html asks for itself again after a second, and on a slow moment that went over the page that was next.)
+  await to(`${BASE}/icons/icon-192.png`);
   const clock = at == null ? null : { mode: "synced", at, wall: nowIn(w), running: true };
   const known = clock && said && p.waitForResponse((r) => /\/api\/sports\/places$/.test(r.url()) && r.request().method() === "POST", { timeout: 60000 }).catch(() => null);
   await p.evaluate(([k, c]) => (c ? localStorage.setItem(k, JSON.stringify(c)) : localStorage.removeItem(k)), [`gys-sport-clock:${w.league}:${w.event}`, clock]);
