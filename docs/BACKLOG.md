@@ -169,6 +169,7 @@ What the user sends from December 28 on, in their words, written down and not lo
   (3) Take a sip's page says "Anything in the glass. Cocoa counts." (src/new/sip/deal-page.tsx): cute, and it explains nothing. It goes.
   (4) Football's list for it has only two rare things (src/lib/game/sip/lists.ts); it wants three or four more, each something the picture shows plainly.
   (5) Sports have no salary cap yet, and fantasy sports people would look for it. Its own piece, after the show's.
+- **1196** **On a season that's already out: teams of players never play, and nobody is ever knocked out.** Found while mending head to head there (1187), not in the user's words: at your own pace everybody counts as catching up, and two more rules pass over them, so they do nothing. Being looked into on `pace-cuts`: what a cut means when people are on different episodes has to be settled first, and a game already going isn't changed without the user's word. Any other rule with the same hole goes on this list.
 <!-- thursday: new ones go above this line -->
 
 ---
