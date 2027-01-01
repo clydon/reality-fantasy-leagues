@@ -6,7 +6,6 @@
 import { Fragment, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, FastForward } from "lucide-react";
 import type { Line, Reddit, Who } from "../../../rooms/src/protocol";
-import { teamField } from "../../new/sports/team-field";
 import { bigPlay, footballLog, type LogPlay } from "../../lib/sports/football-log";
 import { ledgerOf } from "../../lib/sports/call-points";
 import { viewOf } from "../../lib/sports/call-view";
@@ -20,7 +19,7 @@ import { Pet } from "../pet";
 import { Table } from "../table";
 import { onlyEmoji } from "./emoji";
 import { hears, hearsSub, keyOf, onAll, woven, type Fans, type Woven } from "./fans";
-import { RedditMark, Words } from "./foot";
+import { FansMark, Words } from "./foot";
 import type { CrownLine } from "./half";
 import { CrownItem } from "./half-card";
 import { namesOf, type Joined } from "./joined";
@@ -49,7 +48,7 @@ const turned = (r: LogPlay) => (!r.noteBad || r.scored ? null : r.note === "inte
 const FromReddit = ({ x, g, stream = false }: { x: Reddit; g: Together; stream?: boolean }) => (
   <li data-reddit={x.sub} data-stream={stream ? "" : undefined} className="-mt-0.5 flex flex-none items-start gap-2 pl-3 pr-1 text-body-small leading-snug text-muted-foreground">
     <span className="mt-px flex-none">
-      <RedditMark size={18} on={teamField(g.facts.sides.find((s) => s.id === x.team)?.color, "lit")} />
+      <FansMark size={18} color={g.facts.sides.find((s) => s.id === x.team)?.color} />
     </span>
     <span className="min-w-0 [overflow-wrap:anywhere]">
       {x.text} <span className={stream ? "sr-only" : "opacity-75"}>r/{x.sub}</span>

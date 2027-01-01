@@ -133,8 +133,8 @@ export function Football({ kept, me }: { kept: Kept; /** Null until the phone's 
     <div data-football={beat} data-reached={g.saved.upTo}>
       <Bug sides={sides} score={score} clock={`${clock} to halftime`} />
       <div className="fd-strip dark relative z-10 bg-[#0b0e15] pb-3 pt-1 text-foreground" data-quiet={beat === "ask" || beat === "mine" || undefined}>
-        {/* Its place is the field's own head's, which says a down and a distance: nobody needs one yet. */}
-        <p className="fd-where type-sub absolute inset-x-4 top-3.5 flex justify-between gap-3 whitespace-nowrap font-semibold transition-opacity duration-300">
+        {/* Its place is the field's own line, which says who did what: nobody needs it yet. */}
+        <p className="fd-where type-sub absolute inset-x-4 top-3 flex justify-between gap-3 whitespace-nowrap font-semibold transition-opacity duration-300">
           <span>{ball.short}’ ball</span>
           <span className="text-white/80">Played {DAY.format(kept.facts.starts ?? 0)}</span>
         </p>

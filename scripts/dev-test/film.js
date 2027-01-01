@@ -49,6 +49,14 @@ async function thumb(page) {
   };
 }
 
+/** Frames (JPEGs, one after another) as a webm: a page whose clock is stepped by hand has its own (field-look.js). */
+function encode(out, list, { crop = null, fps = 50, scale = 2, crf = 24 } = {}) {
+  const vf = crop ? ["-vf", `crop=${crop.slice(2).map((n) => Math.floor((n * scale) / 2) * 2).join(":")}:${crop.slice(0, 2).map((n) => Math.round(n * scale)).join(":")}`] : [];
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  const r = spawnSync(ffmpeg(), ["-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-r", String(fps), "-i", "pipe:0", "-y", "-an", ...vf, "-pix_fmt", "yuv420p", "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", String(crf), "-deadline", "good", "-cpu-used", "4", "-row-mt", "1", "-threads", "6", out], { input: Buffer.concat(list), maxBuffer: 1 << 28 });
+  if (r.status !== 0) throw new Error(`ffmpeg: ${r.stderr}`);
+}
+
 async function film(page) {
   const cdp = await page.context().newCDPSession(page);
   const frames = [];
@@ -82,13 +90,10 @@ async function film(page) {
         while (i + 1 < mine.length && mine[i + 1].at <= t) i++;
         list.push(mine[i].jpg);
       }
-      const vf = crop ? ["-vf", `crop=${crop.slice(2).map((n) => Math.floor((n * scale) / 2) * 2).join(":")}:${crop.slice(0, 2).map((n) => Math.round(n * scale)).join(":")}`] : [];
-      fs.mkdirSync(path.dirname(out), { recursive: true });
-      const r = spawnSync(ffmpeg(), ["-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-r", String(fps), "-i", "pipe:0", "-y", "-an", ...vf, "-pix_fmt", "yuv420p", "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", String(crf), "-deadline", "good", "-cpu-used", "4", "-row-mt", "1", "-threads", "6", out], { input: Buffer.concat(list), maxBuffer: 1 << 28 });
-      if (r.status !== 0) throw new Error(`ffmpeg: ${r.stderr}`);
+      encode(out, list, { crop, fps, scale, crf });
       return { ms: Math.round(end - from), frames: mine.length };
     },
   };
 }
 
-module.exports = { thumb, film };
+module.exports = { thumb, film, encode };

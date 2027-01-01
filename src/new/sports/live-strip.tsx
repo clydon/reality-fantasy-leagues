@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import type { Play, ShotAt, Spot, Stats } from "@/lib/sports/sport";
 import { createFieldPlayer } from "./field-motion.js";
-import { teamKeyOf } from "@/lib/sports/team-badge";
-import { useTeamPicture } from "../ui/team-pictures";
+import { fieldGame, fieldPlay, snapWords, spotWords, type FootballSpot } from "./field-play";
 import { TeamMark } from "./parts";
 
 // The live view's strip under the score (the user, 2026-11-29: "Love the field view. Let's add something like that for all major
@@ -31,7 +30,6 @@ function markColours(away: Side, home: Side): [string, string] {
   return [lit(a, away), close ? "#f4f2f8" : lit(h, home)];
 }
 const lastName = (n: string | undefined) => (n ? (n.trim().split(/\s+/).slice(-1)[0] ?? n) : "");
-const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n] ?? "th"}`;
 
 /** The sports that draw a strip (each one's own Spot). */
 const STRIP_SPORTS = new Set(["football", "baseball", "basketball", "hockey"]);
@@ -41,19 +39,18 @@ const STRIP_SPORTS = new Set(["football", "baseball", "basketball", "hockey"]);
  * A3): before the first play, the strip's place at its own height, so nothing moves when play starts: football's field at rest, its
  * head saying `words`; the diamond's, court's and rink's a card of the matchup and `words` (when it starts, or how it stands with no
  * plays in yet), never an empty court (lane 6 part 41).
- *  `league`: with it, whoever has the ball over the field is your couch's picture of them, where there is one; on the turf it's letters.
  */
-export function SpotStrip({ league, sides, plays, lines, people, onField, rest }: { league?: string; sides: Side[]; plays: Play[]; lines: Record<string, Stats>; people: Record<string, Person>; onField?: (s: FieldState | null) => void; rest?: { sport: string; words: string | null; matchup?: string | null } | null }) {
+export function SpotStrip({ sides, plays, lines, people, onField, rest }: { sides: Side[]; plays: Play[]; lines: Record<string, Stats>; people: Record<string, Person>; onField?: (s: FieldState | null) => void; rest?: { sport: string; words: string | null; matchup?: string | null } | null }) {
   let spot: Spot | undefined;
   for (let i = plays.length - 1; i >= 0 && !spot; i--) if (!plays[i].final) spot = plays[i].spot;
   if (sides.length !== 2) return null;
   if (!spot) {
     if (!rest || !STRIP_SPORTS.has(rest.sport)) return null;
     // Football's field, its turf drawn and nothing on it (the same Field the first play draws on, so it never remounts).
-    if (rest.sport === "football") return <Field league={league} sides={sides} plays={plays} people={people} onField={onField} rest={rest.words} />;
+    if (rest.sport === "football") return <Field sides={sides} plays={plays} people={people} onField={onField} rest={rest.words} />;
     return <StripRest sport={rest.sport} words={rest.words} matchup={rest.matchup ?? null} />;
   }
-  if (spot.sport === "football") return <Field league={league} sides={sides} plays={plays} people={people} onField={onField} />;
+  if (spot.sport === "football") return <Field sides={sides} plays={plays} people={people} onField={onField} />;
   if (spot.sport === "baseball") return <Diamond spot={spot} lines={lines} people={people} />;
   if (spot.sport === "basketball") return <Court sides={sides} plays={plays} ball={spot.ball} />;
   return <Rink sides={sides} plays={plays} lines={lines} people={people} />;
@@ -61,34 +58,12 @@ export function SpotStrip({ league, sides, plays, lines, people, onField, rest }
 
 /* ---- Football: the field from above, each play drawn as it happens (field-motion.js) ---- */
 
-/** What the field tells the score bar above it (live-view.tsx): who has the ball (the football under their mark), the side a
- *  flag is on (a yellow flag on theirs), and the score to show until the ball lands (a touchdown's points come with it). */
-export type FieldState = { poss: string | null; flagged: string | null; hold: Record<string, number> | null };
+/** What the field tells the score over it (live-view.tsx, play/game.tsx): who has the ball (the football under their mark), the side a
+ *  flag is on (a yellow flag on theirs), the score to show until the ball lands (a touchdown's points come with it), and the down
+ *  by the clock with the side whose it is (score-clock.tsx): "3rd & 7", "Kickoff", null at the half and once it's over. */
+export type FieldState = { poss: string | null; flagged: string | null; hold: Record<string, number> | null; down: string | null; ball: string | null };
 
-type FootballSpot = Extract<Spot, { sport: "football" }>;
-
-/** A spot as ESPN's words say it: "HOU 38", "50". */
-function spotWords(y: number, sides: Side[]) {
-  const home = sides.find((s) => s.home), away = sides.find((s) => !s.home);
-  return y === 50 ? "50" : `${(y < 50 ? home : away)?.abbr ?? ""} ${y < 50 ? y : 100 - y}`;
-}
-/** A spot's down and distance as ESPN says it ("2nd & 7 at HOU 36", "1st & Goal at BUF 5"); null without a down. */
-function snapWords(s: FootballSpot, sides: Side[]) {
-  if (!s.down || s.yardLine == null || s.distance == null) return null;
-  const homeBall = sides.find((x) => x.id === s.ball)?.home;
-  const toGo = homeBall ? 100 - s.yardLine : s.yardLine;
-  return `${ordinal(s.down)} & ${s.distance >= toGo ? "Goal" : s.distance} at ${spotWords(s.yardLine, sides)}`;
-}
-/** A marker's kind as ESPN types it ("timeout" Timeout, "end-period" End period, "two-minute-warning" Two-minute warning). */
-const typeWords = (kind: string) => {
-  const w = kind.replace(/-/g, " ").replace(/^two minute/, "two-minute");
-  return w.charAt(0).toUpperCase() + w.slice(1);
-};
-/** What the field says while nothing's played, as people say it and never as ESPN files it ("Official timeout", "End period"). */
-const stopWords = (p: Play) =>
-  p.kind === "official-timeout" ? "Timeout" : p.kind === "end-of-half" ? "Halftime" : p.kind === "end-of-game" ? "Final" : /^end/.test(p.kind) ? `End of ${p.period > 4 ? "overtime" : `the ${ordinal(p.period)}`}` : undefined;
-
-function Field({ league, sides, plays, people, onField, rest = null }: { league?: string; sides: Side[]; plays: Play[]; people: Record<string, Person>; onField?: (s: FieldState | null) => void; rest?: string | null }) {
+function Field({ sides, plays, people, onField, rest = null }: { sides: Side[]; plays: Play[]; people: Record<string, Person>; onField?: (s: FieldState | null) => void; rest?: string | null }) {
   const snaps = plays.filter((p) => !p.final && p.spot?.sport === "football" && p.kind !== "replaced");
   const i = snaps.length - 1;
   const play = snaps[i];
@@ -125,42 +100,10 @@ function Field({ league, sides, plays, people, onField, rest = null }: { league?
     ro.observe(box);
     return () => ro.disconnect();
   }, []);
-  // The strip's head is the player's own to draw, so a picture's handed to it in the strip's style: it comes when it comes, and nothing's drawn again.
-  const pictureOf = (s: Side | undefined) => (league && s ? teamKeyOf(league, s.id) : null);
-  const [first, second] = [useTeamPicture(pictureOf(sides[0])), useTeamPicture(pictureOf(sides[1]))];
-  const pictures = Object.fromEntries([first, second].flatMap((src, k) => (src ? [[`--fp-pic-${sides[k].id}`, `url("${src}")`]] : []))) as CSSProperties;
   const sideKey = sides.map((s) => `${s.id}:${s.color}:${s.abbr}:${s.home}`).join("|");
-  // The play as the field reads it: its words, the spot before it and its own, and the score after it.
-  const input = useMemo(() => {
-    if (!play || !spot) return null;
-    const away = sides.find((s) => !s.home), home = sides.find((s) => s.home);
-    const prev = before?.spot as FootballSpot | undefined;
-    const said = /\bfor (-?\d+) yards?\b/.exec(play.text) ?? (/for no gain/.test(play.text) ? ["", "0"] : null);
-    const state = (s: FootballSpot | undefined, team: string | null) =>
-      s && s.yardLine != null ? { down: s.down ?? 0, distance: s.distance, yardLine: s.yardLine, team, text: snapWords(s, sides) } : null;
-    const end = state(spot, spot.ball);
-    return {
-      p: {
-        id: play.id,
-        text: play.text,
-        type: /timeout|two-minute|^end/.test(play.kind) ? typeWords(play.kind) : play.kind,
-        say: stopWords(play),
-        period: play.period,
-        clock: play.clock,
-        start: state(prev, play.team ?? prev?.ball ?? null) ?? (play.team ? { down: 0, distance: null, yardLine: null, team: play.team, text: null } : null),
-        end,
-        next: { start: end },
-        awayScore: away ? (play.score[away.id] ?? 0) : 0,
-        homeScore: home ? (play.score[home.id] ?? 0) : 0,
-        // What it was before it: whose points this play's are.
-        before: before?.score ?? null,
-        statYardage: said ? Number(said[1]) : null,
-        yardsAfterCatch: null,
-      },
-      game: { sides: sides.map((s) => ({ ...s, abbr: s.abbr ?? s.short, color: s.color && /^[0-9a-f]{6}$/i.test(s.color) ? s.color : "4a4558" })) },
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the plays and the sides' looks, not the arrays' identity
-  }, [play?.id, before?.id, sideKey, play?.score]);
+  // The play as the field reads it (field-play.ts): its words, the spot before it and its own, and the score after it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the plays and the sides' looks, not the arrays' identity
+  const input = useMemo(() => (play ? fieldPlay(play, before, sides) : null), [play?.id, before?.id, sideKey, play?.score]);
   // A play you've just reached is drawn as it happens; arriving further on (a jump, catching up, opening the view) shows where
   // things stand, settled. Before anything's painted: the score on top was up for a frame before the field said to hold it.
   useLayoutEffect(() => {
@@ -176,7 +119,7 @@ function Field({ league, sides, plays, people, onField, rest = null }: { league?
   const resting = !spot && rest !== null;
   useEffect(() => {
     if (!resting || !player.current) return;
-    player.current.rest({ sides: sides.map((s) => ({ ...s, abbr: s.abbr ?? s.short, color: s.color && /^[0-9a-f]{6}$/i.test(s.color) ? s.color : "4a4558" })) });
+    player.current.rest(fieldGame(sides));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the sides' looks, not the array's identity
   }, [resting, sideKey]);
   if (sides.length !== 2 || (!spot && !resting)) return null;
@@ -189,14 +132,9 @@ function Field({ league, sides, plays, people, onField, rest = null }: { league?
     ? `. Flag: ${flag.call === "offsetting" ? "offsetting fouls" : `${flag.foul} on ${flag.name ? `${(flag.person && people[flag.person]?.name) || flag.name}${by ? `, ${by.name}` : ""}` : `the ${by?.name ?? "team"}`}, ${flag.call === "declined" ? "declined" : flag.yards != null ? `${flag.yards} yards` : "accepted"}`}`
     : "";
   return (
-    <section ref={rootRef} data-sport-strip="football" data-sport-strip-rest={resting || undefined} aria-label={resting ? (rest ?? "The field") : `${off?.short ?? "The"} ball${snap ? `, ${snap.replace(" & ", " and ")}` : where ? ` at ${where}` : ""}${flagSays}`} className="fp mx-4 mt-2" style={pictures}>
+    <section ref={rootRef} data-sport-strip="football" data-sport-strip-rest={resting || undefined} aria-label={resting ? (rest ?? "The field") : `${off?.short ?? "The"} ball${snap ? `, ${snap.replace(" & ", " and ")}` : where ? ` at ${where}` : ""}${flagSays}`} className="fp mx-4 mt-2">
       <div className="fp-head">
-        {resting && <b className="fp-dd text-muted-foreground">{rest}</b>}
-        <span className="fp-snap" data-fp-snap />
-        <span className="fp-result off" data-fp-result aria-hidden>
-          <span className="fp-l1 type-caption" data-fp-l1 />
-          <span className="fp-l2" data-fp-l2 />
-        </span>
+        {resting ? <b className="fp-dd text-muted-foreground">{rest}</b> : <span className="fp-line off" data-fp-line aria-hidden />}
       </div>
       <div
         ref={boxRef}
