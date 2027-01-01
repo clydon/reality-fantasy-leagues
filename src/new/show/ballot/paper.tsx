@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { Check } from "lucide-react";
 import { filmOf, listed, nomineeOf, type Award, type Ballot, type Friend, type Nominee } from "./model";
-import { Face, FitLine, Lettering, Thumb } from "./parts";
+import { Face, FitLine, Lettering, Thumb, unpictured } from "./parts";
 import { sized } from "./pictures";
 
 /* eslint-disable @next/next/no-img-element -- TMDB's pictures, in the sizes they come in */
@@ -39,13 +39,12 @@ function Cell({ a, n: has, pic, mark, won, size, onTap, i, calm, fresh, theirs, 
   // An award's name on three lines: whoever's picked has less room over it, and it never runs up into them.
   const long = small && a.short.length > 24;
   // Nobody's got a picture of it: its name has the place.
-  const bare = !!n && !pic && !n.picture && !n.still && !n.poster;
+  const bare = !!n && !pic && !n.picture && !n.still && !n.poster, spelled = bare && (small || off) && size !== "film" && mark !== "covered";
   const inside = (
     <>
       {n ? (
         <span className={`absolute inset-0 block ${off ? (left ? "opacity-20 grayscale" : "opacity-35 grayscale") : left ? "bal-guess" : ""} ${fresh && mark === "open" ? "bal-new" : ""}`}>
-          {pic ? <img src={pic} alt="" draggable={false} className="absolute inset-0 size-full object-cover" style={{ objectPosition: size === "film" ? "50% 12%" : "50% 24%" }} /> : <Thumb n={n} named={size === "face"} size={small ? "w185" : "w342"} eyes={size === "face" ? 38 : 30} className="absolute inset-0" />}
-          {bare && small && <span className={`type-caption absolute ${long ? "bottom-[40px]" : "bottom-[28px]"} left-1 top-1.5 overflow-hidden min-[400px]:left-1.5 ${mark === "right" ? "right-[28px]" : mark === "wrong" ? "right-[32px]" : "right-1.5"}`}><FitLine two="first" least={8} leading={0.95} tall sizes={tight(brief(n.name)) ? [11.5, 10.5, 9.5] : [16, 14, 12.5, 11]}>{brief(n.name)}</FitLine></span>}
+          {pic ? <img src={pic} alt="" draggable={false} className="absolute inset-0 size-full object-cover" style={{ objectPosition: size === "film" ? "50% 12%" : "50% 24%" }} /> : <Thumb n={n} named={size === "face" && !off} foot={46} size={small ? "w185" : "w342"} eyes={size === "face" ? 38 : 30} className="absolute inset-0" />}
         </span>
       ) : mark === "held" ? <span className="held-hatch absolute inset-0 grid place-items-center pb-5"><span className="type-section text-muted-foreground">?</span></span>
         : mark !== "covered" && !theirs && <span className="bal-plus type-num absolute inset-x-0 bottom-[34px] top-0 text-[#46536e]"><i className="not-italic">+</i></span>}
@@ -58,13 +57,15 @@ function Cell({ a, n: has, pic, mark, won, size, onTap, i, calm, fresh, theirs, 
           <b className={`type-num absolute top-0 ${fresh ? "bal-mark" : ""} bg-good py-[3px] text-good-foreground ${bare && size !== "film" ? "right-0 pl-2.5 pr-1 [clip-path:polygon(0_0,100%_0,100%_100%,7px_100%)]" : "left-0 pl-1.5 pr-3 [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]"} ${small ? "text-body" : "text-num"}`}>{pays ? `+${a.won?.paid ?? 1}` : <Check className={small ? "size-[17px]" : "size-[22px]"} strokeWidth={3.6} aria-hidden />}</b>
         </>
       )}
-      {off && won[0] && <span className={`absolute ${fresh ? "bal-new" : ""} overflow-hidden rounded-[2px] shadow-[0_0_0_2px_var(--background)] ${small ? "right-1 top-1 h-[38px] w-[29px]" : "right-1.5 top-1.5 h-[56px] w-[42px]"}`}><Thumb n={won[0]} size="w185" className="absolute inset-0" /></span>}
+      {off && won[0] && (!bare || size === "film") && !unpictured(won[0]) && <span className={`absolute ${fresh ? "bal-new" : ""} overflow-hidden rounded-[2px] shadow-[0_0_0_2px_var(--background)] ${small ? "right-1 top-1 h-[38px] w-[29px]" : "right-1.5 top-1.5 h-[56px] w-[42px]"}`}><Thumb n={won[0]} size="w185" className="absolute inset-0" /></span>}
       {size === "film" ? (
         <span className="absolute inset-x-3.5 bottom-2.5 flex items-end justify-between gap-3">{n ? <Lettering n={n} w={190} h={48} left /> : <span />}<span className="type-caption flex-none pb-0.5 text-body-small">{a.short}</span></span>
       ) : (
-        <span className={`absolute bottom-1.5 block ${small ? "inset-x-1 min-[400px]:inset-x-1.5" : "inset-x-1.5"}`}>
+        <span className={`absolute bottom-1.5 flex flex-col justify-end ${spelled ? "top-1.5" : ""} ${small ? "inset-x-1 min-[400px]:inset-x-1.5" : "inset-x-1.5"}`}>
+          {/* (Its name has the place a picture would; struck out, where somebody else won it.) */}
+          {spelled && <b className={`type-caption min-h-0 flex-1 overflow-hidden ${mark === "right" ? "pr-[22px]" : ""} ${left ? "text-[#c9d1e0]" : ""} ${off ? "text-muted-foreground line-through decoration-2" : ""}`}><FitLine two="first" least={8} leading={0.95} tall sizes={!small ? [26, 22, 19, 16, 14] : tight(brief(n.name)) ? [11.5, 10.5, 9.5] : [16, 14, 12.5, 11]}>{small ? brief(n.name) : n.name}</FitLine></b>}
           {size === "face" && n && !bare && <b className="type-caption block"><FitLine two="first" least={12} leading={0.94} className="name-gap" sizes={[17, 16, 15, 14]}>{n.name}</FitLine></b>}
-          <span className={`type-caption block ${size === "face" ? "mt-1 text-[#c9d1e0]" : `max-h-[38px] overflow-hidden ${left ? "text-[#c9d1e0]" : ""}`}`}><FitLine two="first" least={9} leading={1} lines={long ? 3 : 2} className="name-gap" sizes={size === "face" ? [12, 11] : [12.5, 11.5, 11, 10]}>{a.short}</FitLine></span>
+          <span className={`type-caption block flex-none ${bare ? "mt-1" : ""} ${size === "face" ? "mt-1 text-[#c9d1e0]" : `max-h-[38px] overflow-hidden ${left ? "text-[#c9d1e0]" : ""}`}`}><FitLine two="first" least={9} leading={1} lines={long ? 3 : 2} className="name-gap" sizes={size === "face" ? [12, 11] : [12.5, 11.5, 11, 10]}>{a.short}</FitLine></span>
         </span>
       )}
     </>
