@@ -105,10 +105,19 @@ function drawOf(nominees) {
   return Object.fromEntries(were.map((n) => [n.key, chance ? Math.max(LEAST, chance.get(n.key)) : 1]));
 }
 /**
- * How closely a guess follows the chances: each to this power, so the favorite's drawn a little less often than it wins. Filling in for somebody never beats answering: drawn straight from the chances,
- * whoever stopped at five got 14 of 24 where somebody who picked all of them by the names they know got 13, and won twice their share of nights. At 0.8 they're level.
+ * How closely a guess follows the chances: each to this power, so the favorite's drawn less often than it wins. Filling in for somebody never beats answering, by nights won and not only by how many are
+ * right: people who go by the names they know are right and wrong together, so somebody with guesses who's level with them on how many comes first more than their share. Over four real ceremonies, 24,000
+ * nights of made-up people, stopping at five beside others who pick all of it by names (12.9 of 24 right):
+ *
+ *   power             right   wins among 6 (even 16.7)   among 12 (even 8.3)
+ *   1, the chances    14.3    38                         27
+ *   0.8               13.0    22                         14
+ *   0.7               12.3    15 (the four: 12 to 19)     9 (7 to 12)
+ *   0.6               11.4    10 (7 to 13)                5 (4 to 7)
+ *
+ * 0.6 is the most that's under even on every one of the four, with a little room. Being within half a point of them on how many are right would take 0.75, which wins too often.
  */
-const LOOSELY = 0.8;
+const LOOSELY = 0.6;
 /** A number from 0 to 1 for somebody's chance at one nominee, the same every time. (Two that differ by a letter are nothing alike: the hash alone puts them side by side.) */
 function luck(text) {
   let h = fnv1a(text);
@@ -117,7 +126,7 @@ function luck(text) {
   return (((h ^ (h >>> 16)) >>> 0) + 0.5) / 4294967296;
 }
 /**
- * One person's guess at one award, by the chances: the favorite a little less often than it's likely (LOOSELY), and any of them alike where nobody's said how likely they are. It's theirs for good: the same whenever it's asked, and when somebody goes off the list only those who had them
+ * One person's guess at one award, by the chances: the favorite less often than it's likely (LOOSELY), and any of them alike where nobody's said how likely they are. It's theirs for good: the same whenever it's asked, and when somebody goes off the list only those who had them
  * have another. A bot's picks are the same draw. Null where who it landed on has gone since it shut.
  * @param {{ id: string, options?: any[] | null, draw?: Record<string, number> }} q
  * @param {string} who
