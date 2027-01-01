@@ -57,7 +57,7 @@ function Cell({ a, n: has, pic, mark, won, size, onTap, i, calm, fresh, theirs, 
           <b className={`type-num absolute top-0 ${fresh ? "bal-mark" : ""} bg-good py-[3px] text-good-foreground left-0 pl-1.5 pr-3 [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)] ${small ? "text-body" : "text-num"}`}>{pays ? `+${a.won?.paid ?? 1}` : <Check className={small ? "size-[17px]" : "size-[22px]"} strokeWidth={3.6} aria-hidden />}</b>
         </>
       )}
-      {off && won[0] && (!bare || size === "film") && !unpictured(won[0]) && <span className={`absolute ${fresh ? "bal-new" : ""} overflow-hidden rounded-[2px] shadow-[0_0_0_2px_var(--background)] ${small ? "right-1 top-1 h-[38px] w-[29px]" : "right-1.5 top-1.5 h-[56px] w-[42px]"}`}><Thumb n={won[0]} size="w185" className="absolute inset-0" /></span>}
+      {off && won[0] && (!bare || size === "film") && !unpictured(won[0]) && <span className={`absolute ${fresh ? "bal-new" : ""} overflow-hidden rounded-[2px] shadow-[0_0_0_2px_var(--background)] ${small ? "bal-who-small right-1 top-1 h-[38px] w-[29px]" : "bal-who right-1.5 top-1.5 h-[56px] w-[42px]"}`}><Thumb n={won[0]} size="w185" className="absolute inset-0" /></span>}
       {size === "film" ? (
         <span className="absolute inset-x-3.5 bottom-2.5 flex items-end justify-between gap-3">{n ? <Lettering n={n} w={190} h={48} left /> : <span />}<span className="type-caption flex-none pb-0.5 text-body-small">{a.short}</span></span>
       ) : (
@@ -71,7 +71,7 @@ function Cell({ a, n: has, pic, mark, won, size, onTap, i, calm, fresh, theirs, 
     </>
   );
   const label = `${a.called}: ${mark === "held" ? "covered till you\u2019ve picked yours" : n ? (left ? `our guess, ${n.name}` : n.name) : "not picked"}${mark === "right" ? ", right" : mark === "wrong" ? `, ${listed(won.map((x) => x.name))} won` : mark === "covered" ? ", it\u2019s in" : ""}`;
-  const cls = `${calm ? "" : "bal-cell"} relative block min-w-0 flex-1 overflow-hidden bg-[#161d2b] text-left`, style = { animationDelay: `${i * 18}ms` };
+  const cls = `${calm ? "" : "bal-cell"} bal-tile relative block min-w-0 flex-1 overflow-hidden bg-[#161d2b] text-left`, style = { animationDelay: `${i * 18}ms` };
   return onTap ? <button type="button" data-award={a.key} data-mark={mark} data-guess={left || undefined} aria-label={label} onClick={onTap} className={`${cls} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground`} style={style}>{inside}</button> : <span role="img" aria-label={label} className={cls} style={style}>{inside}</span>;
 }
 

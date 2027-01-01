@@ -75,7 +75,7 @@ export function Tell({ a }: { a: Award }) {
       <div className="flex-none px-4 pb-3"><h1 className="type-title">{tie ? "Which two?" : "Who won?"}</h1><p className="type-body mt-1.5 font-semibold">{a.called}</p></div>
       <div className="min-h-0 flex-1"><LineUp a={a} pays={false} onTap={tap} top={(n, at) => b.page.films && !tie?.includes(n.key) ? owners(n, at) : <span className={`absolute z-10 ${at === "band" ? "right-3 top-1/2 -translate-y-1/2" : "left-2.5 top-2.5"}`}>{tie?.includes(n.key) ? <b className={`${tag} !bg-good !text-good-foreground`}>Won</b> : a.pick === n.key ? <b className={tag}>Your pick</b> : null}</span>} /></div>
       <div className="flex min-h-[60px] flex-none items-center justify-between gap-2 pb-[env(safe-area-inset-bottom,0px)] pl-4 pr-1.5">
-        <p className="type-small text-muted-foreground">{b.page.guest ? "Only you see this." : b.page.people.length > 1 ? "Everybody else sees it covered till they tap it." : "You can take it back after."}</p>
+        <p className="type-small text-balance text-muted-foreground">{b.page.guest ? "Only you see this." : b.page.people.length > 1 ? "Everybody else sees it covered till they tap it." : "You can take it back after."}</p>
         <Press tone="plain" className="flex-none !px-2.5 text-[#c9d1e0]" onClick={() => setTie(tie ? null : [])}>{tie ? "Just one" : "It was a tie"}</Press>
       </div>
     </main>
@@ -199,7 +199,7 @@ export function Covered() {
   return (
     <main data-at="covered" className="mx-auto min-h-full max-w-[480px] bg-background pb-8">
       <Top back="Back" onBack={leave}><Press tone="plain" className="!px-2" onClick={() => go("your-ballot", "all")}>{homeName}</Press></Top>
-      <div className="px-4 pb-4 pt-1"><h1 className="type-title"><FitLine sizes={[56, 50, 44, 40]}>Don’t look yet</FitLine></h1><p className="type-body mt-2.5">{left.length === b.awards.length ? `All ${left.length} are in` : `${left.length} are in`}, and every one&rsquo;s covered until you tap it.</p></div>
+      <div className="px-4 pb-4 pt-1"><h1 className="type-title"><FitLine sizes={[56, 50, 44, 40]}>Don’t look yet</FitLine></h1><p className="type-body mt-2.5 text-balance">{left.length === b.awards.length ? `All ${left.length} are in` : `${left.length} are in`}, and every one&rsquo;s covered till you tap it.</p></div>
       <div className="grid grid-cols-2 gap-2 px-4 pb-5"><Btn className="!bg-[#2f3a52]" action={() => open(left[0])}>One at a time</Btn><Btn action={async () => { await night.open("all"); go(left.length === b.awards.length ? "end" : "your-ballot"); }}>Show me all of it</Btn></div>
       <div className="grid grid-cols-4 gap-[3px]">
         {left.map((a, i) => (
