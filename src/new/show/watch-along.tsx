@@ -2970,9 +2970,15 @@ function StartPanel({ plain = false, show, episode: n, e, sized, own, typed, ans
             </div>
           </>
         )}
-        {/* (At the foot of what there is, over the way in: what's read a moment late is above it, and nothing under a thumb moves.) */}
-        {ask && !(soon && known) && (
-          <div className="mx-3 mt-auto flex-none pt-3">
+        {/* (At the foot of what there is, over the way in: what's read a moment late is above it, and nothing under a thumb moves. Who's on it comes and goes as it's read again, so that's over all of it.) */}
+        <div className="mx-3 mt-auto flex-none pt-3">
+          {ahead && !soon && (
+            <button type="button" data-start="join" onClick={() => onStart("stream", ahead.at)} className={`nd-press mb-3 flex h-[52px] w-full items-center justify-center gap-2.5 rounded-[3px] bg-secondary px-3 text-row font-bold outline-1 -outline-offset-1 outline-edge ${RING}`}>
+              <Avatar id={ahead.userId} name={ahead.name} size={26} />
+              Join {ahead.name}, {minIn(ahead.at)}
+            </button>
+          )}
+          {ask && !(soon && known) && (
             <Copies
               copy={copy}
               e={sized ? e : null}
@@ -2985,18 +2991,11 @@ function StartPanel({ plain = false, show, episode: n, e, sized, own, typed, ans
               counts={answer.counts}
               onTyped={(ms) => keep(own, ms)}
             />
-          </div>
-        )}
-        <p data-guess className={`mx-3 mb-1 flex-none pt-2 text-detail text-muted-foreground ${ask && !(soon && known) ? "" : "mt-auto"}`}>{GUESS_LINE}</p>
+          )}
+          <p data-guess className="mb-1 pt-2 text-detail text-muted-foreground">{GUESS_LINE}</p>
+        </div>
       </div>
       <div data-start-foot data-toast-floor className="flex-none px-3 pt-2.5" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}>
-        {/* (Who's on it comes and goes as it's read again: over the ways in, where it moves none of them.) */}
-        {ahead && !soon && (
-          <button type="button" data-start="join" onClick={() => onStart("stream", ahead.at)} className={`nd-press mb-2 flex h-[52px] w-full items-center justify-center gap-2.5 rounded-[3px] bg-secondary px-3 text-row font-bold outline-1 -outline-offset-1 outline-edge ${RING}`}>
-            <Avatar id={ahead.userId} name={ahead.name} size={26} />
-            Join {ahead.name}, {minIn(ahead.at)}
-          </button>
-        )}
         {!known ? (
           <div aria-busy data-start-wait className="h-[62px] animate-pulse rounded-[3px] bg-card motion-reduce:animate-none" />
         ) : (
