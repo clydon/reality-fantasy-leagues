@@ -1153,7 +1153,14 @@ const stakeOf = (q, a) => {
   return Number.isInteger(q.wager) ? Math.min(stake, q.wager) : stake;
 };
 /** A wagered answer (A8), as { answer, stake }. */
-const betOf = (q, a) => (isObj(a) && 'answer' in a ? { answer: a.answer, stake: stakeOf(q, a) } : null);
+const betOf = (q, a) => (isObj(a) && 'answer' in a ? { answer: a.answer, stake: stakeOf(q, a), ...(Array.isArray(a.each) ? { each: a.each } : {}) } : null);
+/** What's on each name of a split bet, in its picks' order: the chips put on each (`each`, the two piles as they were made), or an even
+ *  share of the stake for a bet made before there were any. Never a share that doesn't add up to the stake. */
+const sharesOf = (bet) => {
+  const n = bet.answer.length;
+  const own = Array.isArray(bet.each) && bet.each.length === n && bet.each.every((x) => Number.isInteger(x) && x > 0) && bet.each.reduce((t, x) => t + x, 0) === bet.stake;
+  return own ? bet.each : bet.answer.map(() => bet.stake / n);
+};
 /** C6 part 2: a ticket's answer, as { legs, stake } with its stake held to what the question allows (as a wager's: betOf), or null. */
 const ticketBet = (q, a) => (isObj(a) && Array.isArray(a.legs) ? { legs: a.legs.filter((id) => typeof id === 'string'), stake: stakeOf(q, a) } : null);
 /**
@@ -1448,13 +1455,13 @@ function stakeLines(q, v, answers, facts) {
   for (const a of answers) {
     const bet = betOf(q, a.answer);
     if (!bet || !(bet.stake > 0)) continue;
-    // A split bet (splitBet): the stake shared evenly between its picks, each share a bet of its own at the split's payout (a void pick's
-    // share neither won nor lost).
+    // A split bet (splitBet): what's on each of its picks (sharesOf) a bet of its own at the split's payout (a void pick's share neither
+    // won nor lost).
     if (sp && Array.isArray(bet.answer)) {
-      const each = bet.stake / bet.answer.length;
-      for (const pick of bet.answer) {
+      const each = sharesOf(bet);
+      for (const [i, pick] of bet.answer.entries()) {
         if (voided(base, v, pick)) continue;
-        shares.push({ playerId: a.playerId, stake: each, right: !!isRight(base, v, { playerId: a.playerId, answer: pick }, [], facts), ...pays(pick) });
+        shares.push({ playerId: a.playerId, stake: each[i], right: !!isRight(base, v, { playerId: a.playerId, answer: pick }, [], facts), ...pays(pick) });
       }
       continue;
     }
@@ -1474,10 +1481,10 @@ function splitLost(q, v, answers, facts) {
   for (const a of answers) {
     const bet = betOf(q, a.answer);
     if (!bet || !(bet.stake > 0) || !Array.isArray(bet.answer)) continue;
-    const each = bet.stake / bet.answer.length;
-    for (const pick of bet.answer) {
+    const each = sharesOf(bet);
+    for (const [i, pick] of bet.answer.entries()) {
       if (voided(base, v, pick) || isRight(base, v, { playerId: a.playerId, answer: pick }, [], facts)) continue;
-      out.set(a.playerId, Seq.round((out.get(a.playerId) || 0) + each));
+      out.set(a.playerId, Seq.round((out.get(a.playerId) || 0) + each[i]));
     }
   }
   return out;
@@ -1605,7 +1612,7 @@ function eachGameProblem(q, value, faces) {
  */
 function stakeLimitWords(p) {
   const head = p.most > 0 ? `Stake 0 to ${p.most}` : 'Stake 0';
-  const bonus = p.bonus > 0 ? `${p.bonus} bonus ${p.bonus === 1 ? 'bet' : 'bets'}` : p.terms && p.terms.bonus ? 'no bonus bets left' : null;
+  const bonus = p.bonus > 0 ? `${p.bonus} free` : p.terms && p.terms.bonus ? 'none of your free chips left' : null;
   const bank = p.by === 'limit'
     ? p.bank > 0 ? `up to ${p.bank} from your bank this episode` : 'no more from your bank this episode'
     : p.bank > 0 ? `the ${p.bank} left in your bank` : 'nothing left in your bank';
@@ -1633,12 +1640,16 @@ function answerProblem(q, value, faces, o) {
     // beside a bank, a stake of up to the wager is held to what's left of the bank too (o.most). Round e3b: `o` may be stakeParts'
     // whole answer (its most, and what of it is bonus bets and what the bank's), so a stake over it is told which limit it hit.
     if (!isObj(value) || !('answer' in value)) return 'Your answer and your stake: { answer, stake }';
-    // A split bet: two (up to its most) different picks, the stake shared evenly, each share at least its least, in its steps.
+    // A split bet: two (up to its most) different picks. With what's on each (`each`: the chips), they add up to the stake; without, the
+    // stake's shared evenly, each share at least its least, in its steps.
     const sp = splitBet(q);
     if (Array.isArray(value.answer) && value.answer.length !== 1) {
       if (!sp) return 'Bet on one';
       if (value.answer.length < 2 || value.answer.length > sp.most) return sp.most === 2 ? 'Split between two' : `Split between 2 to ${sp.most}`;
-      if (Number.isInteger(value.stake) && value.stake > 0) {
+      if (value.each !== undefined) {
+        if (!Array.isArray(value.each) || value.each.length !== value.answer.length || value.each.some((x) => !(Number.isInteger(x) && x > 0))) return 'Put a chip or more on each';
+        if (value.each.reduce((t, x) => t + x, 0) !== value.stake) return "What's on each has to add up to the bet";
+      } else if (Number.isInteger(value.stake) && value.stake > 0) {
         const n = value.answer.length;
         if (value.stake < n * sp.least) return `A split needs at least ${sp.least} on each: ${n * sp.least} or more`;
         if (value.stake % (n * sp.step) !== 0) return `A split shares its stake evenly: a stake in ${n * sp.step}s`;

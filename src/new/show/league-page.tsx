@@ -39,9 +39,8 @@ import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
 import { EpisodeGames, waiverLine, WeekGames } from "./game-week";
 import { openMove } from "./moves";
-import { BetFlow } from "./bet-flow";
 import { savers } from "@/lib/game/finale-need";
-import { answerWords, CallsBoard, idsOf, rankingOf, RankingRows, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, StillInPlay, verdictLine, verdictWords } from "./questions";
+import { answerWords, CallsBoard, idsOf, QuestionsBody, rankingOf, RankingRows, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, StillInPlay, verdictLine, verdictWords } from "./questions";
 import { CallResultLine, CallRows, CallsSaid, type CallTarget } from "./calls";
 import { Face } from "./parts";
 import { YourAnswers } from "./your-answers";
@@ -522,11 +521,11 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
             : ""
           : !staked
             ? // The gap, never the bonus bets again (lane 5's end: My bets' head says them a line below, and "Ep 6" wrapped alone).
-              gl.goal || `${whole(B.each)} bonus bets for ${ep}`
+              gl.goal || `${whole(B.each)} free chips for ${ep}`
             : bankV.fromBank > 0
               ? `Bets placed · ${whole(bankV.fromBank)} of your bank on ${ep}`
               : B.left > 0
-                ? `${whole(B.left)} bonus bets still to place`
+                ? `${whole(B.left)} free chips still to bet`
                 : `Bets placed on ${ep}`
       : bankV.balance <= 0 && bankV.onLine <= 0
         ? "Bank empty"
@@ -849,9 +848,9 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         </div>
       </Panel>
     ) : bankRows ? (
-      // A bank's bets, one at a time (bet-flow.tsx): the same flow as the moves sheet's.
+      // A bank's bets, a row each: the sheet they open is the moves' own (bets.tsx).
       <Panel due={n.state === "due"} data="bets">
-        <BetFlow place="page" target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }} d={bankRows} onDone={() => void runOn(show, wg.leagueId)} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />
+        <QuestionsBody place="page" target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }} d={bankRows} onDone={() => void runOn(show, wg.leagueId)} />
       </Panel>
     ) : ranking ? (
       // Lane 5, C31: a ranking, the rule its head, filled with the likely order, saved when you say.
@@ -1731,7 +1730,7 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
   const guessed = guessedAt(wg, gl.you?.playerId, L.ep);
   const what = night
     ? // With bonus bets: a night they covered says so, and a night with no bets that they lapsed.
-      `${night.staked ? (night.net === 0 && night.covered > 0 ? `bonus bets covered ${whole(night.covered)}` : signed(night.net)) : night.lapsed > 0 ? "no bets, bonus bets lapsed" : "no bets"} · bank ${whole(night.after)}`
+      `${night.staked ? (night.net === 0 && night.covered > 0 ? `your free chips covered ${whole(night.covered)}` : signed(night.net)) : night.lapsed > 0 ? "no bets, your free chips went unused" : "no bets"} · bank ${whole(night.after)}`
     : gl.design.last === "result"
       ? `${({ W: "beat", L: "lost to", T: "tied" } as Record<string, string>)[L.words] ?? L.words} ${L.vs ?? ""}${L.score ? `, ${L.score}` : ""}`
       : gl.design.last === "night"
@@ -2354,7 +2353,7 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
                         <small className="text-detail text-muted-foreground">
                           {two ? two.map((id) => firstName(nameOf(id))).join(" or ") : f ? firstName(f.name) : said1(a) || "No answer"}
                           {st && x.answer !== "ticket" ? ` · ${whole(st)}` : ""}
-                          {e < 0 && (d.covered?.[pp.playerId] ?? 0) > 0 ? " · from bonus bets" : ""}
+                          {e < 0 && (d.covered?.[pp.playerId] ?? 0) > 0 ? " · from free chips" : ""}
                         </small>
                       </span>
                       {f ? <Face src={f.photo} name={f.name} out={pp.right === true} className={`size-11 rounded-[8px] ${pp.right ? "grayscale" : ""}`} /> : <span />}

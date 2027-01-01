@@ -22,7 +22,7 @@ import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
 import { Answer, ANSWERED_HERE, shortNames } from "./answer-controls";
 import { PairsWent } from "./pairs";
-import { BetFlow } from "./bet-flow";
+import { BetRows, betting, useBetsSheet } from "./bets";
 import { RunBar, runClosed, runSaved } from "./moves-run-store";
 import { isStory, openStory } from "./story/open";
 import { someNamed } from "@/lib/game/people-named";
@@ -48,6 +48,9 @@ export type SheetTarget = {
   /** The game's name ("Prediction Sheet", or a draft's, for its finale predictions). */
   game: string;
   finale?: boolean;
+  /** An episode's bets: the question it opens on, and what follows once they're done (the next game's move). */
+  at?: string | null;
+  then?: () => void;
 };
 
 type Store = { target: SheetTarget | null; n: number };
@@ -376,9 +379,12 @@ function QuestionSheet({ target, onOpenChange }: { target: SheetTarget | null; o
   // A sports pick game shows its picks as they're made (2026-12-19); a show's stay sealed until the lock.
   const shownAll = !!d && d.questions.some((q) => q.status === "open") && d.questions.filter((q) => q.status === "open").every((q) => q.shown);
   const subtitle = !target ? undefined : answering ? `${when ? `${when} · ` : ""}${shownAll ? "picks show as they're made" : "private until it locks"}` : when ? `${when} · how it went` : target.game;
+  const bets = useBetsSheet(target, d, onOpenChange, target?.then);
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle} bar={<RunBar sheet="questions" />}>
-      {r.isPending && open ? (
+    <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle} bar={<RunBar sheet="questions" />} {...bets}>
+      {bets ? (
+        bets.children
+      ) : r.isPending && open ? (
         <div aria-busy className="h-[300px] animate-pulse rounded-[4px] bg-secondary" />
       ) : !d || !target ? (
         <p className="py-4 text-sm text-muted-foreground">{status && status < 500 ? ((r.error as Error)?.message ?? "Not open.") : "Couldn't load it. Try again in a moment."}</p>
@@ -391,16 +397,11 @@ function QuestionSheet({ target, onOpenChange }: { target: SheetTarget | null; o
   );
 }
 
-/** A sheet's body. A betting pool's open bets are placed one at a time (bet-flow.tsx); every other game's questions, and a pool's once they've
- *  closed, are the form below. */
+/** A sheet's body. A betting pool's open bets have a sheet of their own (bets.tsx), and on the game's page a row each; every other game's questions, and a pool's once they've closed, are the
+ *  form below. */
 export function QuestionsBody(p: { target: SheetTarget; d: GameQuestions; onDone: () => void; place?: "sheet" | "page"; onPlayer?: (id: string, name: string) => void; titled?: boolean }) {
-  if (!p.d.bank || !p.d.questions.some((q) => q.status === "open" && q.wager !== null)) return <QuestionsForm {...p} />;
-  const finish = () => {
-    // In a run (moves-run.tsx) the run says "Saved" and what's next.
-    if ((p.place ?? "sheet") === "sheet") runSaved();
-    p.onDone();
-  };
-  return <BetFlow target={p.target} d={p.d} onDone={finish} place={p.place ?? "sheet"} onPlayer={p.onPlayer} />;
+  if (!betting(p.d)) return <QuestionsForm {...p} />;
+  return <BetRows target={p.target} d={p.d} onOpen={(at) => openSheet({ ...p.target, at, then: p.onDone })} />;
 }
 /** What a sheet's body is keyed by: its questions as they stand, so a form starts from what's saved; a pool's bets keep their place as each
  *  one's placed. */
@@ -533,7 +534,7 @@ function QuestionsForm({ target, d, onDone, place = "sheet", onPlayer, titled = 
           {/* Bonus bets still unplaced once some are (the user, 2026-12-11: use them or lose them): said, never a second "due". */}
           {d.bank?.bonus && stakedNow(d, picked) > 0 && stakedNow(d, picked) < d.bank.bonus.each && (
             <p data-bonus-leftover className="mt-5 text-body-small leading-snug text-foreground">
-              {n0(d.bank.bonus.each - stakedNow(d, picked))} bonus bets not placed yet: they&rsquo;re gone when {d.episode ? epOf(d, d.episode) : "this"} locks.
+              {n0(d.bank.bonus.each - stakedNow(d, picked))} free chips not bet yet: they&rsquo;re gone when {d.episode ? epOf(d, d.episode) : "this"} locks.
             </p>
           )}
           <p data-sheet-count className="mt-4 text-detail leading-snug text-muted-foreground">
@@ -646,7 +647,7 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
               ? // Playing together and behind (the user, 2026-12-11: strict stays strict): said with what it costs, before it locks.
                 // (Your bonus bets go with the lock only when no other bet is open to take them: a yes or no names nobody, so it
                 // stays open to a seat behind.)
-                `This bet opens once you've seen ${epOf(d, q.catchUp)}.${q.closesAt ? ` It locks ${lockTime(Date.parse(q.closesAt))}${d.questions.some((o) => o.status === "open" && o.stakeRoom != null && o.answer !== "ticket") ? "." : `, and your bonus bets for ${d.episode ? epOf(d, d.episode) : "it"} go with it.`}` : ""}`
+                `This bet opens once you've seen ${epOf(d, q.catchUp)}.${q.closesAt ? ` It locks ${lockTime(Date.parse(q.closesAt))}${d.questions.some((o) => o.status === "open" && o.stakeRoom != null && o.answer !== "ticket") ? "." : `, and your free chips for ${d.episode ? epOf(d, d.episode) : "it"} go with it.`}` : ""}`
               : `Who's still in decides this one, so it waits until you've seen Episode ${q.catchUp}.`}
         </p>
       ) : q.status === "later" ? (

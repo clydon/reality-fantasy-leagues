@@ -1384,7 +1384,7 @@ const CHANGES = [
       // With bonus bets a bank may start at nothing (the pure use-or-lose game), so 0 is offered only then.
       { ...chips('start', 'Everyone starts with', [[100, '100'], [500, '500'], [1000, '1,000']], { min: 1, max: S.MAX_BANK }, 100, field('score.bank.start', 100)), optionsFor: (pg, s) => (bankBonus(s) ? [[0, '0'], [250, '250'], [500, '500'], [1000, '1,000']] : [[100, '100'], [500, '500'], [1000, '1,000']]) },
       {
-        ...chips('bonus', 'Bonus bets each episode', [[0, 'Off'], [50, '50'], [100, '100'], [200, '200']], { min: 1, max: S.MAX_BONUS }, 0, {
+        ...chips('bonus', 'Free chips to bet each episode', [[0, 'Off'], [50, '50'], [100, '100'], [200, '200']], { min: 1, max: S.MAX_BONUS }, 0, {
           read: (s) => bankBonus(s),
           write: (s, v) => {
             const out = clone(s);
@@ -1417,7 +1417,7 @@ const CHANGES = [
       // bets; then loosened the same day: past it a bet is the bank's, as big as the bank's limit allows): a quarter or half of them,
       // or any. score.bank.one.
       {
-        ...chips('one', 'Most bonus bets on one bet', [[25, '25'], [50, '50'], ['none', 'No limit']], undefined, 'none', {
+        ...chips('one', 'Most free chips on one bet', [[25, '25'], [50, '50'], ['none', 'No limit']], undefined, 'none', {
           read: (s) => (isObj(s.score) && isObj(s.score.bank) && isInt(s.score.bank.one, 1) ? s.score.bank.one : 'none'),
           write: (s, v) => pathSet(clone(s), 'score.bank.one', isInt(v, 1) && v < bankBonus(s) ? v : undefined),
           when: (s) => bankBonus(s) > 1,
@@ -1440,11 +1440,11 @@ const CHANGES = [
         },
         write: (s, v) => ({ ...s, ask: asks(s).map((q) => (q.wager !== undefined ? { ...q, wager: v === 'cap' ? 50 : isInt(v, 1) ? v : S.WAGER_TOTAL } : q)) }),
       }),
-      // Split bets (the user, 2026-12-12: "Can't decide? Pick two."): a bet on a person or group at a fixed payout may be shared
+      // Bets on two (the user, 2026-12-12: "Can't decide? Pick two."; a pile of chips on each since 2027-01-01): at a fixed payout it's shared
       // between two picks, each paying half a times less (the betting pool's who-bets: 2.5 beside 3, "wins 1½× each" beside "wins
       // 2×"), so one pick is always worth more. On in the betting pool's base. ask[].split.
       {
-        ...segment('split', 'Split bets', null, [[true, 'On'], [false, 'Off']], false, {
+        ...segment('split', 'Bet on two at once', null, [[true, 'On'], [false, 'Off']], false, {
           read: (s) => asks(s).some((q) => isObj(q.split)),
           write: (s, v) => ({
             ...s,
@@ -1456,7 +1456,7 @@ const CHANGES = [
           }),
           when: (s) => asks(s).some(splittable),
         }),
-        sub: 'Pick two, each pays less',
+        sub: 'Chips on each, and one can win',
       },
       // Offered only while bonus bets are off (with them no bank is ever out of play). Set to You're out where it isn't offered (a
       // typed game's order sets a control straight: game-words/order), it turns the bonus bets off, as they turn it off.

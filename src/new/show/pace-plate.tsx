@@ -151,7 +151,7 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
             ? `Your ${noun} for ${name} ${one ? "is" : "are"} open until you show its results. Show them without ${one ? "one" : "them"} and ${name} counts for nothing for you.`
             : <>
                 Your {noun} for it {one ? "isn't" : "aren't"} in.
-                {bonus > 0 ? ` Go on without them and its ${bonus} bonus bets are lost.` : ` Go on without ${one ? "one" : "them"} and it counts for nothing for you${many ? " in those games" : ""}.`}
+                {bonus > 0 ? ` Go on without them and its ${bonus} free chips are lost.` : ` Go on without ${one ? "one" : "them"} and it counts for nothing for you${many ? " in those games" : ""}.`}
               </>}
         </p>
         {/* How far its Yes reaches, as the Watched-all-of-it ask says it (playsNextLine: every game the write reveals, the review of the

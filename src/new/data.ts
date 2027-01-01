@@ -3042,8 +3042,8 @@ export const answersApi = {
       ago: o.ago,
       note: { value: Object.values(answers)[0] ?? null },
     }),
-  /** Answer, change or take back (null) yours before each locks. */
-  answer: async (seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>, at?: number): Promise<GameQuestions> => {
+  /** Answer, change or take back (null) yours before each locks. `slot`: answers that are one thing together (an episode's bets), so the ones just sent take the place of any still waiting. */
+  answer: async (seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>, at?: number, slot?: string): Promise<GameQuestions> => {
     const url = seasonUrl(seasonId, "/answers", { league: leagueId });
     const body = { ...(episode ? { episode } : {}), answers };
     const had = sheets.get(`${leagueId}:${episode ?? ""}`) ?? [...sheets].find(([k]) => k.startsWith(`${leagueId}:`))?.[1];
@@ -3051,7 +3051,7 @@ export const answersApi = {
     if (at || !had) return post<GameQuestions>(url, { ...body, ...(at ? { at } : {}) });
     // Kept till it's in: tapped before it closes with no signal, it still counts (late-pick.ts). Till then the page has it as it'll be, and the
     // picks' line says it's still to send. Each question's own, so one never takes another's place.
-    const sent = await keepPick<GameQuestions>(`${leagueId}:${episode ?? ""}:${Object.keys(answers).sort().join(",")}`, "POST", url, body);
+    const sent = await keepPick<GameQuestions>(`${leagueId}:${episode ?? ""}:${slot ?? Object.keys(answers).sort().join(",")}`, "POST", url, body);
     return sheetSeen(leagueId, sent === "waiting" ? withMine(had, answers) : sent.body);
   },
 };

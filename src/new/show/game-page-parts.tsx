@@ -289,7 +289,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
     landed.current = true;
     if (new URLSearchParams(window.location.search).get("to") === "move") requestAnimationFrame(() => document.getElementById("gp-move")?.scrollIntoView({ block: "start" }));
   }, [d]);
-  // (A pool's bets say themselves what's placed: bet-flow.tsx.)
+  // (A pool's bets say themselves what's on them: bets.tsx.)
   if (d && !d.bank && done && editing !== true && (editing === false || doneAtStart === true)) {
     const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
     return (

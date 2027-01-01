@@ -2973,7 +2973,7 @@ function StartPanel({ plain = false, show, episode: n, saved, runtimeMs, onStart
               <li key={g.leagueId} className="flex min-h-[56px] items-center gap-3 py-2 pl-3 pr-2">
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-row font-semibold">{moveWordOf(g) === "bets" ? "Your bets aren't in" : moveWordOf(g) === "answers" ? "Your answers aren't in" : moveWordOf(g) === "lineup" ? "Your lineup isn't set" : moveWordOf(g) === "calls" ? "Your calls aren't in" : "Your pick isn't in"}</b>
-                  <small className="block truncate text-body-small text-muted-foreground">{[g.name, g.sheet?.bank?.bonus ? `${g.sheet.bank.bonus} bonus bets for it` : null].filter(Boolean).join(" · ")}</small>
+                  <small className="block truncate text-body-small text-muted-foreground">{[g.name, g.sheet?.bank?.bonus ? `${g.sheet.bank.bonus} free chips to bet on it` : null].filter(Boolean).join(" · ")}</small>
                 </span>
                 <a href={paths.gamePage(header.seasonId, g.leagueId)} data-lock-change className="nd-press relative inline-flex h-10 flex-none items-center rounded-[3px] bg-chyron px-4 text-row font-bold text-chyron-foreground">
                   {moveWordOf(g) === "bets" ? "Bet" : moveWordOf(g) === "answers" ? "Answer" : moveWordOf(g) === "lineup" ? "Set it" : moveWordOf(g) === "calls" ? "Call" : "Pick"}
