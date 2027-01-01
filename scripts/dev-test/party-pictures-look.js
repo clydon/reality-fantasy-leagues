@@ -173,7 +173,9 @@ const board = () => {
     ok(!!seen, "as far as a touchdown, with a question up");
     const said = await marks(sam.p);
     ok(said[0] >= 4 && said[1] === 0, "every mark and every code in the plays is the couch's picture", said);
-    ok(/url\("data:/.test(await sam.p.evaluate(() => getComputedStyle(document.querySelector(".fp-pic")).backgroundImage)), "whoever has the ball, over the field, too");
+    // In the score each is on the color its team has in this game, where its couch has the logo by itself; else it's the square it always is, with a border of that color.
+    const score = await sam.p.evaluate(() => [...document.querySelectorAll("[data-score] [data-team-mark]")].map((e) => [e.dataset.teamMark, e.dataset.tonight]));
+    ok(score.length === 2 && score.every(([m, t]) => m === "picture" && /^(logo|border)$/.test(t)), "and in the score, on tonight's color", score);
     ok((await marks(dana.p))[0] === 0 && !dana.api.length, "on the phone beside it, letters, and our server's never been asked", dana.api);
     await sam.p.evaluate((k) => document.querySelectorAll("[data-mid-answer]")[k]?.click(), 0);
     // The couch line waits for a quiet moment.

@@ -1,50 +1,56 @@
-# The down on the flag, the word on the grass, each logo on tonight's color (BACKLOG 1122, 1123, 1124)
+# The down by the clock, every play's word on the grass, each logo on tonight's color (BACKLOG 1122, 1123, 1124)
 
-Drawn December 31, 2026, not built: waiting for the user's yes. The lab: `src/new/dev/field-lab` (`field.js` is the live field's own file with every changed line marked LAB; `paint.js` is the words).
-The story and its stills: `node scripts/dev-test/field-lab-shots.js`, which writes outside the repo.
+Drawn December 31, 2026, and built the same night. The user's picks: **B, the down by the clock**; **every play painted**, runs and catches too ("we should probably have all plays (runs, receptions, etc)"); the
+rest as drawn. The down on the flag (A), which the drawing recommended, and the down on the grass (C) weren't chosen. The drawing's lab is gone: the real field does all of it.
 
-## One field, two headers
-The field is one part (`sports/live-strip.tsx`, drawn by `sports/field-motion.js`): the public lobby, a private room, playing alone, the couch's own watch along and the front page all have it. The
-score over it is written twice: `play/game.tsx` (lobby, room, alone) and `sports/live-view.tsx` (the couch's). So 1 and 2 are built once; 3 goes in both headers.
-
-## 1. The down goes on the flag (A)
-- The flag says the down in place of the team's letters: 20 px type on a 26 px flag (today 14 on 21), white, with the arrow. "KICKOFF" when that's next. No flag at the half or before the first play.
-- It stands behind the ball and may reach over that side's own end zone to the field's edge. Inside about their own 23 there's no room, so it goes in front of the ball. Never cut off.
-- Its color is `fieldOf` (team-look), as the end zone's has to be, not the feed's raw color: white reads on it at 3.7 to 1 or better in all 992 pairs of teams (large type needs 3).
-- It changes as it does today, after the ball's down, with one small pop. Replay's mark moves to the corner's foot, out of the flag's way.
-- The ball goes under the logo of whoever has it in `play/game.tsx`'s score too (`.fp-mwrap`, as the couch's has), since the flag no longer has their letters.
-- The line over the field is 20 px (from 28) and has only who did it, from the left: "J. Goff → A. St. Brown, short left", "K. White sacks J. Brissett". The logo, the down, "at DET 34" and the
-  play's name go from it. The section's spoken label keeps all of them.
-
-## 2. The word on the grass
-- In the end zones' block letters, flat white at 27%, under the lines, numbers, ball, trail, X and flag. 40 px high at most, and as wide as the grass.
-- A short word stands on the open side of the play; a long one has the whole field.
-- It comes on at the whistle, wiped the way the ball was going (380 ms), and goes at the next snap (160 ms). With less motion asked for it's simply there.
-
-| Painted | When |
+## What to take
+| Part | Where |
 | --- | --- |
-| INCOMPLETE, SACK, INTERCEPTION, FUMBLE, NO GOOD, FLAG | as it happens |
-| FIRST DOWN | a run or a catch that makes one |
-| TURNOVER | stopped on 4th down |
-| TIMEOUT, TWO MINUTE WARNING, HALFTIME, END OF QUARTER | at 46%, since nothing moves over them; no dimming |
-| nothing | a run or catch short of it, a punt, a kickoff, a kneel |
-| as today | a touchdown, a field goal, a safety |
+| The field, one part for everybody | `src/new/sports/live-strip.tsx` (`SpotStrip`), drawn by `field-motion.js` |
+| How a feed's words become a play on it | `src/new/sports/field-play.ts` |
+| The words on the grass: how strong, whose turn, where | `src/new/sports/field-words.js`; which and when is `say()` in `field-motion.js` |
+| The score's right-hand side, one part for both scores | `src/new/sports/score-clock.tsx` (`ScoreClock`, `downOf`, `MarkWithBall`), `.sc` in `globals.css` |
+| A logo on tonight's color | `TeamMark`'s `tonight`, `src/lib/team-look/logo-on.ts` |
 
-- What it says goes from everywhere else it's said: the word over the field, the "1st down", "Flag" and "No play" plates, and the "Intercepted", "Fumble" and "No good" captions.
-- A review: nothing tells us while they're looking (ESPN's words have only how it came out). The call stays painted, and the play's put right when ESPN puts it right. "Under review" can't be painted.
-- Our block letters have no 1, 2, 3, so no painted word has a number in it.
+The field tells its score what it knows through `onField` (`FieldState`): who has the ball, who's flagged, the score it's holding back till the ball's over the line, and the down with whose it is.
 
-## 3. Each logo on tonight's color
-- The square behind a logo in both scores is `ground(side)` of the two sides after `facing()`: the same call the end zone, the flag and a fan's mark make. Fans' marks use `teamField(color, "lit")`
-  today, which lifts a dark team off its own end zone: they go to `ground` too, with the faint white edge the squares have.
-- A couch's logo is saved as one finished picture with the team's first color in it (`scripts/couch-team-pictures.js`), so it can't be recolored as it's shown. The script saves a second one, on the
-  second color, for the teams that have one; the mark takes whichever is nearer tonight's color. A picture somebody put up themselves stays as it is, with a border in tonight's color.
-- No picture: our letters, on tonight's color already.
+## 1. The down by the clock
+- A plate in the color of the side whose down it is (`ground(side)`), white letters, over the clock and Live. 22 px on a plate 101 px wide (20 on 92 under 380 px, 15 on 69 under 360), whatever it says: the widest,
+  "4TH & GOAL", sets the width, so the plate, its right edge and everything beside it stay put as it changes. No arrow: the flag at the ball has it, with the team's letters, as before.
+- Two rows, 44 px together, as tall as the round buttons beside them. Live stays there, whole, at 360.
+- It changes when the ball's down and the play's drawn, never before. After a score it's "KICKOFF" in the color of whoever's kicking.
+- Nobody's down (before the kickoff, at the half, at the end): what the clock would say takes the plate's place, with no plate. While it's catching up or there's no signal it says that, never an old down.
+- The couch's watch along has a clock button as well, and "3 min behind" had no room beside the down. The button says it, in two lines in place of its picture: "3 MIN / BEHIND", "PAUSED". Live, it's the clock it was.
+- The ball goes under the logo of whoever has it in the lobby's score too, as the couch's had.
 
-## Dropped
-- **B, by the clock:** always in one place, but it's the far corner from the ball, it takes "Live" off the line at 360, and in the couch's own watch along at 360 "4TH & GOAL" pushes the clock button
-  off the screen.
-- **C, on the grass:** the largest, but the ball and both lines run through it, and it has to wait two seconds for INCOMPLETE, or INCOMPLETE can't last to the next snap.
+## 2. The words on the grass
+One at a time, in the end zones' block letters, white and see-through, under the lines, numbers, ball and trail. Three strengths:
 
-## When it's built
-Check at 412, 390 and 360: the lab's stills are the cases (`SHOTS`). `tests/` has the field's own; add which plays paint what, and which side the flag stands.
+| | How strong | Which |
+| --- | --- | --- |
+| A play as it goes | 17%, 30 high | RUN, CATCH, PUNT, KICKOFF, ONSIDE KICK, RETURN, FAIR CATCH, TOUCHBACK, OUT OF BOUNDS, TOO SHORT, KNEEL, SPIKE |
+| News | 29%, 40 high | FIRST DOWN, TURNOVER, INCOMPLETE, SACK, INTERCEPTION, FUMBLE, FLAG, FIELD GOAL, NO GOOD, BLOCKED, TOUCHDOWN, SAFETY |
+| Nothing's moving | 46%, 40 high | TIMEOUT, TWO MINUTE WARNING, END OF QUARTER, HALFTIME, OVERTIME, FINAL |
+
+- It's said as it happens: RUN at the handoff, CATCH at the catch, SACK at the sack. Bigger news takes its place: a run that makes the line says RUN, then FIRST DOWN at the whistle; short on fourth down, TURNOVER.
+- A word has the grass at least 0.7 s before the next (a loose ball waits only 0.25). It's wiped on the way the ball's going (380 ms) and goes at the next snap. With less motion asked for it's simply there.
+- A short word stands on the open side of the play, so the ball isn't across it; a long one has the whole field, with the ball over it.
+- A punt that's caught and brought back says PUNT, then RETURN; one that's downed stays PUNT and says where: "DOWN AT ARI 18" (it said "0-yd return").
+- A touchdown, field goal and safety keep the captions they had, and the word stays on the grass once the caption's gone.
+- What the grass says goes from everywhere else it was said: the word over the field, the "1st down", "Flag" and "No play" plates, and the "Intercepted", "Fumble" and "No good" captions.
+- "Under review" can't be painted: nothing tells us while they're looking. Our block letters have no 1, 2, 3, so no painted word has a number.
+
+## 3. The line over the field
+20 px (from 28): only who did it, from the left. "J. Brissett → T. McBride, short right", "O. Okoronkwo sacks J. Brissett", "49ers, 2 left". The logo, the down, "at DET 34" and the play's name went. The section's spoken
+label keeps all of them.
+
+## 4. Each logo on tonight's color
+- Behind each logo in both scores is the color the team has after `facing()`: what its end zone, its flag, its down and its fans' mark have.
+- A couch's logo is a finished square with the team's first color in it for good. So a football team's logo is kept by itself as well, nothing behind it, as the team draws it for each of its two colors
+  (`team:football/nfl:22-on-ffb612`, `logoKey`); the mark takes the one nearest tonight's. They're loaded with the squares (`scripts/couch-team-pictures.js`; `--bare` for a couch that has its squares), and go when the
+  square goes. A picture somebody put up themselves stays as it is, with an edge in tonight's color.
+
+## Checks
+- `tests/field-words.test.js`: which plays paint what, over every play of every recorded game. `tests/team-logo-on.test.js`, `tests/team-look.test.js`: all 992 pairs.
+- `scripts/dev-test/field-look.js`: a whole recorded game through the real field on /play, at 412, 390 and 360, no server; its sheets, a film, and stills. The place to look at any change to the field.
+- `scripts/dev-test/couch-score.js`: the same score in the couch's watch along: live, behind, paused, half, no signal, final. `scripts/dev-test/check-couch-pictures.js`: who sees which logo.

@@ -75,7 +75,7 @@ function clean(tree) {
 async function lettersOnly(page) {
   const got = await page.evaluate(() => ({
     who: localStorage.getItem("gys-play:who"),
-    pictures: [...document.querySelectorAll('[data-team-mark="picture"], [data-team-mark] img, [data-team-code] img')].length + [...document.querySelectorAll(".fp-pic")].filter((e) => getComputedStyle(e).backgroundImage !== "none").length,
+    pictures: [...document.querySelectorAll('[data-team-mark="picture"], [data-team-mark] img, [data-team-code] img')].length,
   }));
   if (got.who || got.pictures) throw new Error(`a team's own picture, or somebody signed in, on a screen for the front page: ${JSON.stringify(got)}`);
 }
