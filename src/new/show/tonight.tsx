@@ -8,7 +8,7 @@ import { gifGoes } from "@/lib/game/told-night";
 import { airTime, calm, dayDiff, dayOf, ticks } from "../clock";
 import { looksUp, NoRecap, ResultsComing } from "./coming";
 import { AskAiSheet, checkFull } from "../backstage/ask-ai";
-import { backstage, useAfterResults, useSeasonPolls, type GameView, type PasteResult } from "../data";
+import { backstage, useAfterResults, useSeasonPolls, useWatchCard, type GameView, type PasteResult } from "../data";
 import { ordinal } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
@@ -47,6 +47,7 @@ import { openStartGame } from "../couch/start-game";
 import { Pictogram } from "../couch/gallery-bold/icons";
 import { startWord } from "@/lib/sports/make-game";
 import { ExitTag } from "./exit-tag";
+import { SipDoor } from "../sip/door";
 import { useTonightLab } from "./tonight/header";
 import { comingNow, ComingPage } from "./tonight/coming";
 import { TonightBody, useBodyReads } from "./tonight/body";
@@ -112,6 +113,7 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
       {playing && <RemindRow seasonId={seasonId} show={show} />}
       <OnTonight show={show} />
       <NextEpisode seasonId={seasonId} show={show} sit={sit} games={false} />
+      <SipTonight seasonId={seasonId} show={show} />
       <FinalStretch show={show} />
       {lab ? (
         <TonightBody
@@ -140,6 +142,24 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
       {!playing && (!show.solo || !show.ready) && <PlayIt show={show} />}
       {drill.sheets}
     </>
+  );
+}
+
+/** Take a sip (src/new/sip): the list for the episode you'd watch along, a tap away before it and while it's on. */
+function SipTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
+  const watches = !show.readOnly && (show.following || show.games.some((g) => g.yourRole));
+  const couchId = show.couch?.id ?? null;
+  const card = useWatchCard(show.header ? seasonId : null, couchId, watches).data;
+  const now = useNow(false);
+  const n = card?.episode;
+  if (!watches || !show.header || !n) return null;
+  const { show: on } = show.header;
+  const tonight = card.status !== "aired" && !!card.airAt && dayDiff(Date.parse(card.airAt), now) === 0;
+  const when = epTitle(show.words, n);
+  return (
+    <section className="mt-3.5 px-4">
+      <SipDoor target={{ place: { seasonId, n, couchId }, name: on.name, when, on: { seasonId, art: on.backdropUrl || on.artUrl, name: on.name } }} list={tonight ? "Tonight’s list" : `${when}’s list`} />
+    </section>
   );
 }
 
