@@ -534,10 +534,11 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
         className="nd-press relative mt-3 flex w-full items-center gap-3 text-left before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-['']"
       >
         <span className="min-w-0 flex-1">
-          <Meter w={w} />
+          {/* One night has no way through it to draw. */}
+          {!awardNight(w) && <Meter w={w} />}
           <span className="mt-1.5 flex justify-between text-detail">
             <span className="font-semibold">
-              {w.mine} of {w.total}
+              {awardNight(w) ? (w.mine ? "You’ve seen it" : "Not seen yet") : `${w.mine} of ${w.total}`}
             </span>
             {c.pace && <span className="text-white/85">{c.pace}</span>}
           </span>
