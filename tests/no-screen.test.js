@@ -28,7 +28,10 @@ const HAS = {
   askedChange: { spec: put("shakeup", "ok", "maker", "outlast"), row: "season", change: "shakeup", control: "ok" },
   share: { spec: C.applyChange(gameOf("fantasy"), "share", people), row: "who", change: "share" },
   roles: { spec: gameOf("traitors"), row: "twists", change: "traitors" },
-  paid: { spec: { preset: "weekly-lineup", get: { by: "draft", each: 3, order: "blind", own: "shared", budget: { total: 100, holds: "paid" } }, count: { best: 3 }, span: { from: pg.from, to: null } } },
+  // Prices that move on people you already have: as "On a budget" had them, and "Buy and sell".
+  pricesMove: { spec: { preset: "weekly-lineup", get: { by: "draft", each: 4, order: "blind", own: "shared", budget: { total: 100 } }, count: { start: 2 }, span: { from: pg.from, to: null } }, row: "play", change: "cap", control: "ceiling" },
+  // Three people for $100 is that and the most points: its page has nowhere for a captain.
+  paidAnd: { spec: { ...gameOf("cap"), score: { ...gameOf("cap").score, captain: { times: 2 } } } },
 };
 
 test("each held choice is a game the engine plays, refused for a new one with why, and still shown on a game that has it", () => {
@@ -46,7 +49,7 @@ test("each held choice is a game the engine plays, refused for a new one with wh
 
 test("no new game is offered one: the kinds, their groups, every change and control", () => {
   const states = new Map(C.galleryFor(people).map((v) => [v.id, v]));
-  for (const id of ["host", "keeper", "traitors"]) assert.equal(states.get(id).state, "off", id);
+  for (const id of ["host", "keeper", "traitors", "market"]) assert.equal(states.get(id).state, "off", id);
   const groups = Menu.kindGroups({ bases: C.BASES, state: (id) => states.get(id)?.state ?? "off" });
   assert.ok(!groups.flatMap((g) => g.bases.map((b) => b.id)).includes("host"));
   for (const v of states.values()) if (v.state === "plays") assert.equal(noScreen(gameOf(v.id)), null, v.id);
@@ -54,7 +57,7 @@ test("no new game is offered one: the kinds, their groups, every change and cont
     const spec = gameOf(id);
     for (const row of C.ROWS)
       for (const c of C.changeStates(spec, row.id, people)) {
-        assert.ok(!["host", "keepers", "share", "traitors"].includes(c.id), `${id}: ${c.id}`);
+        assert.ok(!["host", "keepers", "share", "traitors", "cap", "market"].includes(c.id), `${id}: ${c.id}`);
         if (c.why || !C.changeById(c.id).apply) continue;
         // Turned on, no control or option of it leads to one.
         const on = C.changeStates(C.applyChange(spec, c.id, people), row.id, people).find((x) => x.id === c.id);
@@ -65,17 +68,17 @@ test("no new game is offered one: the kinds, their groups, every change and cont
 
 test("the bot isn't told of them, and a game asked for by name says it isn't ready", () => {
   const m = M.menu();
-  assert.ok(!m.changes.some((c) => ["host", "keepers", "share", "traitors"].includes(c.id)));
+  assert.ok(!m.changes.some((c) => ["host", "keepers", "share", "traitors", "cap", "market"].includes(c.id)));
   assert.equal(M.controlOf("teams", "made"), null);
   assert.equal(M.controlOf("shakeup", "ok"), null);
   assert.equal(O.build({ base: "fantasy", changes: [{ id: "teams", controls: { made: "choose" } }] }, people).ok, false);
-  for (const [key, v] of [["card.from", "host"], ["rank.teams.made", "choose"], ["extras.changes.ok", "vote"], ["get.keep.cost", "place"], ["get.budget.holds", "paid"], ["score.roles.on", "out"], ["score.roles.reveal", "end"]]) assert.equal(Manual.plays(key, v, "show"), false, key);
+  for (const [key, v] of [["card.from", "host"], ["rank.teams.made", "choose"], ["extras.changes.ok", "vote"], ["get.keep.cost", "place"], ["get.budget.holds", "now"], ["get.budget.gone", "zero"], ["get.budget.left", "cash"], ["score.roles.on", "out"], ["score.roles.reveal", "end"]]) assert.equal(Manual.plays(key, v, "show"), false, key);
   const asked = Small.checkOrder("fit: sure\nbase: host\nsaid: host | take turns asking\nend", pg, "take turns asking the questions");
   assert.deepEqual([asked.result.state, asked.result.meant.base, asked.result.meant.state], ["cantYet", "host", "coming"]);
 });
 
 test("a typed game keeps the rest where it still plays without one", () => {
-  for (const id of ["chosenTeams", "keepers", "askedChange", "share", "roles", "paid"]) {
+  for (const id of ["chosenTeams", "keepers", "askedChange", "share", "roles", "pricesMove", "paidAnd"]) {
     const { spec, out } = withoutHeld(HAS[id].spec);
     assert.equal(noScreen(spec), null, id);
     assert.deepEqual(S.specProblems(spec, { ...pg.ctx, couch: 6 }), [], id);
@@ -126,4 +129,48 @@ test("one that's going keeps it, and can have whatever else it could", () => {
   assert.ok(C.canPut(spec, "bounty", people));
   assert.ok(C.check(spec, { ...people, had: spec }).ok);
   assert.deepEqual(S.specProblems(spec, { ...pg.ctx, couch: 6 }), []);
+});
+
+// "On a budget" and "Buy and sell" are one game now, Salary cap (docs/design-round/salary-cap-spec.md; the user, 2027-01-01), and the one of them that's going has everything it had.
+test("Salary cap is the one tile: neither of the two before it is on any list, and what people typed for them finds it", () => {
+  const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "../src") } });
+  const W = require("../src/lib/game/start-gallery/wall.js");
+  const R = require("../src/lib/game/game-spec/roll.js");
+  const { WALL_KINDS } = jiti("../src/lib/game/wall-kinds.ts");
+  const { EXTRAS, extrasOf } = jiti("../src/lib/game/game-levers.ts");
+  const ids = [Menu.TILES, Menu.KIND_GROUPS.flatMap((g) => g.kinds), Object.keys(Menu.KIND_LINES), Object.keys(Menu.FOLDS), WALL_KINDS, EXTRAS.map(([id]) => id), C.CATS.flatMap((c) => [...(c.leads ?? []), ...(c.storyLeads ?? [])]), M.menu().bases.map((b) => b.id)];
+  for (const list of ids) assert.ok(!list.includes("market"));
+  assert.ok(!EXTRAS.some(([id]) => id === "cap"), "never an extra on another kind");
+  for (const one of [true, false]) {
+    const kinds = W.showWall({ bases: C.BASES, state: () => ({ state: "plays" }), one }).kinds.filter((k) => ["cap", "market"].includes(k.id));
+    assert.deepEqual(kinds.map((k) => [k.name, k.line, k.often]), [["Salary cap", "3 people for $100", one ? "1 min" : "Once"]]);
+  }
+  for (let seed = 1; seed <= 1000; seed++) assert.equal(noScreen(R.rollSpec(people, {}, seed)?.spec ?? {}), null, `roll ${seed}`);
+  for (const id of ["outlast", "fantasy", "draft", "few", "cap"]) assert.ok(!extrasOf(C, gameOf(id), people).some((x) => ["cap", "market"].includes(x)), id);
+  assert.ok(!extrasOf(C, gameOf("cap"), people).some((x) => ["captain", "teams", "h2h", "bounty", "toptwist", "bootcall", "finalepicks", "reverse"].includes(x)));
+  // What it can be made with is its own numbers, and every one of them is a game that plays.
+  for (const n of [2, 3, 4, 5]) {
+    const s = C.setControl(gameOf("cap"), "size", "each", n, people);
+    assert.deepEqual([s.get.each, s.count, C.check(s, people).ok], [n, { best: n }, true]);
+    for (const changes of [0, 1, 2, "any"]) assert.ok(C.check(C.setControl(s, "cap", "changes", changes, people), people).ok, `${n}, ${changes}`);
+  }
+  assert.deepEqual([C.reachOf(gameOf("cap"), "size", "each", people).min, C.reachOf(gameOf("cap"), "size", "each", people).max], [2, 5]);
+});
+
+test("a typed one with prices that move is three for $100 instead, and it says so", () => {
+  const was = { preset: "weekly-lineup", get: { by: "draft", each: 6, order: "snake", own: "exclusive", budget: { total: 200, trade: { fee: 1 }, left: "cash" } }, count: { start: 3 }, rank: { by: "worth" }, span: { from: pg.from, to: null } };
+  const { spec, out } = withoutHeld(was);
+  assert.deepEqual([spec.get, spec.count, spec.rank], [{ by: "draft", each: 5, order: "blind", own: "shared", budget: { total: 200, holds: "paid" } }, { best: 5 }, { by: "total" }]);
+  assert.deepEqual(S.specProblems(spec, { ...pg.ctx, couch: 6 }), []);
+  assert.deepEqual(out.map((o) => o.name), ["Prices that move"]);
+  // An auction keeps its bids.
+  assert.equal(noScreen(gameOf("auction")), null);
+});
+
+test("the one on a budget that's going keeps its own settings", () => {
+  const spec = HAS.pricesMove.spec;
+  const there = C.changeStates(spec, "play", people).find((c) => c.id === "cap");
+  assert.deepEqual(there.controls.map((k) => k.id), ["total", "floor", "ceiling", "gone"]);
+  assert.ok(C.check(spec, { ...people, had: spec }).ok);
+  assert.ok(!C.changeStates(gameOf("cap"), "play", people).find((c) => c.id === "cap").controls.some((k) => ["floor", "ceiling", "gone"].includes(k.id)));
 });

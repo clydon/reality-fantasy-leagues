@@ -155,8 +155,6 @@ import { openGif, showLabel } from "./react";
 import { movedIn, moveWordOf, paceReveal, TeamFirst, teamlessFor } from "./pace-plate";
 import { useSeenAlready } from "./seen-already";
 import { buzz } from "./buzz";
-import { SipFoot } from "../sip/foot";
-import { SipEnd } from "../sip/end";
 import { SipRow } from "../sip/door";
 import { openSip } from "../sip/host";
 import { heardSip, type SipPlace } from "../sip/table";
@@ -2283,17 +2281,13 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     else panels.cast = <CastPanel sc={sc} results={shown} n={n} onOpen={(name) => drill.open({ kind: "cast", name })} onStats={sc.story ? undefined : () => lookInto("stack", "cast")} />;
   }
   const stopText = typeof sp.stop === "number" ? "Overview open" : shelf.open ? "Overview" : "Chat largest";
-  const sipOn = { seasonId, art: header.show.backdropUrl || header.show.artUrl, name: showName };
   const openDeal = () => {
     setMakeOpen(false);
     openSip({
       place: sipPlace,
       name: showName,
       when: epTitle(show.words, n),
-      on: sipOn,
-      couch: (show.couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })),
-      at: () => placeNow(wallClock()),
-      onWatch: () => void loadCallsRef.current(),
+      on: { seasonId, art: header.show.backdropUrl || header.show.artUrl, name: showName },
     });
   };
 
@@ -2301,10 +2295,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const seen1 = useSeenAlready(show, n, () => (finish(), onClose()));
   // Whether its results are there to be told, in the games this person plays.
   const resultsWait = show.plays && !(info?.you.seen ?? (show.seenThrough ?? 0) >= n) && (show.episodes?.reveal?.episode === n || paceReveal(show)?.n === n);
-  const [leaving, setLeaving] = useState(false);
   /** Done with it: on to the results, where there are any, and out of it. */
   const results1 = () => {
-    setLeaving(false);
     if (lobby) return finish();
     if (seen1.one) return seen1.one();
     finish();
@@ -2357,7 +2349,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     <Layer>
       <div data-watch-head {...(phase === "on" ? clockAttrs : {})} data-wake-lock={held || undefined} data-stand={stand ?? undefined} className="relative z-[16] flex-none bg-background">
         {ended && stand !== "gone" ? (
-          <Ended title={`${Named} ended`} by={by} results={lobby ? "Back to the lobby" : resultsWait ? "See the results" : "Finish"} over="Not over yet?" onResults={() => setLeaving(true)} onOver={notOver} onLeave={close} />
+          <Ended title={`${Named} ended`} by={by} results={lobby ? "Back to the lobby" : resultsWait ? "See the results" : "Finish"} over="Not over yet?" onResults={results1} onOver={notOver} onLeave={close} />
         ) : paused && phase === "on" ? (
           <Stopped title={Named} by={by} time={runtimeText(clockPos)} word={stand === "put" ? "Put your TV at" : stopped ? `${stopped} paused` : "Paused"} onSet={stand === "put" ? undefined : () => setSheet("time")} onGo={go} onLeave={close} onDone={sawAll} done={stand === "put" ? null : `finish ${named}`} />
         ) : (
@@ -2584,7 +2576,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       {/* The bar (W1): Score it at the thumb (the screen's one yellow), the chat's input with its emoji and GIFs, which give way to
           Send as you type, and the game button. A show with nothing to score has the chat's filter at its left, as on sports. The start and
           the end are panels of their own. */}
-      {phase === "on" && !preAir && !lobby && <SipFoot place={sipPlace} at={pos} hidden={typing || stagesOpen} onUp={() => !sp.looking && shelf.open && closeShelf()} />}
       {/* One you're past, said to friends who may not be: the same warning its page gives. (That nobody hears you is said on the talk's edge.) */}
       {phase === "on" && !toYourself && info?.scope === "couch" && show.seenThrough != null && show.seenThrough > n && <WhoItReaches show={show} n={n} mark={show.seenThrough} className="relative z-20 flex-none border-t border-border bg-background px-4 pt-2" />}
       {phase === "on" && !lobby && (
@@ -2595,7 +2586,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           e.preventDefault();
           void send();
         }}
-        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0 [[data-sip-foot]+&]:border-t-0"
+        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0"
       >
         {sc && !counted ? null : sc || preAir ? (
           <ScorePill
@@ -2731,7 +2722,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         onStart={makeCall}
         solo={!couchId}
         undone={undone}
-        top={<SipRow place={sipPlace} onOpen={openDeal} />}
+        top={<SipRow onOpen={openDeal} />}
         onEvery={() => {
           setMakeOpen(false);
           openStartGame({ seasonId, couchId, length: "next" });
@@ -2747,7 +2738,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       {/* A game with no team of yours yet: asked for once, before the episode that would go by without one. */}
       {phase === "start" && !lobby && <TeamFirst show={show} n={n} />}
       {phase === "end" && lobby && fromLobby.over}
-      <SipEnd place={sipPlace} over={leaving} onDone={results1} name={`${showName} · ${epTitle(show.words, n)}`} on={sipOn} />
       {seen1.node}
       {drill.sheets}
       <GifSheet
@@ -2893,13 +2883,20 @@ function StartPanel({ plain = false, show, episode: n, e, sized, own, typed, ans
   // At your own pace a move not made for it (bets, answers, a pick), said here too: this is the last screen before the episode, and the way in on Tonight is right beside it.
   const paceOn = paceReveal(show);
   const paced = paceOn?.n === n ? paceOn.games.filter((g) => !g.pace?.team && !g.pace?.draft && !(locking && locks?.some((l) => l.leagueId === g.leagueId))) : [];
+  // Three people for $100, with a place empty: it's filled for them once they start, so this is the last it's theirs to pick.
+  const empty = show.moves.flatMap((m): Cell[] => {
+    const g = m.kind === "pickup" && m.episode === n ? show.play?.find((x) => x.leagueId === m.leagueId && x.cap && !x.archived) : undefined;
+    return g ? [{ id: g.leagueId, name: g.name, unset: !m.first ? "Pick someone new" : g.cap?.turn?.team.length ? `Pick ${g.cap.turn.owed} more` : "Pick now" }] : [];
+  });
+  const empties = new Set(empty.map((x) => x.id));
   // No team yet in a game of yours: asked for as this opened (TeamFirst), so only a way back to it here.
   const cells: Cell[] = plain
     ? []
     : [
+        ...empty,
         ...teamlessFor(show, n).map((g): Cell => ({ id: g.leagueId, name: g.name, unset: g.pace?.team ? "Pick a team" : "See it" })),
-        ...paced.map((g): Cell => (movedIn(g) ? { id: g.leagueId, name: g.name, text: IN_WORDS[moveWordOf(g) ?? ""] ?? "You’re in" } : { id: g.leagueId, name: g.name, unset: NOW_WORDS[moveWordOf(g) ?? ""] ?? "Pick now" })),
-        ...(locking ? (locks ?? []) : []).map((l): Cell => (l.faces?.length ? { id: l.leagueId, name: l.name, faces: l.faces } : { id: l.leagueId, name: l.name, unset: "Pick now" })),
+        ...paced.filter((g) => !empties.has(g.leagueId)).map((g): Cell => (movedIn(g) ? { id: g.leagueId, name: g.name, text: IN_WORDS[moveWordOf(g) ?? ""] ?? "You’re in" } : { id: g.leagueId, name: g.name, unset: NOW_WORDS[moveWordOf(g) ?? ""] ?? "Pick now" })),
+        ...(locking ? (locks ?? []) : []).filter((l) => !empties.has(l.leagueId)).map((l): Cell => (l.faces?.length ? { id: l.leagueId, name: l.name, faces: l.faces } : { id: l.leagueId, name: l.name, unset: "Pick now" })),
       ].sort((a, b) => Number(!!b.unset) - Number(!!a.unset));
   const waits = locking && !locks && !plain;
   const places = waits ? (show.play ?? []).filter((g) => !g.archived && !g.stageOf).length : cells.length;

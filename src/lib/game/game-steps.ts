@@ -1,6 +1,6 @@
 import { countsOf } from "@/lib/sports/fantasy";
 import { addsUp } from "@/lib/sports/few-counts";
-import { kindOf, winOf, type Spec, type WinWay } from "./game-board";
+import { holdsPaid, kindOf, winOf, type Spec, type WinWay } from "./game-board";
 import { endOf, startOf } from "./spans";
 
 // How a game goes, in three (docs/design-round/game-board-shape.md, "Start a game"): what you do, what happens, how it's won. Read off the game itself, so whatever's changed in it is said
@@ -26,7 +26,7 @@ function first(s: Spec, part: string): string {
     case "pick":
       return `Pick ${n === 1 ? "one" : n}${each}`;
     case "draft":
-      if (s.get.budget) return s.get.order === "auction" ? `Bid for ${n}` : `Buy ${n}`;
+      if (s.get.budget) return s.get.order === "auction" ? `Bid for ${n}` : holdsPaid(s) ? `Pick ${n} for $${s.get.budget.total ?? 100}` : `Buy ${n}`;
       return s.get.order === "draw" ? `Get dealt ${n}` : s.get.order === "snake" || !s.get.order ? `Draft ${n}` : `Pick any ${n}`;
     default: {
       const asks = ((s.ask ?? []) as Ask[]).filter((q) => q.answer !== "ticket");
@@ -49,7 +49,7 @@ function first(s: Spec, part: string): string {
 }
 /** Somebody new for one who goes, as they go: not once, at a stage further on (Outlast's). */
 const replaces = (s: Spec) => ((w) => !!w && !w.from && (w.replace === "always" || w.replace === "whenShort"))(s.extras?.waivers as { replace?: string; from?: unknown } | null | undefined);
-function then(s: Spec, sport: string | null): string {
+function then(s: Spec, sport: string | null, part: string): string {
   const st = s.score ?? {};
   const n = Number(s.get?.each ?? 1);
   if (Array.isArray(s.stages)) return (s.stages as { alongside?: boolean }[]).some((x) => x.alongside) ? "It all adds up" : "Then start again";
@@ -59,6 +59,9 @@ function then(s: Spec, sport: string | null): string {
   if (st.roles) return `Find the ${String(st.roles.name ?? "traitor").trim().toLowerCase().split(" ").pop() || "traitor"}`;
   if (st.lives) return "Miss, lose a life";
   if (st.by === "survive") return st.means === "scores" ? "They have to score" : "They have to last";
+  // (Three people for $100: what's yours to do after you've picked them, where there's an episode after.)
+  const change = holdsPaid(s) && !one(s) ? Number((s.extras?.waivers as { windows?: { swaps?: number } } | null | undefined)?.windows?.swaps ?? 1) : 0;
+  if (change) return change >= n ? "Change who you like" : `Change ${change === 1 ? "one" : change} each ${part}`;
   // (A team that's all in play, where one who goes is replaced: it's what you do after the draft. Where some of them sit, who plays is said first.)
   if (!sport && !one(s) && kindOf(s) === "draft" && replaces(s)) return "Lose one, pick another";
   if (kindOf(s) === "pick" && (s.get as { repeat?: string }).repeat && (s.get as { repeat?: string }).repeat !== "any" && !one(s)) return "Nobody twice";
@@ -76,4 +79,4 @@ function last(s: Spec): string {
   const won = winOf(s);
   return WON[won.draw.way] ?? won.name;
 }
-export const stepsOf = (s: Spec, o: { part: string; sport?: string | null }): [string, string, string] => [first(s, o.part), then(s, o.sport ?? null), last(s)];
+export const stepsOf = (s: Spec, o: { part: string; sport?: string | null }): [string, string, string] => [first(s, o.part), then(s, o.sport ?? null, o.part), last(s)];

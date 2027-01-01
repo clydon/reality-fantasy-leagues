@@ -26,6 +26,8 @@ export interface FactScore {
   group?: string;
   /** What it says of it when it's opened, where no moment does (a price's move). */
   note?: string;
+  /** They went home, and this was paid for them: it's there to spend again (a game you pay for people in, while there's an episode left). */
+  back?: number;
 }
 /** An answer to one question: somebody, or a word. */
 export interface FactSaid {
@@ -335,8 +337,10 @@ export function factsIn(o: {
     const tells = telling(view);
     // A market's night is what everybody's people went up and down by, and what trading cost.
     const prices = table.unit === "worth" ? [Math.max(0, n - 1), n].map((k) => StateLogic.PriceLogic.prices(StateLogic.GhostLogic.viewFor(full, me, k)) as Map<string, number>) : null;
+    const pays = StateLogic.PaidLogic.on(view) && !StateLogic.gameOver(view);
     each((p) => {
       if (p.cut !== undefined && p.cut < n) return {};
+      const back = pays ? new Map((StateLogic.PaidLogic.seat(view, p.id, n)?.gone ?? []).map((h) => [h.id, h.paid] as const)) : null;
       const b = teamEpisodeBreakdown(view, ep.id, p.id);
       if (prices) {
         const scored = [...b.started, ...b.benched].map(({ c }): FactScore => { const [was, now] = prices.map((x) => x.get(c.id) ?? 0); return { id: face(c), points: round(now - was), why: [], note: now === was ? `Still $${now}` : `$${was} to $${now}` }; });
@@ -344,7 +348,7 @@ export function factsIn(o: {
         return { scored, ...(rest ? { more: [{ label: "Trades", points: rest }] } : {}) };
       }
       const times = (c: Castaway) => (b.captain === c.id ? b.captainTimes * b.times : b.times);
-      const line = (l: TeamEpisodeLine, bench = false): FactScore => ({ id: face(l.c), points: l.points, why: toldItems(l.items, (t) => tells(l.c, t)).filter((x) => x.points), ...(bench ? { bench: true as const } : {}), ...(!bench && times(l.c) !== 1 ? { times: times(l.c) } : {}) });
+      const line = (l: TeamEpisodeLine, bench = false): FactScore => ({ id: face(l.c), points: l.points, why: toldItems(l.items, (t) => tells(l.c, t)).filter((x) => x.points), ...(bench ? { bench: true as const } : {}), ...(!bench && times(l.c) !== 1 ? { times: times(l.c) } : {}), ...(!bench && back?.has(l.c.id) ? { back: back.get(l.c.id)! } : {}) });
       const groups = b.slots.filter((s) => s.members.length).map((s): FactScore => ({ id: face(s.members[0]), points: s.points, why: [], ...(s.group ? { group: s.group } : {}) }));
       const scored = [...b.started.map((l) => line(l)), ...groups];
       const rest = round((p.night ?? 0) - scored.reduce((t, x) => t + x.points, 0) - b.predictions);

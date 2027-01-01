@@ -107,7 +107,7 @@ function nightState(show: ShowData, open: Move[]): StripState | null {
   if (n != null && (!up || (up.live ? up.number === n : up.number > n))) {
     // The episode's own moves lead (they're the ones before you start watching); anything else due (a replacement owed) after them.
     const due = [...open].sort((a, b) => Number(!!b.late) - Number(!!a.late));
-    const replace = due.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, drop: m.drop }));
+    const replace = due.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, drop: m.drop, drops: m.drops, first: m.first }));
     const groups = verbed(show, nightGroups(show, n, new Set(due.filter((m) => m.kind !== "pickup").map((m) => m.leagueId)), replace), due);
     groups.push(...askGroups(show, n, due).map((g) => ({ ...g, go: (push: (href: string) => void) => openAsk(show, g.leagueId, push) })));
     if (!groups.length && !due.length) return null;
@@ -712,7 +712,7 @@ const missedIn = (g: NightGroup) => (g.kind === "pick" || g.kind === "lineup") &
 
 /** What's still to set, in words, for Lock in's ask: "Pool Party · no pick", "Lineup League · 1 open slot". */
 const unsetWords = (g: NightGroup) =>
-  `${g.name} · ${g.kind === "ask" ? (g.note ?? "").replace(/^./, (c) => c.toLowerCase()) : g.kind === "replace" ? `nobody in for ${g.left ?? "who left"}` : g.kind === "pick" ? "no pick" : g.open ? `${g.open} open ${g.open === 1 ? "slot" : "slots"}` : "not set for this episode"}`;
+  `${g.name} · ${g.kind === "ask" ? (g.note ?? "").replace(/^./, (c) => c.toLowerCase()) : g.kind === "replace" ? (g.first ? (g.faces.length ? `${g.open} still to pick` : "nobody picked") : `nobody in for ${g.left ?? "who left"}`) : g.kind === "pick" ? "no pick" : g.open ? `${g.open} open ${g.open === 1 ? "slot" : "slots"}` : "not set for this episode"}`;
 
 /** The plate's line: how many are left, else what's true of them. A game that asks nothing (an Outlast team) isn't "All set", and a pick that
  *  never went in isn't either; with nothing you could still change, there's nothing to do, and it says that (never "Locked"). */
@@ -750,7 +750,7 @@ function NightRow({ g, stand, plate, all, onGo }: { g: NightGroup; /** Its first
       : missedIn(g)
         ? g.kind === "pick" ? "No pick went in" : "No lineup went in"
         : g.kind === "replace"
-          ? `${g.left ?? "Someone"} left · pick who comes in`
+          ? g.first ? "Your team to pick" : `${g.left ?? "Someone"} left · pick who comes in`
           : g.kind === "ask" || (g.kind === "none" && !who.length)
             ? (g.note ?? null)
             : !who.length

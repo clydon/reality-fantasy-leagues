@@ -344,7 +344,7 @@ export interface CallsRead {
   calls: CallView[];
   /** Calls tonight: each person's right calls among the decided ones you may see. */
   tally: { who: string; name: string; you: boolean; points: number }[];
-  /** Take a sip on it, as you may see it (sip.ts); null: nobody's dealt one. */
+  /** Take a sip on it (sip.ts); null: there's no list. */
   sip: SipRead | null;
   /** The night's polls (night-polls.ts), while you're watching it; null otherwise. */
   polls: PollsRead | null;
@@ -353,8 +353,7 @@ export interface CallsRead {
 }
 
 /** Take a sip on the episode, on the couch they're heard by there: watched privately, or not on their shows, their own. */
-const sipOn = async (user: SessionUser, seasonId: string, n: number, couch: string | null, aired: number, at: number | null, airing: Airing | null, says: SaysCopy) =>
-  sipRead(user, { season: { id: seasonId, n }, couch: await heardBy(user.id, seasonId, couch), aired, ...(airing ? { airing, says } : {}) }, at);
+const sipOn = async (user: SessionUser, seasonId: string, n: number, couch: string | null) => sipRead(user, { season: { id: seasonId, n }, couch: await heardBy(user.id, seasonId, couch) });
 
 /**
  * What's offered at your point (`at`: your clock, ms; none outside the live view) and the episode's calls as you may see them:
@@ -379,7 +378,7 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
           [seasonId, n, couch, user.id]
         )
       : Promise.resolve(null),
-    before ? null : sipOn(user, seasonId, n, couch, aired, at, airing, q),
+    before ? null : sipOn(user, seasonId, n, couch),
   ]);
   // (With where they are: somebody who's seen it hears whatever was said late.)
   const asked = at === null || !to ? null : pollsRead(user, seasonId, n, couch, { at, seen: where.seen, shut: shutOf(q.shut), where: to }).catch((e) => (console.error("[night-polls]", e), null));
@@ -473,11 +472,11 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
   // lookAgain): further off, it would say when something's been called or scored.
   const taps = results.here.flatMap((r) => r.taps.filter((tap) => !tap.takenBack).flatMap((tap) => [tap.at, tap.at + LATE_MS]));
   const next: NightNext = {
-    ms: at === null ? null : lookAgain(firstAfter([...moments, ...taps, endMs, sipping?.next, ...((await asked)?.next ?? [])], at), at),
+    ms: at === null ? null : lookAgain(firstAfter([...moments, ...taps, endMs, ...((await asked)?.next ?? [])], at), at),
     wall: firstAfter([soon?.rows[0]?.t ? Number(soon.rows[0].t) + 10_000 + 250 : null, early ? finalAt : null], now.getTime()),
   };
   const night = await asked;
-  return { offers, people, polls: night && { polls: night.polls, people: night.people }, out: [...goneAt(results.here, where.seen ? Infinity : at ?? 0)], calls: views, tally: t.map((x) => ({ who: x.userId, name: names.get(x.userId)?.name ?? "Someone", you: !!names.get(x.userId)?.you, points: x.points })), sip: sipping?.sip ?? null, next };
+  return { offers, people, polls: night && { polls: night.polls, people: night.people }, out: [...goneAt(results.here, where.seen ? Infinity : at ?? 0)], calls: views, tally: t.map((x) => ({ who: x.userId, name: names.get(x.userId)?.name ?? "Someone", you: !!names.get(x.userId)?.you, points: x.points })), sip: sipping, next };
 }
 
 export interface MakeBody extends SaysCopy {

@@ -1,13 +1,13 @@
-// Dev-only: Take a sip on the app's own pages, looked at (docs/PLAN-show-calls.md, "Take a sip"): the deal, the tiles in the watch along with somebody's sip said over them, somebody behind, the end,
-// Write one, the door in Make a game and Start a game's, on a real show (or an NFL or NBA game replayed as if it's on), for one person, three or twelve, at a phone's width. No build and no dev server:
-// page-here.js draws this checkout's own source. What friends do is done through the routes, signed in as them.
+// Dev-only: Take a sip's list on the app's own pages, looked at and tapped (docs/design-round/take-a-sip-list-spec.md): its door on Tonight, on a real game's page, in the watch along and in Start a
+// game; the list stood up and on its side; a line swapped, one of your own, New list and Undo; a friend's change coming in; the picture that's sent; no signal. On real shows, or an NFL or NBA game
+// replayed as if it's on. No build and no dev server: page-here.js draws this checkout's own source. What a friend does is done through the routes, signed in as them.
 //
-//   node scripts/dev-test/sip-look.js --source=restore_522 [--shows=survivor:51:8,below-deck:13:6,harry-potter:1:3] [--sports=nfl,nba] [--people=1,3,12] [--sizes=412x760,320x568] [--port=3171]
-//        [--out=.ui-atlas/sip] [--only=deal,write,live,behind,late,end,door,start] [--slow]
+//   node scripts/dev-test/sip-look.js --source=restore_577 [--shows=survivor:51:8,harry-potter:1:3] [--sports=nfl,nba] [--sizes=412x760,390x760,360x640] [--port=3171] [--out=.ui-atlas/sip]
+//        [--only=tonight,list,swap,new,sideways,send,watch,start,lost]
 //
 // --source: a local copy of the site to take the shows from: only a show's own tables are read, never a person's. An episode is put on air 50 minutes ago, with nothing after it. Each picture is
-// <out>/<show>-<people>-<width>-<what>.png; page errors and anything wider than the phone are printed, and so is what a tap took to show. zt-sip- shows and zt_sip_ people, on a local database
-// (AUTH_DATABASE_URL, migrated), taken out at the end. It opens a browser: run it in its turn.
+// <out>/<show>-<width>-<what>.png; it says how tall the letters come out, and a line that's cut, wraps or runs past the phone is printed, as is a page error. zt-sip- shows and zt_sip_ people, on a
+// local database (AUTH_DATABASE_URL, migrated), taken out at the end. It opens a browser: run it in its turn.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
@@ -28,11 +28,7 @@ process.env.SIGN_IN_RETRY = "1";
 const { open, api } = require("./browser");
 const PASS = "zt-pass-12345";
 const MIN = 60_000;
-/** The drawing's three first, then names of every length. */
-const WHO = [
-  ["alex", "Alex", "fox", "#30aff8"], ["rose", "Rose", "owl", "#c57eda"], ["mo", "Mo", "bear", "#f2804b"], ["christopher", "Christopher"], ["priya", "Priya"], ["jo", "Jo"], ["maximilian", "Maximilian"],
-  ["dana", "Dana"], ["theo", "Theo"], ["nina", "Nina"], ["omar", "Omar"], ["beatriz", "Beatriz"],
-];
+const WHO = [["alex", "Alex", "fox", "#30aff8"], ["rose", "Rose", "owl", "#c57eda"], ["mo", "Mo", "bear", "#f2804b"]];
 const id = () => Array.from(crypto.randomBytes(24), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 const uname = (who) => `zt_sip_${who}`;
 let bad = 0;
@@ -100,149 +96,210 @@ async function showOf(src, pool, slug, season, ep) {
 
 // ---------- a person's phone ----------
 
-const wide = (page) => page.evaluate(() => [...document.querySelectorAll("[data-sip-foot] *, [data-sip-deal] *, [data-sip-end] *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && getComputedStyle(e).position !== "absolute").slice(0, 3).map((e) => e.className?.toString().slice(0, 60)));
-/** Words cut off: a tile's, a card's. */
-const cut = (page) => page.evaluate(() => [...document.querySelectorAll("[data-sip-tile] b, [data-sip-card] b, [data-sip-strip] b, [data-sip-strip] span")].filter((e) => e.scrollHeight > e.clientHeight + 3 && getComputedStyle(e).overflow !== "visible").map((e) => e.textContent));
+/** Each line: what it says, how big its letters are and how tall a capital is, and whether it's one line, whole, inside the phone, with room for a thumb. */
+const lines = (page) =>
+  page.evaluate(() => {
+    const g = document.createElement("canvas").getContext("2d");
+    return [...document.querySelectorAll("[data-sip-line]")].map((b) => {
+      const [w, r, t] = [b.querySelector("[data-fit]"), b.querySelector("[data-fit]").getBoundingClientRect(), b.getBoundingClientRect()];
+      const s = getComputedStyle(w);
+      g.font = `${s.fontWeight} 100px ${s.fontFamily}`;
+      return { words: w.textContent, px: parseFloat(s.fontSize), cap: Math.round((g.measureText("H").actualBoundingBoxAscent / 100) * parseFloat(s.fontSize)), ok: r.height < parseFloat(s.fontSize) * 1.6 && r.left >= 0 && r.right <= innerWidth - 8 && r.top >= 0 && r.bottom <= innerHeight && t.height >= 40 };
+    });
+  });
+/** Two things you can tap, one over the other. */
+const over = (page) =>
+  page.evaluate(() => {
+    const all = [...document.querySelectorAll("[data-start-frame='sip'] button")].map((e) => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.height);
+    return all.flatMap(([t, r], i) => all.slice(i + 1).filter(([, x]) => r.left < x.right - 1 && x.left < r.right - 1 && r.top < x.bottom - 1 && x.top < r.bottom - 1).map(([u]) => `${t} / ${u}`));
+  });
 
-async function look(world, users, who, couchId, size) {
+async function look(world, users, couchId, size) {
   const [width, height] = size.split("x").map(Number);
-  const tag = `${world.key}-${who.length}-${width}`;
-  const phone = await open({ user: uname(who[0]), pass: PASS, width, height, headers: world.headers, keep: false });
+  const tag = `${world.key}-${width}`;
+  const phone = await open({ user: uname("alex"), pass: PASS, width, height, headers: world.headers, keep: false });
   const { page } = phone;
   await page.context().addCookies([{ name: "gys_tour", value: "off", url: process.env.BASE }]);
+  // What a phone has that this one hasn't: the screen held on (counted), and something to share with (kept).
+  await page.addInitScript(() => {
+    window.zt = { lit: 0, sent: null };
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request: async () => { window.zt.lit++; const s = new EventTarget(); s.released = false; s.release = async () => { if (!s.released) { s.released = true; window.zt.lit--; s.dispatchEvent(new Event("release")); } }; return s; } } });
+    navigator.canShare = () => true;
+    navigator.share = async ({ files }) => { const r = new FileReader(); await new Promise((ok) => { r.onload = ok; r.readAsDataURL(files[0]); }); window.zt.sent = r.result; };
+  });
   const shot = async (what) => {
-    await page.waitForTimeout(450);
-    const [w, c] = [await wide(page), await cut(page)];
-    if (w.length || c.length) say(false, `${tag} ${what}: ${w.length ? `wider than the phone: ${w.join(" | ")} ` : ""}${c.length ? `cut: ${c.join(" | ")}` : ""}`);
+    await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(OUT, `${tag}-${what}.png`) });
   };
-  const friends = {};
-  for (const w of who.slice(1, 4)) friends[w] = await api({ user: uname(w), pass: PASS, headers: world.headers, keep: false });
-  const at = world.kind === "show" ? 31 * MIN + 20_000 : null;
-  const base = world.kind === "show" ? `/api/seasons/${world.seasonId}/watch/${world.n}/sip?${couchId ? `couch=${couchId}` : ""}` : `/api/sports/sip?league=${encodeURIComponent(world.league)}&event=${world.event}${couchId ? `&couch=${couchId}` : ""}`;
-  /** Everybody else has it open too. */
-  const here = async () => {
-    for (const f of Object.values(friends))
-      if (world.kind === "show") await f.call("POST", base.replace("/sip?", "/session?"), { at, mode: "stream", running: true, ad: false });
-      else await f.call("GET", `/api/sports/league/chat?league=${encodeURIComponent(world.league)}&couch=${couchId}&on=${world.event}`);
+  const friend = await api({ user: uname("rose"), pass: PASS, headers: world.headers, keep: false });
+  const at = 31 * MIN + 20_000;
+  const base = world.kind === "show" ? `/api/seasons/${world.seasonId}/watch/${world.n}/sip?couch=${couchId}` : `/api/sports/sip?league=${encodeURIComponent(world.league)}&event=${world.event}&couch=${couchId}`;
+  const theirs = async () => (await friend.call("GET", base)).body.sip;
+  const list = () => page.locator("[data-sip-list]");
+  const now = () => page.locator("[data-sip-line]").evaluateAll((l) => l.map((e) => e.getAttribute("data-sip-line")));
+  const up = async () => {
+    await page.locator("[data-sip-line]").first().waitFor({ timeout: 20_000 });
+    await page.waitForTimeout(700);
+  };
+  const reads = async (what) => {
+    const l = await lines(page);
+    const bad = [...l.filter((x) => !x.ok).map((x) => x.words), ...(await over(page))];
+    say(l.length === 7 && !bad.length && new Set(l.map((x) => x.px)).size === 1, `${tag} ${what}: seven lines, each whole on one line, letters ${l[0]?.px} px (a capital ${l[0]?.cap} px)${bad.length ? `: NOT ${bad.join(" | ")}` : ""}`);
+  };
+  const gone = async () => {
+    await page.goBack();
+    await list().waitFor({ state: "detached", timeout: 5_000 }).catch(() => say(false, `${tag}: Back didn't close it`));
   };
   try {
-    await here();
-    // ---------- into it ----------
-    if (world.kind === "show") {
-      await page.goto(`${process.env.BASE}/show/${world.seasonId}/tonight`);
-      await page.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [`gys-watch:${world.seasonId}:${world.n}`, { at, mode: "stream", clock: { at, since: Date.now() }, savedAt: Date.now(), runtimeMs: world.runtime * MIN }]);
-      if (want("start")) await start(page, phone, world, shot);
-      await page.goto(`${process.env.BASE}/show/${world.seasonId}/tonight?page=watch&ep=${world.n}`);
-      await page.locator("[data-watch-start] button").first().waitFor();
-      await phone.quiet();
-      await page.locator("[data-start-carry], [data-start-foot] button").first().click();
-    } else await page.goto(`${process.env.BASE}/home?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}&go=live`);
-    await page.locator("[data-call-game], [data-live-calls]").first().waitFor({ timeout: 30_000 });
+    // ---------- its door, where the night is ----------
+    await page.goto(world.kind === "show" ? `${process.env.BASE}/show/${world.seasonId}/tonight` : `${process.env.BASE}/league/${world.league}/game/${world.event}`);
+    const door = page.locator("[data-sip-door]");
+    await door.waitFor({ timeout: 30_000 });
     await phone.quiet();
+    await door.scrollIntoViewIfNeeded();
+    console.log(`     ${tag}: its door says ${(await door.innerText()).replace(/\n/g, " · ")}`);
+    if (want("tonight")) await shot("door");
+    await door.dblclick();
+    await up();
+    await reads("the list");
+    say((await now()).join() === (await theirs()).list.map((l) => l.words).join(), `${tag}: a friend has the same one`);
+    say((await page.evaluate(() => window.zt.lit)) === 1, `${tag}: the screen's held on`);
+    if (want("list")) await shot("list");
 
-    // ---------- the door, and the deal ----------
-    await page.locator("[data-call-game], [data-live-calls]").first().click();
-    const row = page.locator("[data-sip-open]");
-    await Promise.race([row.waitFor(), page.locator("[data-sip-cards]").waitFor()]).catch(() => {});
-    if (await row.count()) {
-      if (want("door")) await shot("door");
-      await row.click();
-    }
-    await page.locator("[data-sip-cards]").waitFor();
-    if (want("deal")) await shot("deal");
-    const words = () => page.locator("[data-sip-card] > b, [data-sip-all] b.type-head").allTextContents();
-    const was = await words();
-    await page.waitForTimeout(600);
-    await page.locator("[data-sip-again]").click();
-    await page.waitForTimeout(400);
-    const now = await words();
-    say(!now.some((x) => was.includes(x)), `${tag}: Deal again: ${now.join(" / ")}`);
-    if (want("write")) {
-      await page.locator("[data-sip-write]").click();
-      await page.locator("[data-sip-words]").fill("Somebody says “at the end of the day”");
+    // ---------- a line changed: by a friend, by you, in your own words ----------
+    if (want("swap")) {
+      const was = await now();
+      await friend.call("POST", base, { line: was[1], words: "Somebody at the door" });
+      const from = Date.now();
+      await page.locator("[data-sip-line='Somebody at the door']").waitFor({ timeout: 15_000 }).then(() => console.log(`     ${tag}: a friend's change came in ${Date.now() - from} ms`), () => say(false, `${tag}: a friend's change never came`));
+      await page.locator("[data-sip-line]").nth(2).dblclick();
+      await page.locator("[data-sip-swap] button").first().waitFor();
+      await page.waitForTimeout(500);
+      say((await now())[2] === was[2], `${tag}: a double tap on a line opens it, and picks nothing`);
+      const here = await now();
+      const others = await page.locator("[data-sip-swap] button").allTextContents();
+      say(others.length === 5 && !others.some((w) => here.includes(w)), `${tag}: five others: ${others.join(" / ")}`);
+      await shot("swap");
+      await page.locator("[data-sip-swap] button").nth(3).click();
+      await page.waitForTimeout(120);
+      say((await now())[2] === others[3], `${tag}: picked, it's there at once`);
+      await page.waitForTimeout(900);
+      say((await theirs()).list[2].words === others[3], `${tag}: ...and on the friend's`);
+      await page.locator("[data-sip-line]").nth(0).click();
+      const box = page.locator("input[aria-label='Or write your own']");
+      await box.fill("Dad falls asleep");
       await shot("write");
-      await page.locator("[data-sip-write-save]").click();
-      await page.locator("[data-sip-words]").waitFor({ state: "detached" });
-      await shot("deal-written");
+      await box.press("Enter");
+      await page.locator("[data-sip-line='Dad falls asleep']").waitFor({ timeout: 5_000 });
+      await box.waitFor({ state: "detached" });
+      await reads("with somebody's own");
     }
-    await page.locator("[data-sip-go]").click();
-    await page.locator("[data-sip-foot]").waitFor();
-    // (Twelve on a couch: the rest are dealt in as they open it.)
-    for (const w of who.slice(4)) await (await api({ user: uname(w), pass: PASS, headers: world.headers, keep: false })).call("POST", base, { in: true, at: at ?? Date.now() });
-    await phone.quiet();
-    await page.waitForTimeout(who.length > 4 ? 6000 : 300);
 
-    // ---------- live ----------
-    const tiles = page.locator("[data-sip-tile]");
-    const n = await tiles.count();
-    const from = Date.now();
-    await tiles.nth(0).click();
-    await page.waitForFunction(() => document.querySelector("[data-sip-count='1']"));
-    say(Date.now() - from < 400, `${tag}: a tile answers in ${Date.now() - from} ms`);
-    if (want("live")) await shot("live-yours");
-    await page.waitForTimeout(1500);
-    if (n > 2) await tiles.nth(1).click();
-    await page.waitForTimeout(900);
-    await tiles.nth(0).click();
-    const [first] = Object.values(friends);
-    await here();
-    if (first) {
-      // A friend sees somebody else's.
-      const sip = (await first.call("GET", `${base}&at=${at ?? Date.now()}`)).body.sip;
-      const theirs = sip.cards.filter((c) => c.who !== "all" && !c.who.includes(users[who[0]]));
-      const card = theirs[Math.min(1, theirs.length - 1)] ?? sip.cards.at(-1);
-      const pos = () => page.evaluate(() => Number(document.querySelector("[data-watch-clock]")?.getAttribute("data-watch-clock") ?? 0) * 1000);
-      const t = world.kind === "show" ? (await pos()) - 1000 : Date.now();
-      await page.waitForTimeout(7200);
-      const sent = Date.now();
-      await first.call("POST", base, { tap: card.id, at: t + (world.kind === "show" ? 7000 : 0), key: crypto.randomUUID(), tapped: Date.now() });
-      await page.locator("[data-sip-strip]").waitFor({ timeout: 20_000 }).catch(() => say(false, `${tag}: a friend's never came`));
-      console.log(`     ${tag}: a friend's came in ${Date.now() - sent} ms: ${await page.locator("[data-sip-strip]").innerText().catch(() => "")}`.replace(/\n/g, " · "));
-      if (want("live")) await shot("live");
-      await page.waitForTimeout(7200);
-      await first.call("POST", base, { tap: sip.cards.find((c) => c.who === "all").id, at: world.kind === "show" ? (await pos()) - 500 : Date.now(), key: crypto.randomUUID(), tapped: Date.now() });
-      await page.locator("[data-sip-strip]").waitFor({ timeout: 20_000 }).catch(() => {});
-      if (want("live")) await shot("live-everybody");
-    } else if (want("live")) {
-      await tiles.last().click();
-      await shot("live");
+    // ---------- another list, and back ----------
+    if (want("new")) {
+      const was = await now();
+      await page.getByRole("button", { name: "New list" }).dblclick();
+      await page.locator("[data-sip-undo]").waitFor({ timeout: 5_000 });
+      await page.waitForTimeout(900);
+      const next = await now();
+      say((await theirs()).round === 2 && next.filter((w) => was.includes(w)).length <= 3, `${tag}: New list, tapped twice, is one new list: ${next.join(" / ")}`);
+      await reads("a new list");
+      await shot("new");
+      await page.locator("[data-sip-undo]").click();
+      await page.locator("[data-sip-undo]").waitFor({ state: "detached" });
+      say((await now()).join() === was.join(), `${tag}: Undo: the one before, as it was`);
     }
-    const count = () => page.locator("[data-sip-count]").evaluateAll((els) => els.reduce((s, e) => s + Number(e.getAttribute("data-sip-count")), 0));
-    const b4 = await count();
-    await page.locator("[data-sip-undo]").click();
-    await page.waitForTimeout(250);
-    say((await count()) === b4 - 1, `${tag}: Undo takes the last of yours back`);
+
+    // ---------- on its side ----------
+    if (want("sideways"))
+      for (const [w, h] of [[844, 390], [640, 320]]) {
+        await page.setViewportSize({ width: w, height: h });
+        await page.locator("[data-sip-list='sideways']").waitFor();
+        await page.waitForTimeout(300);
+        await reads(`on its side, ${w} by ${h}`);
+        await shot(`sideways-${w}`);
+        if (w === 844) {
+          await page.locator("[data-sip-line]").nth(1).click();
+          await page.locator("[data-sip-swap] button").first().waitFor();
+          await shot("sideways-swap");
+          await page.goBack();
+          await page.locator("[data-sip-swap]").waitFor({ state: "detached" });
+        }
+        await page.setViewportSize({ width, height });
+        await page.locator("[data-sip-list='up']").waitFor();
+      }
+
+    // ---------- sent ----------
+    if (want("send")) {
+      await page.waitForTimeout(900);
+      await page.getByRole("button", { name: "Send it" }).click();
+      await page.waitForFunction(() => window.zt.sent, null, { timeout: 10_000 });
+      const sent = await page.evaluate(() => window.zt.sent);
+      fs.writeFileSync(path.join(OUT, `${tag}-sent.png`), Buffer.from(sent.split(",")[1], "base64"));
+      say(sent.startsWith("data:image/png"), `${tag}: Send it: a picture, ${Math.round((sent.length * 3) / 4 / 1024)} KB`);
+    }
+    await gone();
+    say((await page.evaluate(() => window.zt.lit)) === 0 || world.kind === "sport", `${tag}: put away, the screen may sleep again`);
+
+    // ---------- Start a game ----------
+    if (want("start") && world.kind === "show") {
+      await page.goto(`${process.env.BASE}/show/${world.seasonId}/games`);
+      await phone.quiet();
+      // (With nothing going there the wall's on the tab itself; with a game, it's behind Start a game.)
+      await page.locator("[data-wall], [data-start-a-game]").first().waitFor({ timeout: 30_000 });
+      if (!(await page.locator("[data-wall]").count())) await page.locator("[data-start-a-game]").click();
+      await page.locator("[data-wall]").waitFor({ timeout: 20_000 });
+      await phone.quiet();
+      if (await page.locator("[data-length='next']").count()) await page.locator("[data-length='next']").click();
+      const tile = page.locator("[data-kind='sip']");
+      await tile.scrollIntoViewIfNeeded();
+      await shot("start-wall");
+      await tile.click();
+      await up();
+      await reads("from Start a game");
+      await gone();
+      say(await page.locator("[data-wall]").isVisible(), `${tag}: Back is Start a game`);
+    }
+
+    // ---------- from inside the watch along, and Back to it ----------
+    if (want("watch")) {
+      if (world.kind === "show") {
+        await page.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [`gys-watch:${world.seasonId}:${world.n}`, { at, mode: "stream", clock: { at, since: Date.now() }, savedAt: Date.now(), runtimeMs: world.runtime * MIN }]);
+        await page.goto(`${process.env.BASE}/show/${world.seasonId}/tonight?page=watch&ep=${world.n}`);
+        await page.locator("[data-watch-start] button").first().waitFor();
+        await phone.quiet();
+        await page.locator("[data-start-carry], [data-start-foot] button").first().click();
+      } else await page.goto(`${process.env.BASE}/home?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}&go=live`);
+      const make = page.locator("[data-call-game], [data-live-calls]").first();
+      await make.waitFor({ timeout: 30_000 });
+      await phone.quiet();
+      say(!(await page.locator("[data-sip-foot], [data-sip-tile]").count()), `${tag}: nothing of it's over the talk`);
+      await make.click();
+      await page.locator("[data-sip-open]").waitFor();
+      await shot("watch-door");
+      await page.locator("[data-sip-open]").click();
+      await up();
+      await reads("over the watch along");
+      await gone();
+      say(await make.isVisible(), `${tag}: Back is the watch along`);
+    }
 
     // ---------- no signal ----------
-    if (want("late")) {
-      await page.context().setOffline(true);
-      const c0 = await count();
-      await page.waitForTimeout(700);
-      await tiles.nth(0).click();
-      await page.waitForTimeout(300);
-      say((await count()) === c0 + 1, `${tag}: with no signal it's on the tile all the same`);
-      await page.waitForTimeout(3000);
-      await shot("no-signal");
-      await page.context().setOffline(false);
-      await phone.quiet(1500);
-      await page.waitForTimeout(2500);
-      const theirs = first ? (await first.call("GET", `${base}&at=${world.kind === "show" ? 45 * MIN : Date.now()}`)).body.sip : null;
-      say((await count()) === c0 + 1 && (!theirs || Object.values(theirs.counts).reduce((a, x) => a + x, 0) >= c0 + 1), `${tag}: ...and it's there for the others once it's back`);
+    if (want("lost")) {
+      await page.goto(world.kind === "show" ? `${process.env.BASE}/show/${world.seasonId}/tonight` : `${process.env.BASE}/league/${world.league}/game/${world.event}`);
+      await door.waitFor({ timeout: 30_000 });
+      await phone.quiet();
+      await page.route("**/sip?**", (r) => r.abort());
+      await door.click();
+      await page.getByText("No signal. Try again").waitFor({ timeout: 10_000 });
+      await shot("lost");
+      await page.unroute("**/sip?**");
+      await page.getByText("No signal. Try again").click();
+      await up();
+      await reads("once there's a signal");
     }
-
-    // ---------- the end ----------
-    if (want("end") && world.kind === "show") {
-      await page.locator("[data-clock]").click();
-      await page.getByText(/^End/).last().click();
-      await page.locator("[data-sip-end]").waitFor();
-      await page.waitForTimeout(900);
-      await shot("end");
-      await page.locator("[data-sip-same]").click();
-      await page.locator("[data-sip-end]").waitFor({ state: "detached" });
-      await shot("end-after");
-    }
-    say(!phone.errors.filter((e) => !/ERR_INTERNET|Failed to fetch|net::/.test(e)).length, `${tag}: no page errors${phone.errors.length ? `: ${phone.errors.slice(0, 3).join(" | ").slice(0, 300)}` : ""}`);
+    const errors = phone.errors.filter((e) => !/zt-live\/players|ERR_INTERNET|ERR_FAILED|Failed to fetch|net::/.test(e));
+    say(!errors.length, `${tag}: no page errors${errors.length ? `: ${errors.slice(0, 3).join(" | ").slice(0, 400)}` : ""}`);
   } catch (e) {
     say(false, `${tag}: ${String(e.message).split("\n")[0]}`);
     await page.screenshot({ path: path.join(OUT, `${tag}-stuck.png`) }).catch(() => {});
@@ -252,89 +309,6 @@ async function look(world, users, who, couchId, size) {
   }
 }
 
-/** A real game that's over, opened by somebody who'd played along: what it did, once. And, before one starts, Start a game's one game, and its deal. */
-async function around(pool, live, sport, size) {
-  const [width, height] = size.split("x").map(Number);
-  const tag = `${sport}-3-${width}`;
-  const as = async (headers, f) => {
-    const phone = await open({ user: "zt_nd_alex", pass: PASS, width, height, headers });
-    await phone.page.context().addCookies([{ name: "gys_tour", value: "off", url: process.env.BASE }]);
-    try {
-      await f(phone.page, phone);
-    } catch (e) {
-      say(false, `${tag} around: ${String(e.message).split("\n")[0]}`);
-      await phone.page.screenshot({ path: path.join(OUT, `${tag}-around-stuck.png`) }).catch(() => {});
-    } finally {
-      await phone.close();
-    }
-  };
-  const settings = () => pool.query("UPDATE user_settings SET hide_sports_scores = false, tour_seen_at = now() WHERE user_id IN (SELECT id FROM \"user\" WHERE username LIKE 'zt\\_nd\\_%')");
-  const w = await live.up(pool, {
-    over: 4, speed: 1, sport,
-    before: async (b) => {
-      await settings();
-      if (want("start"))
-        await as(b.headers, async (page, phone) => {
-          await page.goto(`${process.env.BASE}/show/${b.seasonId}/games`);
-          await phone.quiet();
-          await page.evaluate(() => window.scrollTo(0, 0));
-          await page.locator("button:has-text('Start a game')").first().click();
-          await page.locator("[data-wall]").waitFor({ timeout: 20_000 });
-          await phone.quiet();
-          if (await page.locator("[data-length='game']").count()) await page.locator("[data-length='game']").click();
-          await page.locator("[data-kind='sip']").scrollIntoViewIfNeeded();
-          await page.waitForTimeout(500);
-          await page.screenshot({ path: path.join(OUT, `${tag}-start-wall.png`) });
-          await page.locator("[data-kind='sip']").click();
-          await page.locator("[data-sip-cards]").waitFor();
-          await page.waitForTimeout(500);
-          await page.screenshot({ path: path.join(OUT, `${tag}-start-deal.png`) });
-        });
-    },
-  });
-  try {
-    if (!want("end")) return;
-    const alex = await api({ user: "zt_nd_alex", pass: PASS, headers: w.headers });
-    const at = `/api/sports/sip?league=${encodeURIComponent(w.league)}&event=${w.event}&couch=${w.couchId}`;
-    const { rows } = await pool.query("SELECT user_id FROM couch_members WHERE couch_id = $1 ORDER BY role DESC LIMIT 3", [w.couchId]);
-    const put = ["A flag", "They show a coach’s face", "A punt"].slice(0, rows.length).map((words, i) => ({ words, who: [rows[i].user_id] }));
-    const { sip } = (await alex.call("POST", at, { put: [...put, { words: "A fumble", who: "all" }], round: 0, at: Date.now() })).body;
-    for (const [i, n] of [7, 5, 4, 1].entries()) for (let k = 0; k < n && sip.cards[i]; k++) await alex.call("POST", at, { tap: sip.cards[i].id, at: Date.now() - (k + 1) * 5 * MIN, key: crypto.randomUUID(), tapped: Date.now() - (k + 1) * 5 * MIN });
-    await as(w.headers, async (page) => {
-      await page.goto(`${process.env.BASE}/home?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}&go=live`);
-      await page.locator("[data-sip-end]").waitFor({ timeout: 30_000 });
-      await page.waitForTimeout(1200);
-      await page.screenshot({ path: path.join(OUT, `${tag}-end.png`) });
-      await page.locator("[data-sip-new]").click();
-      await page.locator("[data-sip-end]").waitFor({ state: "detached" });
-      await page.waitForTimeout(500);
-      await page.screenshot({ path: path.join(OUT, `${tag}-end-after.png`) });
-    });
-  } finally {
-    await live.down(pool, { ...w, appPool: null }); // (one of the process’s, for the next game)
-  }
-}
-
-/** Start a game's: what's for one night, then the deal. */
-async function start(page, phone, world, shot) {
-  await page.goto(`${process.env.BASE}/show/${world.seasonId}/games`);
-  await phone.quiet();
-  const door = page.locator("[data-start-game], [data-games-start], button:has-text('Start a game')").first();
-  await door.click();
-  await page.locator("[data-wall]").waitFor({ timeout: 20_000 });
-  await phone.quiet();
-  await page.locator("[data-length='next']").click();
-  const tile = page.locator("[data-kind='sip']");
-  await tile.scrollIntoViewIfNeeded();
-  await shot("start-wall");
-  await tile.click();
-  await page.locator("[data-sip-cards]").waitFor();
-  await shot("start-deal");
-  await page.locator("[data-sip-back]").click();
-  await page.locator("[data-wall]").waitFor();
-  await page.goBack().catch(() => {});
-}
-
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const pool = new Pool({ connectionString: DB });
@@ -342,35 +316,29 @@ async function start(page, phone, world, shot) {
   await down(pool);
   const server = await require("./page-here").serve({ port: PORT });
   try {
-    for (const size of list("sizes", "412x760"))
-      for (const count of list("people", "3").map(Number)) {
-        for (const s of list("shows", "survivor:51:8")) {
-          if (s === "none") continue;
-          const [slug, season, ep] = s.split(":");
-          const users = await people(pool);
-          const world = await showOf(src, pool, slug, Number(season), Number(ep));
-          const who = WHO.slice(0, count).map(([w]) => w);
-          const couchId = await couchOf(pool, users, who);
-          for (const w of who) await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3)", [users[w], world.seasonId, world.n - 1]);
-          const { sayOnNight } = require("./said-lines");
-          for (const [w, ms, text] of [["rose", 30.2, "he’s doing the voice again"], ["alex", 30.7, "Mo you’re going to need a refill"], ["mo", 31, "it’s ginger ale I’m fine"]]) if (who.includes(w)) await sayOnNight(pool, { seasonId: world.seasonId, episode: world.n, ms: Math.round(ms * MIN), userId: users[w], couchId, text });
-          await look(world, users, who, couchId, size);
-          await down(pool);
-        }
-        for (const sport of list("sports", "none")) {
-          if (sport === "none") continue;
-          const users = await people(pool);
-          const live = require("./sport-live-fixture");
-          const w = await live.up(pool, { into: 70, speed: 1, sport });
-          const who = WHO.slice(0, count).map(([x]) => x);
-          for (const x of who) await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member')", [w.couchId, users[x]]);
-          await look({ kind: "sport", key: sport, league: w.league, event: w.event, headers: w.headers }, users, who, w.couchId, size);
-          await live.down(pool, { ...w, appPool: null }); // (one of the process’s, for the next game)
-          await down(pool);
-          if (count === 3 && (want("end") || want("start"))) await around(pool, live, sport, size);
-          await down(pool);
-        }
+    for (const size of list("sizes", "412x760")) {
+      for (const s of list("shows", "survivor:51:8")) {
+        if (s === "none") continue;
+        const [slug, season, ep] = s.split(":");
+        const users = await people(pool);
+        const world = await showOf(src, pool, slug, Number(season), Number(ep));
+        const who = WHO.map(([w]) => w);
+        const couchId = await couchOf(pool, users, who);
+        for (const w of who) await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3)", [users[w], world.seasonId, world.n - 1]);
+        await look(world, users, couchId, size);
+        await down(pool);
       }
+      for (const sport of list("sports", "none")) {
+        if (sport === "none") continue;
+        const users = await people(pool);
+        const live = require("./sport-live-fixture");
+        const w = await live.up(pool, { into: 70, speed: 1, sport });
+        for (const [x] of WHO) await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member')", [w.couchId, users[x]]);
+        await look({ kind: "sport", key: sport, league: w.league, event: w.event, headers: w.headers }, users, w.couchId, size);
+        await live.down(pool, { ...w, appPool: null }); // (one of the process’s, for the next game)
+        await down(pool);
+      }
+    }
   } finally {
     await down(pool).catch((e) => console.error(e));
     await server.close();

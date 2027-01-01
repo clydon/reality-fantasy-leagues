@@ -4,7 +4,7 @@
 // none whose length they've typed; one whose length is a guess; one that stops for ads nobody can skip, its clock a little slow all evening; a recording whose owner skips the ads and never says so;
 // a shorter cut; a recording an hour late; and somebody who's never said. Where the ads really fell is
 // made up (--seed), and no phone knows it. Each of them says things and sends GIFs, scores moments (some of them the same one as somebody else), makes calls and
-// says how they went, answers the night's polls and taps Take a sip, and after every half minute everybody's phone asks as it does: what's new since, the results
+// says how they went, answers the night's polls, and after every half minute everybody's phone asks as it does: what's new since, the results
 // when they've moved, the calls. What it holds to:
 //   early       nothing reaches anybody whose own screen hasn't got there. (From somebody who's never said what their copy is, it's at their minute, as it always
 //               was: those are counted apart, and no promise is made of them.)
@@ -171,7 +171,6 @@ const SAID_NOTHING = "never said";
       if (!had || had.real > real) made.set(key, { what, real, by: p.id, kind: p.kind, w: now });
     };
     const whereIs = (p, w) => (w < p.start ? -1 : p.real(w - p.start));
-    const taps = [];
     const early = [];
     const late = new Map();
     const reached = (p, what, id, real) => {
@@ -190,7 +189,6 @@ const SAID_NOTHING = "never said";
       if (real < m.real && m.kind !== SAID_NOTHING) early.push({ what, from: m.kind, to: p.kind, min: +((m.real - real) / MIN).toFixed(1) });
     };
 
-    let dealt = null;
     let nextCall = 0;
     const calls = [];
     let polls = null;
@@ -246,18 +244,6 @@ const SAID_NOTHING = "never said";
         if (r.status === 200) keep("a poll", `${q.key} ${p.id}`, p, p.real(asked));
         else throw new Error(`a poll: ${r.status} ${r.text}`);
       }
-      // Take a sip: dealt by the second to arrive, and everybody taps what's everybody's.
-      if (!dealt && all.filter((x) => x.on).length >= 2) {
-        const b = ok(await p.ask("GET", `${base}/sip?couch=${couch}&bank=1`), "the bank");
-        const D = A.load("src/lib/game/sip/deal.ts");
-        const put = D.deal({ bank: b.bank, people: all.map((x) => x.id).slice(0, 12), seed: "zt" }).map(({ words, who }) => ({ words, who }));
-        dealt = ok(await p.ask("POST", `${base}/sip?couch=${couch}`, { put, round: 0, ...here }), "a deal").sip.cards.find((c) => c.who === "all").id;
-      }
-      if (dealt && m % 8 === p.i % 8) {
-        const r = ok(await p.ask("POST", `${base}/sip?couch=${couch}`, { tap: dealt, key: crypto.randomUUID(), tapped: Date.now(), ...here }), "a sip");
-        void r;
-        taps.push({ by: p.id, kind: p.kind, real });
-      }
     };
     // (A poll that's come up for them is put away, which shows what's been said to it.)
     const looks = async (p, own, real, open = false, t = now - p.start) => {
@@ -280,11 +266,6 @@ const SAID_NOTHING = "never said";
         if (x.decision?.answer) reached(p, "how a call went", x.id, real);
       }
       for (const q of c.polls?.polls ?? []) for (const g of q.given ?? []) if (made.has(`a poll ${q.key} ${g.userId}`)) reached(p, "a poll", `${q.key} ${g.userId}`, real);
-      // (Of the sips only how many: never more than have gone by.)
-      const n = Object.values(c.sip?.counts ?? {}).reduce((a, b) => a + b, 0);
-      const by = taps.filter((x) => x.by === p.id || x.kind === SAID_NOTHING || x.real <= real).length;
-      if (n > by) early.push({ what: "a sip", from: "?", to: p.kind, min: null });
-      p.sips = n;
       return r;
     };
 
@@ -306,7 +287,7 @@ const SAID_NOTHING = "never said";
       }
       for (const p of on) await looks(p, p.own(w - p.start), p.real(w - p.start));
     }
-    console.log(`(${made.size} things and ${taps.length} sips over ${Math.round(end / MIN)} minutes, in ${Math.round((realNow() - began) / 1000)} s)`);
+    console.log(`(${made.size} things over ${Math.round(end / MIN)} minutes, in ${Math.round((realNow() - began) / 1000)} s)`);
 
     // ---------- early ----------
     const sum = (xs) => Object.entries(xs.reduce((a, x) => ({ ...a, [`${x.what}, ${x.from} > ${x.to}`]: Math.max(a[`${x.what}, ${x.from} > ${x.to}`] ?? 0, x.min ?? 0) }), {})).map(([k, v]) => `${k}: up to ${v} min`);

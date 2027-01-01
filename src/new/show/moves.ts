@@ -227,7 +227,9 @@ export interface SheetTab {
 }
 
 /** The sheet's tabs: the games you play here (by name, or by league when two share a game). */
-export function sheetTabs(play: GameView[]): SheetTab[] {
+export function sheetTabs(games: GameView[]): SheetTab[] {
+  // (Three people for $100: whoever there is to pick is picked on its own page, with what everybody costs.)
+  const play = games.filter((g) => !g.cap);
   const tab = (g: GameView, kind: MovesTab): SheetTab => ({
     key: `${kind}:${g.leagueId}`,
     kind,
