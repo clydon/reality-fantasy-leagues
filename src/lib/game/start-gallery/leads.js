@@ -30,11 +30,11 @@ const FOR = {
   few: 'Pick once and forget it',
   hat: 'Nothing to pick at all',
   teams: 'For a bigger group',
-  fantasy: 'For who can’t get enough',
-  h2h: 'For who can’t get enough',
+  fantasy: 'For big fans',
+  h2h: 'For big fans',
   see: 'The easiest to start',
   majority: 'For people who know each other',
-  trivia: 'For who remembers everything',
+  trivia: 'For people who miss nothing',
   sip: 'No score to keep',
 };
 

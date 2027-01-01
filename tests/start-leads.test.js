@@ -29,7 +29,7 @@ const often = (x) => ({ seasons: 5, episodes: 60, leave: 1, moments: {}, ...x })
 test("where somebody goes home nearly every episode it's who lasts, a pick an episode, then lineups; two picks and head to head where few of them score", () => {
   const a = C.leadsHere(page({ often: often(SEEN) }), { from: 1, to: null });
   assert.deepEqual(ids(a), ["outlast", "picks", "fantasy"]);
-  assert.deepEqual(a.leads.map((p) => p[0].why), ["Pick once and forget it", "One pick an episode", "For who can’t get enough"]);
+  assert.deepEqual(a.leads.map((p) => p[0].why), ["Pick once and forget it", "One pick an episode", "For big fans"]);
   const b = C.leadsHere(page({ often: often(CONTEST) }), { from: 1, to: null });
   assert.deepEqual(ids(b), ["outlast", "picks", "h2h"]);
   assert.equal(b.leads[1][0].why, "Two picks an episode");

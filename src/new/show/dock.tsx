@@ -993,7 +993,7 @@ function LineupPanel({
     <>
       {statLead && <LineupSwitch view={view} onView={setView} />}
       <p className={`mb-2.5 text-detail text-muted-foreground ${statLead ? "mt-3" : ""}`}>
-        {fewerWords(l, false) ?? `Start ${l.slots} of your ${stillIn}${ls ? `: ${ls.summary}` : ""}.`} Tap to start or bench.
+        {fewerWords(l, false, say.words.people.toLowerCase()) ?? `Start ${l.slots} of your ${stillIn}${ls ? `: ${ls.summary}` : ""}.`} Tap to start or bench.
         {l.carried && sameSet(starters, l.starters) ? (l.fewer ? ` Your first ${l.slots === 1 ? "one plays" : "ones play"} unless you change it.` : " Your last lineup carries over unless you change it.") : ""}
       </p>
       <div className="grid grid-cols-3 gap-2">
@@ -1456,7 +1456,7 @@ function LineupRows({ g, starters, captain, onStarters, toggle, stuck, filled, s
   return (
     <div data-lineup-rows>
       <p data-lineup-rule className="mt-3 rounded-[10px] bg-background px-3 py-2.5 text-detail leading-snug text-muted-foreground">
-        {fewerWords(l, false) && <b className="text-foreground">{fewerWords(l, false)} </b>}
+        {fewerWords(l, false, say.words.people.toLowerCase()) && <b className="text-foreground">{fewerWords(l, false, say.words.people.toLowerCase())} </b>}
         Start <b className="text-foreground">{l.slots} of your {roster.length}</b>
         {l.lineupSlots ? `: ${l.lineupSlots.summary}` : ""}. Whoever starts scores what they do in {say.ep(ep, "short")}.{" "}
         {still.length < l.slots ? (

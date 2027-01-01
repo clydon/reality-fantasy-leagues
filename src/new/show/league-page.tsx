@@ -1335,7 +1335,7 @@ function LineupEntry(p: LeagueProps) {
         )}
       </p>}
       {/* (No sentence on who scores: the header's line says "Start 3 each episode", piece 6's critique. Fewer than that, with few left: said.) */}
-      {!missed && !wg.done && !L.locked && fewerWords(L, L.carried) && <p data-lineup-fewer className="mb-1.5 text-pretty text-body-small text-foreground">{fewerWords(L, L.carried)}</p>}
+      {!missed && !wg.done && !L.locked && fewerWords(L, L.carried, show.words.people.toLowerCase()) && <p data-lineup-fewer className="mb-1.5 text-pretty text-body-small text-foreground">{fewerWords(L, L.carried, show.words.people.toLowerCase())}</p>}
       {inPlace && (
         <p aria-live="polite" data-lineup-said className="sr-only">
           {said}

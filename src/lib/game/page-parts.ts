@@ -14,11 +14,12 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const COUNT = ["no", "one", "two", "three", "four", "five", "six"];
 const andThen = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")}, then ${xs[xs.length - 1]}`);
 
-/** Fewer start in this one than usually do, never more than half of who's left (the spec's count.upTo): said where you set yours. `carried`: nobody's touched it, and its first ones play. */
-export function fewerWords(l: Pick<LineupMove, "slots" | "fewer">, carried: boolean): string | null {
+/** Fewer start in this one than usually do, never more than half of who's left (the spec's count.upTo): said where you set yours. `carried`: nobody's touched it, and its first ones play. `people`: what
+ *  the show calls them ("castaways"). */
+export function fewerWords(l: Pick<LineupMove, "slots" | "fewer">, carried: boolean, people: string): string | null {
   if (!l.fewer) return null;
   const says = (n: number) => COUNT[n] ?? num(n), one = l.slots === 1;
-  return `${says(l.slots).replace(/^./, (c) => c.toUpperCase())} start${one ? "s" : ""} tonight: only ${says(l.fewer.left)} are left.${carried ? ` ${one ? "Your first one plays" : `Your first ${says(l.slots)} play`} unless you change it.` : ""}`;
+  return `${says(l.slots).replace(/^./, (c) => c.toUpperCase())} start${one ? "s" : ""} tonight: only ${says(l.fewer.left)} ${people} are left.${carried ? ` ${one ? "Your first one plays" : `Your first ${says(l.slots)} play`} unless you change it.` : ""}`;
 }
 
 /** The line under a game's name: what you do, then how you win ("Start 3 each episode · first to 85 wins"), in every state. `slots`: how
