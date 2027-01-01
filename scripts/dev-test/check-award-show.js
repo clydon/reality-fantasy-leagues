@@ -176,6 +176,8 @@ async function main() {
     const named = (await (await lib("lib/server/sports/game-names.ts")).sportsGameNames([lan])).get(lan)?.[1];
     const [{ name }] = await q("SELECT s.name FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE ss.id = $1", [lan]);
     check(named?.long === name, "its night goes by the show's own name, never Episode 1", named);
+    const head = (await (await lib("lib/server/show-space.ts")).seasonHeaders([lan])).get(lan);
+    check(head?.awards === 4 && head.gameNames?.[1]?.long === name, "and its page knows both: its name, and that its awards are in", [head?.awards, head?.gameNames]);
   }
 
   // ---- what it's offered ----
