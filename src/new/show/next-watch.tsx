@@ -29,7 +29,8 @@ export function WatchButton({ show, n, yellow, side, round = "rounded-[4px]", da
       {/* A TV: it's watched there. Nothing plays here, so nothing looks as if it does (the hub's rule). */}
       <Tv className="size-6 flex-none" strokeWidth={2.4} aria-hidden />
       <span className="type-caption min-w-0 flex-1 text-left">
-        <FitLine sizes={[24, 21, 18, 15]}>{`${going ? "Rejoin" : "Watch"} ${itsName(show, n)}`}</FitLine>
+        {/* (Measured again as the word beside it comes: it came after, and was written over.) */}
+        <FitLine key={word ? "beside" : "alone"} sizes={[24, 21, 18, 15]}>{`${going ? "Rejoin" : "Watch"} ${itsName(show, n)}`}</FitLine>
       </span>
       {word && <small className="ml-auto whitespace-nowrap text-detail font-semibold tabular-nums">{word}</small>}
     </button>

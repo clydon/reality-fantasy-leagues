@@ -149,7 +149,8 @@ Beside a draft, optional:
 - **Prices** `budget: { total, floor, ... }`: everyone's `total` (1 to 1,000) and the lowest price or bid (`floor`).
   - With `order: "auction"`: what someone costs is the winning bid; a team the bids didn't fill is filled at the floor or left
     short (`fallback: fill | short`).
-  - With any other order, a **salary cap**: each person's price comes from their points so far by the game's rules, `floor` to
+  - With any other order, a **salary cap** whose prices move on people you already have (dropped from every new game on 2027-01-01, as
+    buying and selling below is: start-gallery/no-screen.js; what's offered is `holds: "paid"`, below): each person's price comes from their points so far by the game's rules, `floor` to
     `ceiling`, and a team's prices together stay within `total`; someone gone home counts as nothing or their last price
     (`gone`: `zero` or `last`). Needs a draft scored by moments (scored by place, everyone still in has the same points).
   - Add `trade: { fee }` for a **stock market**: buy and sell each week at the data's prices; its trades are its waiver windows'
@@ -1028,7 +1029,7 @@ a few fields on top (every one of these plays now):
 | Names out of a hat | Outlast, `get: { ..., "order": "draw" }` |
 | Auction | Outlast, `get: { ..., "order": "auction", "budget": { "total": 100, "floor": 1 } }` |
 | Salary cap | Weekly Lineup, `get: { by: "draft", each: 3, order: "blind", own: "shared", budget: { total: 100, holds: "paid" } }`, `count: { best: 3 }` |
-| Stock market | Weekly Lineup, `budget: { total: 100, floor: 5, ceiling: 25, trade: { fee: 0 } }`, `rank: { by: "worth" }` |
+| Stock market (no new game since 2027-01-01) | Weekly Lineup, `budget: { total: 100, floor: 5, ceiling: 25, trade: { fee: 0 } }`, `rank: { by: "worth" }` |
 | A pool with lives, a buyback and a mulligan | Survival Pool, `score: { ..., lives: 2, buyback: { times: 1, before: { phase: "merged" }, cost: 0 }, mulligans: 1 }`, `rank: { by: "standing" }` |
 | Split the pot | a game of calls, `points: 10, share: "split"` |
 | Parlay | two questions, `score: { by: "answers", parlays: [{ of: ["boot", "imm"], times: 3 }] }` |

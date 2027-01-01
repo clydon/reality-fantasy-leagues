@@ -23,14 +23,14 @@ export function allHere(week: number, others: PaceOther[]): boolean {
 
 /**
  * Revealing `week` puts your mark there; someone on episode w has their mark at w-1. More than one ahead of anyone says so:
- * "you'll be 2 ahead of riley", the furthest behind deciding the number, those at the same gap named together. One ahead, or
- * nobody behind, says nothing.
+ * "you'll be 2 ahead of riley", the furthest behind deciding the number, and how many where it's more than one ("2 ahead of 5
+ * people": it's the end of a button, and five names ran over its own words). One ahead, or nobody behind, says nothing.
  */
 export function aheadWords(week: number, others: PaceOther[]): string | null {
   const gaps = others.filter((o) => o.week !== null).map((o) => ({ name: o.name, gap: week - ((o.week as number) - 1) }));
   const most = Math.max(0, ...gaps.map((g) => g.gap));
   if (most < 2) return null;
   const names = gaps.filter((g) => g.gap === most).map((g) => g.name);
-  const who = names.length <= 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  const who = names.length === 1 ? names[0] : `${names.length} people`;
   return `you'll be ${most} ahead of ${who}`;
 }

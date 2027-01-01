@@ -7039,3 +7039,15 @@ under it; Start a game on a couch of one shows half its kinds faded ("With a com
 - **How:** the same hold as a game with no screen for its next move (`src/lib/game/start-gallery/no-screen.js`, `roles`), which now lets a game keep what it has (`had`). The engine and its tests stay.
 - Worth having again only as a game between four or more real people who vote on who it is each episode (the recommendation in 1165), as a new game, not this one.
 - Rests on: tests/no-screen.test.js, tests/secret-roles.test.js.
+
+## 2027-01-01 · One game with money in it: Salary cap, three people for $100
+
+- **The user's words:** "It just confuses me a bit to have the same team because I feel like I am only forced to change my roster if someone goes home rather than having a 'stacked team'", "is it just a limiting mechanic on what you choose, or does the money
+  you 'spend' have any factor?", and then: "I'll take your rec for salary cap. But just keep in mind the possibility of 2 or more players going home in one episode, should be able to replace all right?"
+- **The rule, whole:** three people for $100, change one each episode. What you paid is what they cost while they're yours, and it all comes back when you change them or they go home. Somebody new costs today's price. Money is never points.
+- **However many go home, every place is filled,** and your change is besides. An empty place is the only thing anybody has to do; left alone, the app fills it with the dearest that fits.
+- **"On a budget" and "Buy and sell" are this one game now.** Neither is a tile, on a wall, among a draft's extras, rolled, typed as somebody's idea or read from words; typing either, or "stock market" or "daily fantasy", finds Salary cap, and
+  Play it again on one makes a Salary cap of as many people for as much money. One that's going has its own page, prices and settings to its end.
+- **Its own numbers:** how many people (2 to 5), how much money, how many changes an episode (none, 1, 2, any of them). The dearest price goes with how many people. Nothing else goes on it: no captain, head to head, twist, teams, questions or stages,
+  because its page is three people and what they cost, and there's nowhere on it for more. Half a season, one episode, a finale that counts double, only some moments and computer players do.
+- **How:** `start-gallery/no-screen.js` (`pricesMove`, `paidAnd`), as Secret Traitors was dropped; `start-gallery/index.js` (`GOES_WITH_PAID`). tests/no-screen.test.js holds every list to it.

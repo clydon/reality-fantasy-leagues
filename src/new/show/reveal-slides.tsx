@@ -36,6 +36,7 @@ import { aheadWords } from "@/lib/game/level-split";
 import { NightBars } from "./night-bars";
 import { saidOn } from "./story/reveal";
 import { DuelCard } from "./matchup/reveal-card";
+import { BackToYou } from "./cap/cost";
 import { useSay } from "./say";
 
 // The reveal's game slides (docs/design-round/l1-views-shape.md §6): a slide a game, every game in the page's order (each with its own
@@ -364,7 +365,7 @@ function Yours({ l, passes, moved = [] }: { l: NonNullable<RevealSlide["lineup"]
   // Your bench's best, and whoever went home from it (the check: the news named someone the slide never showed).
   const tight = useContext(Tight);
   const bench = tight > 1 ? [] : (l.bench ?? []).filter((x, i) => i === 0 || x.out);
-  const verb = l.picked ? "Also picked" : "Also started";
+  const verb = l.picked || l.all ? "Also picked" : "Also started";
   const most = tight ? 1 : l.starters.length > 3 ? 3 : 6;
   return (
     <ul data-reveal-yours="rows" className="mt-5 grid gap-3 px-2.5">
@@ -373,6 +374,8 @@ function Yours({ l, passes, moved = [] }: { l: NonNullable<RevealSlide["lineup"]
       {l.starters.map((x) => (
         <NightRow key={x.name} data="yours" tile={<Tile photo={x.photo} name={x.name} out={x.out} captain={x.captain} />} name={x.name} tag={x.tag} also={{ people: x.also ?? [], colour: look.colour }} verb={`${verb} by`} amount={signed(x.points)} tone={toneOf(x.points)}>
           <Why items={x.items} most={most} />
+          {/* (Three people for $100: whoever went home gives back what they cost.) */}
+          {x.back !== undefined && <BackToYou n={x.back} />}
         </NightRow>
       ))}
       {l.slots?.map((x, i) => (

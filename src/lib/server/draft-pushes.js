@@ -25,7 +25,8 @@ const draftOn = (name) => {
  * draft is open" / "Pacers at Lakers · pick your 3 in secret"), never by its whole name.
  */
 function openedMessages(state, league) {
-  if (!StateLogic.isDraftStarted(state)) return [];
+  // (A game with no draft to open: everybody's first team is theirs to pick from the moment there's a game, and a reminder says so. PaidLogic.)
+  if (!StateLogic.isDraftStarted(state) || StateLogic.PaidLogic.on(state)) return [];
   const B = StateLogic.BlindDraftLogic;
   const A = StateLogic.AuctionLogic;
   const room = (page) => (league.seasonId ? `/show/${league.seasonId}/${page}?game=${league.id}` : "/home");

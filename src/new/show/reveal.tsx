@@ -51,6 +51,7 @@ import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
 import { endsOf, exitTag, finishedAs, wasA, whoWon } from "@/lib/game/finished";
 import { arePairs } from "@/lib/game/pairs";
 import { PairTile } from "./pair-tile";
+import { BackToYou } from "./cap/cost";
 import { alike } from "./crowd";
 import { onTeamWords } from "@/lib/game/out-words";
 import { rowsShown, someNamed } from "@/lib/game/people-named";
@@ -1799,6 +1800,8 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
                     return gone && !/(voted out|went home|eliminated|evacuated|quit)/i.test(why) ? `${gone.method ?? "Went home"} · ${why}` : why;
                   })()}
                 </small>
+                {/* Three people for $100: what was paid for them is theirs to spend again. */}
+                {s.back !== undefined && <BackToYou n={s.back} />}
               </span>
               <span className="flex flex-col items-end gap-1">
                 {/* Points lost are muted, never red: red is for leaving (round e3r check). */}
