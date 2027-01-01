@@ -496,13 +496,24 @@ async function main() {
     if (ONLY.includes("short")) {
       await pool.query("DELETE FROM midgame_calls WHERE couch_id = $1", [w.couchId]);
       const x = plan.find((y) => y.kind === "player" && y.make.call !== "quick") ?? plan[0];
-      const { page: p } = await as("alex", w, { height: 667, motion: "reduce" });
+      // Two answers fit a 667 px phone's chat, chips and all: the card. On one shorter still, the row.
+      const { page: s } = await as("alex", w, { height: 667, motion: "reduce" });
+      await back(x.at - 60_000);
+      await goLive(s, w);
+      await upTo(x, s);
+      ok(await there(s, PLATE), "a 667 px phone: the card", await words(s));
+      await s.waitForTimeout(500);
+      const [card, pane] = [await box(s, `${PLATE} [data-tray]`), await box(s, "[data-sport-chat]")];
+      ok(card.y + card.height <= pane.y + pane.height, "...whole, clear of where you type", `${Math.round(card.y + card.height)} over ${Math.round(pane.y + pane.height)}`);
+      await shot(s, "29-short-card");
+      await s.close();
+      const { page: p } = await as("alex", w, { height: 600, motion: "reduce" });
       await back(x.at - 60_000);
       await goLive(p, w);
       await p.waitForTimeout(500);
       const room = (await box(p, "[data-sport-chat]")).height;
       await upTo(x, p);
-      ok(await there(p, "[data-mid-row] [data-mid-answer]"), `on a short phone (${Math.round(room)} px of chat) the row asks`, await said(p, "[data-mid-row]"));
+      ok(await there(p, "[data-mid-row] [data-mid-answer]"), `on a shorter one (${Math.round(room)} px of chat) the row asks`, await said(p, "[data-mid-row]"));
       ok((await p.locator(PLATE).count()) === 0, "...and no plate");
       await p.waitForTimeout(500);
       await shot(p, "30-short");

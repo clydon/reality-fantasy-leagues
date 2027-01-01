@@ -23,13 +23,13 @@ const ESPN = path.join(__dirname, "espn");
 const KEPT = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "src", "play", "kept-game.json"), "utf8"));
 const NOTHING = { me: null, you: null, who: [], calls: [], lines: [], meta: null, on: {}, vote: null, quiz: null, asks: [], undo: null };
 
-/** A room and its phones, all on one clock that's ours. */
-function night({ mode, starts = 0, now: from, lobby = false }) {
+/** A room and its phones, all on one clock that's ours. `Is`: the room's own code, where it's another day's (scripts/dev-test/two-pages.js). */
+function night({ mode, starts = 0, now: from, lobby = false, Is = Room }) {
   const n = { now: from, phones: [], conns: 0, gate: 0 };
   const ends = new Map();
-  n.room = new Room({ send: (id, t) => ends.get(id)?.hear(JSON.parse(t)), close: (id) => ends.get(id)?.shut(), random: Math.random });
+  n.room = new Is({ send: (id, t) => ends.get(id)?.hear(JSON.parse(t)), close: (id) => ends.get(id)?.shut(), random: Math.random });
   const game = { event: KEPT.facts.event, league: "football/nfl", mode, starts, teams: [["Broncos", ""], ["Raiders", ""]] };
-  n.room.s = lobby ? Room.lobby({ id: "kqrmkqrmkqrm12", game, now: from }) : Room.fresh({ code: "KQRM", game, key: "sam".padEnd(24, "x"), now: from });
+  n.room.s = lobby ? Is.lobby({ id: "kqrmkqrmkqrm12", game, now: from }) : Is.fresh({ code: "KQRM", game, key: "sam".padEnd(24, "x"), now: from });
   n.phone = (name, { ip = name, skew = 0, v = PAGE, code = { Together, told } } = {}) => {
     const p = { name, id: `c${++n.conns}`, s: NOTHING, version: 0, way: "joining", bytes: [], skew, v, code };
     // What together.ts reads of link.ts, on a phone whose own clock is wrong by `skew`.
