@@ -17,6 +17,8 @@
 //   node scripts/dev-test/call-odds.js --fit        writes src/lib/sports/call-odds.json, from the whole regular season, and what its test holds
 //        a quarter's points against (tests/fixtures/nfl-2025-quarters.json)
 //   node scripts/dev-test/call-odds.js --get-lines  each 2025 game's line, read from ESPN once and kept beside the tape
+//   node scripts/dev-test/call-odds.js --quick      the quick ones drawn for BACKLOG 1126 (src/new/dev/questions-lab/picker.ts): how likely each is, learned on
+//        weeks 1 to 9 and held to weeks 10 to 18, then written from the whole season (quick-odds.json beside it)
 //   With --averages, the first three ask from what each player had made a game this season before it, in place of the projections
 //   (gameyourshow.com/play has no projections: src/play/espn.ts averagesOf), by the same fit. --rows=<file> keeps every call measured.
 //
@@ -454,8 +456,45 @@ function read(only = () => true) {
   return out;
 }
 
+/** The quick ones (--quick): every one there could have been at every break, whatever its odds, and what came. */
+function quick() {
+  const L = jiti("../../src/new/dev/questions-lab/picker.ts");
+  const file = path.join(ROOT, "src", "new", "dev", "questions-lab", "quick-odds.json");
+  const rows = [];
+  const FIT_Q = ((x) => x.default ?? x)(jiti("../../src/new/dev/questions-lab/quick-odds.json"));
+  for (const g of games(null)) {
+    const o = inputOf(g);
+    const lines = {};
+    const opens = L.opening(o);
+    const first = L.cameOf(opens, o.plays, true).answer;
+    if (first !== "off") rows.push({ set: g.set, ...opens.fit, came: first === o.sides[1].id });
+    o.plays.forEach((p, i) => {
+      P.addLines(lines, p);
+      const b = P.breakOf(o.plays, i, o.sides);
+      if (!b) return;
+      for (const q of L.quickOnes(o, P.standAt(o.plays, i, b, lines), false)) {
+        const c = L.cameOf({ ...q, id: p.id, i, at: b.at, brk: b.kind }, o.plays, true);
+        if (c.answer && c.answer !== "off") rows.push({ set: g.set, ...q.fit, came: c.answer === (q.kind === "ball" ? q.answers.find((a) => a.value === q.mine)?.value : q.answers[0].value) });
+      }
+    });
+  }
+  const keys = [...new Set(rows.map((r) => r.key))].sort();
+  const learn = (of) => Object.fromEntries(keys.map((k) => ((xs) => [k, round(likeliest(xs, xs[0].x.map(() => 0), (r, w) => [r.x.reduce((n, x, j) => n + x * w[j], 0), r.x], xs[0].x.map((_, j) => (xs.length < 800 ? (j ? 12 : 4) : 1))))])(of.filter((r) => r.key === k))));
+  Object.assign(FIT_Q, learn(rows.filter((r) => r.set === "fit")));
+  console.log("learned on weeks 1 to 9, held to weeks 10 to 18: log loss (0.693 is saying even), and said against came by how sure it was; * asked (neither answer likelier than two in three)");
+  for (const k of keys) {
+    const here = rows.filter((r) => r.key === k && r.set === "check").map((r) => ({ p: L.chanceOf(k, r.x), came: r.came }));
+    const loss = (xs) => -xs.reduce((n, r) => n + Math.log(r.came ? r.p : 1 - r.p), 0) / xs.length;
+    const asks = here.filter((r) => Math.max(r.p, 1 - r.p) <= P.FAIR);
+    const cell = (xs) => (xs.length < 25 ? "" : `${Math.round((100 * xs.reduce((n, r) => n + r.p, 0)) / xs.length)}/${Math.round((100 * xs.filter((r) => r.came).length) / xs.length)} (${xs.length})`);
+    console.log(`  ${k.padEnd(8)} ${loss(here).toFixed(3)} of ${here.length}; * ${asks.length ? loss(asks).toFixed(3) : ""} of ${asks.length}: ${cell(asks)}   ${[[0, 0.35], [0.35, 0.45], [0.45, 0.55], [0.55, 0.65], [0.65, 1]].map(([a, b]) => cell(here.filter((r) => r.p >= a && r.p < b))).filter(Boolean).join("  ")}`);
+  }
+  fs.writeFileSync(file, `${JSON.stringify({ from: "scripts/dev-test/call-odds.js --quick: 2025's 272 regular-season games", ...learn(rows) })}\n`);
+}
+
 (async () => {
   if (has("get-lines")) return getLines();
+  if (has("quick")) return quick();
   const n = Number(arg("list", "0"));
   if (n) return list(read((i, g) => (g.set === "later" ? true : i % Math.floor(272 / n) === 3)).slice(0, n));
   const all = read();

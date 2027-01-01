@@ -11,9 +11,9 @@
 //
 // Speed (a cheap phone, a dozen in a room): everything that moves is a transform or an opacity handed to the browser once (CSS here, table.css; element.animate in moves.ts), so nothing's
 // drawn again while it plays, and it's drawn once as it's told however much happens after.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check } from "lucide-react";
-import { sizesOf, winOf } from "@/lib/sports/call-points";
+import { SIZES, sizesFrom, winOf } from "@/lib/sports/call-points";
 import { Avatar } from "../../ui/bars";
 import { Chip, type ChipKind } from "../../ui/chip";
 import { TeamMark } from "../parts";
@@ -90,7 +90,9 @@ const SOON_MS = 4_000;
 const CUT = ["polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)", "polygon(12px 0,100% 0,100% 100%,0 100%)"];
 const FOOT = "polygon(0 0,100% 0,100% calc(100% - 12px),0 100%)";
 const COLOUR = ["var(--chart-4)", "var(--chart-3)", "var(--chart-1)"];
-const kindOf = (bet: number): ChipKind => (bet < 20 ? 0 : bet < 40 ? 1 : 2);
+/** The three sizes there are, smallest first: a chip's color is which of them it is, whatever's on it. The points' own (call-points.ts) but where a page says otherwise. */
+export const SizesContext = createContext<readonly number[]>(SIZES);
+const kindIn = (sizes: readonly number[], bet: number): ChipKind => (bet < sizes[1] ? 0 : bet < sizes[2] ? 1 : 2);
 /** A team's side: its colour, deep enough for white on it and a chip to stand out from; a black one, a grey. */
 export const ground = (c: string | null | undefined) => `color-mix(in oklab, ${c && c !== "000000" ? `#${c}` : "#3d4452"} 58%, #0a0d14)`;
 const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
@@ -124,7 +126,8 @@ export function Disc({ size, kind, n, face }: { size: number; kind: ChipKind | n
 type Person = { who: string; name: string; bot?: boolean };
 /** Somebody's, face up. */
 export const Theirs = ({ x, s, bet = null }: { x: Person; s: number; bet?: number | null }) => {
-  const kind = bet ? kindOf(bet) : null;
+  const three = useContext(SizesContext);
+  const kind = bet ? kindIn(three, bet) : null;
   return <Disc size={s} kind={kind} face={<Avatar id={x.who} name={x.name} size={Math.ceil(s * (kind == null ? 0.86 : 0.69))} bot={x.bot} />} />;
 };
 
@@ -171,7 +174,8 @@ export function Table(p: TableProps) {
     const t = right == null || win ? window.setTimeout(() => flyHome(el, right == null), right == null ? TOLD.sweep : TOLD.home) : 0;
     return () => (back?.(), window.clearTimeout(t));
   }, [key, right, win]);
-  const sizes = points && open ? sizesOf(p.left ?? 0) : [];
+  const three = useContext(SizesContext);
+  const sizes = points && open ? sizesFrom(p.left ?? 0, three) : [];
   const free = (p.waiting ?? []).filter((w) => !on.some((x) => x.who === w.who));
 
   return (
@@ -255,6 +259,7 @@ export function Table(p: TableProps) {
 /** A size in the tray: a tap puts it on whatever's tapped next, or what's tapped already; a flick up throws it, at whichever side it was thrown. */
 function InTray({ n, on, gone, onSize, onFlick }: { n: number; on: boolean; gone: boolean; onSize?: (n: number) => void; onFlick: (to: number) => void }) {
   const from = useRef<{ x: number; y: number } | null>(null);
+  const three = useContext(SizesContext);
   return (
     <button
       type="button"
@@ -275,7 +280,7 @@ function InTray({ n, on, gone, onSize, onFlick }: { n: number; on: boolean; gone
     >
       <span className={`tb-move block rounded-full group-focus-visible/size:outline-[3px] group-focus-visible/size:outline-foreground ${on ? "outline-2 outline-offset-[3px] outline-foreground" : ""}`} style={{ transform: on ? undefined : "scale(.82)" }}>
         <span className={`block ${gone ? "opacity-0" : ""}`} data-chip-home={n}>
-          <Disc size={36} kind={kindOf(n)} n={n} />
+          <Disc size={36} kind={kindIn(three, n)} n={n} />
         </span>
       </span>
     </button>
@@ -283,6 +288,7 @@ function InTray({ n, on, gone, onSize, onFlick }: { n: number; on: boolean; gone
 }
 
 function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: TableAnswer; i: number; p: TableProps; four: boolean; tight: boolean; crowd: boolean; here: OnTable[]; mine: boolean; open: boolean; win: number }) {
+  const three = useContext(SizesContext);
   const t = p.told ?? null;
   const right = t?.right ?? null;
   const good = !!t && a.value === right;
@@ -370,7 +376,7 @@ function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: Table
                       <Theirs x={x} s={at.s} bet={x.bet} />
                       {x.you && x.bet && open ? (
                         <span data-chip-back className="absolute inset-0 opacity-0">
-                          <Disc size={at.s} kind={kindOf(x.bet)} n={x.bet} />
+                          <Disc size={at.s} kind={kindIn(three, x.bet)} n={x.bet} />
                         </span>
                       ) : null}
                     </span>
@@ -378,7 +384,7 @@ function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: Table
                     {x.you && good && win > 0 && x.bet
                       ? (win < x.bet ? [1, 2] : [1, 2, 3]).map((n, j, all) => (
                           <span key={n} className="tb-drop absolute left-0 block" style={{ top: -n * at.s * 0.13, ...delay(TOLD.pay + j * 70) }}>
-                            {j === all.length - 1 ? <Theirs x={x} s={at.s} bet={x.bet} /> : <Disc size={at.s} kind={kindOf(x.bet!)} />}
+                            {j === all.length - 1 ? <Theirs x={x} s={at.s} bet={x.bet} /> : <Disc size={at.s} kind={kindIn(three, x.bet!)} />}
                           </span>
                         ))
                       : null}
@@ -412,10 +418,11 @@ function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: Table
 
 /** A crowd: a pile for each size, as tall as how many are on it, and how many that is altogether. With no points in it, the count and a few of the faces. Yours is on top of its own. */
 function Piles({ here, tight, told }: { here: OnTable[]; tight: boolean; told: boolean }) {
+  const three = useContext(SizesContext);
   const you = here.find((x) => x.you);
   const s = tight ? 24 : 32;
   const room = tight ? 14 : 22;
-  const sizes = [0, 1, 2].map((k) => here.filter((x) => x.bet && kindOf(x.bet) === k).length);
+  const sizes = [0, 1, 2].map((k) => here.filter((x) => x.bet && kindIn(three, x.bet) === k).length);
   const most = Math.max(12, ...sizes);
   return (
     <span data-side-pile className="absolute inset-0 flex items-end gap-2">
@@ -430,14 +437,14 @@ function Piles({ here, tight, told }: { here: OnTable[]; tight: boolean; told: b
               </span>
             ))
           : sizes.map((n, k) => {
-              const own = !!you?.bet && kindOf(you.bet) === k;
+              const own = !!you?.bet && kindIn(three, you.bet) === k;
               return (
                 <span key={k} className="relative block h-full flex-none" style={{ width: s }}>
                   {n > 0 && (
                     <span className="tb-move absolute left-0 block" style={{ width: s, height: s, bottom: 4, transform: `translateY(${-Math.round((n / most) * room)}px)` }}>
                       <i className="absolute left-0 block" style={{ width: s, top: s / 2, height: s / 2 + room, background: `repeating-linear-gradient(180deg, color-mix(in oklab, ${COLOUR[k]} 58%, black) 0 2.4px, color-mix(in oklab, ${COLOUR[k]} 88%, white) 2.4px 3.4px)` }} />
                       <span className={`relative block ${told ? "tb-jump" : ""}`} style={told ? delay(TOLD.tag + 190) : undefined} {...(own ? { "data-chip-you": true, "data-chip-on": you!.bet! } : {})}>
-                        {own ? <Theirs x={you!} s={s} bet={you!.bet} /> : <Disc size={s} kind={k as ChipKind} n={[10, 20, 40][k]} />}
+                        {own ? <Theirs x={you!} s={s} bet={you!.bet} /> : <Disc size={s} kind={k as ChipKind} n={three[k]} />}
                       </span>
                     </span>
                   )}
