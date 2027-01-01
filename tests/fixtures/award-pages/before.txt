@@ -1,0 +1,37 @@
+{{Short description|Made-up ceremony}}
+{{Infobox award
+| name = 12th Lantern Awards
+| date = {{Start date|2027|3|7}}
+| site = The Old Mill, [[Nowhere]]
+| network = [[Channel Nine]]
+}}
+The '''12th Lantern Awards''' are made up. Nobody on this page is anybody.<ref name=a>{{cite web|title=A list|url=https://example.com}}</ref>
+
+==Nominees==
+{| class=wikitable
+|-
+| style="vertical-align:top;" width="50%" |
+{{Award category|#EEDD82|[[Lantern Award for Best Picture|Best Picture]]}}
+* ''[[The Long Ferry]]''
+* ''[[Paper Moons (film)|Paper Moons]]''
+* ''[[Salt: The Movie]]''
+* ''Hollow Hill''
+| style="vertical-align:top;" width="50%" |
+{{Award category|#EEDD82|[[Lantern Award for Best Director|Best Director]]}}
+* [[Ada Quill]] – ''[[The Long Ferry]]''
+* [[Bo Marsh (director)|Bo Marsh]] – ''[[Paper Moons (film)|Paper Moons]]''
+* Cy Dunn and Di Dunn – ''Hollow Hill''
+|-
+| style="vertical-align:top;" width="50%" |
+{{Award category|#EEDD82|[[Lantern Award for Best Actress|Best Actress]]}}
+* [[Edie Frost]] – ''[[The Long Ferry]]'' as Captain Wren
+* [[Flo Garnet]] – ''[[Salt: The Movie]]'' as June Ash{{efn|Also a producer.}}
+* Zoë Hale – ''Hollow Hill'' as the Widow
+| style="vertical-align:top;" width="50%" |
+{{Award category|#EEDD82|[[Lantern Award for Best Song|Best Original Song]]}}
+* "[[Row Me Over]]" (Ira Stone) – ''[[The Long Ferry]]''
+* "Paper, Paper" (Jo Vale and Kit Vale) – ''[[Paper Moons (film)|Paper Moons]]''
+|}
+
+==Presenters==
+* Lee Moss

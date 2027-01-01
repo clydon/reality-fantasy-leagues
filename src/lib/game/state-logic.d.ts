@@ -6,6 +6,32 @@ import type { AuctionTable, PlacedBid, SheetBid } from "./auction-team.js";
 import type { GameFormat, SeasonChange, SeasonChangeSkip } from "./formats/index.js";
 import type { GameSpec, SpecContext, SpecInput, SpecProblem, Question, AnswerFacts, Verdict, GroupSlots, PoolParts, flagsOf } from "./game-spec/index.js";
 
+/** Somebody on a team where what you paid holds (PaidLogic): `fresh`, they came in for the next episode, and how (`via`), when and whose doing it was. */
+export interface PaidHeld {
+  id: string;
+  paid: number;
+  fresh?: boolean;
+  via?: "pick" | "for" | "auto";
+  at?: string;
+  by?: string;
+  tx?: string;
+}
+/** A seat as it stands between two episodes: who the last one left it with, who it has now, the places whoever went left and who's in each, and how many it can still
+ *  change. `first`: before its first episode, when anybody in it can go again. */
+export interface PaidSeat {
+  after: number;
+  first: boolean;
+  total: number;
+  places: number;
+  prices: Map<string, number>;
+  since: PaidHeld[];
+  team: PaidHeld[];
+  gone: { id: string; paid: number; in: string | null }[];
+  changes: number;
+}
+/** One thing done. `back`: how many things there were to take back when it was tapped. */
+export type PaidMove = { buy: string } | { out: string } | { swap: [string, string] } | { fill: true } | { back: number };
+
 /** Step R1: what a game is made of, read from its spec (state-logic.js piecesOf): its draft mechanic and its scorer (the two
  *  strategies), the parts of the spec that pick them, and what it has (game-spec flagsOf). */
 export type GamePieces = ReturnType<typeof flagsOf> & {
@@ -415,8 +441,8 @@ declare const StateLogic: {
     /** Player ids in waivers: active seats, not late joiners still catching up. */
     rotation(state: LeagueState): string[];
     isWindowEpisode(state: LeagueState, episode: number): boolean;
-    /** Waivers that start when a phase does: the phase, and its first episode once that's known; null: from the start. */
-    startsAt(state: LeagueState): { phase: string; at: number | null } | null;
+    /** Waivers that start when a phase does: the phase, and its first episode once that's known; or at an episode of their own (`phase` null); null: from the start. */
+    startsAt(state: LeagueState): { phase: string; episode?: undefined; at: number | null } | { phase: null; episode: number; at: number } | null;
     /** After episode n, waivers are still waiting for the phase they start with. */
     waiting(state: LeagueState, episode: number): boolean;
     /** Episode n's results open the window waivers start with. */
@@ -1368,6 +1394,27 @@ declare const StateLogic: {
     worth(state: LeagueState, playerId: string, prices?: Map<string, number>): number;
     view(state: LeagueState): { prices: Record<string, number>; cash: Record<string, number>; worth: Record<string, number> } | null;
   };
+  /** Where what you paid is what they cost for as long as they're yours (get.budget.holds 'paid'): "Three people for $100. Change one each episode." */
+  PaidLogic: {
+    config(state: LeagueState): import("./game-spec/index.js").BudgetParts | null;
+    on(state: LeagueState): boolean;
+    changes(state: LeagueState): number;
+    seat(view: LeagueState, playerId: string, after: number): PaidSeat | null;
+    at(state: LeagueState, playerId: string, after: number): PaidSeat | null;
+    turn(view: LeagueState, playerId: string): number;
+    shop(seat: PaidSeat): import("./cap.js").Shop;
+    canBuy(seat: PaidSeat, castawayId: string): boolean;
+    canTakeOut(seat: PaidSeat, castawayId: string): boolean;
+    fill(seat: PaidSeat): { team: PaidHeld[]; same?: undefined } | { same: true; team?: undefined };
+    act(state: LeagueState, playerId: string, after: number, move: PaidMove, opts?: { via?: "pick" | "for" | "auto"; by?: string; at?: string }): { seat: PaidSeat; error?: undefined } | { error: string; seat?: undefined };
+    backs(state: LeagueState, playerId: string, seat: PaidSeat): PaidHeld[][];
+    pickFirst(state: LeagueState, playerId: string, castawayIds: string[]): string | null;
+    picked(state: LeagueState, but?: Set<string>): boolean;
+    unpick(state: LeagueState, playerIds: string[]): void;
+    fillSeat(state: LeagueState, playerId: string, after: number, opts?: { at?: string }): MidSeasonLogEntry[];
+    mend(state: LeagueState, now?: number): boolean;
+    started(state: LeagueState, viewerId: string | null, seenThrough: number | null | undefined, opts?: { full?: boolean }): number;
+  };
   /** Step A14 part 3: a draft's bounty (score.bounty), from each episode's stamped record of who voted for whom. */
   BountyLogic: {
     of(state: LeagueState): { points: number; on: "votedOut" } | null;
@@ -1697,6 +1744,8 @@ declare const StateLogic: {
   AnswerLogic: {
     facts(state: LeagueState): AnswerFacts;
     finishOrder(state: LeagueState): string[];
+    /** How long each of your picks for the end has lasted, added up (rank.level 'lasted'); null where the game doesn't ask it. */
+    lasted(state: LeagueState, answers: { playerId: string; question: string; answer: unknown }[]): Map<string, number> | null;
     questions(state: LeagueState): Question[];
     /** A8: who was in at the game's first episode (a pairs question's pairs are drawn from them). */
     startIn(state: LeagueState): string[];
@@ -1712,6 +1761,10 @@ declare const StateLogic: {
     /** A7: whether a question's window opens at `episode` (its answers' key; 0 asked once). */
     opensAt(state: LeagueState, q: Question, episode: number): boolean;
     /** A7: the window an episode is in (where it opens), or null. */
+    /** Who goes into an episode, from the ones before it: how many people, and how many teams they're in. */
+    goingInto(state: LeagueState, episode: number): { of: number; teams: number };
+    /** What a bet paying by how likely it is goes by, for an episode still to come (Spec.timesOf's `could`). */
+    couldBe(state: LeagueState, q: Question, episode: number, finale: number | null): { of: number; last: boolean };
     windowAt(state: LeagueState, q: Question, episode: number | null, seen?: number | null): number | null;
     closesAt(state: LeagueState, q: Question, episode: number, finale?: number | null): number | null;
     /** A question open only for the last episodes before the finale (`opens: { last }`): the episode to have seen first, or null. */

@@ -282,7 +282,11 @@ async function startOn(user: SessionUser, seasonId: string, couchId: string | nu
     if (opens != null && (opens <= moveMoment(body.at, now.getTime()) || opens <= (await seenTo(user.id, { seasonId, episode: span.from })))) throw new HttpError(409, "That part of the game has begun: picks closed when it did");
   }
   // How it runs (docs/PLAN-own-pace-games.md, "Pace is the game's setting"): the sheet's choice, checked against this start.
-  const pace = paceAsked(body.pace, opts, !!fromPhase);
+  // A ballot locks when the show really starts, whatever pace was asked: at your own pace it would stay open while the winners are
+  // read out (docs/PLAN-award-shows.md, piece C).
+  const asks = Array.isArray(spec.ask) ? spec.ask : [];
+  const ballot = asks.some((q: unknown) => isObj(q) && q.awards === true);
+  const pace = paceAsked(ballot && body.pace === "own" && !opts.ownPace ? "live" : body.pace, opts, !!fromPhase);
   // Whose players it picks from (the user, 2026-11-21: sports/scope.ts): on one team's season, that team's; one game of it, the two
   // teams'. Before our check, so it counts the smaller pool.
   if (!staged && typeof span.from === "number") await scopePool(spec, seasonId);

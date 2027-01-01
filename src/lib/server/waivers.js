@@ -263,6 +263,8 @@ async function syncWaivers(client, leagueId, state, now) {
   if (A.kind(state) && W.current(state)) await lastWeek(client, leagueId, state, at);
   A.takeBackAhead(state);
   if (A.keepSince(state, at)) Lineups.dropCopies(state, at);
+  // (Where what you paid is what they cost: somebody replaced who never went is back, if the next one hasn't started.)
+  if (StateLogic.PaidLogic.on(state)) StateLogic.PaidLogic.mend(state, at);
   // A league still on the suggestion for the team count given at creation is fitted to the teams it has
   // once the draft starts (WaiverLogic.refit), before anything is opened on those settings.
   W.refit(state);

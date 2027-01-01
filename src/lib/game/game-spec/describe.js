@@ -18,8 +18,10 @@
 //
 // Pure CommonJS, like ./schema.js.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
-const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, betsFit, poolParts, poolWays, budgetParts, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
+const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, betsFit, poolParts, poolWays, budgetParts, paidOf, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, lastedQuestion, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
 const { PLAYOFFS } = require('../sequence/bracket.js');
+const { timesOf } = require('./answers.js');
+const { askNow, doesNow } = require('../does-what.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -81,7 +83,7 @@ function wordsOf(ctx) {
     stage: c.stage === true,
     // Settings Round 4 (BACKLOG 243): a running game's own rules that live outside its spec (league settings, Round 3b), for How it
     // plays: benchFill, the first episode an empty starting slot fills from the bench; newMoments, when a moment the show adds
-    // mid-season counts (the game's choice, else the show's default, which the caller reads).
+    // mid-season counts (the game's choice, else the show's default, which the caller reads); bets, whether any side bet was ever made.
     running: isObj(c.running) ? c.running : null,
     // BACKLOG 115: the show crowns a winner (its format's winnerExitMethod), so a pool that stays in is winner-only at the finale
     // (state-logic.js nightOf). Unsaid, nothing is said about the finale.
@@ -246,7 +248,7 @@ function statScoreWords(sc, w) {
 }
 
 /** A question's words, or its id while it has none yet. */
-const askOf = (q) => String(q.ask || q.id || 'A question').trim();
+const askOf = (q) => String((q.ask && askNow(q)) || q.id || 'A question').trim();
 /** A moment by its words, as the show calls it (its id when the context doesn't say). */
 const momentWord = (w) => (id) => {
   const m = Array.isArray(w && w.moments) ? w.moments.find((x) => x && x.id === id) : null;
@@ -309,13 +311,20 @@ const namesSeveral = (q) => NAMES.includes(q.answer) && isInt(q.pick, 2) && q.ea
 /** docs/PLAN-story-games.md: how many questions an episode has, and whether they're all a game asks. */
 const SEES = 5;
 const isSee = (q) => isObj(q) && q.answer === 'see';
+/** A ceremony's ballot (docs/PLAN-award-shows.md, section 6): its questions are its awards. */
+const isBallot = (q) => isSee(q) && q.awards === true;
 const onlySee = (asks) => asks.length > 0 && asks.every(isSee);
 function questionPhrase(q) {
   const text = askOf(q).replace(/\?$/, '');
   const lower = /^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
   // G3 part 3 (impeccable clarify): the majority's question asked back as a reported one, "who will most of you say goes home" as
   // "who most of you will say goes home".
-  const reported = lower.replace(/^(who|what|which) will ((?:most|fewest) of (?:you|us)) (say|pick|guess)\b/, '$1 $2 will $3');
+  // (And whether something happens, asked back: "is an idol found" as "whether an idol is found", "does anyone get a clue" as "whether anyone gets a clue".)
+  const asked = q.answer !== 'yesNo' || !isObj(q.settle) || q.settle.by !== 'moment' || q.own ? lower : lower
+    .replace(/^does anyone (.+)$/, (_, does) => `whether anyone ${doesNow(does)}`)
+    .replace(/^is anyone (.+)$/, 'whether anyone is $1')
+    .replace(/^is (an? .+?) ((?:[a-z]+ed|found|won|given|stolen|drawn)\b.*)$/, 'whether $1 is $2');
+  const reported = asked.replace(/^(who|what|which) will ((?:most|fewest) of (?:you|us)) (say|pick|guess)\b/, '$1 $2 will $3');
   // Asked of each game of the episode (each: 'game'): "who wins each game", any other "(each game)".
   const phrase = q.each === 'game' ? (/^who wins$/.test(reported) ? 'who wins each game' : `${reported} (each game)`) : reported;
   // A person answer naming several: how many ("pick 3").
@@ -424,6 +433,8 @@ function sharedMoves(s) {
   if (!replace && !swap) return null;
   return { replace, swap, ...made };
 }
+/** When everybody fills their team up, by its phase or its episode (fillsAt): till when, and then ("the merge starts" is only the merge). */
+const tillWords = (till, w) => (typeof till === 'number' ? { till: `after ${w.Part} ${till}`, at: `After ${w.Part} ${till}` } : /merge/i.test(till) ? { till: 'the merge', at: 'At the merge' } : { till: `${phaseWord(till, w)} starts`, at: `When ${phaseWord(till, w)} starts` });
 /** Somebody new, as you go: what the rules say of it, a sentence each (state-logic.js AsYouGoLogic). */
 function someoneNew(s, w) {
   const waivers = s.extras.waivers, out = [];
@@ -436,7 +447,7 @@ function someoneNew(s, w) {
   const every = win.schedule === 'everyEpisode' ? `Every ${w.part}` : `Every ${win.every || 3} ${w.parts}`;
   const how = { always: 'When somebody’s out, pick someone new.', whenShort: `When ${short}, pick someone new for whoever’s out.`, windows: `${every}, pick someone new for whoever’s out.` }[rule];
   if (till) {
-    out.push(`Nobody’s replaced till ${/merge/i.test(till) ? 'the merge' : `${phaseWord(till, w)} starts`}. Then pick someone new for everybody who’s out. ${FORGET}`);
+    out.push(`Nobody’s replaced till ${tillWords(till, w).till}. Then pick someone new for everybody who’s out. ${FORGET}`);
     if (swap && swap.once) out.push(`You can swap ${say(swap.of)} of yours then too.`);
     out.push(how ? `After that: ${how.charAt(0).toLowerCase()}${how.slice(1)}` : 'After that, whoever goes home isn’t replaced.');
   } else if (how) out.push(`${how} ${FORGET}`);
@@ -569,7 +580,9 @@ function sentenceParts(s, w) {
     // A10 part 3: a draw deals the teams; a spread draft takes them across the show's groups. Part 3b: an auction's bids, a
     // salary cap.
     const budget = budgetParts(s);
-    put(s.get.order === 'draw' ? `everyone gets ${s.get.each} drawn at random` : s.get.order === 'auction' ? `everyone ${budget ? `has $${budget.total} to bid` : 'bids'} on a team of ${s.get.each}` : `everyone drafts ${s.get.each}`, 'get');
+    // (A budget that holds what was paid is its rule, said whole: "Three people for $100. Change one each episode.")
+    const held = paidOf(s);
+    put(held ? `${say(s.get.each)} ${w.castaways} for $${budget.total}` : s.get.order === 'draw' ? `everyone gets ${s.get.each} drawn at random` : s.get.order === 'auction' ? `everyone ${budget ? `has $${budget.total} to bid` : 'bids'} on a team of ${s.get.each}` : `everyone drafts ${s.get.each}`, 'get');
     // G3 part 3b: a pool of some teams' or positions' players.
     if (poolFilter(s)) put(`, ${poolPhrase(s, w)}`, 'pool');
     if (acrossOf(s)) put(` from across the ${acrossWord(s, w)}s`, 'get');
@@ -577,6 +590,7 @@ function sentenceParts(s, w) {
     if (needsOf(s)) put(`, needing ${needsPhrase(s)}`, 'get');
     // Part 3c: a stock market buys and sells as often as it trades (tradeWhen).
     if (budget && budget.trade && !budget.auction) put(` with ${budget.total} to spend`, 'get');
+    else if (held) put(changesOf(s) ? `, changing ${manyOf(s)} each ${w.part}` : '', 'get');
     else if (budget && !budget.auction) put(` under a salary cap of ${budget.total}`, 'get');
     if (budget && budget.trade && tradeWhen(s, w)) put(`, then buys and sells ${tradeWhen(s, w)}`, 'get');
     if (count === 'start') put(` and starts ${s.count.start} each ${w.part}${slotsOf(s) ? ` (${slotsPhrase(s)})` : ''}`, 'count');
@@ -631,7 +645,8 @@ function sentenceParts(s, w) {
     const card = cardOf(s);
     const n = asks.reduce((k, q) => k + questionLines(q, s), 0);
     // docs/PLAN-story-games.md: an episode's questions are what might happen in it, never "one question".
-    if (onlySee(asks)) put(`everyone answers ${say(SEES)} questions about what happens in ${one ? `${w.Part} ${first}` : `each ${w.part}`}`, 'ask');
+    if (asks.some(isBallot)) put(`everyone picks who wins each award`, 'ask');
+    else if (onlySee(asks)) put(`everyone answers ${say(SEES)} questions about what happens in ${one ? `${w.Part} ${first}` : `each ${w.part}`}`, 'ask');
     else {
       put(`everyone answers ${say(n)} ${n === 1 ? 'question' : 'questions'} before ${one ? `${w.Part} ${first}` : askWhen(asks, w)}`, 'ask');
       if (n) put(`: ${listOf(asks.map((q) => (isCardQuestion(q) ? cardPhrase(q, card) : questionPhrase(q))))}`, 'ask');
@@ -754,7 +769,7 @@ function finaleWhen(ask, w) {
  * bank with bonus bets or a limit an episode. Then every stake and ticket in it is said as a bet and what it pays ("pays ×3"), so one
  * game has one way of saying it; any other game's words are exactly what they were.
  */
-const fixedPays = (ask, bank) => !!(bank && (bank.bonus || bank.most !== null)) || (Array.isArray(ask) && ask.some((q) => isObj(q) && isNum(q.odds)));
+const fixedPays = (ask, bank) => !!(bank && (bank.bonus || bank.most !== null)) || (Array.isArray(ask) && ask.some((q) => isObj(q) && (isNum(q.odds) || q.odds === 'likely')));
 /** Round e3b: what a right stake wins at a payout, in words: ×2 "your stake", ×3 "2 times your stake". */
 const winsWords = (times) => (times === 2 ? 'your stake' : `${Math.round((times - 1) * 100) / 100} times your stake`);
 /** C6, money: what every stake of a game's questions is, as its sentence says it: how much (up to a number, any of your points or of
@@ -766,7 +781,7 @@ function stakeWords(ask, bank) {
   if (fixedPays(ask, bank)) {
     const by = new Map();
     for (const q of ask) {
-      const k = q.odds === 'pool' ? 'a share of the wrong stakes' : `×${oddsTimes(q)}`;
+      const k = q.odds === 'pool' ? 'a share of the wrong stakes' : q.odds === 'likely' ? 'more the less likely it is' : `×${oddsTimes(q)}`;
       by.set(k, [...(by.get(k) || []), q]);
     }
     const pays = [...by].map(([k, qs]) => (by.size > 1 ? `${k} on ${listOf(qs.map(questionPhrase))}` : k)).join(', ');
@@ -774,7 +789,7 @@ function stakeWords(ask, bank) {
     const splits = ask.filter((q) => splitBet(q));
     const sp = splits.length ? splitBet(splits[0]) : null;
     const split = sp && splits.every((q) => splitBet(q).odds === sp.odds && splitBet(q).most === sp.most)
-      ? ` Can't decide? Split ${listOf(splits.map(questionPhrase))} between ${sp.most === 2 ? 'two' : `up to ${sp.most}`}: each pick pays ×${sp.odds} on its share, at least ${sp.least} on each.`
+      ? ` Can't decide? Split ${listOf(splits.map(questionPhrase))} between ${sp.most === 2 ? 'two' : `up to ${sp.most}`}: each pick pays ${sp.odds === 'likely' ? 'what it would alone' : `×${sp.odds}`} on its share, at least ${sp.least} on each.`
       : '';
     return `Bet ${same && Number.isInteger(w0) ? `up to ${pointsWord(w0)} ` : ''}on ${ask.length === 1 ? 'it' : 'each'}: right pays ${pays}; wrong, you lose your stake.${split}`;
   }
@@ -794,6 +809,7 @@ function ticketPays(t) {
 /** Round e3b (fixedPays): a ticket's payouts as what a winning one returns, times, as a bet's are said ("×4 for two, ×5 for three":
  *  its stake back and its winnings, `pays` + 1). */
 function ticketPaysX(t) {
+  if (t.likely) return 'what each of them pays, multiplied';
   return t.payouts.map((x, i) => `×${Math.round((x + 1) * 100) / 100} for ${say(t.min + i)}`).join(', ');
 }
 /** C6 part 2: a ticket as the sentence says it: what it's built from, how many legs, the stake and what it pays. */
@@ -855,7 +871,7 @@ function answersPhrases(given, parlays, put, bank, s, w) {
   // A9's ways of combining, as far as they're the whole game's.
   // G3 part 3: one question naming several (a podium's 3) scores each of them it gets.
   const several = (q) => namesSeveral(q) && q.share === undefined && q.wager === undefined && !isPlayers(q) && !isBeat(q);
-  let said = all((q) => isSum(q) && /\badds? up\b/.test(askOf(q))) ? '' : all(isSee) ? ' The harder one is to guess, the more it’s worth.' : all(isSum) ? ' What they do adds up.' : all(several) ? ` ${each} for each of them you get.` : ` ${each} for each right answer.`;
+  let said = all((q) => isSum(q) && /\badds? up\b/.test(askOf(q))) ? '' : all(isBallot) ? ' Long shots are worth more.' : all(isSee) ? ' The harder one is to guess, the more it’s worth.' : all(isSum) ? ' What they do adds up.' : all(several) ? ` ${each} for each of them you get.` : ` ${each} for each right answer.`;
   // A14 part 1: the players' own answers settle every one, the same way.
   if (all((q) => isPlayers(q) && q.settle.take === ask[0].settle.take && q.share === undefined && q.wager === undefined)) said = ` ${each} when yours is the answer ${ask[0].settle.take === 'minority' ? 'fewest' : 'most'} of you give.`;
   // A14 part 2: every one played against the bot's own call.
@@ -924,7 +940,8 @@ function questionRule(q, w, each, ask, bank, s) {
     // A13: the round of trivia before each one, about the one before it.
     if (q.answer === 'trivia') earn = ` A few questions about the ${w.part} before it and the season so far, the same for everyone: ${pointsWord(pts)} for each one right.`;
     // docs/PLAN-story-games.md: an episode's questions.
-    if (q.answer === 'see') earn = ' Five questions about it, the same for everyone, and everybody it could be is a choice.';
+    if (isBallot(q)) earn = ' Pick who wins each award: a long shot is worth more.';
+    else if (q.answer === 'see') earn = ' Five questions about it, the same for everyone, and everybody it could be is a choice.';
     // L4 part 2: a draw's bracket.
     if (q.answer === 'bracket') {
       // A draw by its label ("Men's singles"); one the words don't carry is "the draw", never its key ("the mS draw": lane 6 part 27).
@@ -988,7 +1005,10 @@ function questionRule(q, w, each, ask, bank, s) {
       const paid = times === null
         ? " right, you take a share of the wrong stakes, by how much you staked; wrong, you lose your stake. If nobody's right, every stake comes back."
         : ` right pays ×${times}, so you win ${winsWords(times)}; wrong, you lose your stake.`;
-      wager = ` Bet ${Number.isInteger(q.wager) ? `up to ${pointsWord(q.wager)} ` : ''}on it:${paid}`;
+      const likely = q.odds !== 'likely' ? null
+        : q.answer === 'yesNo' ? ` a right yes pays ×${timesOf(q, null, 'yes')} and a right no ×${timesOf(q, null, 'no')}, by how often it happens; wrong, you lose your stake.`
+          : ` the more it could be, the more right pays (×${timesOf(q, { of: 16 }, '')} with 16 of them, ×${timesOf(q, { of: 6 }, '')} with six); wrong, you lose your stake.`;
+      wager = ` Bet ${Number.isInteger(q.wager) ? `up to ${pointsWord(q.wager)} ` : ''}on it:${likely || paid}`;
       if (pts === 0) earn = '';
     }
   }
@@ -1011,7 +1031,8 @@ function questionRule(q, w, each, ask, bank, s) {
   const lead = /: $/.test(when) && askOf(q).includes(':') ? `${when.slice(0, -2)}, ${lowerFirst(askOf(q))}` : `${when}${askOf(q)}`;
   // What adds up is said, not asked: it ends as a sentence does.
   if (isSum(q)) return `${lead.replace(/[.?!]?$/, '.')}${from}${earn}${apart}`;
-  return `${lead}${lined}${line}${void_}${couch}${from}${earn}${wager}${combineWords(q, w)}${apart}`;
+  const teams = isObj(q.teams) ? ` While they play in ${w.group}s, nobody can win it alone, so it's "${q.teams.ask}"${isNum(q.teams.points) && q.teams.points !== pts ? `, for ${pointsWord(q.teams.points)}` : ''}.` : '';
+  return `${lead}${lined}${line}${void_}${couch}${from}${earn}${wager}${combineWords(q, w)}${apart}${teams}`;
 }
 /** A14 part 1: what a question the players settle earns, as How it works says it: the answer most (or fewest) of you give, to it or
  *  to the question it's about (`of`, among the game's `ask`), and when it doesn't count. */
@@ -1120,7 +1141,7 @@ function coopRules(s, a, w) {
 function livesAsks(s, a) {
   const all = s.ask.filter(lifeRides).map((q) => q.id);
   if (a.on.length === all.length && a.on.every((id) => all.includes(id))) return null;
-  const asks = a.on.map((id) => s.ask.find((q) => q.id === id)).filter(Boolean).map((q) => `"${q.ask}"`);
+  const asks = a.on.map((id) => s.ask.find((q) => q.id === id)).filter(Boolean).map((q) => `"${askOf(q)}"`);
   return asks.length ? asks : null;
 }
 /** Which questions a life rides on, as a phrase (A11 part 2b): "" when it's every one asked each episode, else ' to "Who wins the
@@ -1476,7 +1497,7 @@ function tradeWhen(s, w) {
   if (asYouGo(s)) {
     const swap = swapsAsYouGo(s), till = fillsAt(s);
     if (!swap) return null;
-    if (swap.once) return /merge/i.test(till) ? 'once, at the merge' : `once, when ${phaseWord(till, w)} starts`;
+    if (swap.once) return `once, ${lowerFirst(tillWords(till, w).at)}`;
     return swap.every === 1 ? `after every ${w.part}` : `every ${say(swap.every)} ${w.parts}`;
   }
   const win = isObj(s.extras.waivers) && isObj(s.extras.waivers.windows) ? s.extras.waivers.windows : null;
@@ -1548,8 +1569,30 @@ const needsOf = (s) => (s.get && s.get.by === 'draft' && Array.isArray(s.get.nee
 /** "1 Interior and 1 Deck", "2 men and 2 women": the show's values, a gender's in its plural for more than one. */
 const PLURAL = { Man: 'men', Woman: 'women', Nonbinary: 'nonbinary' };
 const needsPhrase = (s) => listOf(needsOf(s).map((n) => (n.of === 'gender' ? `${n.n} ${n.n > 1 ? PLURAL[n.value] || n.value : String(n.value).toLowerCase()}` : `${n.n} ${n.value ?? n.label ?? (n.values || []).join('/')}`)));
+/** A budget that holds what was paid: how many of theirs each can change after an episode. */
+const changesOf = (s) => (isObj(s.extras.waivers) && isObj(s.extras.waivers.windows) && isInt(s.extras.waivers.windows.swaps, 0) ? Math.min(s.extras.waivers.windows.swaps, s.get.each) : 0);
+const manyOf = (s) => (changesOf(s) >= s.get.each ? 'as many as you like' : say(changesOf(s)));
+/** How one works, a rule a line: what's so before it starts, then each episode's (`.at`). */
+function paidRules(s, w) {
+  const b = budgetParts(s), middle = Math.round((b.floor + b.ceiling) / 2), n = changesOf(s);
+  const first = [
+    `Pick ${say(s.get.each)} ${w.castaways} for $${b.total}. Two of you can have the same one, and nobody sees who you have till the ${w.part} starts.`,
+    `Everybody costs $${b.floor} to $${b.ceiling} by the points they've made so far: whoever's made the most costs the most. Before anybody has any, they're $${middle} each.`,
+    "What you paid is what they cost you for as long as they're yours, however dear they get for somebody new.",
+  ];
+  const each = [
+    n ? `After each ${w.part} you can change ${manyOf(s)}, and never have to. What you paid comes back to you, and anybody new costs what they cost today.` : `Nobody's changed: who you have is yours till they go home.`,
+    `When somebody of yours goes home, what you paid comes back and you pick somebody new, however many go at once${n ? '. Your change is besides' : ''}.`,
+    `Leave a place empty and it's filled as the ${w.part} starts: whoever costs the most of those you can pay for.`,
+    'Money is never points. What you don’t spend is still there next time.',
+  ];
+  const out = [...first, ...each];
+  Object.defineProperty(out, 'at', { value: out.map((_, i) => (i < first.length ? 'start' : 'each')), enumerable: false, configurable: true });
+  return out;
+}
 /** How a draw and a spread draft work (A10 part 3), and a draft's prices (part 3b), a rule a line. */
 function drawRules(s, w) {
+  if (paidOf(s)) return paidRules(s, w);
   const out = [];
   const b = budgetParts(s);
   if (b && b.auction) {
@@ -1654,7 +1697,7 @@ function rulesOf(s, w) {
   const by = s.get.by;
   const count = countKind(s.count);
   const shared = s.get.own === 'shared';
-  const draft = s.get.order === 'draw' || s.get.order === 'auction'
+  const draft = s.get.order === 'draw' || s.get.order === 'auction' || paidOf(s)
     ? null
     : shared
       ? `Draft a team of ${say(s.get.each)} in private; everyone's picks are revealed at once, and the same ${w.castaway} can be on more than one team.`
@@ -1728,7 +1771,7 @@ function rulesOf(s, w) {
       rules.push('No lineups to set. Just watch.');
     }
     // A10 part 3c: a stock market's moves are its trades (drawRules says them).
-    if ((count === 'start' || count === 'best' || (count === 'all' && asYouGo(s))) && !(budgetParts(s) || {}).trade) {
+    if ((count === 'start' || count === 'best' || (count === 'all' && asYouGo(s))) && !(budgetParts(s) || {}).trade && !paidOf(s)) {
       const pickups = isObj(waivers) && waivers.replace !== 'never';
       const swaps = isObj(waivers) && isObj(waivers.windows) && waivers.windows.swaps > 0;
       if (asYouGo(s)) rules.push(...someoneNew(s, w));
@@ -1834,7 +1877,7 @@ function rulesOf(s, w) {
       rules.push(...weekRules(s, w));
       if (!teamParts(s) && !matchupParts(s) && !weekParts(s)) rules.push('Most points wins.');
     } else rules.push(s.rank.by === 'standing'
-      ? "Last one standing wins: whoever's still in, then whoever went out last. Ties go to the most points."
+      ? `Last one standing wins: whoever's still in, then whoever went out last. ${s.rank.level === 'made' ? "Level on that, the most right picks wins; level again, whoever's picks scored the most on the show." : 'Ties go to the most points.'}`
       : 'Longest streak wins; ties go to the most right picks.');
     // A11 part 2: last one standing's end (the default, all out by points, is the line above's "Ties go to the most points").
     const { oneLeft, allOut } = poolOf(s);
@@ -1877,7 +1920,11 @@ function rulesOf(s, w) {
     // A bracket alone is filled in, not answered (lane 6 part 27).
     const bracketOnly = s.ask.length === 1 && s.ask[0].answer === 'bracket';
     const sees = onlySee(s.ask);
-    if (sees) {
+    if (s.ask.some(isBallot)) {
+      rules.push('Pick who wins each award. A right one is worth 1 to 10 points, and long shots are worth more.');
+      rules.push('Any number of picks is fine. One you leave out scores nothing. If two people win one award, both are right.');
+      rules.push('Level at the end? The last award that told you apart settles it. The same picks all the way share the win.');
+    } else if (sees) {
       const q = s.ask[0];
       rules.push(`${teamParts(s) ? 'No draft.' : 'No draft, no team.'} Say yes or no to ${say(SEES)} things that might happen in ${its === 'the' ? 'the' : 'each'} ${w.part}, the same for everyone. ${cap(pointsWord(q.points))} for each one right.`);
       if (q.book) rules.push(`They can come out of the book, so they can give away what's ahead.`);
@@ -1893,7 +1940,7 @@ function rulesOf(s, w) {
     for (const p of parlaysOf(s.score)) {
       const legs = p.of.map((id) => s.ask.find((q) => q.id === id)).filter(Boolean);
       const times = { 2: 'double', 3: 'triple', 4: 'quadruple' }[p.times] || `${p.times} times`;
-      rules.push(`A parlay: right on ${listOf(legs.map((q) => `"${q.ask}"`))} together, and your points on them are ${times}.${legs.some((q) => q.share === 'split') ? " On a split pot, it's your share that is." : ''}${legs.some((q) => q.wager !== undefined) ? ' A stake you win on them is too.' : ''}`);
+      rules.push(`A parlay: right on ${listOf(legs.map((q) => `"${askOf(q)}"`))} together, and your points on them are ${times}.${legs.some((q) => q.share === 'split') ? " On a split pot, it's your share that is." : ''}${legs.some((q) => q.wager !== undefined) ? ' A stake you win on them is too.' : ''}`);
     }
     // C6: a bank, every stake drawn from it.
     if (bank) at('start');
@@ -1918,7 +1965,7 @@ function rulesOf(s, w) {
     // C5: weeks won.
     else if (asks && asks.weeks) rules.push(...weekRules(s, w));
     else if (asks && (asks.race || asks.cuts.length || asks.lives !== null || asks.broke)) rules.push(...answerKnockoutRules(s, w));
-    else if (!(asks && asks.teams)) rules.push('Most points wins.');
+    else if (!(asks && asks.teams)) rules.push(s.rank.level === 'lasted' && lastedQuestion(s) ? `Most points wins. Level on points, whoever's ${w.castaways} lasted longest is ahead.` : 'Most points wins.');
   }
   // A11 part 4: a draft's head to head, and a game of questions' (part 4b), say themselves (matchupRules); a sports spec's, which
   // the engine doesn't play yet, its name.
@@ -1934,8 +1981,8 @@ function rulesOf(s, w) {
   }
   at('odd');
   // Side bets count only beside a draft (a pool, Weekly Calls and Weekly Bingo never scored them). They went (BACKLOG 607): a game
-  // that had them keeps their points, and says so.
-  if (isObj(s.extras.bets) && betsFit(s)) rules.push('Side bets have ended; any made earlier keep their points.');
+  // that had some keeps their points, and says so (running.bets: any were made).
+  if (isObj(s.extras.bets) && betsFit(s) && w.running && w.running.bets) rules.push('Side bets have ended; any made earlier keep their points.');
   const fin = s.get.by === 'draft' ? finaleIn(s.ask) : null;
   if (fin) {
     rules.push(`Finale predictions: before the finale, name your final three and the winner${fin.from === 'own' ? ' from your own team' : ''}. ${cap(pointsWord(fin.top3))} for each of the three you get, ${pointsWord(fin.winner)} for the winner.`);
@@ -1970,7 +2017,8 @@ function detailsOf(s, w) {
   const e = s.extras;
   if (isObj(e.draft)) {
     const d = e.draft;
-    out.push({ id: 'draft', label: 'The draft', recommended: rec('draft'), value: [
+    // (Where what was paid holds there's no draft to set: everybody picks their own, any time before it starts.)
+    if (!paidOf(s)) out.push({ id: 'draft', label: 'The draft', recommended: rec('draft'), value: [
       s.get.order === 'draw' ? `At random, out of ${s.get.own === 'shared' ? 'a hat each' : 'one hat'}` : s.get.order === 'auction' ? 'An auction: sealed bids, settled at once' : s.get.own === 'shared' ? 'In private, revealed at once' : 'Snake: everyone takes turns',
       d.timer ? `A clock on each pick: ${d.timer / 60} min; someone away: ${d.away === 'queue' ? 'use their list' : 'wait for them'}` : 'No clock on a pick',
       d.at ? `at ${d.at}` : 'no time set',
@@ -1992,13 +2040,13 @@ function detailsOf(s, w) {
       : `a window ${win.schedule === 'everyEpisode' ? `after every ${w.part}` : `every ${win.every} ${w.parts}`}${win.swaps ? `, ${win.swaps === 1 ? 'one swap' : `${win.swaps} swaps`}` : ''}`;
     // As you go, waiting for a phase: "At the merge, everybody who's out, then when your team is short". (A sport's waivers never wait for one.)
     const till = fillsAt(s), then = e.waivers.replace !== 'never' ? own(REPLACE_WORDS, e.waivers.replace) : null;
-    const from = till ? `${/merge/i.test(till) ? 'At the merge' : `When ${phaseWord(till, w)} starts`}, everybody who’s out${then ? ', then ' : ''}` : '';
+    const from = till ? `${tillWords(till, w).at}, everybody who’s out${then ? ', then ' : ''}` : '';
     // C4: whom a shared replacement or swap brings in.
     const moves = sharedMoves(s);
     out.push({ id: 'waivers', label: 'Replacing people who leave', recommended: rec('waivers'), value: `${from}${from ? (then || '').replace(/^./, (c) => c.toLowerCase()) : own(REPLACE_WORDS, e.waivers.replace) || 'Replacements as set'} · ${windows}${moves ? ` ·${sharedMovesPhrase(moves, s).slice(1)}` : ''}` });
   }
   // Side bets went (BACKLOG 607): only a game that had them says so (their points kept); none is offered them.
-  if (betsFit(s) && isObj(e.bets)) out.push({ id: 'bets', label: 'Side bets', recommended: true, value: 'Ended; any made earlier keep their points' });
+  if (betsFit(s) && isObj(e.bets) && w.running && w.running.bets) out.push({ id: 'bets', label: 'Side bets', recommended: true, value: 'Ended; any made earlier keep their points' });
   if (s.get.by === 'draft') {
     // Its finale predictions, the first of its questions (C2 part 4c: its own after them, said in How it works).
     const f = finaleIn(s.ask);
@@ -2154,6 +2202,7 @@ function holdShort(s, w) {
   const each = isNum(g.each) ? g.each : null;
   if (g.by === 'draft') {
     // A draft still being made (no size yet) says what it is without one.
+    if (each !== null && paidOf(s)) return `${each} ${w.castaways} for $${budgetParts(s).total}`;
     const how = each === null ? (g.order === 'draw' ? 'From a hat' : g.order === 'auction' ? 'Bid' : 'Draft') : g.order === 'draw' ? `${each} from a hat` : g.order === 'auction' ? `Bid for ${each}` : `Draft ${each}`;
     const c = s.count || {};
     if (isNum(c.start)) return `${how}, start ${c.start}`;
@@ -2170,6 +2219,7 @@ function holdShort(s, w) {
   if (asks.length === 1 && asks[0].answer === 'bracket') return 'Pick every round';
   // A question naming a few people (Pick a few) is said as what you do too: "Pick 3".
   if (asks.length === 1 && NAMES.includes(asks[0].answer) && isInt(asks[0].pick, 2) && !asks[0].each) return `Pick ${asks[0].pick}`;
+  if (asks.some(isBallot)) return 'Every award';
   if (onlySee(asks)) return `${SEES} questions`;
   return !asks.length ? 'Questions' : asks.length === 1 ? '1 question' : `${asks.length} questions`;
 }
@@ -2270,7 +2320,7 @@ function winShorts(s, w) {
 function titleShort(s, name) {
   const g = s.get || {};
   const sc = s.score || {};
-  let t = name;
+  let t = paidOf(s) ? 'Salary Cap' : name;
   if (!t) {
     if (g.by === 'draft') t = sc.by === 'place' ? (sc.reverse ? 'Reverse Outlast' : 'Outlast') : s.count && isNum(s.count.best) ? (sc.by === 'moments' && wholeTeam(s) && g.own !== 'shared' && sc.only === undefined ? 'Fantasy draft' : 'Best Ball') : s.count && isNum(s.count.start) ? 'Weekly Lineup' : 'A draft';
     else if (g.by === 'pick') t = sc.by === 'survive' ? 'Survival Pool' : 'Weekly Picks';

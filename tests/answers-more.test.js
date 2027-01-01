@@ -181,6 +181,6 @@ test("the engine's facts for them: each person's points by the game's rules, the
     "Before each episode: Spread 10 chips on who wins immunity Spread ten chips: 1 point for each chip on someone right.",
     "Before it starts: The final jury vote 5 points for the split exactly.",
     "Before it starts: Who outlasts whom? Three pairs, the same for everyone: 1 point for each one you call.",
-    "Before each episode: An idol found tonight? 1 point if you're right. Stake up to 5 points on it: right, you win them too; wrong, you lose them.",
+    "Before each episode: Is an idol found tonight? 1 point if you're right. Stake up to 5 points on it: right, you win them too; wrong, you lose them.",
   ]);
 });

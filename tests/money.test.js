@@ -58,7 +58,7 @@ test("its shape: a bank, a stake's odds, a stake beside a share, a rollover, a s
   // The odds: even or the pool, only on a stake.
   assert.deepEqual(problems(game([{ ...BOOT, wager: "total", odds: "pool" }])), []);
   assert.deepEqual(problems(game([{ ...BOOT, odds: "pool" }])), ["ask[0].odds: Only a stake has odds: give it a wager"]);
-  const ODDS_WHY = "ask[0].odds: A right stake pays even money, a share of the pool, or a fixed number of times its stake back: even, pool, or more than 1 up to 10 in halves (3 is the stake back and twice it won)";
+  const ODDS_WHY = "ask[0].odds: A right stake pays even money, a share of the pool, or a fixed number of times its stake back, or by how likely it is: even, pool, likely, or more than 1 up to 10 in halves (3 is the stake back and twice it won)";
   assert.deepEqual(problems(game([{ ...BOOT, wager: 5, odds: "long" }])), [ODDS_WHY]);
   // Round e3b: or a fixed payout, what a right stake returns, times: more than 1, up to 10, in halves.
   for (const odds of [1.5, 2, 2.5, 3, 10]) assert.deepEqual(problems(game([{ ...BOOT, wager: 5, odds }])), [], `x${odds}`);
@@ -141,7 +141,7 @@ test("its words: the stake beside a share, the pool's odds, the bank", () => {
   assert.ok(on.rules.includes("Most points wins."));
   // A parlay's staked leg.
   const parlay = d(game([{ ...BOOT, wager: 5 }, IDOL], { parlays: [{ of: ["boot", "idol"], times: 2 }] }));
-  assert.ok(parlay.rules.includes('A parlay: right on "Who goes home?" and "An idol found?" together, and your points on them are double. A stake you win on them is too.'), parlay.rules.join("\n"));
+  assert.ok(parlay.rules.includes('A parlay: right on "Who goes home?" and "Is an idol found?" together, and your points on them are double. A stake you win on them is too.'), parlay.rules.join("\n"));
   // A wager alone reads as it always did.
   const alone = d(game([{ ...BOOT, wager: 5 }]));
   assert.match(alone.sentence, /10 points for each right answer\. Stake up to 5 points on it: double or nothing\.$/);
@@ -297,8 +297,8 @@ test("a ticket: its shape, its defaults, what's refused, its words", () => {
   assert.equal(G.draftPlayable(TICKET), false);
   // Its words.
   const d = G.describeSpec(G.fullSpec(sheet()), { ...WORDS, moments: T_CTX.moments });
-  assert.match(d.sentence, /everyone answers three questions before each episode: who goes home, who wins immunity and an idol found, all season\. A point for each right answer\. Build a ticket from who goes home, who wins immunity and an idol found: put two to three of your calls on it and stake any of your bank; all of them right wins 3 times your stake for two, 7 for three\. Everyone starts with a bank of 100 points\.$/);
-  assert.ok(d.rules.includes(`Before each episode: Build a ticket: from "Who goes home?", "Who wins immunity?" and "An idol found?", put two to three of your answers on it and stake any of your bank on all of them being right. All right, you win 3 times your stake for two, 7 for three; one wrong, or left blank, you lose your stake. A leg that doesn't count drops out and the ticket rides on the rest (none left: your stake back).`), d.rules.join("\n"));
+  assert.match(d.sentence, /everyone answers three questions before each episode: who goes home, who wins immunity and whether an idol is found, all season\. A point for each right answer\. Build a ticket from who goes home, who wins immunity and whether an idol is found: put two to three of your calls on it and stake any of your bank; all of them right wins 3 times your stake for two, 7 for three\. Everyone starts with a bank of 100 points\.$/);
+  assert.ok(d.rules.includes(`Before each episode: Build a ticket: from "Who goes home?", "Who wins immunity?" and "Is an idol found?", put two to three of your answers on it and stake any of your bank on all of them being right. All right, you win 3 times your stake for two, 7 for three; one wrong, or left blank, you lose your stake. A leg that doesn't count drops out and the ticket rides on the rest (none left: your stake back).`), d.rules.join("\n"));
   // Answered as { legs, stake }.
   const q = G.fullQuestion(TICKET);
   assert.equal(G.answerProblem(q, { legs: ["boot", "idol"], stake: 10 }, null, { most: 100 }), null);
@@ -797,11 +797,11 @@ test("round e3b, the limit and the grade agree: staking the most every episode a
 test("round e3b, its words: what a bet pays, the bonus bets, the limit, what a losing bet costs; a bank without them as it was", () => {
   const d = (spec) => G.describeSpec(G.fullSpec(spec), { ...WORDS, moments: T_CTX.moments });
   const p = d(pool());
-  assert.match(p.sentence, /Bet on each: right pays ×3 on who goes home and who wins immunity, ×2 on an idol found; wrong, you lose your stake\. Build a ticket from who goes home, who wins immunity and an idol found: put two to three of your calls on it; all of them right pays ×4 for two, ×5 for three\. Everyone starts with a bank of 500 points and gets 100 bonus bets each episode: use them or lose them\. You can add up to 100 from your bank each episode\.$/);
+  assert.match(p.sentence, /Bet on each: right pays ×3 on who goes home and who wins immunity, ×2 on whether an idol is found; wrong, you lose your stake\. Build a ticket from who goes home, who wins immunity and whether an idol is found: put two to three of your calls on it; all of them right pays ×4 for two, ×5 for three\. Everyone starts with a bank of 500 points and gets 100 bonus bets each episode: use them or lose them\. You can add up to 100 from your bank each episode\.$/);
   for (const rule of [
     "Before each episode: Who goes home? Bet on it: right pays ×3, so you win 2 times your stake; wrong, you lose your stake.",
-    "Before each episode: An idol found? Bet on it: right pays ×2, so you win your stake; wrong, you lose your stake.",
-    `Before each episode: Build a ticket: from "Who goes home?", "Who wins immunity?" and "An idol found?", put two to three of your answers on it and bet on all of them being right. All right, it pays ×4 for two, ×5 for three; one wrong, or left blank, you lose your stake. A leg that doesn't count drops out and the ticket rides on the rest (none left: your stake back).`,
+    "Before each episode: Is an idol found? Bet on it: right pays ×2, so you win your stake; wrong, you lose your stake.",
+    `Before each episode: Build a ticket: from "Who goes home?", "Who wins immunity?" and "Is an idol found?", put two to three of your answers on it and bet on all of them being right. All right, it pays ×4 for two, ×5 for three; one wrong, or left blank, you lose your stake. A leg that doesn't count drops out and the ticket rides on the rest (none left: your stake back).`,
     "Everyone starts with a bank of 500 points and gets 100 bonus bets each episode: use them or lose them.",
     "A bet uses your bonus bets first, then your bank: up to 100 from your bank each episode.",
     "A losing bet costs your bonus bets first: each episode, your bank only loses what you lost past them. A right bet wins the same either way.",
@@ -829,7 +829,7 @@ test("round e3b, its words: what a bet pays, the bonus bets, the limit, what a l
   assert.ok(fixed.rules.includes("Before each episode: Who goes home? 10 points if you're right. Bet up to 5 points on it: right pays ×2.5, so you win 1.5 times your stake; wrong, you lose your stake."), fixed.rules.join("\n"));
   // The same sheet on a bank with neither, at even money: every word as it was.
   const was = d(game([{ ...BOOT, points: 0, wager: "total" }, { ...IMM, points: 0, wager: "total" }, { ...IDOL, points: 0, wager: "total" }, TICKET], { bank: { start: 500 } }));
-  assert.match(was.sentence, /Stake any of your bank on each: double or nothing\. Build a ticket from who goes home, who wins immunity and an idol found: put two to three of your calls on it and stake any of your bank; all of them right wins 3 times your stake for two, 7 for three\. Everyone starts with a bank of 500 points\.$/);
+  assert.match(was.sentence, /Stake any of your bank on each: double or nothing\. Build a ticket from who goes home, who wins immunity and whether an idol is found: put two to three of your calls on it and stake any of your bank; all of them right wins 3 times your stake for two, 7 for three\. Everyone starts with a bank of 500 points\.$/);
   assert.ok(was.rules.includes("Before each episode: Who goes home? 0 points if you're right. Stake any of your bank on it: right, you win them too; wrong, you lose them."));
   assert.ok(was.rules.includes("Everyone starts with a bank of 500 points, and every stake comes out of it: you can't stake more than you have left, less what's still riding on answers to be settled. Run out and you can still answer, with nothing to stake."));
   assert.equal(was.short.line.includes("bonus"), false);
@@ -842,18 +842,21 @@ test("round e3b, Start a game: the betting pool's base comes with the new rules;
   // fun"), then: "These settings are technically possible but the straight forward nonrestrictive approach is the default." A bank
   // and bonus bets, no limit on one bet or from the bank an episode; the ticket two legs at x4.
   assert.deepEqual(base.spec.score.bank, { start: 500, bonus: 100 });
-  assert.deepEqual(base.spec.ask.map((q) => [q.id, q.wager, q.odds, q.pays]), [["boot", "total", 3, undefined], ["imm", "total", 3, undefined], ["idol", "total", undefined, undefined], ["ticket", "total", undefined, [3]]]);
-  // Split bets on the two who-bets (the user, 2026-12-12): two picks, each paying 2.5 ("wins 1½× each"); Off takes them away, On puts
-  // them back at half a times under the bet's own payout.
-  assert.deepEqual(base.spec.ask.map((q) => q.split || null), [{ most: 2, odds: 2.5 }, { most: 2, odds: 2.5 }, null, null]);
+  assert.deepEqual(base.spec.ask.map((q) => [q.id, q.wager, q.odds, q.pays]), [["boot", "total", "likely", undefined], ["imm", "total", "likely", undefined], ["idol", "total", "likely", undefined], ["ticket", "total", "likely", undefined]]);
+  // (Each by how likely it is, since note 1221: saying yes to everything had won half the leagues. What that pays: tests/plays-build-engine.test.js.)
+  // Split bets on the two who-bets (the user, 2026-12-12): two picks, half on each, each paying its own; Off takes them away, On puts them back.
+  assert.deepEqual(base.spec.ask.map((q) => q.split || null), [{ most: 2 }, { most: 2 }, null, null]);
   const pg0 = {};
   const noSplit = C.setControl(C.expand(base.spec), "bank", "split", false, pg0);
   assert.equal(noSplit.ask.some((q) => q.split), false);
-  assert.deepEqual(C.setControl(noSplit, "bank", "split", true, pg0).ask.map((q) => q.split || null), [{ most: 2, odds: 2.5 }, { most: 2, odds: 2.5 }, null, null]);
-  assert.equal(base.about, "Everyone starts with 500 points and gets 100 bonus bets each episode: use them or lose them. Bet on three guesses or a ticket of two. Points, never money.");
+  assert.deepEqual(C.setControl(noSplit, "bank", "split", true, pg0).ask.map((q) => q.split || null), [{ most: 2 }, { most: 2 }, null, null]);
+  // At a fixed payout a split pays half a times under it.
+  const fixed = { ...base.spec, ask: base.spec.ask.map(({ split, ...q }) => ({ ...q, odds: split ? 3 : undefined, ...(split ? { split: { most: 2, odds: 2.5 } } : {}), ...(q.id === "ticket" ? { pays: [3] } : {}) })) };
+  assert.deepEqual(C.setControl(C.setControl(C.expand(fixed), "bank", "split", false, pg0), "bank", "split", true, pg0).ask.map((q) => q.split || null), [{ most: 2, odds: 2.5 }, { most: 2, odds: 2.5 }, null, null]);
+  assert.equal(base.about, "Everyone starts with 500 points and gets 100 bonus bets each episode: use them or lose them. The less likely a bet, the more it pays. Points, never money.");
   assert.ok(!/—/.test(base.about) && !/long shot/i.test(JSON.stringify(base)), "no em dash, no long shots");
-  // Its ticket: two legs, x4 (its stake's winnings, 3 times).
-  assert.deepEqual(G.ticketOf(G.fullSpec(base.spec).ask[3]).payouts, [3]);
+  // Its ticket: two legs, what each pays multiplied.
+  assert.equal(G.ticketOf(G.fullSpec(base.spec).ask[3]).likely, true);
   // The other banks are exactly as they were: no bonus bets, no limit, even money.
   for (const id of ["props"]) {
     const b = C.baseById(id);
@@ -869,7 +872,7 @@ test("round e3b, Start a game: the betting pool's base comes with the new rules;
   // ...in the files themselves too (the sports' banks, sp-bank and s-bank, among them): one bank with bonus bets, the betting pool's.
   const raw = JSON.stringify(require("../src/lib/game/start-gallery/bases.json")) + JSON.stringify(require("../src/lib/game/start-gallery/sports.json"));
   assert.equal((raw.match(/"bonus":/g) || []).length, 1);
-  assert.equal((raw.match(/"odds":3/g) || []).length, 2, "who goes home and who wins immunity, the betting pool's");
+  assert.equal((raw.match(/"odds":"likely"/g) || []).length, 4, "the betting pool's four");
   assert.equal((raw.match(/"split":/g) || []).length, 2, "and their split bets");
   // The change's controls on the base: where everyone starts, the bonus bets, the most from the bank; then what a guess can take.
   const pg = {};
@@ -941,8 +944,9 @@ test("round e3b, Start a game: the betting pool's base comes with the new rules;
   assert.deepEqual(state(sheet).controls.map((k) => [k.id, k.value]), [["start", 100], ["bonus", 0], ["most", "none"], ["take", "total"], ["split", false], ["out", false]]);
   // The example's numbers, with the settings as they stand. With no limits a great night is everything on a who-bet that hits: the
   // 100 bonus bets and the whole bank (600 x 2); never bet, you stay at the start.
-  const base2 = (...sets) => sets.reduce((x, [k, v]) => C.setControl(x, "bank", k, v, pg), C.expand(base.spec));
-  assert.deepEqual(C.bankExample(base.spec), { start: 500, bonus: 100, most: null, best: 3, stake: 600, great: 1200, never: 500 });
+  const base2 = (...sets) => sets.reduce((x, [k, v]) => C.setControl(x, "bank", k, v, pg), C.expand(fixed));
+  assert.equal(C.bankExample(base.spec).best, null, "by how likely it is: no one number to say");
+  assert.deepEqual(C.bankExample(fixed), { start: 500, bonus: 100, most: null, best: 3, stake: 600, great: 1200, never: 500 });
   // With the limits set: 50 bonus bets on one bet and 100 from the bank: the first who-bet 150 (+300), the second 50 (+100).
   assert.deepEqual(C.bankExample(base2(["one", 50], ["most", 100])), { start: 500, bonus: 100, most: 100, best: 3, stake: 200, great: 400, never: 500 });
   assert.deepEqual(C.bankExample(base2(["one", 50], ["most", 50])), { start: 500, bonus: 100, most: 50, best: 3, stake: 150, great: 300, never: 500 });

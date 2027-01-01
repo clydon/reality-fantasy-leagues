@@ -115,7 +115,8 @@ test("baseball: between innings, the half that's coming and who's due up, in ord
     if (p.spot.outs < 3 && since?.kind !== "inning") return assert.equal(next, undefined, `during an inning: ${p.text}`);
     if (k < 0) return assert.equal(next, undefined, "the game's last out");
     assert.deepEqual([next.half, next.inning], [list[k].half, list[k].period], p.text);
-    assert.equal(next.due.length, 3);
+    // (The whole nine: the strip shows three, and who's up fourth or fifth is asked about, ask-baseball.ts.)
+    assert.equal(new Set(next.due).size, 9);
     if (p.spot.outs === 3) breaks++;
     // Who came up first is who was due, or somebody who wasn't in the game yet.
     const up = list[k].spot.batter;

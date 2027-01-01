@@ -153,20 +153,20 @@ export function joinSet(s: LeagueState): "open" | "ask" | "locked" {
 
 // ---------- somebody of yours is out ----------
 
-/** What happens then: a new one at once, one once your team's short, everybody filled up when a later stage starts (with one swap: the couch's own Outlast), or nothing. `phases` and
- *  `schedule`: where that stage starts, settled now if it's known. */
-export function applyOut(s: LeagueState, way: OutWay, stage: string | null, phases: SeasonPhase[], schedule: SeasonSchedule | undefined): void {
+/** What happens then: a new one at once, one once your team's short, everybody filled up when a later stage starts, or after an episode halfway where the season has no stage to wait for (`stage`: which; with one swap: the couch's own
+ *  Outlast), or nothing. `phases` and `schedule`: where that stage starts, settled now if it's known. */
+export function applyOut(s: LeagueState, way: OutWay, stage: string | { episode: number } | null, phases: SeasonPhase[], schedule: SeasonSchedule | undefined): void {
   const W = StateLogic.WaiverLogic;
   if (!W.supported(s)) throw new HttpError(409, "Nobody comes in for anybody in this game");
-  if (way === "refill" && !phases.some((p) => p.id === stage && !p.first)) throw new HttpError(409, "There’s no later stage of the season to fill up at");
+  if (way === "refill" && !(stage && typeof stage === "object") && !phases.some((p) => p.id === stage && !p.first)) throw new HttpError(409, "There’s no later stage of the season to fill up at");
   const was = !!W.startsAt(s);
   const set: Record<string, unknown> =
     way === "refill"
-      ? { waiverStartPhase: stage, replaceRule: "never", waiverWindows: { swaps: 1 }, freeAgencyEnabled: false, autoFill: false }
+      ? { ...(stage && typeof stage === "object" ? { waiverStartPhase: null, waiverStartEpisode: stage.episode } : { waiverStartPhase: stage, waiverStartEpisode: null }), replaceRule: "never", waiverWindows: { swaps: 1 }, freeAgencyEnabled: false, autoFill: false }
       : way === "none"
-        ? { waiverStartPhase: null, replaceRule: "never", waiverWindows: { swaps: 0 } }
+        ? { waiverStartPhase: null, waiverStartEpisode: null, replaceRule: "never", waiverWindows: { swaps: 0 } }
         : // Off the refill, what it had turned off is on again, as any other game has it.
-          { waiverStartPhase: null, replaceRule: way, ...(was ? { waiverWindows: { swaps: 0 }, freeAgencyEnabled: true, autoFill: true } : {}) };
+          { waiverStartPhase: null, waiverStartEpisode: null, replaceRule: way, ...(was ? { waiverWindows: { swaps: 0 }, freeAgencyEnabled: true, autoFill: true } : {}) };
   for (const [k, v] of Object.entries(set)) refused(StateLogic.updateSettings(s, k, v));
   settleIn(s, phases, schedule);
 }

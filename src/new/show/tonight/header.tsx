@@ -49,7 +49,7 @@ export function useTonightLab(show: ShowData, on = true, titles: Record<number, 
  *  the first one you haven't seen aired (the episodes read has every one that's out, with its day). */
 export function answerFor(show: ShowData, lab: Lab, now: number) {
   const outAt = show.episodes?.episodes.find((e) => e.number === lab.mark + 1)?.airAt;
-  return answerOf({ mark: lab.mark, total: lab.show.total, complete: lab.stage === "complete", next: lab.next, dropAt: show.dropAt, aired: show.latestAired, allOut: show.ownPace && !show.upNext, outAt: outAt ? Date.parse(outAt) : null, word: show.words.episode }, now);
+  return answerOf({ mark: lab.mark, total: lab.show.total, complete: lab.stage === "complete", next: lab.next, dropAt: show.dropAt, aired: show.latestAired, allOut: show.ownPace && !show.upNext, outAt: outAt ? Date.parse(outAt) : null, word: show.words.episode, night: show.header?.show.kind === "awards" && lab.show.total <= 1 }, now);
 }
 
 export function TonightHeader({
@@ -108,7 +108,8 @@ export function TonightHeader({
       <div key={`strip${play}`} className="mt-auto">
         {lab ? (
           <>
-            <SeasonStrip show={show} lab={lab} now={now} />
+            {/* One night has no season to walk along: its box would only say Ep 1. */}
+            {!(show.header?.show.kind === "awards" && lab.show.total <= 1) && <SeasonStrip show={show} lab={lab} now={now} />}
             <CouchWords show={show} lab={lab} />
           </>
         ) : (

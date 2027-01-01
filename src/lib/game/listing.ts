@@ -9,7 +9,12 @@ import { dayNoon, dayStart, seenFrom } from "./day-only";
 import { bareName, countryWord, saysCountry, withCountry } from "./show-asked.js";
 import { seasonWord } from "./season-name.js";
 
-export type ShowKind = "competition" | "series" | "talk" | "sport";
+export type ShowKind = "competition" | "series" | "talk" | "sport" | "awards";
+
+/** One night at a time, with nobody in it from one to the next: a talk show, and an award show. */
+export const oneNight = (kind: string | null | undefined) => kind === "talk" || kind === "awards";
+/** The kind its rulebook is: an award show's is a talk show's, a night nobody leaves (its nominees are the ceremony's own list: lib/game/awards). */
+export const bookKind = <K extends string>(kind: K) => (kind === "awards" ? "talk" : kind) as Exclude<K, "awards"> | "talk";
 
 /** The parts of a TVmaze show the app reads. */
 export interface TvShow {
@@ -95,6 +100,13 @@ export interface ListingHit {
 }
 
 const TALK = new Set(["talk show", "variety", "award show", "panel show"]);
+/** A night that honors people picked already has nobody to guess at: it's a show like any other of its type. */
+const HONORS = /\b(?:honou?rs?|tribute|gala)\b/i;
+const AWARDS = /\bawards?\b/i;
+/** An award show, by what the listing calls it, or by its own name where the listing calls it a variety show. */
+const isAwards = (type: string, name: string) => !HONORS.test(name) && (type === "award show" || (type === "variety" && AWARDS.test(name)));
+/** One added by its name alone, with no listing to say: it says so itself. */
+export const kindByName = (name: string): ShowKind => (AWARDS.test(name) && !HONORS.test(name) ? "awards" : "competition");
 const SERIES = new Set(["scripted", "animation", "documentary", "news"]);
 
 /**
@@ -102,9 +114,10 @@ const SERIES = new Set(["scripted", "animation", "documentary", "news"]);
  * (TVmaze calls Survivor and Below Deck both "Reality"), so reality is taken as a competition, the kind most shows people
  * play are; Make it a game's review shows the kind as one line with Change.
  */
-export function kindOf(type: string | null | undefined, genres: string[] | null | undefined = []): ShowKind {
+export function kindOf(type: string | null | undefined, genres: string[] | null | undefined = [], name = ""): ShowKind {
   const t = (type ?? "").trim().toLowerCase();
   if (t === "sports" || (genres ?? []).some((g) => g.toLowerCase() === "sports")) return "sport";
+  if (isAwards(t, name)) return "awards";
   if (TALK.has(t)) return "talk";
   if (SERIES.has(t)) return "series";
   return "competition";
@@ -118,7 +131,7 @@ export function hitOf(show: TvShow, now = new Date()): ListingHit {
   return {
     tvmazeId: show.id,
     name: show.name,
-    kind: kindOf(show.type, show.genres),
+    kind: kindOf(show.type, show.genres, show.name),
     type: show.type ?? null,
     network: where?.name ?? null,
     country: (show.network?.country ?? show.webChannel?.country)?.code ?? null,

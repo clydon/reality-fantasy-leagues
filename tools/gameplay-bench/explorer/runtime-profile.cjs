@@ -123,7 +123,7 @@ function inspect(document) {
       // The top scorer's twist (score.twist): its choices per episode, the twist action, stamped as twists.ts stamps them.
       // Outlast in reverse (score.reverse: each holding worth the cast's size + 1 less its place): EliminationOrderScoringStrategy.
       // Multipliers (score.times: an episode's or the finale's points times N): ActiveRosterLogic.timesFor on every read.
-      count: ['start', 'best', 'all', 'pick', 'slots'], score: ['by', 'points', 'means', 'only', 'hits', 'lives', 'livesOn', 'saves', 'bank', 'bounty', 'parlays', 'times', 'reverse', 'twist', 'captain', 'roles', 'buyback', 'mulligans', 'multiply', ...(sport && stats ? ['categories', 'byPlace', 'byPosition', 'byFormat'] : [])], rank: ['by', 'odd', 'quiet', 'playoffs', 'ties', 'race', 'cut', 'teams', 'oneLeft', 'allOut'],
+      count: ['start', 'best', 'all', 'pick', 'slots'], score: ['by', 'points', 'means', 'only', 'hits', 'lives', 'livesOn', 'saves', 'bank', 'bounty', 'parlays', 'times', 'reverse', 'twist', 'captain', 'roles', 'buyback', 'mulligans', 'multiply', ...(sport && stats ? ['categories', 'byPlace', 'byPosition', 'byFormat'] : [])], rank: ['by', 'odd', 'quiet', 'playoffs', 'ties', 'race', 'cut', 'teams', 'oneLeft', 'allOut', 'level'],
     };
     // A pool's second pick (get.second): the pick action's second: true; it counts on a night two or more go home (or every night: counts).
     // A draft spread across the cast's groups (get.across, of 'group'): the generated draft spread as SpreadLogic requires, on a world
@@ -220,9 +220,11 @@ function inspect(document) {
       // (within: an order's places off that still score; line: over/under's; pairs: how many pairs; shrink: a seal's points falling
       // each episode it's left open; options: a choice's. The grader reads each; nothing kept.)
       // (Lane 5 of the game-type plan, core-runtime-51: a split bet, `split`, a stake shared by up to its most picks, each right one
+      // (A bet paying by how likely it is, `odds: 'likely'`, and what it goes by, `usual`; a question asked of the teams while nobody can win it alone,
+      // `teams`: both the grader's own, read from the results.)
       // paying its odds on its share (Spec.splitBet: the engine checks and grades it); a ticket's `legs` (how many it takes) and `pays`
       // (what each number right pays), read by Spec.ticketOf.)
-      const keys = ['id', 'ask', 'answer', 'points', 'asked', 'closes', 'pick', 'from', 'settle', 'share', 'wager', 'odds', 'rollover', 'beat', 'within', 'line', 'pairs', 'shrink', 'options', 'split', 'legs', 'pays', ...(drawnCard ? ['card'] : [])];
+      const keys = ['id', 'ask', 'answer', 'points', 'asked', 'closes', 'pick', 'from', 'settle', 'share', 'wager', 'odds', 'rollover', 'beat', 'within', 'line', 'pairs', 'shrink', 'options', 'split', 'legs', 'pays', 'usual', 'teams', ...(drawnCard ? ['card'] : [])];
       if (q.beat !== undefined && !(q.beat?.by === 'bot' && ['plays', 'void', undefined].includes(q.beat.none) && ['person', 'yesNo'].includes(q.answer) && q.asked === 'each' && q.share === undefined && q.wager === undefined && !q.rollover)) add(game.id, at + '/beat', 'Only a person or yes/no question asked each episode is connected against the bot');
       if (q.share !== undefined && !['split', 'only'].includes(q.share)) add(game.id, at + '/share', 'Unknown share rule');
       for (const [key, value] of Object.entries(q)) if (!keys.includes(key) && active(value)) add(game.id, at + '/' + J.pointer(key), 'Question rider needs an explicit adapter');

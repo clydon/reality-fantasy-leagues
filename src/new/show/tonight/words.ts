@@ -81,6 +81,8 @@ export interface AnswerIn {
   outAt?: number | null;
   /** What the show calls an episode ("Episode" unless it's told). */
   word?: string;
+  /** An award show: one night, seen or not, with no season and no first episode to it. */
+  night?: boolean;
 }
 
 /** The answer, in two lines: what's next and when (caps, the title's size), then where you are and how long until. `door` is your
@@ -89,8 +91,8 @@ export interface AnswerIn {
  *  which one is next is on the button under it, once. */
 export function answerOf(a: AnswerIn, now: number): { big: string; door: string; after: string | null } {
   const { total, mark } = a;
-  if (a.complete) return { big: "Season over", door: `Watched all ${total}`, after: null };
-  const door = mark ? `Watched Ep ${mark}` : "You haven't started";
+  if (a.complete) return a.night ? { big: "That was it", door: "You've seen it", after: null } : { big: "Season over", door: `Watched all ${total}`, after: null };
+  const door = a.night ? (mark ? "You've seen it" : "You haven't seen it") : mark ? `Watched Ep ${mark}` : "You haven't started";
   // A week off or more its day has a date, which fills the title ("Ep 3 · Sun Jan 3 8" / "PM": the user's phone, 2026-12-26): the hour's on the line under it, as tonight's is.
   const at = (t: number): [day: string, then: string] => ((t - now) / 86_400_000 < 6.5 || dayOnly(t) ? [when(t, now), until(t, now)] : [when(t, now).slice(0, -clock(t).length).trim(), `${clock(t)} · ${until(t, now)}`]);
   // A streaming season before its drop: when it drops (the old DropPlate's line), every episode at once.
@@ -109,13 +111,13 @@ export function answerOf(a: AnswerIn, now: number): { big: string; door: string;
   }
   if (!n && a.allOut) return { big: "All caught up", door, after: total ? allOutWords(a.word ?? "Episode", total) : null };
   if (!n) return { big: mark ? `Ep ${mark + 1} · date to come` : "Date to come", door, after: null };
-  const name = n.n === 1 ? "Premiere" : `Ep ${n.n}`;
-  if (n.live) return { big: `${name} · on now`, door, after: null };
-  if (n.at == null) return { big: `${name} · date to come`, door, after: null };
+  const name = a.night ? "On" : n.n === 1 ? "Premiere" : `Ep ${n.n}`;
+  if (n.live) return { big: a.night ? "On now" : `${name} · on now`, door, after: null };
+  if (n.at == null) return { big: a.night ? "Date to come" : `${name} · date to come`, door, after: null };
   // Tonight: the episode and "tonight" carry the title; the hour and how long until go on the line under it.
   if (dayOnly(n.at) && until(n.at, now) === "today") return { big: `${name} today`, door, after: null };
   if (new Date(n.at).toDateString() === new Date(now).toDateString()) return { big: `${name} tonight`, door, after: `${clock(n.at)} · ${until(n.at, now)}` };
-  return { big: `${name} · ${at(n.at)[0]}`, door, after: at(n.at)[1] };
+  return { big: a.night ? at(n.at)[0] : `${name} · ${at(n.at)[0]}`, door, after: at(n.at)[1] };
 }
 
 /** Where you are, on a show's bar on every tab (PLAN-tonight-a2 part 4: one fact, one phrase), as the answer's door says it: "Watched Ep

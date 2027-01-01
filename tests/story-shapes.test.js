@@ -5,8 +5,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { fiveOf, openerOf, asAFriend, rightOf, leftHanging, pointsFor, packed, unpacked, teamName, rateOf } = jiti("../src/lib/game/story-shapes.ts");
-const { doesWhat, doesNow, didThen, baseOf } = jiti("../src/lib/game/does-what.ts");
+const { fiveOf, openerOf, rightOf, leftHanging, pointsFor, packed, unpacked, teamName, rateOf } = jiti("../src/lib/game/story-shapes.ts");
+const { asAFriend, doesWhat, doesNow, didThen, baseOf } = require("../src/lib/game/does-what.js");
 const { pastOf } = jiti("../src/lib/game/story-rules.ts");
 
 const NAMES = ["Rose Quill", "Dev Marsh", "Mo Finch", "Kim Dale", "Sam Vane", "Lou Tran", "Ada Birch", "Ned Cole", "Ivy Holt", "Bo Reed"];
@@ -223,4 +223,23 @@ test("a rulebook's words as a friend would say them, and the same thing still", 
   assert.deepEqual(["receive a reprimand or warning from the captain", "receive praise or recognition from the captain", "get in an argument with their partner", "get criticized by a chef about their work", "find an idol"].map(asAFriend), [
     "get told off by the captain", "get praised by the captain", "argue with their partner", "get criticized by a chef", "find an idol",
   ]);
+});
+test("where nobody's sent home there's one with everybody's faces an episode, about what comes round most weeks; where somebody is, nothing's different", () => {
+  const TOLD = { id: "told", does: "receive a reprimand from the captain", kind: "event", every: false }, GUEST = { id: "guest", does: "get praised by a guest", kind: "event", every: false }, RARE = { id: "rare", does: "quit", kind: "event", every: false };
+  const nights = [1, 2, 3, 4].map((n) => ({ n, words: null, whole: true, did: [{ id: "told", who: ["Mo Finch"] }, { id: "guest", who: ["Kim Dale", "Sam Vane"] }] }));
+  const crew = (o = {}) => past({ goes: false, targets: [{ id: "out", does: "go home", kind: "out", every: false }, TOLD, GUEST, RARE], nights, ...o });
+  const seen = new Set();
+  for (let n = 5; n <= 12; n++) {
+    const five = fiveOf(crew(), n), who = five.filter((q) => q.shape === "who");
+    assert.equal(five.length, 5);
+    assert.equal(who.length, 1, `Episode ${n}`);
+    assert.ok(everybody(who[0], crew()));
+    assert.ok(who[0].points >= 3, "worth more than a yes or no");
+    assert.ok(!five.some((q) => q !== who[0] && q.about?.m === who[0].about.m), "the same thing isn't asked twice");
+    seen.add(who[0].question);
+  }
+  assert.deepEqual([...seen].sort(), ["Who gets praised by a guest?", "Who gets told off by the captain?"]);
+  assert.ok(!fiveOf(crew({ nights: [] }), 1).some((q) => ["told", "guest"].includes(q.about?.m)), "nothing to go by yet");
+  const went = crew({ goes: true, nights: nights.map((x) => ({ ...x, did: [...x.did, { id: "out", who: [`Gone ${x.n}`] }] })) });
+  assert.ok(Array.from({ length: 8 }, (_, i) => fiveOf(went, i + 5)).flat().every((q) => q.shape !== "who" || q.about.m === "out"));
 });

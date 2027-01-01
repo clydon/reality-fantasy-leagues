@@ -23,6 +23,7 @@ import { gameAt, type GameCode } from "./game-invites";
 import type { MakeAsk } from "@/lib/sports/make-game";
 import { EVERYTHING, seenThrough } from "./guard";
 import { joinLeague } from "./join-league";
+import { evenOut } from "./even-lives";
 import { leagueStates } from "./league-states";
 import { leagueSeason, notifyCouchJoined, notifyJoinRequest, notifyLetIn, notifyMemberJoined } from "./push-events";
 import { latestAired, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
@@ -801,6 +802,7 @@ async function joinStaged(user: SessionUser, game: Game, state: LeagueState, joi
         if (lj) lj.seenThrough = mark;
       }
       playerId = p.id;
+      await evenOut(s, game.seasonId, client);
       await client.query("INSERT INTO league_memberships (league_id, user_id, player_id, role, results_seen_through) VALUES ($1, $2, $3, 'member', $4)", [
         leagueId,
         user.id,
@@ -914,6 +916,7 @@ export async function joinGame(user: SessionUser, door: Door, leagueId: string, 
       if (!together) G.convert(s, p.id);
       const lj = G.lateJoinOf(s, p.id);
       if (lj) lj.seenThrough = mark;
+      await evenOut(s, game.seasonId, client);
       await client.query("INSERT INTO league_memberships (league_id, user_id, player_id, role, results_seen_through) VALUES ($1, $2, $3, 'member', $4)", [
         leagueId,
         user.id,

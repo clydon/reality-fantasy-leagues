@@ -49,7 +49,7 @@ const demo = (type, after) => {
 
 // What each kind of game is made of, written here apart from the spec's own code, so a field the spec forgets is caught:
 // the round trip takes these out of a league and writes them back from its spec alone.
-const WAIVER_FIELDS = ["replaceRule", "replenishAt", "waiverWindows", "waiverFeel", "autoFill", "replenishOrderBy", "waiverProcessHours", "freeAgencyEnabled", "waiverStartPhase", "waiverOwn", "waiverDaily", "replenishEnabled", "tradeEnabled", "swapEvery"];
+const WAIVER_FIELDS = ["replaceRule", "replenishAt", "waiverWindows", "waiverFeel", "autoFill", "replenishOrderBy", "waiverProcessHours", "freeAgencyEnabled", "waiverStartPhase", "waiverStartEpisode", "waiverOwn", "waiverDaily", "replenishEnabled", "tradeEnabled", "swapEvery"];
 // A10 part 3: a draw and a draft spread across the cast's groups; part 3b: an auction and a draft's prices; part 4: keepers.
 // A11 part 1: a draft's rank (a stock market's worth, or last one standing), its race and its cuts; part 2, whether one left ends it;
 // part 4, head to head's playoffs and fallbacks.
@@ -74,13 +74,13 @@ const GAME_FIELDS = {
   // its fallback; last one standing's end.
   // C5: a pick scored by what they do (poolScore, its points eventPoints and by when pointsTimes, several each episode poolEach),
   // only these moments and hits counted; weeks won's tied week.
-  pickem: ["pickemCorrectPoints", "poolSurvive", "calls", "poolLives", "poolBuyback", "poolMulligans", "poolWays", "poolSecond", "poolRank", "seatPeople", "poolRepeat", "poolFallback", "rankOneLeft", "rankAllOut", "poolScore", "poolEach", "eventPoints", "pointsTimes", "twist", "scoreOnly", "scoreHits", "rankTies", "gameCard"],
+  pickem: ["pickemCorrectPoints", "poolSurvive", "calls", "poolLives", "poolBuyback", "poolMulligans", "poolWays", "poolSecond", "poolRank", "seatPeople", "poolRepeat", "poolFallback", "rankOneLeft", "rankAllOut", "poolScore", "poolEach", "eventPoints", "pointsTimes", "twist", "scoreOnly", "scoreHits", "rankTies", "rankLevel", "gameCard"],
   "weekly-calls": [],
   // A9: points per line; a game of questions' parlays.
   "weekly-bingo": ["linePoints"],
   // A11 part 2b: a game of questions' lives (on which questions), race and cuts, and its end; part 3, co-op and who saves a night;
   // part 4b, head to head's playoffs and fallbacks (a draft's too: DRAFT_FIELDS); part 5, teams of players (a draft's too).
-  questions: ["questions", "lateLockHours", "parlays", "seatPeople", "questionsLives", "questionsLivesOn", "questionsRace", "questionsCut", "rankOneLeft", "rankAllOut", "questionsRank", "questionsSaves", "rankMatchups", "rankTeams", "rankHandicap", "rankTies", "questionsBank", "gameCard"],
+  questions: ["questions", "lateLockHours", "parlays", "seatPeople", "questionsLives", "questionsLivesOn", "questionsRace", "questionsCut", "rankOneLeft", "rankAllOut", "questionsRank", "questionsSaves", "rankMatchups", "rankTeams", "rankHandicap", "rankTies", "rankLevel", "questionsBank", "gameCard"],
   // A12 part 1: a game in stages' stages and overall.
   // A12 part 2: how a game a format change moves takes the change.
   stages: ["stages", "stageOverall", "formatChanges"],
@@ -150,7 +150,7 @@ function roundTrip(state, label, sport) {
   // `running`: the rules a running game keeps in its settings, as game-rules.ts runningOf reads them (benchFill: always full from that
   // episode, release 1; newMoments where it plays the show's rulebook).
   // `ownPace`: at your own pace two of you can have the same new person, so nobody goes first.
-  const running = { ...(typeof st.benchFill === "number" ? { benchFill: st.benchFill } : {}), ...(st.rulebook && st.newMoments ? { newMoments: st.newMoments } : {}) };
+  const running = { ...(typeof st.benchFill === "number" ? { benchFill: st.benchFill } : {}), ...(st.rulebook && st.newMoments ? { newMoments: st.newMoments } : {}), ...(state.episodes.some((e) => e.bets?.length) ? { bets: true } : {}) };
   const ctx = { castaway: f.terms.castaway.toLowerCase(), groups: f.eventCategories.map((c) => c.label).filter(Boolean), group: f.terms.tribe, winner: f.winnerExitMethod != null, running, ownPace: S.GhostLogic.ownPace(state) };
   // The Rules sheet reads the league's spec (A2): the one it carries, or this one.
   assert.deepEqual(G.describeSpec(spec, ctx).rules, gameRules(state), `${label}: How it works is the Rules sheet's`);
@@ -292,8 +292,10 @@ test("every kind of league round-trips through its spec", () => {
 
 test("the Rules sheet (game-rules.ts, describeSpec since A2) says what it always did, and now a sport's pool and finale predictions", () => {
   const sheet = (type, after) => gameRules(made(type, after));
-  // Side bets ended (BACKLOG 607): a game that had them on says what stays.
+  // Side bets ended (BACKLOG 607): a game with some made in it says what stays, and one without says nothing of them.
   const BETS = "Side bets have ended; any made earlier keep their points.";
+  assert.ok(!sheet("classic-draft").includes(BETS));
+  assert.ok(sheet("classic-draft", (g) => { S.ensureEpisodeNumber(g, 1, false); g.episodes[0].bets = [{ id: "b1", points: 2 }]; }).includes(BETS));
   assert.deepEqual(sheet("classic-draft"), [
     "Snake-draft a team of three: once someone picks a castaway, nobody else can have them.",
     "Each castaway earns 1 point, plus 1 every time someone goes home before them.",
@@ -303,7 +305,6 @@ test("the Rules sheet (game-rules.ts, describeSpec since A2) says what it always
     "Most points wins.",
     // An Outlast's tie-break (the user, 2026-12-11).
     "Level on points, whoever's best castaway lasted longest is ahead; level on that too, you share the place.",
-    BETS,
   ]);
   assert.deepEqual(sheet("active-roster", (s) => { S.updateSettings(s, "startEpisode", 3); S.updateSettings(s, "endEpisode", 9); }), [
     "Draft a team of five in private; everyone's picks are revealed at once, and the same castaway can be on more than one team.",
@@ -311,7 +312,6 @@ test("the Rules sheet (game-rules.ts, describeSpec since A2) says what it always
     "Fantasy points come from what happens: Idols & Advantages, Challenges, Tribal Council, Journeys & Exile, Endgame and Leaving the game.",
     "Lineups lock when the episode starts. Change yours as often as you like until then.",
     "Most points wins.",
-    BETS,
     "Scoring starts at Episode 3; the episodes before it are history.",
     "It ends with Episode 9: nothing after it scores, and the table there is final.",
   ]);
@@ -670,7 +670,6 @@ test("describeSpec: the sentence for each game, and the details nobody asked abo
     draft: ["In private, revealed at once · No clock on a pick · no time set", true],
     join: ["Anyone on the couch", true],
     waivers: ["No replacements · no swaps", true],
-    bets: ["Ended; any made earlier keep their points", true],
     finale: ["Off", true],
     // Settings Round 4: no Starters detail (the app hides others' lineups until the lock whatever it says); the freeze in Manage's words.
     lockedDown: ["Off", true],

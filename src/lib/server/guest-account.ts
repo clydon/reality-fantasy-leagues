@@ -8,7 +8,7 @@ import { usernamesFor } from "@/new/way-in";
 import { isApprovedUser, isSuperAdminUser, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { accountMade } from "./new-accounts";
-import { countGuest, countMade, notGuest, notMade, takeGuest, takeOne } from "./sign-ups";
+import { countGuest, countMade, countParty, notGuest, notMade, notParty, takeGuest, takeOne } from "./sign-ups";
 import { signupMode } from "./way-in";
 
 // An account made with only a name (docs/PLAN-ways-in.md, slice 3; the user's yes, December 24: "Dad's name is enough to start"), for somebody who came by a
@@ -37,13 +37,13 @@ export const guestName = (): string => `guest_${[...randomBytes(14)].map((b) => 
 export async function makeGuest(...a: Parameters<typeof make>): Promise<{ userId: string; cookies: string[] }> {
   let made = false;
   try {
-    return await make(a[0], a[1], a[2], a[3], () => (made = true));
+    return await make(a[0], a[1], a[2], a[3], () => (made = true), a[5]);
   } catch (e) {
-    if (!made) (a[3] === "lobby" ? notGuest : notMade)(a[1]);
+    if (!made) (a[3] === "lobby" ? notGuest : a[5] ? notParty : notMade)(a[5] ?? a[1]);
     throw e;
   }
 }
-async function make(who: { name: string; /** Its code; anything that isn't one (an animal, from a page left open) is left to be dealt. */ face: unknown; colour: unknown }, from: string, headers: Headers, way: "letters" | "party" | "lobby" = "letters", asMade: () => void = () => undefined): Promise<{ userId: string; cookies: string[] }> {
+async function make(who: { name: string; /** Its code; anything that isn't one (an animal, from a page left open) is left to be dealt. */ face: unknown; colour: unknown }, from: string, headers: Headers, way: "letters" | "party" | "lobby" | "game" = "letters", asMade: () => void = () => undefined, /** Counted by this game alone (sign-ups.ts takeParty). */ game?: string): Promise<{ userId: string; cookies: string[] }> {
   if (!invitesLetIn(await signupMode())) throw new HttpError(403, "New people can't come in just now. Sign in if you've been here before.", { why: "signups" });
   const face = partsOf(who.face) ? ownFace(who.face as string) : null;
   const colour = isPaletteColour(who.colour) ? who.colour : PALETTE[randomBytes(1)[0] % PALETTE.length].hex;
@@ -64,7 +64,7 @@ async function make(who: { name: string; /** Its code; anything that isn't one (
     if (userId) break;
   }
   if (!userId) throw new HttpError(409, "Taken. Add a letter.", { field: "name" });
-  (way === "lobby" ? countGuest : countMade)(from);
+  (way === "lobby" ? countGuest : game ? countParty : countMade)(game ?? from);
   asMade();
   await accountMade(userId, way);
   await pool.query(`UPDATE "user" SET approved = true WHERE id = $1`, [userId]);

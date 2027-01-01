@@ -25,6 +25,7 @@ import { readyQuestions } from "./questions";
 import { aboutOf, leagueLines, rankOf, sportChannels, startsAt, theTeam, type LeagueLine, type SportChannel, type Sports } from "./sports";
 import { agoOf, byWords, cap, DAY, finishedWords, HOUR, JUST, MIN, names, newOut, NOW_KINDS, shortDay, SOON, startsIn, when } from "./words";
 import { seasonTail } from "@/lib/game/season-name.js";
+import { oneNight } from "@/lib/game/listing";
 
 /** A season this long over before you got to it has no dates on it. */
 const OLD = 540 * DAY;
@@ -325,7 +326,7 @@ function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Recor
     out,
     total: Math.max(raw.episodeCount ?? 0, out),
     // A talk show is tonight's: nobody catches up on forty of them.
-    left: raw.show.kind === "talk" ? Math.min(1, behind) : behind,
+    left: oneNight(raw.show.kind) ? Math.min(1, behind) : behind,
     over,
     old: over && began != null && now - began > OLD,
     year: began ? new Date(began).getUTCFullYear() : null,
@@ -345,7 +346,7 @@ const seated = (w: Watch) => !!w.home?.games.some((g) => !!g.yourRole);
 const liveFor = (w: Watch) => !!w.next?.live && w.yours && w.left <= 1;
 const startsSoon = (w: Watch, now: number) => w.next?.at != null && !dayOnly(w.next.at) && w.next.at > now && w.next.at - now < SOON && w.left === 0;
 /** The first one you haven't seen. */
-const firstOf = (w: Watch) => (w.home?.show.kind === "talk" ? w.out : w.mine! + 1);
+const firstOf = (w: Watch) => (oneNight(w.home?.show.kind) ? w.out : w.mine! + 1);
 const plays = (w: Watch) => w.games.some((g) => g.plays !== false);
 const fresh = (w: Watch, now: number) => w.outAt != null && now - w.outAt < 30 * HOUR;
 /** A season I played and have just seen the end of: it stays up for a while, saying how it ended. */

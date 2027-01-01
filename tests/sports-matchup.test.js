@@ -10,7 +10,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { readScoreboard, readOdds, readBoxScore } = jiti("../src/lib/server/sports/espn.ts");
 const { keepSchedule } = jiti("../src/lib/server/sports/cache.ts");
-const { pickMatchup, matchupKey, matchupName, matchupStatus, leagueName, factsOf, finalOf } = jiti("../src/lib/sports/matchup.ts");
+const { pickMatchup, matchupKey, matchupName, matchupStatus, leagueName, factsOf, finalOf, edgeOf } = jiti("../src/lib/sports/matchup.ts");
 const examples = require("./fixtures/sports-examples");
 
 const schedule = require("./fixtures/espn/nba-schedule-20.json");
@@ -63,6 +63,23 @@ test("a line: a scoreboard's before the game, a summary's pickcenter after; noth
   assert.equal(readOdds(undefined), null);
   assert.equal(readOdds({ provider: { name: "DraftKings" } }), null);
   assert.deepEqual(readOdds({ details: "EVEN", overUnder: "8.5" }), { provider: null, details: "EVEN", overUnder: 8.5, spread: null });
+});
+
+test("what the book pays on each side is kept with the line where it says both, and says who's likelier, its own cut taken out", () => {
+  const line = { details: "WSH -155", overUnder: 6.5, spread: 1.5 };
+  const kept = readOdds({ ...line, homeTeamOdds: { moneyLine: 130 }, awayTeamOdds: { moneyLine: -155 } });
+  assert.deepEqual(kept, { provider: null, ...line, money: { home: 130, away: -155 } });
+  // (Where a side's own hasn't got it, it's with the rest of the book's; "EVEN" is a hundred.)
+  assert.deepEqual(readOdds({ ...line, moneyline: { home: { close: { odds: "EVEN" } }, away: { close: { odds: "-120" } } } }).money, { home: 100, away: -120 });
+  for (const one of [{ homeTeamOdds: { moneyLine: 130 } }, { homeTeamOdds: { moneyLine: 130 }, awayTeamOdds: { moneyLine: 0 } }, { homeTeamOdds: { moneyLine: null }, awayTeamOdds: {} }]) assert.ok(!("money" in readOdds({ ...line, ...one })), JSON.stringify(one));
+  // The money with nothing else is no line: it'd take the place of one that had the total.
+  assert.equal(readOdds({ homeTeamOdds: { moneyLine: 130 }, awayTeamOdds: { moneyLine: -155 } }), null);
+  assert.equal(edgeOf(null), null);
+  assert.equal(edgeOf(undefined), null);
+  assert.equal(edgeOf({ home: -110, away: -110 }), 0);
+  assert.ok(edgeOf(kept.money) < 0 && edgeOf({ home: -155, away: 130 }) === -edgeOf(kept.money));
+  // Three to one on: the home side's three times as likely, and that's 1.1.
+  assert.ok(Math.abs(edgeOf({ home: -300, away: 300 }) - Math.log(3)) < 1e-9);
 });
 
 test("the games a matchup means, from the 76ers' schedule: the home opener, the opener, the next few, against one team", () => {

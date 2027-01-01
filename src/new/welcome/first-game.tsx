@@ -16,6 +16,7 @@ import { paths } from "../routes";
 import { useAction } from "../ui/busy";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
+import { oneNight } from "@/lib/game/listing";
 
 // First run's fourth question (/start/4, docs/PLAN-front-door.md part 2): a first game for tonight, asked of somebody whose couch is made and
 // who follows a show there's a game for. The ready card (couch/ready/ready-card.tsx) as Start a game's front has it, with no way out of it but
@@ -28,7 +29,7 @@ export function firstShow(shows: HomeShow[]): HomeShow | null {
   const at = (s: HomeShow) => (s.upNext?.airAt ? Date.parse(s.upNext.airAt) : Infinity);
   return (
     shows
-      .filter((s) => s.following && s.show.kind !== "sport" && s.show.kind !== "talk" && s.status !== "completed" && s.ready !== false && s.release !== "binge")
+      .filter((s) => s.following && s.show.kind !== "sport" && !oneNight(s.show.kind) && s.status !== "completed" && s.ready !== false && s.release !== "binge")
       .sort((a, b) => at(a) - at(b))[0] ?? null
   );
 }

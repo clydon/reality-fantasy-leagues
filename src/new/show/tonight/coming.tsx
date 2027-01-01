@@ -76,7 +76,8 @@ export function ComingPage({ show, lab, open }: { show: ShowData; lab: Lab | nul
   return (
     <>
       <ReadyCard show={show} people={people.length} />
-      <section className="mt-7 px-4" data-coming-people={people.length}>
+      {/* (An award show's nominees aren't its people: once they're announced, nothing here says they aren't.) */}
+      {!h.awards && <section className="mt-7 px-4" data-coming-people={people.length}>
         <Head aside={people.length ? `${people.length}` : undefined}>{`The ${many}`}</Head>
         {isCrowd(people) ? (
           <div className="mt-2.5">
@@ -93,7 +94,7 @@ export function ComingPage({ show, lab, open }: { show: ShowData; lab: Lab | nul
             </p>
           </div>
         )}
-      </section>
+      </section>}
       <TheNight show={show} />
       <HowRow show={show} name={name} />
     </>
@@ -211,7 +212,7 @@ function ReadyCard({ show, people }: { show: ShowData; people: number }) {
   };
   return (
     <section className="mx-4 mt-1 rounded-[4px] bg-card px-3.5 pb-3.5 pt-3" data-ready={r.next ? r.next.does : "done"}>
-      <h2 className="type-head">Ready for night one</h2>
+      <h2 className="type-head">{show.header?.show.kind === "awards" ? "Ready for the show" : "Ready for night one"}</h2>
       <ul className="[&>li+li]:border-t [&>li+li]:border-border">
         {r.rows.map((x) => {
           const body = (

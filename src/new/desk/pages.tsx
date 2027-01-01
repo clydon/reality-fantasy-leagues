@@ -237,7 +237,7 @@ function EditFactSheet({ fact, onClose, onSave }: { fact: DeskFact; onClose: () 
 
 export function SeasonPage({ id }: { id: string }) {
   const q = useDesk<
-    DeskSeason & { bot: SeasonBot; history: DeskLine[]; setup: { line: string; next: string; facts: string; scheduled: boolean }; delete: SeasonDelete; episodeRows: { n: number; line: string }[]; bingo: { line: string }; castRow: { line: string; need: boolean } }
+    DeskSeason & { bot: SeasonBot; history: DeskLine[]; setup: { line: string; next: string; facts: string; scheduled: boolean }; delete: SeasonDelete; episodeRows: { n: number; line: string }[]; bingo: { line: string }; castRow: { line: string; need: boolean }; awardsRow: { line: string; need: boolean } | null }
   >(`/seasons/${id}`);
   if (q.error) return <><DeskHeader title="Season" back={back} name={null} /><NotFound error={q.error} /></>;
   if (!q.data) return <><DeskHeader title="Season" back={back} name={null} /><Loading /></>;
@@ -271,8 +271,14 @@ export function SeasonPage({ id }: { id: string }) {
         <div className="border-b border-border">
           <DeskRow href={paths.deskSeasonPage(id, "setup")} data="setup" dot={noSchedule ? "need" : undefined} lead={<IconLead icon={CalendarDays} />} title="Setup" line={s.setup.line} />
           <DeskRow href={paths.deskSeasonPage(id, "research")} data="research" lead={<IconLead icon={Zap} />} title="Research and the bot" line={researchLine({ on: s.bot.on, schedule: s.bot.schedule })} />
-          <DeskRow href={paths.deskSeasonPage(id, "cast")} data="cast" dot={s.castRow.need ? "need" : undefined} lead={<IconLead icon={Users} />} title="Cast" line={s.castRow.line} />
-          <DeskRow href={paths.deskBingo(id)} data="bingo" lead={<IconLead icon={Grid3x3} />} title="Bingo bank" line={s.bingo.line} />
+          {s.awardsRow ? (
+            <DeskRow href={paths.deskSeasonPage(id, "awards")} data="awards" dot={s.awardsRow.need ? "need" : undefined} lead={<IconLead icon={Trophy} />} title="Awards" line={s.awardsRow.line} />
+          ) : (
+            <>
+              <DeskRow href={paths.deskSeasonPage(id, "cast")} data="cast" dot={s.castRow.need ? "need" : undefined} lead={<IconLead icon={Users} />} title="Cast" line={s.castRow.line} />
+              <DeskRow href={paths.deskBingo(id)} data="bingo" lead={<IconLead icon={Grid3x3} />} title="Bingo bank" line={s.bingo.line} />
+            </>
+          )}
         </div>
       </Section>
       {/* Its episodes (part 4b; the mock's rsEpLine): the next one, then each aired one, each opening its own page. */}

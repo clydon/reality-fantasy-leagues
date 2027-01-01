@@ -47,7 +47,7 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
   const quick = quickOf(make.part?.asks);
   if (quick) {
     const { chip: _, ...says } = quick.sport.says(quick.a, make.ofName ?? "", seen, sides);
-    return { ...says, team: quick.a.team ?? null, person: quick.a.who ? bare(quick.a.who) : null, track: null };
+    return { ...says, team: quick.a.team ?? null, person: quick.a.who ? bare(quick.a.who) : null, track: ((t) => (t ? { from: t.now, to: t.to, unit: t.unit } : null))(quick.sport.standing?.(quick.a, seen)) };
   }
   const text = makeWords(league, make).sentence;
   const kind = callKindOf(text);
@@ -123,7 +123,8 @@ export function standingOf(make: MakeAsk, plays: Play[], over: boolean): Standin
   const real = plays.filter((p) => !p.final);
   if (!w) return { answer: null, at: null, now: null, both: null };
   const quick = quickCame(w, real, over);
-  if (quick) return { ...quick, now: null, both: null };
+  // (A number that's climbing stops where it was settled.)
+  if (quick) return { ...quick, now: ((q) => q?.sport.standing?.(q.a, quick.at == null ? real : real.filter((p) => !(timeOf(p) > quick.at!)))?.now ?? null)(quickOf(w.asks)), both: null };
   const kept = keptPlays(real);
   const ended = over || partEnded(real, w);
   const call = windowCall(kept, w, ended, { kicks: "FGA", punts: "PUNT" });

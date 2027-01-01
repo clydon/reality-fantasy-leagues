@@ -5,7 +5,7 @@ import type { Play } from "@/lib/sports/sport";
 
 const ORDER = ["", "1st", "2nd", "3rd", "4th"];
 
-export function factOf(plays: Play[], v: CallView, s: Standing, off: boolean, calledOff = false): string {
+export function factOf(plays: Play[], v: CallView, s: Standing, off: boolean, calledOff = false, said?: (p: Play) => string): string {
   if (off) return calledOff ? "Called off" : "Counts for nobody";
   if (s.both) return [...s.both].sort((a, b) => b - a).join(" to ");
   if (v.track && s.now != null) {
@@ -15,6 +15,7 @@ export function factOf(plays: Play[], v: CallView, s: Standing, off: boolean, ca
   }
   const p = s.at == null ? null : plays.find((x) => x.at && Date.parse(x.at) === s.at);
   if (!p) return "";
+  if (said) return said(p);
   if (/^end/.test(p.kind)) return p.period === 2 ? "Halftime" : p.period > 4 ? "" : `End of the ${ORDER[p.period]}`;
   const what = /touchdown/i.test(`${p.kind} ${p.text}`) ? "Touchdown" : /field.?goal/i.test(p.kind) && /good/i.test(p.text) ? "Field goal" : /interception/i.test(p.kind) ? "Interception" : "";
   return [what, p.clock].filter(Boolean).join(", ");

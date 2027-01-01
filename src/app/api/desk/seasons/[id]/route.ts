@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { requireDesk } from "@/lib/server/desk";
+import { awardsRow } from "@/lib/server/awards";
 import { bingoLine } from "@/lib/server/desk-bingo";
 import { seasonBot, setSeasonBot } from "@/lib/server/desk-bot";
 import { clearGroup, deskSeason } from "@/lib/server/desk-cast";
@@ -17,7 +18,7 @@ import { deleteSeason, deskSetup } from "@/lib/server/desk-setup";
 export const GET = apiRoute(async (req, { params }: { params: Promise<{ id: string }> }) => {
   const user = await requireDesk(req);
   const { id } = await params;
-  const [season, setup, bot, episodes, bingo, cast] = await Promise.all([deskSeason(id), deskSetup(id), seasonBot(id), episodeRows(id), bingoLine(id), castRow(id, user.id)]);
+  const [season, setup, bot, episodes, bingo, cast, awards] = await Promise.all([deskSeason(id), deskSetup(id), seasonBot(id), episodeRows(id), bingoLine(id), castRow(id, user.id), awardsRow(id)]);
   return NextResponse.json({
     ...season,
     episodeRows: episodes,
@@ -27,6 +28,8 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ id: stri
     delete: setup.delete,
     bingo: { line: bingo },
     castRow: cast,
+    // (An award show's: its Awards page stands where Cast and the Bingo bank do.)
+    awardsRow: awards,
   });
 });
 

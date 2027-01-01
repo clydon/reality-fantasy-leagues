@@ -571,7 +571,7 @@ export function chipsOf(page: GamePage, line: string, twists?: GameView["twists"
   add(has(page, "move", "vote"), "The couch votes");
   add(has(page, "move", "host"), "A host writes the card");
   add(has(page, "move", "squares"), "Squares");
-  add(has(page, "move", "waivers"), f.refill ? (/merge/i.test(f.refill) ? "Refill at the merge" : "A refill later") : f.asYouGo ? "Replacements" : "Waivers");
+  add(has(page, "move", "waivers"), f.refill ? (/merge/i.test(f.refill) ? "Refill at the merge" : f.refill === "halfway" ? "Refill halfway" : "A refill later") : f.asYouGo ? "Replacements" : "Waivers");
   add(has(page, "rider", "beat"), "Beat the bot");
   add(has(page, "rider", "stake") && !!f.bank, `A bank of ${f.bank}`);
   // A tag the short line already says goes ("3 lives" beside "· 3 lives", "The cut" beside "Lowest score is cut", "Buy back in"

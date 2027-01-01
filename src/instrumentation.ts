@@ -16,6 +16,8 @@ export async function register() {
   await takeAhead(process.env.CARDS_ENGINE || "unbuilt");
   // What Reddit makes of a play, for a public lobby with somebody in it (lobby-reddit.ts): nothing at all without the rooms' key.
   if (process.env.LOBBIES_KEY) (await import("./lib/server/lobby-reddit")).lobbyReddit();
+  // Who's won, while an award show's on (award-night.ts): one read of its own page a minute, and nothing at all till the next one starts. The live site's alone.
+  if (process.env.NODE_ENV === "production" && process.env.AWARD_NIGHTS !== "off") (await import("./lib/server/award-night")).awardNights();
   const { switchVersions } = await import("./lib/server/card-switch");
   void switchVersions()
     .then(async () => (await import("./lib/server/cards-warm-start")).warmWhenQuiet())

@@ -204,6 +204,9 @@
    "len": "Season",
    "ref": "preset outlast",
    "refill": true,
+   "half": {
+    "about": "Take turns picking three castaways, then just watch. Each scores a point for everyone who goes home before them. Halfway, everybody's back up to three."
+   },
    "spec": {
     "preset": "outlast"
    }
@@ -685,7 +688,8 @@
      }
     },
     "rank": {
-     "by": "standing"
+     "by": "standing",
+     "level": "made"
     }
    }
   },
@@ -936,7 +940,9 @@
    "about": "Before each episode, answer three questions: who goes home, who wins immunity, does anyone find an idol. Points for each right answer.",
    "effort": "3 guesses an episode",
    "len": "1 episode",
+   "asks": 3,
    "ref": "base questions",
+   "teams": true,
    "spec": {
     "get": {
      "by": "none"
@@ -1010,7 +1016,8 @@
      "by": "answers"
     },
     "rank": {
-     "by": "total"
+     "by": "total",
+     "level": "lasted"
     },
     "ask": [
      {
@@ -1477,10 +1484,11 @@
    ],
    "plain": "Bet points on your guesses",
    "line": "Bet points, never money. The biggest bank wins.",
-   "about": "Everyone starts with 500 points and gets 100 bonus bets each episode: use them or lose them. Bet on three guesses or a ticket of two. Points, never money.",
+   "about": "Everyone starts with 500 points and gets 100 bonus bets each episode: use them or lose them. The less likely a bet, the more it pays. Points, never money.",
    "effort": "Bets each episode",
    "len": "Season",
    "ref": "p26",
+   "teams": true,
    "spec": {
     "get": {
      "by": "none"
@@ -1504,10 +1512,9 @@
       "points": 0,
       "asked": "each",
       "wager": "total",
-      "odds": 3,
+      "odds": "likely",
       "split": {
-       "most": 2,
-       "odds": 2.5
+       "most": 2
       },
       "settle": {
        "by": "results",
@@ -1521,10 +1528,9 @@
       "points": 0,
       "asked": "each",
       "wager": "total",
-      "odds": 3,
+      "odds": "likely",
       "split": {
-       "most": 2,
-       "odds": 2.5
+       "most": 2
       },
       "settle": {
        "by": "moment",
@@ -1539,6 +1545,7 @@
       "points": 0,
       "asked": "each",
       "wager": "total",
+      "odds": "likely",
       "settle": {
        "by": "moment",
        "moment": "idolFound",
@@ -1555,9 +1562,7 @@
       "legs": {
        "max": 2
       },
-      "pays": [
-       3
-      ],
+      "odds": "likely",
       "settle": {
        "by": "legs",
        "of": [

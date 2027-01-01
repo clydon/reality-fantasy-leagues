@@ -689,6 +689,7 @@ const MAKE_LINE: Record<string, string> = {
   series: "Guess what’ll happen each episode. One question to ChatGPT sets it up.",
   talk: "A bingo card and two calls every show, all season. One question to ChatGPT sets it up.",
   sport: "Draft who's competing and start some each event, or pick one to finish well. One question to ChatGPT sets it up.",
+  awards: "Games for the night itself. It sets itself up.",
 };
 
 /** What a set-up show of each kind plays (the mock's rbPlate in play mode): its recommended game first. */
@@ -699,6 +700,7 @@ const PLAY_LINE: Record<string, string> = {
   series: "Guess what’ll happen each episode, and see who knows the show best.",
   talk: "Weekly Bingo and Weekly Calls: a card and two calls every show, all season. Coming with episode games.",
   sport: "Weekly Lineup: draft from the whole field, start some each event. Or Survival Pool: one pick to score each event.",
+  awards: "Games for the night itself. Start a game offers the ones that fit it.",
 };
 
 /** A season watched at your own pace (docs/PLAN-own-pace-games.md): the game plays the same way. */

@@ -1,0 +1,23 @@
+/* The salary cap to play: its few movements (nothing else here moves), and what the app's own sheet gives it (src/app/(new)/new.css). */
+:root { --font-archivo: "Archivo"; --nd-amount: #cfc8bb; }
+html { background: #06080c; }
+body { margin: 0; font-family: var(--font-body), system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+button { touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+.nd-press { transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1); }
+.nd-press:active { transform: scale(0.98); }
+/* A share of the bar comes in as the money gives way to it: one curve, so the bar is whole all the way. */
+@keyframes cap-in { from { width: 0; } }
+.cap-share, .cap-money { transition: width 300ms cubic-bezier(0.16, 1, 0.3, 1); }
+.cap-share { animation: cap-in 300ms cubic-bezier(0.16, 1, 0.3, 1); }
+/* Gone home: their share of the bar turns into the money it was. */
+@keyframes cap-pay { from { opacity: 0; } to { opacity: 1; } }
+.cap-pay { animation: cap-pay 420ms 260ms ease-in both; }
+@keyframes cap-nudge { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+@keyframes cap-nudge-b { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.cap-nudge { animation: cap-nudge 110ms 2 linear; }
+.cap-nudge-b { animation: cap-nudge-b 110ms 2 linear; }
+@keyframes cap-land { from { transform: translateY(-10px) scale(1.25); opacity: 0; } to { transform: none; opacity: 1; } }
+.cap-land { animation: cap-land 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.cap-grow { transition: width 520ms cubic-bezier(0.16, 1, 0.3, 1); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; } }

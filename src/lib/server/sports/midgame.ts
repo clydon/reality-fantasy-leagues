@@ -74,7 +74,7 @@ export interface MidCall {
   cameAt: number | null;
 }
 
-const LEAGUE = /^football\/[a-z0-9.-]+$/;
+const LEAGUE = /^(football\/[a-z0-9.-]+|basketball\/(nba|zt-[a-z0-9.-]+))$/;
 const ID = /^[\w.-]{1,40}$/;
 const CALLS = ["yes", "more", "outscores", "next"];
 /** A page that has the quick ones. */
@@ -208,7 +208,7 @@ function makeOf(league: string, raw: unknown, teams: string[]): { make: MakeAsk;
     const says = quick.sport.says(a, "", [], teams.map((id) => ({ id, short: "" }))).answers.map((x) => x.value);
     const two = says.length === 2 ? says : ids.filter((x) => /^\d{1,6}$/.test(x));
     const whence = from?.kind === "start" || (from?.kind === "moment" && Number.isFinite(from.at) && (from.after === undefined || ID.test(String(from.after))));
-    const till = to?.kind === "unit" || to?.kind === "score" || (to?.kind === "period" && Number.isInteger(to.period) && to.period >= 1 && to.period <= 4);
+    const till = to?.kind === "unit" || to?.kind === "score" || to?.kind === "end" || (to?.kind === "period" && Number.isInteger(to.period) && to.period >= 1 && to.period <= 4);
     if (m.call !== "quick" || !whence || !till || !quick.sport.fine(a, teams) || two.length !== 2 || ids.sort().join() !== two.sort().join()) throw bad();
     const make: MakeAsk = { kind: "call", stat: "", call: "quick", part: m.part as PlayWindow, words: QUICK_WORDS, ...(typeof m.ofName === "string" && m.ofName.length <= 40 ? { ofName: m.ofName } : {}), odds: odds!, ...(m.chips && { chips: m.chips }) };
     return { make, answers: two };

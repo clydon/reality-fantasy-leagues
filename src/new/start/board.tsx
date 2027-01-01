@@ -64,10 +64,20 @@ export function MakeBoard({ on, page, g, came, onChange, without, onInvite, also
   const pictures = useMemo(() => picturesOf(on, g), [on, g]);
   const open = useMemo(() => openOf(on, g.spec), [on, g.spec]);
   const extras = useMemo(() => extrasOf(C, g.spec, pg).filter((id) => id !== "bot" || bots < C.MAX_BOTS), [g.spec, pg, bots]);
-  const usual = useMemo(() => ({ ...usualOf(C, came, pg), ...on.usual }), [came, pg, on.usual]);
+  // (As it came, for as many of you and as long as it is now: lives worked out again aren't a change of theirs.)
+  const [wasBots] = useState(bots);
+  const usual = useMemo(() => {
+    const now = C.refit({ ...came, span: g.spec.span }, came, bots === wasBots ? pg : C.pageFacts(besides(page, wasBots)), pg);
+    return { ...usualOf(C, { ...now, span: came.span }, pg), ...on.usual };
+  }, [came, pg, on.usual, g.spec.span, bots, wasBots, page]);
+  // How many of you there are (the computer's counted) and how long it is: what was worked out from those is worked out again.
+  const fitted = (next: Making): Making => {
+    const n = next.bots?.n ?? 0;
+    return n === bots && next.spec.span === g.spec.span ? next : { ...next, spec: C.refit(next.spec, g.spec, pg, n === bots ? pg : C.pageFacts(besides(page, n))) };
+  };
   // One made into something a bot can't play has nobody but you in it: said, since you'd asked for them.
   const put = (to: (was: BoardState) => BoardState) => {
-    const next = changed(on, g, to(g));
+    const next = fitted(changed(on, g, to(g)));
     const out = !!next.bots && !!C.botsFit(next.spec);
     onChange(out ? { ...next, bots: null } : next);
     if (out) toast.quiet(`Bots can’t play that, so ${next.bots!.n === 1 ? "yours is" : "yours are"} out`);
@@ -109,13 +119,13 @@ export function MakeBoard({ on, page, g, came, onChange, without, onInvite, also
       acts={(s) => !!s.bot}
       onInvite={onInvite}
       extras={extras}
-      onAdd={(id) => (id === "bot" ? onChange({ ...g, bots: { n: bots + 1, level: g.bots?.level ?? "normal" } }) : tap({ put: id }))}
+      onAdd={(id) => (id === "bot" ? onChange(fitted({ ...g, bots: { n: bots + 1, level: g.bots?.level ?? "normal" } })) : tap({ put: id }))}
       advanced={<Advanced b={g} se={on.season} facts={facts} page={pages} open={open} usual={usual} one={starts?.row} onTap={(taps) => put((x) => taps.reduce((y, t) => t.to(y), x))} />}
       top={top}
     >
       {children}
       {part && <PartSheet {...drawn} id={part} at={part === starts?.part ? starts.ask : undefined} page={pages} sets={sets} lines={points} came={came.ask as Spec[] | undefined} airs={on.airsAt ? hourOf(Date.parse(on.airsAt)) : null} onTap={(_, to) => put(to)} onClose={() => setAt(null)} also={also?.(part)} />}
-      {at === "bot" && g.bots && <BotSettings bots={g.bots} onChange={(b) => (onChange({ ...g, bots: b }), b === null && setAt(null))} onClose={() => setAt(null)} />}
+      {at === "bot" && g.bots && <BotSettings bots={g.bots} onChange={(b) => (onChange(fitted({ ...g, bots: b })), b === null && setAt(null))} onClose={() => setAt(null)} />}
     </BoardView>
   );
 }

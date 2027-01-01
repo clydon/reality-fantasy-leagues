@@ -2,7 +2,8 @@ import StateLogic from "@/lib/game/state-logic.js";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import * as Seq from "@/lib/game/sequence/index.js";
 import type { SheetNights } from "@/lib/game/episode-view";
-import { gameView, type BotLine, type GameCalls } from "@/lib/game/game-view";
+import { levelBy } from "@/lib/game/awards/ballot.js";
+import { gameView, type BotLine, type GameCalls, type Right } from "@/lib/game/game-view";
 import { episodesOfEarned } from "@/lib/game/game-plays";
 import { pairNights } from "@/lib/game/outlast";
 import { askedNights } from "@/lib/game/asked-nights";
@@ -101,7 +102,7 @@ export async function walked(o: { leagueId: string; state: LeagueState; playerId
   const seen = StateLogic.GhostLogic.viewFor(o.state, o.playerId, o.mark);
   // Its answers; and the format's groups, the trivia key and the episode facts (A13), read once (the seen copy and the one cut at the
   // game's end have the same cast).
-  const [all, extra] = await Promise.all([o.rows ?? (keepsAnswers(o.state) ? storedAnswers(o.leagueId) : []), o.extra ?? serverFacts(o.state, seen, o.leagueId, o.mark)]);
+  const [all, extra] = await Promise.all([o.rows ?? (keepsAnswers(o.state) ? storedAnswers(o.leagueId) : []), o.extra ?? serverFacts(o.state, seen, o.leagueId, o.mark, o.playerId)]);
   const factsOf = (v: LeagueState): AnswerFacts => ({ ...A.facts(v), ...extra });
   // Step C2 part 4c: a draft's own questions, graded on the viewer's own copy and carried on it as the draft's lines, so its table, its
   // series and what reads them (its knockouts, head to head, teams, a handicap) count them as far as they've seen.
@@ -364,9 +365,9 @@ async function scheduleLock(leagueId: string, state: LeagueState, now: Date): Pr
  *  an outside number settles the numbers stored for its season (A14 part 7: outside-numbers.ts outsideNumbersFor), and for one a
  *  sport's games settle those games (L3: sportsGamesFor), and (G1 part 4) for one a season's added moment settles what research
  *  couldn't settle of it (added-moments.ts unsureMomentsFor). Each only when the game reads it. */
-export async function serverFacts(state: LeagueState, view: LeagueState, leagueId: string, mark: number | null = null): Promise<Pick<AnswerFacts, "formatGroups" | "trivia" | "see" | "episodeFacts" | "unsureMoments" | "bot" | "botCalled" | "outside" | "games" | "slate" | "missed" | "playoffs" | "lines" | "couch">> {
+export async function serverFacts(state: LeagueState, view: LeagueState, leagueId: string, mark: number | null = null, playerId: string | null = null): Promise<Pick<AnswerFacts, "formatGroups" | "trivia" | "see" | "episodeFacts" | "unsureMoments" | "bot" | "botCalled" | "outside" | "games" | "slate" | "missed" | "playoffs" | "lines" | "couch">> {
   // B0: and for one the couch's word settles, its word as far as `view` has seen (couch-words.ts couchWordsFor).
-  const [formatGroups, trivia, episodeFacts, unsureMoments, bot, outside, games, couch, see] = await Promise.all([formatGroupsFor(state, view), triviaKeyFor(state), episodeFactsFor(state, view), unsureMomentsFor(state), botCallsFor(leagueId, state), outsideNumbersFor(state), sportsGamesFor(state, mark, leagueId), couchWordsFor(leagueId, state, view), storyKeyFor(state, leagueId, mark)]);
+  const [formatGroups, trivia, episodeFacts, unsureMoments, bot, outside, games, couch, see] = await Promise.all([formatGroupsFor(state, view), triviaKeyFor(state), episodeFactsFor(state, view), unsureMomentsFor(state), botCallsFor(leagueId, state), outsideNumbersFor(state), sportsGamesFor(state, mark, leagueId), couchWordsFor(leagueId, state, view), storyKeyFor(state, leagueId, mark, playerId)]);
   return { ...(formatGroups ? { formatGroups } : {}), ...(trivia ? { trivia } : {}), ...(see ? { see } : {}), ...(episodeFacts ? { episodeFacts } : {}), ...(unsureMoments ? { unsureMoments } : {}), ...(bot ?? {}), ...(outside ? { outside } : {}), ...(games ?? {}), ...(couch ? { couch } : {}) };
 }
 
@@ -529,13 +530,29 @@ export function levelWith(q: Question, v: Verdict, a: { playerId: string; answer
 }
 
 /** Each one's points as the table shows them: a walk's (frozen once out), else graded on the view (`graded`, when it has been). */
-function pointsOf(w: Walked, graded?: { points: Map<string, number> } | null): (playerId: string) => number {
+function pointsOf(w: Walked, graded?: { points: Map<string, number> } | null): Right {
   if (w.walk) {
     const totals = w.walk.totals;
     return (p) => totals[p] ?? 0;
   }
   const { points } = graded ?? StateLogic.AnswerLogic.grade(w.view, w.rows, w.facts);
-  return (p) => points.get(p) ?? 0;
+  const right: Right = (p) => points.get(p) ?? 0;
+  const level = ballotLevel(w) ?? lastedLevel(w);
+  return level ? Object.assign(right, { level }) : right;
+}
+/** Whose picks for the end lasted longest (rank.level 'lasted'), where the game goes by it. */
+function lastedLevel(w: Walked): Right["level"] {
+  const lasted = StateLogic.AnswerLogic.lasted(w.view, w.rows);
+  return lasted ? { on: ["how long the picks lasted"], key: (p) => [lasted.get(p) ?? 0] } : undefined;
+}
+/** A ballot's (docs/PLAN-award-shows.md, section 6): people level at the end, by the last award that told them apart, as far as this viewer's been told. */
+function ballotLevel(w: Walked): Right["level"] {
+  const q = StateLogic.AnswerLogic.questions(w.view).find((x) => Spec.isSee(x) && x.awards === true);
+  const [n, ballot] = (q && [...(w.facts.see ?? [])][0]) || [];
+  const by = ballot && levelBy(ballot, w.facts.over);
+  if (!q || !by) return undefined;
+  const picks = new Map(w.rows.filter((r) => r.question === q.id && r.episode === n).map((r) => [r.playerId, r.answer as Record<string, string>]));
+  return { on: by.on, key: (p) => by.key(picks.get(p)) };
 }
 
 /** Step C2 part 4c: a draft's own questions' lines as `playerId` sees it at `mark`, for a reader that carries them on its own copy (the

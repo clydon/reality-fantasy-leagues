@@ -6,6 +6,7 @@ import { onTheWall } from "@/lib/sports/call-fair";
 import type { CallPrompt, PromptIn } from "@/lib/sports/call-prompt";
 import { viewOf } from "@/lib/sports/call-view";
 import type { LiveGame } from "@/lib/sports/live";
+import { edgeOf } from "@/lib/sports/matchup";
 import type { PickMatchup } from "@/lib/sports/pick-matchup";
 import type { Play } from "@/lib/sports/sport";
 import { answersApi, sportsApi, useAfterReveal, useWatching, wizardApi } from "../data";
@@ -65,6 +66,8 @@ export function usePromptInput(o: { league: string; game: LiveGame | null; plays
       total: game?.lineAtStart?.overUnder ?? line?.total ?? game?.line?.overUnder ?? null,
       homeBy: line?.even ? 0 : line?.favorite && line.by != null ? (line.favorite === home ? line.by : -line.by) : book == null ? null : -book,
       projections: matchup?.players ?? [],
+      edge: edgeOf(game?.lineAtStart?.money ?? game?.line?.money ?? null),
+      averages: matchup?.averages,
       people: Object.values(game?.people ?? {}),
       injuries: game?.injuries ?? [],
       calls: calls.map((c) => ({ at: c.call!.at, text: c.call!.text })),

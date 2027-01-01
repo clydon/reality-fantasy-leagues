@@ -18,6 +18,8 @@ export interface Player {
   automated?: boolean;
   /** How sharp a computer player plays (bot-logic.js's LEVELS); absent means "solid". */
   botLevel?: "casual" | "solid" | "sharp";
+  /** Somebody in the room with no phone of their own (server/ballot.ts): whose phone they're picking on (an account), who alone makes and changes their picks. Gone once they've the seat on one of their own. */
+  phone?: string;
   /** A sport's: they came for this game itself (its link, its button, or they started it), rather than onto a week's picks by tapping one winner
    *  somewhere (server/sports/week-picks.ts). One pick in, the rest of the week is still theirs to make (big-days.ts fewPicked is for the others). */
   came?: true;
@@ -28,6 +30,9 @@ export interface Player {
   /** Step A11 part 5c of docs/PLAN-start-a-game-gpt.md: what a team given after the draft cost under a price (a late joiner's own
    *  draft, or castaways whoever runs the game gave them): a stock market's cash counts it as it counts the draft's log. */
   joinPaid?: number;
+  /** Where what you paid is what they cost (state-logic.js PaidLogic): what each of its first team cost it, and whoever of them it left to the app. */
+  paidFor?: Record<string, number>;
+  paidAuto?: string[];
   /** The order this seat picked its team in, where the draft's log doesn't have it (a private draft's sheet, a team of its own at its own pace, a late joiner's):
    *  StateLogic.PickOrder (BACKLOG 1186). Absent: a team made before it was kept, or one the log has. */
   teamOrder?: string[];
@@ -362,6 +367,8 @@ export interface LeagueSettings {
   freeAgencyEnabled?: boolean;
   /** Waivers start when this phase of the season does ("When Merged starts": WaiverLogic.startsAt); unset: from the start. */
   waiverStartPhase?: string;
+  /** Or after this episode (halfway, on a show with no later stage to wait for). */
+  waiverStartEpisode?: number;
   /** Step 2.5 (docs/PLAN-sports-ready.md): a waiver period every game day, as the spec says it (extras.waivers.daily). */
   waiverDaily?: boolean;
   /** C4: whom a replacement or a swap brings in (the spec's extras.waivers.own), each left out the draft's ownershipMode. */
@@ -889,7 +896,8 @@ export interface MidSeasonLogEntry {
   passed?: { castawayId: string; byPlayerId: string | null }[];
   /** The waiver week it belongs to. */
   periodId?: string;
-  /** A stock market (step A10 part 3c): what the move sold for and paid, at the prices then, and its fee (the cash ledger). */
+  /** A stock market (step A10 part 3c): what the move sold for and paid, at the prices then, and its fee (the cash ledger). Where what you paid holds
+   *  (PaidLogic), what whoever came in cost. */
   sold?: number;
   paid?: number;
   fee?: number;
@@ -991,7 +999,7 @@ export interface WaiverPeriod {
   swaps?: number;
   /** This window's own say on replacements (Open a waiver window's toggle); unset: the league's rule decides. */
   replace?: boolean;
-  /** The window waivers start with, when their phase starts (WaiverLogic.startsAt): the phase. */
+  /** The window waivers start with, when their phase starts (WaiverLogic.startsAt): the phase, or "episode 7". */
   starts?: string;
   /** The commissioner opened or changed this window (Open a waiver window). */
   openedBy?: "commissioner";
@@ -1068,6 +1076,10 @@ export interface LeagueState {
     priority?: string[];
     /** Waivers: every waiver week, oldest first. */
     waivers?: { periods: WaiverPeriod[] };
+    /** Where what you paid holds (state-logic.js PaidLogic), each seat's own, in nobody else's copy: its team before each thing it's done this turn, for Back; and
+     *  what a computer player chose from. */
+    backs?: Record<string, { after: number; of: string; was: { id: string; paid: number; fresh?: boolean; via?: "pick" | "for" | "auto"; at?: string; by?: string }[][] }>;
+    thought?: Record<string, number>;
     /** One-of-a-kind teams, live: whose turn it is to pick someone new. */
     queue?: PickQueue;
     /** A game that replaces as you go: the rule it's going by, and the episode its first turn is after (null: from the start). A place empty before that is never filled behind anybody
@@ -1219,6 +1231,8 @@ export interface ScoreRow {
   formerRoster: Castaway[];
   /** Pick'em only: the longest run of correct picks (what players are ranked by), and the run now. */
   longestStreak?: number;
+  /** What their picks made on the show, where that splits two level (rank.level 'made'). */
+  made?: number;
   currentStreak?: number;
   /** A pool with lives, a buyback, mulligans or a second pick (step A10 part 2): lives left (null without lives), the episode
    *  they went out in for good (null while in), mulligans and buybacks left. A draft that knocks players out (step A11 part 1:

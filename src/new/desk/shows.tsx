@@ -37,7 +37,7 @@ const SORTS: [ShowSort, string][] = [
   ["name", "Name, A to Z"],
   ["games", "Most games"],
 ];
-const KIND_WORDS: Record<string, string> = { competition: "A competition", series: "A series", talk: "A talk show", sport: "A sport" };
+const KIND_WORDS: Record<string, string> = { competition: "A competition", series: "A series", talk: "A talk show", awards: "An award show", sport: "A sport" };
 const STATUS_WORD = { upcoming: "Upcoming", airing: "Airing", completed: "Ended" } as const;
 type Status = keyof typeof STATUS_WORD;
 
@@ -93,7 +93,7 @@ function artLine(s: DeskShow): string {
 function lineOf(x: ShowRow, found?: boolean): string {
   if (x.archived) return `Archived ${dateOf(x.archived.at)} · out of everyone's search`;
   const season = x.season ? `${x.season}${x.airing ? " airing" : ""}` : "No seasons";
-  const what = x.kind ? `${x.kind === "competition" ? "A game" : `A game · ${x.kind === "talk" ? "talk show" : x.kind}`} · ${season} · ${plural(x.games, "game")}` : `Not a game yet · ${season}${x.watching ? ` · ${x.watching} watching` : ""}`;
+  const what = x.kind ? `${x.kind === "competition" ? "A game" : `A game · ${x.kind === "talk" ? "talk show" : x.kind === "awards" ? "award show" : x.kind}`} · ${season} · ${plural(x.games, "game")}` : `Not a game yet · ${season}${x.watching ? ` · ${x.watching} watching` : ""}`;
   return `${found ? "Show · " : ""}${what}`;
 }
 

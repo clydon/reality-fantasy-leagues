@@ -6,6 +6,7 @@
 // (tests/game-board.test.js holds every kind there is to it). Nothing here explains anything.
 
 import type { BotLevel } from "./computer-players";
+import { askNow } from "./does-what.js";
 import type { SetKey } from "./scoring-worth";
 import { endOf, startOf } from "./spans";
 
@@ -267,9 +268,9 @@ const SHORT: [RegExp, string][] = [
   [/^Who wins\? Rank your picks.*$/i, "Who wins? Surest first"],
   [/^The boot order$/i, "Who goes, in order"],
 ];
-const askSays = (q: any): string => SHORT.reduce((t, [was, now]) => t.replace(was, now), String(q.ask ?? ""));
+const askSays = (q: any): string => SHORT.reduce((t, [was, now]) => t.replace(was, now), String(askNow(q) ?? ""));
 /** (Pick a few adds up what they do: nobody's right, so it's worth no number of its own.) */
-const worthOf = (q: any): string => (q.settle?.by === "stat" && q.settle.take === "sum" ? "" : typeof q.odds === "number" ? `×${q.odds}` : q.odds === "pool" ? "Pot" : q.wager !== undefined ? "×2" : q.answer === "confidence" && q.pick > 1 ? `${q.pick * (q.points ?? 1)}–${q.points ?? 1}` : `+${q.points ?? 1}`);
+const worthOf = (q: any): string => (q.settle?.by === "stat" && q.settle.take === "sum" ? "" : typeof q.odds === "number" ? `×${q.odds}` : q.odds === "pool" ? "Pot" : q.odds === "likely" ? "Odds" : q.wager !== undefined ? "×2" : q.answer === "confidence" && q.pick > 1 ? `${q.pick * (q.points ?? 1)}–${q.points ?? 1}` : `+${q.points ?? 1}`);
 /** One of a game's questions, as its settings say it. `s`: the game, where nobody's points are counted in it (together against the show), so it's worth no number. */
 export const askOf = (q: Spec, s?: Spec): BoardAsk => ({ id: String(q.id), says: askSays(q), answer: String(q.answer ?? "person"), line: typeof q.line === "number" ? q.line : null, worth: s?.rank?.by === "coop" ? "" : worthOf(q), each: q.answer === "order" ? "a spot" : q.share === "split" ? "to share" : null });
 /** What it asks, its tickets aside (they're made of the rest). A game of guesses that says none of its own is the show's calls: what those ask is said here. */
@@ -425,7 +426,7 @@ function outCell(s: Spec, se: BoardSeason, f: BoardFacts): Cell | null {
   if (f.sport) return w && (swaps > 0 || w.replace !== "never") ? cell(w.daily ? "Waivers, daily" : f.waivers ? `Waivers, ${f.waivers}` : "Waivers", "swap") : null;
   if (!w) return cell("Out is out", "none");
   if (has(w.from)) {
-    const at = bare(f.phases?.[w.from.phase] ?? "");
+    const at = typeof w.from.episode === "number" ? "halfway" : bare(f.phases?.[w.from.phase] ?? "");
     return cell(`${at && !at.includes(" ") ? cap(at) : "Later"}: back to ${s.get.each ?? 1}`, "later");
   }
   if (w.replace === "whenShort") return cell("New when short", "short");
@@ -501,7 +502,7 @@ function rolesSay(roles: any): string {
 function allRight(s: Spec): { n: number; times: number | null } | null {
   const ticket = ((s.ask ?? []) as any[]).find((q) => q.answer === "ticket");
   const n: number = ticket ? Math.min(4, ticket.legs?.max ?? ticket.settle?.of?.length ?? 2) : 0;
-  if (ticket) return { n, times: Array.isArray(ticket.pays) && ticket.pays.length ? ticket.pays[ticket.pays.length - 1] : 2 ** n };
+  if (ticket) return { n, times: ticket.odds === "likely" ? null : Array.isArray(ticket.pays) && ticket.pays.length ? ticket.pays[ticket.pays.length - 1] : 2 ** n };
   const p = Array.isArray(s.score?.parlays) ? s.score.parlays[0] : null;
   return p ? { n: Math.min(4, p.of?.length ?? 2), times: p.times } : null;
 }

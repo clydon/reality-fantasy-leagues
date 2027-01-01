@@ -19,6 +19,7 @@ import { savedSets } from "./point-sets";
 import { seasonHeaders } from "./show-space";
 import { couchGamesOn, type StartOptions } from "./start-game";
 import type { WizardPage } from "./start-spec";
+import { bookKind } from "@/lib/game/listing";
 
 // The block for a game nobody's made yet, on a season and a couch (lib/game/start-board.ts `StartBoard`): what a running game's page is told by server/game-board.ts, as far as there is any of
 // it before there's a game. It goes with Start a game's own read (start-spec.ts wizardOptions), beside the page the catalogue reads, and it's as far as whoever's starting it has watched.
@@ -71,7 +72,7 @@ export async function startBoard(user: SessionUser, seasonId: string, o: { opts:
     runs: opts.runs,
     worth: book ? seasonWorth(book, known) : [],
     saved: saved.map(({ id, name, base, points }) => ({ id, name, base, points })),
-    hints: opts.couch.id && !league ? suggestionsFor(header?.show.kind ?? "competition") : null,
+    hints: opts.couch.id && !league ? suggestionsFor(bookKind(header?.show.kind ?? "competition")) : null,
     usual: league ? usualWaivers(league) : {},
     airsAt: opts.starts.find((e) => e.number === opts.from)?.airAt ?? null,
   };

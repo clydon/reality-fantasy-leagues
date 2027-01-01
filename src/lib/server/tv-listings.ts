@@ -19,6 +19,7 @@ import { pool } from "./db";
 import { clearOldThreads, loudest, redditOn } from "./reddit";
 import { FRESH_DAYS, weighWeek } from "./tv-fame";
 import { isTvmaze, ListingsUnavailable, scheduleDay, showListing, updatedShows, webScheduleDay } from "./listings";
+import { awardsDaily } from "./awards";
 
 // All of TV and the daily listings job (docs/PLAN-new-design.md step 11 part 2; docs/HOSTING.md). Once a day:
 //   1. the week on TV: eight days of TVmaze's US schedule and streaming into tv_listings (the evening and drops, in English,
@@ -243,7 +244,7 @@ async function linkByName(shows: ScheduleShow[], base: string, now: Date, pace: 
     const found = await showListing(id, base);
     if (!found) continue;
     const hit = hitOf(found.show);
-    const kind = kindOf(found.show.type, found.show.genres);
+    const kind = kindOf(found.show.type, found.show.genres, found.show.name);
     const t = termsOf(kind);
     // The show gains the link and its art; one that isn't a game yet takes the listing's kind too (Make it a game shows it,
     // with Change). Its name stays as it was added.
@@ -394,6 +395,12 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     } catch (e) {
       note("sports facts", e);
     }
+  }
+  try {
+    // Award shows' own pages read for who's nominated, and what's kept of each nominee asked again before it's too old to keep (awards.ts). A run on stand-in listings never asks the real ones.
+    if (isTvmaze(base)) await awardsDaily(now);
+  } catch (e) {
+    note("award shows", e);
   }
   try {
     await pruneSportsCache();

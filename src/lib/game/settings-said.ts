@@ -6,7 +6,7 @@ import { outWay } from "./game-taps";
 // ended up different, so a sheet that went from 3 to 5 and back to 4 says 4 once.
 
 const cap = (t: string) => (t ? t[0].toUpperCase() + t.slice(1) : t);
-const WAIVERS = ["replaceRule", "waiverStartPhase", "waiverWindows", "waiverFeel", "autoFill", "freeAgencyEnabled", "waiverProcessHours", "replenishOrderBy"];
+const WAIVERS = ["replaceRule", "waiverStartPhase", "waiverStartEpisode", "waiverWindows", "waiverFeel", "autoFill", "freeAgencyEnabled", "waiverProcessHours", "replenishOrderBy"];
 
 /** `fields`: the settings that are different now, each as it stands; `was`: as each was. `spec`: the game as it stands. */
 export function settingsSaid(fields: Record<string, unknown>, was: Record<string, unknown>, spec: Spec, o: { part: string; phase: (id: string) => string; sport: boolean }): string {
@@ -27,9 +27,9 @@ export function settingsSaid(fields: Record<string, unknown>, was: Record<string
   if (WAIVERS.some(has)) out.push(o.sport ? waiversSaid(fields) : replacedSaid(fields, was, spec, o));
   return cap(out.join(", ")) || "Settings";
 }
-const outSaid = (spec: Spec, phase: (id: string) => string): string => {
+const outSaid = (spec: Spec, phase: (id: string) => string, part: string): string => {
   const way = outWay(spec);
-  return way === "refill" ? `everybody fills up at ${phase(String(spec.extras.waivers.from.phase))}` : { always: "pick new", whenShort: "pick new when short", windows: "pick new at set times", none: "out is out" }[way];
+  return way === "refill" ? `everybody fills up ${typeof spec.extras.waivers.from.episode === "number" ? `after ${part} ${spec.extras.waivers.from.episode}` : `at ${phase(String(spec.extras.waivers.from.phase))}`}` : { always: "pick new", whenShort: "pick new when short", windows: "pick new at set times", none: "out is out" }[way];
 };
 /** A show's: when somebody's replaced, its swaps, and who goes first where two of them want the same person; whichever of them it is that's different. */
 function replacedSaid(f: Record<string, unknown>, was: Record<string, unknown>, spec: Spec, o: { part: string; phase: (id: string) => string }): string {
@@ -38,11 +38,11 @@ function replacedSaid(f: Record<string, unknown>, was: Record<string, unknown>, 
   const swaps = "waiverWindows" in f && (n(f.waiverWindows) !== n(was.waiverWindows) || n(f.waiverWindows) > 0);
   const first = SAY["replacements.first"][1]?.[String(f.replenishOrderBy)];
   const parts = [
-    "replaceRule" in f || "waiverStartPhase" in f ? `somebody’s out: ${outSaid(spec, o.phase)}` : null,
+    "replaceRule" in f || "waiverStartPhase" in f || "waiverStartEpisode" in f ? `somebody’s out: ${outSaid(spec, o.phase, o.part)}` : null,
     swaps && w ? (n(w.windows) ? `${n(w.windows)} ${n(w.windows) === 1 ? "swap" : "swaps"} ${w.windows.schedule === "everyEpisode" ? `each ${o.part}` : `every ${w.windows.every ?? 3} ${o.part}s`}` : "no swaps") : null,
     first ? (f.replenishOrderBy === "rolling" ? "you take turns choosing first" : `${first.toLowerCase()} chooses first`) : null,
   ].filter(Boolean);
-  return parts.join(", ") || `somebody’s out: ${outSaid(spec, o.phase)}`;
+  return parts.join(", ") || `somebody’s out: ${outSaid(spec, o.phase, o.part)}`;
 }
 function waiversSaid(f: Record<string, unknown>): string {
   const say = (k: string, v: unknown) => SAY[`waivers.${k}`]?.[1]?.[String(v)]?.toLowerCase();

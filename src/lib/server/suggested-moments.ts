@@ -4,6 +4,7 @@ import { askBot, askBotStatus } from "./ask-bot";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { packFor } from "./game-words";
+import { bookKind } from "@/lib/game/listing";
 
 // A season's suggested moments (docs/PLAN-create-a-game.md decision 28, the plan's E5; BACKLOG 432; db/migrations/0473). The
 // desk's Setup rates a list of moments by the show's kind (suggested-moments.js: someone cries, a blindside...) in one ask to our bot
@@ -57,7 +58,7 @@ export async function makeSuggestions(user: SessionUser, seasonId: string, o: { 
   const { rows } = await pool.query("SELECT s.kind FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
   // The moments the season counts already (its own and added ones) aren't asked again.
   const have = new Set((pack.moments ?? []).map((m: { label?: string; id?: string }) => norm(String(m.label ?? m.id ?? ""))));
-  const asked = suggestionsFor(String(rows[0]?.kind ?? "competition")).filter((l) => !have.has(norm(l)));
+  const asked = suggestionsFor(bookKind(String(rows[0]?.kind ?? "competition"))).filter((l) => !have.has(norm(l)));
   if (!asked.length) return { kept: [], asked, dropped: [] };
   if (!(await askBotStatus({ bot: o.bot })).available) throw new HttpError(503, "Our bot isn't answering right now. Try again in a while.");
   let answer: string;

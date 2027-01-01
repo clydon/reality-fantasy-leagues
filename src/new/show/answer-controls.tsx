@@ -1,6 +1,7 @@
 "use client";
 
 import { Peek } from "@/new/face/peek";
+import { ticketWins, timesOf } from "@/lib/game/bet-times";
 import { called as first } from "@/lib/game/cast-name.js";
 import { useMemo, useState } from "react";
 import { sportOf } from "@/lib/sports";
@@ -965,7 +966,7 @@ function Ticket({ q, value, onValue, others = [] }: Props) {
     if (v.legs.length >= t.max) return toast.quiet(`${t.max} legs at most: take one off first`);
     set({ ...v, legs: [...v.legs, id] });
   };
-  const pays = v.legs.length >= t.min ? t.pays[v.legs.length - t.min] : null;
+  const pays = ticketWins(t, v.legs.flatMap((id) => { const o = legs.find((x) => x.id === id); return o ? [{ q: o, answer: isObj(o.mine) && "answer" in o.mine ? o.mine.answer : o.mine }] : []; }));
   return (
     <div data-answer-ticket>
       <p className="mb-1 text-detail leading-snug text-muted-foreground">{`Put ${t.min === t.max ? t.min : `${t.min} to ${t.max}`} of tonight's ${q.bonusBets ? "bets" : "answers"} on it: ${t.max === 2 ? "both" : "every leg"} must hit`}</p>
@@ -982,7 +983,7 @@ function Ticket({ q, value, onValue, others = [] }: Props) {
 }
 
 /** A stake on an answer: 0 to its most (the wager, what you have, or the bank's), what a right one pays. */
-function Stake({ q, stake, disabled, onStake, pays, split = 0 }: { q: QuestionView; stake: number; disabled: boolean; onStake: (n: number) => void; pays?: number | null; split?: number }) {
+function Stake({ q, answer, stake, disabled, onStake, pays, split = 0 }: { q: QuestionView; /** What it's on, where each answer pays its own. */ answer?: unknown; stake: number; disabled: boolean; onStake: (n: number) => void; pays?: number | null; split?: number }) {
   // A split (`split`: its picks, 0 for one): the stake in steps of the picks' (10 for two), at least `least` on each, each right one
   // returning the split's payout on its share.
   const sp = split > 1 && q.split ? q.split : null;
@@ -995,7 +996,7 @@ function Stake({ q, stake, disabled, onStake, pays, split = 0 }: { q: QuestionVi
   const at = Math.min(stake, most);
   // What a right stake wins, times: a ticket's for its legs (`pays`), a bet's own payout less the stake itself (×3 wins twice it),
   // even money the stake.
-  const win = sp ? (at / split) * (sp.odds - 1) : at * (pays ?? (typeof q.odds === "number" ? q.odds - 1 : 1));
+  const win = sp ? (at / split) * (sp.odds - 1) : at * (pays ?? timesOf(q, answer) - 1);
   // With bonus bets (the user, 2026-12-11) a bet says what it wins and never what it loses: the night's bonus bets cover the night's
   // losing stakes first, so the loss is the night's (the sheet's head says it), not this bet's.
   const payoff = sp
@@ -1154,7 +1155,7 @@ function BetAnswer({ q, value, onValue, others = [], onPlayer }: Props) {
           <Control q={inner} value={bet?.answer ?? null} onValue={choose} others={others} onPlayer={onPlayer} />
         </>
       )}
-      <Stake q={q} stake={bet?.stake ?? 0} disabled={!bet} onStake={(n) => bet && set(bet.answer, splitStake(n, picked.length))} split={isSplit ? picked.length : 0} />
+      <Stake q={q} answer={bet?.answer} stake={bet?.stake ?? 0} disabled={!bet} onStake={(n) => bet && set(bet.answer, splitStake(n, picked.length))} split={isSplit ? picked.length : 0} />
       <Riders q={q} />
     </>
   );

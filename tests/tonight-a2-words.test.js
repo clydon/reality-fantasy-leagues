@@ -460,3 +460,14 @@ test("a mark too long for a face is said in words beside the group, never cut: H
   assert.deepEqual([...teams.said], [["Red", "Ann and Bo won the Dinner Service"], ["Blue", "Di won the Dinner Service"]]);
   assert.deepEqual([...teams.marks], [["Ann Lee", { label: "Daily", tone: "quiet" }]]);
 });
+
+test("an award show's one night: seen or not, by its day, never a season started or an Ep 1", () => {
+  const now = new Date("2027-01-01T12:00:00-05:00").getTime();
+  const night = { total: 1, next: { n: 1, at: new Date("2027-01-10T19:30:00-05:00").getTime(), live: false }, night: true };
+  for (const [mark, door] of [[0, "You haven't seen it"], [1, "You've seen it"]]) {
+    const said = answerOf({ ...night, mark }, now);
+    assert.equal(said.door, door);
+    assert.doesNotMatch(said.big, /Premiere|Ep 1|Season/);
+  }
+  assert.equal(answerOf({ ...night, mark: 1, complete: true }, now).big, "That was it");
+});

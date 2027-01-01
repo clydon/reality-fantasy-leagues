@@ -30,13 +30,14 @@ const NOT_SET = {
   "stages[].on.again": "picked on the wall", "stages[].side.held": "picked on the wall", "stages[].season.show": "picked on the wall", "stages[].season.number": "picked on the wall",
   // Nothing to press for it yet, so no new game has it (start-gallery/no-screen.js).
   "get.keep": "no screen to say who's kept", "get.keep.each": "no screen to say who's kept", "get.keep.from": "no screen to say who's kept", "get.keep.cost": "no screen to say who's kept", "get.keep.fallback": "no screen to say who's kept",
+  "get.budget.holds": "no screen to pick a team at what you paid",
   "rank.teams.made": "no screen to pick a side", "extras.seats": "no screen to join somebody's team", "extras.seats.people": "no screen to join somebody's team", "extras.changes.ok": "no screen to say yes to a new draft", "card.closes": "a host's, who has no screen", "card.hostAnswers": "a host's, who has no screen",
   // Gone, or the season's.
   "extras.changes.unanswered": "goes with somebody saying yes", "extras.hideStarters": "how it's run, not what it is: Lineups stay hidden, in Advanced, sent as it starts (start-board.ts startWith)",
   "extras.lateLock": "retired: how a game's paced says it", "extras.lateLock.hours": "retired: how a game's paced says it", "extras.bets": "side bets were dropped", "extras.bets.points": "side bets were dropped", "extras.lockedDown": "a freeze, for every game of the season at once (This season's rules)", "extras.calls": "the calls it's made with",
   "rank.playoffs.from": "a game's over once its playoffs are, so where they start is where it ends: its span",
   // What a kind of question is made with.
-  "ask[].card": "made with it", "ask[].draw": "made with it", "ask[].confidence": "made with it", "ask[].shown": "made with it",
+  "ask[].card": "made with it", "ask[].draw": "made with it", "ask[].confidence": "made with it", "ask[].shown": "made with it", "ask[].awards": "made with it: an award show's ballot",
   "ask[].settle.role": "the show's own secret role", "ask[].settle.source": "the one place outside the show it's looked up", "ask[].settle.after": "how long it's looked for",
   "ask[].since": "written by the server where a question's put into a game that's on: it's asked from the next one (game-safe.ts)",
   "ask[].unit": "goes with those", "ask[].pays": "what a ticket pays, by how many are on it",

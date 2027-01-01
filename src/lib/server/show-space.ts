@@ -35,6 +35,8 @@ export interface SeasonHeader {
   dropAt: string | null;
   /** Set up as a game (shows.set_up_at, step 10): false is "Not a game yet", a show someone added to follow. */
   ready: boolean;
+  /** An award show's: how many awards it has nominees for (0 till they're announced). */
+  awards?: number;
   /** Getting it ready (season-fill.ts): its rules, cast or episodes being got now (results someone asked for count), stopped
    *  partway, or a show that's a game with nobody in this season's cast and no job yet (not a sport or a talk show: a new season
    *  added before this was here, The Challenge 42's case); else null. A brand-new show gets ready as it's added, and one added
@@ -108,12 +110,16 @@ async function readHeaders(ids: string[], providers?: SportsProvider[]): Promise
             ss.release, ss.drop_at, s.set_up_at IS NOT NULL AS ready, s.sports_league IS NOT NULL AND s.kind = 'sport' AS league_season,
             CASE WHEN f.stuck_at IS NOT NULL THEN 'stuck'
                  WHEN (f.season_id IS NOT NULL AND f.done_at IS NULL) OR EXISTS (SELECT 1 FROM research_asks a WHERE a.season_id = ss.id AND a.done_at IS NULL) THEN 'going'
-                 WHEN f.season_id IS NULL AND s.set_up_at IS NOT NULL AND s.kind NOT IN ('sport', 'talk')
+                 WHEN f.season_id IS NULL AND s.set_up_at IS NOT NULL AND s.kind NOT IN ('sport', 'talk', 'awards')
                       AND NOT EXISTS (SELECT 1 FROM season_cast c WHERE c.season_id = ss.id) THEN 'missing'
+                 -- An award show here from before they had nominees.
+                 WHEN f.season_id IS NULL AND s.set_up_at IS NOT NULL AND s.kind = 'awards' AND ss.status = 'upcoming' AND NOT s.archived
+                      AND NOT EXISTS (SELECT 1 FROM season_awards a WHERE a.season_id = ss.id) THEN 'missing'
                  -- One nobody's made a game, and nobody's making it one by hand just now (begun and left, its answers so far are gone on with): picked on somebody's first evening, or followed from a list, where Add a show would have begun it.
                  WHEN f.season_id IS NULL AND s.set_up_at IS NULL AND s.kind <> 'sport' AND NOT s.archived
                       AND NOT EXISTS (SELECT 1 FROM show_setups m WHERE m.season_id = ss.id AND m.done_at IS NULL AND m.updated_at > now() - interval '1 hour') THEN 'missing'
             END AS filling,
+            CASE WHEN s.kind = 'awards' THEN (SELECT count(*)::int FROM season_awards a WHERE a.season_id = ss.id AND a.state = 'in') END AS awards,
             s.id AS show_id, s.slug, s.name AS show_name, s.kind, ${cardArtSql()} AS art_url, s.art_url AS own_art, s.art_style,
             CASE WHEN s.art_off THEN NULL ELSE s.backdrop_url END AS backdrop_url, s.backdrop_style, s.cut, s.castaway_term, s.castaway_plural, s.tribe_term, s.episode_term, s.tvmaze_id, s.listing->>'network' AS network, s.listing->>'country' AS country, s.sports_league,
             (SELECT x.cadence FROM sports_slates x WHERE x.season_id = ss.id LIMIT 1) AS slate,
@@ -142,6 +148,7 @@ async function readHeaders(ids: string[], providers?: SportsProvider[]): Promise
       release: r.release,
       dropAt: r.drop_at ? new Date(r.drop_at).toISOString() : null,
       ready: r.ready || !!r.league_season,
+      ...(r.awards !== null ? { awards: r.awards as number } : {}),
       filling: r.filling ?? null,
       show: {
         id: r.show_id,
@@ -166,7 +173,8 @@ async function readHeaders(ids: string[], providers?: SportsProvider[]): Promise
   }
   // A team's season's games by what they are ("Week 11 at Bengals"), never its index.
   // (sportsGameNames takes only a team's season, by its key, and a league's cut by the day: one by the week and a matchup keep their own names.)
-  const teams = new Set(rows.filter((r) => r.kind === "sport").map((r) => r.id as string));
+  // An award show's one night the same way, by the show's own name.
+  const teams = new Set(rows.filter((r) => r.kind === "sport" || r.kind === "awards").map((r) => r.id as string));
   if (teams.size) for (const [id, names] of await naming) if (teams.has(id)) out.get(id)!.gameNames = names;
   return out;
 }

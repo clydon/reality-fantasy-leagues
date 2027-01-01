@@ -860,6 +860,10 @@ class PickEmScoringStrategy {
       // A11 part 2: out the night everyone left went out, sharing the win (allOut 'share').
       if(h.shared) results[p.id].shared = true;
     });
+    if(gameOf(state).rank.level === 'made'){
+      const made = PickEmLogic.made(state);
+      state.players.forEach(p => { results[p.id].made = Seq.round(all.get(p.id).rows.reduce((n, r) => n + made(r), 0)); });
+    }
     const rows = Object.values(results);
     if(parts && parts.standing) return rows.sort((a,b) => PickEmScoringStrategy.compareKeys(PickEmScoringStrategy.standingKey(b), PickEmScoringStrategy.standingKey(a)));
     // C2 part 4b: a pool ranked by its points (or head to head on them, its teams and handicap: their own apply ranks them after) by
@@ -3077,11 +3081,13 @@ class BlindDraftLogic {
   // then (round 19, 2026-12-03: the maker, alone in it at first, locked in and the pool was revealed at once; nobody could join it,
   // nor the maker change the pick the toast said could be changed). The server reveals it once the part's first play is in
   // (blind-draft.ts revealAtClose), with whatever's been locked in by then.
-  static revealsAtClose(state){ return !!gameOf(state).part; }
+  // Where what you paid holds (PaidLogic) nobody locks in: everybody's first team is theirs to change till the game's first episode starts, each hidden from the rest.
+  static revealsAtClose(state){ return !!gameOf(state).part || PaidLogic.on(state); }
   // One of those whose part has begun (its first episode's partLock, stamped on every read and write: air-times.ts) and still
   // unrevealed: due to be revealed now (withLeagueLock, and a read that finds it so: league-read.ts readyLeague).
   static dueAtClose(state, now){
     if(!BlindDraftLogic.on(state) || !BlindDraftLogic.revealsAtClose(state) || BlindDraftLogic.isRevealed(state)) return false;
+    if(PaidLogic.on(state)) return AsYouGoLogic.begun(state, now) !== null;
     const n = startEpisode(state) || 1;
     const ep = (state.episodes || []).find(e => e.number === n);
     const at = ep && ep.partLock ? Date.parse(ep.partLock) : NaN;
@@ -3176,10 +3182,13 @@ class BlindDraftLogic {
     if(BlindDraftLogic.isRevealed(state)) return false;
     let assigned = 0;
     // A10 part 3c: under a salary cap, what each team cost at the reveal (a blind draft has no log; a stock market's cash reads it).
-    const prices = BudgetLogic.cap(state) === null ? null : PriceLogic.prices(state);
+    const held = PaidLogic.on(state);
+    const prices = held || BudgetLogic.cap(state) === null ? null : PriceLogic.prices(state);
     const paid = {};
     Object.keys(picksByPlayer).forEach(playerId => {
       if(!Core.getPlayer(state, playerId)) return; // seat removed between locking and reveal
+      // (Where what was paid holds, whoever has a team has it already.)
+      if(held){ PaidLogic.pickFirst(state, playerId, picksByPlayer[playerId] || []); return; }
       (picksByPlayer[playerId] || []).forEach(castawayId => {
         const c = Core.getCastaway(state, castawayId);
         if(!c) return;
@@ -3218,7 +3227,8 @@ class BlindDraftStrategy {
   static isStarted(state){
     if(BlindDraftLogic.isRevealed(state)) return true;
     if(state.draftForceStarted) return true;
-    return draftTimeCame(state);
+    // (Where what you paid holds there's no draft to start: everybody picks their team from the moment there's a game.)
+    return PaidLogic.on(state) || draftTimeCame(state);
   }
   static forceStart(state){ state.draftForceStarted = true; stampDraftTurn(state, true); }
   static reorder(){ /* no turn order */ }
@@ -4068,8 +4078,20 @@ class BudgetLogic {
     const cap = BudgetLogic.cap(state);
     if(cap === null) return candidates.slice();
     const p = prices || PriceLogic.prices(state);
+    if(PaidLogic.on(state)){
+      const now = BudgetLogic.paidTeam(state, picked, [...picked, ...(pool || candidates), ...candidates], p);
+      const can = now ? candidates.filter(id => Cap.can(Cap.shop(now), id)) : [];
+      return can.length ? can : candidates.slice();
+    }
     const ok = candidates.filter(id => BudgetLogic.least(state, picked, id, pool || candidates, p) <= cap);
     return ok.length ? ok : candidates.slice();
+  }
+  // Where what was paid holds (PaidLogic): `ids` bought one after the other from `pool`, as a first team is, or null when one of them can't be.
+  static paidTeam(state, ids, pool, prices){
+    const from = new Set(pool), at = { prices: new Map([...prices].filter(([id]) => from.has(id)).sort((a, b) => b[1] - a[1])), total: BudgetLogic.cap(state), team: [], since: [] };
+    at.places = Math.min(rosterSize(state), at.prices.size);
+    const team = Cap.bought(at, ids) || Cap.bought(at, [...ids].sort((a, b) => (prices.get(b) || 0) - (prices.get(a) || 0)));
+    return team && { ...at, team };
   }
   // The least a team with `picked` costs once it takes `id`: its prices, and the cheapest of the rest of `pool` for each place
   // still to fill.
@@ -4103,6 +4125,7 @@ class BudgetLogic {
     const prices = PriceLogic.prices(state);
     const mine = keep || [];
     const cost = BudgetLogic.cost([...mine, ...castawayIds], prices);
+    if(PaidLogic.on(state)) return BudgetLogic.paidTeam(state, castawayIds, Array.isArray(pool) ? pool : PoolLogic.offered(state).map(c => c.id), prices) ? null : `That team costs $${cost}, and you have $${cap}`;
     if(cost <= cap) return null;
     const g = SpreadLogic.groupsNow(state);
     const from = Array.isArray(pool) ? new Set(pool) : null;
@@ -4121,6 +4144,11 @@ class BudgetLogic {
   static moveProblem(state, playerId, dropId, addId, prices){
     // A10 part 3c: a stock market's moves are bought with cash, not held to a cap.
     if(MarketLogic.on(state)) return MarketLogic.moveProblem(state, playerId, dropId, addId, prices);
+    // Nor is one where what was paid holds: today's price, out of what's left with theirs back.
+    if(PaidLogic.on(state)){
+      const seat = PaidLogic.seat(state, playerId, PaidLogic.turn(state, playerId));
+      return seat ? PaidLogic.buy(state, { ...seat, team: seat.team.filter(h => h.id !== dropId) }, addId).error || null : null;
+    }
     const cap = BudgetLogic.cap(state);
     if(cap === null) return null;
     const p = prices || PriceLogic.prices(state);
@@ -4226,6 +4254,292 @@ class MarketLogic {
       cash: Object.fromEntries(cash),
       worth: Object.fromEntries(ids.map(id => [id, MarketLogic.worth(state, id, prices, cash.get(id))])),
     };
+  }
+}
+
+// ---------- PaidLogic: what you paid is what they cost (the spec's get.budget.holds 'paid': docs/design-round/salary-cap-spec.md) ----------
+// "Three people for $100. Change one each episode." (the user, 2026-12-31). A cap at today's prices made somebody with a good team pay for it: whoever did well got
+// dearer, and a team nobody had touched was over. Here what was paid is what somebody costs their seat for as long as they're on its team, and it comes back whole
+// when they're changed or go home; anybody new costs today's price (PriceLogic's), and never more than there is, so there's always somebody for every place. Money
+// never grows, is never owed and is never a score. However many of a team go at once every place is filled again, and the change is besides. An empty place is filled as
+// the episode starts, the dearest that fits. The sums are cap.js's.
+//
+// One mechanism for every team, its first too: nobody drafts. A seat's first team is what it does in the turn before its first episode (`first`: nobody in it was
+// there before, so anybody can go again, and nothing's logged), and every turn after that is a move in midSeason.log as any replacement or swap is (AsYouGoLogic), so
+// scores, history and the spoiler views read it as they read those:
+//   player.paidFor             { castawayId: price } its first team; player.paidAuto, whoever of them it didn't pick itself
+//   midSeason.log's `paid`     what each one since cost it. `trade` with nobody added: somebody taken out, and nobody in for them yet
+//   midSeason.backs[seat]      { after, of, was: [the team before each thing it's done this turn] }, for its Back; `thought`, a computer player's: what it chose from
+// What somebody does in a turn is theirs alone till that episode starts for whoever's looking (hide), so a first team can be in the state from the moment it's picked.
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
+const Cap = require('./cap.js');
+class PaidLogic {
+  static config(state){ const b = PriceLogic.config(state); return b && b.holds === 'paid' ? b : null; }
+  static on(state){ return PaidLogic.config(state) !== null; }
+  static playing(p){ return !!p && !p.disabled && p.active !== false; }
+  /** How many of theirs each seat can change after an episode (whoever goes home is besides). */
+  static changes(state){ const s = AsYouGoLogic.swaps(state); return s ? Math.min(s.of, rosterSize(state)) : 0; }
+  /** What everybody a team could have costs as episode `after` ended, the dearest first. (All of them the same, before anybody's done anything: in the seat's own
+   *  order, or everybody who leaves it to the app would be given the same team.) */
+  static prices(view, playerId, after){
+    const inPool = PoolLogic.test(view), all = PriceLogic.prices(view, after);
+    const l = [...all].filter(([id]) => { const c = Core.getCastaway(view, id); return !!c && c.status === 'active' && inPool(c); });
+    if(new Set(l.map(x => x[1])).size > 1) return new Map(l);
+    return new Map(l.sort((a, b) => hashUnit(`${playerId}|${a[0]}`) - hashUnit(`${playerId}|${b[0]}`) || (a[0] < b[0] ? -1 : 1)));
+  }
+  // A seat as it stands in the turn after `after`, read from its own copy (`view`: GhostLogic.viewFor at `after`), or null before it's known where it starts:
+  // { after, first, total, places, prices, since: who the last episode left it with, team: who it has now, gone: the places that emptied, `each` filled by (in) or
+  //   not, and what they'd cost it, changes: how many it can still change }. Somebody on a team: { id, paid, and, came in this turn, fresh, via, at, by, tx }.
+  static seat(view, playerId, after){
+    const b = PaidLogic.config(view), start = GhostLogic.startFor(view, playerId), p = Core.getPlayer(view, playerId);
+    if(!b || !p || start === null) return null;
+    const isIn = id => (Core.getCastaway(view, id) || {}).status === 'active';
+    const prices = PaidLogic.prices(view, playerId, after), places = Math.min(rosterSize(view), prices.size), first = after < start;
+    const owned = Core.ownedCastawayIds(view, playerId), at = { after, first, total: b.total, places, prices };
+    const paidOf = (id, log) => {
+      const tx = [...log].reverse().find(x => x.addedCastawayId === id);
+      const n = tx ? tx.paid : (p.paidFor || {})[id];
+      return typeof n === 'number' ? n : prices.get(id) || 0;
+    };
+    if(first){
+      const order = p.teamOrder || [], auto = new Set(p.paidAuto || []);
+      const team = owned.filter(isIn).sort((a, c) => order.indexOf(a) - order.indexOf(c)).map(id => ({ id, paid: paidOf(id, []), fresh: true, ...(auto.has(id) ? { via: 'auto' } : {}) }));
+      return { ...at, since: [], team, gone: [], changes: 0 };
+    }
+    const log = ((view.midSeason && view.midSeason.log) || []).filter(tx => tx.playerId === playerId && Number.isInteger(tx.episode));
+    const then = log.filter(tx => tx.episode < after), now = log.filter(tx => tx.episode === after);
+    const order = [...(p.teamOrder || []), ...then.map(tx => tx.addedCastawayId)];
+    const held = [...Seq.heldAt(owned, log, playerId, after)].sort((a, c) => order.lastIndexOf(a) - order.lastIndexOf(c));
+    const since = held.filter(isIn).map(id => ({ id, paid: paidOf(id, then) }));
+    const outs = new Set(now.map(tx => tx.droppedCastawayId)), came = now.filter(tx => tx.addedCastawayId);
+    const team = [...since.filter(h => !outs.has(h.id)), ...came.map(tx => ({ id: tx.addedCastawayId, paid: typeof tx.paid === 'number' ? tx.paid : prices.get(tx.addedCastawayId) || 0, fresh: true, via: tx.via, at: tx.at, ...(tx.by ? { by: tx.by } : {}), tx: tx.id }))];
+    // The places the ones who went left, whoever went first first. (Fewer than the team's size still in: no place for the rest of them.)
+    const stints = StintLogic.at(view), emptied = Math.max(0, places - since.length);
+    const went = held.filter(id => !isIn(id)).map(id => ({ id, out: stints.exit(Core.getCastaway(view, id), after) || { episode: 0 }, place: stints.place(Core.getCastaway(view, id), after) || 0 }))
+      .sort((a, c) => a.out.episode - c.out.episode || a.place - c.place).map(x => x.id);
+    const gone = (emptied ? went.slice(-emptied) : []).map(id => ({ id, paid: paidOf(id, then), in: (came.find(tx => tx.droppedCastawayId === id) || {}).addedCastawayId || null }));
+    const s = AsYouGoLogic.swapsAt(view, after);
+    const before = s ? then.filter(tx => tx.type === 'trade' && tx.droppedCastawayId && tx.episode > after - s.every).length : 0;
+    return { ...at, since, team, gone, changes: s ? Math.max(0, s.of - before - since.filter(h => outs.has(h.id)).length) : 0 };
+  }
+  /** seat, of the league as it stands. */
+  static at(state, playerId, after){ return PaidLogic.seat(GhostLogic.viewFor(state, playerId, after), playerId, after); }
+  /** The turn a seat's own copy is in: after the last episode in it, or before its first. */
+  static turn(view, playerId){ const start = GhostLogic.startFor(view, playerId); return start === null ? 0 : Math.max(start - 1, PriceLogic.latest(view)); }
+  /** { money, need, offer: what anybody new costs it }. */
+  static shop(seat){ return Cap.shop(seat); }
+  static canBuy(seat, id){ return Cap.can(Cap.shop(seat), id); }
+  /** Somebody who came in this turn, any time; and one of whoever it had, while it has a change left and there's anybody else to have. */
+  static canTakeOut(seat, id){
+    const h = seat.team.find(x => x.id === id);
+    if(!h) return false;
+    if(h.fresh) return true;
+    const now = Cap.shop(seat);
+    return seat.changes > 0 && now.offer.size > now.need;
+  }
+
+  // ---- What can be done in a turn ----
+  // Each gives the team it would leave ({ team }), why it can't be ({ error }), or that there's nothing to do ({ same: true }: a second tap, a second phone).
+  static buy(view, seat, id){
+    const c = Core.getCastaway(view, id);
+    if(!c) return { error: 'Pick somebody on the show' };
+    if(seat.team.some(h => h.id === id)) return { same: true };
+    if(c.status !== 'active') return { error: `${c.name} is out` };
+    if(seat.since.some(h => h.id === id)) return { error: `You took ${c.name} out: tap Back to have them again` };
+    const now = Cap.shop(seat), price = now.offer.get(id);
+    if(now.need < 1) return { error: 'Your team is full: take somebody out first' };
+    if(price === undefined) return { error: PoolLogic.reason(view, c) || `${c.name} can’t come in` };
+    if(!Cap.can(now, id)) return { error: price > now.money ? `${c.name} costs $${price}, and you have $${now.money}` : `${c.name} costs $${price}, which wouldn’t leave enough for your other place${now.need > 2 ? 's' : ''}` };
+    return { team: [...seat.team, { id, paid: price, fresh: true }] };
+  }
+  static takeOut(view, seat, id){
+    if(!seat.team.some(h => h.id === id)) return { same: true };
+    if(PaidLogic.canTakeOut(seat, id)) return { team: seat.team.filter(h => h.id !== id) };
+    const c = Core.getCastaway(view, id);
+    if(seat.changes > 0) return { error: 'Nobody else is left to have' };
+    return { error: PaidLogic.changes(view) ? 'You’ve made your change for this episode' : `${c.name} stays: nobody’s changed in this game` };
+  }
+  static fill(seat){
+    const team = Cap.filled(seat);
+    return team.length === seat.team.length ? { same: true } : { team: [...seat.team, ...team.slice(seat.team.length).map(h => ({ ...h, fresh: true }))] };
+  }
+  /** `addId` for `dropId`, in one: whoever's out, or still in, or came in this turn for them or as them. */
+  static swap(view, seat, dropId, addId){
+    const place = seat.gone.find(g => g.id === dropId), took = seat.since.some(h => h.id === dropId) && !seat.team.some(h => h.id === dropId);
+    const tx = PaidLogic.made(view, seat, dropId), had = tx ? tx.addedCastawayId : place || took ? null : dropId;
+    if(had === addId && had !== null) return { same: true };
+    let now = seat;
+    if(had !== null){
+      const out = seat.team.some(h => h.id === had) ? PaidLogic.takeOut(view, seat, had) : { error: 'They’re not on this team' };
+      if(out.error) return out;
+      now = { ...seat, team: out.team };
+    }
+    return PaidLogic.buy(view, now, addId);
+  }
+  /** The move of this turn that let somebody go, or brought them in. */
+  static made(view, seat, id){ const ids = new Set(seat.team.map(h => h.tx)); return ((view.midSeason && view.midSeason.log) || []).find(tx => ids.has(tx.id) && (tx.droppedCastawayId === id || tx.addedCastawayId === id)) || null; }
+
+  // One thing done by a seat in the turn after `after`, there and then: { buy: id }, { out: id }, { swap: [out, in] }, { fill: true } or { back: how many things its
+  // Back said there were to take back } (a second tap asks for one that's been taken back already, and does nothing). { seat } as it is then, or { error }.
+  // opts: { via: 'pick' | 'for' | 'auto', by, at }.
+  static act(state, playerId, after, move, opts){
+    const view = GhostLogic.viewFor(state, playerId, after), seat = PaidLogic.seat(view, playerId, after);
+    if(!seat) return { error: 'Nothing’s open here yet' };
+    const was = PaidLogic.backs(state, playerId, seat);
+    if(move.back !== undefined){
+      if(move.back !== was.length || !was.length) return { seat };
+      const team = was[was.length - 1];
+      PaidLogic.write(state, playerId, seat, team, opts);
+      PaidLogic.keep(state, playerId, seat, was.slice(0, -1));
+      return { seat: PaidLogic.at(state, playerId, after) };
+    }
+    const r = move.buy !== undefined ? PaidLogic.buy(view, seat, move.buy) : move.out !== undefined ? PaidLogic.takeOut(view, seat, move.out)
+      : Array.isArray(move.swap) ? PaidLogic.swap(view, seat, move.swap[0], move.swap[1]) : move.fill ? PaidLogic.fill(seat) : { error: 'Nothing to do' };
+    if(r.error) return { error: r.error };
+    if(r.same) return { seat };
+    PaidLogic.write(state, playerId, seat, r.team, { ...opts, ...(Array.isArray(move.swap) ? { pair: move.swap } : {}) });
+    PaidLogic.keep(state, playerId, seat, [...was, seat.team]);
+    return { seat: PaidLogic.at(state, playerId, after) };
+  }
+  /** What a seat's Back could take back this turn, oldest first: nothing once the last episode's results were put right and its team with them. */
+  static backs(state, playerId, seat){
+    const b = state.midSeason && state.midSeason.backs && state.midSeason.backs[playerId];
+    return b && b.after === seat.after && b.of === PaidLogic.sign(seat) ? b.was : [];
+  }
+  static sign(seat){ return `${seat.first ? 'first' : ''}|${seat.places}|${seat.since.map(h => `${h.id}:${h.paid}`).join()}`; }
+  static keep(state, playerId, seat, was){
+    state.midSeason = state.midSeason || {};
+    const backs = state.midSeason.backs = state.midSeason.backs || {};
+    if(was.length) backs[playerId] = { after: seat.after, of: PaidLogic.sign(seat), was: was.map(team => team.map(({ id, paid, fresh, via, at, by }) => ({ id, paid, ...(fresh ? { fresh } : {}), ...(via ? { via } : {}), ...(at ? { at } : {}), ...(by ? { by } : {}) }))) };
+    else delete backs[playerId];
+  }
+  // A seat's team for the next episode, as its turn's moves: whoever came in and is in it still keeps the move that brought them; the rest are taken back and made
+  // again. Somebody new takes the place of whoever went first, then of whoever was taken out (opts.pair: [out, in], said). The moves made.
+  static write(state, playerId, seat, team, opts){
+    const o = opts || {}, p = Core.getPlayer(state, playerId), at = o.at || new Date().toISOString();
+    if(seat.first){
+      const ids = new Set(team.map(h => h.id));
+      Core.ownedCastawayIds(state, playerId).filter(id => !ids.has(id)).forEach(id => {
+        Core.removeOwner(state, id, playerId);
+        const c = Core.getCastaway(state, id);
+        if(!ownerListOf(c).length) c.acquiredVia = null;
+      });
+      team.forEach(h => { Core.addOwner(state, h.id, playerId); Core.getCastaway(state, h.id).acquiredVia = 'draft'; });
+      p.paidFor = Object.fromEntries(team.map(h => [h.id, h.paid]));
+      p.teamOrder = team.map(h => h.id);
+      const auto = team.filter(h => (h.via || (seat.team.some(x => x.id === h.id) ? null : o.via)) === 'auto').map(h => h.id);
+      if(auto.length) p.paidAuto = auto; else delete p.paidAuto;
+      return [];
+    }
+    const made = AsYouGoLogic.made(state, playerId, seat.after);
+    const fresh = team.filter(h => !seat.since.some(x => x.id === h.id)), outs = seat.since.filter(h => !team.some(x => x.id === h.id)).map(h => h.id);
+    const places = [...seat.gone.map(g => g.id), ...outs];
+    const [out, into] = o.pair || [];
+    const pairs = [];
+    const pair = (drop, h, tx) => { pairs.push({ drop, h, tx }); if(drop !== null) places.splice(places.indexOf(drop), 1); if(h) fresh.splice(fresh.indexOf(h), 1); };
+    made.filter(tx => tx.addedCastawayId && (tx.droppedCastawayId === null || places.includes(tx.droppedCastawayId)) && fresh.some(h => h.id === tx.addedCastawayId && h.paid === tx.paid))
+      .forEach(tx => pair(tx.droppedCastawayId, fresh.find(h => h.id === tx.addedCastawayId), tx));
+    if(places.includes(out) && fresh.some(h => h.id === into)) pair(out, fresh.find(h => h.id === into));
+    while(fresh.length) pair(places.length ? places[0] : null, fresh[0]);
+    places.filter(id => outs.includes(id)).forEach(id => pair(id, null, made.find(tx => tx.droppedCastawayId === id && !tx.addedCastawayId)));
+    const kept = new Set(pairs.map(x => x.tx).filter(Boolean));
+    [...made].reverse().filter(tx => !kept.has(tx)).forEach(tx => AsYouGoLogic.unmake(state, tx.id));
+    state.midSeason = state.midSeason || {};
+    return pairs.filter(x => !x.tx).map(({ drop, h }) => {
+      const meta = { via: (h && h.via) || o.via || 'pick', episode: seat.after, at: (h && h.at) || at, onTime: true, ...((h && h.by) || o.by ? { by: (h && h.by) || o.by } : {}), ...(h ? { paid: h.paid } : {}) };
+      if(!h) return MidSeasonLogic.applyDrop(state, playerId, drop, meta);
+      if(drop === null) return MidSeasonLogic.applyAdd(state, playerId, h.id, meta);
+      return outs.includes(drop) ? MidSeasonLogic.applyAddDrop(state, playerId, drop, h.id, meta) : MidSeasonLogic.applyPickup(state, playerId, h.id, drop, meta);
+    });
+  }
+
+  /** A seat's whole first team at once (a sheet's ids, in the order they were picked). A reason, or null. */
+  static pickFirst(state, playerId, ids){
+    const start = GhostLogic.startFor(state, playerId), seat = start === null ? null : PaidLogic.at(state, playerId, start - 1);
+    if(!seat) return 'Nothing’s open here yet';
+    const team = new Set(ids).size === ids.length ? Cap.bought({ ...seat, team: [] }, ids) : null;
+    if(!team) return 'That team costs more than you have';
+    PaidLogic.write(state, playerId, seat, team.map(h => ({ ...h, fresh: true })));
+    PaidLogic.keep(state, playerId, seat, [...PaidLogic.backs(state, playerId, seat), seat.team]);
+    return null;
+  }
+
+  /** Whether anybody has picked anybody yet, whoever's in `but` aside. */
+  static picked(state, but){ return (state.players || []).some(p => !(but && but.has(p.id)) && Object.keys(p.paidFor || {}).length > 0); }
+  /** Seats' first teams taken back, as if they'd never picked: a computer player's, in a game made into another before anybody's played it (game-fresh.ts botsAgain). */
+  static unpick(state, ids){
+    (state.players || []).filter(p => ids.includes(p.id) && p.paidFor).forEach(p => {
+      (state.castaways || []).filter(c => ownerListOf(c).includes(p.id)).forEach(c => { Core.removeOwner(state, c.id, p.id); if(!ownerListOf(c).length) c.acquiredVia = null; });
+      delete p.paidFor; delete p.paidAuto; delete p.teamOrder;
+      for(const k of ['backs', 'thought']) if(state.midSeason && state.midSeason[k]) delete state.midSeason[k][p.id];
+    });
+  }
+
+  // ---- Whoever forgets ----
+  /** A seat's empty places filled as its episode starts: the dearest that fits, one after the other. It counts from that episode whenever the server gets to it: who it
+   *  would be was settled as the turn ended. The moves made (none of them logged in a first team). */
+  static fillSeat(state, playerId, after, opts){
+    const seat = PaidLogic.at(state, playerId, after), r = seat ? PaidLogic.fill(seat) : { same: true };
+    if(r.same) return [];
+    PaidLogic.keep(state, playerId, seat, []);
+    return PaidLogic.write(state, playerId, seat, r.team, { ...(opts && opts.at ? { at: opts.at } : {}), via: 'auto' });
+  }
+  /** Whether a seat has a place to fill in the turn after `after`, and anybody to fill it. */
+  static short(state, playerId, after){
+    const seat = PaidLogic.at(state, playerId, after), now = seat ? Cap.shop(seat) : null;
+    return !!now && now.need > 0 && Cap.dearest(now) !== null;
+  }
+  /** Everybody playing live with a place still empty as episode `after` + 1 starts (ids). */
+  static shortSeats(state, after){
+    const then = SpoilerLogic.viewThrough(state, after), each = Math.min(rosterSize(state), then.castaways.filter(c => c.status === 'active').length), at = StintLogic.at(state);
+    return state.players.filter(p => PaidLogic.playing(p) && !GhostLogic.isCatchingUp(state, p.id) && (GhostLogic.startFor(state, p.id) || Infinity) <= after + 1).map(p => p.id)
+      // (A full team is nothing to work out, on every read of the game.)
+      .filter(id => { const held = AsYouGoLogic.heldAfter(state, id, after); return state.castaways.filter(c => held.has(c.id) && !at.gone(c, after)).length < each; })
+      .filter(id => PaidLogic.short(state, id, after));
+  }
+
+  /** The results put right while a turn's still open, and somebody who'd been replaced never went: they're back at what they cost, and whoever came in for them isn't.
+   *  (Once the next one's started it stands as it was played.) Run on every write (waivers.js syncWaivers). Whether anything changed. */
+  static mend(state, now){
+    const begun = AsYouGoLogic.begun(state, now), stints = StintLogic.at(state), on = GhostLogic.ownPace(state) || !begun ? -Infinity : begun.number;
+    const wrong = ((state.midSeason && state.midSeason.log) || []).filter(tx => tx.type === 'replenish' && AsYouGoLogic.isOne(tx) && tx.episode >= on && !stints.gone(Core.getCastaway(state, tx.droppedCastawayId), tx.episode)
+      && !(Number.isInteger((GhostLogic.lateJoinOf(state, tx.playerId) || {}).seenThrough) && GhostLogic.lateJoinOf(state, tx.playerId).seenThrough > tx.episode));
+    wrong.forEach(tx => { AsYouGoLogic.unmake(state, tx.id); if(state.midSeason.backs) delete state.midSeason.backs[tx.playerId]; });
+    return wrong.length > 0;
+  }
+
+  // ---- What a seat can be told of the others ----
+  /** The last episode that's started for whoever's looking: the one they've seen, and the next once they've said they're watching it, or, in a game played live with
+   *  nothing of theirs still open for it, once it's on. */
+  static started(state, viewerId, seenThrough, opts){
+    const seen = Number.isInteger(seenThrough) ? seenThrough : SpoilerLogic.latestWithResults(state);
+    const next = (state.episodes || []).find(e => e.number === seen + 1);
+    if(!next) return seen;
+    if((opts && opts.full && EpisodeLogic.hasResults(next)) || (viewerId && next.lockedIn && next.lockedIn[viewerId])) return seen + 1;
+    if(GhostLogic.ownPace(state) || (viewerId && GhostLogic.isCatchingUp(state, viewerId))) return seen;
+    const late = viewerId ? GhostLogic.lateWindow(state, viewerId, Number.isInteger(seenThrough) ? seenThrough : Infinity) : null;
+    return !(late && late.episode === seen + 1) && (closedForPlay(next) || EpisodeLogic.hasResults(next)) ? seen + 1 : seen;
+  }
+  // A viewer's copy (`s`) without what the others have done for an episode that hasn't started for them: their moves since, and their first teams. Never what a seat
+  // could take back, nor what a computer player chose from. `state` is never changed: `s` is copied first where it's the league itself.
+  static hide(s, state, viewerId, seenThrough, opts){
+    const on = PaidLogic.started(state, viewerId, seenThrough, opts), ms = s.midSeason || {};
+    const later = (ms.log || []).filter(tx => tx.playerId !== viewerId && Number.isInteger(tx.episode) && tx.episode >= on);
+    const unstarted = new Set((s.players || []).filter(p => p.id !== viewerId && p.paidFor && !((GhostLogic.startFor(state, p.id) ?? Infinity) <= on)).map(p => p.id));
+    const kept = k => ms[k] && Object.keys(ms[k]).some(id => id !== viewerId);
+    if(!later.length && !unstarted.size && !kept('backs') && !kept('thought')) return s;
+    const out = s === state ? copyJson(state) : s;
+    later.map(tx => tx.id).reverse().forEach(id => AsYouGoLogic.unmake(out, id));
+    for(const k of ['backs', 'thought']) if(kept(k)) out.midSeason[k] = viewerId && ms[k][viewerId] ? { [viewerId]: ms[k][viewerId] } : {};
+    if(unstarted.size){
+      out.castaways.forEach(c => {
+        if(!ownerListOf(c).some(id => unstarted.has(id))) return;
+        c.ownerIds = ownerListOf(c).filter(id => !unstarted.has(id));
+        if(!c.ownerIds.length) c.acquiredVia = null;
+      });
+      out.players.forEach(p => { if(unstarted.has(p.id)){ delete p.paidFor; delete p.paidAuto; delete p.teamOrder; } });
+    }
+    return out;
   }
 }
 
@@ -6655,6 +6969,20 @@ class PickEmLogic {
     steps.forEach((st, id) => { if(st.t.out !== null && st.t.out <= keep.through) keep.out[id] = st.t.out; });
     return { of, ends, keep };
   }
+  // What a night's picks made by the show's own points (rank.level 'made': who's ahead where they've lasted as long and been right as often):
+  // a history's row to a number. Nothing for a night still to decide, or one nobody has scored yet.
+  static made(state){
+    const by = new Map();
+    const of = n => {
+      if(!by.has(n)){
+        const ep = (state.episodes || []).find(e => e.number === n), m = new Map();
+        if(ep && EpisodeLogic.resultsStage(ep) === 'final') ActiveRosterLogic.episodeEvents(state, ep).forEach(ev => { if(ev.castawayId) m.set(ev.castawayId, (m.get(ev.castawayId) || 0) + ActiveRosterLogic.eventPoints(state, ev, n)); });
+        by.set(n, m);
+      }
+      return by.get(n);
+    };
+    return r => (r.correct === null ? 0 : of(r.episode).get(r.castawayId) || 0) + (r.second && r.second.correct !== null ? of(r.episode).get(r.second.castawayId) || 0 : 0);
+  }
   // Every player's history at once (Map playerId -> history), one walk for a pool that walks everyone together: the table's.
   static histories(state){
     const parts = PickEmLogic.parts(state);
@@ -7036,7 +7364,7 @@ class DraftLogic {
   static waits(state){
     const g = gameOf(state);
     const room = g.get.by === 'draft' ? g.extras.draft : null;
-    if(!room || room.opens !== 'start' || DraftLogic.begun(state)) return null;
+    if(!room || (room.opens !== 'start' && !PaidLogic.on(state)) || DraftLogic.begun(state)) return null;
     const first = startEpisode(state);
     if(first === null) return "The draft opens once it's known where the game starts";
     if(first <= 1) return null;
@@ -7724,7 +8052,8 @@ class RosterLogic {
       const c = Core.getCastaway(state, cid);
       if(c && leagueOwnersOf(state, c).length===0 && inPool(c)){ Core.setOwner(state, cid, playerId); c.acquiredVia = 'draft'; given.push(cid); }
     });
-    if(prices && given.length) p.joinPaid = roundPoints((p.joinPaid || 0) + BudgetLogic.cost(given, prices));
+    if(prices && given.length && PaidLogic.on(state)) p.paidFor = { ...(p.paidFor || {}), ...Object.fromEntries(given.map(id => [id, prices.get(id) || 0])) };
+    else if(prices && given.length) p.joinPaid = roundPoints((p.joinPaid || 0) + BudgetLogic.cost(given, prices));
     PickOrder.keep(state, playerId, given);
     p.active = true;
     if(!state.draftOrder.includes(playerId)) state.draftOrder.push(playerId);
@@ -8322,7 +8651,7 @@ function readsPhases(state){
   // A pool's buyback until a phase starts (A10 part 2: PickEmLogic.canBuyBack).
   if(score.by === 'survive' && score.buyback && score.buyback.before && typeof score.buyback.before.phase === 'string') return true;
   // A draft whose waivers start when a phase does (WaiverLogic.startsAt).
-  if(WaiverLogic.startsAt(state)) return true;
+  if((WaiverLogic.startsAt(state) || {}).phase) return true;
   // A draft that cuts players before a phase starts (A11 part 1: KnockoutLogic).
   const rank = gameOf(state).rank;
   if(Array.isArray(rank.cut) && rank.cut.some(c => c && c.at && typeof c.at.phase === 'string')) return true;
@@ -8722,8 +9051,11 @@ class WaiverLogic {
   // its first episode open a window that replaces everyone who's out (opensAtStart: whatever the rule, with the windows'
   // swaps), and the usual schedule runs on from there, its windows counted from it. A phase that started before the game did
   // holds nothing back. A window the commissioner opens is theirs to open any time.
+  // Or at an episode of their own (waivers.from { episode }, settings.waiverStartEpisode: halfway, on a show with no later stage to wait
+  // for): { phase: null, episode, at: that episode }.
   static startsAt(state){
     const from = WaiverLogic.supported(state) ? WaiverLogic.waivers(state).from : null;
+    if(from && Number.isInteger(from.episode)) return { phase: null, episode: from.episode, at: from.episode };
     if(!from || typeof from.phase !== 'string' || !from.phase) return null;
     const at = state.phaseStarts && state.phaseStarts[from.phase];
     return { phase: from.phase, at: Number.isInteger(at) ? at : null };
@@ -8812,6 +9144,11 @@ class WaiverLogic {
       case 'waiverStartPhase':
         if(typeof value === 'string' && value) st.waiverStartPhase = value;
         else delete st.waiverStartPhase;
+        break;
+      // Or an episode: whose results everybody's team is filled up after (halfway).
+      case 'waiverStartEpisode':
+        if(Number.isInteger(value) && value >= 1) st.waiverStartEpisode = value;
+        else delete st.waiverStartEpisode;
         break;
       case 'waiverRecommendation':
         WaiverLogic.applyRecommendation(state, WAIVER_FEELS.includes(value) ? value : c.waiverFeel);
@@ -9354,7 +9691,8 @@ class WaiverLogic {
     // It replaces everyone who's out, whatever the rule; `starts` names the phase it starts with.
     if(starts){
       p.replace = true;
-      p.starts = WaiverLogic.startsAt(state).phase;
+      const from = WaiverLogic.startsAt(state);
+      p.starts = from.phase || `episode ${from.at}`;
     }
     Object.assign(p, WaiverLogic.schedule(state, p));
     state.midSeason.waivers.periods.push(p);
@@ -9949,7 +10287,7 @@ class AsYouGoLogic {
   // left empty since Episode 4 had somebody in it they'd never picked). midSeason.turns: { by: the rule it's been kept for, since: the episode that turn is after, or null, from the start }.
   static ruleNow(state){
     const w = WaiverLogic.windows(state), rule = WaiverLogic.replaceRule(state);
-    return [rule, rule === 'whenShort' ? WaiverLogic.shortAt(state) : '', rule === 'windows' ? w.schedule + w.every : '', (state.settings || {}).waiverStartPhase || ''].join(':');
+    return [rule, rule === 'whenShort' ? WaiverLogic.shortAt(state) : '', rule === 'windows' ? w.schedule + w.every : '', (state.settings || {}).waiverStartPhase || (state.settings || {}).waiverStartEpisode || ''].join(':');
   }
   /** Kept by the server's clock on every write (waivers.js syncWaivers). Whether this is the first it's seen of the game, or of its rule. */
   static keepSince(state, now){
@@ -9972,19 +10310,21 @@ class AsYouGoLogic {
   // seat watching it (`watch`: at its own pace, or late in a live one: GhostLogic.lateWindow). Null when nothing of its is open: it has started
   // watching, the next has aired, it has results to see first, or nothing's left to play for. `mark`: how far they've watched; null sees everything.
   static window(state, playerId, mark, now){
-    if(!AsYouGoLogic.on(state) || !inLeagueRotation(Core.getPlayer(state, playerId))) return null;
+    // (Where what you paid holds, a seat's first turn is the one before its first episode: PaidLogic. Somebody catching up from a later one has theirs too.)
+    const held = PaidLogic.on(state), me = Core.getPlayer(state, playerId);
+    if(!AsYouGoLogic.on(state) || !(held ? PaidLogic.playing(me) : inLeagueRotation(me))) return null;
     const t = now || Date.now();
     const epOf = n => (state.episodes || []).find(e => e.number === n);
-    const from = GhostLogic.startFor(state, playerId);
+    const own = GhostLogic.startFor(state, playerId), from = held && own !== null ? own - 1 : own;
     if(from === null) return null;
     if(GhostLogic.isCatchingUp(state, playerId)){
-      const after = GhostLogic.lateJoinOf(state, playerId).seenThrough;
+      const seen = GhostLogic.lateJoinOf(state, playerId).seenThrough, after = held && !Number.isInteger(seen) && !GhostLogic.needsStart(state, playerId) ? from : seen;
       const next = Number.isInteger(after) ? epOf(after + 1) : null;
       if(!next || after < from || !inPlay(state, after + 1) || (next.lockedIn && next.lockedIn[playerId])) return null;
       return { after, until: null, watch: true };
     }
     if(gameOver(state)) return null;
-    const last = lastCompletedEpisode(state);
+    const played = lastCompletedEpisode(state), last = played === null && held ? SpoilerLogic.latestWithResults(state) : played;
     if(last === null) return null;
     const late = GhostLogic.lateWindow(state, playerId, Number.isInteger(mark) ? mark : Infinity, t);
     // (Further back than one, nothing: the episode it would be after is one they haven't seen. And where teams are one of a kind, nothing once that one's
@@ -10006,6 +10346,10 @@ class AsYouGoLogic {
   // then, on the league as it stands or any copy of it.
   static open(state, playerId, after){
     const none = { count: 0, lossIds: [], outIds: [] };
+    if(PaidLogic.on(state)){
+      const seat = PaidLogic.at(state, playerId, after), now = seat && PaidLogic.shop(seat), empty = seat ? seat.gone.filter(g => !g.in).map(g => g.id) : [], count = now ? Math.min(now.need, empty.length) : 0;
+      return !count ? none : Cap.dearest(now) === null ? { ...none, nobodyFree: true } : { count, lossIds: empty.slice(-count), outIds: empty };
+    }
     // Till the phase it waits for, nothing; then everybody who'd gone by its first episode, whatever the rule (one still empty after it stays theirs to fill),
     // and whoever's gone since by the rule. In set windows (an older game's): everybody, after an episode that opens one.
     const fills = AsYouGoLogic.fills(state);
@@ -10044,6 +10388,9 @@ class AsYouGoLogic {
   static swapsLeft(state, playerId, after){
     const s = AsYouGoLogic.swapsAt(state, after);
     if(!s) return 0;
+    // (Taking somebody out is the change, whether or not anybody's in for them yet; and a first team hasn't any.)
+    if(PaidLogic.on(state)) return after < (GhostLogic.startFor(state, playerId) ?? Infinity) ? 0
+      : Math.max(0, s.of - ((state.midSeason && state.midSeason.log) || []).filter(tx => tx.playerId === playerId && tx.type === 'trade' && tx.droppedCastawayId && tx.episode <= after && tx.episode > after - s.every).length);
     const used = ((state.midSeason && state.midSeason.log) || []).filter(tx => tx.playerId === playerId && tx.type === 'trade' && tx.addedCastawayId && Number.isInteger(tx.episode) && tx.episode <= after && tx.episode > after - s.every).length;
     return Math.max(0, s.of - used);
   }
@@ -10058,6 +10405,10 @@ class AsYouGoLogic {
   static problem(view, playerId, after, dropId, addId){
     const done = WaiverLogic.doneProblem(view, playerId);
     if(done) return done;
+    if(PaidLogic.on(view)){
+      const seat = PaidLogic.seat(view, playerId, after);
+      return seat ? PaidLogic.swap(view, seat, dropId, addId).error || null : 'Nothing’s open here yet';
+    }
     const drop = Core.getCastaway(view, dropId), add = Core.getCastaway(view, addId);
     if(!drop || !ownerListOf(drop).includes(playerId)) return 'They’re not on this team';
     if(!add) return 'Pick somebody on the show';
@@ -10090,6 +10441,10 @@ class AsYouGoLogic {
   // (settle), passed: whoever they'd have had sooner, and who took them ([{ castawayId, byPlayerId }]) }.
   static take(state, playerId, after, dropId, addId, opts){
     const o = opts || {};
+    if(PaidLogic.on(state)){
+      const why = WaiverLogic.doneProblem(GhostLogic.viewFor(state, playerId, after), playerId), r = why ? { error: why } : PaidLogic.act(state, playerId, after, { swap: [dropId, addId] }, { via: o.via, by: o.by, at: o.at });
+      return r.error ? { error: r.error } : { tx: AsYouGoLogic.made(state, playerId, after).find(tx => tx.addedCastawayId === addId) || null };
+    }
     const was = AsYouGoLogic.made(state, playerId, after).find(tx => tx.droppedCastawayId === dropId || tx.addedCastawayId === dropId);
     const lost = was ? was.droppedCastawayId : dropId;
     const view = AsYouGoLogic.copyAt(state, playerId, after);
@@ -10110,10 +10465,16 @@ class AsYouGoLogic {
   // The move of this turn that let `castawayId` go, or brought them in, taken back: their place is open again (or they're back). The move, or null.
   static giveBack(state, playerId, after, castawayId){
     const tx = AsYouGoLogic.made(state, playerId, after).find(x => x.droppedCastawayId === castawayId || x.addedCastawayId === castawayId);
+    if(tx && PaidLogic.on(state) && state.midSeason.backs) delete state.midSeason.backs[playerId];
     return tx && !AsYouGoLogic.backProblem(state, tx) ? AsYouGoLogic.unmake(state, tx.id) : null;
   }
   /** Why a move can't be taken back, or null: whoever they swapped is on somebody else's one-of-a-kind team now. */
   static backProblem(state, tx){
+    // (Where what you paid holds, they're back at what they cost: not once that's been spent on somebody else.)
+    if(PaidLogic.on(state)){
+      const seat = tx.droppedCastawayId && tx.type === 'trade' ? PaidLogic.at(state, tx.playerId, tx.episode) : null, was = seat && seat.since.find(h => h.id === tx.droppedCastawayId);
+      return was && was.paid - (tx.paid || 0) > PaidLogic.shop(seat).money ? `There isn’t enough left to have ${Core.getCastaway(state, was.id).name} back` : null;
+    }
     if(tx.type !== 'trade' || !tx.droppedCastawayId || MidSeasonLogic.isShared(state, 'swap')) return null;
     const c = Core.getCastaway(state, tx.droppedCastawayId), id = c && leagueOwnersOf(state, c).find(x => x !== tx.playerId);
     return id ? `${(Core.getPlayer(state, id) || {}).name || 'Somebody'} has ${c.name} now` : null;
@@ -10399,6 +10760,11 @@ class AsYouGoLogic {
   // ---- Whoever forgets ----
   /** Whoever comes in for `dropId` if the seat doesn't pick: the free one with the most points then, as every page says. `view`: the seat's copy. */
   static nextBest(view, playerId, after, dropId, n){
+    // (Where what you paid holds: the dearest that fits, as an empty place is filled.)
+    if(PaidLogic.on(view)){
+      const seat = PaidLogic.seat(view, playerId, after);
+      return seat ? Cap.dearest(Cap.shop({ ...seat, team: seat.team.filter(h => h.id !== dropId) })) : null;
+    }
     const gone = AsYouGoLogic.letGo(view, playerId, after);
     const best = WaiverLogic.autoPick(view, { id: 'ep' + after }, playerId, n || 0, dropId, id => !gone.has(id) && !CompositionLogic.moveProblem(view, playerId, dropId, id), true);
     // (A cap takes the cheapest there is where nobody fits; somebody cheaper they can't have, and it takes nobody. Said here, or it'd be tried for ever.)
@@ -10418,6 +10784,7 @@ class AsYouGoLogic {
   // A seat's places still empty as its next episode starts: the best one free in each. `late`: that episode has been played without them, so they count
   // from the one after. The moves made.
   static fillSeat(state, playerId, after, opts){
+    if(PaidLogic.on(state)) return PaidLogic.fillSeat(state, playerId, after, opts);
     const made = [];
     for(let n = 0; n < 50; n++){
       const o = AsYouGoLogic.open(state, playerId, after);
@@ -10444,6 +10811,7 @@ class AsYouGoLogic {
     if(!ep) return [];
     const after = ep.number - 1, turns = state.midSeason && state.midSeason.turns;
     if(turns && turns.since !== null && after < turns.since) return [];
+    if(PaidLogic.on(state)) return PaidLogic.shortSeats(state, after).map(playerId => ({ playerId, after }));
     // Nobody's gone from a team by then: nothing to work out, on every read of the game.
     const at = StintLogic.at(state);
     if(!state.castaways.some(c => ownerListOf(c).length && at.gone(c, after))) return [];
@@ -10476,7 +10844,7 @@ class AsYouGoLogic {
   static moveOn(state, playerId, from, to, at){
     const made = [];
     if(!AsYouGoLogic.on(state)) return made;
-    const start = GhostLogic.startFor(state, playerId) || 1;
+    const start = (GhostLogic.startFor(state, playerId) || 1) - (PaidLogic.on(state) ? 1 : 0);
     for(let k = Math.max(from, start); k < to; k++) made.push(...AsYouGoLogic.fillSeat(state, playerId, k, at ? { at } : {}));
     return made;
   }
@@ -10605,7 +10973,8 @@ class EpisodeLogic {
   // every league type -- counting them locked League Type before a new league had even chosen one.
   // (Changing the show or season takes back the old season's applied results; see the settings route.)
   static seasonUnderway(state){
-    if(DraftLogic.isStarted(state)) return true;
+    // (Where what you paid holds there's no draft to start: from the first team anybody picks.)
+    if(PaidLogic.on(state) ? PaidLogic.picked(state) || BlindDraftLogic.isRevealed(state) : DraftLogic.isStarted(state)) return true;
     return state.episodes.some(ep =>
       (ep.picks||[]).length > 0 || Object.values(ep.lineups||{}).some(ids => (ids||[]).length > 0));
   }
@@ -11045,6 +11414,7 @@ class AnswerLogic {
     // them (a question on the next one voted out).
     const voteExits = BountyLogic.exitsOf(state);
     eps.forEach(ep => {
+      const before = new Map(group);
       (ep.groups || []).forEach(g => group.set(g.castawayId, g.tribeId || null));
       (ep.roles || []).forEach(r => role.set(r.castawayId, r.role));
       if(!inPlay(state, ep.number)) return;
@@ -11052,6 +11422,9 @@ class AnswerLogic {
       if(!stage) return;
       // Still in at its start: nobody who left in an episode before it.
       const stillIn = cast.filter(c => !stints.goneBefore(c, ep.number)).map(c => c.id);
+      // Who it could have been, before it: a bet paying by how likely it is goes by how many (AnswerLogic.couldBe, the same before it airs).
+      const late = ComeInLogic.later(state, ep.number - 1);
+      const could = stillIn.filter(id => !late.has(id));
       // Who went home in it, as a pool grades it (R1 part 3, nightOf): its exits but a winner's, and on the winner's night
       // anyone else still in whose exit isn't recorded.
       const night = nightOf(state, ep);
@@ -11097,7 +11470,7 @@ class AnswerLogic {
       }
       // Who came back into the game in it and was still in at its end (docs/PLAN-returns.md).
       const back = (ep.returns || []).map(r => r.castawayId).filter(id => !stints.gone(Core.getCastaway(state, id), ep.number));
-      episodes.set(ep.number, { out, ...(back.length ? { back } : {}), ways, events, who, in: stillIn, groups: new Map(group), roles: roleOf, points, votedOut, ...(votesAgainst === undefined ? {} : { votesAgainst }) });
+      episodes.set(ep.number, { out, ...(back.length ? { back } : {}), ways, events, who, in: stillIn, of: could.length, teams: new Set(could.map(id => before.get(id)).filter(Boolean)).size, groups: new Map(group), roles: roleOf, points, votedOut, ...(votesAgainst === undefined ? {} : { votesAgainst }) });
     });
     const winner = seasonWinner(state);
     const ended = seasonEnded(state);
@@ -11143,6 +11516,16 @@ class AnswerLogic {
       .map(c => ({ id: c.id, k: key(c) }))
       .sort((a, b) => { for(let i = 0; i < a.k.length; i++){ if(a.k[i] !== b.k[i]) return b.k[i] - a.k[i]; } return 0; })
       .map(x => x.id);
+  }
+  // How long the people each of you said would make the end have lasted (rank.level 'lasted'): of the whole cast, how many each has outlasted
+  // or finished level with, added up. Playing to now, so it stands all season; whoever's still in counts the most there is. Map playerId -> n.
+  static lasted(state, answers){
+    const q = gameOf(state).rank.level === 'lasted' ? Spec.lastedQuestion(gameOf(state)) : null;
+    if(!q) return null;
+    const order = AnswerLogic.finishOrder(state), all = (state.castaways || []).length;
+    const at = new Map(order.map((id, i) => [id, order.length - i]));
+    const ids = new Set((state.castaways || []).map(c => c.id));
+    return new Map((answers || []).filter(a => a.question === q.id).map(a => [a.playerId, [...new Set([].concat(a.answer))].filter(id => ids.has(id)).reduce((n, id) => n + (at.get(id) || all), 0)]));
   }
   // C7 part 2: a card the bot chooses, each episode's choice as the league's stamp has it (cardChoiceAt), for the grader. A14 part 6:
   // a card a host writes, the same (its stamp names the host too).
@@ -11220,17 +11603,35 @@ class AnswerLogic {
     }
     const step = q.asked === 'every' ? q.every : 1;
     const out = [];
-    for(let n = first; n <= upTo; n += step) out.push(n);
+    for(let n = first; n <= upTo; n += step) if(!q.when || AnswerLogic.asksIn(state, q, n)) out.push(n);
     return out;
   }
   // Whether the game asks a question by this episode: one that's been in it from the start always does (`since`: the first it's
   // asked for, for one put in later).
   static askedBy(q, episode){ return !Number.isInteger(q.since) || q.since <= episode; }
+  // Whether it's asked that episode: one asked of the teams while they're in teams is two (Spec.askOf), and how they go into the episode says which.
+  static asksIn(state, q, episode){ return AnswerLogic.askedBy(q, episode) && (!q.when || (q.when === 'teams') === AnswerLogic.goingInto(state, episode).teams > 1); }
+  // Who goes into an episode, from the episodes before it alone (so it's the same before it airs and after): { of: how many people, teams: how many teams they're in }.
+  static goingInto(state, episode){
+    const on = new Map((state.castaways || []).map(c => [c.id, (c.startTribeId !== undefined ? c.startTribeId : c.tribeId) || null]));
+    [...(state.episodes || [])].filter(e => e.number < episode).sort((a, b) => a.number - b.number).forEach(e => (e.groups || []).forEach(g => on.set(g.castawayId, g.tribeId || null)));
+    const stints = StintLogic.at(state);
+    const late = ComeInLogic.later(state, episode - 1);
+    const live = (state.castaways || []).filter(c => !stints.goneBefore(c, episode) && !late.has(c.id));
+    return { of: live.length, teams: new Set(live.map(c => on.get(c.id)).filter(Boolean)).size };
+  }
+  // What a bet paying by how likely it is goes by for an episode still to come (Spec.timesOf's `could`; once it's in, the grader's says the same). `finale`: the season's last, from its schedule.
+  static couldBe(state, q, episode, finale){
+    const first = startEpisode(state);
+    const at = q.asked === 'once' ? (first === null ? 1 : first) : episode;
+    const g = AnswerLogic.goingInto(state, at);
+    return { of: q.answer === 'group' ? g.teams : g.of, last: at === finale };
+  }
   // Whether a question's window opens at `episode` (its answers' key), and the one an episode is in (the latest that opens at or
   // before it), or null.
   static opensAt(state, q, episode){
     if(q.asked === 'once') return episode === 0;
-    if(q.asked === 'each') return inPlay(state, episode) && AnswerLogic.askedBy(q, episode);
+    if(q.asked === 'each') return inPlay(state, episode) && AnswerLogic.asksIn(state, q, episode);
     return inPlay(state, episode) && AnswerLogic.windowStarts(state, q).includes(episode);
   }
   static windowAt(state, q, episode, seen){
@@ -12316,17 +12717,21 @@ class GhostLogic {
     if(new Set(ids).size !== ids.length) return { error: 'Same pick listed twice' };
     if(ids.some(id => !pool.includes(id))) return { error: 'Pick from who was still in the game' };
     // Late in a season there may be fewer left than a full roster; take everyone then.
-    if(ids.length !== Math.min(need, pool.length)) return { error: 'Pick ' + Math.min(need, pool.length) };
+    // (Where what you paid holds they can come in with nobody, and pick till their first episode starts: PaidLogic.)
+    const held = PaidLogic.on(state);
+    if(held ? ids.length > Math.min(need, pool.length) : ids.length !== Math.min(need, pool.length)) return { error: 'Pick ' + Math.min(need, pool.length) };
     let paid = null;
     if(ids.length && BudgetLogic.priced(state)){
       const then = SpoilerLogic.viewThrough(state, Math.max(0, start - 1));
       const over = BudgetLogic.teamProblem(then, ids, [], pool);
       if(over) return { error: over };
+      if(held) return { ids, paid: null, paidFor: Object.fromEntries(BudgetLogic.paidTeam(then, ids, pool, PriceLogic.prices(then)).team.map(h => [h.id, h.paid])) };
       paid = BudgetLogic.cost(ids, PriceLogic.prices(then));
     }
     return { ids, paid };
   }
   static takeTeam(state, p, team){
+    if(team.paidFor) p.paidFor = team.paidFor;
     if(team.paid !== null) p.joinPaid = roundPoints((p.joinPaid || 0) + team.paid);
     team.ids.forEach(id => Core.addOwner(state, id, p.id));
     PickOrder.keep(state, p.id, team.ids);
@@ -12528,6 +12933,8 @@ class GhostLogic {
   static needsTeam(state, playerId){
     const p = Core.getPlayer(state, playerId);
     if(BlindDraftLogic.on(state) && !BlindDraftLogic.isRevealed(state)) return false;
+    // (Nor where what you paid holds: a first team's a turn like any other, and whoever watches without one is given it. PaidLogic.)
+    if(PaidLogic.on(state)) return false;
     return !!p && GhostLogic.ownPace(state) && GhostLogic.sharedJoin(state) && !!p.lateJoin && GhostLogic.teamSize(state) > 0 && !Core.ownedCastawayIds(state, playerId).length;
   }
   // Exclusive teams at your own pace draft together at the game's start (sync point 1: docs/PLAN-own-pace-games.md): nobody plays
@@ -12722,7 +13129,12 @@ class GhostLogic {
   //   - Then the usual spoiler view (SpoilerLogic.viewThrough) at their mark.
   // opts.full: the copy the reveal works from instead (the client's fullState) -- the same, except
   // their week's results are still in it, so the reveal has something to show. Never later ones.
+  // (And where what you paid holds, nothing anybody's done for an episode that hasn't started for them: PaidLogic.hide.)
   static viewFor(state, viewerId, seenThrough, opts){
+    const out = GhostLogic.viewOf(state, viewerId, seenThrough, opts);
+    return PaidLogic.on(state) ? PaidLogic.hide(out, state, viewerId, seenThrough, opts) : out;
+  }
+  static viewOf(state, viewerId, seenThrough, opts){
     const out = GhostLogic.viewAt(state, viewerId, seenThrough, opts);
     // A sport's week in progress (docs/PLAN-sports-ready.md step 1.1, part 2) past the mark of a seat playing at its own pace that's
     // caught up stays out of its copy, as the week will once it's final and they're catching up to it: the game waits for them (the
@@ -12787,6 +13199,7 @@ class GhostLogic {
     if(s.midSeason){
       if(s.midSeason.log) s.midSeason.log = s.midSeason.log.filter(tx => keep(tx.playerId));
       if(s.midSeason.priority) s.midSeason.priority = s.midSeason.priority.filter(keep);
+      for(const k of ['backs', 'thought']) if(s.midSeason[k]) ids.forEach(id => { delete s.midSeason[k][id]; });
     }
   }
   // Ends a (spoiler-trimmed) copy at episode seen+1, which plays as though it airs tonight.
@@ -13298,7 +13711,7 @@ return {
   // EliminationOrderScoringStrategy/PickEmScoringStrategy are those pieces,
   // exported directly for code that wants to bypass the dispatch.
   Core, ScoringLogic, DraftLogic, RosterLogic, WaiverLogic, AsYouGoLogic, EpisodeLogic, BetLogic, FinaleLogic, AnswerLogic, PickEmLogic, BlindDraftLogic, PickOrder, ActiveRosterLogic, StatsLogic, RotoLogic, SquaresLogic, SquaresScoringStrategy, GroupSlotLogic, SetupLogic, RevealLogic, SpoilerLogic, GhostLogic, Migrations,
-  ComeInLogic, PoolLogic, SpreadLogic, CastPropLogic, CompositionLogic, SlotLogic, IrLogic, DrawLogic, PriceLogic, BudgetLogic, MarketLogic, AuctionLogic, KeeperLogic, KnockoutLogic, MatchupLogic, WeekLogic, TeamLogic, HandicapLogic, StageLogic, BountyLogic, SecretRoleLogic, TwistLogic, HostLogic, draftFits, draftFitsFor, rankKey,
+  ComeInLogic, PoolLogic, SpreadLogic, CastPropLogic, CompositionLogic, SlotLogic, IrLogic, DrawLogic, PriceLogic, BudgetLogic, MarketLogic, PaidLogic, AuctionLogic, KeeperLogic, KnockoutLogic, MatchupLogic, WeekLogic, TeamLogic, HandicapLogic, StageLogic, BountyLogic, SecretRoleLogic, TwistLogic, HostLogic, draftFits, draftFitsFor, rankKey,
   SnakeDraftStrategy, StagesScoringStrategy, StintLogic, EliminationOrderScoringStrategy, NoDraftStrategy, PickEmScoringStrategy, BlindDraftStrategy, ActiveRosterEventScoringStrategy, DrawDraftStrategy, AuctionDraftStrategy
 };
 
