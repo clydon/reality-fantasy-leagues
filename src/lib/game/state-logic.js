@@ -1718,6 +1718,10 @@ class KnockoutLogic {
 //     episode still to play then: the round robin over the new list from that episode, the ones played as they were. The first
 //     time the seats are kept (a game made head to head, or one before they were), everyone there is in from their own start
 //     (GhostLogic.startFor), as they are on a copy that's never been written (a state without them).
+//     In a game at your own pace (GhostLogic.ownPace) catching up keeps nobody out who's there when it's made: everyone's in from
+//     their own start. On a season that's already out, where everybody is always catching up, a seat that comes in later is in from
+//     the first episode nobody in the game has seen yet (settleSeats), so no game anybody has seen the result of changes, and never
+//     into playoffs whose bracket somebody has seen drawn.
 //   - An odd number of seats: whoever the round robin leaves out plays the median of everyone else's points that episode (odd
 //     'median', the default: a win, a loss or a tie on their record alone) or sits it out (odd 'bye').
 //   - A matchup: more points that episode wins it, the same points is a tie (half a win). A night nobody in it scores (everyone on
@@ -1813,7 +1817,7 @@ class MatchupLogic {
     return end !== null && number > end ? 'This game ended with episode ' + end : null;
   }
   // The seats in the game at episode k, in the order they joined: playing the league's own season (not a ghost), brought in, and in
-  // its schedule by k (state.matchupSeats: from when it joined; without them, from its own start, and not while catching up). A
+  // its schedule by k (state.matchupSeats: from when it joined; without them, from its own start, once it plays: plays). A
   // disabled seat stays: its team plays on, its points counting (disablePlayer).
   static seatsAt(state, k){
     // A11 part 5: between teams of players, the sides are the teams with someone on them then.
@@ -1823,8 +1827,14 @@ class MatchupLogic {
     return (state.players || []).filter(p => {
       if(isGhost(p) || p.active === false) return false;
       if(kept) return Number.isInteger(kept[p.id]) && kept[p.id] <= k;
-      return !GhostLogic.isCatchingUp(state, p.id) && (GhostLogic.startFor(state, p.id) || start) <= k;
+      return MatchupLogic.plays(state, p) && (GhostLogic.startFor(state, p.id) || start) <= k;
     }).map(p => p.id);
+  }
+  // Whether a seat can be in the schedule yet: playing the league's own season, and not still catching up with it, except at your own
+  // pace, where everybody is (only one still to choose where it starts waits).
+  static plays(state, p){
+    if(isGhost(p) || p.active === false) return false;
+    return GhostLogic.ownPace(state) ? !GhostLogic.needsStart(state, p.id) : !GhostLogic.isCatchingUp(state, p.id);
   }
   // Each episode the game has played, in order, with everyone's points through it ({ number, totals: Map playerId -> points }): a
   // draft's from its own scoring (KnockoutLogic.series), a game of questions' from its answers' walk (A11 part 4b: AnswerLogic.walk's
@@ -2040,6 +2050,11 @@ class MatchupLogic {
     const seats = MatchupLogic.settleSeats(state);
     return MatchupLogic.settlePlayoffs(state) || seats;
   }
+  // At your own pace "played" is what anybody has seen (GhostLogic.seenByAnyone), not what has results: on a season that's out they
+  // all have. While nobody has seen a game between two seats there's nothing to keep, so everyone is in from their own start: a game
+  // kept with nobody in it ({}, before this rule) heals on its next write. While its season is still being played live (made before it
+  // aired, or a sport's, whose moves lock at the real starts) a later seat comes in as in any live game: once it has caught up, from
+  // the next episode.
   static settleSeats(state){
     const start = MatchupLogic.on(state) ? startEpisode(state) : null;
     const kept = MatchupLogic.kept(state);
@@ -2048,17 +2063,36 @@ class MatchupLogic {
       delete state.matchupSeats;
       return true;
     }
-    const map = kept ? { ...kept } : {};
-    const open = Math.max(start, SpoilerLogic.latestWithResults(state) + 1);
-    let changed = !kept;
+    const pace = GhostLogic.ownPace(state);
+    const live = !pace || ((state.settings.startedTogether || GhostLogic.kicksOff(state)) && !seasonEnded(state));
+    let open = SpoilerLogic.latestWithResults(state) + 1;
+    let fresh = !kept;
+    if(kept && pace){
+      const since = (state.players || []).map(p => kept[p.id]).filter(Number.isInteger).sort((a, b) => a - b);
+      if(live) fresh = !since.length;
+      else {
+        const seen = GhostLogic.seenByAnyone(state);
+        const from = MatchupLogic.playoffsFrom(state);
+        fresh = since.length < 2 || since[1] > seen;
+        // Somebody who has seen the episode before the playoffs has seen who's in them.
+        open = from !== null && seen === from - 1 ? from + 1 : seen + 1;
+      }
+    }
+    const map = fresh ? {} : { ...kept };
     (state.players || []).forEach(p => {
-      if(isGhost(p) || p.active === false || Number.isInteger(map[p.id]) || GhostLogic.isCatchingUp(state, p.id)) return;
+      if(Number.isInteger(map[p.id]) || !MatchupLogic.plays(state, p) || (live && !fresh && GhostLogic.isCatchingUp(state, p.id))) return;
       const own = GhostLogic.startFor(state, p.id) || start;
-      map[p.id] = kept ? Math.max(own, open) : own;
-      changed = true;
+      map[p.id] = fresh ? own : Math.max(own, open);
     });
-    if(changed) state.matchupSeats = map;
-    return changed;
+    if(kept && JSON.stringify(map) === JSON.stringify(kept)) return false;
+    state.matchupSeats = map;
+    return true;
+  }
+  // Whether a seat leaving has to stay in the table, its team playing on (disablePlayer), even while it's catching up: at your own
+  // pace, once somebody has seen a game since it joined the schedule. Taken out whole, every week's pairs would be drawn again.
+  static holdsSeat(state, playerId){
+    const kept = MatchupLogic.on(state) && GhostLogic.ownPace(state) ? MatchupLogic.kept(state) : null;
+    return !!kept && Number.isInteger(kept[playerId]) && kept[playerId] <= GhostLogic.seenByAnyone(state);
   }
   static settlePlayoffs(state){
     const parts = MatchupLogic.parts(state);
@@ -12105,6 +12139,14 @@ class GhostLogic {
   // seat is a late joiner catching up (the class note), computer players included, so every copy, move and reveal is the one a
   // late joiner has. Nothing holds anyone back: the words say where the others are (the sheet's), nothing locks.
   static ownPace(state){ return !!(state.settings && state.settings.ownPace); }
+  // The furthest episode anybody in the game has seen, or said they've started watching (lockIn); a seat with no mark of its own has
+  // seen up to its start, as settlePace reads it.
+  static seenByAnyone(state){
+    return Math.max(0, ...(state.players || []).filter(p => p.lateJoin && (Number.isInteger(p.lateJoin.seenThrough) || Number.isInteger(p.lateJoin.startEpisode))).map(p => {
+      const seen = Number.isInteger(p.lateJoin.seenThrough) ? p.lateJoin.seenThrough : p.lateJoin.startEpisode - 1;
+      return GhostLogic.lockedInFor(state, p.id, seen) ?? seen;
+    }));
+  }
   // Anyone still catching up, a computer player too. A game on a finished season is over on the full state at once
   // (seasonEnded), not for them: whatever reads "over" on the full state asks here first.
   static anyCatchingUp(state){
