@@ -620,6 +620,14 @@ const G = {
   seasonpred: { does: "The winner (5) and the final three (1 each), once", play: once(winnerAnd3(5, 1)) },
   "seasonpred+3": { does: "the winner 5, the final three 3 each", play: once(winnerAnd3(5, 3)) },
   "seasonpred+tie": { does: "level goes to whose three lasted longest", play: once(winnerAnd3(5, 1, true)) },
+  "seasonpred+change": {
+    does: "name the winner and change it whenever: a point an episode you had them, back from the finale; level goes to whose last name got further",
+    play: once({
+      // Kept while they're in, unless somebody else looks clearly better.
+      say: (c, i, e) => { const mine = []; let p = null; for (let n = e; n <= c.s.last; n++) { const ids = inAt(c.s, n); if (!(away(c, i, n) && ids.includes(p))) { const r = rate(c, i, "win", n, ids), top = by(r)[0]; if (!ids.includes(p) || r.get(top) > r.get(p) + 1) p = top; } mine.push(p); } return mine; },
+      score: (s, a, e) => { if (e < s.last) return 0; let n = 0; for (let k = a.length - 1; k >= 0 && s.won.includes(a[k]); k--) n++; return n + s.place.get(a.at(-1)) / 1000; },
+    }),
+  },
   callearly: { does: "The same, before the last three episodes", play: once({ ...winnerAnd3(5, 1), late: true }) },
   bootorder: {
     does: "Everybody in the order they'll go, 2 points within two places",
