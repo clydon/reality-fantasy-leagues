@@ -11,6 +11,8 @@ const NFL = require("./fixtures/espn/nfl-401872958.json");
 const MLB = require("./fixtures/espn/mlb-401907924.json");
 const NBA = require("./fixtures/espn/nba-401909093.json");
 const NHL = require("./fixtures/espn/nhl-401892582.json");
+const WHOSE = require("./fixtures/espn-plays/nba-whose-ball.json");
+const CAUGHT = require("./fixtures/espn-plays/mlb-caught-stealing.json");
 
 const plays = (league, summary) => sportOf(league).timeline(summary).filter((p) => !p.final);
 
@@ -60,11 +62,83 @@ test("basketball: the ball after each play, the other side's once a possession e
   const list = plays("basketball/nba", NBA);
   const sides = Object.keys(list[list.length - 1].score);
   assert.ok(list.every((p) => p.spot?.sport === "basketball"));
-  for (const p of list) assert.ok(p.spot.ball === null || sides.includes(p.spot.ball));
+  for (const p of list) assert.ok(p.spot.ball == null || sides.includes(p.spot.ball));
   const made = list.find((p, i) => i > 0 && p.kind !== "free-throw" && /makes/.test(p.text) && !/free throw/.test(p.text));
   assert.ok(made.spot.ball && made.spot.ball !== made.team, "a made basket gives the ball to the other side");
   const miss = list.find((p) => /misses/.test(p.text) && !/free throw/.test(p.text));
   assert.equal(miss.spot.ball, null);
+});
+
+/** The side that next shoots, turns it over or shoots a foul's free throws. */
+const nextWith = (list, i) => list.slice(i + 1).find((p) => ["three", "field-goal", "miss", "blocked", "turnover"].includes(p.kind) || (p.kind === "free-throw" && !/technical/.test(p.text)));
+
+test("basketball: play stopped, the ball is whoever's will have it next, never the scorer's again (a timeout after his basket)", () => {
+  const list = plays("basketball/nba", NBA);
+  const timeouts = list.map((p, i) => [p, i]).filter(([p]) => p.kind === "timeout");
+  assert.equal(timeouts.length, 10);
+  for (const [p, i] of timeouts) assert.equal(p.spot.ball, nextWith(list, i).team, `${p.period} ${p.clock} ${p.text}`);
+  // A substitution after a basket, the same.
+  const subs = list.map((p, i) => [p, i]).filter(([p, i]) => i && p.kind === "substitution" && ["three", "field-goal"].includes(list[i - 1].kind));
+  assert.ok(subs.length);
+  for (const [p, i] of subs) assert.equal(p.spot.ball, nextWith(list, i).team, `${p.period} ${p.clock} ${p.text}`);
+});
+
+test("basketball: a quarter's end says who starts the next, by the opening tip; before overtime, and in college, nothing", () => {
+  const list = plays("basketball/nba", NBA);
+  const ends = list.map((p, i) => [p, i]).filter(([p]) => p.kind === "period-end" && p.period < 4);
+  assert.equal(ends.length, 3);
+  for (const [p, i] of ends) assert.equal(p.spot.ball, nextWith(list, i).team, `the end of quarter ${p.period}`);
+  for (const p of list) if (p.kind === "end" || (p.kind === "period-end" && p.period >= 4)) assert.ok(!("ball" in p.spot));
+  const college = plays("basketball/mens-college-basketball", require("./fixtures/espn/ncaam-401820165.json"));
+  for (const p of college) if (p.kind === "period-end") assert.ok(!("ball" in p.spot));
+});
+
+test("basketball: real stops that read wrong before, and a call overturned, where nothing says whose it is", () => {
+  for (const c of WHOSE.cases) {
+    const list = plays("basketball/nba", { header: { id: c.event, competitions: [{ competitors: c.sides.map((id, n) => ({ homeAway: n ? "away" : "home", team: { id } })) }] }, plays: c.plays });
+    const { spot } = list[list.length - 1];
+    if (c.ball === null) assert.ok(!("ball" in spot), c.name);
+    else {
+      assert.equal(spot.ball, c.ball, c.name);
+      assert.equal(c.next.team, c.ball, `${c.name}: it was theirs (${c.next.text})`);
+    }
+  }
+});
+
+test("baseball: between innings, the half that's coming and who's due up, in order; never during one, nor after the last out", () => {
+  const list = plays("baseball/mlb", MLB);
+  let breaks = 0;
+  list.forEach((p, i) => {
+    const { next } = p.spot;
+    const k = list.findIndex((x, n) => n > i && x.kind === "at-bat");
+    const since = list.slice(0, i + 1).reverse().find((x) => x.kind === "at-bat" || x.kind === "inning");
+    if (p.spot.outs < 3 && since?.kind !== "inning") return assert.equal(next, undefined, `during an inning: ${p.text}`);
+    if (k < 0) return assert.equal(next, undefined, "the game's last out");
+    assert.deepEqual([next.half, next.inning], [list[k].half, list[k].period], p.text);
+    assert.equal(next.due.length, 3);
+    if (p.spot.outs === 3) breaks++;
+    // Who came up first is who was due, or somebody who wasn't in the game yet.
+    const up = list[k].spot.batter;
+    if (up !== next.due[0]) assert.ok(!list.slice(0, i + 1).some((x) => x.people.includes(up)), `${p.text}: ${up} up, ${next.due[0]} due`);
+  });
+  assert.ok(breaks >= 16);
+  // Somebody who comes in later isn't due before he's in: the third place in New York's order was three people's.
+  const [starts, ...subs] = ["39642", "33247"];
+  const due = (inning) => list.find((p) => p.spot.outs === 3 && p.half === "top" && p.period === inning).spot.next.due;
+  assert.ok(due(1).includes(starts));
+  assert.ok(subs.every((id) => !due(1).includes(id)));
+});
+
+test("baseball: an inning that ends on a runner leaves the batter up first in the next; no batting order, only the half", () => {
+  const list = plays("baseball/mlb", CAUGHT);
+  const out = list.find((p) => p.kind === "caught-stealing" && p.spot.outs === 3);
+  const back = list.filter((p) => p.spot.outs === 3 && p.half === "bottom").pop();
+  assert.equal(back.spot.next.due[0], out.spot.batter);
+  assert.equal(list[list.length - 1].spot.batter, out.spot.batter, "and he was");
+  const s = JSON.parse(JSON.stringify(CAUGHT));
+  for (const t of s.boxscore.players) for (const x of t.statistics) for (const a of x.athletes) delete a.batOrder;
+  const bare = plays("baseball/mlb", s).find((p) => p.spot.outs === 3).spot.next;
+  assert.deepEqual(bare, { half: "bottom", inning: 6, due: [] });
 });
 
 test("hockey: a play's strength says who's on a power play; a shot without a coordinate has no place", () => {
