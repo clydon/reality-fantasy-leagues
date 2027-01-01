@@ -4,7 +4,8 @@ Drawn December 31, 2026; yes to 13, 13 and 17 a game, and to public rooms too, J
 queue and "Questions for you". Only what's each sport's own is here: where its breaks are, what's asked at one, when it's quiet, how likely each answer is, and what settles it. Counted on 314 NBA and 308 NHL
 games of 2025-26 and 323 of 2026's MLB.
 
-**Built so far:** basketball and hockey, on the couch's watch along ("Putting it on a screen"). Baseball's questions are written and nobody sees them yet. Public rooms are next, then baseball, then the last piece of all.
+**Built so far:** basketball and hockey: on the couch's watch along ("Putting it on a screen"), in a room and alone on a live game ("In a room, and playing alone"), with Ask wherever there are people. Baseball is next, the same
+way: its questions are written and nobody sees them yet.
 
 - **The rule and what the three share:** `src/lib/sports/ask-breaks.ts`. **Each sport's own:** `ask-basketball.ts`, `ask-hockey.ts`, `ask-baseball.ts` beside it, and how likely each answer is in `ask-odds.json`.
 - **Tests:** `tests/ask-breaks.test.js` (what holds for all three) and one a sport, on made-up games (`tests/fixtures/made-up-games.js`).
@@ -145,53 +146,53 @@ Whoever runs out is somebody who puts 40 on everything, and mostly has it riding
 - **Walking a sport** is `scripts/dev-test/check-sport-questions.js`, all of its walks for each: `whole` (a real game, two live and one 20 minutes behind, one of them never tapping, and the page opened again in the middle),
   `pick` (a finished game from a moment picked on the screen), `sizes` (`--people=2,6,12,100` at 412, 390 and 360), `top` (the score's top, live and behind, nothing touching) and `look --none` for a league that has none yet.
 
-## A second sport in a public room
+## In a room, and playing alone
 
-`src/play/sports.ts` is one line, football's, and the page is built around that being so. Read January 1, on football's branch; nothing's built.
+Basketball and hockey, live. Written January 1. The page is football's page with the league handed to it: nothing was drawn.
 
-**What `sports.ts` would hold.** Today: one league, its reader, `sportOf`. For more than one it's a table, a league to what the page asks of it:
+**Where the sport comes from.** `src/play/sports.ts LEAGUES`: the next sport is a row there, and its reader in `HAS`. A room's league is the room's own (`Meta.league`), a game alone has its card's, and every part of the page
+asks for it in one place (`src/play/league.ts useLeague`). `#nba-401810157` is a game alone that isn't football's; a room's and a lobby's address are as they were.
 
-- its reader (`Sport`: `timeline`, `readBox`), and its questions (`BreakSport`, or football's);
-- its season's averages off the team page (`espn.ts averagesOf` has football's three sorts of yards written in);
-- the list of its games and when one's on (`scoreboard`), and its clock, where it has one;
-- its picture of the play and its log of them, its numbers after (`room/numbers.ts`), and what can be played beside the questions.
-
-It should be fetched when a room is one of its games, not with the page. They're small: basketball's reader and questions are 10 KB compressed, hockey's 11, baseball's 15, against football's 25. `sportOf` is asked for an
-answer at once, so a room waits for its sport before its poller starts.
-
-**`LEAGUE` is written into 20 files.** A room's game has its league already (`GameOn.league`, `Meta.league`), and it's always football's. That has to be handed down instead, and it's most of the work: `alone`, `app`, `board`,
-`espn`, `facts`, `game`, `team`, `use-game`, `who`, and in `room/`: `along`, `along-parts`, `couch-line`, `elsewhere`, `half-card`, `numbers-parts`, `open-lobby`, `questions`, `quiz`, `start`, `use-room`.
-
-**What's football's and not only by name:**
-
-| Where | What |
+| What | How it is for these two |
 |---|---|
-| `rooms/src/worker.ts` (516) | A room is refused unless its league is `football/nfl`. The one line on the server, and it goes out before the page does |
-| `rooms/src/night.ts` (23) | The list of the quick questions it counts, by name |
-| `espn.ts liveFetch` | Looks for the newest play in `drives`. The others' are in `plays`, so as it is it would ask for the whole game every time. And the clock: basketball's is "45.3" in the last minute, and baseball has none |
-| `facts.ts` | `football.readBox`, `football.timeline`; it keeps the total and the spread, and not the money |
-| `game.tsx` | The football log; the strip is handed no lines, which the diamond needs for who's pitching and how many; "rest" is football's |
-| `room/night.tsx`, `room/numbers.ts` | Big plays and drives |
-| `room/along.ts`, `half.ts`, `trivia.ts` | Squares, pick'em and fantasy by football's table; halftime's quiz by yards. A second sport starts without them: the questions are the game |
-| `room/questions.ts` | `asItStood` (a punt) is football's alone. `near` lets a number be 8 either side, which these are inside of |
-| `room/emoji.ts` | The first is a football |
+| A game's own time (`times.ts`) | "Q3 5:12", "P2 14:03", "2nd period". ESPN's plays have hockey's clock as time gone and television has it as time left: everything says it as television does |
+| New plays (`espn.ts liveFetch`) | Looked for where each sport keeps them: a drive's, or the game's one list. The whole game is fetched only once the day's scores name a play this phone hasn't got |
+| Each player's average | The team's own page, once a game. One that doesn't come is left out, and its team's questions with it: the other phones' are still taken (`room/questions.ts checked`) |
+| The plays | A list of its own (`break-log.tsx`): newest first, by period, what scored said with the score after it |
+| The list of games | Football's first, then the others by turns: on a Friday there are ten of the NBA's and hockey's would be under all of them. With everything open, a sport at a time under its name |
+| The computers (`computers.ts`) | As they are. Over 40 games each, the best of them ends a night ahead 56 times in 100 in both sports, and the least good 43 |
+| On Home, whichever show you're on | Football's band is there whenever there's a game. One of these is there only with somebody in it, or where it's your team's or one you were just in: they're on every night (`lib/sports/lobbies.ts bandOf`) |
+
+**What people can ask** (in a room; there's none alone): the same five for everybody, each as it stands now. It comes up in the place of one of ours about the next few minutes, or beside a long one. In a public room it says how
+many have asked and never who.
+
+| Basketball | Hockey |
+|---|---|
+| Does Mitchell score by the next timeout? | Does anybody score in the next 5 minutes? |
+| Who hits the next three? | A shot on goal for Ovechkin? |
+| Does the next trip down the floor score? | Who gets the next shot on goal? |
+| Next shot: a two or a three? | A penalty in the next 5 minutes? |
+| Who scores more by the next timeout? | Who wins the next face-off? |
+
+- **The times in 100 under them** are counted over the season's kept games, at the breaks they'd be asked at (`sports-questions.js --fit`).
+- **One that can't come as its turn does** (the man's gone to the bench, two of the same would be up) gives way to the nearest one that can (`near`), and its asker is told so, as in football.
+- **One's dropped** once there are no more turns: under two minutes of the 4th quarter, under three of the 3rd period, or that period's last television timeout gone by.
+
+**Football's alone for now:** lobby trivia, squares, pick'em, pick 3, the numbers panel, half-time's quiz, the fans from Reddit, and a game played back. A second sport's room is the questions, the talk, the points and the plays.
+
+**Every phone works the questions out for itself**, so they have to come out the same: `scripts/dev-test/check-rooms-agree.js`, over 40 kept games of each, with numbers the same, slightly different, half there and not there at all.
 
 **Played back is the one that wants thinking about.** A night is a football game's 180 plays in about sixteen minutes, and no play is up for less than 3.8 seconds. Basketball has 485 plays, hockey 318 and baseball 467 (each
 pitch is one), so the same rule makes basketball's half an hour. Without pitches and the lines between them baseball's 132: that's a night. Basketball's are nearly all plays (424), so it needs several to a step, or only a
 game's last part. Live has none of this, so live first.
 
-**In which order:** the worker's line; `LEAGUE` handed down, with football alone and nothing looking any different; then basketball live, hockey live, and played back last.
+## A later question's words
 
-## The last piece: a later question's words
+Somebody behind isn't sent a question from later than where he is, nor told there is one. It was the last piece here, and football's Ask on the couch brought it for every sport at once: a page that knows about Ask says so (`v=3`),
+and `server/sports/midgame.ts midgameNow` leaves out every row after his moment. A page opened before that release still gets the words and keeps them back, as it did, till it's opened again.
 
-After rooms, for all four sports at once. Somebody behind is sent the words of every question the couch has had, later ones too ("The Capitals down 1. Do they tie it up?"), and his page keeps them back till he's there. Nothing shows
-them, and the server already keeps back the answers and how each came out. But they're on his phone, and a question's words say a good deal about a game.
-
-- **Where:** `server/sports/midgame.ts midgameCalls`. It knows his moment (`at`) and sends every row; it would send the ones up to it, and a minute more, so one's there as he gets to it and not a read later.
-- **What leans on them being there, to go through first:** what he has left to bet (`leftOf` is the server's own, and asks nothing of the page), the count of his answers, a question of his own that isn't sent yet, and a page that goes
-  back: one that's been taken live and then set behind has them all already.
-- **Two phones asking different things at one break:** they work it out from the same plays, so they don't; the first answer makes it, and his is put on that one when it's sent, as now.
-- **How it's proved:** `check-sport-questions.js whole` counts them (`read.later`): 26 reads and 22 later questions in basketball's second half. It should be none, with the same questions asked and the same points.
+- **How it's proved:** `check-sport-questions.js whole` counts what's sent from later (`read.later`): it was 26 reads and 22 questions in basketball's second half, and it's none.
+- In a room each phone works its questions out from the plays it has shown, so there was never one from later.
 
 ## Put right on the way
 
