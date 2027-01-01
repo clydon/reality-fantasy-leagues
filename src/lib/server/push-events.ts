@@ -1554,7 +1554,7 @@ export function notifyLibrary(userIds: string[], m: { title: string; body: strin
 export function notifyReady(o: { userId: string; seasonId: string; episodes: number; full: number }) {
   notifyAfter("researchDone", async () => {
     const { rows } = await pool.query(
-      "SELECT s.name AS show_name, s.episode_term, ss.season_number, ss.called FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
+      "SELECT s.name AS show_name, s.kind, s.episode_term, ss.season_number, ss.called FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
       [o.seasonId]
     );
     if (!rows[0]) return null;
@@ -1571,7 +1571,9 @@ export function notifyReady(o: { userId: string; seasonId: string; episodes: num
             ? restToCome(o.full, o.episodes, w, seen)
             : o.episodes
               ? `All ${o.episodes} ${o.episodes === 1 ? w.episode.toLowerCase() : w.episodes.toLowerCase()} are in${seen}.`
-              : "Its rules and cast are in.",
+              : rows[0].kind === "awards"
+                ? "Its nominees are in."
+                : "Its rules and cast are in.",
         // No one episode's news: the tab opens on the last one they've seen, or the first.
         next: `/show/${o.seasonId}/episodes`,
         tag: `ready-${o.seasonId}`,

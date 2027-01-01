@@ -16,6 +16,7 @@ import { libraryItems } from "./library/fresh";
 import { lobbiesUsed } from "./lobbies";
 import { episodesLeft } from "./watched-results";
 import { signupMode, WAITING } from "./way-in";
+import { oneNight } from "@/lib/game/listing";
 
 // The desk's Inbox (docs/PLAN-new-design.md step 6b part 2; docs/PLAN-desk-parity.md step 2, the mock's desk-inbox.js).
 // Needs you is one list, most urgent first, each with its kind and the page that deals with it: a dispute the couches
@@ -231,7 +232,7 @@ function howTheyCome(s: { bot_on: boolean; schedule: unknown; espn: boolean; kin
     if (runs.some((r) => r.kind === "schedule")) return { how: "auto", line: "Autopilot: the schedule check after it" };
   }
   if (s.espn) return { how: "espn", line: "ESPN's results come in on their own" };
-  if (s.kind === "talk") return { how: "talk", line: "Couches tick what happened" };
+  if (oneNight(s.kind)) return { how: "talk", line: "Couches tick what happened" };
   return { how: "couch", line: "Couches fill in results · no bot" };
 }
 

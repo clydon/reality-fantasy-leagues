@@ -5,6 +5,7 @@ import { kindOf } from "@/lib/game/formats/rulebook-schema.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { phraseOf } from "@/lib/game/show-calls";
 import { LISTS, WITH, type Has, type ListCard, type SipKind, type Sport } from "./lists";
+import { bookKind } from "@/lib/game/listing";
 
 /** What a deal's made from. `own`: the show's, which goes first. */
 export interface SipCard {
@@ -66,7 +67,7 @@ const times = (n: number) => Math.min(MOST, Math.max(1, Math.round(n)));
 
 /** What sort of show it is, by the app's own data: its rulebook's word for it, else its listing's. */
 export function kindOfShow(show: { kind: string | null; type?: string | null; blocks?: RulebookBlocks | null }): SipKind {
-  const kind = show.blocks ? kindOf(show.blocks) : show.kind;
+  const kind = show.blocks ? kindOf(show.blocks) : bookKind(show.kind ?? "");
   if (kind === "talk" || kind === "sport") return kind;
   if (kind !== "series") return "competition";
   const scripted = show.blocks?.start ? show.blocks.start === "scripted" : /^(scripted|animation)$/i.test(show.type ?? "");

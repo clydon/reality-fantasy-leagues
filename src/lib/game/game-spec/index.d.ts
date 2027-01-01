@@ -320,6 +320,8 @@ export interface SpecQuestion {
   rollover?: true;
   /** docs/PLAN-story-games.md: an episode's questions that can come out of the book the show's from. The game says so wherever it's shown. */
   book?: true;
+  /** docs/PLAN-award-shows.md: its questions are the ceremony's awards ("Pick the winners"), each settled by who won it. */
+  awards?: true;
   /** A9 (asked once, closing at the finale): its points shrink by `points` for each of the game's episodes that had started when
    *  the answer was made, or each change made once the game started; never below 0. */
   shrink?: { points: number; per: "episode" | "change" };
@@ -506,6 +508,10 @@ export interface SeeKeyItem {
   options?: import("../story-shapes").Option[] | null;
   /** What a right one's worth. */
   points?: number;
+  /** Where its choices aren't all worth the same (an award's nominees: awards/ballot.js), each one's own, by its key. */
+  worth?: Record<string, number>;
+  /** An award's favorite, by its key; null: nobody's called that. */
+  favorite?: string | null;
   /** Whose picture it wears (their name in the cast), or null: the show's own. */
   who?: string | null;
   /** Out of the book. */
@@ -803,6 +809,8 @@ export interface SpecContext {
   story?: boolean;
   /** A story whose people somebody's added something of their own to count by. */
   counts?: true;
+  /** An award show (docs/PLAN-award-shows.md): one night, and nobody in a cast. Start a game offers only what plays on one. */
+  awards?: true;
   /** docs/PLAN-story-games.md: whether the show's from a book, as its listing says (shows.from_book), for questions out of it. Left out: not checked. */
   book?: boolean;
   /** A14 part 7: whether the season is linked to its TVmaze listing (an outside number, an episode's rating, needs it). Left out:

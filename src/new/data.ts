@@ -235,7 +235,7 @@ export interface SeasonHeader {
     id: string;
     slug: string;
     name: string;
-    kind: "competition" | "series" | "talk" | "sport";
+    kind: "competition" | "series" | "talk" | "sport" | "awards";
     artUrl: string | null;
     /** A landscape image for the show bar (TMDB's backdrop), else null: the bar uses the poster. */
     backdropUrl?: string | null;

@@ -548,6 +548,9 @@ function aboutLeaving(spec) {
  *  a preset, whose one ask is the preset's own). */
 const byDeeds = (s) => byMoments(s) || (s.preset === 'weekly-calls' && !asks(s).length) || (asks(s).length > 0 && asks(s).every((q) => isObj(q.settle) && ['moment', 'calls', 'legs'].includes(q.settle.by)));
 
+/** What plays on an award show (docs/PLAN-award-shows.md): one night with nobody in a cast, so nobody to draft, pick or vote on. */
+const AWARD_NIGHT = new Set(['see', 'bingo']);
+
 /** Every base on this page, each as the gallery shows it: plays (its square), why not (left off the page), coming (dashed),
  *  needs (dashed, with what it needs); `still`: it plays, on a show nobody's voted out of, and nothing happens in it. `span` is the stretch a season game starts on (the rest of the season by default). */
 function galleryFor(page, span) {
@@ -558,6 +561,7 @@ function galleryFor(page, span) {
     if (b.noScreen) return { id: b.id, state: 'off', why: b.noScreen };
     if (b.coming) return { id: b.id, state: 'coming', why: `Coming: ${b.coming}` };
     if (!b.spec) return { id: b.id, state: 'needs', why: b.needs ? `Needs ${b.needs}` : 'Needs its own setup' };
+    if (pg.ctx && pg.ctx.awards === true && !AWARD_NIGHT.has(b.id)) return { id: b.id, state: 'off', why: 'An award show has nobody in a cast' };
     // ("Who's going home" is that one question: where nobody's voted out it would ask another under that name. The sheet has those.)
     if (b.id === 'out' && !pg.results && !pg.sport) return { id: b.id, state: 'off', why: 'Nobody goes home each episode here' };
     // (On any show with episodes: what might happen in the next one. A sport's are games.)

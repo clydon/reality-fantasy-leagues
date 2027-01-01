@@ -108,8 +108,11 @@ async function readHeaders(ids: string[], providers?: SportsProvider[]): Promise
             ss.release, ss.drop_at, s.set_up_at IS NOT NULL AS ready, s.sports_league IS NOT NULL AND s.kind = 'sport' AS league_season,
             CASE WHEN f.stuck_at IS NOT NULL THEN 'stuck'
                  WHEN (f.season_id IS NOT NULL AND f.done_at IS NULL) OR EXISTS (SELECT 1 FROM research_asks a WHERE a.season_id = ss.id AND a.done_at IS NULL) THEN 'going'
-                 WHEN f.season_id IS NULL AND s.set_up_at IS NOT NULL AND s.kind NOT IN ('sport', 'talk')
+                 WHEN f.season_id IS NULL AND s.set_up_at IS NOT NULL AND s.kind NOT IN ('sport', 'talk', 'awards')
                       AND NOT EXISTS (SELECT 1 FROM season_cast c WHERE c.season_id = ss.id) THEN 'missing'
+                 -- An award show here from before they had nominees.
+                 WHEN f.season_id IS NULL AND s.set_up_at IS NOT NULL AND s.kind = 'awards' AND ss.status = 'upcoming' AND NOT s.archived
+                      AND NOT EXISTS (SELECT 1 FROM season_awards a WHERE a.season_id = ss.id) THEN 'missing'
                  -- One nobody's made a game, and nobody's making it one by hand just now (begun and left, its answers so far are gone on with): picked on somebody's first evening, or followed from a list, where Add a show would have begun it.
                  WHEN f.season_id IS NULL AND s.set_up_at IS NULL AND s.kind <> 'sport' AND NOT s.archived
                       AND NOT EXISTS (SELECT 1 FROM show_setups m WHERE m.season_id = ss.id AND m.done_at IS NULL AND m.updated_at > now() - interval '1 hour') THEN 'missing'

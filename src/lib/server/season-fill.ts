@@ -12,7 +12,11 @@ import { askedOut, CARRIES_ON, heldNow, sharedIsnt } from "./newcomers";
 import { gamesOn } from "./desk-cast";
 import { castByItself, castPastedByItself, castQuestion } from "./desk-cast-page";
 import { mayFill, pasteRecaps, recapPromptFor, recapsByItself, recapsMissing } from "./episode-recaps";
-import { autoMake, castAtOnce, makePrompt, pasteMake } from "./make-game";
+import { autoMake, castAtOnce, makeAwards, makePrompt, pasteMake } from "./make-game";
+import { fillAwardFacts, factsDue } from "./award-facts";
+import { askNominees, dueOn, nomineesIn, nomineesPrompt, NOT_OUT, pasteNominees, readNominations, seasonsToName } from "./awards";
+import { nextAsk, waitsLine } from "@/lib/game/awards/due.js";
+import { easternDay } from "@/lib/game/tv-listings";
 import { notifyReady } from "./push-events";
 import { askResults, notFound, resultsResearch } from "./research-asks";
 import { isTvmaze } from "./listings";
@@ -27,6 +31,9 @@ import { seasonHeaders } from "./show-space";
 //             there before any of it, from the listing;
 //   cast      who's in it, for a show that's a game with nobody in this season's cast and no game on it (desk-cast-page.ts
 //             castByItself: our bot's answer, sent);
+//   nominees  who's nominated, for an award show (awards.ts): its own page first, which asks nobody, then our question, asked by our
+//             bot even when the page had the list (only its answer knows what's likely, and the order people care about). Not
+//             announced yet is an answer: the job's done, says so (`waits`), and the clock asks again on the day (askNamesAgain);
 //   episodes  each aired episode's results queued when they're ours to look up (research-asks.ts: one at a time on the bot's
 //             clock), then what happened in each (episode-recaps.ts: one ask), unless whoever added it switched them off.
 // What's done is read from the data each time (season-fill.ts in lib, stepAction); the row is the job: the step it's on, the ask
@@ -102,8 +109,8 @@ async function factsOf(seasonId: string, row: Pick<FillRow, "episodes">): Promis
     [seasonId]
   );
   if (!rows[0]) throw new HttpError(404, "Season not found");
-  const [games, missing, results, schedules] = await Promise.all([gamesOn(seasonId), recapsMissing(seasonId), resultsResearch(seasonId), seasonSchedules([seasonId])]);
   const r = rows[0];
+  const [games, missing, results, schedules, nominees] = await Promise.all([gamesOn(seasonId), recapsMissing(seasonId), resultsResearch(seasonId), seasonSchedules([seasonId]), r.kind === "awards" ? nomineesIn(seasonId) : undefined]);
   const theirs = r.coming && !r.cast && games ? await gamesWithPeople(seasonId) : games;
   return {
     kind: r.kind,
@@ -114,6 +121,7 @@ async function factsOf(seasonId: string, row: Pick<FillRow, "episodes">): Promis
     games: theirs,
     startsIn: r.coming ? (r.starts_in ?? Infinity) : null,
     episodes: row.episodes,
+    nominees,
     recapsMissing: missing.length,
     resultsMissing: results?.missing.length ?? 0,
     aired: latestEnded(schedules.get(seasonId)),
@@ -151,12 +159,16 @@ interface RunOpts {
 
 /** One step's work: on to the next, stop this run (the next carries on), or wait for a person. A failed ask throws. `ask`
  *  false: our bot's away, so only what needs none (what's been pasted goes in; anything else waits). */
-async function doStep(step: FillStep, row: FillRow, f: FillFacts, o: RunOpts, left: () => number, ask = true): Promise<"next" | "stop" | "needs"> {
+async function doStep(step: FillStep, row: FillRow, f: FillFacts, o: RunOpts, left: () => number, ask = true): Promise<"next" | "stop" | "needs" | "waits"> {
   const by = row.started_by;
   if (step === "rules") {
     if (f.setUp) {
       // Its rulebook is made as any game's would be later on: one that can't be made here never holds the cast back.
       await ensureSeasonRulebook(pool, row.season_id).catch((e: unknown) => console.error("[season-fill] rulebook:", row.season_id, e));
+      return "next";
+    }
+    if (f.kind === "awards") {
+      await makeAwards(row.season_id);
       return "next";
     }
     if (!by) return "needs";
@@ -181,6 +193,21 @@ async function doStep(step: FillStep, row: FillRow, f: FillFacts, o: RunOpts, le
     await castByItself(row.season_id, { id: by } as SessionUser, o.bot, left() - 5_000, o.base);
     await photos(row.season_id, o.base);
     return "next";
+  }
+  if (step === "nominees") {
+    // A page that isn't there, or doesn't answer, is only one voice fewer: it never throws.
+    const listed = (await readNominations(row.season_id)) || f.nominees === "listed";
+    if (stepAction(step, f) === "now") return listed ? "next" : "waits";
+    // With the list in, nobody waits for the rest: the clock asks again in a few days (askNamesAgain).
+    if (!ask) return listed ? "next" : "stop";
+    try {
+      const { out } = await askNominees(row.season_id, by, { bot: o.bot, budgetMs: left() - 5_000 });
+      return out || listed ? "next" : "waits";
+    } catch (e) {
+      if (!listed) throw e;
+      console.error("[season-fill] nominees:", row.season_id, e);
+      return "next";
+    }
   }
   // The results first (queued: the bot's clock asks them one at a time), then what happened, in one ask.
   // Quiet: one notification when everything's in (tellReady), not one an episode.
@@ -243,18 +270,20 @@ async function run(seasonId: string, o: RunOpts): Promise<void> {
   );
   let row = rows[0];
   if (!row) return;
+  let awards = false;
   const set = (fields: string, values: unknown[] = []) =>
     pool.query<FillRow>(`UPDATE season_fills SET ${fields}, updated_at = now() WHERE season_id = $1 RETURNING *`, [seasonId, ...values]);
   try {
     for (;;) {
       const step = row.step ?? "rules";
       const f = await factsOf(seasonId, row);
+      awards = f.kind === "awards";
       const action = stepAction(step, f);
       // Our bot's away (or there's no time left for an ask): what's been pasted still goes in, and the rest waits, saying so.
       const enough = action === "bot" && (await askedOut(row.started_by));
       const ask = action !== "bot" || (!enough && left() >= STEP_NEEDS_MS && (await botUp(o.bot, o.base)));
       if (action !== "skip") {
-        let outcome: "next" | "stop" | "needs";
+        let outcome: Awaited<ReturnType<typeof doStep>>;
         try {
           outcome = await doStep(step, row, f, o, left, ask);
         } catch (e) {
@@ -270,6 +299,8 @@ async function run(seasonId: string, o: RunOpts): Promise<void> {
           return;
         }
         if (outcome === "stop") return void (await set("message = $2", [ask ? null : enough ? CARRIES_ON : left() < STEP_NEEDS_MS ? null : AWAY]));
+        // Nobody's been named yet: as far as it can go for now. Nobody's told it's ready.
+        if (outcome === "waits") return void (await set("step = NULL, tries = 0, message = $2, done_at = now(), told_at = COALESCE(told_at, now())", [NOT_OUT]));
         if (outcome === "needs") return void (await set("message = $2, stuck_at = now()", [NEEDS_LOOK]));
       }
       const next = FILL_STEPS[FILL_STEPS.indexOf(step) + 1] ?? null;
@@ -284,6 +315,8 @@ async function run(seasonId: string, o: RunOpts): Promise<void> {
     const due = after_[0] ? dueAt(after_[0]) : null;
     if (due) await tellBotClock(due).catch(() => undefined);
     await tellReady(seasonId).catch((e) => console.error("[season-fill] tell:", seasonId, e));
+    // Nominees' pictures, trailers and the rest, after it's said to be in: nobody waits for them, and what this run has no time for the clock does.
+    if (awards && left() > 20_000) await fillAwardFacts(seasonId, { budgetMs: left() - 10_000 }).catch((e) => console.error("[season-fill] nominees' facts:", seasonId, e));
   }
 }
 
@@ -312,6 +345,8 @@ export interface FillState {
   /** Each aired episode's tile, when the episodes are looked up, and whether it's in (lib/season-fill.ts tileIn). */
   episodes: { number: number; state: TileState; in: boolean }[];
   message: string | null;
+  /** An award show whose nominees aren't in: when they will be, in words. Its question can be pasted all the same. */
+  waits: string | null;
   /** A brand-new show's answer needs a person: Make it a game shows the review. */
   needsLook: boolean;
   /** The step shown, as it's going: when it began (the call sheet's estimate, lib/season-fill.ts stepShare) and what it usually
@@ -340,7 +375,7 @@ export async function fillState(seasonId: string): Promise<FillState> {
     backdropUrl: h.show.backdropUrl,
     words: { people: w.people, episode: w.episode, episodes: w.episodes },
   };
-  const none: FillState = { seasonId, ...show, status: "none", asking: false, due: false, away: false, step: null, steps: [], cast: { count: 0, faces: [] }, episodes: [], message: null, needsLook: false, since: null, expectMs: null, phase: null, resultsLeft: 0, now: null, v: "none" };
+  const none: FillState = { seasonId, ...show, status: "none", asking: false, due: false, away: false, step: null, steps: [], cast: { count: 0, faces: [] }, episodes: [], message: null, waits: null, needsLook: false, since: null, expectMs: null, phase: null, resultsLeft: 0, now: null, v: "none" };
   if (!row) return none;
   const [f, { rows: cast }, { rows: sums }, { rows: recapAsk }, results, lost] = await Promise.all([
     factsOf(seasonId, row),
@@ -370,12 +405,13 @@ export async function fillState(seasonId: string): Promise<FillState> {
     : [];
   const resultsGoing = [...asks.values()].some((s) => s === "waiting" || s === "asking");
   const status: FillState["status"] = row.stuck_at ? "stuck" : !row.done_at || resultsGoing ? "going" : "done";
+  const waits = f.kind === "awards" && row.done_at && f.nominees === "none" && f.startsIn !== null ? waitsLine(await dueOn(seasonId), easternDay(new Date())) : null;
   const shown = stepsShown(f, f.aired);
   const at = step ? FILL_STEPS.indexOf(step) : FILL_STEPS.length;
   const steps = shown.map((key) => {
     const i = FILL_STEPS.indexOf(key);
     const state: StepState =
-      key === "episodes" && status === "going" && resultsGoing && !step ? "working" : i < at ? "done" : i > at ? "next" : row.stuck_at ? "stuck" : "working";
+      key === "nominees" && waits ? "next" : key === "episodes" && status === "going" && resultsGoing && !step ? "working" : i < at ? "done" : i > at ? "next" : row.stuck_at ? "stuck" : "working";
     return { key, state };
   });
   const asking = askingNow(row);
@@ -404,6 +440,7 @@ export async function fillState(seasonId: string): Promise<FillState> {
     steps,
     cast: { count: cast.length, faces: cast.map((c) => ({ name: c.name, photo: publicMediaSrc(c.photo_url) })) },
     episodes: tiles,
+    waits,
     message: row.stuck_at || row.message === CARRIES_ON || isSpent(row.message) ? row.message : null,
     needsLook: !!row.stuck_at && row.message === NEEDS_LOOK,
     since: step && since ? new Date(since).toISOString() : null,
@@ -458,6 +495,8 @@ export async function goFill(seasonId: string, o: RunOpts): Promise<FillState> {
 async function shownStep(row: FillRow, f: FillFacts): Promise<FillStep | null> {
   if (row.done_at) return null;
   const step = row.step ?? "rules";
+  // (An award show's rules are there in a moment, and aren't a step anybody's shown.)
+  if (f.kind === "awards" && step !== "episodes") return "nominees";
   // A brand-new show made a game: its cast is in and its photos are being looked up, still the cast's step.
   if (step === "rules" && f.setUp && f.cast > 0) return "cast";
   if (step !== "rules" || f.setUp) return step;
@@ -468,8 +507,10 @@ async function shownStep(row: FillRow, f: FillFacts): Promise<FillStep | null> {
 /** The step to copy and paste now, and whether it's a brand-new show's (Make it a game's answers) or its own. */
 async function pasteStep(seasonId: string): Promise<{ row: FillRow; f: FillFacts; step: FillStep; made: boolean }> {
   const row = await rowOf(seasonId);
-  if (!row || row.done_at) throw new HttpError(409, "It's all in already");
-  const f = await factsOf(seasonId, row);
+  // (An award show's question is there to paste till somebody's answer is in, whatever the job's done: before anybody's named, and where only the page has had its say.)
+  const f = row && (await factsOf(seasonId, row));
+  if (row && f?.kind === "awards" && f.nominees !== "asked" && row.step !== "episodes") return { row, f, step: "nominees", made: false };
+  if (!row || !f || row.done_at) throw new HttpError(409, "It's all in already");
   const step = await shownStep(row, f);
   if (!step) throw new HttpError(409, "It's all in already");
   // Only what this job gets: never a cast a game already has, nor episodes switched off.
@@ -490,6 +531,7 @@ export async function fillPrompt(user: SessionUser, seasonId: string): Promise<{
     return { prompt: q.prompt, task: q.task, step };
   }
   if (step === "cast") return { ...(await castQuestion(seasonId)), step };
+  if (step === "nominees") return { ...(await nomineesPrompt(seasonId)), step };
   return { prompt: (await recapPromptFor(user, seasonId)).prompt, task: "finding out what happened in each episode", step };
 }
 
@@ -508,6 +550,10 @@ export async function fillPaste(user: SessionUser, seasonId: string, answer: unk
     const rb = await rulebookIdOf(seasonId);
     if (!rb) throw new HttpError(409, "Nothing to paste for that");
     await pasteScoresByItself(rb, user, answer);
+  } else if (step === "nominees") {
+    // (Its rules first, where the paste came before the job got to them: it's a game once they're in.)
+    const { out } = await pasteNominees(user, seasonId, answer);
+    await pool.query("UPDATE season_fills SET step = CASE WHEN $2 THEN NULL ELSE step END, done_at = CASE WHEN $2 THEN NULL ELSE now() END, told_at = CASE WHEN $2 THEN told_at ELSE COALESCE(told_at, now()) END, message = $3, stuck_at = NULL, updated_at = now() WHERE season_id = $1", [seasonId, out, out ? null : NOT_OUT]);
   } else if (step === "cast") await castPastedByItself(seasonId, user, answer, o.base);
   else {
     await pasteRecaps(user, seasonId, answer);
@@ -533,7 +579,7 @@ const askableRows = async (): Promise<FillRow[]> => ((held) => openRows().then((
  */
 const TO_ASK = `SELECT ss.id AS season_id, f.updated_at, (SELECT x.user_id FROM show_follows x WHERE x.season_id = ss.id AND x.following ORDER BY x.created_at LIMIT 1) AS follower
     FROM show_seasons ss JOIN shows s ON s.id = ss.show_id LEFT JOIN season_fills f ON f.season_id = ss.id
-   WHERE ss.status = 'upcoming' AND ss.premiere_date <= current_date + ${CAST_ASKED_FROM} AND s.set_up_at IS NOT NULL AND s.kind NOT IN ('sport', 'talk') AND NOT s.archived
+   WHERE ss.status = 'upcoming' AND ss.premiere_date <= current_date + ${CAST_ASKED_FROM} AND s.set_up_at IS NOT NULL AND s.kind NOT IN ('sport', 'talk', 'awards') AND NOT s.archived
      AND NOT EXISTS (SELECT 1 FROM season_cast c WHERE c.season_id = ss.id)
      AND ((f.season_id IS NULL AND EXISTS (SELECT 1 FROM show_follows x WHERE x.season_id = ss.id AND x.following)) OR f.message = '${NOT_SAID.replace(/'/g, "''")}')`;
 async function askWhoAgain(): Promise<void> {
@@ -548,6 +594,22 @@ async function whoAgainAt(): Promise<number | null> {
   return at.length ? Math.min(...at) : null;
 }
 
+/**
+ * Award shows whose nominees our question hasn't been answered for, each with when to ask (lib/game/awards/due.js): on the day they're announced, as soon as the ceremony's own page has them, and
+ * every few days where nobody knows the day. As whoever followed it first, and quietly.
+ */
+const namesDue = async (now = Date.now()) =>
+  (await seasonsToName()).flatMap((s) => ((at) => (at === null ? [] : [{ ...s, at }]))(nextAsk({ now, airs: s.airs, asked: s.asked, listed: s.listed, due: s.due })));
+async function askNamesAgain(): Promise<void> {
+  for (const s of await namesDue())
+    if (s.at <= Date.now())
+      await pool.query(
+        `INSERT INTO season_fills (season_id, started_by, episodes, step, told_at) VALUES ($1, $2, true, NULL, now())
+         ON CONFLICT (season_id) DO UPDATE SET started_by = COALESCE(season_fills.started_by, EXCLUDED.started_by), done_at = NULL, step = NULL, tries = 0, message = NULL, tried_at = NULL, step_at = NULL, updated_at = now() WHERE season_fills.done_at IS NOT NULL`,
+        [s.seasonId, s.follower]
+      );
+}
+
 /** Those that were waiting for a look when this release started, back in line (STARTED). How many. */
 async function lookAgain(): Promise<number> {
   const { rowCount } = await pool.query("UPDATE season_fills SET stuck_at = NULL, tries = 0, message = NULL, tried_at = NULL, updated_at = now() WHERE done_at IS NULL AND message = $1 AND stuck_at < $2", [NEEDS_LOOK, STARTED]);
@@ -557,7 +619,7 @@ async function lookAgain(): Promise<number> {
 /** When the next job comes due (null: none), for the clock's `next`. */
 export async function fillsNextAt(added: Date | null = null): Promise<Date | null> {
   await lookAgain();
-  let next: number | null = added ? null : await whoAgainAt();
+  let next: number | null = added ? null : ([await whoAgainAt(), ...(await namesDue()).map((s) => s.at), (await factsDue()) && Date.now()].filter((x): x is number => typeof x === "number").sort((a, b) => a - b)[0] ?? null);
   for (const r of await askableRows()) {
     if (added && r.created_at < added) continue;
     const at = dueAt(r);
@@ -571,13 +633,21 @@ export async function fillsNextAt(added: Date | null = null): Promise<Date | nul
 export async function runDueFill(o: RunOpts & { added?: Date | null }): Promise<string | null> {
   const now = Date.now();
   await lookAgain();
-  if (!o.added) await askWhoAgain();
+  if (!o.added) {
+    await askWhoAgain();
+    await askNamesAgain();
+  }
   const due = (await askableRows()).find((r) => {
     if (o.added && r.created_at < o.added) return false;
     const at = dueAt(r);
     return !!at && at.getTime() <= now;
   });
-  if (!due) return null;
+  if (!due) {
+    // Nothing to ask anybody: nominees still to be looked up (that's free, and only takes time).
+    const faces = o.added ? null : await factsDue();
+    if (faces) await fillAwardFacts(faces, { budgetMs: o.budgetMs ? o.budgetMs - 10_000 : undefined }).catch((e) => console.error("[season-fill] nominees' facts:", faces, e));
+    return faces;
+  }
   await run(due.season_id, o);
   return due.season_id;
 }

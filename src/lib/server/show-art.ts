@@ -673,7 +673,7 @@ export async function sweepArt(listingsBase?: string): Promise<ArtSweep> {
   // A picture from each episode: the seasons somebody follows first, one on now again every day (its newest has one by the morning after).
   const { rows: stills } = await pool.query(
     `SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
-      WHERE s.archived = false AND NOT s.art_off AND s.kind NOT IN ('sport', 'talk') AND ss.premiere_date <= current_date
+      WHERE s.archived = false AND NOT s.art_off AND s.kind NOT IN ('sport', 'talk', 'awards') AND ss.premiere_date <= current_date
         AND (ss.stills_checked_at IS NULL OR (ss.status <> 'completed' AND ss.stills_checked_at < now() - interval '20 hours'))
       ORDER BY EXISTS (SELECT 1 FROM show_follows f WHERE f.season_id = ss.id AND f.following) DESC, ss.stills_checked_at NULLS FIRST, ss.premiere_date DESC LIMIT 12`
   );

@@ -65,6 +65,7 @@ const FEATURES: Record<string, string> = {
   "catchup-cast": "Catch-up cast",
   cast: "Cast",
   "ready-cast": "Getting it ready: cast",
+  "ready-nominees": "Getting it ready: nominees",
   "goes-by": "What the show calls people",
   "air-hour": "What time episodes come out",
   "fun-counts": "What's fun to count on a story",

@@ -2,6 +2,8 @@
 // the next show once theirs are over. One at a time, in that order, gone as soon as it's done, and never beside something that's due. Pure:
 // tests/next-thing.test.js; src/new/hub/next-thing.tsx draws it.
 
+import { oneNight } from "@/lib/game/listing";
+
 type Show = { seasonId: string; label: string; following: boolean; kind: string; status: string | null; ready: boolean; binge: boolean; playable: boolean; airs: number | null; played: boolean; /** Over, and they've some of it still to watch: it isn't over for them. */ left?: boolean };
 export interface NextIn {
   shows: Show[];
@@ -29,6 +31,6 @@ export function nextThing({ shows, couch, due, away }: NextIn): NextThing | null
   // A game going on any of theirs, and there's nothing to be told.
   const going = new Set(couch?.gamesOn ?? []);
   if (mine.some((s) => s.played || going.has(s.seasonId)) || away.has("game")) return null;
-  const play = soonest.find((s) => s.playable && s.ready && !s.binge && s.kind !== "talk");
+  const play = soonest.find((s) => s.playable && s.ready && !s.binge && !oneNight(s.kind));
   return play ? { kind: "game", seasonId: play.seasonId, label: play.label, with: couch?.others ?? [] } : null;
 }

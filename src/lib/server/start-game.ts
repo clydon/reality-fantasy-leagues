@@ -39,6 +39,7 @@ import { PLAYED, regularEnd } from "./air-times";
 import { sportsGameNames } from "./sports/game-names";
 import { games, seasonHeaders, type Game } from "./show-space";
 import { seasonTail } from "@/lib/game/season-name.js";
+import { bookKind } from "@/lib/game/listing";
 
 // Start a game that fits (docs/PLAN-new-design.md step 10 part 2b; the mock's rulebook.js newGameW, rbGameLine, RB_FITS and
 // RB_NOFIT). Anyone on a couch starts a season game on a show that's set up, from the next episode to air: only the games
@@ -398,7 +399,7 @@ export async function startOptions(
   const choices: StartChoice[] = fits.map((g) => ({ ...g, line: gameLine(g.key, blocks) ?? "", have: have(g.key), bots: BOT_GAMES.has(g.key) }));
   // A Prediction Sheet (step A4 part 2): questions from the show's moments, by the rules its games here play by. Not a sport's
   // (its settles are the sports branch's) nor a talk show's (whose moments are the couch's word).
-  const kind = (blocks.kind ?? h.show.kind) as RulebookKind;
+  const kind = (blocks.kind ?? bookKind(h.show.kind)) as RulebookKind;
   // A sport's season: its rulebook's kind, or its show's sports league (a league's slate's rulebook can carry a show's kind: step 2.6
   // found the sheet recommending own pace for the NFL's season).
   const sporting = kind === "sport" || !!sportLeague;
@@ -524,7 +525,7 @@ export async function startOptions(
     label: `${show}${seasonTail(h)}`,
     show,
     artUrl: h.show.artUrl,
-    kind: (blocks.kind ?? h.show.kind) as RulebookKind,
+    kind: (blocks.kind ?? bookKind(h.show.kind)) as RulebookKind,
     start: blocks.kind === "series" ? (blocks.start ?? "reality") : null,
     part,
     from,
