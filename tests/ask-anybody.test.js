@@ -146,7 +146,11 @@ test("what comes after one of theirs goes by what was asked, and there are no mo
     }
     const all = questionsOf(g.read(g.plays, { theirs }));
     assert.ok(Math.abs(all.length - g.all.length) <= 3, `${g.id}: ${g.all.length} then ${all.length}`);
-    for (const t of theirs) assert.deepEqual(all.find((x) => x.id === t.id), t);
+    for (const t of theirs) {
+      const x = all.find((y) => y.id === t.id);
+      assert.deepEqual({ ...x, until: t.until }, t);
+      assert.ok(x.until >= t.at + 60_000 && x.until < t.at + 3 * 60_000, "and it comes up for as long as one of ours there");
+    }
     for (const [k, x] of all.entries()) if (k) assert.ok(x.at - all[k - 1].at >= 4 * 60_000);
   }
 });

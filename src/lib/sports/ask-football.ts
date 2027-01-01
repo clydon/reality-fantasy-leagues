@@ -203,7 +203,8 @@ function questions(o: PromptIn): CallPrompt[] {
       }
     };
     const soon = open.some((q) => QUICKS.has(q.kind));
-    const q = o.theirs?.find((x) => x.id === id) ?? (b.kind === "half" || b.kind === "two-minute" || soon ? (long() ?? quick()) : (quick() ?? long()));
+    const asked = o.theirs?.find((x) => x.id === id);
+    const q = asked ? { ...asked, until } : (b.kind === "half" || b.kind === "two-minute" || soon ? (long() ?? quick()) : (quick() ?? long()));
     if (q) out.push(q), ([was, last] = [last, b.at]);
     if (b.kind === "half") (half = { i, at: b.at }), third(), (half = null);
   }
@@ -277,6 +278,7 @@ const ASKS: PaceAsks = {
     const next = nextDrive(o.plays.slice(0, i + 1), o.sides);
     return !!next && o.sides.some((s) => s.id === team) && team !== next.id;
   },
+  men: ["football-catch"],
   near: {
     "football-line": ["drive", "football-first", "football-how"],
     drive: ["football-line", "football-first", "football-how"],

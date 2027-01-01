@@ -184,6 +184,7 @@ const GROUP_SLICES = {
   // (0314), and the pictures it set for its teams (0450: bytes, a few KB to 40 KB each).
   midgame_calls: `couch_id IN ${COUCHES}`,
   midgame_call_answers: `call_id IN (SELECT id FROM midgame_calls WHERE couch_id IN ${COUCHES})`,
+  midgame_asks: `couch_id IN ${COUCHES}`,
   sports_laps: `couch_id IN ${COUCHES}`,
   league_chat_reads: `couch_id IN ${COUCHES}`,
   couch_pictures: `couch_id IN ${COUCHES}`,
