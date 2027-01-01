@@ -224,7 +224,7 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       await p.waitForURL(/page=live/, { timeout: 15000 }).catch(() => {});
       check(/page=live/.test(p.url()) && !(await p.locator("[data-who-with]").count()), "chosen once: the next time it goes straight in", p.url());
       // Out of it, by its X and by the phone's Back: it asks again, and the couch's pages don't have him on it.
-      for (const [way, leave] of [["its X", () => p.locator('[data-sport-live-top] button[aria-label="Close"]').click()], ["Back", () => p.goBack()]]) {
+      for (const [way, leave] of [["its X", () => p.locator('[data-sport-live-top] button[aria-label="Leave the watch along"]').click()], ["Back", () => p.goBack()]]) {
         await p.locator("[data-sport-live-top]").waitFor({ timeout: 30000 });
         await p.waitForTimeout(1500);
         const trail = () => p.evaluate(() => navigation.entries().map((e) => `${e.index === navigation.currentEntry.index ? ">" : ""}${new URL(e.url).search.slice(0, 12) || new URL(e.url).pathname}`).join(" "));

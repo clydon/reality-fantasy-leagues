@@ -300,7 +300,7 @@ const check = (ok, what, detail = "") => {
     await tv.set(p, "live");
     await p.waitForTimeout(500);
     check((await p.locator('[data-sport-clock="live"]').count()) === 1, "sync: I'm watching live is live again");
-    await p.locator("[data-sport-live-top] button[aria-label='Close']").click();
+    await p.locator("[data-sport-live-top] button[aria-label='Leave the watch along']").click();
     await p.waitForTimeout(600);
     check((await p.locator("[data-sport-live-top]").count()) === 0 && !/page=live/.test(p.url()), "back: Close closes the view");
     check(b.errors.length === 0, `no page errors${b.errors.length ? `: ${b.errors.slice(0, 3).join(" | ")}` : ""}`);

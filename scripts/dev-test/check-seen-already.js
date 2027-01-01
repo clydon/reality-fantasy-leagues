@@ -150,10 +150,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       }
       if (want("partway")) {
         for (const height of [844, 667]) {
-          const b = await enter(step.username("riley"), T, 9, height, { at: 22 * 60_000, mode: "stream", savedAt: Date.now() - 3_600_000 });
+          // (Left an hour ago, it opens covered: where they were, and All of it, held down.)
+          const b = await open({ user: step.username("riley"), pass: "zt-pass-12345", width: WIDTH, height });
           const p = b.page;
-          const out = await inView(p, ["[data-start=pick]", "[data-start=seen]"]);
-          check((await p.locator("[data-watch-start=back]").count()) === 1 && !out.length, `partway, ${height}: left 22 min in, and it's there too, in the first view`, out);
+          await p.context().addInitScript(([k, v]) => localStorage.setItem(k, v), [`gys-watch:${T}:9`, JSON.stringify({ at: 22 * 60_000, mode: "stream", savedAt: Date.now() - 3_600_000 })]);
+          await p.goto(`${BASE}/show/${T}/tonight?page=watch&ep=9`, { waitUntil: "load", timeout: 120000 });
+          await p.locator("[data-away]").waitFor({ timeout: 60000 });
+          await wait(1500);
+          const out = await inView(p, ["[data-back-to]", "[data-away] [data-finish]", "[data-other-time]"]);
+          check(/22:00/.test(await p.locator("[data-last]").innerText()) && !out.length, `partway, ${height}: left 22 min in, and it's all there, in the first view`, out);
           await shot(p, `partway-${height}`);
           await b.close();
         }

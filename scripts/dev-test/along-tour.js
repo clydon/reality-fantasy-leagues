@@ -163,7 +163,7 @@ async function game(which) {
       console.log(`  at 360: ${await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)} past its edge`);
       await tap("[data-emoji-open]");
       await p.setViewportSize({ width: W, height: H });
-      await step("9-out", async () => (await tap("[data-sport-live-top] [aria-label=Close]"), await wait(2500)));
+      await step("9-out", async () => (await tap("[data-sport-live-top] [aria-label='Leave the watch along']"), await wait(2500)));
       const seen = (await as.riley.call("GET", `/api/sports/watching?couch=${world.couchId}&league=${encodeURIComponent(world.league)}`)).body;
       console.log(`  closed, on the couch's pages as watching: ${JSON.stringify((seen?.watching ?? []).map((w) => w.name))}`);
       // Whoever comes once it's on is asked, with nothing of it said: never there, and there a good while before it began.

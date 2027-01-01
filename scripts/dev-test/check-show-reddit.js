@@ -6,7 +6,7 @@
 // real one):
 //   desk      a pasted address sets r/zt_survivor; a name that isn't one is refused (400)
 //   chat      Join the live airing: the chat brings comments from the episode's thread, a minute behind where alex is (the votes
-//             in; the last few from before he came in at once: check-watch-ads.js), a buried one never, swearing masked; Off, behind Reddit's word, takes them out
+//             in; the last few from before he came in at once: watch-where-look.js), a buried one never, swearing masked; Off, behind Reddit's word, takes them out
 //   pause     paused: nothing comes, then it carries on from there; and set five minutes back
 //   all       All: every comment as it comes due, still a minute behind (a few: check-talk.js)
 // Puts back the season's air time and the show's subreddit after. Local database only; zt rows only.

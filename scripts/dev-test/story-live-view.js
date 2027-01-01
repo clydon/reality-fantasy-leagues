@@ -45,6 +45,7 @@ const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
+const along = require("./show-where");
 const fixture = require("./new-fixture");
 const { ensureSeasonRulebook } = require("../../db/rulebooks.js");
 
@@ -315,12 +316,10 @@ let subWas = null;
     await pg.waitForTimeout(1500);
     await shot("start");
     // Already watching? Set where you are (Round 2k): 28:00 on his clock, then paused, so every still is the same moment.
-    await pg.locator('[data-start="set"]').click();
-    await sheet().locator("[data-start-where-time]").fill("28:00");
-    await sheet().locator("[data-start-where-go]").click();
+    await along.start(pg, { copy: "ads", at: "28:00" });
     await pg.waitForTimeout(800);
     await closeSheet();
-    await pg.locator("[data-watch-pause]").first().click();
+    await along.pause(pg);
     await pg.waitForTimeout(2500);
     await shot("live");
     if (STAGES && phase === "before") {
@@ -336,9 +335,7 @@ let subWas = null;
       // (research's wait for the episode's end); Vote out offers research's untimed at any moment ("In the results."); riley's
       // Immunity at 2:00 gets no Heads up (this couch has no marks of its own on earlier episodes).
       const setAt = async (t) => {
-        await pg.locator('[data-watch-nudge="time"]').first().click();
-        await sheet().locator("[data-watch-time]").fill(t);
-        await sheet().getByRole("button", { name: "Set" }).click();
+        await along.set(pg, t);
         await pg.waitForTimeout(800);
         await closeSheet();
         await pg.waitForTimeout(2500);
@@ -369,9 +366,7 @@ let subWas = null;
         if (!ok) fails++;
       };
       const setAt = async (t) => {
-        await pg.locator('[data-watch-nudge="time"]').first().click();
-        await sheet().locator("[data-watch-time]").fill(t);
-        await sheet().getByRole("button", { name: "Set" }).click();
+        await along.set(pg, t);
         await pg.waitForTimeout(800);
         await closeSheet();
         await pg.waitForTimeout(2500);
@@ -523,9 +518,7 @@ let subWas = null;
         if (!ok) fails++;
       };
       const setAt = async (t) => {
-        await pg.locator('[data-watch-nudge="time"]').first().click();
-        await sheet().locator("[data-watch-time]").fill(t);
-        await sheet().getByRole("button", { name: "Set" }).click();
+        await along.set(pg, t);
         await pg.waitForTimeout(800);
         await closeSheet();
         await pg.waitForTimeout(2500);
@@ -668,9 +661,7 @@ let subWas = null;
       return;
     }
     if (FOLD) {
-      await pg.locator('[data-watch-nudge="time"]').first().click();
-      await sheet().locator("[data-watch-time]").fill("14:00");
-      await sheet().getByRole("button", { name: "Set" }).click();
+      await along.set(pg, "14:00");
       await pg.waitForTimeout(800);
       await closeSheet();
       await pg.evaluate(() => localStorage.removeItem("gys-folds"));
@@ -701,9 +692,7 @@ let subWas = null;
       await add("alex", { entry: "immunityChallengeGroup", group: called, at: 14 * MIN + 20_000 });
       await pg.emulateMedia({ reducedMotion: "no-preference" });
       await pg.evaluate(() => document.querySelectorAll("style").forEach((el) => el.textContent.includes("animation-duration:0s!important") && el.remove()));
-      await pg.locator('[data-watch-nudge="time"]').first().click();
-      await sheet().locator("[data-watch-time]").fill("14:40");
-      await sheet().getByRole("button", { name: "Set" }).click();
+      await along.set(pg, "14:40");
       await pg.waitForTimeout(400);
       await closeSheet();
       await top.evaluate((el) => el.scrollTo({ top: 0 }));
@@ -738,9 +727,7 @@ let subWas = null;
     if (CHAT) {
       // The mock's first phone (docs/PLAN-watch-along-split.md W1): alex at 14:00 (Reward scored, Immunity not yet), the couch's
       // lines, riley's open call on Immunity, Reddit's thread paced into the chat around his moment.
-      await pg.locator('[data-watch-nudge="time"]').first().click();
-      await sheet().locator("[data-watch-time]").fill("14:00");
-      await sheet().getByRole("button", { name: "Set" }).click();
+      await along.set(pg, "14:00");
       await pg.waitForTimeout(800);
       await closeSheet();
       // Reddit paces a comment every 6 to 10 s from the three minutes up to his moment.
