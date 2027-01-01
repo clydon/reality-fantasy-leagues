@@ -134,20 +134,25 @@ const wins = (q: Question, bets: Bets, on: string | null) => {
   return sum ? `${sum.toLocaleString("en-US")} on ${a.legs ? "both" : a.name} wins ${profit(sum, a.pays ?? q.pays).toLocaleString("en-US")}` : `Now put chips on ${a.legs ? "it" : a.name}`;
 };
 
-/** Before an episode: all of its questions, a tab each, every one saying what you've on it. */
-export function BetSheet({ title, until, questions, bank, free, start = {}, at = 0, on = null }: { title: string; until: string; questions: Question[]; bank: number; free: number; start?: Bets; at?: number; on?: string | null }) {
+/** Before an episode: all of its questions, a tab each, every one saying what you've on it. The button under them is the next question, or Done on the last one and
+ *  whenever you've nothing left to bet: all in is never a dead end. The tabs still go anywhere, and a chip taken back makes room. `under`: the page it closes onto. */
+export function BetSheet({ title, until, questions, bank, free, start = {}, at = 0, on = null, under }: { title: string; until: string; questions: Question[]; bank: number; free: number; start?: Bets; at?: number; on?: string | null; under: ReactNode }) {
   const t = useTable(start, bank, on);
   const [k, setK] = useState(at);
   const q = questions[k];
   const go = (i: number) => { setK(i); t.setOn(Object.keys(t.bets[questions[i].id] ?? {})[0] ?? null); };
-  return (
-    <div className="flex h-dvh flex-col bg-background" data-bets={q.id}>
+  const done = t.left <= 0 || k === questions.length - 1;
+  const [shut, setShut] = useState<"open" | "going" | "shut">("open");
+  const close = () => setShut(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "shut" : "going");
+  const note = t.left <= 0 && !addedUp(t.bets[q.id]?.[t.on ?? ""] ?? []) ? "Nothing left. Take some back first." : wins(q, t.bets, t.on);
+  const sheet = (
+    <div className={`absolute inset-0 z-10 flex flex-col bg-background ${shut === "going" ? "rv-down" : ""}`} onAnimationEnd={(e) => e.target === e.currentTarget && setShut("shut")} data-bets={q.id}>
       <header className="flex flex-none items-start justify-between gap-3 px-4 pb-3 pt-4">
         <span className="min-w-0">
           <h1 className="type-section text-num-lead">{title}</h1>
           <span className="type-sub mt-1 block text-muted-foreground">{until}</span>
         </span>
-        <button type="button" className="-mr-2 -mt-2 h-11 flex-none px-2 text-row font-bold">Close</button>
+        <button type="button" onClick={close} className="-mr-2 -mt-2 h-11 flex-none px-2 text-row font-bold">Close</button>
       </header>
       <div role="tablist" aria-label="Bets" className="mx-4 grid flex-none gap-[3px]" style={{ gridTemplateColumns: `repeat(${questions.length}, minmax(0,1fr))` }}>
         {questions.map((x, i) => {
@@ -174,11 +179,17 @@ export function BetSheet({ title, until, questions, bank, free, start = {}, at =
         on={t.on}
         onChip={(n, from) => t.chip(q, n, from)}
         onAll={() => t.all(q)}
-        note={wins(q, t.bets, t.on)}
+        note={note}
       />
       <div className="flex-none bg-plate px-4 pb-4">
-        <Btn wide onClick={() => k < questions.length - 1 && go(k + 1)}>{k < questions.length - 1 ? `Next · ${questions[k + 1].ask}` : "Done"}</Btn>
+        <Btn wide data-bets-next onClick={() => (done ? close() : go(k + 1))}>{done ? "Done" : `Next · ${questions[k + 1].ask}`}</Btn>
       </div>
+    </div>
+  );
+  return (
+    <div className="relative h-dvh overflow-hidden">
+      {shut !== "open" && <div inert={shut === "going"}>{under}</div>}
+      {shut !== "shut" && sheet}
     </div>
   );
 }

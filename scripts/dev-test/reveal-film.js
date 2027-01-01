@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: the reveal and the betting sheet filmed (docs/design-round/reveal-and-bets-spec.md; src/new/dev/reveal-lab/): a row opening into its card, the next
-// ones coming in, Back putting one away, the end; and chips going on, coming off and all of it on one. From the still page: no server, no database.
+// ones coming in, Back putting one away, the end; and chips going on, coming off, all of it on one, and Done. From the still page: no server, no database.
 //   node scripts/dev-test/reveal-film.js [--only=reveal,bets] [--out=<folder, outside the repo>] [--keep] [--still]     --still: for a phone set to less motion
 // Writes <name>.webm, and <name>/0001.jpg... with <name>/times.json (ms), for a GIF (the story's are made with Pillow, which this repo has no need of).
 const fs = require("fs");
@@ -47,8 +47,10 @@ const FILMS = {
     await p.waitForTimeout(400);
     await t.tap("[data-all-in]");
     await p.waitForTimeout(1300);
+    await t.tap("[data-bets-next]"); // (nothing left: it says Done, and closes)
+    await p.waitForTimeout(700);
     t.lift();
-    await p.waitForTimeout(400);
+    await p.waitForTimeout(700);
   }],
 };
 (async () => {

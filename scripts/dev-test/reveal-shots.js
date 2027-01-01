@@ -16,6 +16,7 @@ const FRAMES = {
   list: "at=list",
   fantasy: "at=card&g=fantasy",
   "fantasy-open": "at=card&g=fantasy&who=kim",
+  "fantasy-late": "at=card&g=fantasy&late=kim,rose",
   cap: "at=card&g=cap",
   bank: "at=card&g=bank",
   confidence: "at=card&g=confidence",
@@ -37,9 +38,19 @@ const FRAMES = {
   "two-bank": "at=card&g=bank&n=2",
   "two-confidence": "at=card&g=confidence&n=2",
   "two-sheet": "at=card&g=sheet&n=2",
-  "nine-fantasy": "at=card&g=fantasy&n=9&x=10",
-  "long-fantasy": "at=card&g=fantasy&long&x=10",
-  "long-bank": "at=card&g=bank&long&x=10",
+  "twelve-fantasy": "at=card&g=fantasy&n=12",
+  "twelve-sheet": "at=card&g=sheet&n=12",
+  "twelve-bank": "at=card&g=bank&n=12",
+  "twelve-confidence": "at=card&g=confidence&n=12",
+  "twelve-outlast": "at=card&g=outlast&n=12",
+  "twelve-bingo": "at=card&g=bingo&n=12",
+  "twelve-guesses": "at=guesses&n=12",
+  // ('!': slid as far as it goes.)
+  "twelve-fantasy-slid": "!at=card&g=fantasy&n=12",
+  "twelve-sheet-slid": "!at=card&g=sheet&n=12",
+  "seven-fantasy": "at=card&g=fantasy&n=7",
+  "long-fantasy": "at=card&g=fantasy&long",
+  "long-bank": "at=card&g=bank&long",
   "bets-open": "at=bets",
   "bets-face": "at=bets&on=mike",
   "bets-forty": "at=bets&on=mike&put=mike:20.20",
@@ -62,10 +73,11 @@ const FRAMES = {
   for (const [name, q] of Object.entries(FRAMES)) {
     if (only.length && !only.includes(name)) continue;
     await b.page.setViewportSize({ width: W, height: H });
-    await b.page.goto(`${s.url}?${q}`, { waitUntil: "load" });
+    await b.page.goto(`${s.url}?${q.replace("!", "")}`, { waitUntil: "load" });
     await b.page.locator("[data-lab]").first().waitFor({ timeout: 15000, state: "attached" }).catch(() => {});
     await b.page.evaluate(() => document.fonts.ready);
     await b.page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+    if (q[0] === "!") await b.page.evaluate(() => document.querySelectorAll("[data-slides]").forEach((e) => (e.scrollLeft = e.scrollWidth)));
     await b.page.waitForTimeout(250);
     await b.page.screenshot({ path: path.join(OUT, `${name}.png`) });
     const h = await b.page.evaluate(() => document.scrollingElement.scrollHeight);

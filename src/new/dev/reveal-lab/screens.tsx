@@ -197,11 +197,14 @@ export function GuessesPage({ night, end, at, of, onList }: { night: Night; end:
         <p className="type-kicker text-muted-foreground">{`Your guesses · ${night.episode}`}</p>
         <div className="mt-2.5"><Headline>{`${right(night.guesses)} of ${told(night.guesses)} right`}</Headline></div>
         {counts.length > 1 && (
-          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-2 max-[375px]:gap-x-2.5" data-right-of>
-            {counts.map((c) => (
-              <span key={c.id} className="flex items-center gap-1.5"><Avatar id={c.id} name={c.name} size={26} bot={c.bot} /><b className="type-num text-num">{c.n}</b></span>
-            ))}
-          </p>
+          // (One line however many there are: past what fits, yours stays put and the rest slide.)
+          <div className="-mx-4 mt-3 overflow-x-auto overscroll-x-contain [scrollbar-width:none]" data-right-of>
+            <p className="flex w-max gap-x-4 px-4 max-[375px]:gap-x-2.5">
+              {counts.map((c, i) => (
+                <span key={c.id} className={`flex flex-none items-center gap-1.5 ${i || counts.length < 7 ? "" : "sticky left-4 z-10 bg-background shadow-[8px_0_0_var(--background),-16px_0_0_var(--background)]"}`}><Avatar id={c.id} name={c.name} size={26} bot={c.bot} /><b className="type-num text-num">{c.n}</b></span>
+              ))}
+            </p>
+          </div>
         )}
         <div className="mt-4 grid grid-cols-[minmax(0,.82fr)_minmax(0,1.3fr)] gap-3 pb-1.5 text-detail font-bold"><span>What happened</span><span>You said</span></div>
         <ul className="pb-2">{night.guesses.map((g) => <GuessRow key={g.ask} g={g} />)}</ul>

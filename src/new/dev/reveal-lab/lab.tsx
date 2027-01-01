@@ -4,7 +4,7 @@
 // no server and no database: scripts/dev-test/lab-static.js reveal-lab; every picture: scripts/dev-test/reveal-shots.js; moving: scripts/dev-test/reveal-film.js.
 //
 //   ?at=list|card|guesses|play   &ep=7|8   &g=fantasy|cap|bank|confidence|pool|outlast|traitors|sheet|seasonpred|bingo   &who=kim (somebody tapped)
-//   &n=2 (the two of you) &n=9   &long (long names)   &due (a move is due) &nothing (no next episode yet)
+//   &n=2 (the two of you) &n=12 (a crowd)   &late=kim,rose (who hasn't watched yet: g=fantasy or cap)   &long (long names)   &due (a move is due) &nothing (no next episode yet)
 //   ?at=bets|watch|football   &q=0..3   &on=mike   &put=mike:20.20,jelly:50 | mike:all   &also (something on the other questions)
 import { Betting, Football, WatchAlong } from "./bet-screens";
 import { nightOf } from "./model";
@@ -26,21 +26,23 @@ const CSS = `
 @container (min-aspect-ratio: 8/5) { .rv-photo { width: min(100%, 150cqh); mask-image: linear-gradient(90deg, #000 60%, transparent); } }
 @container (max-aspect-ratio: 10/27) { .rv-piece:not(.rv-big) > .rv-photo { mask-image: linear-gradient(0deg, #000 70%, transparent); } }
 @container (max-aspect-ratio: 10/34) { .rv-big > .rv-photo { mask-image: linear-gradient(0deg, #000 70%, transparent); } }
-@container (max-height: 58px) { .rv-worth { top: 5px; font-size: 15px; line-height: 1; } .rv-big .rv-worth { font-size: 18px; } .rv-tag { top: 2px; } }
+@container (max-height: 58px) { .rv-worth { top: 5px; font-size: 15px; line-height: 1; } .rv-big .rv-worth { font-size: 18px; } .rv-big .rv-tag { font-size: 13px; line-height: 17px; padding-inline: 3px; } }
 @media (max-height: 690px) { .rv-stand { width: 36px !important; height: 36px !important; } .rv-stand-big { width: 46px !important; height: 46px !important; } .rv-unit { display: none; } .rv-head { font-size: 28px; } }
 @keyframes rv-grow { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes rv-drop { from { transform: translateY(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes rv-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes rv-down { from { transform: none; } to { transform: translateY(100%); } }
 .rv-fresh .rv-grow { animation: rv-grow 620ms cubic-bezier(.16,1,.3,1) both; animation-delay: calc(120ms + var(--i, 0) * 45ms); }
 .rv-fresh .rv-drop { animation: rv-drop 420ms cubic-bezier(.16,1,.3,1) both; animation-delay: calc(120ms + var(--i, 0) * 45ms); }
 .rv-up { animation: rv-up 260ms cubic-bezier(.16,1,.3,1) both; }
-@media (prefers-reduced-motion: reduce) { .rv-fresh .rv-grow, .rv-fresh .rv-drop, .rv-up { animation: none; } }`;
+.rv-down { animation: rv-down 300ms cubic-bezier(.4,0,.9,.6) both; }
+@media (prefers-reduced-motion: reduce) { .rv-fresh .rv-grow, .rv-fresh .rv-drop, .rv-up, .rv-down { animation: none; } }`;
 
 function Frame({ q }: { q: Q }) {
   if (q.at === "bets") return <Betting q={q} />;
   if (q.at === "watch") return <WatchAlong q={q} />;
   if (q.at === "football") return <Football q={q} />;
-  const night = nightOf(Number(q.ep ?? 7), { people: Number(q.n ?? 6), long: "long" in q });
+  const night = nightOf(Number(q.ep ?? 7), { people: Number(q.n ?? 6), long: "long" in q, late: q.late?.split(",") });
   const news = night.cards.filter((c) => c.news);
   const end = <End name="Survivor" watch={"nothing" in q ? null : `Episode ${night.n + 1}`} move={"due" in q ? "Pick somebody new for Brady" : null} />;
   if (q.at === "list") return <ListPage night={night} />;

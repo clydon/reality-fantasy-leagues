@@ -2,7 +2,7 @@
 // tests/reveal-lab.test.js reads it. Two nights of a real season by the engine (night.json: scripts/dev-test/reveal-world.js facts), with made-up people.
 import NIGHTS from "./night.json";
 
-export type Who = { id: string; name: string; you?: boolean; bot?: boolean; total: string; place: number; was: number };
+export type Who = { id: string; name: string; you?: boolean; bot?: boolean; total: string; place: number; was: number; /** How far they've got, where that's short of this one: in their place's place. */ upTo?: string };
 /** One thing stacked in somebody's column: whose face, how much it was worth (its height), and how it came out. */
 export type Slice = { key: string; name: string; photo?: string | null; size: number; worth?: string; tag?: string; state?: "right" | "wrong" | "gone" };
 export type Cell = { name: string; photo?: string | null; tag?: string; state?: "right" | "wrong" | "gone" };
@@ -53,11 +53,11 @@ export const th = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ([
 const WORD = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 
 type Scored = [string, number, [string, number][]];
-type Row = { who: string; place: number; placeWas: number; total: number; was: number; started?: Scored[]; bench?: Scored[]; bets?: Record<string, [string, number]>; at?: [string, number][] | null; of?: number | null; said?: (string | null)[]; picks?: (string | null)[]; team?: string[] };
+type Row = { who: string; place: number; placeWas: number; total: number; was: number; started?: Scored[]; bench?: Scored[]; bets?: Record<string, [string, number]>; at?: [string, number][] | null; of?: number | null; said?: (string | null)[]; picks?: (string | null)[]; team?: string[]; /** Hasn't watched this one: nothing of their night is said, and their total is where they've got to. */ late?: boolean };
 type Kept = { nights: Record<string, { immunity: string[]; idol: boolean; out: string[]; gone: Record<string, number>; happened: [string, string[]][]; games: Record<string, Row[]> }>; cast: Record<string, { name: string; photo: string | null }> };
 const KEPT = NIGHTS as unknown as Kept;
 
-const NAMES: Record<string, string> = { jo: "Jo", rose: "Rose", dev: "Dev", kim: "Kim", mo: "Mo", max: "Max", bea: "Bea", theo: "Theo", ash: "Ash" };
+const NAMES: Record<string, string> = { jo: "Jo", rose: "Rose", dev: "Dev", kim: "Kim", mo: "Mo", max: "Max", bea: "Bea", theo: "Theo", ash: "Ash", nia: "Nia", lou: "Lou", gus: "Gus" };
 const LONG: Record<string, string> = { rose: "Bartholomew", kim: "Mary-Catherine", mo: "Alexandria" };
 const GAMES: Record<string, [string, string]> = {
   fantasy: ["Fantasy league", "#5089c9"],
@@ -75,6 +75,7 @@ const UNIT: Record<string, string> = { bank: "to bet", pool: "in a row", bingo: 
 /** Whose points count twice, in a shared draft: your first pick until you choose. */
 const CAPTAIN: Record<string, number> = { jo: 0, rose: 0, dev: 1, kim: 0, mo: 1, max: 2 };
 const ODDS = 3;
+const LATE = "Hasn’t watched yet";
 /** The free chips of each episode: the first to go when a bet's lost. */
 export const FREE = 100;
 const SQUARES = ["A blindside", "Somebody cries", "“Dig deep”", "An idol hunt", "Rice runs low", "A puzzle decides it", "Somebody can’t swim", "A nap at camp", "Votes read twice"];
@@ -91,8 +92,44 @@ const CALLS: Record<number, [string, string, string, string, number][]> = {
   8: [["Who wins immunity?", "", "jelly-loblack", "Watch along", 20], ["Does Devin get a vote?", "No", "No", "Watch along", 20]],
 };
 
+/** Six more, for a crowd: made up by hand, and what each comes to is worked out the same way as everybody's. */
+const CROWD: { who: string; was: number; team: string[]; guesses: [number, (string | null)[]]; bank: [number, Record<string, [string, number]>]; sure: number | null; card: number[]; line: number[]; lines: [number, number] }[] = [
+  { who: "bea", was: 49, team: ["devin-way", "kristin-flickinger", "carter-krull"], guesses: [5, ["brady-booker", "jelly-loblack", "no"]], bank: [310, { boot: ["devin-way", 150] }], sure: 4, card: [2, 4, 7], line: [], lines: [2, 2] },
+  { who: "theo", was: 52, team: ["lewis-kelly", "maggie-nestor", "brady-booker"], guesses: [4, ["lewis-kelly", "mike-pinsky", "no"]], bank: [120, { imm: ["mike-pinsky", 80], idol: ["no", 40] }], sure: null, card: [6, 7, 8, 1], line: [6, 7, 8], lines: [1, 2] },
+  { who: "ash", was: 44, team: ["danny-kilby", "thien-an-nguyen"], guesses: [3, ["kristin-flickinger", "maggie-nestor", "no"]], bank: [540, { boot: ["lewis-kelly", 300] }], sure: 2, card: [0, 8], line: [], lines: [2, 2] },
+  { who: "nia", was: 48, team: ["maggie-nestor", "danny-kilby", "lewis-kelly"], guesses: [6, ["maggie-nestor", "mike-pinsky", "yes"]], bank: [205, { boot: ["brady-booker", 50] }], sure: 9, card: [3, 5, 6], line: [], lines: [3, 3] },
+  { who: "lou", was: 47, team: ["carter-krull", "kristin-flickinger", "brady-booker"], guesses: [4, ["danny-kilby", "carter-krull", "yes"]], bank: [90, { imm: ["jelly-loblack", 190] }], sure: 5, card: [1, 3], line: [], lines: [0, 0] },
+  { who: "gus", was: 41, team: ["thien-an-nguyen", "lewis-kelly"], guesses: [5, [null, null, null]], bank: [400, {}], sure: 10, card: [0, 2, 5], line: [], lines: [1, 1] },
+];
+const crowdOf = (who: string) => CROWD.find((c) => c.who === who);
+/** One of them in one game on one night, `like` being somebody whose people they have where what they'd have isn't said. */
+function crowd(n: number, id: string, c: (typeof CROWD)[number], like: Row): Row {
+  const is = truth(n), t = KEPT.nights[n], won = (l: number[]) => l.reduce((a, b) => a + b, 0);
+  const made = (was: number, night: number, more: Partial<Row>): Row => ({ who: c.who, place: 0, placeWas: 0, was, total: was + night, ...more });
+  if (id === "fantasy" || id === "cap") {
+    const did = new Map([...t.games.fantasy, ...t.games.cap].flatMap((r) => [...(r.started ?? []), ...(r.bench ?? [])]).map((x) => [x[0], x]));
+    const started = c.team.map((x) => did.get(x)).filter((x): x is Scored => !!x).slice(0, id === "cap" ? 2 : 3);
+    return made(id === "cap" ? c.was - 12 : c.was, won(started.map((x) => x[1])), { started });
+  }
+  if (id === "sheet") return made(c.guesses[0], won([2, 2, 1].map((p, i) => (is[["boot", "imm", "idol"][i]].includes(c.guesses[1][i] ?? "") ? p : 0))), { said: c.guesses[1] });
+  if (id === "bank") {
+    const nets = Object.entries(c.bank[1]).map(([k, [x, stake]]) => (is[k].length ? betNet(is[k].includes(x), stake, k === "idol" ? 2 : ODDS) : 0));
+    return made(c.bank[0], won(nets) + Math.min(FREE, -won(nets.filter((x) => x < 0))), { bets: c.bank[1] });
+  }
+  if (id === "confidence") {
+    const at = c.sure ? t.out.map((x, i): [string, number] => [x, ((c.sure! + i * 4 - 1) % 12) + 1]) : null;
+    return made(c.was + 32, won((at ?? []).map(([, p]) => 19 - p)), { at, of: 13 });
+  }
+  // (Outlast: as somebody of the six has done, with two others of those still in.)
+  const still = Object.keys(KEPT.cast).filter((x) => !t.gone[x]), at = CROWD.indexOf(c) * 5;
+  const team = id === "outlast" && like.team ? { team: [...like.team.filter((x) => t.gone[x]), still[at % still.length], still[(at + 2) % still.length]].slice(0, 3) } : {};
+  return { ...structuredClone(like), ...team, who: c.who };
+}
+
 const person = (id: string) => KEPT.cast[id] ?? { name: id, photo: null };
 const face = (id: string) => ({ name: person(id).name, photo: person(id).photo });
+/** A yes or a no standing on its own in a column says to what. */
+const staked = (k: string, x: string) => (k === "idol" ? { name: x === "yes" ? "An idol" : "No idol", photo: null } : answer(x));
 /** A plain answer, or one of theirs. */
 const answer = (x: string) => (KEPT.cast[x] ? face(x) : { name: x[0].toUpperCase() + x.slice(1), photo: null });
 const and = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}` : (l[0] ?? ""));
@@ -106,14 +143,19 @@ export const inOrder = <T extends { who: string; place: number }>(rows: T[]): T[
 
 function foot(rows: Row[], called: (id: string) => string): [string, string] {
   const me = rows.find((r) => r.who === "jo")!;
-  const of = ` of ${rows.length}`;
-  const where = me.place < me.placeWas ? `Up to ${th(me.place)}${of}` : me.place > me.placeWas ? `Down to ${th(me.place)}${of}` : `Still ${th(me.place)}${of}`;
-  const others = rows.filter((r) => r !== me);
+  const late = rows.some((r) => r.late);
+  const of = late ? " so far" : ` of ${rows.length}`;
+  const where = me.place < me.placeWas ? `Up to ${th(me.place)}${of}` : me.place > me.placeWas ? `Down to ${th(me.place)}${of}` : `${late ? "" : "Still "}${th(me.place)}${of}`;
+  const others = rows.filter((r) => r !== me && !r.late);
   const level = others.filter((r) => r.total === me.total);
   const ahead = others.filter((r) => r.total > me.total).sort((a, b) => a.total - b.total)[0];
   const behind = others.filter((r) => r.total < me.total).sort((a, b) => b.total - a.total)[0];
-  const name = (r: Row) => called(r.who);
-  const gap = level.length ? `Level with ${level.length > 2 ? `${level.length} others` : and(level.map(name))}` : ahead ? `${num(ahead.total - me.total)} behind ${name(ahead)}` : behind ? `${num(me.total - behind.total)} ahead of ${name(behind)}` : "";
+  // (Two level with each other are both named where there's room; else whoever stands nearest you.)
+  const name = (r: Row) => {
+    const same = inOrder(others.filter((x) => x.total === r.total)).map((x) => called(x.who));
+    return same.length === 2 && same.join("").length < 12 ? and(same) : same[0];
+  };
+  const gap = level.length ? `Level with ${level.length > 2 ? `${level.length} others` : and(level.map((r) => called(r.who)))}` : ahead ? `${num(ahead.total - me.total)} behind ${name(ahead)}` : behind ? `${num(me.total - behind.total)} ahead of ${name(behind)}` : "";
   return [where, gap];
 }
 const moved = (me: Row) => me.place !== me.placeWas;
@@ -125,25 +167,30 @@ const truth = (n: number) => {
   return { boot: t.out, imm: t.immunity, idol: [t.idol ? "yes" : "no"] } as Record<string, string[]>;
 };
 
-export function nightOf(n: number, { people = 6, long = false }: { people?: number; long?: boolean } = {}): Night {
+/** `late`: who hasn't watched it yet (drawn in the two games of points). They stand after everybody who has, with no place of their own, and everybody else's is among those who have. */
+export function nightOf(n: number, { people = 6, long = false, late = [] }: { people?: number; long?: boolean; late?: string[] } = {}): Night {
   const t = KEPT.nights[n];
   const is = truth(n);
   const outNames = t.out.map((x) => person(x).name);
   const name = (id: string) => (long && LONG[id]) || NAMES[id];
   const rowsOf = (id: string): Row[] => {
     let rows = structuredClone(t.games[id]);
-    if (people > 6) rows = [...rows, ...(["bea", "theo", "ash"].map((w, i) => ({ ...structuredClone(rows[i + 1]), who: w, total: rows[i + 1].total - 3 - i, was: rows[i + 1].was - 2 })))];
+    if (people > 6) rows = [...rows, ...CROWD.slice(0, people - 6).map((c, i) => crowd(n, id, c, rows[(i + 1) % 6]))];
+    // (Somebody with no list is in the six; the two of you both have one.)
+    if (people === 2 && id === "confidence") rows = rows.map((r) => (r.who === "rose" && !r.at ? { ...r, total: r.was + 11, at: [[t.out[0], 8]] } : r));
     if (people === 2) rows = rows.filter((r) => r.who === "jo" || r.who === "rose");
-    if (id === "bingo") rows = rows.map((r) => ({ ...r, was: LINES[n]?.[r.who]?.[0] ?? 0, total: LINES[n]?.[r.who]?.[1] ?? 0 }));
+    if (id === "bingo") rows = rows.map((r) => ({ ...r, was: (LINES[n]?.[r.who] ?? crowdOf(r.who)?.lines)?.[0] ?? 0, total: (LINES[n]?.[r.who] ?? crowdOf(r.who)?.lines)?.[1] ?? 0 }));
     // (The engine has no captain yet: theirs counted once more here, this episode's and the one before it's.)
     if (id === "fantasy") {
       const more = (r?: Row) => r?.started?.[CAPTAIN[r.who] ?? 0]?.[1] ?? 0;
       const before = (r: Row) => more(KEPT.nights[n - 1]?.games.fantasy.find((x) => x.who === r.who));
       rows = rows.map((r) => ({ ...r, was: r.was + before(r), total: r.total + before(r) + more(r) }));
     }
-    return places(rows);
+    const points = id === "fantasy" || id === "cap";
+    const behind = points ? rows.filter((r) => late.includes(r.who)).sort((a, b) => b.was - a.was) : [];
+    return [...places(rows.filter((r) => !behind.includes(r))), ...behind.map((r, i) => ({ who: r.who, total: r.was, was: r.was, place: rows.length + i, placeWas: rows.length + i, late: true }))];
   };
-  const who = (r: Row, total = num(r.total)): Who => ({ id: r.who, name: name(r.who), you: r.who === "jo", bot: r.who === "max", total, place: r.place, was: r.placeWas });
+  const who = (r: Row, total = num(r.total)): Who => ({ id: r.who, name: name(r.who), you: r.who === "jo", bot: r.who === "max", total, place: r.late ? 0 : r.place, was: r.late ? 0 : r.placeWas, upTo: r.late ? `Ep ${n - 1}` : undefined });
   const cards = Object.keys(GAMES).map((id): Card => {
     const rows = rowsOf(id);
     const me = rows.find((r) => r.who === "jo")!;
@@ -157,15 +204,17 @@ export function nightOf(n: number, { people = 6, long = false }: { people?: numb
       const mine = scored(me);
       const sum = mine.reduce((s, x) => s + x.p, 0);
       const more = rows.filter((r) => r !== me && night(r) > sum).length, same = rows.filter((r) => r !== me && night(r) === sum).length;
-      const how = more ? `${th(more + 1)} most tonight` : same ? "nobody had more" : "the most tonight";
+      const tonight = rows.some((r) => r.late) ? "so far" : "tonight"; // (never a word that somebody who hasn't watched could make untrue)
+      const how = more ? `${th(more + 1)} most ${tonight}` : same ? `nobody ${tonight === "tonight" ? "had more" : "has more so far"}` : `the most ${tonight}`;
       const best = [...mine].sort((a, b) => b.p - a.p)[0];
       const gone = mineOut([...mine.map((x) => x.id), ...(me.bench ?? []).map((x) => x[0])]);
       return {
         ...base, kind: "stack", news: moved(me) || gone.length > 0,
         headline: `${num(sum)} points, ${how}`,
-        line: gone.length ? `${num(sum)} points, lost ${person(gone[0]).name}` : `${num(sum)} points, ${how.replace("the most", "most").replace("nobody had more", "most tonight")}`,
+        line: gone.length ? `${num(sum)} points, lost ${person(gone[0]).name}` : `${num(sum)} points, ${how.replace("the most", "most").replace(/^nobody ha.*/, `most ${tonight}`)}`,
         about: best ? face(best.id) : null,
         cols: cols((r) => {
+          if (r.late) return { none: LATE, says: "hasn’t watched yet" };
           const all = scored(r);
           const s = (x: (typeof all)[number]): Slice => ({ key: x.id, ...face(x.id), size: Math.abs(x.p), worth: num(x.p), tag: x.twice ? "×2" : undefined, state: x.p <= 0 ? "gone" : undefined });
           return {
@@ -180,22 +229,22 @@ export function nightOf(n: number, { people = 6, long = false }: { people?: numb
       };
     }
     if (id === "bank") {
-      const ASK: Record<string, string> = { boot: "to go home", imm: "to win immunity", idol: "on an idol" };
+      const ASK: Record<string, string> = { boot: ", to go home", imm: ", to win immunity", idol: "" };
       const bets = (r: Row) => Object.entries(r.bets ?? {}).map(([k, [x, stake]]) => ({ k, x, stake, off: !is[k].length, right: is[k].includes(x), net: is[k].length ? betNet(is[k].includes(x), stake, k === "idol" ? 2 : ODDS) : 0 }));
       const won = bets(me).filter((b) => b.right), e = night(me);
       const good = [...won].sort((a, b) => b.net - a.net)[0];
       const first = good ?? [...bets(me)].sort((a, b) => b.stake - a.stake)[0];
-      const head = good ? `${answer(good.x).name} won you ${num(good.net)}` : e < 0 ? `You lost ${num(-e)}` : bets(me).length ? "Your free chips covered it" : "No bets tonight";
+      const head = good ? `${staked(good.k, good.x).name} won you ${num(good.net)}` : e < 0 ? `You lost ${num(-e)}` : bets(me).length ? "Your free chips covered it" : "No bets tonight";
       return {
-        ...base, kind: "lane", news: moved(me) || e !== 0, headline: head, line: head === "Your free chips covered it" ? "Free chips covered it" : head, about: first ? { ...answer(first.x), gone: !first.right } : null,
+        ...base, kind: "lane", news: moved(me) || e !== 0, headline: head, line: head === "Your free chips covered it" ? "Free chips covered it" : head, about: first ? { ...staked(first.k, first.x), gone: !first.right } : null,
         cols: cols((r) => {
           const had = r.was + FREE, mine = bets(r).sort((a, b) => Number(a.right) - Number(b.right) || a.stake - b.stake);
           return {
             top: mine.length ? plus(night(r)) : undefined,
             none: mine.length ? undefined : "No bets",
-            slices: mine.map((b) => ({ key: b.k, ...answer(b.x), size: b.stake / had, worth: b.right ? plus(b.net) : num(b.stake), tag: b.stake >= had ? "All in" : undefined, state: b.off ? undefined : b.right ? "right" : "wrong" })),
+            slices: mine.map((b) => ({ key: b.k, ...staked(b.k, b.x), size: b.stake / had, worth: b.right ? plus(b.net) : num(b.stake), tag: b.stake >= had ? "All in" : undefined, state: b.off ? undefined : b.right ? "right" : "wrong" })),
             says: mine.length ? `${plus(night(r))}, bet ${num(mine.reduce((s, b) => s + b.stake, 0))} of ${num(had)}` : "no bets",
-            lines: mine.map((b) => ({ ...answer(b.x), photo: answer(b.x).photo ?? null, why: `${num(b.stake)} of ${num(had)}, ${ASK[b.k]}${b.off ? ": it didn’t count, so it came back" : ""}`, p: b.net })).reverse(),
+            lines: mine.map((b) => ({ ...staked(b.k, b.x), photo: staked(b.k, b.x).photo ?? null, why: `${num(b.stake)} of ${num(had)}${ASK[b.k]}${b.off ? ": it didn’t count, so it came back" : ""}`, p: b.net })).reverse(),
           };
         }),
       };
@@ -256,7 +305,7 @@ export function nightOf(n: number, { people = 6, long = false }: { people?: numb
         cols: inOrder(rows.map((r) => ({ ...r, place: -new Set((r.said ?? []).filter((x) => !t.gone[x!])).size }))).map((r) => ({ slices: [], who: { ...who(r), total: `${new Set((r.said ?? []).filter((x) => !t.gone[x!])).size} of ${new Set(r.said ?? []).size}`, place: 0, was: 0 }, ...((r: Row) => ({ cells: (r.said ?? []).map((x) => ({ ...face(x!), state: t.gone[x!] ? "gone" : undefined, tag: t.gone[x!] === n ? "Out" : t.gone[x!] ? `Ep ${t.gone[x!]}` : undefined })), says: `${person(r.said![0]!).name} to win` }))(r) })),
       };
     }
-    const card = n === 7 ? BINGO : NO_LINE, mine = card.jo.line.length > 0;
+    const card = { ...(n === 7 ? BINGO : NO_LINE), ...Object.fromEntries(CROWD.map((c) => [c.who, { on: c.card, line: c.line }])) }, mine = card.jo.line.length > 0;
     return {
       ...base, kind: "bingo", news: mine, headline: mine ? "You got a line" : "No line this time", line: mine ? "You got a line" : "No line this time", about: { name: "Your card", photo: null, squares: card.jo },
       cols: cols((r) => (card[r.who] ? { bingo: { ...card[r.who], words: r.who === "jo" ? SQUARES : undefined }, says: card[r.who].line.length ? "a line" : "no line" } : { none: "No card", says: "no card" })),
@@ -285,6 +334,6 @@ export function nightOf(n: number, { people = 6, long = false }: { people?: numb
     if (c) { const ok = is[k].includes(c[2]); say(ask, is[k], { ...answer(c[2]), state: !is[k].length ? "open" : ok ? "right" : "wrong", paid: !is[k].length ? "0" : plus(betNet(ok, c[4], ODDS)), from: c[3] }); }
   });
   for (const [ask, was, said, from, p] of (CALLS[n] ?? []).filter(([a]) => !ASKS.some(([, x]) => x === a))) say(ask, [was], { ...answer(said), state: was === said ? "right" : "wrong", paid: plus(was === said ? p : -p), from });
-  const rightOf = inOrder(rowsOf("sheet")).map((r) => ({ id: r.who, name: name(r.who), bot: r.who === "max", n: r.who === "jo" ? guesses.flatMap((g) => g.said).filter((s) => s.state === "right").length : ["boot", "imm", "idol"].filter((k, i) => r.said?.[i] && is[k].includes(r.said[i]!)).length + Object.entries(t.games.bank.find((b) => b.who === r.who)?.bets ?? {}).filter(([k, [x]]) => is[k].includes(x)).length }));
+  const rightOf = inOrder(rowsOf("sheet")).map((r) => ({ id: r.who, name: name(r.who), bot: r.who === "max", n: r.who === "jo" ? guesses.flatMap((g) => g.said).filter((s) => s.state === "right").length : ["boot", "imm", "idol"].filter((k, i) => r.said?.[i] && is[k].includes(r.said[i]!)).length + Object.entries(rowsOf("bank").find((b) => b.who === r.who)?.bets ?? {}).filter(([k, [x]]) => is[k].includes(x)).length }));
   return { n, episode: `Episode ${n}`, headline, cards: [...cards].sort((a, b) => order(a) - order(b)), guesses, rightOf };
 }

@@ -4,7 +4,9 @@
 import { BetSheet, LiveTable } from "./bets";
 import type { Bets, Question } from "./bet-model";
 import { Avatar } from "../../ui/bars";
+import { nightOf } from "./model";
 import NIGHTS from "./night.json";
+import { End, GuessesPage } from "./screens";
 
 type Q = Record<string, string | undefined>;
 const CAST = NIGHTS.cast as Record<string, { name: string; photo: string | null }>;
@@ -25,7 +27,10 @@ const put = (q: string, s: string | undefined, all: number): Bets => (s ? { [q]:
 export function Betting({ q }: { q: Q }) {
   const k = Number(q.q ?? 0);
   const own = put(k < 2 ? QUESTIONS[k].id : "boot", q.put, BANK + FREE);
-  return <BetSheet title="Episode 8 bets" until="Change them till you watch" questions={QUESTIONS} bank={BANK + FREE} free={FREE} at={k} on={q.on ? idOf(q.on) : null} start={{ ...own, ...("also" in q ? { imm: { [idOf("maggie")]: [100] } } : {}) }} />;
+  // (Opened from the end of the night before's reveal, and back to it: with the bets in, Watch is next.)
+  const night = nightOf(7), last = night.cards.filter((c) => c.news).length + 1;
+  const under = <GuessesPage night={night} at={last} of={last} end={<End name="Survivor" watch="Episode 8" />} />;
+  return <BetSheet title="Episode 8 bets" under={under} until="Change them till you watch" questions={QUESTIONS} bank={BANK + FREE} free={FREE} at={k} on={q.on ? idOf(q.on) : null} start={{ ...own, ...("also" in q ? { imm: { [idOf("maggie")]: [100] } } : {}) }} />;
 }
 
 const Said = ({ who, name, children }: { who: string; name: string; children: string }) => (

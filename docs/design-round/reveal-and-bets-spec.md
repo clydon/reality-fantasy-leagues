@@ -55,6 +55,18 @@ the picture; where that leaves you ("Up to 2nd of 6", "10 behind Kim"); and the 
 At the foot of each column: their face on their own color, their name, what they have now, their place and which way it went. Tapping somebody's
 column brings up their night, line by line, with why each one scored. Tapping it again, or Close, puts it away.
 
+**Two, six, twelve or more.** The user's rule: "the design works for 2, 6, 12, or more while still looking beautiful". Two are a half each. Up to six share the
+width. From seven on, yours stays put and the rest slide sideways under it, four and a half of them beside you on any phone, so the last one is always cut by the
+edge and it's plain there's more. In a grid the questions stay put too. Everybody's count over Your guesses is one line that slides the same way. The line under the
+picture names both where two are level ("26 ahead of Kim and Mo") and there's room, else whoever stands nearest you.
+
+**Marks.** ×2 and All in are one mark: small, dark, white and slanted, flush in the face's top left corner. It's the captain's own (`CaptainTag` in
+`src/new/ui/captain.tsx` on `captain`), never a white block. A yes or a no standing on its own in a column says to what: "No idol", "An idol".
+
+**Somebody who hasn't watched yet** stands after everybody who has: their face, the total they've got to, "Ep 6" where a place would be, and "Hasn't watched yet"
+where their stack would be. Everybody else's place is among the ones who've watched, and every word says so: "28 points, the most so far", "1st so far", "26
+ahead of Mo" (never the gap to somebody who hasn't watched). Tapping them says the same and nothing more.
+
 ### Five pictures
 
 | Picture | How it's read | Games drawn with it |
@@ -140,6 +152,10 @@ tray of chips.
 The chips are the bet. There's no Place button, and nothing closes at the first amount: it can be changed until its own time runs out, which is when you
 start the episode for the bets before it, and its own clock for the ones during it.
 
+**The button** under the sheet is the next question by name. On the last question, and whenever there's nothing left to bet, it says **Done** and closes the sheet, so
+all in is never a dead end (1181). The tabs still go to any question. With nothing left the tray there says "Nothing left. Take some back first." and a chip taken
+back makes room. It closes onto the page it was opened from; after a reveal that's the end, where Watch is now the yellow button.
+
 **One kind of money.** One number on the tray: **550**, and under it **100 free**. The free ones go first and are lost first, which is already the
 engine's rule (`bonusCovered`), so nothing about them has to be explained. After a loss they cover, the card says "Your free chips covered it".
 "Bonus bets" stops being a name anybody has to learn.
@@ -158,7 +174,8 @@ Faces are in the order of their names and never move because of a bet.
 |---|---|---|
 | Six people | As drawn | `fantasy`, `bank`, `confidence` |
 | Two | Two halves, both large | `two-fantasy`, `two-bank`, `two-confidence`, `two-sheet` |
-| Eight or more | Yours stays put and the rest slide under it sideways | `nine-fantasy` |
+| Seven or more | Yours stays put and the rest slide under it sideways | `seven-fantasy`, `twelve-fantasy`, `twelve-sheet`, `twelve-bank`, `twelve-confidence`, `twelve-outlast`, `twelve-bingo`, `twelve-guesses`; slid to the end: `twelve-fantasy-slid`, `twelve-sheet-slid` |
+| Two haven't watched yet | They stand last, with where they've got to and "Hasn't watched yet". "The most so far" | `fantasy-late` |
 | A computer player | Its robot face on gray, and otherwise as anybody | Max, in all of them |
 | Somebody who didn't answer | An empty column: "No bets", "No list", "No pick", "No card" | Mo in `bank`, Rose in `confidence` |
 | A tie | Both get the same place; the line under says "Level with Rose" | `sheet`, `bingo` |
@@ -171,8 +188,8 @@ Faces are in the order of their names and never move because of a bet.
 | You didn't play this one | It's in No change, and says "No bets tonight" | |
 | A secret role | The card says it's only for you. Everybody else's is their people and nothing more | `traitors` |
 
-Not drawn: more than twelve people, a game's last episode (the winner's card stays as it is), a sport's reveal, and somebody who hasn't watched yet
-(section 9 says what their column has to do).
+Not drawn: a game's last episode (the winner's card stays as it is), a sport's reveal, and somebody who hasn't watched yet in the games that aren't points (the
+same rule, and the same words in their column).
 
 ## 8. What it's made from
 
@@ -199,7 +216,7 @@ your own answers with what each came to.
 | Everybody's people, and when each left | Outlast, Secret Traitors | The state's owners and `exitEpisodeId` |
 | Everybody's bingo cards | Bingo | The bingo route, each of them by its own player |
 | Watch along calls | Your guesses | The calls route. They aren't in the reveal at all |
-| Whose points were doubled | Fantasy league | The captain being built now. Until then the lab doubles them itself |
+| Whose points were doubled | Fantasy league | The captain, built on `captain`. The lab doubles them itself |
 
 **Rules the routes have to keep:**
 
