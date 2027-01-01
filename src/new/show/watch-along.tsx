@@ -228,7 +228,7 @@ const AFTER = { maxMs: 30 * 60_000 };
 
 
 export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = false, lobby = null, onClose }: { show: ShowData; episode: number; planId: string | null; make?: boolean; /** Come to from a lobby: the clock and everybody's comments, with nothing of a couch's (../lobbies/watching.tsx). */ lobby?: FromLobby | null; onClose: () => void }) {
-  const say = useSay();
+  const words = useSay();
   // What was in your hands when the phone closed the app in the middle, there again as it's opened on it (in-hand.ts): the line half typed, Score it's words, the
   // stages or a sheet open, a door's look.
   useHand();
@@ -2194,7 +2194,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       <div data-watch-pane className="relative mt-2 min-h-0 flex-1 overflow-y-auto">
           <div data-watch-early className="mx-4 mt-3 flex flex-col items-center gap-2 rounded-[4px] bg-card px-4 py-7">
             <span className="type-num text-[88px] leading-[.9]">{runtimeText(Math.max(0, (airFrom ?? clock.since!) - now))}</span>
-            <span className="text-row text-muted-foreground">until {say.ep(n)} airs</span>
+            <span className="text-row text-muted-foreground">until {words.ep(n)} airs</span>
             {watchers.list.length > 0 && (
               <span className="mt-2 flex items-center gap-2 text-row">
                 <span className="flex">{watchers.list.slice(0, 3).map((w) => <span key={w.userId} className="-mr-1.5"><Avatar id={w.userId} name={w.name} size={22} /></span>)}</span>
@@ -2247,7 +2247,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             empty={
               (
                 <li data-watch-chat-empty className="pb-1 text-detail leading-snug text-muted-foreground">
-                  {say.as(lobby ? "Tap one as it happens. Whoever watches after you gets it right there." : toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode.")}
+                  {words.as(lobby ? "Tap one as it happens. Whoever watches after you gets it right there." : toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode.")}
                 </li>
               )
             }
