@@ -668,6 +668,20 @@ async function taped() {
     const away = (b) => b.page.goto(`${BASE}/icons/icon-192.png`).catch(() => {});
     const bank = (b) => b.page.locator("[data-mid-bank]").first().getAttribute("data-mid-bank", { timeout: 15000 }).catch(() => null);
     await watch(alex, w);
+    /** An answer given once the play had been run, and before anybody here had heard of it: back once it's heard of, and it says so. */
+    const gaveBack = async (b, x, nn, tapped, was) => {
+      seen.late++;
+      await toMoment(w, x.shutHeard + 500);
+      await b.page.waitForTimeout(14_000);
+      await b.page.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 4000 }).catch(() => {});
+      await b.page.waitForTimeout(700);
+      const row = await text(b.page, '[data-wa-row="calls"]');
+      const now = await bank(b);
+      if (/ back\b/.test(row) && now === was) seen.back++;
+      else wrong.push(`${b.who} answered ${nn} ${s(tapped - x.shuts)} after the play was run: ${was} before, ${now} after, and it says "${row.slice(0, 160)}"`);
+      console.log(`     ${nn} ${b.who} answered ${s(tapped - x.shuts)} after the play was run; once it was heard: ${row.slice(0, 120)}  (${was} before, ${now} after)`);
+      await shot(b.page, `tape-${nn}-${b.who}-back`);
+    };
     const visits = plan
       .flatMap((x, n) => {
         const up = Math.max(x.heard, x.at + 8_000);
@@ -694,9 +708,13 @@ async function taped() {
         }
         seen.asked++;
         console.log(`  ${nn} ${t2(x.at)} ${x.view.lead}. ${x.view.ask}  heard ${s(x.heard - x.at)} after the whistle, up ${s(nowIn(w) - at)} after that; ${x.shuts ? `the play that shuts it was run ${s(x.shuts - at)} after it came up, and heard ${s(x.shutHeard - x.shuts)} after that` : "never shut"}`);
-        await alex.page.locator(`${ASK} [data-mid-answer]`).nth(n % 2).click({ timeout: 4000 }).then(() => answered.add(x.id), (e) => wrong.push(`alex couldn't tap at ${nn}: ${e.message.split("\n")[0]}`));
+        const was = await bank(alex);
+        const tapped = await alex.page.locator(`${ASK} [data-mid-answer]`).nth(n % 2).click({ timeout: 4000 }).then(() => nowIn(w), (e) => (wrong.push(`alex couldn't tap at ${nn}: ${e.message.split("\n")[0]}`), null));
         await alex.page.waitForTimeout(3600);
         await shot(alex.page, `tape-${nn}-alex`);
+        // Up once the next play had been run already, ESPN being as late as it is.
+        if (tapped != null && x.shuts != null && tapped > x.shuts) await gaveBack(alex, x, nn, tapped, was);
+        else if (tapped != null) answered.add(x.id);
       } else if (k === "late") {
         await toMoment(w, at);
         await watch(riley, w);
@@ -710,21 +728,10 @@ async function taped() {
         const can = nowIn(w) < x.shutHeard && (await riley.page.locator(UP).count());
         if (can) {
           await riley.page.locator(`${ASK} [data-mid-answer]`).first().click({ timeout: 4000 });
-          const ran = nowIn(w) - x.shuts;
-          seen.late++;
+          const tapped = nowIn(w);
           await riley.page.waitForTimeout(3600);
           await shot(riley.page, `tape-${nn}-riley-late`);
-          await toMoment(w, x.shutHeard + 500);
-          await riley.page.waitForTimeout(14_000);
-          await riley.page.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 4000 }).catch(() => {});
-          await riley.page.waitForTimeout(700);
-          const row = await text(riley.page, '[data-wa-row="calls"]');
-          const now = await bank(riley);
-          const back = / back\b/.test(row) && now === was;
-          if (back) seen.back++;
-          else wrong.push(`riley answered ${nn} ${s(ran)} after the play was run: ${was} before, ${now} after, and it says "${row.slice(0, 160)}"`);
-          console.log(`     ${nn} riley answered ${s(ran)} after the play was run; once it was heard: ${row.slice(0, 120)}  (${was} before, ${now} after)`);
-          await shot(riley.page, `tape-${nn}-riley-back`);
+          await gaveBack(riley, x, nn, tapped, was);
         }
         await away(riley);
       } else if (answered.has(x.id)) {
