@@ -308,7 +308,7 @@ Each one's own options:
   bounty can't go beside cuts yet: a team knocked out still holds its castaways, so it would keep losing points. Take out the cuts,
   or the bounty"); a show nobody's voted out on (`ctx.votes`: "Nobody on this show is voted out by the others, so there's no vote
   for a bounty"), The Challenge among them.
-- **Secret roles** (A14 part 4), `score.roles: { count, name, points, on, deal, reveal, mates }` on a draft scored by `place` or
+- **Secret roles** (A14 part 4; dropped from every new game on 2026-12-31, BACKLOG 1165: start-gallery/no-screen.js), `score.roles: { count, name, points, on, deal, reveal, mates }` on a draft scored by `place` or
   `moments`: `count` of you (1 to 5, default 1; at the deal never everyone, and nobody under two seats) are dealt the role `name`
   (default "Traitor") at random once the game starts (`deal` `random`, the only one: from a seed the server keeps with the deal,
   as a draw deals). Each scores `points` (0.5 to 10, in halves) each time someone a seat without the role holds goes home (`on`

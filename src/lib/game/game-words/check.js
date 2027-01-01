@@ -746,7 +746,7 @@ function checkDraft(draft, { ctx = null, pack = null, words = '', kind, carry = 
     spec = held.spec;
     for (const w of held.out) {
       result.dropped.push({ part: w.at, value: null, why: w.why });
-      result.cantYet.push({ what: w.at, why: w.why, nearest: null });
+      result.cantYet.push({ what: w.name, why: w.why, nearest: null });
     }
     const none = noScreen(spec);
     if (none) fix.problems.push({ at: none.at, problem: none.why });

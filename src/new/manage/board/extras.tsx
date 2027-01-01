@@ -17,7 +17,6 @@ const PICS: Record<string, (b: Board) => ReactNode> = {
   captain: () => <CaptainArt times={2} small />,
   times: () => <Bars hs={[14, 14, 14, 30]} lit={3} />,
   bounty: () => <span className="flex items-center gap-2"><Theirs w={32} h={38} who={18} /><Num size={26}>+2</Num></span>,
-  traitors: () => <span className="grid size-10 place-items-center rounded-[3px] bg-foreground/[.1]"><Num size={26}>?</Num></span>,
   teams: () => <span className="flex items-center gap-1.5">{[0, 1].map((k) => <span key={k} className="contents">{k > 0 && <Num size={16} className="text-muted-foreground">VS</Num>}<span className="flex gap-0.5"><Person who={null} size={22} /><Person who={null} size={22} /></span></span>)}</span>,
   handicap: () => <span className="flex items-center gap-1.5"><Person who={null} size={30} /><Num size={26}>+2</Num></span>,
   bot: () => <Person who={BOT} size={38} />,

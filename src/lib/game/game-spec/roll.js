@@ -339,7 +339,8 @@ const TWISTS = [
     seen: (s) => isObj(s.score) && isObj(s.score.bounty),
   },
   {
-    id: 'roles', cost: 2, weight: 1, stage: false,
+    // (Dropped from every new game, BACKLOG 1165: never rolled, nor put on. One that has it reads as it did.)
+    id: 'roles', cost: 2, weight: 1, stage: false, dropped: true,
     fits: (s, pg) => !!draftOf(s) && pg.results && isObj(s.score) && ['place', 'moments'].includes(s.score.by) && !cutsOrRace(s) && !winIs(s, 'matchups', 'weeks') && (!pg.couch || pg.couch >= 3) && !draftOf(s).budget,
     apply: (s, d, pg) => ({ ...s, score: { ...s.score, roles: { count: pg.couch && pg.couch >= 6 && d.chance(0.5) ? 2 : 1, points: d.one([1, 2, 2]), on: pg.votes && d.chance(0.5) ? 'votedOut' : 'out' } } }),
     seen: (s) => isObj(s.score) && isObj(s.score.roles),
@@ -601,7 +602,7 @@ function tryRoll(pg, locks, seed, weights, most = 2) {
   const lockedLen = locks.length !== undefined ? lockedSpan(locks.length, pg, d) : null;
   if (locks.length !== undefined && !lockedLen) return null;
   const short = lockedLen ? lengthOf({ span: lockedLen }, pg) : null;
-  const locked = Array.isArray(locks.twists) ? locks.twists.map((id) => TWISTS.find((t) => t.id === id)).filter(Boolean) : null;
+  const locked = Array.isArray(locks.twists) ? locks.twists.map((id) => TWISTS.find((t) => t.id === id && !t.dropped)).filter(Boolean) : null;
   const room = short || pg.left;
   const bases = BASES.filter((b) => b.fits(pg) && (!locks.base || b.id === locks.base) && (!locks.play || b.play === locks.play) && (locks.base || !room || !b.least || room >= b.least) && (!locks.win || WINS.some((x) => x.fits(b, pg) && winMatches(x.id, locks.win, b))) && (locks.base || twistsGoOn(b, locked, pg, d, lockedLen)));
   const base = d.weighed(bases, (b) => b.weight * tasteTimes((w.bases || {})[b.id]));
@@ -640,7 +641,7 @@ function tryRoll(pg, locks, seed, weights, most = 2) {
     const want = Math.min(most, d.weighed([1, 2], (k) => (k === 1 ? 3 : 2)));
     while (chosen.length < want) {
       const families = chosen.map((id) => TWISTS.find((x) => x.id === id).family).filter(Boolean);
-      const open = TWISTS.filter((t) => !chosen.includes(t.id) && !(t.family && families.includes(t.family)) && t.cost <= budget && t.fits(spec, pg) && !(t.wraps && chosen.some((id) => TWISTS.find((x) => x.id === id).stage === false)));
+      const open = TWISTS.filter((t) => !t.dropped && !chosen.includes(t.id) && !(t.family && families.includes(t.family)) && t.cost <= budget && t.fits(spec, pg) && !(t.wraps && chosen.some((id) => TWISTS.find((x) => x.id === id).stage === false)));
       const t = d.weighed(open, (x) => x.weight * tasteTimes((w.twists || {})[x.id]));
       if (!t) break;
       add(t);
@@ -701,7 +702,7 @@ function rollSpec(page, locks, seed, opts = {}) {
 const ROLL = {
   bases: BASES.map((b) => ({ id: b.id, play: b.play })),
   wins: ['total', 'streak', 'standing', 'matchups', 'weeks', 'coop', 'race'],
-  twists: TWISTS.map((t) => ({ id: t.id, cost: t.cost })),
+  twists: TWISTS.filter((t) => !t.dropped).map((t) => ({ id: t.id, cost: t.cost })),
   lengths: LENGTHS.map((x) => x.id),
   plays: ['draft', 'pick', 'questions', 'card'],
   budget: BUDGET,

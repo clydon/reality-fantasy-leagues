@@ -4,6 +4,7 @@
 // the wall, a kind already picked, the same game again, words that were made into one. What can be played and what a tap makes of a game are the catalogue's and the engine's, asked on the
 // phone; starting it sends the game, and the server checks it all again (server/start-spec.ts).
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { canStart, gameKind } from "@/lib/game/game-kind";
 import type { Base, Spec } from "@/lib/game/start-gallery/index.js";
 import type { WallKind } from "@/lib/game/start-gallery/wall.js";
 import * as Menu from "@/lib/game/start-gallery/menu.js";
@@ -358,7 +359,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
   };
   const pages = drawn.reduceRight<ReactNode>((over, page, i) => pageOf(page, i, over), null);
 
-  const last = here?.status === "completed" ? here.games[0] : undefined;
+  const last = here?.status === "completed" ? here.games.find((g) => canStart(gameKind({ name: g.name }))) : undefined;
   const also: StartAlso[] = [
     ...(resume ? [{ id: "resume", title: "Pick up where you left off", sub: say(resume.name, input.nouns, true), onPick: () => (keep(null), show(resume)) }] : []),
     ...(start.also ?? []).map((y) => ({ ...y, onPick: () => (onOpenChange(false), y.onPick()) })),

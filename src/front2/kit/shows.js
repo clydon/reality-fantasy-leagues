@@ -29,7 +29,7 @@ export const SHOWS = {
     name: "The Traitors", lines: ["The", "Traitors"], who: "players", one: "player", ask: "Who’s murdered tonight?", gone: "Murdered", colour: "#b3202c", deep: "#140607", glow: "#e39a4a",
     score: [["+5", "Banishes a Traitor"], ["+4", "Wins a shield"], ["+2", "Is right at the round table"], ["+1", "“I’m a Faithful”"], ["−6", "Murdered in plain sight"]],
     bingo: ["“I’m 100% Faithful”", "The wrong one goes", "A knowing look", "A dramatic cape", "Late to breakfast", "A shield", "“Turret”", "Somebody whispers", "A theory on a napkin"],
-    say: ["Two of us are secretly traitors and want the others’ picks to lose", "Secret Traitors", "Pick three · two of you are lying"],
+    say: ["We’ve got five lives between us. Every banishing nobody saw coming costs one", "Five lives", "All of you together · keep one to win"],
     chat: [["dev", 6, "count the chairs at breakfast"], ["r", 10, "that cape has its own agent"], ["maya", 24, "he’s SO lying"], ["riley", 31, "why would you say that out loud"], ["r", 32, "faithfuls doing the traitors’ job again"], ["dev", 47, "WRONG. ONE."]],
   },
   bakeoff: {

@@ -7029,3 +7029,13 @@ under it; Start a game on a couch of one shows half its kinds faded ("With a com
 - **None in a lobby or a sport's pick-up game:** nobody makes those up, so nobody's there to switch one on.
 - Rejected: the top scorer named by itself (above); a second tap on a face in the wall to name them (that tap takes them off the team); a page of its own to choose on.
 - Rests on: `src/lib/game/state-logic.js` (ActiveRosterLogic.captainFor, PickOrder), `src/lib/game/game-spec/schema.js` (canCaptain, withCaptain, captainFits), `src/new/ui/captain.tsx`; tests/captain.test.js; scripts/dev-test/check-captain.js.
+
+## 2026-12-31 · Secret Traitors is dropped (BACKLOG 1165)
+
+- **The user's words:** "I'll be honest, I still don't understand 'secret traitors' gametype." And tonight: "Also didn't we drop secret traitors game mode?"
+- **No new game has it, whichever way a game's started:** not a tile, nor on the wall for a season or a night, nor in the ready-made games, a draft's extras, Randomize, the games a season's played back as, the games made for a season, a game
+  typed in words (the nearest that play are offered), what the front page types as somebody's idea, or Play it again once one's over.
+- **One that's going plays to its end as it is:** its page, its settings, the deal, the reveal and its points. Whatever else it could be changed to, it still can. The Traitors, the show, and questions about who its Traitors are, are untouched.
+- **How:** the same hold as a game with no screen for its next move (`src/lib/game/start-gallery/no-screen.js`, `roles`), which now lets a game keep what it has (`had`). The engine and its tests stay.
+- Worth having again only as a game between four or more real people who vote on who it is each episode (the recommendation in 1165), as a new game, not this one.
+- Rests on: tests/no-screen.test.js, tests/secret-roles.test.js.

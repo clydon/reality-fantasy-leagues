@@ -12,6 +12,7 @@
 //   h2h       Head to head against a bot: the matchup after Episode 1
 //   many      teams too big for the phone's width (--sizes=6,8,9,14), at 360, 390 and 412: the captain's row stays one line, is cut by the edge, swipes without picking, and comes back to the captain
 //   sport     (only when asked) a sport's shared team on its private draft's page, its row held to the same: --sport=nfl:3 --sport-kind=sp-bestball --sport-size=0 [--sport-long=season|slate|game]
+//   traitors  (only when asked; here for its people and its walk) a kind no new game's made of any more, Secret Traitors (BACKLOG 1165): on no list, and one that's going plays as it did
 //   --was     a build from before captains: the same pages, held to nothing (for a before and after)
 //   --long    the longest names of the cast picked, in place of who stays longest (the narrowest phone: --width=360)
 //
@@ -176,10 +177,11 @@ const top = '[role="dialog"]:not([aria-hidden="true"])';
   // Where a team's picked: its own sheet, or (coming into a game that has begun) the join itself.
   const WALL = "[data-pace-team-pick], [data-team-pick]";
   /** The team, by taps, in this order. */
-  async function team(ph, id, names) {
+  async function team(ph, id, names, captain = true) {
     await page(ph, id);
     // Somebody who isn't in it yet joins it first, from its page.
     const join = ph.p.locator("[data-join-tab] button").filter({ hasText: /^(Start at|Join|Play)/ });
+    await join.or(ph.p.locator(`${WALL}, [data-team-open], [data-pace-team-open]`)).first().waitFor().catch(() => {});
     if (await join.count()) (await join.first().click(), await settle(ph, 1500));
     if (!(await ph.p.locator(WALL).count())) await ph.p.locator("[data-team-open], [data-pace-team-open]").first().click();
     await ph.p.locator(WALL).waitFor();
@@ -194,7 +196,7 @@ const top = '[role="dialog"]:not([aria-hidden="true"])';
       await ph.p.waitForTimeout(250);
       if (!i) {
         await shot(ph, "team-first-tap");
-        ok(/scores double/.test(await words(ph, "[data-captain-tray]")), "the first tap is the captain, and it says so", await words(ph, "[data-captain-tray]"));
+        if (captain) ok(/scores double/.test(await words(ph, "[data-captain-tray]")), "the first tap is the captain, and it says so", await words(ph, "[data-captain-tray]"));
       }
     }
     await shot(ph, "team-picked");
@@ -433,6 +435,53 @@ const top = '[role="dialog"]:not([aria-hidden="true"])';
         await ph.p.goto(`${BASE}/show/${season.id}/games`, { waitUntil: "load" });
         await settle(ph, 1500);
         await shot(ph, "games-tab", { whole: true });
+      });
+      noErrors(ph);
+      await ph.close();
+    }
+
+    if (ONLY.includes("traitors")) {
+      scene = "traitors"; n = 0;
+      await again();
+      const ph = await phone(pat);
+      await step(ph, "nobody's offered Secret Traitors", async () => {
+        await Start.open(ph.p, season.id);
+        for (const len of await ph.p.locator("[data-length]").evaluateAll((x) => x.map((e) => e.dataset.length))) {
+          await ph.p.locator(`[data-length="${len}"]`).first().click();
+          await ph.p.waitForTimeout(700);
+          const all = await ph.p.locator("[data-wall]").first().evaluate((e) => ({ kinds: [...document.querySelectorAll("[data-kind]")].map((x) => x.dataset.kind), says: /.{0,30}traitor.{0,30}/i.exec(document.body.innerText)?.[0] ?? null }));
+          await shot(ph, `wall-${len}`, { whole: true });
+          ok(all.kinds.length > 3 && !all.kinds.includes("traitors") && !all.says, `the wall (${len}): ${new Set(all.kinds).size} kinds, none of them it`, all.says);
+        }
+        await ph.p.locator("[data-find]").first().fill("traitors");
+        await ph.p.waitForTimeout(900);
+        await shot(ph, "looked-for");
+        ok(!(await ph.p.locator('[data-kind="traitors"]').count()), "nor when it's looked for by name");
+      });
+      await step(ph, "one that's going", async () => {
+        // (Put in on its way to the server: no page can any more.)
+        await ph.p.route(/\/api\/seasons\/[^/]+\/start/, (r) => {
+          const b = r.request().method() === "POST" ? r.request().postDataJSON() : null;
+          return b?.spec ? r.continue({ postData: JSON.stringify({ ...b, spec: { ...b.spec, score: { ...b.spec.score, roles: { count: 1, points: 2, on: "votedOut" } } } }) }) : r.continue();
+        });
+        const id = await start(ph, "fantasy", { captain: false, bots: 2 });
+        await team(ph, id, stay.slice(0, (await gameOf(ph, id))?.pace?.team?.need ?? 5), false);
+        await save(ph);
+        await page(ph, id);
+        await shot(ph, "game", { whole: true });
+        ok((await gameOf(ph, id))?.page?.facts?.roles?.count === 1, "it has its traitor");
+        for (const ep of [1, 2]) await watch(ph, `ep${ep}`);
+        await page(ph, id);
+        await shot(ph, "game-after", { whole: true });
+        const g = await gameOf(ph, id);
+        const points = (g?.table ?? []).map((r) => r.total);
+        ok(points.length === 3 && points.some((x) => x > 0), `two episodes on, everybody's scored: ${points.join(", ")}`, points);
+        const Board = require("./board-page");
+        await Board.open(ph.p, { BASE, seasonId: season.id, leagueId: id });
+        await shot(ph, "its-settings", { whole: true });
+        const board = plain(await ph.p.locator("[data-game-settings]").first().innerText());
+        ok(/1 secret traitor/i.test(board), "its settings still say so");
+        // (What else it could be given is tests/no-screen.test.js's: a season that's all aired has nothing left to put in.)
       });
       noErrors(ph);
       await ph.close();

@@ -134,7 +134,7 @@ function verdictOf(spec, pg) {
   }
   // What nobody could play once it's made (no-screen.js): never a new game.
   if (!problems.length) {
-    const none = noScreen(spec);
+    const none = noScreen(spec, pg && pg.had);
     if (none) problems = [none.why];
   }
   // And what this one's sport has no screen for, as whoever asks says it (pageFacts `holds`).
@@ -892,7 +892,7 @@ const plainRank = (s) => dropRank(s.rank, 'by', 'race', 'cut', 'playoffs', 'odd'
  * not), whether this game has it (on), how it's made (apply, with its controls on their defaults), how it's taken off (off), its
  * controls, the VOCAB values it sets by itself (homes; a control's options name the rest), and `coming` for one the engine doesn't
  * make yet. Controls run in the order people change them; `more` ones sit under More options. `kept` (a change's, or a control's test of
- * the game) is for one with no screen for its next move yet (no-screen.js): shown only on a game that already has it.
+ * the game) is for one with no screen for its next move yet, or dropped (no-screen.js): shown only on a game that already has it.
  */
 const CHANGES = [
   // ---- Who's playing ----
@@ -1823,7 +1823,7 @@ const CHANGES = [
 
   // ---- Twists ----
   {
-    id: 'traitors', row: 'twists', kinds: ['draft'], name: 'Secret Traitors', line: 'Some of you secretly score off the rest', icon: 'mask',
+    id: 'traitors', row: 'twists', kept: true, kinds: ['draft'], name: 'Secret Traitors', line: 'Some of you secretly score off the rest', icon: 'mask',
     homes: { 'score.roles.deal': ['random'], 'score.roles.reveal': ['end'] },
     fits: (s, pg) => needCouch(3, pg, 'Secret Traitors') || fitsOr(T.roles.fits(s, pg), 'Traitors go with a draft scored by lasting or what they do'),
     on: (s) => isObj(s.score) && isObj(s.score.roles),
@@ -2750,7 +2750,7 @@ function changeStates(spec, row, pg) {
     let why = c.coming ? (c.coming === 'later' ? 'Coming' : `Coming (${c.coming})`) : null;
     if (!why && !on && c.fits) why = c.fits(spec, pg) || null;
     if (!why && !on && c.apply) {
-      const v = check(applyChange(spec, c.id, pg), pg);
+      const v = check(applyChange(spec, c.id, pg), { ...pg, had: spec });
       if (!v.ok) why = v.problems[0] || v.waits[0] || "Our check doesn't place it";
     }
     if (!why && !on && !c.apply && !c.sheet && !c.start) why = null;
@@ -2812,7 +2812,7 @@ function canPut(spec, id, pg) {
   const c = changeById(id);
   if (!c || !c.apply || c.coming || c.kept || (c.kinds && !c.kinds.includes(kindOf(spec))) || (c.sport && !(pg && pg.sport))) return false;
   try {
-    return !(c.on && c.on(spec, pg)) && !(c.fits && c.fits(spec, pg)) && plays(fitToLimits(applyChange(spec, id, pg), pg).spec, pg);
+    return !(c.on && c.on(spec, pg)) && !(c.fits && c.fits(spec, pg)) && plays(fitToLimits(applyChange(spec, id, pg), pg).spec, { ...pg, had: spec });
   } catch {
     return false;
   }
@@ -2885,7 +2885,6 @@ const CHANGE_AKA = {
   keepers: "dynasty keep",
   redraft: "redraft new draft merge",
   shakeup: "redraft swap",
-  traitors: "mafia werewolf secret",
   bootcall: "boot who goes home vote",
   reverse: "worst flip upside down",
   only: "big moments only some",

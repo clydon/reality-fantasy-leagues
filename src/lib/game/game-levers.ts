@@ -374,7 +374,7 @@ export const TAKES_OUT: Partial<Record<CellId, string[]>> = { captain: ["captain
 
 /** What a game could still have, most wanted first, and what each is called on its tile. */
 export const EXTRAS: [string, string][] = [
-  ["book", "The book too"], ["captain", "Captain"], ["times", "Double finale"], ["bounty", "Get theirs out"], ["traitors", "Secret traitors"], ["second", "Second pick"], ["standing", "Lives"], ["bank", "Chips to bet"], ["teams", "Teams"], ["bot", "A bot"], ["handicap", "Head start"],
+  ["book", "The book too"], ["captain", "Captain"], ["times", "Double finale"], ["bounty", "Get theirs out"], ["second", "Second pick"], ["standing", "Lives"], ["bank", "Chips to bet"], ["teams", "Teams"], ["bot", "A bot"], ["handicap", "Head start"],
   ["majority", "Read each other"], ["beatbot", "Beat the bot"], ["double", "Double or nothing"], ["jackpot", "Jackpot"], ["early", "Early pays more"], ["only", "Only some count"], ["reverse", "Backwards"], ["stake", "Stakes"], ["pot", "Split the pot"], ["cap", "On a budget"], ["spread", "One a {group}"], ["toptwist", "Weekly twist"], ["slots", "Plus a {slot}"], ["joined", "New ones half"],
   ["parlay", "All right pays"], ["ticket", "Combine bets"], ["bootcall", "Guess who goes"], ["finalepicks", "Call the finale"], ["waivers", "Waivers"],
 ];

@@ -213,10 +213,12 @@ const WORDS = {
   'score.roles.on': {
     what: 'secret roles among the players (score.roles: { count, name, points, on })',
     values: { out: "a role scores each time someone another seat holds goes home", votedOut: '... is voted out' },
+    // Dropped (start-gallery/no-screen.js).
+    screens: ['out', 'votedOut'],
     show: ['out', 'votedOut'],
   },
-  'score.roles.deal': { what: 'how the roles are dealt', values: { random: 'at random once the game starts' } },
-  'score.roles.reveal': { what: 'when the roles are revealed', values: { end: "at the game's end (or an episode's number)" } },
+  'score.roles.deal': { what: 'how the roles are dealt', values: { random: 'at random once the game starts' }, screens: ['random'] },
+  'score.roles.reveal': { what: 'when the roles are revealed', values: { end: "at the game's end (or an episode's number)" }, screens: ['end'] },
   'score.twist.who': {
     what: "the top scorer's twist (score.twist: { of: [{ id, name, times, moment? }] }): who chooses the next episode's twist",
     values: { top: "the episode's top scorer", bottom: 'its lowest' },
@@ -328,8 +330,8 @@ const FIELDS = {
   'extras.seats': '{ people }: up to that many of you share one team',
 };
 
-/** Fields with no screen for what comes next yet: worded above, never in the manual. */
-const HELD = new Set(['get.keep']);
+/** Fields with no screen for what comes next yet, or dropped: worded above, never in the manual. */
+const HELD = new Set(['get.keep', 'score.roles']);
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
