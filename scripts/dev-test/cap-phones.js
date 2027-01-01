@@ -54,7 +54,12 @@ const same = (a, b) => [...a].sort().join() === [...b].sort().join();
     const shot = (p, n) => p.page.screenshot({ path: path.join(OUT, `${name.replace(" ", "-")}-${n}-${p.k}.png`) });
     const can = (p) => p.page.locator(`${top} [data-buy]:not([aria-pressed=true]):not([data-off])`).evaluateAll((l) => l.map((e) => e.getAttribute("data-buy")));
     const tap = (p, id, twice) => p.page.locator(`${top} [data-buy="${id}"]`).first()[twice ? "dblclick" : "click"]({ timeout: 10000, delay: 20 });
-    const rest = async () => { await a.page.waitForTimeout(1600); };
+    // (Till the app's answered both: the first tap after the server's started waits for the route to be made.)
+    const rest = async () => {
+      await a.page.waitForTimeout(300);
+      for (const p of [a, b]) await p.page.waitForFunction(() => !document.querySelector("[role=dialog] [data-shop].pointer-events-none"), null, { timeout: 60000 }).catch(() => undefined);
+      await a.page.waitForTimeout(1300);
+    };
 
     // The same person, tapped twice on one and once on the other, all at once.
     const open = await can(a), x = open.at(-1);
