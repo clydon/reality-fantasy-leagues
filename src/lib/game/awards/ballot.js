@@ -2,25 +2,33 @@
 // The picks, the grade and the table are "What happens next?"'s (game-spec/answers.js, seeVerdict): an award is one of its questions, whose choices aren't all worth the same.
 //
 //   settleChances   every nominee of one award given their own chance, once, as it's written down: after that nobody who comes or goes moves anybody else's worth
-//   worths     what each nominee of one award is worth, and who's the favorite
+//   wayOf      how one game's ballot goes: a plain count or long shots paying more, and who an award somebody leaves goes to
+//   worths     where long shots pay more: what each nominee of one award is worth, and who's the favorite
+//   guessOf    one person's guess at an award they left, by the chances; drawOf, what it's drawn from
+//   likeliest  an award's favorite, where that's who it goes to for whoever leaves it
+//   withLeft   somebody's ballot once it's shut: what they picked, and what was filled in where they left one
 //   ballotOf   the awards as questions, in the order people care about, with what won where that's known to whoever's asking
 //   sheetOrder   the order somebody meets them in: the five most people have heard of, then the rest
 //   levelBy    what puts one of two people level on points ahead: the last award that told them apart
 //
 // Plain CommonJS, pure. tests/award-ballot.test.js.
 
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, like the formats */
+const { fnv1a } = require('../fnv.js');
+
 /** A long shot's worth this at most: one right 100 to 1 shot mustn't be the whole night. */
 const MOST = 10;
 /** Nobody's called the favorite below this, in 100. */
 const FAVORITE_FROM = 40;
 
+const isIn = (n) => !n.state || n.state === 'in';
 const num = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
 /**
  * One award's nominees given a chance each, to 100 between them, those nobody said anything of sharing what's left. In place, and only those who are up for it. Nothing where nobody has one.
  * @param {{ key: string, likely?: number | null, state?: string }[]} nominees */
 function settleChances(nominees) {
-  const up = nominees.filter((n) => !n.state || n.state === 'in');
+  const up = nominees.filter(isIn);
   const known = up.filter((n) => num(n.likely));
   const sum = known.reduce((t, n) => t + n.likely, 0);
   for (const n of nominees) if (!up.includes(n) || !sum) n.likely = null;
@@ -32,25 +40,125 @@ function settleChances(nominees) {
 }
 
 /**
- * nominees: an award's, with `likely` in 100 or null. -> { worth: { <key>: points }, favorite: key | null }.
- * They've been settled to 100 between them (settleChances). One that came after that has what's left, which is nothing: nobody else's moves for it. With none given at all, it's a point each.
+ * How likely each of them is, in 100, by key. They've been settled to 100 between them (settleChances). One that came after that has what's left, which is nothing: nobody else's moves for it. Null where nobody's said of any.
+ * @param {{ key: string, likely?: number | null }[]} nominees
+ * @returns {Map<string, number> | null} */
+function chancesOf(nominees) {
+  const known = nominees.filter((n) => num(n.likely));
+  const sum = known.reduce((t, n) => t + n.likely, 0);
+  if (!sum) return null;
+  const blank = nominees.length - known.length;
+  const scale = sum > 100.5 ? 100 / sum : 1;
+  const left = blank ? Math.max(0, 100 - sum * scale) / blank : 0;
+  return new Map(nominees.map((n) => [n.key, num(n.likely) ? n.likely * scale : left]));
+}
+
+/**
+ * Where long shots pay more: what each nominee is worth, one over its chance, and who's called the favorite. With no chances at all, it's a point each and nobody is.
  * @param {{ key: string, likely?: number | null }[]} nominees
  * @returns {{ worth: Record<string, number>, favorite: string | null }}
  */
 function worths(nominees) {
-  const known = nominees.filter((n) => num(n.likely));
-  const sum = known.reduce((t, n) => t + n.likely, 0);
-  if (!sum) return { worth: Object.fromEntries(nominees.map((n) => [n.key, 1])), favorite: null };
-  const blank = nominees.length - known.length;
-  const scale = sum > 100.5 ? 100 / sum : 1;
-  const left = blank ? Math.max(0, 100 - sum * scale) / blank : 0;
-  const chance = new Map(nominees.map((n) => [n.key, num(n.likely) ? n.likely * scale : left]));
+  const chance = chancesOf(nominees);
+  if (!chance) return { worth: plainly(nominees), favorite: null };
   const worth = Object.fromEntries([...chance].map(([k, c]) => [k, Math.min(MOST, Math.max(1, Math.round(100 / Math.max(c, 0.1))))]));
   const top = [...chance].sort((a, b) => b[1] - a[1]);
   // (Two at the top are nobody's favorite.)
   const favorite = top[0][1] >= FAVORITE_FROM && !(top[1] && top[1][1] === top[0][1]) ? top[0][0] : null;
   return { worth, favorite };
 }
+/** A plain count: a point each, whoever it is. @param {{ key: string }[]} nominees @returns {Record<string, number>} */
+const plainly = (nominees) => Object.fromEntries(nominees.map((n) => [n.key, 1]));
+
+/** Nobody up for it is out of the question, in 100: what the least likely of them is drawn at. */
+const LEAST = 0.5;
+/**
+ * What a guess at an award is drawn from: everybody who was up for it when it shut, and how likely each is; as likely as each other where nobody's said. Somebody taken out after that (`late`) is still in
+ * it, so nobody else's guess moves: whoever had drawn them has nobody.
+ * @param {{ key: string, likely?: number | null, state?: string, late?: boolean }[]} nominees
+ * @returns {Record<string, number>} */
+function drawOf(nominees) {
+  const were = nominees.filter((n) => isIn(n) || n.late);
+  const chance = chancesOf(were);
+  return Object.fromEntries(were.map((n) => [n.key, chance ? Math.max(LEAST, chance.get(n.key)) : 1]));
+}
+/** A number from 0 to 1 for somebody's chance at one nominee, the same every time. (Two that differ by a letter are nothing alike: the hash alone puts them side by side.) */
+function luck(text) {
+  let h = fnv1a(text);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (((h ^ (h >>> 16)) >>> 0) + 0.5) / 4294967296;
+}
+/**
+ * One person's guess at one award, by the chances: the favorite about as often as it's likely. It's theirs for good: the same whenever it's asked, and when somebody goes off the list only those who had them
+ * have another. A bot's picks are the same draw. Null where who it landed on has gone since it shut.
+ * @param {{ id: string, options?: any[] | null, draw?: Record<string, number> }} q
+ * @param {string} who
+ * @returns {string | null} */
+function guessOf(q, who) {
+  let best = null;
+  let first = Infinity;
+  for (const [k, w] of Object.entries(q.draw || {})) {
+    const at = -Math.log(luck(`${who}|${q.id}|${k}`)) / w;
+    if (at < first) [best, first] = [k, at];
+  }
+  return best !== null && keysOf(q).includes(best) ? best : null;
+}
+const keysOf = (q) => (q.options || []).map((o) => (typeof o === 'string' ? o : o.key));
+
+/**
+ * An award's favorite, where that's who it goes to for whoever leaves it: the likeliest of them, however likely that is (`favorite` above is only the word for it, and wants 40 in 100). Two as likely: the first in the alphabet.
+ * Null where nobody's said how likely any of them is. Chances never move once anybody's picked, and nobody goes on or off the list once it's begun: so it's settled when picks shut. Only a person at the
+ * desk can take one out after that (`late`), and then nobody takes the favorite's place: a ballot that's shut doesn't change.
+ * @param {{ key: string, likely?: number | null, state?: string, late?: boolean }[]} nominees
+ * @returns {string | null} */
+function likeliest(nominees) {
+  const up = nominees.filter((n) => (isIn(n) || n.late) && num(n.likely) && n.likely > 0);
+  if (!up.length) return null;
+  const top = up.reduce((a, b) => (b.likely > a.likely ? b : a));
+  return isIn(top) ? top.key : null;
+}
+
+/**
+ * Who one award goes to for somebody who left it: their guess, or its favorite, as the game has it. Null: it stays empty.
+ * @param {{ id: string, options?: any[] | null, left?: 'guess' | 'favorite' | null, fill?: string | null, draw?: Record<string, number> }} q
+ * @param {string} who
+ * @returns {string | null} */
+const leftTo = (q, who) => (q.left === 'guess' ? guessOf(q, who) : q.left === 'favorite' ? q.fill || null : null);
+
+/**
+ * Somebody's ballot as it counts. Once they've picked one, every award they haven't is filled in for them, as soon as it's shut to them; nothing of that is ever written down. Picked nothing: they aren't
+ * playing it, and nothing's filled in. A pick on somebody who's since been withdrawn is nobody's, and that award counts as left.
+ *   who    their seat in the game: a guess is theirs alone
+ *   shut   whether an award's picks have closed (all of them, unless it's said)
+ * -> { playing, picked: what they picked that stands, left: what was filled in, had: both }
+ * @param {{ id: string, options?: any[] | null, left?: 'guess' | 'favorite' | null, fill?: string | null, draw?: Record<string, number> }[]} ballot
+ * @param {Record<string, string> | null | undefined} picks
+ * @param {string} who
+ * @param {(award: string) => boolean} [shut]
+ * @returns {{ playing: boolean, picked: Record<string, string>, left: Record<string, string>, had: Record<string, string> }} */
+function withLeft(ballot, picks, who, shut = () => true) {
+  const playing = !!picks && typeof picks === 'object' && Object.keys(picks).length > 0;
+  /** @type {Record<string, string>} */
+  const picked = {};
+  /** @type {Record<string, string>} */
+  const left = {};
+  if (playing)
+    for (const q of ballot) {
+      const own = picks[q.id];
+      const filled = own && keysOf(q).includes(own) ? null : shut(q.id) ? leftTo(q, who) : null;
+      if (own && keysOf(q).includes(own)) picked[q.id] = own;
+      else if (filled) left[q.id] = filled;
+    }
+  return { playing, picked, left, had: { ...left, ...picked } };
+}
+
+/**
+ * How a game's ballot goes, from its question (game-spec). longShots: a pick is worth 1 to 10 by how likely it is, and the favorite's marked; otherwise it's a point each, most right wins, and nothing says
+ * who's likely. left: what an award somebody leaves goes to, their own guess by the chances or its favorite.
+ * @param {{ longShots?: boolean, left?: string } | null | undefined} q
+ * @returns {{ longShots: boolean, left: 'guess' | 'favorite' }} */
+const wayOf = (q) => ({ longShots: !!q && q.longShots === true, left: q && q.left === 'favorite' ? 'favorite' : 'guess' });
 
 /**
  * awards: a ceremony's list (lists.js askable's), in order. won: { <award key>: [<nominee key>] }, only what whoever's asking has been told.
@@ -58,11 +166,12 @@ function worths(nominees) {
  * @param {any[]} awards
  * @param {Record<string, string[]>} [won]
  * @param {Record<string, number>} [given] when each was read out (ms), of those
+ * @param {{ longShots: boolean, left: 'guess' | 'favorite' }} [way]
  */
-function ballotOf(awards, won = {}, given = {}) {
+function ballotOf(awards, won = {}, given = {}, way = wayOf(null)) {
   return awards.map((a) => {
-    const up = a.nominees.filter((n) => !n.state || n.state === 'in');
-    const { worth, favorite } = worths(up);
+    const up = a.nominees.filter(isIn);
+    const { worth, favorite } = way.longShots ? worths(up) : { worth: plainly(up), favorite: null };
     const right = won[a.key];
     return {
       id: a.key,
@@ -74,6 +183,10 @@ function ballotOf(awards, won = {}, given = {}) {
       given: right && right.length ? (given[a.key] ?? null) : null,
       worth,
       favorite,
+      left: way.left,
+      // (Where the list's come through askable, these have been worked out with whoever was withdrawn late.)
+      fill: way.left !== 'favorite' ? null : a.fill !== undefined ? a.fill : likeliest(a.nominees),
+      draw: a.draw || drawOf(a.nominees),
     };
   });
 }
@@ -83,10 +196,10 @@ function ballotOf(awards, won = {}, given = {}) {
  * way share the place. Null till everything's been given: nobody's put behind anybody in the middle of the night over which award came last.
  *   ballot   ballotOf's, as whoever's looking has been told it
  *   over     the night's gone by: an award nobody ever said stays out of it
- * -> { on: the awards' names, the last given first, key: (their picks) -> what each of those came to for them, to be compared in order }
+ * -> { on: the awards' names, the last given first, key: (their picks, one an award or several: a hat's films) -> what each of those came to for them, to be compared in order }
  * @param {{ question?: string, right: string[] | null, worth?: Record<string, number>, id: string, given?: number | null }[]} ballot
  * @param {boolean} [over]
- * @returns {{ on: string[], key: (picks: Record<string, string> | null | undefined) => number[] } | null}
+ * @returns {{ on: string[], key: (picks: Record<string, string | string[]> | null | undefined) => number[] } | null}
  */
 function levelBy(ballot, over = false) {
   const given = ballot.map((a, i) => ({ a, i })).filter(({ a }) => a.right && a.right.length);
@@ -95,7 +208,7 @@ function levelBy(ballot, over = false) {
   const back = given.sort((x, y) => (y.a.given || 0) - (x.a.given || 0) || x.i - y.i).map(({ a }) => a);
   return {
     on: back.map((a) => a.question || ''),
-    key: (picks) => back.map((a) => ((p) => (p && a.right.includes(p) ? (a.worth && a.worth[p]) || 1 : 0))(picks ? picks[a.id] : null)),
+    key: (picks) => back.map((a) => Math.max(0, ...[((picks && picks[a.id]) || [])].flat().map((p) => (a.right.includes(p) ? (a.worth && a.worth[p]) || 1 : 0)))),
   };
 }
 
@@ -119,4 +232,4 @@ function sheetOrder(awards, known = new Map()) {
   return [...first.sort((a, b) => rank(a) - rank(b) || all.indexOf(a) - all.indexOf(b)), ...all.slice(FIRST)];
 }
 
-module.exports = { FIRST, sheetOrder, MOST, FAVORITE_FROM, settleChances, worths, ballotOf, levelBy };
+module.exports = { FIRST, sheetOrder, MOST, FAVORITE_FROM, settleChances, worths, likeliest, drawOf, guessOf, leftTo, withLeft, wayOf, ballotOf, levelBy };

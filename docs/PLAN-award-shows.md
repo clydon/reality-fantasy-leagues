@@ -237,12 +237,22 @@ One seam does most of the work in the app. `serverFacts` (`answer-points.ts:369`
 | Worth | 1 divided by the chance, rounded, from 1 to 10. Shown as points ("4 points"), never as a percentage. Being off by 15 hardly changes who wins |
 | Favorite | the likeliest one, where they're at 40 in 100 or more. Nobody at 40: nobody's called that. Its small print: what most critics we read expect |
 | No chances for an award | a point each, and no favorite |
-| A missed one | a zero. Any number of picks is fine, and it says so |
+| One you leave | **goes to the favorite,** once picks close, if you've picked any. Five picks is a ballot. The whole rule is under this table |
 | Order | the awards people have heard of first |
 | The big ones | nothing extra |
 | A tie at the award | both are right, and each pays whole |
 | Level at the end | the last award that told them apart settles it, and it says so: "Best Picture settled it". The same picks all the way share the win. **No tie question** |
 | Closes | whole, at the start of the show |
+
+**An award you leave goes to the favorite** (the coordinator, January 1; it replaces "a missed one is a zero"). On four real ceremonies somebody who stopped at five won 0 or 1 night in 100. With the rest filled in they win 21 in 100 among six, where even is 17, and 7 among twelve, where even is 8. It's what the app does with a lineup.
+- It's the likeliest as it stood when picks closed, however likely that is (the word Favorite still wants 40 in 100), and it pays what it pays anybody. Two as likely: the first in the alphabet.
+- An award nobody has chances for has no favorite, and stays empty. A favorite taken out at the desk once the show's begun isn't replaced (`out_at`, migration 0575).
+- Picked nothing: they aren't playing that ballot. No favorites, no points and no place.
+- Who's level goes by what each had, filled ones included. "The same as yours" and where two part go by what each of you picked.
+- Nothing filled is written down: `withLeft` (`awards/ballot.js`) works it out as it's read. The ballot's page gets `pick` and `left` apart, and who left an award (`leftBy`).
+- At your own pace, after the night, an award closes as you're told it, so that's when one you left is filled.
+
+How each place reads it: the count by a name (`picked`) is their own picks, with `left` beside it; "N of M right" counts the filled ones, as the points do; What's due is done at one pick; a bot picks every award, so it leaves none; the app's general table, which has everybody in the game, keeps somebody with no picks last at 0, and the ballot's own page gives them no place.
 
 **A nominee's worth is fixed when the show starts.** Until then a better answer can move it. After that nothing does, or a pick would be worth something else than what it said.
 
@@ -262,10 +272,27 @@ One seam does most of the work in the app. `serverFacts` (`answer-points.ts:369`
 | | | **Bingo, Take a sip** | an award night's cards | H |
 
 1, 2 and 3 are one game once the show starts, so they're never offered side by side.
+
+**Out of a hat: the rules are built, and it's offered nowhere** (`awards/hat.js`; `scripts/dev-test/award-hat.js` measures it). Two to thirty people. A film is in the hat once, with every award it or anybody in it is up for, and a win is a point to everybody who holds it. Every film up for a big award is somebody's. Up to eight films each, five at least. The deal tries thousands of swaps against 500 made-up nights until everybody's chance of coming first is as near to even as it gets, and nobody's left with only long shots where that can be helped. The night's biggest film is shared: one of 2 people has it, 3 of 6, 6 of 12.
+
+How even, over 19 real ceremonies, dealt 12 times each and each night played 1,500 times. In 100 nights:
+
+| People | The best hand wins | The worst | Even is | Ends with nothing |
+|---|---|---|---|---|
+| 2 | 55 | 45 | 50 | 0 to 1 |
+| 6 | 23 | 11 | 17 | 0 to 1 (Grammys 5) |
+| 12 | 15 | 4 | 8 | 0 to 1 (Grammys 5) |
+| 30 | 8 | 1 | 3 | 0 to 1 (Grammys 5) |
+
+Dealt by plain chance, the best hand wins 82, 67 and 59 at two, six and twelve. With nobody's chances known it's 66, 36 and 27, so it's better not offered without them. These nights are made with the same numbers the deal is, so real ones will be a little less even.
+
+To live as a game it needs: the deal made by the server when the host says or at the start, and kept with the game; `picksOf` handed to the grader, so points, level and told work as the ballot's do; `known` (how well known each award is) passed in, since nobody marks a list's big ones; somebody late dealt in by `dealLate`, and the films of somebody who leaves let go.
+
 Where the app already has the game, its name stays, with a line of its own for the night.
 
 **Dropped:** the short ballot, as they come, ranking them all, three misses, longest run, head to head, the season's one table as a game, nominations morning. In place of the season's table, it says "you've won two of three" somewhere.
 "Will win, should win" isn't a game either: the poll "Who deserves it?" is the should. What's missing is one page at the end, who your couch gave its awards to beside who got them.
+**As built (January 1), with no screen yet:** the ballot's page gives each award's `deserved` and the couch's own list (`couchAwards`); `do: "deserved"` on `/api/seasons/<id>/ballot` says it; `?with=<seat>` is you and one friend, and where you part. Nobody's choice is told to somebody who hasn't been told that winner or hasn't said their own; until then it's only how many have said. It's asked only after the winner's been opened, and it never moves a point. An award is the couch's when two of you have said (one, if you're the only one with an account).
 
 **An award that stays open until it's given out** comes with piece F. Friends need nothing more. **In a public room a pick counts only if it was in ten minutes before the app heard the winner:** the app hears late, and somebody could have heard first. A pick already carries when it was made.
 
@@ -418,6 +445,12 @@ UPDATE season_fills SET step = 'episodes', tries = 0, asking_at = NULL, updated_
 ```
 
 Nothing else is changed back: a show stays the kind 'awards', which 5.74 carries without minding. (Going forward to 5.75 again after that wasn't tried.)
+
+### The ballot's release: its way back to 5.75
+
+*Ran*, with 5.75's screens on a copy holding a ballot somebody had started, before the show and after it. Every page opens and nothing is lost. 5.75 takes it for a Prediction Sheet: every award is a question with its nominees to tap, the picks there and still changeable until the show starts, each saying "1 point", where it's really 1 to 10. Its own grading pays the real worth. After the show, Home says "Fill in Episode 1's results" with the ballot's name.
+
+**What changes for somebody mid-ballot:** 5.75 knows nothing of an award left going to the favorite, so there it's a zero, and somebody who stopped at five drops. Come forward again and the points are back, since nothing was written down. 0575 is one added column, which 5.75 ignores. Nothing has to be changed by hand.
 
 ## 11. Settled, and still to settle
 
