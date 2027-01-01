@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { epName, epTitle, inShowWords, isOneNight, showWords, type ShowWords } from "@/lib/game/show-words";
-import { HOME_KEY, type Home } from "../data";
+import { homeKept, type Home } from "../data";
 
 // What to call an episode where there's no `show` to hand (the calls, bingo, polls, trivia, questions and story sheets are hosted outside the show: signed-in.tsx):
 // the show's own word, so an award show's one night is "the show" and never "Episode 1". The season is the one said, else the sheet's (SaySeason), else
@@ -37,6 +37,10 @@ export function sayIn(words: ShowWords): Say {
   return { words, one, ep: (n, form) => told(n, form, false), Ep: (n, form) => told(n, form, true), as: (text) => (one ? inShowWords(text, words) : text) };
 }
 
+/** When a game starts, on an award show: the same night as everything else on it, till it's begun; once it's over, and nothing of it seen, that it's been on. */
+export const oneNightStarts = (show: { latestAired: number; upNext?: { airAt?: string | null; live?: unknown } | null }, now = Date.now()): string =>
+  show.upNext?.live || (show.upNext?.airAt && Date.parse(show.upNext.airAt) <= now) ? "Under way" : show.latestAired >= 1 ? "It’s been on" : "Starts with the show";
+
 export function useSay(seasonId?: string | null): Say {
   const around = useContext(Season);
   const path = usePathname();
@@ -44,8 +48,7 @@ export function useSay(seasonId?: string | null): Say {
   const client = useQueryClient();
   // Read, never asked for: whatever drew the page has asked already.
   const mine = useQuery<Home, Error, Terms | null>({
-    queryKey: HOME_KEY,
-    enabled: false,
+    ...homeKept,
     select: (h) => [...h.shows, ...h.couchShows].find((s) => s.seasonId === id)?.show.terms ?? null,
   }).data;
   const terms = mine ?? (id ? client.getQueriesData<{ show?: { terms?: Terms } }>({ queryKey: ["new-design", "space", id] }).find(([, d]) => d?.show?.terms)?.[1]?.show?.terms : null);

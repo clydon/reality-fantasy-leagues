@@ -42,7 +42,7 @@ import { LaunchRow, WhatsOn } from "./whats-on";
 import { countedYet, latestSeen, lengthOf, lineFor, yourLine } from "./night";
 import { nightRowOf } from "@/lib/game/night-rows";
 import { UsTab } from "./us/tab";
-import { useSay } from "./say";
+import { oneNightStarts, useSay } from "./say";
 import { PlayHere } from "./us/play-here-waiting";
 import { anyShared } from "@/lib/game/show-us";
 import { seasonTail } from "@/lib/game/season-name.js";
@@ -267,7 +267,7 @@ function LongRow({ show, g, name, move, draft }: { show: ShowData; g: GameView; 
   const href = draft ? `${paths.showPage(seasonId, draft.kind === "blind" ? "blind" : "draft")}?game=${g.leagueId}` : paths.gamePage(seasonId, g.leagueId);
   const ds = draft ? draftState(draft, E) : null;
   const s = draft || d.faces === "none" ? null : glanceShape(g, move, show.words);
-  const length = starts ? (g.from === null ? `When ${g.phase ?? "its phase"} starts` : isOneNight(show.words) ? "Starts with the show" : `Starts ${epName(show.words, g.from, "short")}`) : lengthOf(g, show, latestSeen(show) ?? show.latestAired);
+  const length = starts ? (g.from === null ? `When ${g.phase ?? "its phase"} starts` : isOneNight(show.words) ? oneNightStarts(show) : `Starts ${epName(show.words, g.from, "short")}`) : lengthOf(g, show, latestSeen(show) ?? show.latestAired);
   // A draft's own due move (yours to start, as whoever runs it) is the strip's too: the dot, and its words.
   const due = ds ? ds.up || !!move?.due : !!move?.due;
   const words = ds

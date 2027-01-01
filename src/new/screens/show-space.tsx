@@ -47,7 +47,7 @@ import { EpisodeAskHost } from "../show/episode-ask";
 import { FaceHost } from "../face/face-host";
 import { ShowNotifySheet } from "../show/notify-sheet";
 import { openShowOptions, ShowOptionsButton } from "../settings/show-options";
-import { epName } from "@/lib/game/show-words";
+import { epTitle } from "@/lib/game/show-words";
 import { MovesRun } from "../show/moves-run";
 import { PickHost } from "../show/replace/host";
 import { CastPage, HeldTab } from "../show/every/page";
@@ -77,7 +77,7 @@ export type { ShowData };
 function useAirStatus(show: ShowData): ReactNode {
   const { upNext, latestAired, episodes } = show;
   // A team's game by its name ("KC @ BUF"), else "Ep 4".
-  const ep = (n: number) => epName(show.words, n, "tag");
+  const ep = (n: number) => epTitle(show.words, n, "tag");
   const t = upNext?.airAt ? Date.parse(upNext.airAt) : null;
   const now = useNow(t != null && ticks(t));
   if (show.streaming && !episodes?.reveal) {

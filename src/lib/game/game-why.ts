@@ -182,6 +182,7 @@ export const WHY: Record<string, string | Record<string, string>> = {
   "squares.unread": { final: "If a score’s never known, like a game that’s called off early, that one goes by the final score.", void: "If a score’s never known, like a game that’s called off early, that one pays nobody." },
   "lines.worth": "What each line of three is worth.",
   "question.over": "How many {parts} each of these is about.",
+  "question.way": { right: "A point for each one right, whoever it was.", long: "A right one pays 1 to 10: the less likely it was, the more." },
   "question.each": { person: "It’s asked about each one who’s still in.", game: "It’s asked about each game." },
   "question.from": { cast: "You can name anybody who’s still in.", team: "You can only name somebody on your own team." },
   "question.opens": { 0: "You can answer from the day the game starts.", "*": "You can’t answer till there are this many left, the last one among them." },

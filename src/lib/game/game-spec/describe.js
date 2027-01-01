@@ -1921,10 +1921,13 @@ function rulesOf(s, w) {
     // A bracket alone is filled in, not answered (lane 6 part 27).
     const bracketOnly = s.ask.length === 1 && s.ask[0].answer === 'bracket';
     const sees = onlySee(s.ask);
+    // A ballot says what shows, when it shuts and who wins in its own lines.
+    const ballot = s.ask.every(isBallot) && s.ask.length > 0;
     if (s.ask.some(isBallot)) {
       const q = s.ask.find(isBallot);
       rules.push(longShots(q) ? 'Pick who wins each award. A right one is worth 1 to 10 points, and long shots are worth more.' : `Pick who wins each award. ${cap(pointsWord(q.points))} for each one right, whoever it is, and the most right wins.`);
       rules.push(`Any number of picks is fine. Once you've made one, the awards you leave ${q.left === 'favorite' ? 'go to their favorites' : 'are guessed for you'}, and you can change any of it until the show starts.`);
+      rules.push("You see who your friends picked for an award once you've picked it yourself, and all of it once the show starts.");
       rules.push('If two people win one award, both are right.');
       rules.push('Level at the end? The last award that told you apart settles it. The same picks all the way share the win.');
     } else if (sees) {
@@ -1955,7 +1958,7 @@ function rulesOf(s, w) {
     // Picks asked `shown: 'picked'` (every sports pick game's since 2026-12-19: "Don't hide picks until kickoff") show as they're made.
     const shownAsMade = s.ask.length > 0 && s.ask.every((q) => q.shown === 'picked');
     if (s.ask.some((q) => q.each === 'game')) rules.push(shownAsMade ? `Change a game's pick until that game starts: each locks on its own. Everyone's picks show as they're made.` : `Change a game's pick until that game starts: each locks on its own, and everyone's pick for it shows then.`);
-    else if (shownAsMade) rules.push(each ? `Change an answer until ${its} ${w.part} starts. Everyone's answers show as they're made.` : `Change your answers until ${untilWords(s.ask, w)}. Everyone's answers show as they're made.`);
+    else if (ballot) { /* said above */ } else if (shownAsMade) rules.push(each ? `Change an answer until ${its} ${w.part} starts. Everyone's answers show as they're made.` : `Change your answers until ${untilWords(s.ask, w)}. Everyone's answers show as they're made.`);
     else rules.push(each ? `Change an answer until ${its} ${w.part} starts. Nobody sees them until then.` : `Change your answers until ${untilWords(s.ask, w)}. Nobody sees them until then.`);
     // A11 part 2b: a race, cuts and lives say who wins; part 4b, head to head.
     const asks = answerParts(s);
@@ -1968,7 +1971,7 @@ function rulesOf(s, w) {
     // C5: weeks won.
     else if (asks && asks.weeks) rules.push(...weekRules(s, w));
     else if (asks && (asks.race || asks.cuts.length || asks.lives !== null || asks.broke)) rules.push(...answerKnockoutRules(s, w));
-    else if (!(asks && asks.teams)) rules.push(s.rank.level === 'lasted' && lastedQuestion(s) ? `Most points wins. Level on points, whoever's ${w.castaways} lasted longest is ahead.` : 'Most points wins.');
+    else if (ballot && !longShots(s.ask[0])) { /* the most right: said first */ } else if (!(asks && asks.teams)) rules.push(s.rank.level === 'lasted' && lastedQuestion(s) ? `Most points wins. Level on points, whoever's ${w.castaways} lasted longest is ahead.` : 'Most points wins.');
   }
   // A11 part 4: a draft's head to head, and a game of questions' (part 4b), say themselves (matchupRules); a sports spec's, which
   // the engine doesn't play yet, its name.
@@ -2004,7 +2007,7 @@ function rulesOf(s, w) {
   if (endPhase) {
     const name = phaseWord(endPhase, w);
     rules.push(end === null ? `It ends when ${name} starts: nothing from then on scores, and the table there is final.` : `It ends with ${w.Part} ${end}, before ${name}: nothing after it scores, and the table there is final.`);
-  } else if (end !== null) rules.push(end === spanStart(s.span) ? `It's one ${w.part}: ${w.Part} ${end}, then it's over.` : `It ends with ${w.Part} ${end}: nothing after it scores, and the table there is final.`);
+  } else if (end !== null && !(Array.isArray(s.ask) && s.ask.some(isBallot))) rules.push(end === spanStart(s.span) ? `It's one ${w.part}: ${w.Part} ${end}, then it's over.` : `It ends with ${w.Part} ${end}: nothing after it scores, and the table there is final.`);
   return tagRules(rules, marks);
 }
 

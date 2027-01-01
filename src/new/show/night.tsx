@@ -43,6 +43,7 @@ export const countedYet = (g: GameView) => g.from !== null && g.through >= g.fro
 export function yourLine(g: GameView, names?: Record<number, GameLabel> | null): string {
   const me = g.you;
   if (!me) return "Not on the table yet";
+  if (!countedYet(g) && names?.[1]?.long === "the show") return g.gameType === "questions" ? (g.players === 1 ? "Just you" : `${g.players} playing`) : "Nothing counted yet";
   if (!countedYet(g)) return g.draftSoon ? "No team yet" : g.from === null ? "Starts with its phase" : `Starts with ${epName({ episode: "Episode", ep: "Episode", names }, g.from, "short")}`;
   // Last one standing (round e3p): still in with lives, or when you went out, never "streak 0" for a seat that's out.
   if (g.gameType === "pickem" && me.lives !== undefined) return me.outAt != null ? `Out Ep ${me.outAt}${me.total ? ` · best streak ${me.total}` : ""}` : [`Still in`, me.lives != null ? `${me.lives} ${me.lives === 1 ? "life" : "lives"}` : null, me.week ? `${me.week} in a row` : null].filter(Boolean).join(" · ");

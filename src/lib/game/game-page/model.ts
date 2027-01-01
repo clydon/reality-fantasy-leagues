@@ -631,7 +631,7 @@ export const DRAWN = new Map<string, "view" | "spec">([
   // The draft room's (your-move.ts: a blind draft's, an auction's), a pool's mulligans and buying back (the strip, the hero), the twist.
   ...(["blind", "auction", "mulligan", "buyback", "twist"] as const).map((k) => [`move:${k}`, "view"] as [string, "view"]),
   ...(["keepers", "captain", "second", "spread", "teams", "host", "vote", "change"] as const).map((k) => [`move:${k}`, "spec"] as [string, "spec"]),
-  ...(["person", "group", "yesNo", "number", "overUnder", "choice", "calls", "order", "confidence", "chips", "split", "pairs", "side", "bracket", "trivia", "see", "ticket", "section", "eachGame", "eachPerson", "fromTeam", "filter"] as const).map((k) => [`control:${k}`, "view"] as [string, "view"]),
+  ...(["person", "group", "yesNo", "number", "overUnder", "choice", "calls", "order", "confidence", "chips", "split", "pairs", "side", "bracket", "trivia", "see", "ballot", "ticket", "section", "eachGame", "eachPerson", "fromTeam", "filter"] as const).map((k) => [`control:${k}`, "view"] as [string, "view"]),
   ...(["stake", "double", "share", "beat", "rollover", "shrink", "majority", "rank", "legs", "book"] as const).map((k) => [`rider:${k}`, "view"] as [string, "view"]),
   ...(["saves", "captain", "bounty", "role", "group"] as const).map((k) => [`badge:${k}`, "view"] as [string, "view"]),
   ...(["times", "counted", "used", "taken"] as const).map((k) => [`badge:${k}`, "spec"] as [string, "spec"]),

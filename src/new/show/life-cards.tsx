@@ -16,9 +16,10 @@ import { useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { GameView } from "@/lib/game/game-view";
 import { playoffRun } from "@/lib/game/playoff-runs";
-import { epName, epTitle } from "@/lib/game/show-words";
+import { epName, epTitle, isOneNight } from "@/lib/game/show-words";
 import { firstName, type GlanceM } from "@/lib/game/glance";
 import { lockTime } from "../clock";
+import { oneNightStarts } from "./say";
 import { useGameQuestions } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { Draw, type HowPeople } from "../couch/gallery-bold/how-it-plays";
@@ -60,7 +61,7 @@ export function BeforeLine({ show, wg, onWho }: { show: ShowData; wg: GameView; 
   const you = wg.you?.playerId;
   const people = [...wg.table.filter((r) => !r.bot && r.playerId === you), ...wg.table.filter((r) => !r.bot && r.playerId !== you), ...wg.table.filter((r) => r.bot)];
   const shown = people.slice(0, 4);
-  const starts = `Starts with ${epName(show.words, from, "short")}`;
+  const starts = isOneNight(show.words) ? oneNightStarts(show) : `Starts with ${epName(show.words, from, "short")}`;
   return (
     // The plate a started game's place sits on (YourLine's): the white rule only on a seat's own (white is yours).
     <button

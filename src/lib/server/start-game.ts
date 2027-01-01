@@ -594,8 +594,8 @@ export function gameName(
   // Play it again brings the old game's name, its episode with it ("Prediction sheet · Episode 20"): that ending goes before the new one
   // (the branch review, 2026-11-19), as the archive reads a kind (spans.ts kindOf).
   if (!typed) want = kindOf(want);
-  // An award show is on once: its bingo isn't a weekly one.
-  if (!typed && isOneNight({ episode: one.word })) want = want.replace(/^Weekly (?=\S)/, "").replace(/^./, (c) => c.toUpperCase());
+  // An award show is on once: its bingo isn't a weekly one, and there's no other night for its name to tell it from.
+  if (!typed && isOneNight({ episode: one.word })) return freeName(want.replace(/^Weekly (?=\S)/, "").replace(/^./, (c) => c.toUpperCase()), here);
   // A team's game by its name ("Prop sheet · Week 11 at Bengals"), else the show's word and number.
   const suffix = ` · ${one.label ?? `${one.word} ${one.episode}`}`;
   const taken = here.some((g) => g.name.toLowerCase() === want.toLowerCase());

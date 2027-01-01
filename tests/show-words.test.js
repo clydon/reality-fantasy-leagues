@@ -119,7 +119,7 @@ test('an award show never says episode, finale, premiere or season', () => {
     ['A bingo card an episode', 'A bingo card'],
     ['A new bingo card every episode.', 'A new bingo card.'],
     // A game's life, as Home and the watch along say it.
-    ['Starts Ep 1 · 5 questions', 'Starts with the show · 5 questions'],
+    ['Starts Ep 1 · 5 questions', '5 questions'],
     ['Ended Ep 1 · you won by 2 points', 'You won by 2 points'],
     ['Finale · 2 points behind Jordan', '2 points behind Jordan'],
     ['Finale next', 'The show\'s next'],

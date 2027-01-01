@@ -847,6 +847,8 @@ export interface SpecContext {
   awards?: true;
   /** ...and whether anybody's said how likely its nominees are, which a long shot's points and a favorite come from. Left out: not checked. */
   chances?: boolean;
+  /** An award show's: whether who's nominated is in (false: not yet, so there's no ballot). Left out: not checked. */
+  nominees?: boolean;
   /** docs/PLAN-story-games.md: whether the show's from a book, as its listing says (shows.from_book), for questions out of it. Left out: not checked. */
   book?: boolean;
   /** A14 part 7: whether the season is linked to its TVmaze listing (an outside number, an episode's rating, needs it). Left out:

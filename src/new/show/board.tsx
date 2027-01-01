@@ -10,6 +10,7 @@ import { amountOf, cardWords, finaleTimesOf, glanceEnd, glanceLead, glanceLife, 
 import { headLine } from "@/lib/game/page-parts";
 import { finishWords, howWonWords, lastedWords, poolSeatsOf } from "@/lib/game/pool-words";
 import { lockTime } from "../clock";
+import { oneNightStarts } from "./say";
 import { backstage, draftAct, gamesApi, useAfterCouch, useAfterReveal, type DraftGame } from "../data";
 import { toast } from "../ui/toast";
 import { useAction } from "../ui/busy";
@@ -85,7 +86,7 @@ function finishOf(show: ShowData, g: GameView, gl: GlanceM, won: boolean, said: 
 
 const seatsOf = (g: GameView) => `${g.players} ${g.players === 1 ? "player" : "players"}`;
 /** When a game starts, in words: "Starts Ep 6", "Starts when Merged starts". */
-const startsOf = (show: ShowData, g: GameView) => isOneNight(show.words) ? "Starts with the show" : `Starts ${g.from ? epName(show.words, g.from, "short") : g.phase ? `when ${g.phase} starts` : "soon"}`;
+const startsOf = (show: ShowData, g: GameView) => isOneNight(show.words) ? oneNightStarts(show) : `Starts ${g.from ? epName(show.words, g.from, "short") : g.phase ? `when ${g.phase} starts` : "soon"}`;
 
 /** The line under a card's name, and its chip (games-shape.md, 1 and "Every state, one card"). */
 function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean; drafting: boolean; stage: GameView | null }): { chip: string | null; won: boolean; fact: string } {

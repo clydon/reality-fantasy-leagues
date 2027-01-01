@@ -159,7 +159,8 @@ function questionOf(q: Obj, spec: Obj, stage: string | null): PageQuestion {
     id: String(q.id ?? ""),
     ask: typeof q.ask === "string" ? askNow(q as { ask: string }) : "",
     points: num(q.points),
-    control: String(q.answer ?? "choice"),
+    // (A ceremony's ballot has pages of its own: src/new/show/ballot.)
+    control: q.awards === true ? "ballot" : String(q.answer ?? "choice"),
     pick: num(q.pick) ?? 1,
     riders,
     mods,
@@ -341,5 +342,5 @@ function timesOf(t: unknown): PageFacts["times"] {
 /** Whether a page has a place ("badge", "captain"). */
 export const has = (p: Pick<GamePage, "places">, kind: PlaceKind, id: string) => p.places.includes(`${kind}:${id}`);
 
-/** The seventeen answer controls (schema.js's answer kinds), each drawn by the page and the questions sheet. */
-export const CONTROLS = ["person", "group", "yesNo", "number", "overUnder", "choice", "calls", "order", "confidence", "chips", "split", "pairs", "side", "bracket", "trivia", "see", "ticket"] as const;
+/** The answer controls (schema.js's answer kinds), each drawn by the page and the questions sheet. */
+export const CONTROLS = ["person", "group", "yesNo", "number", "overUnder", "choice", "calls", "order", "confidence", "chips", "split", "pairs", "side", "bracket", "trivia", "see", "ballot", "ticket"] as const;

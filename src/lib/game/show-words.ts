@@ -154,6 +154,8 @@ export function inShowWords(text: string, words: Pick<ShowWords, "episode" | "ep
     return startsWell(
       text
         // A game's life on one night: it starts with the show, and has no finale of its own.
+        // (What else there is to say of it says more: that it starts with the show is no news, and isn't so once it's begun.)
+        .replace(/^Starts (?:(?:Episode|Ep|Show) 1|the show) · (.)/, (_, c: string) => c.toUpperCase())
         .replace(/\bStarts (?:(?:Episode|Ep|Show) 1|the show)\b/g, "Starts with the show")
         .replace(/^Ended (?:Episode|Ep|Show) 1 · (.)/, (_, c: string) => c.toUpperCase())
         .replace(/^Finale next$/, "The show's next")

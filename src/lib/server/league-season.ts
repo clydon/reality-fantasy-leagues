@@ -20,8 +20,12 @@ export const GAME_NAMES: Record<string, string> = {
   stages: "Stages",
 };
 
-/** A league type's name in the new design ("Weekly Lineup"), from settings.leagueTypeId. An award show is on once: "Bingo", never "Weekly Bingo". */
-export function gameName(leagueTypeId: string | null | undefined, oneNight = false): string {
+/** Whether a league aliased `l` is a ballot of an award show's winners, as SQL. */
+export const BALLOT_SQL = "COALESCE((COALESCE(l.settings->'game'->'ask', l.settings->'questions')->0->>'awards')::boolean, false)";
+
+/** A league type's name in the new design ("Weekly Lineup"), from settings.leagueTypeId. An award show is on once: "Bingo", never "Weekly Bingo"; and its game of questions is its ballot. */
+export function gameName(leagueTypeId: string | null | undefined, oneNight = false, ballot = false): string {
+  if (ballot) return "Pick the winners";
   const name = GAME_NAMES[leagueTypeId || "classic-draft"] ?? "Outlast";
   return oneNight ? name.replace(/^Weekly /, "") : name;
 }
