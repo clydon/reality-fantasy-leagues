@@ -562,7 +562,7 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab 
   const out = n <= show.latestAired;
   // What's known of one still to air: that it's the last, how long until it's on, and who's set for it.
   const last = !!show.header?.episodeCount && n === show.header.episodeCount;
-  const ahead = [last ? "The finale" : null, at != null && at > now ? soon(at, now) : null, progressLine(show)].filter(Boolean).join(" · ");
+  const ahead = [last && n > 1 ? "The finale" : null, at != null && at > now ? soon(at, now) : null, progressLine(show)].filter(Boolean).join(" · ");
   // Not watched yet, however far its results are: the next one to watch, and I've seen it beside it (partway-spec.md), never a yellow Reveal.
   const s: { icon: typeof Eye; big: string; small: string | null; act?: { label: string; yellow?: boolean; run: () => void }; watch?: { n: number; seen: () => void } } | null = hidden
     ? {
