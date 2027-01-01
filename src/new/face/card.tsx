@@ -410,8 +410,10 @@ function Nights({ card, at, onAt, acts }: { card: FaceCard; at: number | null; o
         </div>
       )}
       <div role="group" aria-label={card.nightsTitle} className="flex" style={{ height: H + 40 }}>
-        {nights.map((x) => {
+        {nights.map((x, k) => {
           const on = x.n === at;
+          // From before the game it's counted in: still what they did, and none of its total. A line where it began.
+          const dim = x.before ? "opacity-30" : "";
           let up = 0;
           return (
             <button
@@ -426,14 +428,15 @@ function Nights({ card, at, onAt, acts }: { card: FaceCard; at: number | null; o
               className={`${press} relative min-w-0 flex-1 rounded-[3px] ${on ? "bg-secondary" : ""}`}
             >
               <i aria-hidden className="absolute inset-x-0 border-t border-edge/60" style={{ top: 16 + zero }} />
+              {k > 0 && !x.before && nights[k - 1].before && <i aria-hidden data-began className="absolute bottom-5 left-0 top-3 w-px bg-muted-foreground" />}
               {x.state === "in" &&
                 (["neutral", "good", "great"] as Band[]).map((b) => {
                   const v = x.bars[b] ?? 0;
                   if (!v) return null;
                   up += v;
-                  return <i key={b} aria-hidden className="absolute left-1/2 w-[62%] max-w-[26px] -translate-x-1/2" style={{ top: 16 + zero - up * unit, height: Math.max(2, v * unit), background: BAND(b) }} />;
+                  return <i key={b} aria-hidden className={`absolute left-1/2 w-[62%] max-w-[26px] -translate-x-1/2 ${dim}`} style={{ top: 16 + zero - up * unit, height: Math.max(2, v * unit), background: BAND(b) }} />;
                 })}
-              {!!x.bars.setback && <i aria-hidden className="absolute left-1/2 w-[62%] max-w-[26px] -translate-x-1/2" style={{ top: 16 + zero + 1, height: Math.max(3, x.bars.setback * unit), background: BAND("setback") }} />}
+              {!!x.bars.setback && <i aria-hidden className={`absolute left-1/2 w-[62%] max-w-[26px] -translate-x-1/2 ${dim}`} style={{ top: 16 + zero + 1, height: Math.max(3, x.bars.setback * unit), background: BAND("setback") }} />}
               {x.state === "in" && x.top && (!many || on) && (
                 <span aria-hidden className={`type-num absolute inset-x-0 whitespace-nowrap text-center text-detail leading-none ${on ? "text-foreground" : "text-muted-foreground"}`} style={{ top: zero - up * unit + 2 }}>
                   {x.top}
