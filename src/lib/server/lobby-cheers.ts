@@ -2,7 +2,7 @@ import { isCheer, SLOT_MS, type Cheered } from "@/lib/game/lobby-cheers";
 import { isUuid } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 
-// An emoji tapped in a public lobby's watch along, and what everybody before you tapped where you are now (docs/PLAN-lobbies.md, "What's said in one"; migration 0572). One crowd an episode,
+// An emoji tapped in a public lobby's watch along, and what everybody before you tapped where you are now (docs/PLAN-lobbies.md, "What's said in one"; migration 0592). One crowd an episode,
 // whichever lobby anybody came by. How many, and never whose: nobody's id, name or face leaves here with one. Anybody with a seat in one of its lobbies, and nobody else.
 //
 // Each is at its moment of the AIRING, ads and all (watch-along.ts broadcastAt), which is the one clock every copy can be read by; the page draws it once it's there by its own (copyAt).
