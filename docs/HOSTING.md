@@ -1213,16 +1213,18 @@ everyone reads) is the bigger saving.
 
 ## Rotating the database password
 
-The production connection string lives in exactly two places: Vercel's `AUTH_DATABASE_URL` (Production and
-Preview) and the GitHub Actions secret `AUTH_DATABASE_URL` (the hourly job). The VM doesn't have it. Claude
-never handles it: the user does the reset and the pasting.
-1. Neon › project › Roles › `neondb_owner` › ⋯ › Reset password. Production fails from here until step 3 is live
-   (3-5 minutes), so do 1-3 back to back at a quiet time.
-2. Vercel › Settings › Environment Variables › `AUTH_DATABASE_URL` › Edit › paste. Use the same form as before:
-   direct (connection pooling off) unless the old host had `-pooler`. `db/migrate.js` holds a session advisory
-   lock, which a pooled (transaction-mode) connection can't keep.
-3. Redeploy production (Deployments › the current one › Redeploy): environment changes only reach new deploys.
-4. GitHub › Settings › Secrets and variables › Actions › `AUTH_DATABASE_URL` › Update.
+The production connection string lives in two places: the server's settings (`/etc/gys/app.env`, `AUTH_DATABASE_URL`) and the GitHub
+Actions secret of the same name (the hourly job). Vercel still has an old copy and is paused: delete it there once this is done. Claude
+never handles it: the user does the reset, and it goes from the clipboard straight to the server.
+1. Neon › project › Roles › `neondb_owner` › ⋯ › Reset password. The site fails from here until step 2 is done (a minute or two), so do
+   them back to back at a quiet time.
+2. Copy the new connection string, in the same form as before: direct (connection pooling off) unless the old host had `-pooler`.
+   `db/migrate.js` holds a session advisory lock, which a pooled (transaction-mode) connection can't keep. Then, in this repo:
+   `powershell -ExecutionPolicy Bypass -File scripts\server\set-setting.ps1 AUTH_DATABASE_URL`. It sends what's on the clipboard to the
+   server without showing it, clears the clipboard and restarts the app.
+3. Copy it once more: GitHub › Settings › Secrets and variables › Actions › `AUTH_DATABASE_URL` › Update.
+4. `bash scripts/server/status.sh`, and open the site. This PC's own copies (a backup's window, an `.env` of a tool) ask for the new one
+   the next time they're used.
 
 ## How to check usage
 

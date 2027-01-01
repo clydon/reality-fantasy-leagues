@@ -181,9 +181,9 @@ export interface StartOptions {
    *  pace (the user, 2026-11-14, BACKLOG 68). At its own pace such a game is drafted together and takes nobody new once its draft
    *  starts (sync point 1; the second, its waivers waiting for everybody to reach the same episode, went for a show on 2026-12-25), so
    *  it's a choice there, not what a sheet starts on.
-   *  `alone`: the one a sheet starts on for a game played alone or only with computer players, over both (null: as the others): a
-   *  sport's is at your own pace (docs/PLAN-sports-ready.md step 2.6, part c: Claude's call, reversible; live for a league of
-   *  people, own one tap away). */
+   *  `alone`: the one a sheet starts on for a game played alone or only with computer players, over both (null: as the others). A
+   *  sport's used to be at your own pace there; it's live like any other (the user, 2026-12-24: "shouldn't they always be live? At
+   *  least with sports right?", BACKLOG 941), and whose scores wait is each person's own switch. */
   runs: { choices: PaceMode[]; recommended: PaceMode; exclusive: PaceMode; alone: PaceMode | null };
   /** The couch it's started on; null for your own (a sport's game on no couch: C4). */
   couch: { id: string | null; name: string; members: number };
@@ -546,7 +546,7 @@ export async function startOptions(
     ownPace,
     runs: ownPace
       ? { choices: ["own"], recommended: "own", exclusive: "own", alone: "own" }
-      : { choices: ["own", "live", "strict"], recommended: sporting ? "live" : "own", exclusive: "live", alone: sporting ? "own" : null },
+      : { choices: ["own", "live", "strict"], recommended: sporting ? "live" : "own", exclusive: "live", alone: null },
     couch: { id: couchId, name: couchId ? (couchName ?? "Your couch") : "Just you", members: couchId || sportLeague ? people.length : 1 },
     again,
   };
