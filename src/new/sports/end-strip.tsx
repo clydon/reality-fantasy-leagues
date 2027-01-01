@@ -36,7 +36,7 @@ export function EndStrip({ league, sides, plays, score, regulation, periodWord, 
   return (
     <section data-sport-strip="end" className="mx-4 rounded-[4px] bg-card px-3 pb-1.5 pt-1">
       <div className="flex min-h-11 items-center justify-between gap-2">
-        <b data-end-said className="type-caption min-w-0 truncate text-num leading-none">
+        <b data-end-said className="type-caption min-w-0 text-balance text-num leading-none">
           {endedSaid(sides.map((s) => ({ short: s.short, score: score[s.id] ?? 0 })), { periods, regulation, word: periodWord })}
         </b>
         <button type="button" data-end-recap onClick={onRecap} className="nd-press -mr-1 inline-flex h-11 flex-none items-center gap-1 px-1 text-body-small font-semibold">
