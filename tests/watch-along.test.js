@@ -7,6 +7,21 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const W = jiti("../src/lib/game/watch-along.ts");
 
+test("when it went out, by the thread's reads: a corrected time holds, and two reads that don't agree never send it back and forth", () => {
+  // The read around each time, as the phone keeps it: one from before it was corrected, one since.
+  const kept = { 100: { airAt: 200, of: 2 }, 200: { airAt: 100, of: 1 } };
+  let was = W.airSaid(null, 100, 0), turns = 0;
+  for (; turns < 25; turns++) {
+    const now = W.airSaid(was, kept[was.at].airAt, kept[was.at].of);
+    if (now === was) break;
+    was = now;
+  }
+  assert.equal(turns, 1);
+  assert.equal(was.at, 200);
+  assert.equal(W.airSaid(was, null, 9), was, "one that doesn't say changes nothing");
+  assert.equal(W.airSaid(was, 300, 3).at, 300, "corrected again");
+});
+
 test("which episode: your next once it's aired, live when it's on, else the next to air", () => {
   assert.deepEqual(W.watchEpisode({ mark: 4, latestAired: 6, next: 7, live: null }), { episode: 5, status: "aired" });
   assert.deepEqual(W.watchEpisode({ mark: 5, latestAired: 6, next: 7, live: 6 }), { episode: 6, status: "live" });

@@ -6,6 +6,7 @@ import { called } from "@/lib/game/cast-name.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, ImageIcon, Play, Plus, Send, Tv, Undo2, Users, X, type LucideIcon } from "lucide-react";
 import {
+  airSaid,
   adoptClock,
   airedWithAds,
   BEAT_MS,
@@ -42,6 +43,7 @@ import {
   type LeftAt,
   type TogetherChange,
   type Watcher,
+  type AirSaid,
 } from "@/lib/game/watch-along";
 import { carry, copyMsOf, furtherBy, holdOf, lengthFor, reading, skipAds, slip, SOON, span, spotAt, tooSoon, putAt, type Copy, type Length, type Spot } from "@/lib/game/tv-clock";
 import { AWAY_MS, backAfter, liveSince, unsaid as notSaid, type Answer } from "@/lib/game/watch-saved";
@@ -443,7 +445,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // Reddit for shows (docs/PLAN-live-view.md): the show's subreddit's live thread for the episode, a comment at a time at your place
   // in it (its time less the airtime), sharing the line above the thumb with the couch's (whichever said something later there).
   // Behind live (your own clock), the kept copy around your place (whole minutes, from the airtime the first read gave); live, the newest.
-  const [redditAir, setRedditAir] = useState<number | null>(null);
+  const [airHeard, setAirHeard] = useState<AirSaid | null>(null);
+  const redditAir = airHeard?.at ?? null;
   const redditLive = mode === "live";
   const redditWin = redditAir != null && !redditLive ? redditWindow(redditAir + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs)) : lag > LAG_LIVE ? redditWindow(now - lag) : null;
   const redditPlace = { season: seasonId, n };
@@ -454,7 +457,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const [firstAt] = useState<OpenAt>(() => ({ into: intoFor(saved ? broadcastAt(left?.at ?? clockAt(saved.clock, Date.now()), runtimeMs, copyMs) : 0, REDDIT_DELAY) }));
   const thread = useRedditThread(redditPlace, { at: phase === "end" ? null : phase === "on" && mark ? mark : firstAt, on: phase === "on" && !covered, win: redditWin, every: 20_000, added: redditAdded });
   const reddit = thread.read;
-  if (reddit?.airAt != null && reddit.airAt !== redditAir) setRedditAir(reddit.airAt);
+  const aired = airSaid(airHeard, reddit?.airAt, thread.readAt);
+  if (aired !== airHeard) setAirHeard(aired);
   const fromLobby = useLobbyWatch(lobby, seasonId, n, phase);
   const seen = useRef(new Set<string>());
   const since = useRef(-1);

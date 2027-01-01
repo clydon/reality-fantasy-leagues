@@ -4308,7 +4308,8 @@ export function useRedditThread(place: RedditPlace, { at, soon = false, on, win,
   const away = answered && !!open.data!.away;
   const failed = (!answered && open.isError) || (away && !open.data!.history?.length);
   const coming = !at ? (soon ? "first" : null) : failed ? null : !answered || (!added.ready && !read?.threads.length) ? (open.data?.threads.length ? "more" : "first") : open.data!.filling && !open.data!.history?.length ? "first" : null;
-  return { read, opened: open.data, answered, failed, coming: coming as "first" | "more" | null, filling: answered && !!open.data!.filling };
+  const readAt = read && read === around.data ? around.dataUpdatedAt : open.dataUpdatedAt;
+  return { read, /** When it came in. */ readAt, opened: open.data, answered, failed, coming: coming as "first" | "more" | null, filling: answered && !!open.data!.filling };
 }
 
 /** The talk as it last stood here, kept on this phone: one of them, what had reached them and no more (kept up to half a day, and gone with signing out: lib/auth-client.ts). */
