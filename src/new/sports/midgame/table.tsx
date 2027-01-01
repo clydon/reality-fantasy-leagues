@@ -148,15 +148,18 @@ const useOnce = () => {
 };
 
 /** Where the k-th of `of` stands on a side: up to four large; more, smaller and in two rows, the first of them in front; never past its end, and never on the words over them. `four`: beside the answer,
- *  from the far end. Yours is the first, and stands lowest: it's the one that grows (RISE). */
-function placed(k: number, of: number, four: boolean, tight: boolean, bare: boolean): { s: number; style: CSSProperties } {
+ *  from the far end. Yours is the first, and stands lowest: it's the one that grows (RISE). `most`: how many the fullest side has, so a
+ *  chip's the same size on every side (a chip's size reads as how much was bet on it). */
+function placed(k: number, of: number, most: number, four: boolean, tight: boolean, bare: boolean): { s: number; style: CSSProperties } {
   const put = (s: number, k: number, of: number, step: number, bottom: number): { s: number; style: CSSProperties } => ({ s, style: { width: s, height: s, bottom, [four ? "right" : "left"]: of < 2 ? 0 : `min(${k * step}px, calc((100% - ${s}px) * ${(k / (of - 1)).toFixed(4)}))` } });
   // (With no numbers there's only the name over it, and a long one has its whole line.)
   if (four) return bare ? put(28, k, of, 23, 0) : put(tight ? 28 : 32, k, of, 25, (k % 2) * 4);
-  if (of <= 4) return put(tight ? 36 : 44, k, of, tight ? 33 : 40, k % 2 ? (tight ? 2 : 4) : 0);
+  if (most <= 4) return put(tight ? 36 : 44, k, of, tight ? 33 : 40, k % 2 ? (tight ? 2 : 4) : 0);
+  const [small, step] = tight ? [24, 27] : [29, 32];
+  if (of <= 4) return put(small, k, of, step, k % 2 ? 2 : 0);
   const per = Math.ceil(of / 2);
   const row = k < per ? 0 : 1;
-  const x = put(tight ? 24 : 29, k - row * per, Math.max(2, per), tight ? 27 : 32, row ? (tight ? 17 : 24) : 0);
+  const x = put(small, k - row * per, Math.max(2, per), step, row ? (tight ? 17 : 24) : 0);
   return { s: x.s, style: { ...x.style, marginLeft: row * 10, zIndex: row ? k - per + 1 : k + 9 } };
 }
 
@@ -408,6 +411,7 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
   const good = !!t && a.value === right;
   const wrong = !!t && right != null && !good;
   const flip = i % 2 === 1;
+  const most = Math.max(...p.answers.map((x) => p.on.filter((y) => y.answer === x.value).length));
   /** The last of an odd number has the row to itself. */
   const alone = four && !flip && i === p.answers.length - 1;
   const bet = p.bet ?? 0;
@@ -482,7 +486,7 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
           <Piles here={here} tight={tight || four} told={!!t} own={(x, s, tall) => <Mine x={x} pile={pile} s={s} to={a.value} tall={tall} told={!!t} paid={good ? win : 0} onBack={onBack} />} />
         ) : (
           here.map((x, k) => {
-            const at = placed(k, here.length, four, tight, p.bet == null);
+            const at = placed(k, here.length, most, four, tight, p.bet == null);
             if (x.you)
               return (
                 <span key={x.who} className="absolute block" style={{ ...at.style, zIndex: 20 }}>
