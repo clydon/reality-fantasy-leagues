@@ -644,6 +644,19 @@ function actOf(w: Watch, x: Ctx): Act | null {
   return could ? { kind: "game", due: false, title: "Make it a game", line: others.length > 2 ? `${others.length + 1} of you watch it` : `${names([{ name: "You" }, ...others.map((y) => y.p)])} watch it`, href: `${paths.show(w.id, "games")}?page=make` } : null;
 }
 
+/** The one I'd be watching now: the first I haven't seen, else the next to come (it opens at its airtime). Null on a show that isn't mine. */
+export const nowOf = (w: Watch): number | null => (!w.yours || w.mine == null ? null : w.left > 0 ? firstOf(w) : (w.next?.n ?? null));
+
+/** The bar while that one's watch along is going (the user, 1147: what the show's own page says): back into it, whatever else the bar would have asked; a move or a reveal
+ *  that's due is said on the line under it instead (`aside`). I've seen it stays beside it where it was the one to watch. */
+export function rejoinAct(c: Channel, n: number, word: string): { act: Act; aside: Act | null } {
+  const was = c.act?.kind === "watch" ? c.act : c.also?.n === n ? c.also : null;
+  // (Who's in it, where the bar was saying so: nothing else here does.)
+  const on = c.act?.kind === "join" && c.act.faces.length ? c.act : null;
+  const back = { title: `Rejoin ${c.w.word} ${n}`, line: on ? `${word}, ${on.line}` : word, due: true, href: paths.watch(c.w.id, n), faces: on?.faces ?? [] };
+  return { act: was ? { ...was, ...back } : { kind: "join", ...back }, aside: c.act?.due && c.act.kind !== "join" ? c.act : null };
+}
+
 /** The first one I haven't seen: to watch, or to say I have. `then`: what's asked of me after its results. */
 function watchOne(w: Watch, now: number, then = ""): WatchAct {
   const n = firstOf(w);
