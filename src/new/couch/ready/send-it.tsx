@@ -13,7 +13,7 @@ import { toast } from "../../ui/toast";
 import { seasonTail } from "@/lib/game/season-name.js";
 import { oneAsked, picksAsked, sportsGameName } from "@/lib/sports/play-name";
 
-// Send it to someone (docs/design-round/first-card-shape.md): a game's link, in the phone's own share sheet, else copied, with the code
+// Invite someone (docs/design-round/first-card-shape.md): a game's link, in the phone's own share sheet, else copied, with the code
 // under it for somebody on the other end of a call. It's the game they're asked to, and nothing else (docs/PLAN-ways-in.md): the link is the game's own
 // (/join/T4KW9P). "Invite to the couch too?" is asked on its own, off, and turns it into the sender's couch code with the game on it
 // (/join/CODE?game=): on the couch as well. What whoever opens either may do is what the game says about joining (couch-joins.ts).
@@ -68,7 +68,7 @@ function InviteDoor({ what, tone }: { what: SendWhat; tone?: "must" | "optional"
 }
 
 /** `every`: its link as a code to point a camera at, and Copy beside the phone's own share. */
-export function SendIt({ what, tone = "must", label = "Send it to someone", every, onSent }: { what: SendWhat; tone?: "must" | "optional"; label?: string; every?: boolean; onSent?: () => void }) {
+export function SendIt({ what, tone = "must", label = "Invite someone", every, onSent }: { what: SendWhat; tone?: "must" | "optional"; label?: string; every?: boolean; onSent?: () => void }) {
   // Asked on its own, and off (the user, 2026-12-24: "We should default to just this game then have an explicit "invite to couch too?""). Alone on a couch
   // there's nobody to put them with, so nothing's asked: a game with nobody else there is only ever sent as a game.
   const couch = useHome().data?.couches.find((c) => c.id === what.couchId);

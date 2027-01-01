@@ -9,7 +9,7 @@ import type { Moved } from "./ready-card";
 import { SendIt, type SendWhat } from "./send-it";
 
 // The moment a game's made (docs/design-round/first-card-shape.md): you and what you picked, side by side over the show; who else can play,
-// arriving one after another; Send it to someone; the game. Two movements and each says something: the face you tapped comes to rest beside
+// arriving one after another; Invite someone; the game. Two movements and each says something: the face you tapped comes to rest beside
 // yours (that's your pick, and it's in), and the others' places fill (these people can play). Reduced motion shows the end of both.
 
 export interface MadeGame {

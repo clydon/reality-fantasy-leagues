@@ -1068,7 +1068,7 @@ function Stake({ q, stake, disabled, onStake, pays, split = 0 }: { q: QuestionVi
       </div>
       <div className="mt-1 grid gap-2" style={{ gridTemplateColumns: `repeat(${quick.length}, minmax(0, 1fr))` }}>
         {quick.map((n) => (
-          <button key={n} type="button" data-stake-preset={n} disabled={disabled} aria-pressed={at === n} onClick={() => onStake(n)} className={`nd-press type-num h-11 rounded-[8px] text-num-row ${at === n ? "bg-foreground text-background" : "bg-secondary"}`}>
+          <button key={n} type="button" data-stake-preset={n} disabled={disabled} aria-pressed={at === n} onClick={() => onStake(n)} className={`nd-press type-num h-11 rounded-[4px] text-num-row ${at === n ? "bg-foreground/[0.22] shadow-[inset_0_2px_0_var(--foreground)]" : "bg-secondary"}`}>
             {n === 0 ? "None" : n === most ? `All ${n}` : n}
           </button>
         ))}
