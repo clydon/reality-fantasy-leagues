@@ -10,6 +10,7 @@ const B = jiti("../src/new/dev/reveal-lab/bet-model.ts");
 const KEPT = require("../src/new/dev/reveal-lab/night.json");
 const nights = [7, 8];
 const sum = (l) => l.reduce((t, x) => t + x, 0);
+const of = (x) => Number(String(x).replace("−", "-").replace(/,/g, ""));
 const card = (n, id, o) => M.nightOf(n, o).cards.find((c) => c.id === id);
 
 test("what everybody made in the betting pool is their bets by the odds, the free chips lost first", () => {
@@ -29,11 +30,66 @@ test("a column of points adds up to what the engine scored, before the captain's
 });
 
 test("the number over a column is the sum of what's in it, and your headline says the same", () => {
-  for (const n of nights) for (const people of [2, 6, 7, 12]) for (const id of ["fantasy", "cap"]) {
-    const c = card(n, id, { people });
-    const of = (x) => Number(String(x).replace("−", "-").replace(/,/g, ""));
+  for (const n of nights) for (const people of [2, 6, 7, 12]) for (const id of ["fantasy", "cap"]) for (const captain of [false, true]) {
+    const c = card(n, id, { people, captain });
     for (const col of c.cols) if (!col.none) assert.equal(of(col.top), sum([...col.slices, ...(col.under ?? [])].map((s) => of(s.worth))), `Episode ${n}, ${id}, ${col.who.name}`);
     assert.match(c.headline, new RegExp(`^${c.cols[0].top} points`));
+  }
+});
+
+test("nobody counts twice unless the league has a captain, and then one of each person's does, and never in Salary cap", () => {
+  const marks = (c) => c.cols.map((x) => [...x.slices, ...(x.under ?? [])].filter((s) => s.tag).length);
+  for (const n of nights) {
+    assert.ok(marks(card(n, "fantasy")).every((k) => k === 0));
+    assert.ok(marks(card(n, "fantasy", { captain: true })).every((k) => k === 1));
+    for (const captain of [false, true]) assert.ok(marks(card(n, "cap", { captain })).every((k) => k === 0));
+    for (const r of KEPT.nights[n].games.fantasy) assert.equal(card(n, "fantasy").cols.find((x) => x.who.id === r.who).who.total, M.num(r.total));
+  }
+});
+
+test("Salary cap is three people each, nobody twice, all of them counted", () => {
+  for (const n of nights) for (const people of [2, 6, 12]) for (const c of card(n, "cap", { people }).cols) {
+    const names = [...c.slices, ...(c.under ?? [])].map((s) => s.name);
+    assert.equal(names.length, 3, `Episode ${n}, ${c.who.name}`);
+    assert.equal(new Set(names).size, 3);
+    assert.deepEqual(c.lines.map((l) => l.name).sort(), [...names].sort(), "nobody in reserve");
+  }
+});
+
+test("Secret Traitors is only there for one that's still being played", () => {
+  for (const n of nights) {
+    assert.equal(card(n, "traitors"), undefined);
+    assert.ok(card(n, "traitors", { traitors: true }).secret);
+  }
+});
+
+const pools = nights.flatMap((n) => [2, 6, 12].flatMap((people) => [undefined, 1, 3, 14, 30].map((season) => [`Episode ${n}, ${people} people, ${season ?? "its own"}`, card(n, "pool", { people, season }), season ?? n])));
+test("the survival pool is an episode a row, the latest on top, the same rows for everybody, and nothing where there was no pick", () => {
+  for (const [what, c, long] of pools) {
+    assert.deepEqual(c.rows.map((r) => r.ask), Array.from({ length: long }, (_, i) => `${long - i}`), what);
+    for (const x of c.cols) assert.equal(x.cells.length, long, what);
+  }
+  for (const n of nights) for (const r of KEPT.nights[n].games.pool) assert.deepEqual(card(n, "pool").cols.find((x) => x.who.id === r.who).cells.map((x) => x?.name ?? null), [...r.picks].reverse().map((x) => (x ? KEPT.cast[x].name : null)));
+  assert.ok(pools.some(([, c]) => c.cols.some((x) => x.cells.includes(null))), "somebody missed one");
+});
+
+test("the number under somebody in the survival pool is faces you can count, and it's only in a row while the run's still going", () => {
+  for (const [what, c] of pools) for (const x of c.cols) {
+    const right = x.cells.map((y) => y?.state === "right"), runs = right.map((y) => (y ? "x" : " ")).join("").split(" ").map((y) => y.length);
+    assert.equal(of(x.who.total), Math.max(...runs), `${what}, ${x.who.name}`);
+    assert.equal(x.who.unit, runs[0] === Math.max(...runs) ? "in a row" : "best run", `${what}, ${x.who.name}`);
+  }
+  for (const n of nights) for (const r of KEPT.nights[n].games.pool) assert.equal(card(n, "pool").cols.find((x) => x.who.id === r.who).who.total, `${r.total}`, "as the engine has it");
+  for (const [what, c] of pools) {
+    const said = /(\d+) in a row/.exec(c.headline), right = c.cols[0].cells.map((y) => y?.state === "right"), from = right[0] ? 0 : 1;
+    if (said) assert.equal(Number(said[1]), right.slice(from).concat(false).indexOf(false), `${what}: ${c.headline}`);
+  }
+});
+
+test("the survival pool counted in points: nobody picks anybody twice, and the number is the faces' points", () => {
+  for (const n of nights) for (const x of card(n, "pool", { points: true }).cols) {
+    assert.equal(new Set(x.cells.map((y) => y.name)).size, n, `Episode ${n}, ${x.who.name}`);
+    assert.equal(of(x.who.total), sum(x.cells.map((y) => of(y.worth))));
   }
 });
 
@@ -53,7 +109,7 @@ test("green is only ever somebody who was right", () => {
     const is = { "Who goes home?": t.out, "Who wins immunity?": t.immunity };
     const bank = card(n, "bank");
     bank.rows.forEach((r, q) => { for (const s of bank.cols.flatMap((c) => c.bets[q])) assert.equal(s.state, r.was === "Didn’t count" ? undefined : (is[r.ask]?.some((x) => KEPT.cast[x].name === s.name) ?? s.name === (t.idol ? "Yes" : "No")) ? "right" : "wrong", `${r.ask} ${s.name}`); });
-    for (const col of card(n, "pool").cols) for (const s of col.slices) if (s.state === "right") assert.ok(!t.out.some((x) => KEPT.cast[x].name === s.name));
+    for (const col of card(n, "pool").cols) if (col.cells[0]?.state === "right") assert.ok(!t.out.some((x) => KEPT.cast[x].name === col.cells[0].name));
   }
 });
 
@@ -90,7 +146,6 @@ test("a yes or a no with no question over it says to what", () => {
   for (const n of nights) for (const asks of [undefined, 4]) for (const s of [card(n, "bank", { asks }), ...card(n, "bank", { asks }).cols.flatMap((c) => c.lines ?? [])]) assert.doesNotMatch(s.name ?? s.headline, /^(yes|no)( |$)(?!idol|bets)/i);
 });
 
-const of = (x) => Number(String(x).replace("−", "-").replace(/,/g, ""));
 const banks = nights.flatMap((n) => [2, 6, 7, 12].flatMap((people) => [undefined, 1, 2, 4].map((asks) => [`Episode ${n}, ${people} people, ${asks ?? "its own"} questions`, card(n, "bank", { people, asks })])));
 test("a row a question somebody bet on, and everybody's rows add up to what they came away with, the free chips counted", () => {
   for (const [what, c] of banks) {
@@ -126,7 +181,7 @@ test("every bet is drawn on one scale: the same stake the same height in any row
 });
 
 test("every picture of faces says what they were picked for", () => {
-  for (const n of nights) for (const c of M.nightOf(n).cards) if (["bets", "rank", "grid"].includes(c.kind) || c.even) assert.ok(c.ask?.ask || c.rows?.[0]?.ask, `Episode ${n}, ${c.id}`);
+  for (const n of nights) for (const c of M.nightOf(n).cards) if (["bets", "rank", "grid", "weeks"].includes(c.kind)) assert.ok(c.ask?.ask || c.rows?.[0]?.ask, `Episode ${n}, ${c.id}`);
 });
 
 const Q = { id: "boot", short: "", ask: "", pays: 3, answers: [] };

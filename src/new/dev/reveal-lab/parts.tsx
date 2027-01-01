@@ -15,7 +15,9 @@ import { barsOf, num, th, type Card, type Cell, type Col, type Slice, type Who }
 
 /** The ground of somebody with no colour of their own: a computer player. */
 const NOBODY = "#262d3d";
-/** How far a slice's edge drops across it: the app's slant. */
+/** Bars are level, so how tall one is and what it's level with are both plain to see. The one switch for the slanted tops they were first drawn with. */
+export const Slanted = createContext(false);
+/** How far a slanted bar's edge drops across it. */
 const CUT = 7;
 const slant = (top: boolean, foot: boolean): CSSProperties => ({ clipPath: `polygon(0 ${top ? CUT : 0}px, 100% 0, 100% calc(100% - ${foot ? CUT : 0}px), 0 100%)` });
 
@@ -48,7 +50,7 @@ function Base({ w, big, unit }: { w: Who; big: boolean; unit?: string }) {
       <Standing w={w} size={big ? 68 : 48} />
       <b className="type-caption mt-1.5 block px-0.5"><FitName px={big ? 22 : 17} least={8}>{w.you ? "You" : w.name}</FitName></b>
       <span className={`type-num mt-1.5 block ${big ? "text-num-lead" : "text-num"}`}>{w.total}</span>
-      {unit && big && <span className="rv-unit block text-detail leading-tight text-white/75">{unit}</span>}
+      {w.unit ? <span className={`block px-0.5 leading-tight text-white/75 ${big ? "text-detail" : "text-badge"}`}>{w.unit}</span> : unit && big && <span className="rv-unit block text-detail leading-tight text-white/75">{unit}</span>}
       {w.place > 0 && (
         <span className={`mt-1 flex items-center justify-center gap-1 text-detail leading-none ${w.you ? "font-bold" : "text-white/75"}`}>
           {th(w.place)}
@@ -65,27 +67,26 @@ const oneLine = (name: string) => name.replace(/ /g, "\u00a0");
 const SHADE = "linear-gradient(0deg, rgba(5,7,12,.88) 0, rgba(5,7,12,.55) 20px, rgba(5,7,12,0) 46px)";
 /** The mark in a face's top left corner, as the captain's is everywhere (src/new/ui/captain.tsx on `captain`): small, dark and slanted, never a white block. */
 const MARK = { big: "rounded-br-[4px] px-1.5 text-num leading-[28px]", small: "rounded-br-[3px] px-[3px] text-detail leading-[17px]" };
-/** One thing somebody did: whose face it was, as tall as it was worth, its name along its foot and its worth at the top right (both smaller where it's short:
- *  lab.tsx's `rv-piece`). */
-function Piece({ s, big, top, foot, grow, style }: { s: Slice; big: boolean; top: boolean; foot: boolean; grow?: number; style?: CSSProperties }) {
+/** One thing somebody did: whose face it was, as tall as it was worth (`h`, the line between it and the next one counted in it), its name along its foot and its
+ *  worth at the top right (both smaller where it's short: lab.tsx's `rv-piece`). `foot`: nothing under it. */
+function Piece({ s, big, top = true, foot, h, beside = false }: { s: Slice; big: boolean; top?: boolean; foot: boolean; h: number | string; /** Much wider than it's tall: the name stands next to the face, not on it. */ beside?: boolean }) {
+  const slanted = useContext(Slanted);
   const grey = s.state === "gone" || s.state === "wrong";
   const wide = s.tag && s.tag.length > 2 && !big; // (a long tag in a narrow column has the line to itself)
+  const tilt = slanted && top;
+  const shape: CSSProperties = typeof h === "string" ? { height: h } : slanted ? { height: h + (foot ? 0 : 5), marginBottom: foot ? 0 : -5, ...slant(top, !foot) } : { height: h - (foot ? 0 : 2), marginBottom: foot ? 0 : 2 };
   return (
-    <span
-      data-slice={s.state ?? "plain"}
-      className={`rv-piece relative block w-full overflow-hidden ${big ? "rv-big" : ""} ${s.tag && s.tag.length > 2 ? "rv-tagged" : ""} ${foot ? "" : "-mb-[5px]"}`}
-      style={{ background: BLOCK, minHeight: big ? TALL : SHORT, ...slant(top, !foot), flexGrow: grow && grow * 1000, flexBasis: grow === undefined ? undefined : 0, ...style }}
-    >
+    <span data-slice={s.state ?? "plain"} className={`rv-piece relative block w-full flex-none overflow-hidden ${big ? "rv-big" : ""} ${s.tag && s.tag.length > 2 ? "rv-tagged" : ""} ${beside ? "rv-beside" : ""}`} style={{ background: BLOCK, ...shape }}>
       {s.photo && !s.also && <Face src={s.photo} name={s.name} className={`rv-photo absolute bottom-0 left-0 ${grey ? "opacity-45 grayscale" : ""}`} />}
       {s.photo && s.also && <span className={`absolute inset-0 grid grid-cols-2 gap-px ${grey ? "opacity-45 grayscale" : ""}`}>{[s.photo, s.also].map((x) => <Face key={x} src={x} className="size-full min-h-0" />)}</span>}
-      {s.photo && <span aria-hidden className="absolute inset-0" style={{ background: SHADE }} />}
-      {s.state === "right" && <span aria-hidden className="absolute inset-x-0 top-0 h-[11px] bg-good" style={{ clipPath: top ? `polygon(0 ${CUT}px, 100% 0, 100% 4px, 0 ${CUT + 4}px)` : "inset(0 0 7px 0)" }} />}
-      {/* (Its top is the piece's own slant, or the line of green's foot.) */}
-      {s.tag && <b data-mark className={`rv-tag type-num absolute left-0 z-[1] whitespace-nowrap bg-[#0b0e15]/90 uppercase text-[#f5f3ee] ${big ? MARK.big : MARK.small}`} style={{ top: s.state === "right" ? 4 : 0, paddingTop: top ? CUT - 2 : 0 }}>{s.tag}</b>}
-      <span className={`absolute left-1 leading-none text-white ${foot ? "bottom-[5px]" : "bottom-[11px]"} ${grey ? "opacity-80" : ""} right-1 ${s.photo ? "font-semibold" : "type-caption"}`}>
-        {s.photo ? <FitName px={big ? 14 : 12} least={9}>{oneLine(s.name)}</FitName> : <FitName px={big ? 20 : 15} least={10}>{oneLine(s.name)}</FitName>}
+      {s.photo && <span aria-hidden className="rv-shade absolute inset-0" style={{ background: SHADE }} />}
+      {s.state === "right" && <span aria-hidden className={`absolute inset-x-0 top-0 bg-good ${tilt ? "h-[11px]" : "h-[4px]"}`} style={tilt ? { clipPath: `polygon(0 ${CUT}px, 100% 0, 100% 4px, 0 ${CUT + 4}px)` } : undefined} />}
+      {/* (Flush under the piece's top, or the line of green's foot.) */}
+      {s.tag && <b data-mark className={`rv-tag type-num absolute left-0 z-[1] whitespace-nowrap bg-[#0b0e15]/90 uppercase text-[#f5f3ee] ${big ? MARK.big : MARK.small}`} style={{ top: s.state === "right" ? 4 : 0, paddingTop: tilt ? CUT - 2 : 0 }}>{s.tag}</b>}
+      <span className={`rv-name absolute left-1 leading-none text-white ${foot || !slanted ? "bottom-[5px]" : "bottom-[11px]"} ${grey ? "opacity-80" : ""} right-1 ${s.photo ? "font-semibold" : "type-caption"}`}>
+        {s.photo ? <FitName px={beside ? 20 : big ? 14 : 12} least={9}>{oneLine(s.name)}</FitName> : <FitName px={big ? 20 : 15} least={10}>{oneLine(s.name)}</FitName>}
       </span>
-      {s.worth && <b className={`rv-worth type-num absolute right-1 text-white ${wide ? "top-[30px]" : top ? "top-2.5" : "top-1.5"} ${big ? "text-num-lead" : "text-body"} ${grey ? "opacity-75" : ""}`} style={{ textShadow: "0 1px 4px rgba(0,0,0,.9)" }}>{s.worth}</b>}
+      {s.worth && <b className={`rv-worth type-num absolute right-1 text-white ${wide ? "top-[30px]" : tilt ? "top-2.5" : "top-1.5"} ${big ? "text-num-lead" : "text-body"} ${grey ? "opacity-75" : ""}`} style={{ textShadow: "0 1px 4px rgba(0,0,0,.9)" }}>{s.worth}</b>}
     </span>
   );
 }
@@ -99,11 +100,16 @@ const Nothing = ({ big, children }: { big: boolean; children: ReactNode }) => <s
 
 /** More than this and nobody's column is wide enough for their name: yours stays put and the rest slide under it, the last one showing always cut by the edge. */
 const MOST = 6;
-/** How wide each of them is: yours half as wide again, and the two of you a half each. A crowd's are as wide as leaves four and a half beside yours on any phone. */
-const colsOf = (n: number) => (n === 2 ? "1fr 1fr" : n > MOST ? `92px repeat(${n - 1}, clamp(48px, calc((100vw - 111px) / 4.55 - 3px), 76px))` : `minmax(0,1.5fr) repeat(${n - 1}, minmax(0,1fr))`);
+/** How wide each of them is: yours half as wide again, and the two of you a half each. A crowd's are as wide as leaves four and a half beside yours on any phone.
+ *  `lead`: what stands at the left edge of every row, before yours (an episode's number). */
+const colsOf = (n: number, lead = 0) => {
+  const mine = lead ? 78 : 92, at = lead ? `${lead}px ` : "";
+  return at + (n === 2 ? "minmax(0,1fr) minmax(0,1fr)" : n > MOST ? `${mine}px repeat(${n - 1}, clamp(${lead ? 46 : 48}px, calc((100vw - ${19 + mine + (lead && lead + 3)}px) / 4.55 - 3px), 76px))` : `minmax(0,1.5fr) repeat(${n - 1}, minmax(0,1fr))`);
+};
 /** What keeps yours where it is while the rest go under it, its own ground to both sides. (The page's margin is inside what slides: on the scroller itself it would
- *  count twice, and yours would stand over the next one.) */
-const PUT = "sticky left-4 z-10 bg-background shadow-[3px_0_0_var(--background),-16px_0_0_var(--background)]";
+ *  count twice, and yours would stand over the next one.) `under`: the gap under it too, where a run's green line goes on from one row to the next. */
+const PUT = "sticky z-10 bg-background";
+const putAt = (lead = 0, under = false): CSSProperties => ({ left: 16 + (lead && lead + 3), boxShadow: [...(lead ? [] : ["-16px 0"]), "3px 0", ...(under ? [lead ? "0 3px" : "-16px 3px", "3px 3px"] : [])].map((x) => `${x} 0 var(--background)`).join(",") });
 const Slides = ({ n, tall = false, children }: { n: number; /** More than fits: it slides up and down too, in a box as tall as the picture. */ tall?: boolean; children: ReactNode }) =>
   n > MOST || tall ? (
     <div className={`-mx-4 [scrollbar-width:none] ${tall ? "overflow-auto overscroll-contain" : "overflow-x-auto overscroll-x-contain"}`} style={tall ? { height: `calc(${H} + var(--rv-base, 150px))` } : undefined} data-slides={n > MOST || undefined} data-tall={tall || undefined}>
@@ -121,18 +127,19 @@ const Ask = ({ ask, was, h = 21, stay = false, className = "" }: { ask: string; 
 );
 
 /** The row: a column each, yours first. `inside`: something around it slides already. */
-function Row({ card, render, onPick, picked, foot = true, inside = false }: { card: Card; render: (c: Col, big: boolean) => ReactNode; onPick?: (id: string) => void; picked?: string | null; foot?: boolean; inside?: boolean }) {
+function Row({ card, render, onPick, picked, inside = false, lead = 0 }: { card: Card; render: (c: Col, big: boolean) => ReactNode; onPick?: (id: string) => void; picked?: string | null; inside?: boolean; lead?: number }) {
   const n = card.cols.length;
   const many = n > MOST;
   const row = (
     <div data-row={n}>
-      <div className="grid items-stretch gap-[3px]" style={{ gridTemplateColumns: colsOf(n) }}>
+      <div className="grid items-stretch gap-[3px]" style={{ gridTemplateColumns: colsOf(n, lead) }}>
+        {lead > 0 && <span className={many ? PUT : ""} style={many ? putAt() : undefined} />}
         {card.cols.map((c, i) => {
           const big = c.who.you || n === 2;
           return (
-            <button key={c.who.id} type="button" onClick={onPick && (() => onPick(c.who.id))} aria-label={`${c.who.you ? "You" : c.who.name}: ${c.says}`} data-col={c.who.id} className={`nd-press flex min-w-0 flex-col text-left transition-[opacity,filter] ${many && c.who.you ? PUT : ""} ${faded(picked, c, many)}`} style={{ "--i": i } as CSSProperties}>
+            <button key={c.who.id} type="button" onClick={onPick && (() => onPick(c.who.id))} aria-label={`${c.who.you ? "You" : c.who.name}: ${c.says}`} data-col={c.who.id} className={`nd-press flex min-w-0 flex-col text-left transition-[opacity,filter] ${many && c.who.you ? PUT : ""} ${faded(picked, c, many)}`} style={{ "--i": i, ...(many && c.who.you ? putAt(lead) : {}) } as CSSProperties}>
               <span className={`w-full flex-none ${card.kind === "bingo" ? "flex h-[66px] flex-col justify-end" : "block"}`}>{render(c, big)}</span>
-              {foot && <Base w={c.who} big={big} unit={card.unit} />}
+              <Base w={c.who} big={big} unit={card.unit} />
             </button>
           );
         })}
@@ -152,44 +159,80 @@ function scale(cols: Col[], room: number, least: (c: Col) => number) {
   for (let i = 0; i < 24; i++) { const k = (lo + hi) / 2; if (tall(k) > room) hi = k; else lo = k; }
   return lo;
 }
-/** Points: everybody's people, each as tall as what they scored, on one scale; whoever lost points hangs under the line. A list (`even`) has no scale: the
- *  latest large, and as many of the ones before it as there's room for. */
+/** Points: everybody's people, each as tall as what they scored, on one scale; whoever lost points hangs under the line. */
 function Stacks(p: { card: Card; onPick?: (id: string) => void; picked?: string | null }) {
   const room = useContext(RoomH);
-  const { cols, even } = p.card;
+  const { cols } = p.card;
   const under = cols.some((c) => c.under?.length);
   const least = (c: Col) => (c.who.you || cols.length === 2 ? TALL : SHORT);
-  const k = even ? 0 : scale(cols, room - 46 - (under ? 38 : 0), least);
-  const shown = Math.min(6, Math.max(2, 1 + Math.floor((room - 96) / (TALL - 5))));
+  const k = scale(cols, room - 46 - (under ? 38 : 0), least);
   return (
     <Row
       {...p}
-      render={(c, big) => {
-        const slices = even ? c.slices.slice(0, shown) : c.slices;
-        return (
-          <>
-            <span className="flex flex-col justify-end" style={{ height: under ? `calc(${H} - 38px)` : H }}>
-              {c.none ? <Nothing big={big}>{c.none}</Nothing> : (
-                <>
-                  {!even && <Tonight c={c} big={big} />}
-                  <span className="rv-grow flex w-full flex-col" style={even ? { height: "100%" } : undefined}>
-                    {slices.map((s, i) => {
-                      const foot = i === slices.length - 1;
-                      return <Piece key={s.key} s={s} big={big} top foot={foot} grow={even ? s.size : undefined} style={even ? undefined : { height: Math.max(least(c), s.size * k) + (foot ? 0 : 5), flex: "none" }} />;
-                    })}
-                  </span>
-                </>
-              )}
-            </span>
-            {under && (
-              <span className="block h-[38px]">
-                {c.under?.map((s) => <Piece key={s.key} s={s} big={big} top={false} foot style={{ height: 38, minHeight: 38 }} />)}
-              </span>
+      render={(c, big) => (
+        <>
+          <span className="flex flex-col justify-end" style={{ height: under ? `calc(${H} - 38px)` : H }}>
+            {c.none ? <Nothing big={big}>{c.none}</Nothing> : (
+              <>
+                <Tonight c={c} big={big} />
+                <span className="rv-grow flex w-full flex-col">
+                  {c.slices.map((s, i) => <Piece key={s.key} s={s} big={big} foot={i === c.slices.length - 1} h={Math.max(least(c), s.size * k)} />)}
+                </span>
+              </>
             )}
-          </>
-        );
-      }}
+          </span>
+          {under && <span className="block h-[38px]">{c.under?.map((s) => <Piece key={s.key} s={s} big={big} top={false} foot h={38} />)}</span>}
+        </>
+      )}
     />
+  );
+}
+
+/** How wide the episodes' numbers are, at the left edge. */
+const LEAD = 22;
+/** An episode a row, the latest on top and a little taller, every row level and the same height for everybody, its number at the left edge: across is who they all
+ *  had that week, down is somebody's run, a line of green down its side for as long as it lasted. More of them than there's room for: they slide up and down
+ *  behind the people, who stay, and the edge cuts through one. */
+function Weeks(p: { card: Card; onPick?: (id: string) => void; picked?: string | null }) {
+  const room = useContext(RoomH);
+  const { cols, rows = [] } = p.card;
+  const n = cols.length, many = n > MOST, before = rows.length - 1;
+  const first = Math.min(118, Math.max(60, Math.round(room * (before > 4 ? 0.22 : before ? 0.3 : 1))));
+  const left = room - first - 3, all = before ? left / before - 3 : 0;
+  const tall = before > 0 && all < 34;
+  // (Where they can't all be as tall as a face and its name need, as many as can, and a good half of the next.)
+  const some = Math.max(1, Math.floor(left / 41 - 0.55));
+  const h = tall ? left / (some + 0.55) - 3 : Math.min(104, all);
+  const end = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { const e = end.current; e?.parentElement?.parentElement?.style.setProperty("--rv-base", `${e.offsetHeight}px`); });
+  return (
+    <div className={`rv-weeks ${before > 4 ? "rv-tight" : ""}`}>
+      {tall && <Ask {...p.card.ask!} className="mb-[3px]" />}
+      <Slides n={n} tall={tall}>
+      {/* (The question stands right over the rows, however few there are: its own 24px are over the picture's height either way.) */}
+      <div className="flex flex-col justify-end" style={tall ? undefined : { height: `calc(${H} + 24px)` }}>
+        {!tall && <Ask {...p.card.ask!} stay={many} className="mb-[3px]" />}
+        {rows.map((r, q) => (
+          <div key={r.ask} className="mb-[3px] grid gap-[3px]" style={{ gridTemplateColumns: colsOf(n, LEAD), height: q ? h : first }} data-week={r.ask}>
+            <span className={`flex flex-col items-center justify-center leading-none ${many ? PUT : ""}`} style={many ? putAt(0, true) : undefined}>
+              {!q && <span className="mb-0.5 text-badge font-semibold">Ep</span>}
+              <b className={`type-num ${q ? "text-num-row text-muted-foreground" : "text-num"}`}>{r.ask}</b>
+            </span>
+            {cols.map((c, i) => {
+              const x = c.cells?.[q], big = !!c.who.you || n === 2, on = x?.state === "right";
+              return (
+                <span key={c.who.id} onClick={p.onPick && (() => p.onPick?.(c.who.id))} data-cell={x?.state ?? "none"} style={{ "--i": i, ...(many && c.who.you ? putAt(LEAD, true) : {}) } as CSSProperties} className={`relative block min-w-0 ${many && c.who.you ? PUT : ""} ${faded(p.picked, c, many)}`}>
+                  {x ? <Piece s={{ key: r.ask, name: x.name, photo: x.photo, size: 1, worth: x.worth, state: on || x.worth ? undefined : "gone" }} big={big} foot h="100%" beside={n === 2} /> : <span className="grid h-full place-items-center bg-card text-center text-badge leading-tight text-muted-foreground">{q ? null : "No pick"}</span>}
+                  {on && <span aria-hidden className="absolute left-0 top-0 w-[4px] bg-good" style={{ bottom: c.cells?.[q + 1]?.state === "right" ? -3 : 0 }} />}
+                </span>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <div ref={end} className={tall ? "sticky bottom-0 z-20 bg-background" : undefined}><Row {...p} inside lead={LEAD} render={() => null} /></div>
+      </Slides>
+    </div>
   );
 }
 
@@ -219,9 +262,9 @@ function Bets(p: { card: Card; onPick?: (id: string) => void; picked?: string | 
                 {cols.map((c, i) => {
                   const l = c.bets?.[q] ?? [];
                   return (
-                    <span key={c.who.id} onClick={p.onPick && (() => p.onPick?.(c.who.id))} style={{ "--i": i } as CSSProperties} className={`flex min-w-0 flex-col justify-end ${many && c.who.you ? PUT : ""} ${faded(p.picked, c, many)}`}>
+                    <span key={c.who.id} onClick={p.onPick && (() => p.onPick?.(c.who.id))} style={{ "--i": i, ...(many && c.who.you ? putAt() : {}) } as CSSProperties} className={`flex min-w-0 flex-col justify-end ${many && c.who.you ? PUT : ""} ${faded(p.picked, c, many)}`}>
                       <span className="rv-grow flex w-full flex-col">
-                        {l.map((s, j) => <Piece key={s.key} s={s} big={!!c.who.you || n === 2} top foot={j === l.length - 1} style={{ height: bars.of(s.size) + (j === l.length - 1 ? 0 : 5), minHeight: 0, flex: "none" }} />)}
+                        {l.map((s, j) => <Piece key={s.key} s={s} big={!!c.who.you || n === 2} foot={j === l.length - 1} h={bars.of(s.size)} />)}
                       </span>
                     </span>
                   );
@@ -248,12 +291,12 @@ function Ranks(p: { card: Card; onPick?: (id: string) => void; picked?: string |
   const two = p.card.cols.length === 2;
   // (Two of them in one column have to clear each other on a short phone.)
   const tall = useContext(RoomH) - 46, each = Math.max(58, Math.floor((tall - 4) / Math.max(1, ...p.card.cols.map((c) => c.ranks?.length ?? 0))));
-  const sizeOf = (big: boolean) => Math.min(each, two ? 112 : big ? 84 : 76), overOf = (big: boolean) => (big ? 30 : 22);
+  // (One height for everybody, so the same place is level all the way across.)
+  const size = Math.min(each, two ? 112 : p.card.cols.some((c) => (c.ranks?.length ?? 0) > 1) ? 80 : 94), over = 26;
   return (
     <Row
       {...p}
       render={(c, big) => {
-        const size = sizeOf(big), over = overOf(big);
         const at = [...(c.ranks ?? [])].sort((a, b) => a.at - b.at);
         const share = (r: number) => (of > 1 ? (r - 1) / (of - 1) : 0);
         // Two of them close together are drawn one under the other, never over each other: the place is written on each.
@@ -272,7 +315,7 @@ function Ranks(p: { card: Card; onPick?: (id: string) => void; picked?: string |
               {spots.map((r, i) => (
                 <span key={r.key} className="rv-drop absolute inset-x-0 block" style={{ height: size, top: push && i ? `calc(${spots[0].top} + ${size + 4}px)` : push ? `min(${r.top}, calc(100% - ${at.length * size + 4}px))` : r.top }} data-rank={r.at}>
                   <b className={`type-num block text-center leading-none ${big ? "text-num-lead" : "text-num"}`} style={{ height: over }}>{th(r.at)}</b>
-                  <Piece s={{ key: r.key, name: r.name, photo: r.photo, size: 1 }} big={big} top={false} foot style={{ height: size - over }} />
+                  <Piece s={{ key: r.key, name: r.name, photo: r.photo, size: 1 }} big={big} top={false} foot h={size - over} />
                 </span>
               ))}
             </span>
@@ -296,7 +339,7 @@ function Said({ c, big, h }: { c: Cell | null; big: boolean; h: number }) {
       ) : (
         <b className={`type-caption absolute inset-0 grid place-items-center ${big ? "text-num-lead" : "text-num"} ${off ? "text-muted-foreground" : ""}`}>{c.name}</b>
       )}
-      {c.tag && <b className={`type-caption absolute left-0 top-0 px-1 py-0.5 ${c.tag === "Out" ? "bg-live text-live-foreground" : "bg-quiet-tag text-foreground"} ${big ? "text-body-small" : "text-detail"}`}>{c.tag}</b>}
+      {c.tag && <b className={`type-caption absolute left-0 top-0 px-1 py-0.5 italic ${c.tag === "Out" ? "bg-live text-live-foreground" : "bg-quiet-tag text-foreground"} ${big ? "text-body-small" : "text-detail"}`}>{c.tag}</b>}
       {c.state === "right" && (
         <>
           <span aria-hidden className="absolute inset-x-0 top-0 h-[4px] bg-good" />
@@ -322,7 +365,7 @@ function Grid(p: { card: Card; onPick?: (id: string) => void; picked?: string | 
           )}
           <div className="grid gap-[3px]" style={{ gridTemplateColumns: colsOf(n) }}>
             {p.card.cols.map((c) => (
-              <span key={c.who.id} style={{ height: h }} className={`block ${many && c.who.you ? PUT : ""} ${faded(p.picked, c, many)}`}>
+              <span key={c.who.id} style={{ height: h, ...(many && c.who.you ? putAt() : {}) }} className={`block ${many && c.who.you ? PUT : ""} ${faded(p.picked, c, many)}`}>
                 <SaidFill c={c.cells?.[i] ?? null} big={!!c.who.you || n === 2} />
               </span>
             ))}
@@ -365,8 +408,8 @@ function Bingo(p: { card: Card; onPick?: (id: string) => void; picked?: string |
 }
 
 export function Picture(p: { card: Card; onPick?: (id: string) => void; picked?: string | null }) {
-  const P = { stack: Stacks, bets: Bets, rank: Ranks, grid: Grid, bingo: Bingo }[p.card.kind];
-  return p.card.ask ? <><Ask {...p.card.ask} className="mb-[3px]" /><P {...p} /></> : <P {...p} />;
+  const P = { stack: Stacks, bets: Bets, rank: Ranks, grid: Grid, weeks: Weeks, bingo: Bingo }[p.card.kind];
+  return p.card.ask && p.card.kind !== "weeks" ? <><Ask {...p.card.ask} className="mb-[3px]" /><P {...p} /></> : <P {...p} />;
 }
 
 /** Whose games these are, over the headline: the game's colour and its name. */
@@ -385,7 +428,7 @@ export const Headline = ({ children, card = false }: { children: string; card?: 
 /** One person's night, line by line: who they had, and what each did for it. */
 export function Detail({ card, id, onClose }: { card: Card; id: string; onClose: () => void }) {
   const c = card.cols.find((x) => x.who.id === id);
-  if (!c) return null;
+  if (!c || !(c.lines?.length || c.none)) return null; // (nothing to add: a tap only sets their column apart)
   return (
     <section className="rv-up absolute inset-x-0 bottom-0 z-20 rounded-t-[4px] bg-plate px-4 pb-4 pt-3" style={{ boxShadow: "var(--sheet-shadow)" }} data-detail={id}>
       <div className="flex items-center justify-between gap-3">

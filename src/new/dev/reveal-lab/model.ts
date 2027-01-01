@@ -2,10 +2,10 @@
 // tests/reveal-lab.test.js reads it. Two nights of a real season by the engine (night.json: scripts/dev-test/reveal-world.js facts), with made-up people.
 import NIGHTS from "./night.json";
 
-export type Who = { id: string; name: string; you?: boolean; bot?: boolean; total: string; place: number; was: number; /** How far they've got, where that's short of this one: in their place's place. */ upTo?: string };
+export type Who = { id: string; name: string; you?: boolean; bot?: boolean; total: string; /** What their number is, where it isn't the same thing for everybody. */ unit?: string; place: number; was: number; /** How far they've got, where that's short of this one: in their place's place. */ upTo?: string };
 /** One thing stacked in somebody's column: whose face, how much it was worth (its height), and how it came out. */
 export type Slice = { key: string; name: string; photo?: string | null; /** A bet on two at once: the other one. */ also?: string | null; size: number; worth?: string; tag?: string; state?: "right" | "wrong" | "gone" };
-export type Cell = { name: string; photo?: string | null; tag?: string; state?: "right" | "wrong" | "gone" };
+export type Cell = { name: string; photo?: string | null; tag?: string; worth?: string; state?: "right" | "wrong" | "gone" };
 export type Line = { name: string; photo: string | null; tag?: string; why: string; p: number };
 export type Col = {
   who: Who;
@@ -28,7 +28,8 @@ export type Card = {
   id: string;
   game: string;
   colour: string;
-  kind: "stack" | "bets" | "rank" | "grid" | "bingo";
+  /** `weeks`: an episode a row, the latest on top, in `rows` and in everybody's `cells`. */
+  kind: "stack" | "bets" | "rank" | "grid" | "weeks" | "bingo";
   /** Something happened to you: it takes its turn, and has a row of its own in the list. */
   news: boolean;
   headline: string;
@@ -40,8 +41,6 @@ export type Card = {
   /** What every face on it was picked for, where it's one question, and what happened. */
   ask?: { ask: string; was?: string };
   of?: number;
-  /** Everybody's column is one height: what's stacked is a list, never an amount. */
-  even?: boolean;
   unit?: string;
   /** Only yours to see (a secret role). */
   secret?: string;
@@ -59,7 +58,9 @@ const WORD = ["none", "one", "two", "three", "four", "five", "six", "seven", "ei
 type Scored = [string, number, [string, number][]];
 /** For each question, who or what, and how much: one, or a few on the same question. */
 type Bets = Record<string, [string, number] | [string, number][]>;
-type Row = { who: string; place: number; placeWas: number; total: number; was: number; started?: Scored[]; bench?: Scored[]; bets?: Bets; at?: [string, number][] | null; of?: number | null; said?: (string | null)[]; picks?: (string | null)[]; team?: string[]; /** Hasn't watched this one: nothing of their night is said, and their total is where they've got to. */ late?: boolean };
+/** Who somebody picked one episode, and whether they stayed. */
+export type Week = [who: string, stayed: boolean] | null;
+type Row = { who: string; place: number; placeWas: number; total: number; was: number; started?: Scored[]; bench?: Scored[]; bets?: Bets; at?: [string, number][] | null; of?: number | null; said?: (string | null)[]; picks?: (string | null)[]; /** Every episode's pick in turn, and whether they stayed; nobody where there was no pick. */ weeks?: Week[]; /** The pool counted in points: who, and what they scored. */ scored?: [string, number][]; team?: string[]; /** Hasn't watched this one: nothing of their night is said, and their total is where they've got to. */ late?: boolean };
 type Kept = { nights: Record<string, { immunity: string[]; idol: boolean; out: string[]; gone: Record<string, number>; happened: [string, string[]][]; games: Record<string, Row[]> }>; cast: Record<string, { name: string; photo: string | null }> };
 const KEPT = NIGHTS as unknown as Kept;
 
@@ -77,8 +78,8 @@ const GAMES: Record<string, [string, string]> = {
   traitors: ["Secret Traitors", "#8f8aa3"],
   seasonpred: ["Season guesses", "#6b778f"],
 };
-const UNIT: Record<string, string> = { bank: "to bet", pool: "in a row", bingo: "lines" };
-/** Whose points count twice, in a shared draft: your first pick until you choose. */
+const UNIT: Record<string, string> = { bank: "to bet", bingo: "lines" };
+/** Whose points count twice, in a league with a captain (off unless somebody turns it on): your first pick until you choose. */
 const CAPTAIN: Record<string, number> = { jo: 0, rose: 0, dev: 1, kim: 0, mo: 1, max: 2 };
 const ODDS = 3;
 /** What each question pays, and how it's put. (Two at once is the fourth of the betting drawing's.) */
@@ -122,7 +123,8 @@ function crowd(n: number, id: string, c: (typeof CROWD)[number], like: Row): Row
   const made = (was: number, night: number, more: Partial<Row>): Row => ({ who: c.who, place: 0, placeWas: 0, was, total: was + night, ...more });
   if (id === "fantasy" || id === "cap") {
     const did = new Map([...t.games.fantasy, ...t.games.cap].flatMap((r) => [...(r.started ?? []), ...(r.bench ?? [])]).map((x) => [x[0], x]));
-    const started = c.team.map((x) => did.get(x)).filter((x): x is Scored => !!x).slice(0, id === "cap" ? 2 : 3);
+    const started = c.team.map((x) => did.get(x)).filter((x): x is Scored => !!x).slice(0, 3);
+    if (id === "cap") started.push(...[...did.values()].filter((x) => !c.team.includes(x[0]) && !t.gone[x[0]]).slice(0, 3 - started.length));
     return made(id === "cap" ? c.was - 12 : c.was, won(started.map((x) => x[1])), { started });
   }
   if (id === "sheet") return made(c.guesses[0], won([2, 2, 1].map((p, i) => (is[["boot", "imm", "idol"][i]].includes(c.guesses[1][i] ?? "") ? p : 0))), { said: c.guesses[1] });
@@ -132,6 +134,11 @@ function crowd(n: number, id: string, c: (typeof CROWD)[number], like: Row): Row
   if (id === "confidence") {
     const at = c.sure ? t.out.map((x, i): [string, number] => [x, ((c.sure! + i * 4 - 1) % 12) + 1]) : null;
     return made(c.was + 32, won((at ?? []).map(([, p]) => 19 - p)), { at, of: 13 });
+  }
+  if (id === "pool") {
+    // (Somebody still in, a different one each week; one of them forgets now and then.)
+    const at = CROWD.indexOf(c);
+    return made(0, 0, { picks: Array.from({ length: n }, (_, i) => { const l = Object.keys(KEPT.cast).filter((x) => (t.gone[x] ?? 99) > i); return (at === 5 && [1, 4, 6].includes(i)) || (at === 4 && i === 3) ? null : l[(at * 5 + i * 3 + 4) % l.length]; }) });
   }
   // (Outlast: as somebody of the six has done, with two others of those still in.)
   const still = Object.keys(KEPT.cast).filter((x) => !t.gone[x]), at = CROWD.indexOf(c) * 5;
@@ -150,6 +157,27 @@ const and = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and $
 /** Everybody's place by their total, two level on the same one. */
 export function places<T extends { total: number; was: number }>(rows: T[]): (T & { place: number; placeWas: number })[] {
   return rows.map((r) => ({ ...r, place: 1 + rows.filter((x) => x.total > r.total).length, placeWas: 1 + rows.filter((x) => x.was > r.was).length }));
+}
+/** How many they've had right without a miss, up to now; and the longest they ever did, which is what the game is won on. No pick is a miss. */
+export const runNow = (w: Week[]) => { const back = [...w].reverse().findIndex((x) => !x?.[1]); return back < 0 ? w.length : back; };
+export const runBest = (w: Week[]) => w.reduce(([best, now], x) => { const k = x?.[1] ? now + 1 : 0; return [Math.max(best, k), k]; }, [0, 0])[0];
+/** A season of any length for the pool: this night is its latest, the ones before it are as they were, and any before those are made up. */
+function seasonOf(picks: (string | null)[], at: number, gone: Record<string, number>, long?: number): Week[] {
+  const had = picks.map((x, i): Week => (x ? [x, gone[x] !== i + 1] : null));
+  const still = Object.keys(KEPT.cast).filter((x) => !gone[x]), before = Math.max(0, (long ?? 0) - had.length);
+  const made = Array.from({ length: before }, (_, i): Week => ((i * 5 + at * 3) % 19 === 7 ? null : [still[(at * 5 + i * 3) % still.length], (i * 7 + at * 5) % 12 !== 3]));
+  return [...made, ...had].slice(-(long ?? had.length));
+}
+/** The pool as it may become (not decided, drawn once): somebody new each episode, and what they score is yours. Tonight's points are the night's own; the ones before it are made up. */
+function pointsOf(n: number, picks: (string | null)[], at: number): [string, number][] {
+  const t = KEPT.nights[n], did = new Map([...t.games.fantasy, ...t.games.cap].flatMap((r) => [...(r.started ?? []), ...(r.bench ?? [])]).map((x) => [x[0], x[1]]));
+  const used = new Set<string>();
+  return picks.map((x, i) => {
+    const now = i === n - 1, free = (y: string) => !used.has(y) && (!now || did.has(y));
+    const who = x && free(x) ? x : [...did.keys()].filter((y) => free(y) && !t.gone[y] && !picks.includes(y))[at % 2];
+    used.add(who);
+    return [who, now ? did.get(who)! : [4, 6, 3, 9, 5, 12, 2, 7][(i * 3 + at * 5) % 8]];
+  });
 }
 /** You first, then everybody in order. */
 export const inOrder = <T extends { who: string; place: number }>(rows: T[]): T[] => [...rows].sort((a, b) => Number(b.who === "jo") - Number(a.who === "jo") || a.place - b.place || a.who.localeCompare(b.who));
@@ -214,7 +242,7 @@ export function barsOf(rows: Pick<Slice, "size" | "tag">[][][], room: number, le
 }
 
 /** `late`: who hasn't watched it yet (drawn in the two games of points). They stand after everybody who has, with no place of their own, and everybody else's is among those who have. */
-export function nightOf(n: number, { people = 6, long = false, late = [], asks, allIn = false }: { people?: number; long?: boolean; late?: string[]; /** How many questions the betting pool asked. */ asks?: number; /** You bet the lot. */ allIn?: boolean } = {}): Night {
+export function nightOf(n: number, { people = 6, long = false, late = [], asks, allIn = false, captain = false, traitors = false, season, points = false }: { people?: number; long?: boolean; late?: string[]; /** How many questions the betting pool asked. */ asks?: number; /** You bet the lot. */ allIn?: boolean; /** The fantasy league has one. */ captain?: boolean; /** One still being played: nobody can start another (dropped, 2026-12-31). */ traitors?: boolean; /** The survival pool this many episodes in, where that isn't this night's own. */ season?: number; /** The survival pool counted in points. */ points?: boolean } = {}): Night {
   const t = KEPT.nights[n];
   const is = truth(n);
   const outNames = t.out.map((x) => person(x).name);
@@ -226,8 +254,16 @@ export function nightOf(n: number, { people = 6, long = false, late = [], asks, 
     if (people === 2 && id === "confidence") rows = rows.map((r) => (r.who === "rose" && !r.at ? { ...r, total: r.was + 11, at: [[t.out[0], 8]] } : r));
     if (people === 2) rows = rows.filter((r) => r.who === "jo" || r.who === "rose");
     if (id === "bingo") rows = rows.map((r) => ({ ...r, was: (LINES[n]?.[r.who] ?? crowdOf(r.who)?.lines)?.[0] ?? 0, total: (LINES[n]?.[r.who] ?? crowdOf(r.who)?.lines)?.[1] ?? 0 }));
+    // (Kept from when it was two people and somebody in reserve: it's three for $100 now, all of them counted, this episode's and the one before it's.)
+    if (id === "cap") {
+      const third = (r?: Row) => (r && (r.started?.length ?? 0) < 3 ? (r.bench?.[0] ?? null) : null);
+      const before = (r: Row) => third(KEPT.nights[n - 1]?.games.cap.find((x) => x.who === r.who))?.[1] ?? 0;
+      rows = rows.map((r) => { const x = third(r), was = r.was + before(r); return { ...r, was, total: was + r.total - r.was + (x?.[1] ?? 0), started: [...(r.started ?? []), ...(x ? [x] : [])], bench: undefined }; });
+    }
+    if (id === "pool" && points) rows = rows.map((r, i) => { const scored = pointsOf(n, r.picks ?? [], i), all = scored.reduce((a, x) => a + x[1], 0); return { ...r, scored, was: all - scored[n - 1][1], total: all }; });
+    else if (id === "pool") rows = rows.map((r, i) => { const weeks = seasonOf(r.picks ?? [], i, t.gone, season); return { ...r, weeks, was: runBest(weeks.slice(0, -1)), total: runBest(weeks) }; });
     // (The engine has no captain yet: theirs counted once more here, this episode's and the one before it's.)
-    if (id === "fantasy") {
+    if (id === "fantasy" && captain) {
       const more = (r?: Row) => r?.started?.[CAPTAIN[r.who] ?? 0]?.[1] ?? 0;
       const before = (r: Row) => more(KEPT.nights[n - 1]?.games.fantasy.find((x) => x.who === r.who));
       rows = rows.map((r) => ({ ...r, was: r.was + before(r), total: r.total + before(r) + more(r) }));
@@ -239,21 +275,22 @@ export function nightOf(n: number, { people = 6, long = false, late = [], asks, 
         return { ...r, bets, total: r.was + cameTo(n, bets) };
       });
     }
-    const points = id === "fantasy" || id === "cap";
-    const behind = points ? rows.filter((r) => late.includes(r.who)).sort((a, b) => b.was - a.was) : [];
+    const stacked = id === "fantasy" || id === "cap";
+    const behind = stacked ? rows.filter((r) => late.includes(r.who)).sort((a, b) => b.was - a.was) : [];
     return [...places(rows.filter((r) => !behind.includes(r))), ...behind.map((r, i) => ({ who: r.who, total: r.was, was: r.was, place: rows.length + i, placeWas: rows.length + i, late: true }))];
   };
   const who = (r: Row, total = num(r.total)): Who => ({ id: r.who, name: name(r.who), you: r.who === "jo", bot: r.who === "max", total, place: r.late ? 0 : r.place, was: r.late ? 0 : r.placeWas, upTo: r.late ? `Ep ${n - 1}` : undefined });
-  const cards = Object.keys(GAMES).map((id): Card => {
+  const cards = Object.keys(GAMES).filter((id) => id !== "traitors" || traitors).map((id): Card => {
     const rows = rowsOf(id);
     const me = rows.find((r) => r.who === "jo")!;
     const night = (r: Row) => r.total - r.was;
     const base = { id, game: GAMES[id][0], colour: GAMES[id][1], unit: UNIT[id] ?? "points", foot: foot(rows, name) };
-    const cols = (f: (r: Row) => Omit<Col, "who" | "slices" | "says"> & { slices?: Slice[]; says?: string }): Col[] => inOrder(rows).map((r) => ({ slices: [], says: `${th(r.place)}, ${num(r.total)}`, ...f(r), who: who(r) }));
+    const cols = (f: (r: Row) => Omit<Col, "who" | "slices" | "says"> & { slices?: Slice[]; says?: string; unit?: string }): Col[] => inOrder(rows).map((r) => { const { unit, ...c } = f(r); return { slices: [], says: `${th(r.place)}, ${num(r.total)}`, ...c, who: { ...who(r), unit } }; });
     const mineOut = (ids: string[]) => t.out.filter((x) => ids.includes(x));
 
     if (id === "fantasy" || id === "cap") {
-      const scored = (r: Row) => (r.started ?? []).map(([x, p, why], i) => ({ id: x, p: id === "fantasy" && i === (CAPTAIN[r.who] ?? 0) ? p * 2 : p, why, twice: id === "fantasy" && i === (CAPTAIN[r.who] ?? 0) }));
+      const twice = (r: Row, i: number) => id === "fantasy" && captain && i === (CAPTAIN[r.who] ?? 0);
+      const scored = (r: Row) => (r.started ?? []).map(([x, p, why], i) => ({ id: x, p: twice(r, i) ? p * 2 : p, why, twice: twice(r, i) }));
       const mine = scored(me);
       const sum = mine.reduce((s, x) => s + x.p, 0);
       const more = rows.filter((r) => r !== me && night(r) > sum).length, same = rows.filter((r) => r !== me && night(r) === sum).length;
@@ -313,21 +350,27 @@ export function nightOf(n: number, { people = 6, long = false, late = [], asks, 
         cols: cols((r) => ({ top: r.at ? plus(night(r)) : undefined, none: r.at ? undefined : "No list", ranks: (r.at ?? []).map(([x, p]) => ({ key: x, ...face(x), at: p })), says: r.at ? r.at.map(([x, p]) => `${person(x).name} ${th(p)}`).join(", ") : "no list" })),
       };
     }
-    if (id === "pool") {
-      // Everybody they've picked, tonight's on top and large: what's grey went home.
-      const stays = (x: string, ep = n) => t.gone[x] !== ep;
-      const mine = me.picks?.[n - 1] ?? null;
-      const head = mine ? (stays(mine) ? `${person(mine).name} stayed: ${num(me.total)} in a row` : `${person(mine).name} went home after ${num(me.was)} in a row`) : "No pick this time";
+    if (id === "pool" && points) {
+      const [who, p] = me.scored![n - 1], top = rows.map((r) => r.scored![n - 1]).sort((a, b) => b[1] - a[1])[0], head = `${person(who).name} scored you ${num(p)}`;
       return {
-        ...base, kind: "stack", even: true, ask: { ask: "Who stays?", was: `${and(outNames)} went home` }, news: moved(me) || (!!mine && !stays(mine)), headline: head, line: mine ? (stays(mine) ? `${person(mine).name}: ${num(me.total)} in a row` : `${person(mine).name} went home`) : head, about: mine ? { ...face(mine), gone: !stays(mine) } : null,
-        cols: cols((r) => {
-          const tonight = r.picks?.[n - 1];
-          return {
-            slices: (r.picks ?? []).map((x, i) => [x, i + 1] as const).filter((x): x is readonly [string, number] => !!x[0]).slice(-6).reverse().map(([x, ep]) => ({ key: `${ep}`, ...face(x), size: ep === n ? 5 : 1, state: !stays(x, ep) ? "wrong" : ep === n ? "right" : undefined })),
-            none: tonight ? undefined : "No pick",
-            says: tonight ? `${person(tonight).name}, ${stays(tonight) ? "who stayed" : "who went home"}` : "no pick",
-          };
-        }),
+        ...base, kind: "weeks", ask: { ask: "Who has the best night?", was: `${person(top[0]).name}, ${num(top[1])}` }, news: true, headline: head, line: head, about: face(who), rows: me.scored!.map((_, i, l) => ({ ask: `${l.length - i}` })),
+        cols: cols((r) => ({ cells: r.scored!.map((x): Cell => ({ ...face(x[0]), worth: num(x[1]) })).reverse(), says: `${person(r.scored![n - 1][0]).name}, ${num(r.scored![n - 1][1])}` })),
+      };
+    }
+    if (id === "pool") {
+      // An episode a row, tonight's on top: straight across is who everybody had that week, straight down is somebody's run. What's grey went home.
+      const weeks = (r: Row) => r.weeks ?? [], last = (r: Row) => weeks(r)[weeks(r).length - 1] ?? null;
+      const mine = last(me), run = runNow(weeks(me)), before = runNow(weeks(me).slice(0, -1)), called = mine ? person(mine[0]).name : "";
+      const head = !mine ? "No pick this time" : mine[1] ? `${called} stayed${run > 1 ? `: ${num(run)} in a row` : ""}` : `${called} went home${before > 1 ? ` after ${num(before)} in a row` : ""}`;
+      return {
+        ...base, kind: "weeks", ask: { ask: "Who stays?", was: `${and(outNames)} went home` }, news: moved(me) || (!!mine && !mine[1]), headline: head, line: mine ? (mine[1] ? `${called}${run > 1 ? `: ${num(run)} in a row` : " stayed"}` : `${called} went home`) : head, about: mine ? { ...face(mine[0]), gone: !mine[1] } : null,
+        rows: weeks(me).map((_, i, l) => ({ ask: `${l.length - i}` })),
+        cols: cols((r) => ({
+          cells: weeks(r).map((w): Cell | null => w && { ...face(w[0]), state: w[1] ? "right" : "wrong" }).reverse(),
+          // (The number is the longest run: only somebody still on theirs has it in a row.)
+          unit: runNow(weeks(r)) === r.total ? "in a row" : "best run",
+          says: `${last(r) ? `${person(last(r)![0]).name}, ${last(r)![1] ? "who stayed" : "who went home"}` : "no pick"}. ${r.total} ${runNow(weeks(r)) === r.total ? "in a row" : "was their best run"}`,
+        })),
       };
     }
     if (id === "sheet") {
@@ -391,5 +434,5 @@ export function nightOf(n: number, { people = 6, long = false, late = [], asks, 
   });
   for (const [ask, was, said, from, p] of (CALLS[n] ?? []).filter(([a]) => !ASKS.some(([, x]) => x === a))) say(ask, [was], { ...answer(said), state: was === said ? "right" : "wrong", paid: plus(was === said ? p : -p), from });
   const rightOf = inOrder(rowsOf("sheet")).map((r) => ({ id: r.who, name: name(r.who), bot: r.who === "max", n: r.who === "jo" ? guesses.flatMap((g) => g.said).filter((s) => s.state === "right").length : ["boot", "imm", "idol"].filter((k, i) => r.said?.[i] && is[k].includes(r.said[i]!)).length + betsIn(n, rowsOf("bank").find((b) => b.who === r.who)?.bets).filter((b) => b.right).length }));
-  return { n, episode: `Episode ${n}`, headline, cards: [...cards].sort((a, b) => order(a) - order(b)), guesses, rightOf };
+  return { n: season ?? n, episode: `Episode ${season ?? n}`, headline, cards: [...cards].sort((a, b) => order(a) - order(b)), guesses, rightOf };
 }

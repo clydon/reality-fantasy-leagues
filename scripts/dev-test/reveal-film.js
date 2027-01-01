@@ -70,7 +70,7 @@ const FILMS = {
     const dir = path.join(OUT, name);
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
-    const frames = f.frames.slice(1); // (the first is taken before the page has its size)
+    const frames = f.frames.slice(1).filter((x) => x.at >= 60); // (the first one, and now and then a second, is taken before the page has its size)
     frames.forEach((x, i) => fs.writeFileSync(path.join(dir, `${String(i + 1).padStart(4, "0")}.jpg`), x.jpg));
     fs.writeFileSync(path.join(dir, "times.json"), JSON.stringify(frames.map((x) => Math.round(x.at))));
     console.log(`${name}: ${(r.ms / 1000).toFixed(1)} s, ${r.frames} frames`);
