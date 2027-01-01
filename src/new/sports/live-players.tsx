@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Users } from "lucide-react";
 import type { LiveGame } from "@/lib/sports/live";
 import { countsOf, noteWords, statusesAt, type PlayerStatus } from "@/lib/sports/live-status";
 import { surname } from "@/lib/sports/matchup-game";
@@ -10,15 +9,13 @@ import { teamInk } from "@/lib/sports/team-badge";
 import type { StatsTable, TableChip, TableRow } from "@/lib/stats/table";
 import { useLeaguePlayers } from "../data";
 import { CastShell, type CastSide } from "../ui/cast-card";
-import { FoldMark, type FoldChange, type FoldLineProps } from "../ui/fold";
+import { type FoldChange } from "../ui/fold";
 import { CalmChoices, CalmTop } from "../stats/stat-table";
 import { AthleteFace, playerOf } from "../face/face";
 import { SpanFilling, SpanPanel, spanLabel } from "../stats/span-range";
 import { StatsTableView, TableChips, firstSort, type TableSort } from "../stats/stats-table";
 import { useHeldFrom } from "./held";
-import type { ShelfDoor } from "../show/watch-overview";
-import { headshotOf } from "./midgame/parts";
-import { lineAt, SportsYoursRow, type Answer } from "./watch-yours";
+import { lineAt } from "./watch-yours";
 import type { Side } from "./live-strip";
 import { whenOf } from "./play-words";
 
@@ -32,10 +29,7 @@ import { whenOf } from "./play-words";
 // range with This game first, the default while it's on, counted to your moment). Any row opens the player's page. Your players
 // aren't marked, the same as the show's card.
 
-/** The card's statuses and the line's words, on your clock: `plays` the ones that have reached you, `lines` each person's counts so far. */
-export function usePlayersNow({ people, injuries, teams }: LiveGame, plays: Play[], lines: Record<string, Stats>, sides: Side[]) {
-  return useMemo(() => playersAt({ people, injuries, teams }, plays, lines, sides), [injuries, plays, people, teams, lines, sides]);
-}
+/** The card's statuses and who's played, on your clock: `plays` the ones that have reached you, `lines` each person's counts so far. */
 export function playersAt({ people, injuries, teams }: Pick<LiveGame, "people" | "injuries" | "teams">, plays: Play[], lines: Record<string, Stats>, sides: Side[]) {
   const { list, latest } = statusesAt({ injuries, plays, people: Object.values(people), teams: teams.map((t) => ({ id: t.id, abbreviation: t.abbreviation })), lines });
   const status = new Map(list.map((x) => [x.id, x]));
@@ -48,7 +42,7 @@ export function playersAt({ people, injuries, teams }: Pick<LiveGame, "people" |
   const change: FoldChange | null = latest ? { key: latest.key, line: noteWords(latest.name, latest.kind) } : null;
   return { list, status, played, lined, counts: countsOf(list), fact, change };
 }
-export type PlayersNow = ReturnType<typeof usePlayersNow>;
+export type PlayersNow = ReturnType<typeof playersAt>;
 
 /** A status's words in full, for a screen reader (the chip says "Q"). */
 const SAID: Record<PlayerStatus["kind"], string> = { out: "out", doubtful: "doubtful", questionable: "questionable", hurt: "hurt on a play", list: "on a season-long list", other: "on the injury report" };
@@ -64,27 +58,6 @@ function StatusChip({ text, kind, n, pop = false, label }: { text: string; kind:
       {label && <span className="sr-only">{label}</span>}
     </span>
   );
-}
-
-/** The folded line: Players, who's active, and the Q and OUT counts. */
-export function playersLine(now: PlayersNow): FoldLineProps {
-  const { q, out } = now.counts;
-  return {
-    mark: (
-      <FoldMark color="var(--color-secondary)">
-        <Users className="text-foreground" />
-      </FoldMark>
-    ),
-    name: "Players",
-    fact: now.fact,
-    right:
-      q || out ? (
-        <span data-players-chips className="flex items-center gap-1">
-          {q > 0 && <StatusChip text={`${q} Q`} kind="questionable" n={`q${q}`} pop label={`, ${q} questionable`} />}
-          {out > 0 && <StatusChip text={`${out} OUT`} kind="out" n={`o${out}`} pop label={`, ${out} out`} />}
-        </span>
-      ) : null,
-  };
 }
 
 const initials = (name: string) =>
@@ -136,42 +109,10 @@ const byNight = (league: string, now: PlayersNow, lines: Record<string, Stats>) 
     .map((id) => ({ id, line: lineAt(id, lines, league, 3) }))
     .filter((x): x is { id: string; line: string } => !!x.line)
     .sort((a, b) => sizeOf(b.line) - sizeOf(a.line));
-/** What a line's first number counts, in its last word ("176 pass yds" is yds). */
-const unitOf = (line: string) => line.split(" · ")[0].split(" ").at(-1)!;
-/** The players' door on the shelf: who's having the night, with their number ("Cousins 176 yds"). */
-export function playersDoor(league: string, game: LiveGame, now: PlayersNow, lines: Record<string, Stats>): ShelfDoor {
-  const best = byNight(league, now, lines)[0] ?? null;
-  const name = best ? surname(game.people[best.id].name) : null;
-  return {
-    id: "players",
-    label: "Players",
-    width: best ? 114 : undefined,
-    value: best ? (
-      <>
-        <span className="max-w-[60px] truncate text-detail font-semibold">{name}</span>
-        <span className="type-num text-num-row">{/\d+(\.\d+)?/.exec(best.line)?.[0]}</span>
-        <small className="text-badge font-bold text-muted-foreground">{unitOf(best.line)}</small>
-      </>
-    ) : null,
-    aria: best ? `The players. ${game.people[best.id].name} leads: ${best.line}` : "The players",
-    news: now.change?.key ?? "",
-  };
-}
-/** The players on the shelf (ui/shelf.tsx), both sides in one row (the field over it stays, so there's a row's room): whoever's done the
- *  most by your moment first, each their face, surname, number, side and line. A tap opens Stats. */
-export function PlayersPanel({ league, game, sides, now, lines, onOpen }: { league: string; game: LiveGame; sides: Side[]; now: PlayersNow; lines: Record<string, Stats>; onOpen: () => void }) {
-  const held = useHeldFrom(league);
-  const season = useLeaguePlayers(league, held.from, held.known, null).data ?? null;
-  const byId = useMemo(() => new Map((season?.rows ?? []).map((r) => [r.id, r])), [season]);
-  const answers = byNight(league, now, lines)
-    .slice(0, 16)
-    .map(({ id, line }): Answer => {
-      const [p, r] = [game.people[id], byId.get(id)];
-      const side = sides.find((s) => s.id === p.team);
-      const name = surname(p.name);
-      return { key: `p:${id}`, label: `${name}${r?.number ? ` #${r.number}` : ""}`, second: [side?.abbr, line.split(" · ")[0]].filter(Boolean).join(" · "), state: null, mark: { photo: r?.photo ?? headshotOf(league, id), name }, opens: "stats", person: { name, number: r?.number ?? null }, aria: `${p.name}, ${side?.short ?? ""}, ${line}` };
-    });
-  return <SportsYoursRow id="players" kicker="" answers={answers} league={league} waiting={null} door="Open Stats" onDoor={onOpen} onOpen={onOpen} onAnswer={onOpen} />;
+/** Who's having the night, in a line ("Cousins, 176 pass yds"); before anybody is, how many have played. */
+export function playersSaid(league: string, game: LiveGame, now: PlayersNow, lines: Record<string, Stats>): string {
+  const best = byNight(league, now, lines)[0];
+  return best ? `${surname(game.people[best.id].name)}, ${best.line.split(" · ")[0]}` : now.fact;
 }
 
 export function PlayersCard({
@@ -181,8 +122,8 @@ export function PlayersCard({
   now,
   lines,
   here,
-  onFold,
-  just,
+  onFold = null,
+  just = false,
 }: {
   league: string;
   game: LiveGame;
@@ -191,8 +132,9 @@ export function PlayersCard({
   lines: Record<string, Stats>;
   /** Where you are in the game ("Q2 2:19"), or null before it starts. */
   here: string | null;
-  onFold: () => void;
-  just: boolean;
+  /** Null in a sheet, which has its own way out. */
+  onFold?: (() => void) | null;
+  just?: boolean;
 }) {
   const [side, setSide] = useState<CastSide>("faces");
   const [filter, setFilter] = useState("status");

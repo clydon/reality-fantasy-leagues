@@ -14,7 +14,7 @@ import { useCouchGames, useGameSeasons, useLeagueRoom, useRedditBest, useGameVie
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
-import type { CouchDoor } from "../ui/here";
+import type { CouchDoor } from "../ui/couch-door";
 import { JustMe, JustYou } from "../ui/just-me";
 import { RING } from "../watch/parts";
 import { BoardSet, Copies, LiveBy, type Board } from "../watch/sheets";

@@ -2,7 +2,7 @@
 
 // Your night and Your games (docs/design-round/watch-along-one-spec.md): one row that says how you stand in everything you have on this and who to root for, and behind it a line a game. What's true of all
 // of them is how many you're winning, never one number (lib/game/night-stand.ts). Worked out from what you've said yourself, so it never knows more than you.
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { called } from "@/lib/game/cast-name.js";
 import { fullLines } from "@/lib/game/bingo";
@@ -114,50 +114,64 @@ function SheetWords({ g, n, night }: { g: Game; n: number; night: OwnNight }) {
   return <Words>{bank ? [`${bank}, ${lead.at(-1)!.replace(/^You/, "you")}`, bank] : lead}</Words>;
 }
 
-/** Where you are in it, what it's called and the gap, what you need, and tonight's. A name is never cut: what doesn't fit beside it goes. */
+/** A game's line, a show's or a sport's: where you are in it, what it's called and the gap, what you need, and tonight's. A name is never cut: what doesn't fit beside it goes. */
+export function Line({ id, at, quiet = false, name, gap = null, need, faces = null, tonight = null, dim = false, onOpen }: { id: string; at: string; quiet?: boolean; name: string; gap?: string | null; need: ReactNode; faces?: ReactNode; tonight?: number | null; dim?: boolean; onOpen: () => void }) {
+  return (
+    <button type="button" data-game={id} onClick={onOpen} className={`${ROW} h-[52px] ${dim ? "text-muted-foreground" : ""}`}>
+      <b className={`type-num w-10 flex-none text-num ${quiet ? "text-muted-foreground" : ""}`}><FitLine sizes={[22, 20, 18, 16, 14, 12]}>{at}</FitLine></b>
+      <span className="min-w-0 flex-1">
+        <span className="flex h-[19px] flex-wrap items-baseline gap-x-2 overflow-hidden whitespace-nowrap leading-[19px]">
+          <b className="max-w-full text-row font-bold"><FitLine sizes={[15, 14, 13, 12]}>{name}</FitLine></b>
+          {gap && <span data-gap className="text-detail text-muted-foreground">{gap}</span>}
+        </span>
+        <span data-need className="mt-0.5 block whitespace-nowrap text-detail leading-tight text-muted-foreground">{need}</span>
+      </span>
+      {faces && <span className="flex flex-none gap-1">{faces}</span>}
+      {tonight !== null && <span className="flex-none text-right"><b className="type-num block text-num leading-none">{signed(tonight)}</b><span className="block text-badge leading-tight text-muted-foreground">tonight</span></span>}
+    </button>
+  );
+}
 function GameLine({ g, sc, n, night, onOpen }: { g: Game; sc: ScoreIt | null; n: number; night: OwnNight; onOpen: () => void }) {
   const at = placeOf(g), pair = pairOf(g), gap = pair ? null : gapOf(g), tonight = tonightIn(g), me = g.rows.find((r) => r.you);
   const say = (name: string) => (sc ? firstOf(sc, name) : called(name));
   const faces = sc && tonight === null && !pair ? heldIn(g).names.slice(0, 3) : [];
   const kind = isOver(g) || g.life?.state === "before" ? null : g.picture?.kind;
   return (
-    <button type="button" data-game={g.leagueId} onClick={onOpen} className={`${ROW} h-[52px] ${isOver(g) ? "text-muted-foreground" : ""}`}>
-      <b className={`type-num w-10 flex-none text-num ${at.quiet ? "text-muted-foreground" : ""}`}><FitLine sizes={[22, 20, 18, 16, 14, 12]}>{at.words}</FitLine></b>
-      <span className="min-w-0 flex-1">
-        <span className="flex h-[19px] flex-wrap items-baseline gap-x-2 overflow-hidden whitespace-nowrap leading-[19px]">
-          <b className="max-w-full text-row font-bold"><FitLine sizes={[15, 14, 13, 12]}>{g.name}</FitLine></b>
-          {gap && <span data-gap className="text-detail text-muted-foreground">{gap}</span>}
-        </span>
-        <span data-need className="mt-0.5 block whitespace-nowrap text-detail leading-tight text-muted-foreground">
-          {pair ? <>You <b className="type-num text-num-row text-foreground">{num(pair.you)}</b> – {pair.name.split(" ")[0]} <b className="type-num text-num-row text-foreground">{num(pair.them)}</b></> : kind === "calls" ? <CallsWords n={n} night={night} /> : kind === "card" ? <CardWords n={n} seasonId={night.seasonId} couchId={night.couchId} /> : kind === "sheet" ? <SheetWords g={g} n={n} night={night} /> : <Words>{needOf(g, say)}</Words>}
-        </span>
-      </span>
-      {pair ? <span className="flex flex-none gap-1"><Avatar id={me?.userId ?? "you"} name={me?.name ?? "You"} size={28} /><Avatar id={pair.userId ?? pair.id} name={pair.name} size={28} /></span> : faces.length > 0 && <span className="flex flex-none gap-1">{faces.map((x) => <Photo key={x} sc={sc!} name={x} className="size-7" />)}</span>}
-      {tonight !== null && <span className="flex-none text-right"><b className="type-num block text-num leading-none">{signed(tonight)}</b><span className="block text-badge leading-tight text-muted-foreground">tonight</span></span>}
-    </button>
+    <Line
+      id={g.leagueId}
+      at={at.words}
+      quiet={at.quiet}
+      dim={isOver(g)}
+      name={g.name}
+      gap={gap}
+      need={pair ? <>You <b className="type-num text-num-row text-foreground">{num(pair.you)}</b> – {pair.name.split(" ")[0]} <b className="type-num text-num-row text-foreground">{num(pair.them)}</b></> : kind === "calls" ? <CallsWords n={n} night={night} /> : kind === "card" ? <CardWords n={n} seasonId={night.seasonId} couchId={night.couchId} /> : kind === "sheet" ? <SheetWords g={g} n={n} night={night} /> : <Words>{needOf(g, say)}</Words>}
+      faces={pair ? <><Avatar id={me?.userId ?? "you"} name={me?.name ?? "You"} size={28} /><Avatar id={pair.userId ?? pair.id} name={pair.name} size={28} /></> : faces.length > 0 ? faces.map((x) => <Photo key={x} sc={sc!} name={x} className="size-7" />) : null}
+      tonight={tonight}
+      onOpen={onOpen}
+    />
   );
 }
 
 /** Something else there is to do or read here, under your games: a line of its own, which opens in the sheet (`card`) or goes somewhere (`onTap`). */
 export interface More { id: string; mark: ReactNode; name: string; under: ReactNode; right?: ReactNode; card?: ReactNode; title?: string; onTap?: () => void }
 
-/** A line a game, ten on a phone; then whatever else there is tonight. A line opens that game, in the same sheet. Their order's held for as long as the page is open, so nothing moves under a thumb. */
-export function YourGames({ games, sc, results, n, night, seasonId, couchId, at, more, open, onOpen, onFace, onClose }: { games: Game[]; sc: ScoreIt | null; results: LiveSeen[]; n: number; night: OwnNight; seasonId: string; couchId: string | null; at: string; more: More[]; /** The game, or the line under them, that's open. */ open: string | null; onOpen: (id: string | null) => void; onFace: (name: string) => void; onClose: () => void }) {
-  const [held, setHeld] = useState<string[]>(() => inOrder(games).map((g) => g.leagueId));
-  const late = inOrder(games).map((g) => g.leagueId).filter((id) => !held.includes(id));
+/** A line a game, ten on a phone; then whatever else there is tonight. A line opens that game, in the same sheet (`door`). Their order's held for as long as the page is open, so nothing moves under a thumb. */
+export function GamesSheet({ games, more, open, door, onOpen, onClose }: { /** In the order they'd be listed now. */ games: { id: string; name: string; line: ReactNode }[]; more: More[]; /** The game, or the line under them, that's open; null: all of them. */ open: string | null; door: (id: string) => ReactNode; onOpen: (id: string | null) => void; onClose: () => void }) {
+  const [held, setHeld] = useState<string[]>(() => games.map((g) => g.id));
+  const late = games.map((g) => g.id).filter((id) => !held.includes(id));
   if (late.length) setHeld([...held, ...late]);
-  const lines = held.flatMap((id) => games.find((g) => g.leagueId === id) ?? []);
-  const game = open ? (games.find((g) => g.leagueId === open) ?? null) : null, other = open && !game ? (more.find((m) => m.id === open && m.card) ?? null) : null;
+  const lines = held.flatMap((id) => games.find((g) => g.id === id) ?? []);
+  const game = open ? (games.find((g) => g.id === open) ?? null) : null, other = open && !game ? (more.find((m) => m.id === open && m.card) ?? null) : null;
   const name = games.length ? "Your games" : "Tonight", back = { label: name, onClick: () => onOpen(null) };
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={game?.name ?? other?.title ?? other?.name ?? name} back={game || other ? back : undefined}>
       {game ? (
-        <GameDoor key={game.leagueId} g={game} sc={sc} n={n} cast={{ results, onOpen: onFace, seasonId, couchId, at }} fold={null} />
+        <div key={game.id}>{door(game.id)}</div>
       ) : other ? (
         other.card
       ) : (
         <div data-games={lines.length} className="-mx-4 -mt-1">
-          {lines.map((g) => <GameLine key={g.leagueId} g={g} sc={sc} n={n} night={night} onOpen={() => onOpen(g.leagueId)} />)}
+          {lines.map((g) => <Fragment key={g.id}>{g.line}</Fragment>)}
           {more.map((m) => (
             <button key={m.id} type="button" data-more={m.id} onClick={() => (m.card ? onOpen(m.id) : m.onTap?.())} className={`${ROW} h-[52px]`}>
               <span className="grid w-10 flex-none">{m.mark}</span>
@@ -171,6 +185,17 @@ export function YourGames({ games, sc, results, n, night, seasonId, couchId, at,
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** A show's. */
+export function YourGames({ games, sc, results, n, night, seasonId, couchId, at, more, open, onOpen, onFace, onClose }: { games: Game[]; sc: ScoreIt | null; results: LiveSeen[]; n: number; night: OwnNight; seasonId: string; couchId: string | null; at: string; more: More[]; open: string | null; onOpen: (id: string | null) => void; onFace: (name: string) => void; onClose: () => void }) {
+  return (
+    <GamesSheet
+      games={inOrder(games).map((g) => ({ id: g.leagueId, name: g.name, line: <GameLine g={g} sc={sc} n={n} night={night} onOpen={() => onOpen(g.leagueId)} /> }))}
+      door={(id) => <GameDoor g={games.find((g) => g.leagueId === id)!} sc={sc} n={n} cast={{ results, onOpen: onFace, seasonId, couchId, at }} fold={null} />}
+      {...{ more, open, onOpen, onClose }}
+    />
   );
 }
 

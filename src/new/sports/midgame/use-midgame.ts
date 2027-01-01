@@ -71,12 +71,7 @@ const OFF_NEWS_MS = 6 * 60_000;
 const DRAWN_MS = 5_000;
 /** A win's chips go up to your bank and it has them as they land (midgame.tsx Won says when, `land`); by now whatever happened to them. */
 const LAND_MS = 3_000;
-/** Under this much chat (a small phone, the split drawn down) the plate would be most of it: the shelf's open row asks instead. */
-const SHORT_PX = 280;
-/** A question with two answers is less of it: its card comes up over any chat it fits in. */
-const TWO_PX = 240;
-
-/** A call as the plate, the row and the chip have it: the app's (`play`, its break) or a person's (`game`, its own). */
+/** A call as the plate and its line have it: the app's (`play`, its break) or a person's (`game`, its own). */
 export interface MidItem {
   key: string;
   at: number;
@@ -113,8 +108,7 @@ export interface Up {
   mine: string | null;
   /** What you put on it, once you've tapped: 0 for the count alone, null where it carries no points. */
   bet: number | null;
-  /** In your games' row, where the chat's too short for the plate, or where you opened it there (`stays`: till its window opens). */
-  row: boolean;
+  /** Opened from your calls, having been let go by: till its window opens. */
   stays: boolean;
   leaving: boolean;
   /** When its time's up (this phone's clock): later by as long as there's been a finger on it. */
@@ -317,7 +311,6 @@ export function useMidgame(o: {
     gone.current = window.setTimeout(() => setUp(null), GONE_MS);
   }, [setUp]);
   useEffect(() => () => window.clearTimeout(gone.current), []);
-  const short = chat < SHORT_PX;
   const quiet = typing || making || panel || paused;
   const count = countOf(list.map((x) => nightOf(x)));
   /** What's in your hand for the one that's up, or down on your answer to it, in the order it went. */
@@ -330,12 +323,11 @@ export function useMidgame(o: {
   useEffect(() => () => window.clearTimeout(lands.current), []);
   const land = useCallback(() => setLanding(0), [setLanding]);
   const bank = ledger.bank - landing - untold.reduce((n, x) => n + netOf(x.bet), 0);
-  const raise = (x: Omit<Up, "leaving" | "stays" | "row" | "bet" | "until"> & Partial<Pick<Up, "row" | "stays" | "bet" | "until">>) => {
+  const raise = (x: Omit<Up, "leaving" | "stays" | "bet" | "until"> & Partial<Pick<Up, "stays" | "bet" | "until">>) => {
     window.clearTimeout(gone.current);
-    const short = chat < (x.phase === "ask" && x.item?.view.answers.length === 2 ? TWO_PX : SHORT_PX);
     setHeld(false);
     heldAt.current = null;
-    setUp({ bet: null, row: short && !!document.querySelector("[data-shelf-panel][data-open] [data-wa-row]"), stays: false, leaving: false, until: Date.now() + UP_MS, ...x });
+    setUp({ bet: null, stays: false, leaving: false, until: Date.now() + UP_MS, ...x });
   };
 
   /** Asked on this phone already, by its break's time: only then is it one let go by. */
@@ -377,7 +369,7 @@ export function useMidgame(o: {
       }
       if (done && begun && !tallied && count.rows.length) {
         setTallied(true);
-        return raise({ item: null, phase: "tally", mine: null, row: false });
+        return raise({ item: null, phase: "tally", mine: null });
       }
       return;
     }
@@ -580,7 +572,7 @@ export function useMidgame(o: {
     if (!up?.item) return leave();
     if (up.item.by) setAway(new Set([...away, up.item.key]));
     // The first of a game: whether you'd like fewer is asked in its place, once.
-    if (up.item.by || up.row || often !== "all" || offeredFewer(event)) return leave();
+    if (up.item.by || up.stays || often !== "all" || offeredFewer(event)) return leave();
     nowOffered(event);
     setUp({ ...up, phase: "fewer" });
   };
@@ -593,8 +585,8 @@ export function useMidgame(o: {
     setOften("all");
     leave();
   };
-  /** The one let go by, opened from the Calls row, there till the next play. */
-  const reopen = () => q && raise({ item: q, phase: "ask", mine: null, row: true, stays: true });
+  /** The one let go by, opened from your calls, there till the next play. */
+  const reopen = () => q && raise({ item: q, phase: "ask", mine: null, stays: true });
 
   // ---- what's shown ----
   // Called off with nobody's answer on it: the couch has no such call, and why is worked out here.
@@ -648,7 +640,6 @@ export function useMidgame(o: {
     setPanel,
     setChat,
     chat,
-    short,
     /** Up to your moment. */
     plays,
     choose,

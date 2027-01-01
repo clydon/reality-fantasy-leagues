@@ -8,8 +8,7 @@ import { runtimeText as clock } from "@/lib/game/watch-along";
 import { useMe } from "../session";
 import { Avatar } from "../ui/bars";
 import { isBotSeat } from "../ui/bot-seats";
-import { ALONE, JOIN } from "../ui/couch-door";
-import type { CouchDoor } from "../ui/here";
+import { ALONE, JOIN, type CouchDoor } from "../ui/couch-door";
 import { Sheet } from "../ui/sheet";
 import { RING, With } from "./parts";
 
@@ -23,6 +22,8 @@ export interface Beside {
   ahead: number;
   /** `paused`, `away`: nobody's touched theirs for a while, or the phone's stopped answering; `at` is where they were. */
   state: "on" | "paused" | "away" | "lost";
+  /** Not one of your friends: whose letters they came in by, who they say wins, and the way to have them out (nobody's but the couch's). */
+  guest?: { by: string; mark: ReactNode; onOut: (() => void) | null };
 }
 const FACE = (w: { id: string; name: string }, size: number) => <Avatar id={w.id} name={w.name} size={size} bot={isBotSeat(w.id)} />;
 /** Under a minute apart is with you: nobody could tell. */
@@ -47,16 +48,18 @@ export function WithLine({ here, door, coming, signal = null }: { here: Beside[]
 export function WithYou({ at, on, here, door, onGo, onClose, more }: { /** The number on your television. */ at: number | null; /** "Episode 9". */ on: string; here: Beside[]; /** Your friends, as who can join you (ui/couch-door.ts). */ door: CouchDoor | null; /** Back to where somebody is; null on one clock for everybody. */ onGo: ((w: Beside) => void) | null; onClose: () => void; /** Under everybody, over the switch. */ more?: ReactNode }) {
   const me = useMe();
   const many = here.length > 3;
-  const beside = many ? here.filter((w) => w.state === "on" && !minutes(w)) : [];
-  const row = (w: { id: string; name: string }, line: string, n: number | null, go?: () => void) => (
+  const beside = many ? here.filter((w) => w.state === "on" && !minutes(w) && !w.guest) : [];
+  const row = (w: { id: string; name: string; guest?: Beside["guest"] }, line: string, n: number | null, go?: () => void) => (
     <div key={w.id} data-person={w.name} className={`flex ${many ? "min-h-[60px]" : "min-h-[64px]"} items-center gap-3 border-t border-border px-4 first:border-t-0`}>
       {FACE(w, 40)}
       <span className="min-w-0 flex-1">
-        <b className="block text-body font-bold leading-tight">{w.name}</b>
+        <b className="flex items-center gap-1.5 text-body font-bold leading-tight"><span className="min-w-0 [overflow-wrap:anywhere]">{w.name}</span>{w.guest?.mark}</b>
         <span data-person-where className="block whitespace-nowrap text-row text-muted-foreground">{line}</span>
+        {w.guest && <span className="block text-detail text-muted-foreground">{w.guest.by}</span>}
       </span>
       {n !== null && <b className="type-num flex-none text-num">{clock(n)}</b>}
       {go && <button type="button" data-go-to={w.name} aria-label={`Go back to ${w.name}`} onClick={go} className={`nd-press h-11 flex-none rounded-[3px] bg-secondary px-3.5 text-row font-bold ${RING}`}>Go back</button>}
+      {w.guest?.onOut && <button type="button" data-guest-out={w.name} aria-label={`Take ${w.name} out`} onClick={w.guest.onOut} className={`nd-press h-11 flex-none rounded-[3px] bg-secondary px-3.5 text-row font-bold ${RING}`}>Take out</button>}
     </div>
   );
   const foot = (

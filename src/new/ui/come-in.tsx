@@ -4,7 +4,7 @@ import { ChevronRight, DoorOpen, Plus } from "lucide-react";
 import { useOneTap } from "../couch-sees";
 import { Switch } from "../settings/controls";
 import { Avatar } from "./bars";
-import type { CouchDoor } from "./here";
+import type { CouchDoor } from "./couch-door";
 import { MustPlate } from "./must-plate";
 import { Sheet } from "./sheet";
 import { toast } from "./toast";

@@ -1,8 +1,10 @@
 import type { Couch } from "../data";
-import type { CouchDoor } from "./here";
+
+/** Your friends, as who can join you: a switch and a word on what it does. */
+export type CouchDoor = { name: string; who: { id: string; name: string }[]; on: boolean; line: string; turn: (on: boolean) => void };
 
 /**
- * Your friends, as who can join you (here.tsx): on, they can, and see you're there; off, neither: you're watching alone, for this one game or episode (just-me.ts) or
+ * Your friends, as who can join you (watch/with-you.tsx): on, they can, and see you're there; off, neither: you're watching alone, for this one game or episode (just-me.ts) or
  * because the show's kept from them (`kept`). Null with nobody else on the couch. `told`: they're told what you watch at all (Settings, Who sees what I watch);
  * without it they can join you, and only aren't told.
  */
