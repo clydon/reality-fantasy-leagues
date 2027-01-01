@@ -38,7 +38,7 @@ Everything else under "Partly live" and "Not started" waits for the user to pick
 | [PLAN-guests.md](PLAN-guests.md) | Live: playing alone (December 23), a friends' room and its trivia, public rooms (on since December 26), a football room's night kept (5.58, switched on December 31, 5:38 PM) | A show's night in a room, your own league games in one, drafts. The drawings are on `guests` |
 | [PLAN-ways-in.md](PLAN-ways-in.md) | Slices 1a and 1b live: a game you can be in by itself (5.20), an invite that's only the game (5.21) | Slice 2, a game's own link: built on `ways-2` in December, never released, and far behind; read it before using it |
 | [PLAN-show-library.md](PLAN-show-library.md) | Live since 5.12 (December 24) | All library research is stopped by the user since December 25; rechecking what's there is BACKLOG 1166, 1167 and 1140 |
-| [PLAN-back-seasons.md](PLAN-back-seasons.md) | Survivor's 50, Australia's 14 and 48 of The Challenge's made; Survivor 50 down to 8 and nine others were put up by December 25 | The rest, when the user starts the library again. `library-4` and `library-5` are its records |
+| [PLAN-back-seasons.md](PLAN-back-seasons.md) | Survivor's 50, Australia's 14 and 48 of The Challenge's made and checked; some of them are on the site (put there with `scripts/server/library.sh`) | The rest, when the user starts the library again. `library-4` and `library-5` are its records |
 | [PLAN-teams-of-two.md](PLAN-teams-of-two.md) | The Amazing Race 39's file made and checked; what it needs is in the app | Putting the season's teams in, on the user's word (BACKLOG 903) |
 | [design-round/replacements-build.md](design-round/replacements-build.md) | Somebody of yours goes home, pick someone new: live for shows since 5.22 (December 26) | Slice 7, a sport's own (BACKLOG 1188) |
 | [design-round/one-room-shape.md](design-round/one-room-shape.md) | Every watch along is a room: steps 1 and 2 and the first piece of 3 live since 5.22 | Being drawn again as one watch along for the couch and the public (`watch-draw`, BACKLOG 1146) |
@@ -72,7 +72,7 @@ Everything else under "Partly live" and "Not started" waits for the user to pick
 
 | Plan | Where it stands |
 |---|---|
-| [PLAN-walkthrough-games.md](PLAN-walkthrough-games.md) | On the list since December 22; a start is on branch `docs/walkthrough-games` |
+| [PLAN-walkthrough-games.md](PLAN-walkthrough-games.md) | On the list since December 22; a fuller version of the plan is on branch `docs/walkthrough-games` |
 | [PLAN-sports-lines.md](PLAN-sports-lines.md) | Settled November 22. An over/under line is kept as its pick opens; against the spread still says it's coming |
 
 ## Parked
