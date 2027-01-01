@@ -21,7 +21,9 @@ const KNOWN_MS = 60_000;
 export const winOf = (bet: number, pc: number) => (bet > 0 ? Math.max(1, Math.round((bet * (100 - pc)) / pc)) : 0);
 
 /** The sizes there are with this much left; under the least, what's left. */
-export const sizesOf = (left: number): number[] => (left <= 0 ? [] : left < SIZES[0] ? [left] : SIZES.filter((n) => n <= left));
+export const sizesOf = (left: number): number[] => sizesFrom(left, SIZES);
+/** The same, of another three. */
+export const sizesFrom = (left: number, sizes: readonly number[]): number[] => (left <= 0 ? [] : left < sizes[0] ? [left] : sizes.filter((n) => n <= left));
 /** What goes on it when this was meant and there's this much left: the biggest there is up to that. */
 export const fits = (bet: number, left: number): number => sizesOf(left).filter((n) => n <= bet).at(-1) ?? sizesOf(left)[0] ?? 0;
 

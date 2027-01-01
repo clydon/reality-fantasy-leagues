@@ -1,0 +1,258 @@
+# Football's questions: more of them, and ones from the people in it
+
+Drawn December 31, 2026, for BACKLOG 1126 and 796 (with 1125's chips that add up). Nothing live has changed. The drawing is
+`src/new/dev/questions-lab/`, built by `node scripts/dev-test/questions-lab-shots.js`. The game in it is Bills at
+Patriots, December 6, 2026 (401873105), from its own plays; the people are made up. Its field is `field-build`'s (`--with=field-build`), which isn't in this
+branch. What's asked today, and how it's settled and kept fair:
+[midgame-calls.md](midgame-calls.md), [midgame-calls-build.md](midgame-calls-build.md), [calls-points.md](calls-points.md).
+
+**In five lines.** One question at every ad break, about 18 a game: there's always one on the drive you're watching, and up to three on the game.
+Nobody's ever asked between plays. Anybody can tap **Ask** and pick one of five; it comes up at the next drive with their face on it. Whoever's gone
+longest without one goes next, and people who want the same question ask it together. The chips are 5, 10 and 20, and twice that in the 4th quarter.
+
+## 1. How many, and when
+
+Counted over all 272 games of the 2025 regular season (`calls-how-many.js --pace=18,25,35`), each question settled by the plays as they came.
+
+| | Today | **One every ad break** | Every stop | Two every ad break |
+|---|---|---|---|---|
+| Questions in a middle game | 12 | **18** | 23 | 30 |
+| One game in ten has fewer, more | 10, 14 | **15, 20** | 20, 27 | 27, 34 |
+| Minutes from one to the next | 11 | **8** | 6 | 5 |
+| Longest quiet, halftime left out (minutes) | 29 | **24** | 19 | 24 |
+| Longest quiet before the last one's asked | 23 | **17** | 16 | 17 |
+| How long till one's known (minutes) | 32 | **10** | 10 | 15 |
+| Known within ten minutes | 15% | **50%** | 49% | 39% |
+| Of the game, with one that'll be known in five minutes | 21% | **39%** | 45% | 50% |
+| Open at once, as a rule (the most) | 2.5 (5) | **2.0 (4)** | 2.7 (5) | 4.1 (7) |
+| Comes while the last is still up | 0% | **0%** | 7% | 40% |
+| Cut short by the snap, a game | 0.4 | **0.9** | 3.5 | 1.3 |
+| Dull (one answer 65% or more, or 17 apart in the 4th) | 9% | **2%** | 2% | 3% |
+
+**About 18.** The ball is dead for around two minutes 20 to 25 times in a game, and a minute to answer only fits there. Past 18 they have to go where
+there isn't a minute (a punt, a side's own timeout): three or four a game are cut off by the snap instead of one, and the quiet only gets five minutes
+shorter. Two at a break is a quiz: 40% come while the last is still up. And 18 has *fewer* open at once than today's 12, because most are known on the
+next drive.
+
+What's left quiet is the end. The last one comes with two and a half minutes left at the latest, and 93% of games have one riding on them till then.
+
+**The rule.** At each of television's own breaks (after a score, a quarter's end, halftime, the two-minute warning, a timeout television takes), and
+never two inside four minutes:
+
+1. Halftime and the two-minute warning have their own (today's "2nd half" and "touchdown before it's over").
+2. Otherwise, if nothing that's open will be known on this drive, a **quick** one.
+3. Otherwise a **long** one, at most three open. With nothing long to ask, a quick one; with nothing of either, none.
+4. One before the kickoff ("Who scores first?", three minutes before), and one in halftime's last minutes about the 2nd half's first drive.
+
+About 13 of the 18 are quick and 5 are long. Within each, whichever kind has gone longest without being asked; never the same kind twice running.
+
+**When it stays quiet**
+
+| | |
+|---|---|
+| Between plays, a punt, a side's own timeout | Never asked. There isn't a minute |
+| The last 2:30 of the game | Nothing new. What's open plays out |
+| The half's last 1:15 | Nothing new |
+| Somebody's hurt | A stop that comes right after a play with an injury in it asks nothing; the next break does. Once a game or so, and it costs one question |
+| A review | It isn't a break of its own, so nothing comes |
+| A big play has just happened | What you had on it is told first, and the question comes after it, never on top of it |
+| 17 or more apart in the 4th | Only "run or throw?" and "does he catch one?": nobody's waiting to see who scores |
+| One that makes no sense any more | Called off, chips back, as today (`call-fair.ts`) |
+
+**Fewer, for yourself.** Skip one and the line it leaves offers **Ask me fewer**, once a night. One tap: "Only the big ones now", with Undo. The big
+ones are the long ones, about 5 a game (3 to 7). It's kept on the phone, for football. Changed any time at the foot of Ask: *Every ad break · The big
+ones · None*. People's questions are quick ones, so they go quiet with the rest; your own always comes up for you. Nobody else is told, and the room
+never counts somebody who's asked less as one it's waiting on.
+
+## 2. The kinds
+
+Each is settled by the play-by-play alone, and said as you'd say it to somebody on the same sofa. **New ones in bold.** "A game" is how often it's asked.
+
+| Asked | Answers | Known | A game |
+|---|---|---|---|
+| **First play: do they run or throw?** | Run / Throw | the first snap | 2.6 |
+| **Do the Patriots get past midfield?** (or inside the 20, when they start close) | Yes / No | this drive | 2.4 |
+| **What's the next score?** | Touchdown / Field goal | the next score | 1.8 |
+| **Do the Patriots score on this drive?** | Yes / No | this drive | 1.9 |
+| Does DeVito get to 150 yards by halftime? | Yes / No | when he does, or then | 1.4 |
+| **Does Diggs catch one on this drive?** | Yes / No | this drive | 1.4 |
+| 31 points or more, both teams? | Over / Under | the end, or sooner | 1.0 |
+| Who gets more yards, Allen or DeVito? | One / The other | the end | 1.0 |
+| **Who scores first?** (before the kickoff) | The two teams | the first score | 1.0 |
+| **Who has the ball when the quarter ends?** | The two teams | the quarter's end | 0.9 |
+| Who wins the 2nd half? | The two teams | the end | 0.7 |
+| **Do the Bills score before halftime?** | Yes / No | halftime | 0.6 |
+| A touchdown before it's over? | Yes / No | the end | 0.5 |
+| **Do they get the 1st down?** (a break on a down) | Yes / No | that set of downs | 0.3 |
+
+A safety settles "What's the next score?" for nobody, and the chips come back. A drive that the half cuts short counts as No, except "run or throw?",
+which counts for nobody if there's no play.
+
+**Odds.** Read from every drive of 2025 (`call-odds.js --quick` fits them; `quick-odds.json` holds them): where the drive starts, the score, the time
+left, and the book's line. Ours are never asked where one answer is likelier than 63%; a person's may be up to 75%, since it has to still fit when its
+turn comes. Nothing we worked out is shown as a fact: the percentages sit on the answers, as today's do.
+
+Left out: penalties, whether a play is challenged, and the next man to score (nobody's likely enough to be a question, and a list of six isn't a tap).
+
+## 3. Points
+
+200 each, still. Counted with the fifteen people of `night-cast.js` (careful, bold, late, doubling up after a miss) over 25 games of this season,
+60 nights each (`night-numbers.js --pace=18 --sizes= --late=`).
+
+| Questions and chips | Out of points by the end | Won in the 4th quarter | Could still win at the last one |
+|---|---|---|---|
+| Today: 12, chips 10 20 40 | 3.5% | 65% | 4.5 people of 15 |
+| 18, the same chips | 9% | 65% | 3.6 |
+| 18, the same, double in the 4th | 9% | 75% | 7.0 |
+| 18, chips 7 13 27 | 0.2% | 68% | 3.8 |
+| 18, chips 5 10 20 | 0% | 63% | 3.7 |
+| **18, chips 5 10 20, double in the 4th (10 20 40)** | **0%** | **75%** | **7.1 people** |
+| 24, chips 10 20 40 | 19% | | |
+
+So: **5, 10, 20**, one tap puts 10 on it; **10, 20, 40 in the 4th**, one tap puts 20. Said once, on the 4th quarter's first question: "4th quarter.
+Chips are double". Chips add up (1125): 5 and 10 make 15, 10 and 10 make 20. The most on one is 20, and 40 in the 4th: letting them stack past that starts
+putting people out again (up to 2 in 100). A tap on what you've put down takes one back, and it's all yours to change till its time runs out.
+
+It pays as it does today, by the odds it was asked at. A question counts as the 4th's by the quarter it was *asked* in.
+
+## 4. People ask
+
+### Asking
+
+**Ask** sits beside the box you type in. It opens "Ask everyone", and under it the one rule there is:
+
+> Whoever's gone longest without one goes next
+
+Five questions, one tap, nothing typed, no second step: does the next drive get past midfield; run or throw first; does the next drive score; does
+(whoever's thrown to most) catch one; is the next score a touchdown or a field goal. Each is about *a drive that hasn't started*, so it's as good in ten
+minutes as it is now. Under each, what usually happens, counted at ad breaks in 2025: "58 in 100 do". One that somebody's already waiting on has their
+face and "Ask it with Theo".
+
+### The queue
+
+- **One waiting each.** You can ask again as soon as yours has been settled.
+- **Who's next** is whoever's gone longest since the last time one of theirs came up, or since they came in if none has. Level, whoever asked first.
+- **The same question is asked together.** "Rose and 6 others ask." It goes at the earliest turn any of them had, and for each of them it's their turn.
+- **What it takes:** a drive's quick question, about 11 a game. The long ones, the kickoff's, halftime's and the two-minute warning's stay ours. With
+  nobody waiting, we ask. So a game has about 18 whoever's asking, and nobody's question adds one.
+- **Ours aren't pushed out of anything else.** Your brief said never to push out one of ours. Kept to the letter, a person's would only come where ours
+  don't, which is where there isn't a minute to answer. Taking the drive's turn is the way round that keeps the pace, and it's the third thing to say yes
+  or no to.
+- **Asked before the break, it's in for the break.** One asked once the ads are on waits for the next. Every phone can work that out alike.
+
+| People | How often they want to | Get one in the game | Wait, in the middle |
+|---|---|---|---|
+| 2 | now and then | 100% | 10 minutes |
+| 2 | always | 100% | 15 |
+| 12 | now and then | 100% | 17 |
+| 12 | always | 100% | 35 (one at a time: 94 minutes, and 10% never) |
+| 100 | 3 in 10 of them | 99%, about 5 a turn | 33 (one at a time: only **37%** ever do) |
+| 100 | always | 99%, about 22 a turn | 39 (one at a time: 11%) |
+
+Together is what makes a hundred work. One at a time, six in ten who ask in a full public room would never see theirs.
+
+### Every state
+
+| | What's seen |
+|---|---|
+| **Nobody's asked** | We ask. The line says "Next question / At a break", as today |
+| **One person, alone** | Ask works: theirs is next, always. Ada and Max answer it |
+| **Two** | You take turns without being told to. Yours says "Up next", or "1 before it" |
+| **A hundred** | The sheet's five rows are five groups you can join. "Your question / 2 before it": turns, never people, so it's never "40 before it" |
+| **Yours is waiting** | On your own line: "Your question / Up next". The button says "Asked", the same width. It opens yours: the question, when it comes, the faces before you, *Ask a different one*, *Take it back* |
+| **Somebody else's is next** | "Next question / Rose asks". Never what it is: it's told when it comes |
+| **Its turn** | The card every question has, with their face where the picture goes, and "Rose asks" in their color. For you, "You ask". You answer like anybody |
+| **It's settled** | In the talk, with the face of whoever asked |
+| **It doesn't fit when its turn comes** (12 to 19% of turns: one answer is over 75%, or the half's nearly over) | The nearest that does, still theirs, still with their face. Only they're told: "You ask. Yours didn't fit, so here's the nearest". Nearest: midfield to scores, scores to midfield, run or throw to midfield, a catch to run or throw |
+| **Its man's side hasn't the ball** | It waits a drive and keeps its place. If he's out of the game, the nearest |
+| **17 apart in the 4th** | Run or throw, and a catch, still fit. The others become one of those |
+| **You leave** | Yours goes. If others asked it with you, it's theirs, under the next name. Back within two minutes, it's where it was (a phone that lost its signal isn't somebody leaving) |
+| **You've been removed, or hushed by the host** | Yours goes, and Ask is as shut as typing is |
+| **The last 2:30** | Ask shuts: "No more tonight", and anything waiting goes, said to whoever it was: "We ran out of game before yours". The next game's first turns aren't owed |
+| **No signal** | Ask says "No signal" and keeps the sheet open. One that's been sent is the room's, and stays |
+| **You've turned questions down** | Other people's don't come up for you. Yours does |
+| **Bots** | Never ask, here or in the group's. We do already: a question with no face is the app's, and a bot with a face asking would be one more person who isn't there |
+
+### Somebody behind
+
+- **A few seconds behind** (another stream): as today. It comes up for them when their own screen gets to the break, with their own minute. They ask from
+  where they are, and theirs goes up at the room's next break.
+- **Hours behind, at their own pace** (the group's only): theirs comes up at *their* next drive, for them, and for anybody who reaches that moment after
+  them. It takes nobody's turn who's ahead. Whoever's ahead sees one quiet line in the talk ("Hank asked one at the 2nd quarter"), never to answer: they
+  know how it came out. Nobody behind is shown a question asked ahead of them until they get there, and the line that says who's next only ever says what
+  was waiting at their moment.
+
+## 5. What each place shows
+
+| | Public rooms and parties | The group's own watch along |
+|---|---|---|
+| Who's next, and yours | The clock at the end of your line, under the score | The Calls chip ("Yours: up next", "2 before yours") |
+| What you have riding | Two rows under the field, and "1 more" | The same two rows, in the Calls shelf |
+| The line that was asked about | On the grass, in the asker's color, their face at its foot | The same |
+| Ask | Beside "Say something" | Beside "Tell your friends" |
+| Teams | Letters, always | Logos |
+| A name that's long | The face, and "asks" | The same. A name's never cut off |
+
+Two rows, never three: a third turns the phone into a list, and at 18 a game there are two open as a rule. They're in the order they'll be known, soonest
+first. Two known by one play are told on one card ("Two settled at once"), with one sum.
+
+Words that are fixed: *asks*, *Up next*, *2 before it*, *Ask it with*, *Your question*, *Ask me fewer*, *Only the big ones now*.
+
+## 6. What has to change
+
+**The picker.** `src/lib/sports/call-prompt.ts` stays the only one. The lab's `picker.ts` (the rule, the nine kinds, `cameOf`, `toAsk`) moves into it and
+`call-view.ts`, football only; the lab's copy goes. New `make` kinds need their spec, words and views: `line`, `first`, `score`, `catch`, `how`, `ball`,
+`before`, `down`, `opens` (`make-game.ts` `makeSpec` and `makeWords`, `call-view.ts` `viewOf` and `standingOf`, `call-fair.ts` for what shuts each: the
+next snap from scrimmage, for every quick one). `quick-odds.json` joins `call-odds.json`. College has no odds still, and so no points.
+
+**Points.** `call-points.ts`: `SIZES` by the quarter a question was asked in (`sizesFrom` takes a list already, and `SizesContext` in `midgame/table.tsx`
+draws it). Nights already going when it's released keep 10, 20, 40: a game's sizes are fixed by its first question (`body.sizes` in a room, `make.sizes`
+in the group's), so nobody's bank is worked out two ways. Bots' stakes (`call-bots.ts`) from the same list.
+
+**The rooms' Worker** (`rooms/src/protocol.ts`, `room.ts`). It can't read plays, and doesn't need to:
+
+- In: `{ k: "ask", kind, man?, side? }`, `{ k: "unask" }`. There's an `ask` already (a knock at a closed door), so these are `want` and `unwant`.
+  Held to one waiting each, a known kind, and ten a game.
+- Kept: `wants: { id, kind, man?, side?, by: [person, since][], t }[]`, and each person's `turn` (when one of theirs last came up). Joined by the same
+  kind and man. The order is worked out, never stored.
+- Out: the queue, whole, whenever it changes (kinds and who; at most five rows, since there are five kinds and a few men).
+- A break: phones name it as now, `{ k: "q", body, want? }`, with `want` the one they took it from. The room takes it where enough agree on the *body*, as
+  now, checks `want` was at its head when the break came, and **puts the names on itself**: no phone can say who's asking. A `want` it doesn't know is
+  one of ours.
+- `first`: a swap is the same message with another kind; the room keeps both, so only whoever asked is told.
+- The answers it takes: any whole number to 40 (today 0 to 10, 20 and 40 only, which chips that add up would break).
+- Old phones: one that doesn't know `want` names our own question and is outvoted, and shows what the room opened, without the face.
+
+**The group's** (`src/lib/server/sports/midgame.ts`, `/api/sports/midgame`, one migration):
+
+- `midgame_asks (id, couch_id, league, event_id, user_id, kind, person, side, asked_at, moment, play, gone_at)`, one with no `play` a person a game.
+- `GET` adds `asks`: who's waiting *at your moment*, and whose each question was. `POST { ask }` and `POST { unask }`.
+- Every phone works out the question from the same plays already; now from the same queue too, which is everything asked before the break's own time. The
+  first answer makes the row, and the row's `make` wins, as today. `make.by` is written by the server from the queue, never taken from a phone.
+- Nothing of it reaches the group's feed, the bell, or a push.
+
+**Cost.** Rooms: a message when somebody asks and one to everybody when the queue changes, about 11 of each a game in a middling room. Six more
+questions a game are six more opened and shut. The group's: one more small read in a request that's already made. Nothing from a paid service.
+
+**Checks to write first.** The picker over the recorded games in `tests/` (18, give or take 3; none in the quiet times above); each new kind settled
+on a real drive, with a punt, a fumble, a safety, a half that cuts it short; the queue with 2, 12 and 100 (order, joined, leaving, back in two minutes);
+a break named by phones that heard of an ask at different times opens once; nobody behind is told who asked later.
+
+**In what order.** (1) The picker, the kinds and the chips, in both places: it's most of what was asked for and stands alone. (2) Ask, in rooms.
+(3) Ask, in the group's, with own pace. Each can go live by itself.
+
+## 7. What was wrong today, found on the way
+
+- The first question comes 7 to 12 minutes after the kickoff, and half of all of them aren't known for 32 minutes. Most of "it's quiet" is that.
+- `night-numbers.js` never gave its people their points back during a night, so its "ran out of points" has been too high since it was written. Mended here.
+- A bet of anything but 0 to 10, 20 or 40 is dropped by the room without a word, so chips that add up (1125) need the room released first.
+
+## 8. Not drawn
+
+Basketball, baseball and hockey: the queue would be the same, and the breaks and kinds need their own count. A host who picks who asks. Writing your own.
+
+## Seen in the pictures, for the build
+
+- In a room of a hundred the stacks of chips stand over "wins 11" (`crowd`): the stack starts lower, or the words move up.
+- The couch's "2 BEFORE YOURS" touches both edges of its chip, at every width: "2 TO GO", or smaller.
+- At 360 "Whoever's gone longest without one goes next" leaves "next" alone on a second line.
