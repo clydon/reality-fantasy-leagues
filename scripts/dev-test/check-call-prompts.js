@@ -336,6 +336,7 @@ async function main() {
 
       // Ignored, then let go by.
       const next = plan.find((y) => y.at > end.at + 5 * 60_000 && y.kind !== "half" && settles(y).at > y.at + 60_000);
+      const from = Date.now();
       await upTo(next, p);
       ok(await there(p, PLATE), "asked again at a later break", await words(p));
       await p.waitForTimeout(700);
@@ -357,7 +358,11 @@ async function main() {
       // (His for its minute there too. Here the next comes eleven minutes on in a few seconds, so that's waited out.)
       await there(p, "[data-mid-row] [data-riding]", 64000);
       const half = plan.find((y) => y.kind === "half") ?? plan.find((y) => y.at > next.at + 5 * 60_000);
+      // The 2nd half's own comes eleven minutes into half-time with no play to bring it: a phone counts those by its own clock, so that's what's moved on here.
+      const since = plays.findLast((y) => Date.parse(y.at) <= half.at);
+      const quiet = Date.parse(since.at) <= next.at ? half.at - Date.parse(since.at) - (Date.now() - from) : 0;
       await upTo(half, p);
+      if (quiet > 0) await p.evaluate((by) => void ((was) => (Date.now = () => was() + by))(Date.now.bind(Date)), quiet);
       ok(await there(p, PLATE), "asked at the half", await words(p));
       await p.waitForTimeout(700);
       await shot(p, "9-half");
@@ -437,10 +442,12 @@ async function main() {
       for (const until = Date.now() + 7000; Date.now() < until && !/riley/i.test(both); await p.waitForTimeout(250)) both = await marked(p);
       await shot(p, "21-both");
       ok(/riley/i.test(both), "his in, hers shows", both || (await words(p)));
-      await goes(p, PLATE, 8000);
+      // (His to change for his whole minute, or till it's snapped on his own screen.)
+      ok(await goes(p, PLATE, 70000), "it shuts in his own time");
       ok((await rows()).length === 1 && Object.keys((await rows())[0].said).length === 2, "one call, two people's answers, no computer players");
       await p.waitForTimeout(1500);
-      ok((await p.locator("[data-mid-result]").count()) === 0 && (await p.locator("[data-mid-chip]").count()) === 1, "its result held from him, though the live game has it");
+      const [told, chip] = [await p.locator("[data-mid-result]").count(), await p.locator("[data-mid-chip]").count()];
+      ok(told === 0 && chip === 1, "its result held from him, though the live game has it", `${told} told, ${chip} on the chip`);
       await p.close();
 
       // Two first answers in the same moment: one call; and none from riley, who's had the game live since. And what can't be one is refused.

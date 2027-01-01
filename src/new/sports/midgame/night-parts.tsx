@@ -49,7 +49,7 @@ export function OftenPick({ at, league, onPick }: { at: Often; league: string; o
   return (
     <section className="mt-6">
       <h3 className="type-section">Questions for you</h3>
-      <div role="radiogroup" aria-label="Questions for you" className="mt-2 grid grid-cols-3 gap-1.5">
+      <div role="radiogroup" aria-label="Questions for you" className="mt-2 grid grid-cols-[1.25fr_1.1fr_.8fr] gap-1.5">
         {ways.map(([id, name, n]) => (
           <button key={id} type="button" role="radio" aria-checked={at === id} data-often={id} onClick={() => onPick(id)} className={`nd-press min-h-[58px] rounded-[3px] px-1.5 text-center leading-tight focus-visible:outline-2 focus-visible:outline-foreground ${at === id ? "chosen" : "bg-foreground/[.06] text-muted-foreground"}`}>
             <b className="block whitespace-nowrap text-body-small font-bold">{name}</b>
