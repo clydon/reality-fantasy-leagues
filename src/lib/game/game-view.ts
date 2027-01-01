@@ -33,6 +33,8 @@ import { pageSeasonOf, type PageSeason } from "./page-season";
 import { inOrder, listed } from "./list-order";
 import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type CastWeeks, type SideBetHistory, type WeekGame } from "./week-view";
 import { splitOf, type Split } from "./level-split";
+import type { CapRead } from "./cap/page";
+import { capOf } from "./cap/read";
 import { h2hAt, h2hOf } from "./h2h/read";
 import type { H2HRead, MatchRead } from "./h2h/match";
 import { yardOf } from "./alone";
@@ -606,6 +608,9 @@ export interface GameView extends GameRefIn {
   /** A draft under a salary cap: the cap, and what each person on a team who's still in costs now, by castaway id (a price moves with
    *  their points). Absent for any other game (an auction's are `prices`). */
   costs?: { cap: number; price: Record<string, number> } | null;
+  /** A game where what you paid is what they cost ("Three people for $100. Change one each episode."), for its page: what everybody paid, what everybody has cost, and
+   *  what's yours to do (cap/read.ts). Absent for any other game, a budget at today's prices too. */
+  cap?: CapRead;
   /** A game of questions, night by night as far as you've seen (asked-nights.ts); absent for any other game. */
   asked?: AskedNights | null;
   /** Weekly Bingo's cards, each seat's by episode as far as you've seen; absent for any other game. */
@@ -868,6 +873,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     bot: calls?.bot ?? null,
     prices: pricesOf(view),
     ...((c) => (c ? { costs: c } : {}))(costsOf(view)),
+    ...((c) => (c ? { cap: c } : {}))(reads && !isPublic ? capOf(view, full, { me: seat ? me : null, seen, through, over: over0, now }) : null),
     ...(calls?.asked && !isPublic ? { asked: calls.asked } : {}),
     ...(calls?.cards && !isPublic ? { cards: calls.cards } : {}),
     market: marketOf(view),

@@ -27,6 +27,8 @@ export interface PaidSeat {
   since: PaidHeld[];
   team: PaidHeld[];
   gone: { id: string; paid: number; in: string | null }[];
+  /** Taken out, with nobody in for them yet. */
+  left: string[];
   changes: number;
 }
 /** One thing done. `back`: how many things there were to take back when it was tapped. */
@@ -1406,6 +1408,9 @@ declare const StateLogic: {
     canBuy(seat: PaidSeat, castawayId: string): boolean;
     canTakeOut(seat: PaidSeat, castawayId: string): boolean;
     fill(seat: PaidSeat): { team: PaidHeld[]; same?: undefined } | { same: true; team?: undefined };
+    /** The seat with whoever's been taken out and not replaced back on its team (itself, with nobody). */
+    kept(seat: PaidSeat): PaidSeat;
+    owed(seat: PaidSeat): number;
     act(state: LeagueState, playerId: string, after: number, move: PaidMove, opts?: { via?: "pick" | "for" | "auto"; by?: string; at?: string }): { seat: PaidSeat; error?: undefined } | { error: string; seat?: undefined };
     backs(state: LeagueState, playerId: string, seat: PaidSeat): PaidHeld[][];
     pickFirst(state: LeagueState, playerId: string, castawayIds: string[]): string | null;

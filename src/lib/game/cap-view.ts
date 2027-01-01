@@ -28,6 +28,8 @@ export interface CapTurn {
   total: number;
   money: number;
   need: number;
+  /** How many of those are theirs to fill: never the place of somebody they've taken out and have nobody in for yet, who stays if it's left at that. */
+  owed: number;
   /** The team now, in order. `fresh`: in since the last episode; `auto`: the app picked them; `out`: they can be taken out. */
   team: (CapOne & { fresh: boolean; auto: boolean; out: boolean })[];
   /** Whoever went home and left a place, and what came back for them; whoever's been taken out since. */
@@ -62,6 +64,7 @@ export function capTurn(state: LeagueState, playerId: string, open: { after: num
     total: seat.total,
     money: now.money,
     need: now.need,
+    owed: P.owed(seat),
     team,
     gone: seat.gone.map((g) => ({ id: g.id, cost: g.paid })),
     took: seat.since.filter((h) => !has.has(h.id)).map((h) => ({ id: h.id, cost: h.paid })),

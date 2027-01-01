@@ -619,7 +619,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   if (oneMatchup === "pending") return <Loading onBack={onBack} />;
   if (!oneMatchup && sportQ?.answer === "side" && sportLeague) return <ToMatchup seasonId={seasonId} episode={g.from} league={sportLeague} onBack={onBack} />;
   return withLook(
-    <div data-game-page={g.leagueId} data-game-main={m.main} data-game-phase={m.phase} data-game-layout={league ? "league" : "page"} className="pb-16">
+    <div data-game-page={g.leagueId} data-game-main={m.main} data-game-phase={m.phase} data-game-layout={league ? "league" : "page"} className="pb-16 has-[[data-cap-foot]]:pb-0">
       {ask}
       {league ? (
         <>

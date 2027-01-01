@@ -627,6 +627,8 @@ export interface JoinOptions {
   captain?: number;
   /** Step A11 part 5c: the game's teams came out of a hat, so yours is dealt when you join (nothing to pick: `pool` is always empty). */
   dealt?: boolean;
+  /** A first team's picked on the game's own page, with what everybody costs (PaidLogic): nothing to pick here, and it's where joining goes. */
+  onPage?: boolean;
   /** A game at your own pace: who's in it and the episode they're on (null once finished; computer players keep pace), with their
    *  account (null for a computer player) for their face on the join's ruler. Not for somebody at the game's own link: how far each of them is is said to
    *  whoever plays with them, and that's from when they're in. */
@@ -656,7 +658,7 @@ export async function joinOptions(user: SessionUser, door: Door, leagueId: strin
   const starts = paced !== null ? { live: paced, catchUp: null } : { live, catchUp: join.shared && first < live ? first : null };
   const n = paced !== null ? paced : Number(startAsked);
   const start = Number.isInteger(n) && (n === starts.live || n === starts.catchUp) ? n : null;
-  const team = together ? 0 : G.teamSize(state);
+  const onPage = StateLogic.PaidLogic.on(state), team = together || onPage ? 0 : G.teamSize(state);
   // A game whose teams came out of a hat deals yours as you join (StateLogic.DrawLogic.lateDeal): nothing to pick.
   const dealt = !!team && StateLogic.DrawLogic.dealsLate(state);
   // Who's in an own-pace game and where (the join sheet shows it before you join); computer players keep pace, so no episode.
@@ -673,7 +675,7 @@ export async function joinOptions(user: SessionUser, door: Door, leagueId: strin
             return { userId: seats?.get(p.id) ?? null, name: p.name, bot: !!p.automated, week: lj?.catchingUp && mark !== null ? mark + 1 : null };
           })
       : undefined;
-  const more = { ...(dealt ? { dealt } : {}), ...(team ? captainIn(state) : {}), ...(playing ? { playing } : {}), ...(together ? { drafts: true } : {}) };
+  const more = { ...(dealt ? { dealt } : {}), ...(onPage ? { onPage } : {}), ...(team ? captainIn(state) : {}), ...(playing ? { playing } : {}), ...(together ? { drafts: true } : {}) };
   if (start === null || !team || dealt) return { game: join, starts, seen, start, team, ...more, pool: [] };
   return { game: join, starts, seen, start, team, ...more, pool: poolFrom(state, start, !join.shared) };
 }
