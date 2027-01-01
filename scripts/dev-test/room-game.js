@@ -21,7 +21,6 @@
 // aren't the sum of what was said; an answer given once the play had been run counts, or nothing says it didn't; a result comes up over a question, or never comes; anybody's named in a public room's questions or on its menu; a page is asked less than the phones are, shows a play early, cuts a word or throws.
 // Needs the kept games (play-stage.js says where). No server, no database; nothing's asked of anybody but ESPN with --now.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
-/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 const fs = require("fs");
 const path = require("path");
 const { fork } = require("child_process");
@@ -436,7 +435,12 @@ async function main() {
           });
         },
       });
-      pages.push({ ...s, width, name: OWN[i], behind: BEHIND[i] ?? 0, shown: new Map(), came: new Set(), at: "", asks: 0, next: 12 * MIN + i * 9 * MIN });
+      // What it's asked for and hasn't had: the clock waits for that (a second here is a hundredth of one, and a page gives ESPN up after eight).
+      const open = new Set();
+      s.page.on("request", (r) => /^https?:/.test(r.url()) && open.add(r));
+      for (const k of ["requestfinished", "requestfailed"]) s.page.on(k, (r) => open.delete(r));
+      const had = async () => { for (let k = 0; k < 400 && open.size; k++) await new Promise((r) => setTimeout(r, 5)); };
+      pages.push({ ...s, had, width, name: OWN[i], behind: BEHIND[i] ?? 0, shown: new Map(), came: new Set(), at: "", asks: 0, next: 12 * MIN + i * 9 * MIN });
     }
   }
   const tap = (p, sel, n = 0) => p.locator(sel).nth(n).evaluate((e) => e.click(), null, { timeout: 1_000 }).then(() => true, () => false);
@@ -458,6 +462,7 @@ async function main() {
       if (x.join && !s.joined) s.joined = await tap(p, '[data-bar="join"]');
       return x;
     }
+    s.in = true;
     if (x.tv && !s.told) {
       s.told = true;
       await tap(p, s.behind ? '[data-btn="tv-behind"]' : '[data-btn="tv-level"]');
@@ -539,7 +544,7 @@ async function main() {
       clock += STEP;
       const r = await ask("on", { ms: STEP });
       tell(r);
-      await Promise.all(pages.map((s) => s.run(STEP, { step: STEP })));
+      await Promise.all(pages.map((s) => s.run(STEP, { step: STEP }).then(s.had)));
       const xs = await Promise.all(pages.map((s) => look(s, clock)));
       if (pages.length && !pages.every((s) => s.said) && xs.every((x) => x.in)) pages.forEach((s) => (s.said = true)), print(`  (every page is on, ${r.when})`);
       if (till && clock - first > till) break;
@@ -557,7 +562,8 @@ async function main() {
   e.wrong.forEach((w) => wrong.push(w));
   for (const s of pages) {
     const missed = e.calls.filter((q) => !q.off && !s.shown.has(q.id));
-    if (missed.length) bad(`${s.name}'s page, ${s.width}, ${s.behind} s behind, was never asked: ${missed.map((q) => q.text).join(" / ")}`);
+    if (!s.in) bad(`${s.name}'s page, ${s.width}, never got into the game: "${(await s.page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").slice(0, 120)}", and last asked for ${s.asked.slice(-3).map((a) => a.host + a.path).join(" ")}`);
+    else if (missed.length) bad(`${s.name}'s page, ${s.width}, ${s.behind} s behind, was never asked: ${missed.map((q) => q.text).join(" / ")}`);
     const bank = await s.page.evaluate(() => document.querySelector("[data-bank]")?.dataset.bank ?? null);
     const row = e.table.find((r) => r[0] === s.name);
     if (bank != null && row && Number(bank) !== row[1]) bad(`${s.name}'s page says ${bank}, and the rest have ${row[1]}`);
