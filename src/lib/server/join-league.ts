@@ -93,6 +93,7 @@ export async function joinLeague(
       // history included, under their own name. A computer player stops playing it.
       seat.name = personName(user);
       delete seat.automated;
+      delete seat.phone;
       playerId = seat.id;
     } else if (disabledOwn) {
       StateLogic.reclaimPlayer(state, disabledOwn.id);

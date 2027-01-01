@@ -268,6 +268,13 @@ Where the app already has the game, its name stays, with a line of its own for t
 
 The user, January 1: "Lots of online resource of 'Oscar ballots' for party prediction games. We kinda want ours to have that game mode of that essence but better." (Note 1231.) The ballot's rules don't change. This is how people get to it. From reading the code; nothing here was run.
 
+**As built (January 1), with no screen yet:** `/api/seasons/<id>/ballot` is the page and everything done on it (`server/ballot.ts`), `/ballot/people` somebody with no phone, and `/api/games/join` takes `action: "name"` from somebody signed out (`server/game-guest.ts`; migration 0567). What they hold to:
+- a friend's pick shows once you've made your own on that award, or once picks have closed; how many have picked always shows;
+- nobody's told a winner but by a tap of their own: a clock going past one only says there's a winner to open;
+- "That's wrong" covers it again for everybody on that couch;
+- a guest's "who won" is on their own screen till two agree without them;
+- a game that starts within a day has 25 places of its own for people with only a name, so the eleventh guest on one Wi-Fi gets in.
+
 ### A party's way in: small, in piece C
 
 **The guests join the host's own game, by its own link.** A friends' lobby (four letters, 25 people, no account, live since 5.60) would nearly do, but it's a second table: the host's couch would be on one and the kitchen on the other. A game's link puts everybody on one, and most of it is there:

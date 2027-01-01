@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { settleChances, worths, ballotOf, levelBy } = require('../src/lib/game/awards/ballot.js');
+const { settleChances, worths, ballotOf, levelBy, sheetOrder, FIRST } = require('../src/lib/game/awards/ballot.js');
 const Spec = require('../src/lib/game/game-spec/index.js');
 const Bots = require('../src/lib/game/bot-logic.js');
 const S = require('../src/lib/game/state-logic.js');
@@ -149,4 +149,14 @@ test('a bot fills in the whole ballot, on a show with no cast, by how likely eac
   assert.ok(on('picture', 'a') > 125 && on('picture', 'a') < 180 && on('picture', 'b') > on('picture', 'c'), `${on('picture', 'a')} ${on('picture', 'b')} ${on('picture', 'c')}`);
   assert.ok(on('song', 'a') > 60 && on('song', 'b') > 60);
   assert.deepEqual(picks({ picture: ['c'], song: ['b'] }), out, 'who won changes nothing');
+});
+
+test('the order of a ballot: the five most people know, faces first and the one everybody waits for last of them; then the rest', () => {
+  const list = ['picture:film', 'director:person', 'actress:person', 'actor:person', 'song:song', 'supporting:person', 'sound:film', 'short:film'].map((x) => ({ key: x.split(':')[0], kind: x.split(':')[1] }));
+  const known = new Map(Object.entries({ picture: 4, actress: 4, actor: 4, supporting: 3, director: 3, song: 2, sound: 1, short: 1 }));
+  const order = (k) => sheetOrder(list, k).map((a) => a.key);
+  assert.deepEqual(order(known), ['actress', 'actor', 'director', 'supporting', 'picture', 'song', 'sound', 'short']);
+  assert.deepEqual(order(), ['director', 'actress', 'actor', 'song', 'picture', 'supporting', 'sound', 'short'], 'nobody said how well known: as they came');
+  assert.deepEqual(sheetOrder(list.slice(0, 2)).map((a) => a.key), ['director', 'picture']);
+  assert.equal(FIRST, 5);
 });

@@ -107,6 +107,8 @@ export function kickerOf(s: AddingSeason, mine: boolean, now = new Date()): stri
 export function nextWords(s: AddingSeason, seen: number, word = "Episode", now = new Date()): string {
   if (s.aired === 0) return s.status === "completed" ? "" : startsWords(s.premiere, now);
   if (s.aired == null) return seen > 0 ? "Nothing left to watch" : `Next: ${word} 1`;
+  // (One night, and it's been: there's nothing to say of which.)
+  if (s.aired === 1 && seen === 0 && s.status === "completed") return "";
   if (seen < s.aired) return `Next: ${word} ${seen + 1}`;
   if (allOut(s)) return "Nothing left to watch";
   return s.next?.airAt ? `Next: ${dayWords(s.next.airAt, now)}` : `Next: ${word} ${s.aired + 1}`;

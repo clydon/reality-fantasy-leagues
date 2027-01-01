@@ -21,6 +21,7 @@ import { contextOf } from "@/lib/game/question-choices";
 import type { SheetMove } from "@/lib/game/game-view";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { isUuid, type SessionUser } from "./auth-helpers";
+import { toldTo } from "./award-night";
 import { HttpError, pool, withLeagueLock } from "./db";
 import { seasonSchedules, type SeasonSchedule } from "./schedule";
 import { finaleEpisode, keepsAnswers, readsTimeline, storedAnswers, walked, type AnswerRow } from "./answer-points";
@@ -499,6 +500,15 @@ function keepStarted(r: Read, q: Question, ep: number, value: unknown): unknown 
     else delete out[id];
   }
   return value === null && !Object.keys(out).length ? null : out;
+}
+
+/** A ballot's picks with every award somebody's been told left as it was. */
+function keepTold(value: unknown, had: unknown, told: "all" | Set<string>): unknown {
+  const [now, was] = [value, had].map((v) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {}));
+  const shut = [...new Set([...Object.keys(now), ...Object.keys(was)])].filter((k) => told === "all" || told.has(k));
+  if (!shut.length) return value;
+  const out = Object.fromEntries([...Object.entries(now).filter(([k]) => !shut.includes(k)), ...shut.filter((k) => k in was).map((k) => [k, was[k]] as const)]);
+  return Object.keys(out).length ? out : null;
 }
 
 /** A pairs question's pairs (step A8): drawn from who was in at the game's start (AnswerLogic.startIn, as the grader draws them),
@@ -1375,6 +1385,8 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
     if (q.line === Spec.LINE_GAME && q.each !== "game" && value !== null && keptLine(r.facts, q, ep, "") === null) throw new HttpError(409, "The line isn't out yet: you can answer once it is");
     // L3 part 2f part 2: a question about each game, each started game's pick kept as it was.
     if (q.each === "game") value = keepStarted(r, q, ep, value);
+    // A ballot at their own pace: an award they've been told who won keeps the pick it had.
+    if (Spec.isSee(q) && q.awards === true && StateLogic.GhostLogic.ownPace(h.state)) value = keepTold(value, r.rows.find((a) => a.playerId === h.playerId && a.question === q.id && a.episode === ep)?.answer, await toldTo(user.id, seasonId, h.mark));
     if (value !== null) {
       // Step C7 part 2: a line of a card the bot chooses waits for its card (its moment isn't known till then).
       if (Spec.cardWaiting(q, ep, r.facts.cardChoices?.get(ep))) {

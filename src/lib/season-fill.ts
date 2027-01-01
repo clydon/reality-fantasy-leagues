@@ -64,14 +64,15 @@ export function stepAction(step: FillStep, f: FillFacts): StepAction {
   // What scores: once there's a rulebook and it hasn't been priced; a sport plays by its own rules.
   if (step === "scores") return sport || awards || !f.hasRulebook || f.scored ? "skip" : "bot";
   if (step === "cast") return sport || awards || !f.setUp || f.cast > 0 || f.games > 0 || f.kind === "talk" || (f.startsIn !== null && f.startsIn > CAST_ASKED_FROM) ? "skip" : "bot";
-  if (!f.episodes) return "skip";
+  // (An award show's one night is who won, which is its own question, and never what happened in it: award-night.ts.)
+  if (!f.episodes || awards) return "skip";
   if (f.recapsMissing > 0) return "bot";
   return f.resultsMissing > 0 ? "now" : "skip";
 }
 
-/** Which steps a season shows at all: a sport only its episodes, a talk show no cast, an award show who's nominated, and the episodes once any have aired. */
+/** Which steps a season shows at all: a sport only its episodes, a talk show no cast, an award show only who's nominated, and the episodes once any have aired. */
 export function stepsShown(f: Pick<FillFacts, "kind" | "episodes">, aired: number): FillStep[] {
-  if (f.kind === "awards") return FILL_STEPS.filter((s) => s === "nominees" || (s === "episodes" && f.episodes && aired > 0));
+  if (f.kind === "awards") return ["nominees"];
   return FILL_STEPS.filter((s) => s !== "nominees" && (s === "episodes" ? f.episodes && aired > 0 : f.kind !== "sport" && !(s === "cast" && f.kind === "talk")));
 }
 

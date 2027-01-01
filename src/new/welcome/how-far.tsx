@@ -75,8 +75,8 @@ export function FarChoices({
   return (
     <div role="group" aria-label={`How far are you in ${label}?`}>
       <div className="grid grid-cols-2 gap-1.5">
-        {end("none", "Haven’t started", 0)}
-        {end("all", finished ? "Seen it all" : "All caught up", top)}
+        {end("none", finished && top === 1 ? "Haven’t seen it" : "Haven’t started", 0)}
+        {end("all", finished ? (top === 1 ? "Seen it" : "Seen it all") : "All caught up", top)}
       </div>
       {known && numbers && (
         <>

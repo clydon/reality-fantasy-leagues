@@ -14,8 +14,8 @@ import { seenThrough } from "./guard";
 // An award show on the night (docs/PLAN-award-shows.md, sections 4 and 5; migration 0565): who won, from everybody who says so; what each person's been told; and the ballot's answers made from both.
 // The rules are src/lib/game/awards/winners.js.
 //
-// **Nothing here says who won to anybody who hasn't been told.** Everything that's for somebody goes through `toldTo`: an award they tapped open or said themselves, the ones their clock's gone past, and all
-// of them once they've marked the show seen. Another couch's word is never shown, nor that there is one.
+// **Nothing here says who won to anybody who hasn't been told.** Everything that's for somebody goes through `toldTo`: an award they tapped open or said themselves, and all of them once they've marked
+// the show seen. Their clock going past one only says there's a winner to open. Another couch's word is never shown, nor that there is one.
 
 /** One award's answer, for one couch's eyes. */
 export interface Won {
@@ -43,21 +43,29 @@ interface Decided {
   against: Voice[];
 }
 
-async function voicesOf(seasonId: string): Promise<Map<string, Voice[]>> {
+/** What somebody said for their own screen alone stands as a couch of one, called this. */
+const ME = "me";
+/** Everybody's word, and `me`'s own for their own screen: nobody else's of those is ever read. */
+async function voicesOf(seasonId: string, me: string | null): Promise<Map<string, Voice[]>> {
   const { rows } = await pool.query<{ award_key: string; source: string; couch_id: string | null; by_user: string | null; keys: string[]; since: Date; last: Date }>(
-    "SELECT award_key, source, couch_id, by_user, keys, since, last FROM award_voices WHERE season_id = $1",
-    [seasonId]
+    "SELECT award_key, source, couch_id, by_user, keys, since, last FROM award_voices WHERE season_id = $1 AND (source <> 'self' OR by_user = $2)",
+    [seasonId, me]
   );
   const out = new Map<string, Voice[]>();
-  for (const r of rows) out.set(r.award_key, [...(out.get(r.award_key) ?? []), { source: r.source, couch: r.couch_id, by: r.by_user, keys: r.keys, since: r.since.getTime(), last: r.last.getTime() }]);
+  for (const r of rows) out.set(r.award_key, [...(out.get(r.award_key) ?? []), { source: r.source, couch: r.source === "self" ? ME : r.couch_id, by: r.by_user, keys: r.keys, since: r.since.getTime(), last: r.last.getTime() }]);
   return out;
 }
-/** Every award that's been given, as one couch has it (null: nobody's, only what counts for everybody). NOT for anybody's eyes as it is: cut it by `toldTo`. */
-export async function wonOf(seasonId: string, couchId: string | null): Promise<Map<string, Won>> {
+/**
+ * Every award that's been given, as one couch has it (null: nobody's, only what counts for everybody), with what `me` said for their own screen over it. NOT for anybody's eyes as it is: cut it by `toldTo`.
+ */
+export async function wonOf(seasonId: string, couchId: string | null, me: string | null = null): Promise<Map<string, Won>> {
   const out = new Map<string, Won>();
-  for (const [award, voices] of await voicesOf(seasonId)) {
-    const d = decide(voices, { couch: couchId }) as Decided | null;
-    if (d) out.set(award, { winners: d.winners, final: d.how === "final", by: [...new Set(d.who.filter((v) => !v.couch || v.couch === couchId).map((v) => v.source))], against: d.against.map((v) => v.keys), given: givenAt(voices, d.winners) });
+  for (const [award, all] of await voicesOf(seasonId, me)) {
+    // (Theirs alone settles nothing: it's over the rest on their own screen till two agree without it.)
+    const [mine, voices] = [all.find((v) => v.couch === ME), all.filter((v) => v.couch !== ME)];
+    const settled = decide(voices, { couch: couchId }) as Decided | null;
+    const d = mine && settled?.how !== "final" ? ({ ...(decide([mine], { couch: ME }) as Decided), against: settled && settled.winners.join() !== mine.keys.join() ? settled.who : [] }) : settled;
+    if (d) out.set(award, { winners: d.winners, final: d.how === "final", by: [...new Set(d.who.filter((v) => !v.couch || v.couch === couchId || v.couch === ME).map((v) => v.source))], against: d.against.map((v) => v.keys), given: givenAt(all, d.winners) });
   }
   return out;
 }
@@ -73,30 +81,29 @@ export async function toldTo(userId: string | null, seasonId: string, mark?: num
 }
 const tell = (userId: string, seasonId: string, awards: string[]) =>
   pool.query("INSERT INTO award_told (user_id, season_id, award_key) SELECT $1, $2, a.key FROM season_awards a WHERE a.season_id = $2 AND a.key = ANY($3::text[]) ON CONFLICT DO NOTHING", [userId, seasonId, awards]);
-/** They tapped one open. Only one that's been given, by what their couch has: null when it hasn't (and then they've been told nothing). */
-export async function openAward(user: SessionUser, seasonId: string, couchId: string | null, award: unknown): Promise<Won | null> {
+/**
+ * They tapped one open (`"all"`: everything there is), and that's the only way anybody's told. Only what's been given and their clock has reached (ready), by what their couch has: what's told, in no order.
+ * Whoever asks has been let in to this couch's game already.
+ */
+export async function openAwards(user: SessionUser, seasonId: string, couchId: string | null, award: unknown, at: number | null = null): Promise<string[]> {
   if (!isUuid(seasonId) || typeof award !== "string") throw new HttpError(400, "Which award?");
-  if (couchId) await requireCouch(user, couchId);
-  const won = (await wonOf(seasonId, couchId)).get(award) ?? null;
-  if (won) await tell(user.id, seasonId, [award]);
-  return won;
+  const won = await wonOf(seasonId, couchId, user.id);
+  const keys = ready(won, at).filter((k) => award === "all" || k === award);
+  if (keys.length) await tell(user.id, seasonId, keys);
+  return keys;
 }
-/** Their clock's here (`at`: the moment of the broadcast they're watching, ms): everything given half a minute before it is theirs to know. The ones that are new to them. */
-export async function clockAt(user: SessionUser, seasonId: string, couchId: string | null, at: number): Promise<string[]> {
-  if (!Number.isFinite(at)) throw new HttpError(400, "Where are you?");
-  const told = await toldTo(user.id, seasonId);
-  if (told === "all") return [];
-  const now = Math.min(at, Date.now());
-  const due = [...(await wonOf(seasonId, couchId))].filter(([k, w]) => !told.has(k) && reached(w.given, now)).map(([k]) => k);
-  if (due.length) await tell(user.id, seasonId, due);
-  return due;
-}
+/**
+ * The ones with a winner in, still covered: given half a minute before the moment somebody's watching (`at`, the broadcast's clock in ms; null: now). Nobody's told who by their clock going past it,
+ * only that there's one to open.
+ */
+export const ready = (won: Map<string, Won>, at: number | null = null, now = Date.now()): string[] => [...won].filter(([, w]) => reached(w.given, Math.min(at ?? now, now))).map(([k]) => k);
 
 // ---------- who says so ----------
 
 /** `keys` in one order, so what's said twice is the same twice. Said again, it's been saying it since it began to. */
 const SAY = {
-  one: "ON CONFLICT (season_id, award_key, source) WHERE couch_id IS NULL",
+  one: "ON CONFLICT (season_id, award_key, source) WHERE couch_id IS NULL AND source <> 'self'",
+  self: "ON CONFLICT (season_id, award_key, by_user) WHERE source = 'self'",
   couch: "ON CONFLICT (season_id, award_key, couch_id) WHERE couch_id IS NOT NULL",
 };
 async function say(seasonId: string, source: string, winners: Record<string, string[]>, at: Date, o: { couch?: string; by?: string } = {}): Promise<void> {
@@ -105,7 +112,7 @@ async function say(seasonId: string, source: string, winners: Record<string, str
   await pool.query(
     `INSERT INTO award_voices (season_id, award_key, source, couch_id, by_user, keys, since, last)
      SELECT $1, x.award, $2, $3, $4, x.keys, $5, $5 FROM jsonb_to_recordset($6::jsonb) AS x(award text, keys text[])
-     ${o.couch ? SAY.couch : SAY.one} DO UPDATE SET keys = EXCLUDED.keys, last = EXCLUDED.last,
+     ${o.couch ? SAY.couch : source === "self" ? SAY.self : SAY.one} DO UPDATE SET keys = EXCLUDED.keys, last = EXCLUDED.last,
        since = CASE WHEN award_voices.keys = EXCLUDED.keys THEN award_voices.since ELSE EXCLUDED.since END, by_user = CASE WHEN award_voices.keys = EXCLUDED.keys THEN COALESCE(award_voices.by_user, EXCLUDED.by_user) ELSE EXCLUDED.by_user END`,
     [seasonId, source, o.couch ?? null, o.by ?? null, at, JSON.stringify(rows)]
   );
@@ -117,22 +124,31 @@ async function hasBegun(seasonId: string): Promise<boolean> {
 }
 /**
  * Somebody on a couch says who won (one, or two that tied), or takes back what their couch said (none). It counts for their couch at once, and they've been told that award. Anybody on the couch can, and
- * anybody can undo it.
+ * anybody can undo it. `guest`: they're in its game and not on the couch, so it's for their own screen and nobody hears of it.
  */
-export async function sayWon(user: SessionUser, seasonId: string, couchId: string, award: unknown, keys: unknown): Promise<Won | null> {
+export async function sayWon(user: SessionUser, seasonId: string, couchId: string, award: unknown, keys: unknown, o: { guest?: boolean } = {}): Promise<Won | null> {
   if (!isUuid(seasonId) || typeof award !== "string" || !Array.isArray(keys)) throw new HttpError(400, "Which award?");
-  if ((await requireCouch(user, couchId)) === "viewer") throw new HttpError(403, "Join the couch to say who won");
+  if (!o.guest && (await requireCouch(user, couchId)) === "viewer") throw new HttpError(403, "Join the couch to say who won");
   const a = (await askableAwards(seasonId)).find((x) => x.key === award);
   if (!a) throw new HttpError(404, "No such award");
-  if (!keys.length) await pool.query("DELETE FROM award_voices WHERE season_id = $1 AND award_key = $2 AND couch_id = $3", [seasonId, award, couchId]);
-  else {
+  if (!keys.length) {
+    if (o.guest) await pool.query("DELETE FROM award_voices WHERE season_id = $1 AND award_key = $2 AND source = 'self' AND by_user = $3", [seasonId, award, user.id]);
+    else await pool.query("DELETE FROM award_voices WHERE season_id = $1 AND award_key = $2 AND couch_id = $3", [seasonId, award, couchId]);
+    // (What they were told was wrong: it's covered again for everybody who had it from this couch, and a page's own word is there to open.)
+    await pool.query(
+      `DELETE FROM award_told t WHERE t.season_id = $1 AND t.award_key = $2 AND (t.user_id = $3 OR ($4::boolean AND (EXISTS (SELECT 1 FROM couch_members m WHERE m.couch_id = $5 AND m.user_id = t.user_id)
+         OR EXISTS (SELECT 1 FROM league_memberships m JOIN leagues l ON l.id = m.league_id WHERE l.couch_id = $5 AND m.user_id = t.user_id))
+         AND NOT EXISTS (SELECT 1 FROM award_voices v WHERE v.season_id = $1 AND v.award_key = $2 AND v.source = 'self' AND v.by_user = t.user_id)))`,
+      [seasonId, award, user.id, !o.guest, couchId]
+    );
+  } else {
     const up = new Set(a.nominees.filter((n) => n.state === "in").map((n) => n.key));
     if (keys.length > MOST_WINNERS || keys.some((k) => !up.has(k))) throw new HttpError(400, "Pick who won");
     if (!(await hasBegun(seasonId))) throw new HttpError(409, "The show hasn’t started");
-    await say(seasonId, "couch", { [award]: keys }, new Date(), { couch: couchId, by: user.id });
+    await say(seasonId, o.guest ? "self" : "couch", { [award]: keys }, new Date(), { couch: o.guest ? undefined : couchId, by: user.id });
     await tell(user.id, seasonId, [award]);
   }
-  return (await wonOf(seasonId, couchId)).get(award) ?? null;
+  return (await wonOf(seasonId, couchId, user.id)).get(award) ?? null;
 }
 /** What our question's answer said, asked by our bot or pasted (ask.js readWinners); or a person at the desk, over everybody. */
 export const answerSaid = (seasonId: string, source: "bot" | "paste" | "desk", winners: Record<string, string[]>, by: string | null = null) => say(seasonId, source, winners, new Date(), { by: by ?? undefined });
@@ -151,11 +167,11 @@ export async function winnersDue(now = new Date()): Promise<{ seasonId: string; 
       ORDER BY 2 LIMIT 10`,
     [now]
   );
-  for (const r of rows) if ((await openAwards(r.id)).length) return { seasonId: r.id, at: r.at.getTime() };
+  for (const r of rows) if ((await unsettled(r.id)).length) return { seasonId: r.id, at: r.at.getTime() };
   return null;
 }
 /** The awards nobody's settled for everybody: none said, or one source so far. */
-async function openAwards(seasonId: string): Promise<string[]> {
+async function unsettled(seasonId: string): Promise<string[]> {
   const [list, won] = await Promise.all([askableAwards(seasonId), wonOf(seasonId, null)]);
   return list.filter((a) => !won.get(a.key)?.final).map((a) => a.key);
 }
@@ -163,7 +179,7 @@ async function openAwards(seasonId: string): Promise<string[]> {
 const OURS = "https://www.gameyourshow.com/r";
 /** Our bot asked who won what isn't settled: one voice beside the page's. How many it knew. */
 export async function askWinners(seasonId: string, o: { bot?: string; budgetMs: number }): Promise<number> {
-  const open = await openAwards(seasonId);
+  const open = await unsettled(seasonId);
   if (!open.length) return 0;
   const { book, prompt } = await winnersPrompt(seasonId, open, { origin: OURS, plain: true });
   const { answer } = await askBot(prompt, { bot: o.bot, budgetMs: o.budgetMs, use: { feature: "ready-winners", seasonId } });
@@ -189,7 +205,7 @@ export async function awardKeyFor(state: LeagueState, leagueId: string, mark: nu
   );
   if (!rows[0]) return undefined;
   const { season, couch, user } = rows[0];
-  const [awards, won, told] = await Promise.all([askableAwards(season), wonOf(season, couch), mark === null || mark >= 1 ? "all" as const : toldTo(user, season, mark)]);
+  const [awards, won, told] = await Promise.all([askableAwards(season), wonOf(season, couch, user), mark === null || mark >= 1 ? "all" as const : toldTo(user, season, mark)]);
   const known = [...won].filter(([k]) => told === "all" || told.has(k));
   return new Map([[1, ballotOf(awards, Object.fromEntries(known.map(([k, w]) => [k, w.winners])), Object.fromEntries(known.map(([k, w]) => [k, w.given])))]]);
 }

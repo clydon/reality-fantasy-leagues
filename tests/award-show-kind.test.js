@@ -54,7 +54,8 @@ test("getting one ready: its rules asked of nobody, then who's nominated, and ne
   assert.equal(stepAction('nominees', facts({ nominees: 'asked' })), 'skip');
   assert.equal(stepAction('nominees', facts({ startsIn: 200 })), 'now', 'nobody’s asked this long before');
   assert.deepEqual(stepsShown(facts(), 0), ['nominees']);
-  assert.deepEqual(stepsShown(facts(), 1), ['nominees', 'episodes']);
+  assert.deepEqual(stepsShown(facts(), 1), ['nominees'], 'one that has been: who won is its own question');
+  assert.equal(stepAction('episodes', facts({ recapsMissing: 1, resultsMissing: 1 })), 'skip');
   assert.match(fillLine({ step: 'nominees', status: 'going', tiles: [], full: 0, away: false }, { people: 'Nominees', episode: 'Episode', episodes: 'Episodes' }), /nominated/);
 });
 

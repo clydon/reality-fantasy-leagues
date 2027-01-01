@@ -18,6 +18,8 @@ export interface Player {
   automated?: boolean;
   /** How sharp a computer player plays (bot-logic.js's LEVELS); absent means "solid". */
   botLevel?: "casual" | "solid" | "sharp";
+  /** Somebody in the room with no phone of their own (server/ballot.ts): whose phone they're picking on (an account), who alone makes and changes their picks. Gone once they've the seat on one of their own. */
+  phone?: string;
   /** A sport's: they came for this game itself (its link, its button, or they started it), rather than onto a week's picks by tapping one winner
    *  somewhere (server/sports/week-picks.ts). One pick in, the rest of the week is still theirs to make (big-days.ts fewPicked is for the others). */
   came?: true;

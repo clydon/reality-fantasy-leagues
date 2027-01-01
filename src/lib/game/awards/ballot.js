@@ -4,6 +4,7 @@
 //   settleChances   every nominee of one award given their own chance, once, as it's written down: after that nobody who comes or goes moves anybody else's worth
 //   worths     what each nominee of one award is worth, and who's the favorite
 //   ballotOf   the awards as questions, in the order people care about, with what won where that's known to whoever's asking
+//   sheetOrder   the order somebody meets them in: the five most people have heard of, then the rest
 //   levelBy    what puts one of two people level on points ahead: the last award that told them apart
 //
 // Plain CommonJS, pure. tests/award-ballot.test.js.
@@ -98,4 +99,24 @@ function levelBy(ballot, over = false) {
   };
 }
 
-module.exports = { MOST, FAVORITE_FROM, settleChances, worths, ballotOf, levelBy };
+/** The awards somebody's asked first: a place to stop that feels finished. */
+const FIRST = 5;
+/**
+ * The awards in the order somebody meets them in on their ballot, which never changes after. The five most people have heard of come first, people before anything else (a face is the easiest to pick)
+ * and the one everybody waits for last of them; then the rest, the best known first.
+ *   known   how widely each is known, 1 to 4, by its key. With nobody saying, it's the order they're in, which is how much people care
+ * @template {{ key: string, kind?: string | null }} A
+ * @param {A[]} awards
+ * @param {Map<string, number | null>} [known]
+ * @returns {A[]} */
+function sheetOrder(awards, known = new Map()) {
+  const at = new Map(awards.map((a, i) => [a.key, i]));
+  const by = (a) => known.get(a.key) ?? 0;
+  const all = [...awards].sort((a, b) => by(b) - by(a) || at.get(a.key) - at.get(b.key));
+  const first = all.slice(0, FIRST);
+  const top = first.find((a) => at.get(a.key) === 0);
+  const rank = (a) => (a === top ? 2 : a.kind === 'person' ? 0 : 1);
+  return [...first.sort((a, b) => rank(a) - rank(b) || all.indexOf(a) - all.indexOf(b)), ...all.slice(FIRST)];
+}
+
+module.exports = { FIRST, sheetOrder, MOST, FAVORITE_FROM, settleChances, worths, ballotOf, levelBy };

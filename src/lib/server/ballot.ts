@@ -1,0 +1,411 @@
+import { ballotOf, FIRST, levelBy, sheetOrder } from "@/lib/game/awards/ballot.js";
+import { knownTonight } from "@/lib/game/awards/facts.js";
+import { plain } from "@/lib/game/awards/names.js";
+import type { SeeKeyItem } from "@/lib/game/game-spec/index.js";
+import * as Spec from "@/lib/game/game-spec/index.js";
+import StateLogic from "@/lib/game/state-logic.js";
+import type { Player } from "@/lib/game/types";
+import { storedAnswers, type AnswerRow } from "./answer-points";
+import { answerOnly, gameHere } from "./answers";
+import type { SessionUser } from "./auth-helpers";
+import { awardWords } from "./award-asks";
+import { openAwards, ready, sayWon, toldTo, wonOf, type Won } from "./award-night";
+import { askableAwards, nightOf, seasonOf, type Award } from "./awards";
+import { HttpError, pool, withLeagueLock } from "./db";
+import { MAX_NAME } from "./person-name";
+import type { GameHere } from "./season-games";
+import { nameWontDo } from "./typed";
+
+// A ballot, "Pick the winners", for its own page (docs/PLAN-award-shows.md, sections 5, 6 and 6b; the page: docs/design-round/award-shows-spec.md). The game itself is "What happens next?"'s, one answer
+// holding every award's pick (answers.ts), and its points are that game's. This is what its page needs of it, and the five things somebody does on it:
+//
+//   ballotPage    every award with its nominees, your pick, who's with you, what's in and still covered, and everybody's points
+//   nomineeMore   everything about one of them, for whoever wants it
+//   pickAward     one pick, yours or somebody's you've typed in
+//   addHere       somebody in the room with no phone: a seat with no account, on yours
+//   sayAward      who won, said or taken back; openAward: one uncovered, or all of them
+//
+//   What                       Who sees it
+//   a friend's pick            once you've picked that award yourself, or picks have closed. How many have picked is always there
+//   who won                    whoever's tapped it open or said so, and nobody by any other way. "There's a winner in" before that
+//   everybody's points         over the awards you've been told, and no more
+//   a guest's "who won"        their own screen (somebody in the game and not on its couch)
+
+/** Nobody may have more than this many typed in on their phone: each is another chance at first place. */
+const MOST_HERE = 5;
+const QUESTION = "see";
+
+export interface BallotNominee {
+  key: string;
+  name: string;
+  /** What a person's up for it for, or a song's film; who made it. */
+  for: string;
+  who: string;
+  worth: number;
+  favorite: boolean;
+  /** What most people would know them from (a person), or one plain line (a film). */
+  line: string | null;
+  picture: string | null;
+  /** The film's own, behind a face that's small or isn't there. */
+  poster: string | null;
+  still: string | null;
+  lettering: string | null;
+  play: { is: "scene" | "trailer" | "listen"; youtube?: string; url?: string; title?: string; by?: string; courtesy?: string; link?: string } | null;
+  /** The same for every award they're up for, so "also up for" is one look: a person's, and their film's. */
+  self: string;
+  work: string | null;
+}
+export interface BallotWon {
+  winners: string[];
+  /** Two agree, or it's one source so far. */
+  final: boolean;
+  /** Said by this couch, so anybody on it can take it back; by you alone, on your own screen. */
+  ours: boolean;
+  mine: boolean;
+  /** Somebody else says otherwise. */
+  disputed: boolean;
+  given: number;
+  right: boolean | null;
+  paid: number;
+}
+export interface BallotAward {
+  key: string;
+  name: string;
+  /** As somebody would say it, and in two or three words: its own name where nobody's said. */
+  called: string;
+  short: string;
+  about: string;
+  kind: string | null;
+  onTv: boolean | null;
+  first: boolean;
+  /** Nobody said how likely any of them is: a point each. */
+  flat: boolean;
+  nominees: BallotNominee[];
+  pick: string | null;
+  picked: number;
+  /** Who's on whom, by nominee; null while you haven't picked. */
+  on: Record<string, string[]> | null;
+  /** There's a winner to open. */
+  covered: boolean;
+  won: BallotWon | null;
+}
+export interface BallotPerson {
+  id: string;
+  userId: string | null;
+  name: string;
+  color: string;
+  you: boolean;
+  bot: boolean;
+  /** Whose phone they're on ("Riley"), and whether it's yours, so they're yours to pick for till it starts. */
+  phone: string | null;
+  yours: boolean;
+  picked: number;
+  /** Of the awards you've both picked, how many the same. */
+  same: number;
+  both: number;
+  points: number;
+  right: number;
+  place: number;
+}
+export interface BallotPage {
+  leagueId: string;
+  night: { name: string; startsAt: string | null; begun: boolean };
+  /** Picks can still be made and changed: live, till it starts; at your own pace, each till it's been opened. */
+  open: boolean;
+  ownPace: boolean;
+  you: string | null;
+  /** In the game and not on its couch: who won is for their own screen. */
+  guest: boolean;
+  awards: BallotAward[];
+  people: BallotPerson[];
+  /** The award that put one of two level people ahead, once it's all in. */
+  settledBy: string | null;
+}
+
+interface Read {
+  h: GameHere;
+  user: SessionUser;
+  seasonId: string;
+  leagueId: string;
+  couchId: string | null;
+  guest: boolean;
+  solo: string | null;
+  ownPace: boolean;
+  startsAt: Date | null;
+  begun: boolean;
+  me: string | null;
+}
+/** The ballot somebody's asking about, and who they are to it: theirs, or their couch's to look at. */
+async function readBallot(user: SessionUser, seasonId: string, league: unknown, o: { watching?: boolean } = {}): Promise<Read> {
+  const h = await gameHere(user, seasonId, league, o);
+  if (!StateLogic.AnswerLogic.questions(h.state).some((q) => Spec.isSee(q) && q.awards === true)) throw new HttpError(404, "That game isn't a ballot");
+  const leagueId = h.game.leagueId;
+  const { rows } = await pool.query<{ couch_id: string | null; solo: string | null; on_couch: boolean; starts: Date | null }>(
+    `SELECT l.couch_id, l.solo, EXISTS (SELECT 1 FROM couch_members m WHERE m.couch_id = l.couch_id AND m.user_id = $2) AS on_couch, (SELECT min(e.air_at) FROM season_episodes e WHERE e.season_id = $3) AS starts
+       FROM leagues l WHERE l.id = $1`,
+    [leagueId, user.id, seasonId]
+  );
+  const r = rows[0];
+  return {
+    h, user, seasonId, leagueId, couchId: r.couch_id, solo: r.solo, guest: !r.on_couch, ownPace: StateLogic.GhostLogic.ownPace(h.state), startsAt: r.starts, begun: !!r.starts && r.starts.getTime() <= Date.now(), me: h.playerId || null,
+  };
+}
+const picksOf = (rows: AnswerRow[]): Map<string, Record<string, string>> => new Map(rows.filter((r) => r.question === QUESTION && r.answer && typeof r.answer === "object").map((r) => [r.playerId, r.answer as Record<string, string>]));
+const seats = (r: Read): Player[] => r.h.state.players.filter((p) => !p.disabled && p.active !== false && (!p.ghost || p.id === r.me));
+/** Whether an award's picks are shut for whoever's asking: by the show's start, or where they're at their own pace by having been told who won it. */
+const shut = (r: Read, told: "all" | Set<string>, award: string): boolean => (r.ownPace ? told === "all" || told.has(award) : r.begun);
+
+// ---------- the page ----------
+
+interface Fact {
+  is?: string;
+  picture?: string | null;
+  still?: string | null;
+  lettering?: string | null;
+  trailer?: { youtube: string; title?: string } | null;
+  line?: string | null;
+  about?: string | null;
+  known?: { id: string; name: string }[];
+  play?: string | null;
+  link?: string | null;
+  courtesy?: string;
+}
+type Scene = { youtube: string; title: string; by: string };
+/** Each nominee's own card and their film's, without what only "More" shows. */
+async function factsIn(seasonId: string): Promise<Map<string, { scene: Scene | null; fact: string | null; work: string | null; data: Fact | null; film: Fact | null }>> {
+  const LESS = "- 'cast' - 'watch' - 'scenes' - 'imdb'";
+  const { rows } = await pool.query<{ award_key: string; key: string; scene: Scene | null; fact: string | null; work_fact: string | null; data: Fact | null; film: Fact | null }>(
+    `SELECT n.award_key, n.key, n.scene, n.fact, n.work_fact, f.data ${LESS} AS data, CASE WHEN n.work_fact IS DISTINCT FROM n.fact THEN w.data ${LESS} END AS film
+       FROM award_nominees n LEFT JOIN award_facts f ON f.key = n.fact LEFT JOIN award_facts w ON w.key = n.work_fact WHERE n.season_id = $1 AND n.state = 'in'`,
+    [seasonId]
+  );
+  return new Map(rows.map((r) => [`${r.award_key}/${r.key}`, { scene: r.scene, fact: r.fact, work: r.work_fact, data: r.data, film: r.film }]));
+}
+/** The first sentence, where it's short enough to sit on a card. */
+const oneLine = (about: string | null | undefined): string | null => ((s) => (s && s.length <= 140 ? s : null))(/^.*?[.!?](?=\s|$)/.exec(about ?? "")?.[0]);
+
+async function nomineesOf(seasonId: string, awards: Award[], ballot: Map<string, SeeKeyItem>, words: Awaited<ReturnType<typeof awardWords>>): Promise<Map<string, BallotNominee[]>> {
+  const facts = await factsIn(seasonId);
+  // What a person's up for tonight isn't what you'd know them from.
+  const upFor = new Map<string, string[]>();
+  for (const f of facts.values()) if (f.fact && f.work && f.fact !== f.work) upFor.set(f.fact, [...(upFor.get(f.fact) ?? []), f.work.replace(/^tmdb:/, "")]);
+  return new Map(
+    awards.map((a) => {
+      const q = ballot.get(a.key)!;
+      return [
+        a.key,
+        a.nominees.filter((n) => n.state === "in").map((n): BallotNominee => {
+          const f = facts.get(`${a.key}/${n.key}`);
+          const person = a.kind === "person";
+          const own = f?.data ?? null;
+          const film = person || a.kind === "song" ? (f?.film ?? null) : own;
+          const line = person ? (words.people.get(plain(n.name)) ?? knownTonight(own, f?.fact ? (upFor.get(f.fact) ?? []) : [])[0]?.name ?? null) : (words.works.get(plain(n.name)) ?? own?.line ?? oneLine(own?.about));
+          const play: BallotNominee["play"] = f?.scene
+            ? { is: "scene", ...f.scene }
+            : own?.play
+              ? { is: "listen", url: own.play, courtesy: own.courtesy, link: own.link ?? undefined }
+              : film?.trailer
+                ? { is: "trailer", youtube: film.trailer.youtube, title: film.trailer.title }
+                : null;
+          return {
+            key: n.key, name: n.name, for: n.for ?? "", who: n.who ?? "", worth: q.worth?.[n.key] ?? 1, favorite: q.favorite === n.key, line, picture: own?.picture ?? null, poster: film?.picture ?? null, still: film?.still ?? null,
+            lettering: film?.lettering ?? null, play, self: f?.fact ?? plain(n.name), work: f?.work ?? (person && n.for ? plain(n.for) : null),
+          };
+        }),
+      ];
+    })
+  );
+}
+
+/** What of each award's winner somebody may have, and the ballot as they've been told it. */
+async function asTold(r: Read, awards: Award[], at: number | null) {
+  const [won, told] = await Promise.all([wonOf(r.seasonId, r.couchId, r.user.id), toldTo(r.user.id, r.seasonId, r.h.mark)]);
+  const known = new Map([...won].filter(([k]) => told === "all" || told.has(k)));
+  const ballot = ballotOf(awards, Object.fromEntries([...known].map(([k, w]) => [k, w.winners])), Object.fromEntries([...known].map(([k, w]) => [k, w.given]))) as SeeKeyItem[];
+  return { won: known, told, covered: new Set(ready(won, at).filter((k) => !known.has(k))), ballot };
+}
+type Told = Awaited<ReturnType<typeof asTold>>;
+const paidBy = (q: SeeKeyItem, pick: string | undefined): number => (pick && q.right?.includes(pick) ? (q.worth?.[pick] ?? 1) : 0);
+function wonBy(w: Won | undefined, q: SeeKeyItem, pick: string | undefined): BallotWon | null {
+  return w ? { winners: w.winners, final: w.final, ours: w.by.includes("couch"), mine: w.by.includes("self"), disputed: w.against.length > 0, given: w.given, right: pick ? w.winners.includes(pick) : null, paid: paidBy(q, pick) } : null;
+}
+/** Everybody in it, the one ahead first, over the awards whoever's asking has been told. Level at the end, the last award that told two apart puts one ahead (levelBy); level before, they share the place. */
+function peopleOf(r: Read, picks: Map<string, Record<string, string>>, t: Told): { people: BallotPerson[]; settledBy: string | null } {
+  const all = seats(r);
+  const names = new Map<string, string>(all.flatMap((p) => ((u) => (u ? [[u, p.name] as [string, string]] : []))(r.h.userOf(p.id))));
+  const mine = r.me ? picks.get(r.me) : undefined;
+  const open = new Map(t.ballot.map((q) => [q.id, new Set((q.options ?? []).map((o) => (typeof o === "string" ? o : o.key)))]));
+  const level = levelBy(t.ballot as Parameters<typeof levelBy>[0]);
+  const rows = all.map((p) => {
+    // (A pick on somebody who's since been withdrawn is nobody's: that award's open for them again.)
+    const has = Object.fromEntries(Object.entries(picks.get(p.id) ?? {}).filter(([a, n]) => open.get(a)?.has(n)));
+    const both = mine && p.id !== r.me ? Object.keys(has).filter((a) => open.get(a)?.has(mine[a])) : [];
+    const hit = t.ballot.filter((q) => paidBy(q, has[q.id]) > 0);
+    return {
+      key: level?.key(has) ?? [],
+      row: {
+        id: p.id, userId: r.h.userOf(p.id), name: p.name, color: p.color, you: p.id === r.me, bot: !!p.automated, phone: p.phone ? (names.get(p.phone) ?? "somebody else") : null, yours: !!p.phone && p.phone === r.user.id,
+        picked: Object.keys(has).length, same: both.filter((a) => has[a] === mine![a]).length, both: both.length, points: hit.reduce((n, q) => n + paidBy(q, has[q.id]), 0), right: hit.length, place: 1,
+      } satisfies BallotPerson,
+    };
+  });
+  const apart = (x: (typeof rows)[number], y: (typeof rows)[number]) => x.key.findIndex((v, i) => v !== y.key[i]);
+  const sort = (x: (typeof rows)[number], y: (typeof rows)[number]) => y.row.points - x.row.points || ((i) => (i < 0 ? 0 : y.key[i] - x.key[i]))(apart(x, y));
+  rows.sort((x, y) => sort(x, y) || x.row.name.localeCompare(y.row.name));
+  rows.forEach((x, i) => (x.row.place = i && !sort(rows[i - 1], x) ? rows[i - 1].row.place : i + 1));
+  const at = rows[1] && rows[0].row.points > 0 && rows[0].row.points === rows[1].row.points ? apart(rows[0], rows[1]) : -1;
+  return { people: rows.map((x) => x.row), settledBy: at >= 0 ? (level!.on[at] ?? null) : null };
+}
+const sharesOf = (r: Read, picks: Map<string, Record<string, string>>, award: string, up: string[], mine: string | null, closed: boolean) => {
+  const had = seats(r).flatMap((p) => ((n) => (n && up.includes(n) ? [[p.id, n] as const] : []))(picks.get(p.id)?.[award]));
+  // (A friend's pick is theirs till you've made your own; whoever's only looking on waits for the start.)
+  const on = mine || closed ? had.reduce<Record<string, string[]>>((o, [p, n]) => ((o[n] = [...(o[n] ?? []), p]), o), {}) : null;
+  return { picked: had.length, on };
+};
+
+/** The whole page. `at`: the moment of the broadcast somebody's watching (ms), for what's in by then; none is now. */
+export async function ballotPage(user: SessionUser, seasonId: string, league: unknown, at: number | null = null): Promise<BallotPage> {
+  const r = await readBallot(user, seasonId, league, { watching: true });
+  const [list, words, s, rows] = await Promise.all([askableAwards(seasonId), awardWords(seasonId), seasonOf(seasonId), storedAnswers(r.leagueId)]);
+  const picks = picksOf(rows);
+  const t = await asTold(r, list, at);
+  const q = new Map(t.ballot.map((x) => [x.id, x]));
+  const nominees = await nomineesOf(seasonId, list, q, words);
+  const awards = (sheetOrder(list, new Map([...words.awards].map(([k, w]) => [k, w.known]))) as Award[]).map((a, i): BallotAward => {
+    const w = words.awards.get(a.key);
+    const up = nominees.get(a.key)!;
+    const keys = up.map((n) => n.key);
+    const had = r.me ? picks.get(r.me)?.[a.key] : undefined;
+    const pick = had && keys.includes(had) ? had : null;
+    return {
+      key: a.key, name: a.name, called: w?.called || a.name, short: w?.short || w?.called || a.name, about: w?.about ?? "", kind: a.kind, onTv: a.onTv, first: i < FIRST, flat: a.nominees.every((n) => n.likely === null), nominees: up, pick,
+      ...sharesOf(r, picks, a.key, keys, pick, shut(r, t.told, a.key)), covered: t.covered.has(a.key), won: wonBy(t.won.get(a.key), q.get(a.key)!, pick ?? undefined),
+    };
+  });
+  return {
+    leagueId: r.leagueId, night: { name: nightOf(s), startsAt: r.startsAt?.toISOString() ?? null, begun: r.begun }, open: r.ownPace ? awards.some((a) => !shut(r, t.told, a.key)) : !r.begun, ownPace: r.ownPace, you: r.me, guest: r.guest, awards,
+    ...peopleOf(r, picks, t),
+  };
+}
+
+/** Everything about one nominee: their card and their film's, whole (who's in it, where to watch with whose word that is, IMDb). Nothing about who won is in either. */
+export async function nomineeMore(user: SessionUser, seasonId: string, league: unknown, award: unknown, nominee: unknown): Promise<{ person: unknown; work: unknown }> {
+  await readBallot(user, seasonId, league, { watching: true });
+  if (typeof award !== "string" || typeof nominee !== "string") throw new HttpError(400, "Which one?");
+  const { rows } = await pool.query<{ fact: string | null; work_fact: string | null; data: unknown; film: unknown; night: string[] }>(
+    `SELECT n.fact, n.work_fact, f.data, w.data AS film, ARRAY(SELECT DISTINCT substr(x.work_fact, 6) FROM award_nominees x WHERE x.season_id = n.season_id AND x.fact = n.fact AND x.work_fact LIKE 'tmdb:%') AS night
+       FROM award_nominees n LEFT JOIN award_facts f ON f.key = n.fact LEFT JOIN award_facts w ON w.key = n.work_fact WHERE n.season_id = $1 AND n.award_key = $2 AND n.key = $3 AND n.state = 'in'`,
+    [seasonId, award, nominee]
+  );
+  const x = rows[0];
+  if (!x) throw new HttpError(404, "No such nominee");
+  const person = x.data && (x.data as Fact).is === "person" ? { ...(x.data as object), known: knownTonight(x.data as Fact, x.night) } : null;
+  return { person, work: x.film ?? (person ? null : x.data) };
+}
+
+// ---------- picking ----------
+
+/**
+ * One award's pick, made, changed or (null) taken back, by itself: two taps one after the other never lose each other's. `seat`: somebody typed in on this phone, whose picks are only its holder's.
+ * `tapped`: when it was, for one that had no signal and arrives after the start (answers.ts judges it, as any late pick).
+ */
+export async function pickAward(user: SessionUser, seasonId: string, body: { league?: unknown; award?: unknown; pick?: unknown; seat?: unknown; tapped?: unknown }): Promise<Pick<BallotAward, "key" | "pick" | "picked" | "on">> {
+  const r = await readBallot(user, seasonId, body.league);
+  const list = await askableAwards(seasonId);
+  const a = list.find((x) => x.key === body.award);
+  if (!a) throw new HttpError(404, "No such award");
+  const up = a.nominees.filter((n) => n.state === "in").map((n) => n.key);
+  if (body.pick !== null && (typeof body.pick !== "string" || !up.includes(body.pick))) throw new HttpError(400, "Pick one of them");
+  const pick = body.pick as string | null;
+  const seat = body.seat === undefined || body.seat === null || body.seat === r.me ? r.h.state.players.find((p) => p.id === r.me) : r.h.state.players.find((p) => p.id === body.seat && p.phone === user.id);
+  if (!seat) throw new HttpError(403, "Only whoever's phone they're on picks for them");
+  const told = r.ownPace ? await toldTo(user.id, seasonId, r.h.mark) : new Set<string>();
+  if (shut(r, told, a.key)) {
+    if (r.ownPace || body.tapped === undefined || seat.id !== r.me) throw new HttpError(409, r.ownPace ? "You’ve seen who won that one" : "Picks closed when the show started");
+    const had = { ...(picksOf(await storedAnswers(r.leagueId)).get(seat.id) ?? {}) };
+    if (pick === null) delete had[a.key];
+    else had[a.key] = pick;
+    await answerOnly(user, seasonId, r.leagueId, { answers: { [QUESTION]: Object.keys(had).length ? had : null }, tapped: body.tapped });
+  } else {
+    // (The start again, in the same breath as it's written.)
+    const inTime = "($1::boolean OR NOT EXISTS (SELECT 1 FROM season_episodes e WHERE e.season_id = $2 AND e.air_at <= now()))";
+    const { rowCount } =
+      pick === null
+        ? await pool.query(`UPDATE game_answers SET answer = answer - $3::text, updated_at = now() WHERE ${inTime} AND league_id = $4 AND player_id = $5 AND question = $6 AND episode = 1`, [r.ownPace, seasonId, a.key, r.leagueId, seat.id, QUESTION])
+        : await pool.query(
+            `INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, updated_at) SELECT $4, $5, $6, 1, $3::jsonb, $7, now() WHERE ${inTime}
+             ON CONFLICT (league_id, player_id, question, episode) DO UPDATE SET answer = game_answers.answer || EXCLUDED.answer, answered_by = EXCLUDED.answered_by, updated_at = now()`,
+            [r.ownPace, seasonId, JSON.stringify({ [a.key]: pick }), r.leagueId, seat.id, QUESTION, user.id]
+          );
+    if (!rowCount && pick !== null) throw new HttpError(409, "Picks closed when the show started");
+  }
+  const picks = picksOf(await storedAnswers(r.leagueId));
+  const mine = (r.me && picks.get(r.me)?.[a.key]) || null;
+  return { key: a.key, pick: picks.get(seat.id)?.[a.key] ?? null, ...sharesOf(r, picks, a.key, up, mine, false) };
+}
+
+// ---------- somebody in the room with no phone ----------
+
+/** A name typed in on your phone: a seat of their own in the game with no account, whose picks you make till the show starts. */
+export async function addHere(user: SessionUser, seasonId: string, league: unknown, raw: unknown): Promise<{ id: string; name: string }> {
+  const r = await readBallot(user, seasonId, league);
+  if (r.solo) throw new HttpError(403, "Only in a game with friends");
+  const name = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : "";
+  if (!name || name.length > MAX_NAME) throw new HttpError(400, name ? `Keep it under ${MAX_NAME + 1} letters` : "What’s their name?", { field: "name" });
+  if (await nameWontDo(name)) throw new HttpError(400, "Not that one. Try another.", { field: "name" });
+  let id = "";
+  await withLeagueLock(r.leagueId, (s) => {
+    if (!r.ownPace && r.startsAt && r.startsAt.getTime() <= Date.now()) throw new HttpError(409, "Picks closed when the show started");
+    if (s.players.filter((p) => p.phone === user.id && !p.disabled).length >= MOST_HERE) throw new HttpError(409, `${MOST_HERE} on one phone is the most`);
+    if (s.players.some((p) => !p.disabled && plain(p.name) === plain(name))) throw new HttpError(409, "Somebody’s called that already", { field: "name" });
+    const p = StateLogic.addPlayer(s, name) as Player;
+    p.phone = user.id;
+    // (Nobody's late to a ballot that hasn't started, whatever an own-pace game makes of somebody new.)
+    delete p.ghost;
+    id = p.id;
+  });
+  return { id, name };
+}
+/** Taken off again, picks and all, by whoever's phone they're on, till the show starts. After that it's whoever runs the game's to do, as with anybody. */
+export async function dropHere(user: SessionUser, seasonId: string, league: unknown, seat: unknown): Promise<{ ok: true }> {
+  const r = await readBallot(user, seasonId, league);
+  await withLeagueLock(r.leagueId, async (s, db) => {
+    const p = s.players.find((x) => x.id === seat && x.phone === user.id);
+    if (!p) throw new HttpError(404, "They aren’t on your phone");
+    if (!r.ownPace && r.startsAt && r.startsAt.getTime() <= Date.now()) throw new HttpError(409, "The show’s started: they’re in it now");
+    StateLogic.removePlayer(s, p.id);
+    await db.query("DELETE FROM game_answers WHERE league_id = $1 AND player_id = $2", [r.leagueId, p.id]);
+  });
+  return { ok: true };
+}
+
+// ---------- the night ----------
+
+export interface Night {
+  /** The awards this was about, as they stand for you now. */
+  awards: Pick<BallotAward, "key" | "covered" | "won">[];
+  people: BallotPerson[];
+  settledBy: string | null;
+}
+async function nightFor(r: Read, keys: string[], at: number | null): Promise<Night> {
+  const [list, rows] = await Promise.all([askableAwards(r.seasonId), storedAnswers(r.leagueId)]);
+  const picks = picksOf(rows);
+  const t = await asTold(r, list, at);
+  const awards = t.ballot.filter((q) => keys.includes(q.id)).map((q) => ({ key: q.id, covered: t.covered.has(q.id), won: wonBy(t.won.get(q.id), q, (r.me && picks.get(r.me)?.[q.id]) || undefined) }));
+  return { awards, ...peopleOf(r, picks, t) };
+}
+/** Who won one, as somebody in the room has just seen it, or taken back (none): for their couch, or for a guest's own screen. */
+export async function sayAward(user: SessionUser, seasonId: string, body: { league?: unknown; award?: unknown; winners?: unknown; at?: unknown }): Promise<Night> {
+  const r = await readBallot(user, seasonId, body.league, { watching: true });
+  if (!r.couchId) throw new HttpError(409, "That game isn’t on a couch");
+  await sayWon(user, seasonId, r.couchId, body.award, body.winners, { guest: r.guest });
+  return nightFor(r, [String(body.award)], clock(body.at));
+}
+/** One uncovered, or (`"all"`) everything that's in. */
+export async function openAward(user: SessionUser, seasonId: string, body: { league?: unknown; award?: unknown; at?: unknown }): Promise<Night> {
+  const r = await readBallot(user, seasonId, body.league, { watching: true });
+  const keys = await openAwards(user, seasonId, r.couchId, body.award, clock(body.at));
+  return nightFor(r, body.award === "all" ? keys : [String(body.award)], clock(body.at));
+}
+/** The broadcast's clock as a page sends it: a number, or now. */
+export const clock = (at: unknown): number | null => (typeof at === "number" && Number.isFinite(at) ? at : null);
