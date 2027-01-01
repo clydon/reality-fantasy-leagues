@@ -1,6 +1,6 @@
 # Plans
 
-Every plan and working doc, with where it stands, and the order of the big work. Gone through against the code, git and [HOSTING.md](HOSTING.md)'s changelog on January 1, 2027 (release 5.76).
+Every plan and working doc, with where it stands, and the order of the big work. Gone through against the code, git and [HOSTING.md](HOSTING.md)'s changelog on January 1, 2027 (release 5.77).
 
 The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in hand is in [HANDOFF.md](HANDOFF.md). A plan's own first lines say the same as its row here; what's under them may be older.
 
@@ -10,7 +10,7 @@ The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in han
 
 The same as HANDOFF's "Next", which has the detail.
 
-1. **The award shows' ballot** by January 5, for the Golden Globes on January 10 (1225, 1231, 1233; [PLAN-award-shows.md](PLAN-award-shows.md)); asking in a couch's football watch along before January 3's games (BACKLOG 1212).
+1. **Out of a hat** for the Golden Globes on January 10 (1225; [PLAN-award-shows.md](PLAN-award-shows.md)): the ballot is live. Asking in a couch's football watch along before January 3's games (BACKLOG 1212).
 2. **The drawings the user said yes to on January 1,** each out as it's done: one watch along (1146), then watching it again (1228); the reveal and betting (1154, 1214); Salary cap (1213, 1216); Take a sip (1130).
 3. **The rest of the list for Thursday,** at the top of BACKLOG, in its groups.
 4. **With plenty of tokens:** rechecking the library (1166, 1167, 1140), what each moment is worth (1168), the known shows' scoring, one at a time (1183).
