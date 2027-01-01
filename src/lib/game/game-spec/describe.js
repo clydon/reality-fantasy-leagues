@@ -43,6 +43,8 @@ function wordsOf(ctx) {
     show: c.show || null,
     // Everybody at their own pace (a rule or two is said otherwise: nobody waits for anybody).
     ownPace: c.ownPace === true,
+    // At your own pace, somebody's out once everybody still in has watched (KnockoutLogic.waitsForAll).
+    cutsWait: c.cutsWait === true,
     castaway,
     castaways: c.castaways || (c.castaway ? `${castaway}s` : 'people'),
     part: part.singular,
@@ -1103,7 +1105,7 @@ function coopRules(s, a, w) {
     `${cap(article(w.part))} ${w.part} where it doesn't count (nobody went home, or nothing settles it) costs nothing.`,
     'Right answers still earn their points, so the table shows who called the most.',
     `Nobody is knocked out: lose the last life and you all lose, there and then; reach the end with one left and you all win.`,
-    `A life waits for ${article(w.part)} ${w.part}'s answers to be settled.`,
+    `A life waits for ${article(w.part)} ${w.part}'s answers to be settled${w.cutsWait ? ', and for all of you to have watched it' : ''}.`,
   ];
 }
 /** The questions a life rides on as quoted asks, or null when it's every one asked each episode about it alone. */
@@ -1148,9 +1150,12 @@ function answerKnockoutRules(s, w) {
   }
   if (a.race) out.push(`First to ${pointsWord(a.race.to)} wins: the game ends after that ${w.part}, and the most points then win (a tie shares it). If nobody gets there, the most points at the end win.`);
   else if (!standing) out.push('Most points wins.');
+  if (a.cuts.length || a.broke || a.race) out.push(...waitsRule(w, a.cuts.length > 0 || !!a.broke));
   out.push(`A life, a cut${a.broke ? ', running out' : ''} or a finish waits for ${article(w.part)} ${w.part}'s answers to be settled.`);
   return out;
 }
+/** At your own pace: when somebody's out (KnockoutLogic.waitsForAll), for a game that cuts, and one that races. */
+const waitsRule = (w, cuts) => (!w.cutsWait ? [] : [cuts ? `You each watch when you like, so nobody's cut until everyone still in has watched that ${w.part}.` : `You each watch when you like, so nobody wins it until everyone has watched that ${w.part}.`]);
 /** How a draft's race and cuts work (A11 part 1), a rule a line, as the engine plays them (KnockoutLogic). */
 function knockoutRules(s, w) {
   const k = knockoutParts(s);
@@ -1171,6 +1176,7 @@ function knockoutRules(s, w) {
     out.push(`Last one standing wins: whoever's still in by their points, then whoever went out last. ${k.oneLeft === 'plays' ? 'With one of you left it plays on to the end, their points still growing.' : "Once one of you is left, it's over."}`);
     out.push("Nobody new joins once someone's out.");
   }
+  out.push(...waitsRule(w, k.cuts.length > 0));
   if (k.race) out.push(`First to ${pointsWord(k.race.to)} wins: the game ends after that ${w.part}, and the most points then win (a tie shares it). If nobody gets there, the most points at the end win.`);
   out.push(`A cut or a finish waits for ${article(w.part)} ${w.part}'s full results.`);
   return out;
@@ -1191,6 +1197,7 @@ function teamKnockoutRules(s, w, k) {
     out.push(`Last team standing wins: whichever's still in by its points, then whichever went out last. ${k.oneLeft === 'plays' ? 'With one team left it plays on to the end, its points still growing.' : "Once one team is left, it's over."}`);
     out.push("Nobody new joins once a team's out, and nobody moves onto one.");
   }
+  out.push(...waitsRule(w, k.cuts.length > 0));
   if (k.race) out.push(`The first team to ${pointsWord(k.race.to)} wins: the game ends after that ${w.part}, and the team with the most points then wins (a tie shares it). If no team gets there, the most points at the end win.`);
   out.push(`A cut or a finish waits for ${article(w.part)} ${w.part}'s full results.`);
   return out;

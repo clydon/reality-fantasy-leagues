@@ -99,6 +99,10 @@ interface KnockoutRun {
   ends: number | null;
   series: KnockoutEpisode[];
   teams: TeamKnockouts | null;
+  /** A game that waits for everybody (KnockoutLogic.waitsForAll): what has fallen for good, and the first cut due that waits, with the
+   *  seats (or teams) it waits for. */
+  keep?: import("./sequence/index.js").KeptOut;
+  held?: { k: number; ids: string[] } | null;
 }
 
 interface PickEmOutcome {
@@ -1420,6 +1424,16 @@ declare const StateLogic: {
     isOut(state: LeagueState, playerId: string): boolean;
     moveProblem(state: LeagueState, playerId: string, number: number): string | null;
     endedBefore(state: LeagueState, number: number): boolean;
+    /** At your own pace on what's already out: whoever's knocked out is once everybody still in has watched that episode. */
+    waitsForAll(state: LeagueState): boolean;
+    /** Whether a seat has watched episode k. */
+    watched(state: LeagueState, playerId: string, k: number): boolean;
+    kept(state: LeagueState): import("./sequence/index.js").KeptOut | null;
+    /** Whether this league keeps what has fallen (state.knockedOut). */
+    keeps(state: LeagueState): boolean;
+    /** Keeps what has fallen since; `as`: the league as it stands, where its answers say who's out. */
+    settle(state: LeagueState, as?: LeagueState): boolean;
+    holdsSeat(state: LeagueState, playerId: string): boolean;
     frees(state: LeagueState): boolean;
     apply(state: LeagueState, rows: ScoreRow[], run?: KnockoutRun): ScoreRow[];
   };
@@ -1861,6 +1875,9 @@ export interface AnswerWalk {
   series?: { number: number; totals: Record<string, number> }[];
   /** A11 part 5b: each one's handicap (in `totals` already), as their points have it. */
   handicap?: Record<string, number>;
+  /** A game that waits for everybody (KnockoutLogic.waitsForAll): what has fallen for good, and the cut that waits for somebody. */
+  keep?: import("./sequence/index.js").KeptOut;
+  held?: { k: number; ids: string[] } | null;
 }
 export interface CoopWalk {
   lives: number;

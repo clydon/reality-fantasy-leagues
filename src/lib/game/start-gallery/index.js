@@ -104,7 +104,7 @@ function check(spec, pg) {
   const { problems, waits, type } = verdictOf(spec, pg);
   let words = null;
   try {
-    words = describeSpec(spec, { ...ctxOf(pg), show: ctxOf(pg).show || (pg && pg.show) || 'this show', ownPace: !!(pg && pg.ownPace) });
+    words = describeSpec(spec, { ...ctxOf(pg), show: ctxOf(pg).show || (pg && pg.show) || 'this show', ownPace: !!(pg && pg.ownPace), cutsWait: !!(pg && pg.ownPace) });
   } catch {
     words = null;
   }
