@@ -790,7 +790,7 @@ function stakeWords(ask, bank) {
     const splits = ask.filter((q) => splitBet(q));
     const sp = splits.length ? splitBet(splits[0]) : null;
     const split = sp && splits.every((q) => splitBet(q).odds === sp.odds && splitBet(q).most === sp.most)
-      ? ` Can't decide? Split ${listOf(splits.map(questionPhrase))} between ${sp.most === 2 ? 'two' : `up to ${sp.most}`}: each pick pays ${sp.odds === 'likely' ? 'what it would alone' : `×${sp.odds}`} on its share, at least ${sp.least} on each.`
+      ? ` Can't decide? Bet on ${sp.most === 2 ? 'two' : `up to ${sp.most}`} for ${listOf(splits.map(questionPhrase))}: each pays ${sp.odds === 'likely' ? 'what it would alone' : `×${sp.odds}`} on what's on it.`
       : '';
     return `Bet ${same && Number.isInteger(w0) ? `up to ${pointsWord(w0)} ` : ''}on ${ask.length === 1 ? 'it' : 'each'}: right pays ${pays}; wrong, you lose your stake.${split}`;
   }
@@ -833,7 +833,7 @@ function ticketRule(q, all, bank, s) {
  *  bank each episode; a bank with neither, exactly as it was said. `part`: the show's word for an episode. */
 function bankWords(bank, part) {
   if (!bank.bonus && bank.most === null) return ` Everyone starts with a bank of ${pointsWord(bank.start)}.${bank.out ? " Run out and you're out." : ''}`;
-  const bonus = bank.bonus ? `${bank.bonus} bonus ${bank.bonus === 1 ? 'bet' : 'bets'} each ${part}: use them or lose them` : '';
+  const bonus = bank.bonus ? `${bank.bonus} free ${bank.bonus === 1 ? 'chip' : 'chips'} to bet each ${part}: use them or lose them` : '';
   const start = bank.start ? `Everyone starts with a bank of ${pointsWord(bank.start)}${bonus ? ` and gets ${bonus}` : ''}.` : `Everyone gets ${bonus}.`;
   // The most bonus bets on one bet (the user, 2026-12-12), said with the bank's part a bet may add.
   const one = bank.bonus && bank.one ? ` Up to ${bank.one} of them on one bet` : '';
@@ -847,11 +847,11 @@ function bankWords(bank, part) {
 function bankRules(bank, part) {
   const out = [];
   if (bank.bonus) {
-    const bonus = `${bank.bonus} bonus ${bank.bonus === 1 ? 'bet' : 'bets'} each ${part}: use them or lose them`;
+    const bonus = `${bank.bonus} free ${bank.bonus === 1 ? 'chip' : 'chips'} to bet each ${part}: use them or lose them`;
     out.push(bank.start ? `Everyone starts with a bank of ${pointsWord(bank.start)} and gets ${bonus}.` : `Everyone gets ${bonus}. Nobody starts with a bank: what you win goes into yours.`);
-    out.push(`A bet uses your bonus bets first${bank.one ? `, up to ${bank.one} of them on one bet,` : ','} then your bank${bank.most !== null ? `: up to ${bank.most} from your bank each ${part}` : ''}.`);
-    out.push(`A losing bet costs your bonus bets first: each ${part}, your bank only loses what you lost past them. A right bet wins the same either way.`);
-    out.push("You can't bet more of your bank than you have, less what's still riding on bets to be settled. An empty bank still gets its bonus bets.");
+    out.push(`A bet uses your free chips first${bank.one ? `, up to ${bank.one} of them on one bet,` : ','} then your bank${bank.most !== null ? `: up to ${bank.most} from your bank each ${part}` : ''}.`);
+    out.push(`A losing bet costs your free chips first: each ${part}, your bank only loses what you lost past them. A right bet wins the same either way.`);
+    out.push("You can't bet more of your bank than you have, less what's still riding on bets to be settled. With an empty bank you still get your free chips.");
   } else {
     out.push(`Everyone starts with a bank of ${pointsWord(bank.start)}, and every stake comes out of it: you can't stake more than you have left, less what's still riding on answers to be settled.${bank.out ? " Run out and you're out." : ' Run out and you can still answer, with nothing to stake.'}`);
     out.push(`You can stake up to ${bank.most} from your bank each ${part}.`);
@@ -2298,7 +2298,7 @@ function twistShorts(s, w) {
     const bank = bankOf(s);
     // Round e3b: its bonus bets each episode beside it (a bank of nothing is only its bonus bets).
     if (bank && (bank.start || !bank.bonus)) out.push(`Bank of ${bank.start}`);
-    if (bank && bank.bonus) out.push(`${bank.bonus} bonus ${bank.bonus === 1 ? 'bet' : 'bets'} each ${w.part}`);
+    if (bank && bank.bonus) out.push(`${bank.bonus} free each ${w.part}`);
     if (asks.some((q) => q.share === 'split')) out.push('Split the pot');
     if (asks.some((q) => q.share === 'only')) out.push('Only unique answers score');
     if (asks.some((q) => q.rollover)) out.push('Unwon points roll over');

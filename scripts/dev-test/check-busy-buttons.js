@@ -9,11 +9,11 @@
 //      stays) and ping the busy button; then it settles (the sheet goes, the toast says it).
 // Flows (--flow, all by default):
 //   lineup  Lineup League's Ep 6 lineup in the moves sheet (Tonight's strip), its Save (PUT .../lineups/<player>)
-//   bet     Bank Night's Place it (the game page's first offer; POST /api/seasons/<id>/answers)
+// (A bet was the other one till 2027-01-01: nothing places it now, and it waits for nothing. check-bets.js is its own.)
 // Reveal's wait is check-reveal-wait.js's (the same band and hold since busy buttons).
-// On b9e2df61 (before busy buttons) 2's busy look and blocked taps fail on both flows, and Place it writes after its sheet has gone.
+// On b9e2df61 (before busy buttons) 2's busy look and blocked taps fail on it.
 //
-//   BASE=http://localhost:3027 node scripts/dev-test/check-busy-buttons.js [--flow=lineup|bet] [--delay=2500] [--width=390] [--frames=<dir>] [--keep]
+//   BASE=http://localhost:3027 node scripts/dev-test/check-busy-buttons.js [--flow=lineup] [--delay=2500] [--width=390] [--frames=<dir>] [--keep]
 // --frames saves a story's frames: <dir>/<flow>-chosen.png, -pressed.png (the first frame after the tap), -busy.png (mid-wait), -failed.png.
 // Brings game-types-world.js up (--state=mid --predict) and down (--keep leaves it). It IS new-fixture's zt_nd_ couch: never run it
 // beside another check on it. Local database only; zt people only. MOTION is on (the band is the thing checked).
@@ -191,29 +191,6 @@ async function main() {
         settled: () => !document.querySelector('[role="dialog"] [data-starter]') || !!document.querySelector("[data-run-gap]"),
       });
       await p.keyboard.press("Escape").catch(() => {});
-    }
-    if (!FLOW || FLOW === "bet") {
-      const ready = async () => {
-        // Bets go one at a time (bet-flow.tsx): on to the yes or no ("Is an idol found?"), its answer one tap.
-        const idol = p.locator("[data-bet-ask]").filter({ hasText: /idol/i });
-        if (!(await idol.count())) {
-          await p.goto(`${BASE}/show/${w.seasonId}/game/${w.leagues.W12}`, { waitUntil: "load" });
-          await p.locator("[data-bet-ask]").first().waitFor({ timeout: 20000 });
-          for (let n = 0; n < 6 && !(await idol.count()); n++) {
-            await p.locator("[data-bet-skip]").first().click();
-            await p.waitForTimeout(200);
-          }
-        }
-        const yes = idol.locator('[data-answer-option="yes"]').first();
-        if ((await yes.getAttribute("aria-pressed")) !== "true") await yes.click();
-        await p.waitForTimeout(300);
-      };
-      await flowCheck(p, "bet", {
-        ready,
-        button: "[data-bet-place]",
-        match: "**/api/seasons/*/answers**",
-        settled: () => [...document.querySelectorAll("[data-bet-placed]")].some((e) => /idol/i.test(e.textContent)),
-      });
     }
   } finally {
     await close();

@@ -251,7 +251,7 @@ In both:
 
 **An award you leave is guessed by how likely each nominee is** (the coordinator, January 1; it replaces "goes to the favorite", which replaced "a missed one is a zero"). One person and one award at a time, by the draw the bots pick with, so two people who leave the same one needn't get the same guess. With no chances known any of them is as likely.
 
-**It's drawn a little more loosely than the chances** (the coordinator, January 1): each to the power 0.8 (`LOOSELY` in `awards/ballot.js`), so stopping at five never beats picking all of it. Measured with the app's own draw over four real ceremonies and made-up people: stopping at five gets 13.0 of 24 and picking all of them by names 12.9, where straight from the chances it was 14.3. Among six it wins 22 nights in 100, among twelve 14 (even is 17 and 8), where it was 38 and 27: the others go by the same names as each other, so they're right and wrong together. With no chances it gets 6.7. A bot's picks are the same draw, so a bot is no better than somebody who goes by names.
+**It's drawn more loosely than the chances** (the coordinator, January 1): each to the power 0.6 (`LOOSELY` in `awards/ballot.js`), so stopping at five never wins more than its share against people who pick all of it by names. Measured with the app's own draw, 24,000 nights a size over four real ceremonies and made-up people: stopping at five gets 11.4 of 24 right, picking all of them by names 12.9. Among six it wins 10 nights in 100 (7 to 13 by ceremony; even is 17), among twelve 5 (4 to 7; even is 8). Being within half a point as well can't be had: that takes about 0.75, where it wins more than its share. A bot's picks are the same draw, so a bot is a little worse than somebody who goes by names.
 - It's there from your first pick, marked as ours, and yours to change till picks close.
 - Picked nothing: you aren't playing that ballot. No guesses, no points and no place.
 - Who's level goes by what each had, guesses included. "The same as yours", where two part, who's with you, and who had an upset go by what each of you picked.
@@ -456,11 +456,12 @@ UPDATE season_fills SET step = 'episodes', tries = 0, asking_at = NULL, updated_
 
 Nothing else is changed back: a show stays the kind 'awards', which 5.74 carries without minding. (Going forward to 5.75 again after that wasn't tried.)
 
-### The ballot's release: its way back to 5.75
+### The ballot's release (5.77): its way back to 5.76
 
-*Ran*, with 5.75's screens on a copy holding a ballot somebody had started, before the show and after it. Every page opens and nothing is lost. 5.75 takes it for a Prediction Sheet: every award is a question with its nominees to tap, the picks there and still changeable until the show starts, each saying "1 point", which is right unless long shots pay more; its own grading pays the real worth. After the show, Home says "Fill in Episode 1's results" with the ballot's name.
-
-**What changes for somebody mid-ballot:** 5.75 knows nothing of our guess at an award left, so there it's a zero, and somebody who stopped at five drops. Come forward again and the points are back, since nothing was written down. 0575 is one added column, which 5.75 ignores. Nothing has to be changed by hand.
+- **Looks like:** a Prediction Sheet. Every award is a question with its nominees to tap, your picks there and changeable till the show starts. *Ran* on 5.75's screens; 5.76 has the same ballot code, which was read and not run.
+- **Breaks:** every ballot is scored as if long shots paid more, while the screen says "1 point", so who's ahead can change; an award you left is a zero; after the show "I've seen it" is refused and Home asks to "Fill in Episode 1's results".
+- **The one thing to run:** `UPDATE leagues SET deleted_at = '2099-01-01' WHERE settings->'game'->'ask' @> '[{"awards": true}]' AND deleted_at IS NULL;` It hides the ballots and nothing else. (That date, so the 30-day cleanup never takes them.)
+- **Forward again:** `UPDATE leagues SET deleted_at = NULL WHERE deleted_at = '2099-01-01';` Both *ran* on a copy: the picks were untouched. 0575 and 0576 can stay.
 
 ## 11. Settled, and still to settle
 
