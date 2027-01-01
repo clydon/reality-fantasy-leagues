@@ -650,6 +650,8 @@ async function taped() {
     const plan = tapePlan(w, input).filter((_, n) => !CALLS.length || CALLS.includes(n + 1));
     // (The others go from moment to moment with it stopped. Here what ESPN says next comes when it came.)
     w.replay.resume();
+    // (Before a page is opened: it tells what came in while it was watched by when it was, and opened by the real clock that was never.)
+    await toMoment(w, TAPE.from);
     const keyOf = (x) => `a:${x.id}`;
     const s = (ms) => `${Math.round(ms / 1000)} s`;
     const wrong = [];
@@ -729,7 +731,7 @@ async function taped() {
         await toMoment(w, at);
         await watch(riley, w);
         if (!(await there(riley.page, UP, 30000))) {
-          if (nowIn(w) < x.shutHeard) wrong.push(`riley, who'd opened it with ${nn} still open, wasn't asked it`);
+          if (nowIn(w) < x.shutHeard) wrong.push(`riley, who'd opened it with ${nn} still open, wasn't asked it (${t2(nowIn(w))}, "${await text(riley.page, '[data-wa-chip="calls"]')}", open till ${t2(x.until)})`), await shot(riley.page, `tape-${nn}-riley-unasked`);
           await away(riley);
           continue;
         }
@@ -745,9 +747,10 @@ async function taped() {
         }
         await away(riley);
       } else if (answered.has(x.id)) {
-        await toMoment(w, at - 1_000);
+        // (There for a while before it's heard: a clock that jumps is a phone that's been put away, and somebody who's just back isn't told of a play that's old by then.)
+        await toMoment(w, at - 45_000);
         // (With a question up it waits till that one's been answered or its minute's gone.)
-        if (await there(alex.page, "[data-mid-result]", 90000)) {
+        if (await there(alex.page, "[data-mid-result]", 135_000)) {
           seen.told++;
           await alex.page.waitForTimeout(500);
           console.log(`     ${nn} told ${s(nowIn(w) - x.settled.at)} after the play: ${await text(alex.page, "[data-mid-result]")}`);
@@ -755,6 +758,8 @@ async function taped() {
           await goes(alex.page, "[data-mid-result]", 9000);
         } else {
           wrong.push(`alex wasn't told how ${nn} came out`);
+          const last = await alex.page.evaluate(() => window.__up.slice(-5));
+          console.log(`     ${nn} never told: known at ${t2(x.settled.at)}, heard ${t2(x.cameHeard)}, looked for from ${t2(at - 45_000)}; last up ${last.map((u) => `${t2(u.t)} ${u.what ? (u.what.came?.slice(0, 50) ?? `${u.what.key} ${u.what.phase}`) : "nothing"}`).join(" | ")}`);
           await shot(alex.page, `tape-${nn}-untold`);
         }
       }

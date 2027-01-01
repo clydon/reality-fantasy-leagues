@@ -147,6 +147,12 @@ export function onTheWall(plays: { at: string | null }[], wall: number, else_: n
   return last && Math.abs(wall - Date.parse(last)) < 20 * 60_000 ? wall : else_;
 }
 
+/** ESPN has hardly ever been longer than this with a play while somebody was there to see it come. */
+const COMES_MOST_MS = 4 * 60_000;
+/** A moment live, for what to ask. `at`: when the last play was run; `came`: when it reached this phone, null where it was there already. It's as old as when it came, or its break would be over before
+ *  it was shown; but one that was minutes old by then only came in because the phone had been put down, and that's as old as it is: taken up again in an intermission, there's its question to answer. */
+export const liveMoment = (at: number, came: number | null, now: number): number => Math.min(now, came != null && came - at <= COMES_MOST_MS ? at + (now - came) : now);
+
 /** Hurt this soon after a call was asked (its break's time), he wasn't there to be asked about. Later, he'd been playing, and it stands as it's played. */
 const HURT_MS = 4 * 60_000;
 /** A break this near a call's is the same one, under another id (call-prompt.ts SAME_BREAK_MS). */

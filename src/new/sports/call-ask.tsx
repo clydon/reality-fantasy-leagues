@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as MG from "@/lib/sports/make-game";
-import { onTheWall } from "@/lib/sports/call-fair";
+import { liveMoment, onTheWall } from "@/lib/sports/call-fair";
 import type { CallPrompt, PromptIn } from "@/lib/sports/call-prompt";
 import { viewOf } from "@/lib/sports/call-view";
 import type { LiveGame } from "@/lib/sports/live";
@@ -100,7 +100,7 @@ export function useAskMoment(game: LiveGame | null, last: Play | undefined, mome
   if (Number.isFinite(moment)) return moment;
   const lastAt = last?.at ? Date.parse(last.at) : NaN;
   const had = fresh ?? (id ? (cameIn.get(id) ?? null) : null);
-  return Math.min(now, had != null && Number.isFinite(lastAt) ? lastAt + (now - had) : now);
+  return liveMoment(lastAt, had, now);
 }
 
 /** A tap on an answer: it makes the call as Make a game does, your answer in it, with the usual Undo. `moment`: yours, behind live
