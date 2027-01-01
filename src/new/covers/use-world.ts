@@ -25,7 +25,9 @@ export function seatsOf(home: Home | undefined, couchId: string | null | undefin
 export function useShowWorld({ seasonId, art, stats, seats, again = false }: { seasonId: string; art: string | null; stats: CastStats | undefined; seats: CoverSeat[]; again?: boolean }): CoverWorld {
   const colour = useShowColour(seasonId, art);
   return useMemo(() => {
-    const cast = castFor((stats?.cast ?? []) as CastStats["cast"], { again, seen: stats?.through ?? 0 });
+    // (An award show's people are its nominees: three empty faces stood where they are.)
+    const nominees = (stats?.nominees ?? []).map((n) => ({ ...n, out: null }));
+    const cast = castFor(nominees.length ? nominees : ((stats?.cast ?? []) as CastStats["cast"]), { again, seen: stats?.through ?? 0 });
     return { sport: false, art, colour, ...cast, couch: seats, teams: [], waiting: !stats };
   }, [stats, again, art, colour, seats]);
 }

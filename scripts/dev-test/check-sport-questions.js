@@ -7,13 +7,14 @@
 //           ones it does send, as it always has: the page keeps them back). riley's sent everybody's answers without a tap, and alex's page, opened again mid-game, still has alex's points
 //   pick    a game that's over, watched from a quarter and a clock picked on the screen: its next question answered the second it's up, and taken
 //   sizes   2, 6 and 12 of them with answers (--people), at 412, 390 and 360 wide (--width): a question, yours in, how it came out, the end and everybody's points, with nothing cut off or past an edge. On the
-//           longest one of the second half, or one of a kind (--kind=race)
+//           longest one of the second half, or one of a kind (--kind=race; football's own is --kind=pair)
 //   look    only pictures, live, at moments of the game (--at=01:18:46,02:10:11, the recording's own clock in UTC): a page from before there were questions, or a league that has none (--none: and that
 //           nothing asks, nothing's read for it and there's no switch)
+//   again   the page opened again with a question up: back with what's left of its time, and yours on it if you'd answered; one that was put away isn't (src/new/sports/midgame/still-up.ts)
 //   top     the two sides, their scores and the clock over the game, live and this far behind (--late=12,101, minutes), early on and at the end of it: nothing cut off, nothing touching
 //
 //   BASE=http://localhost:3086 node scripts/dev-test/check-sport-questions.js --game=<a kept summary, .json or .json.gz> --averages=<{ athlete: { GP, PTS, ... } }, the season's totals>
-//        [--sport=nba] [--only=whole,pick,sizes] [--out=<dir>] [--width=412,390,360] [--people=2,6,12] [--height=844] [--behind=20] [--calls=1,2: whole, only these] [--at=] [--none] [--late=12,101]
+//        [--sport=nba] [--only=whole,pick,sizes,again] [--out=<dir>] [--width=412,390,360] [--people=2,6,12] [--height=844] [--behind=20] [--calls=1,2: whole, only these] [--at=] [--none] [--late=12,101] [--bare: no player has a picture]
 // Without --game: the fixture's own recording of the sport. Needs the dev server (BASE) running this checkout and the local database. Rows are the fixture's own, and zt-nd-many- people; removed after.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -43,6 +44,8 @@ const BEHIND = Number(arg("behind", "20")) * 60_000;
 const HEIGHT = Number(arg("height", "844"));
 const CALLS = nums("calls", "");
 const NONE = args.includes("--none");
+/** Nobody has a picture: every player's his number, on his team's color. */
+const BARE = args.includes("--bare");
 /** sizes: looked at on one of this kind ("race"), not on the longest. */
 const KIND = arg("kind", "");
 const BASE = process.env.BASE || "http://localhost:3000";
@@ -80,6 +83,7 @@ async function phone(who, w, o = {}) {
   // The game jumps on by minutes here, which the page takes for having been away: carry on, as somebody watching would be.
   const on = b.page.getByRole("button", { name: /^carry on/i });
   await b.page.addLocatorHandler(on, () => on.click());
+  if (BARE) await b.page.context().route(/\/headshots\//, (r) => r.abort());
   // The phone's own clock is the recording's (`w.skew`), moved on with it.
   await b.page.context().addInitScript((k) => {
     let kept = null;
@@ -316,7 +320,7 @@ async function whole() {
           await shot(main.page, `whole-${nn}c-${mine}-untold`);
         }
         if (v.who === "live" && (await riley.page.locator("[data-mid-result]").count())) wrong.push(`riley, who never answered, was told how ${nn} came out`);
-        // The page opened again in the middle of the game: your points are there without a tap. (Not with one up: one that's been up doesn't come up again, it's in Calls.)
+        // The page opened again in the middle of the game: your points are there without a tap. (Not with one up, which comes back with it: that's `again`.)
         if (v.who === "live" && !again && n >= 3 && !list.some((q) => q.at <= nowIn(w) + 45_000 && q.shuts > nowIn(w))) {
           const was = await points(alex);
           await shot(alex.page, `whole-${nn}d-alex-before`);
@@ -388,7 +392,7 @@ async function sizes() {
         const four = (await db.query('SELECT id, username FROM "user" WHERE username = ANY($1)', [["alex", "riley", "jordan", "sam"].map(fixture.username)])).rows.sort((a, b) => a.username.localeCompare(b.username)).map((r) => r.id);
         const who = [four[0], four[2], four[1], four[3], ...ids].slice(0, people);
         // The one it's looked at on: the one with the most to fit in it, in the second half.
-        const look = plan.find((x) => KIND && x.kind.endsWith(`-${KIND}`)) ?? plan.slice(6).reduce((a, x) => (x.view.lead.length + x.view.ask.length > a.view.lead.length + a.view.ask.length ? x : a));
+        const look = plan.find((x) => KIND && (x.kind === KIND || x.kind.endsWith(`-${KIND}`))) ?? plan.slice(6).reduce((a, x) => (x.view.lead.length + x.view.ask.length > a.view.lead.length + a.view.ask.length ? x : a));
         const left = Object.fromEntries(who.map((k) => [k, 200]));
         for (const [n, x] of plan.entries()) {
           const { rows } = await db.query("INSERT INTO midgame_calls (couch_id, league, event_id, play, at, make) VALUES ($1, $2, $3, $4, to_timestamp($5::float8 / 1000), $6) RETURNING id", [w.couchId, w.league, w.event, x.id, x.at, JSON.stringify(x.make)]);
@@ -441,6 +445,56 @@ async function sizes() {
     }
   } finally {
     await gone();
+  }
+}
+
+/** Opened again with a question up. */
+async function again() {
+  for (const width of nums("width", "390")) {
+    console.log(`\n== opened again, at ${width}`);
+    await game({ over: 5 }, async (w, { plan }) => {
+      await toMoment(w, w.last + BEHIND);
+      const [one, two] = plan.slice(3).filter((x) => x.settled.answer !== "off" && x.shuts - x.at > 70_000 && (!KIND || x.kind === KIND || x.kind.endsWith(`-${KIND}`) || plan.indexOf(x) > 6));
+      const b = await phone("alex", w, { width });
+      const p = b.page;
+      // (By what the page keeps of it: for somebody behind, nothing on the screen counts it down.)
+      const secs = () => p.evaluate(() => ((k) => (k ? Math.round((JSON.parse(localStorage.getItem(k)).until - Date.now()) / 1000) : null))(Object.keys(localStorage).find((k) => k.endsWith(":up"))));
+      const reload = async () => {
+        await p.reload({ waitUntil: "load" });
+        await p.locator("[data-sport-chat-input]").waitFor({ timeout: 60000 });
+      };
+      const pressed = () => p.locator('[data-mid-answer][aria-pressed="true"]').first().getAttribute("data-mid-answer", { timeout: 2500 }).catch(() => null);
+      await watch(b, w, one.at - 5_000, true);
+      ok(await there(p, UP, 45000), "asked", await text(p, ASK));
+      const had = await secs();
+      await shot(p, `again-${width}-1-asked`);
+      await p.waitForTimeout(6_000);
+      await reload();
+      ok(await there(p, UP, 15000), "opened again, it's still asked", await text(p, ASK));
+      const left = await secs();
+      ok(had != null && left != null && left <= had - 5, "with what's left of its time", `${had} s, then ${left} s`);
+      await shot(p, `again-${width}-2-back`);
+      await p.locator(`${ASK} [data-mid-answer]`).first().click();
+      const mine = await pressed();
+      // (Left with the tap still warm: it's sent as the page goes.)
+      await p.waitForTimeout(700);
+      await reload();
+      ok(await there(p, `${ASK}[data-mid-phase="mine"]`, 15000), "answered and opened again, it's up with yours on it", await text(p, ASK));
+      ok(mine && (await pressed()) === mine, "the same one", `${mine}`);
+      await shot(p, `again-${width}-3-answered`);
+      await p.locator('[data-mid-answer][aria-pressed="false"]').first().click();
+      const other = await pressed();
+      await p.waitForTimeout(6_000);
+      const { rows } = await db.query("SELECT a.answer FROM midgame_call_answers a JOIN midgame_calls c ON c.id = a.call_id WHERE c.couch_id = $1 AND c.play = $2 AND a.who = (SELECT id FROM \"user\" WHERE username = $3)", [w.couchId, one.id, fixture.username("alex")]);
+      ok(rows.length === 1 && rows[0].answer === other, "and changed, it's the other one that's in, once", JSON.stringify(rows));
+      await watch(b, w, two.at - 5_000);
+      ok(await there(p, UP, 45000), "the next", await text(p, ASK));
+      await p.locator("[data-skip-ask]").first().click({ timeout: 4000 });
+      await p.waitForTimeout(1_500);
+      await shot(p, `again-${width}-4-skipped`);
+      await reload();
+      ok(!(await there(p, ASK, 9000)), "put away and opened again, it isn't asked again");
+    });
   }
 }
 
@@ -589,6 +643,7 @@ async function top() {
     if (ONLY.includes("top")) await top();
     if (ONLY.includes("whole")) await whole();
     if (ONLY.includes("pick")) await pick();
+    if (ONLY.includes("again")) await again();
     if (ONLY.includes("sizes")) await sizes();
   } catch (e) {
     failed++;

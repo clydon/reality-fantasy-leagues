@@ -27,6 +27,7 @@ import type { Side } from "../live-strip";
 import { makeOpen, subscribeMake } from "../make-open";
 import type { Answer } from "../watch-yours";
 import { headshotOf, type Said } from "./parts";
+import { keepUp, stillUp } from "./still-up";
 import { known, nowKnown, nowOffered, offeredFewer, setOften, useOften, usePointsSwitch } from "./switches";
 import { useWriting } from "./writing";
 
@@ -378,6 +379,22 @@ export function useMidgame(o: {
   }, [on, quiet, upKey, newsKey, personKey, dueKey, done, count.rows.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps -- as each comes due, never on every tick
   const onCard = o.cards && !!up?.item?.by;
 
+  // Up when this page was last here: back as it was, answered or not, with what's left of its time (still-up.ts). One that's put away, or whose time goes, waits in Calls.
+  const upKept = `${seenKey(league, event)}:up`;
+  const inHand = !!up && !up.leaving && (up.phase === "ask" || up.phase === "mine");
+  useEffect(() => {
+    if (up?.item?.play) keepUp(upKept, inHand ? { play: up.item.play, until: up.until } : null);
+  }, [upKept, up?.item?.play, inHand, up?.until]);
+  const read1 = just || !!mids;
+  useEffect(() => {
+    if (!on || quiet || up || !read1 || news || person || back || document.visibilityState !== "visible") return;
+    const was = stillUp(upKept);
+    if (!was) return;
+    if (due && q?.play === was.play) return raise({ item: q, phase: "ask", mine: null, until: was.until });
+    const w = stands.find((x) => x.item.play === was.play && x.mine && !x.shut);
+    if (w) raise({ item: w.item, phase: "mine", mine: w.mine, bet: w.bet?.bet ?? null, until: was.until, sent: w.unsent ? "kept" : "in" });
+  }, [on, quiet, read1, upKey, newsKey, personKey, dueKey]); // eslint-disable-line react-hooks/exhaustive-deps -- as the page has what it needs, never on every tick
+
   // Gone the moment it can't be answered: someone scored, or its window opened. An answer still changing is sent as it was tapped.
   const upAsk: MidAsk | null = up?.item?.play && up.item.make ? { play: up.item.play, at: up.item.at, make: up.item.make } : null;
   const upOff = upAsk && (up!.phase === "ask" || up!.phase === "mine") ? offIn(upAsk, plays, input, league) : null;
@@ -724,7 +741,7 @@ export function midAnswers(list: MidStand[], sides: Side[], league: string, poin
         second: unsent ? "Waiting to send" : late ? (paceWords(league).began ?? "After the snap") : s.why ? "Called off" : s.answer === "off" ? "Counts for nobody" : `${item.make ? said : v.title}${now}`,
         state,
         ...(s.answer === "off" || late ? { off: true as const } : {}),
-        mark: face ? { photo: headshotOf(league, face), name: v.title } : side ? { team: side } : null,
+        mark: face ? { photo: headshotOf(league, face), name: v.title, who: face } : side ? { team: side } : null,
         opens: "plays" as const,
         about: item.by ? `${item.by.name}'s call` : undefined,
         late: cameLate(said_) ?? undefined,

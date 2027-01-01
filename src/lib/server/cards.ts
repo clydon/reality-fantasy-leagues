@@ -32,7 +32,7 @@ import { episodesCard, type EpisodesPart } from "./season-episodes";
 import type { AnswerRow } from "./answer-points";
 import { once } from "./request-once";
 import { backgroundNow, promote, yieldToLooks, type Background } from "./looks";
-import { gameName } from "./league-season";
+import { BALLOT_SQL, gameName } from "./league-season";
 import { kindOf } from "@/lib/game/spans";
 import { twistRows } from "./twists";
 
@@ -920,7 +920,7 @@ export interface CardContext {
  *  clock (sim-clock.js: the NFL slate fixture's Sunday) is the one its games are being played by. */
 export async function cardContexts(leagueIds: string[], now = new Date()): Promise<Map<string, CardContext>> {
   const { rows } = await pool.query(
-    `SELECT l.id, l.name, l.settings->>'leagueTypeId' AS type_id, ss.id AS season_id, l.couch_id, l.created_at, l.solo, s.kind = 'sport' AS sport, COALESCE((SELECT v FROM league_versions WHERE league_id = l.id), 0)::text AS league_v,
+    `SELECT l.id, l.name, l.settings->>'leagueTypeId' AS type_id, ss.id AS season_id, l.couch_id, l.created_at, l.solo, s.kind = 'sport' AS sport, s.kind = 'awards' AS awards, ${BALLOT_SQL} AS ballot, COALESCE((SELECT v FROM league_versions WHERE league_id = l.id), 0)::text AS league_v,
             COALESCE((SELECT v FROM season_versions WHERE season_id = ss.id), 0)::text AS season_v,
             -- A game being played as the sports read knows it (live-lines.ts beingPlayed, within its 8 hours) or nearly: begun in the last
             -- 12 hours (or with no start, said to be on), and neither kept final with its lines nor over without a final.
@@ -972,7 +972,7 @@ export async function cardContexts(leagueIds: string[], now = new Date()): Promi
         solo: v.solo ?? null,
         // As the listing names its kind (show-space.ts games): a sport's by the name it was given, a show's by its type's.
         gameType: v.type_id || "classic-draft",
-        gameName: v.sport ? kindOf(v.name as string) : gameName(v.type_id),
+        gameName: v.sport ? kindOf(v.name as string) : gameName(v.type_id, !!v.awards, v.ballot),
       },
     });
   }

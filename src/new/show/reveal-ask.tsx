@@ -138,6 +138,8 @@ export function WatchedSheet({
   // A sport's week isn't watched whole (a dozen games) and has nobody going home: its results are shown, as the shield's Show says it
   // (lane 6 part 39: an NBA season's held week asked "Watched all of Week 4? … who went home, the couch's GIFs").
   const sport = !!show.header?.sportsLeague;
+  // Nobody goes home from an award show, and it's the one night.
+  const night = show.header?.show.kind === "awards";
   const yes = async () => {
     if (play) {
       // The reveal is written while the ask waits, moving (l1-release-shape.md, part 2), and the screen draws its first card from it
@@ -194,14 +196,14 @@ export function WatchedSheet({
     <RevealAsk
       open={open}
       onOpenChange={onOpenChange}
-      title={sport && play ? `Show ${epName(w, n, "long")}'s results?` : `Watched all of ${epName(w, n, "long")}?`}
+      title={sport && play ? `Show ${epName(w, n, "long")}'s results?` : `Watched all of ${night ? "it" : epName(w, n, "long")}?`}
       subtitle={showLabel(show)}
       data={{ "data-watched-sheet": n }}
       line={
         sport && play
           ? `Your games' results for ${epName(w, n, "long")}, just for you.`
           : play
-          ? "Its results play next: who went home, the couch's GIFs, then your games. Nothing shows until you say yes."
+          ? `Its results play next: ${night ? "" : "who went home, "}the couch's GIFs, then your games. Nothing shows until you say yes.`
           : "What happened in it, the couch's chat and their GIFs for it will show. Picked the wrong one? Move back any time in Where you are."
       }
       yes={sport && play ? "Show results" : play ? "Yes, show me" : "Yes, I watched it"}

@@ -1,16 +1,17 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ComponentProps, type ReactNode } from "react";
 import { Check, Minus, X } from "lucide-react";
 import { cameLate } from "@/lib/late-words";
 import { sumOf, TAP, topOf, winOf, type NightRow } from "@/lib/sports/call-points";
 import type { CallView, Standing } from "@/lib/sports/call-view";
 import type { MidWho } from "@/lib/server/sports/midgame";
-import { Face } from "../../show/parts";
+import { surname } from "@/lib/sports/matchup-game";
 import { Avatar } from "../../ui/bars";
 import { Chip, type ChipKind } from "../../ui/chip";
 import type { Side } from "../live-strip";
 import { TeamMark } from "../parts";
+import { ground, type Shirt, type TableAnswer } from "./table";
 
 // What a mid-game call is drawn from, wherever it is (docs/design-round/midgame-calls.md, 3): whose it is, the pair of answers with how
 // likely each is and then everyone's faces, the climb to the number, the time left. And the points (docs/design-round/calls-points.md):
@@ -19,8 +20,40 @@ import { TeamMark } from "../parts";
 /** Everyone's answers, as far as you may see them. */
 export type Said = (MidWho & { answer: string; bet?: number | null; t?: number | null; late?: true })[];
 
-/** ESPN's picture of a player by their id, at the size the rosters' come in; one it hasn't got is their initial (Face). */
+/** ESPN's picture of a player by their id, at the size the rosters' come in; one it hasn't got is their number (Shot). */
 export const headshotOf = (league: string, id: string) => `https://a.espncdn.com/combiner/i?img=/i/headshots/${league.split("/").pop()}/players/full/${id}.png&w=160&h=160&scale=crop`;
+
+/** Who's who in the game a screen's about, by their id: their number, and their side's color (ShirtsContext, from `shirtsOf`). Null for somebody who isn't in it. */
+export const ShirtsContext = createContext<(id: string) => (Shirt & { name: string }) | null>(() => null);
+/** `rosters`: each side's own, where there are any, for a sport whose box score has no numbers. */
+export function shirtsOf(sides: { id: string; color?: string | null }[], people: Record<string, { name: string; team: string; number?: string }> | undefined, rosters?: ({ id: string; jersey?: string | null }[] | null | undefined)[]) {
+  return (id: string) => {
+    const p = people?.[id];
+    if (!p) return null;
+    return { name: surname(p.name), number: p.number ?? rosters?.flatMap((r) => r ?? []).find((x) => x.id.replace(/^[a-z]+:/, "") === id)?.jersey ?? null, color: sides.find((s) => s.id === p.team)?.color ?? null };
+  };
+}
+/** A question's answers as the table has them: a side's own color and mark; or a player's picture, on his team's color where the question's one that says whose he is. */
+export const answersOn = (v: CallView, o: { odds: Record<string, number> | null | undefined; sides: Side[]; league: string; shirts: (id: string) => Shirt | null }): TableAnswer[] =>
+  v.answers.map((a) => {
+    const side = a.team ? (o.sides.find((s) => s.id === a.team) ?? null) : null;
+    return { value: a.value, label: a.label, pc: o.odds?.[a.value] ?? null, team: a.person ? null : side, tint: a.person ? side?.color : null, photo: a.person ? headshotOf(o.league, a.person) : null, shirt: a.person ? o.shirts(a.person) : null };
+  });
+/** A player: his picture, and where there isn't one his number on his team's color, or his initial where nobody's said it. Never an empty circle. */
+export function Shot({ src, who, name, corner, className = "", style, ...props }: { src: string | null; /** By ESPN's number. */ who?: string | null; name?: string; /** Something's over its foot, on the right: the number keeps clear of it. */ corner?: boolean } & Omit<ComponentProps<"img">, "src">) {
+  const shirt = useContext(ShirtsContext)(who ?? "");
+  const [broken, setBroken] = useState<string | null>(null);
+  if (src && broken !== src)
+    // eslint-disable-next-line @next/next/no-img-element -- ESPN's own picture of a player
+    return <img src={src} alt="" {...props} style={style} onError={() => setBroken(src)} className={`object-cover object-[center_20%] ${className}`} />;
+  return (
+    <span aria-hidden data-shirt={shirt?.number ?? ""} className={`grid place-items-center overflow-hidden bg-secondary [container-type:size] ${corner ? "pb-[16%] pr-[18%]" : ""} ${className}`} style={{ ...style, ...(shirt && { background: ground(shirt.color) }) }}>
+      <span className="type-num not-italic leading-none text-foreground" style={{ fontSize: "56cqmin" }}>
+        {shirt?.number ?? (name || shirt?.name || "?").slice(0, 1)}
+      </span>
+    </span>
+  );
+}
 
 /** Whose question it is: a player's face with their side's mark at its foot, two players' faces, a side's mark, or both sides', overlapped. */
 export function Mark({ v, sides, league, size = 40 }: { v: CallView; sides: Side[]; league: string; size?: number }) {
@@ -31,7 +64,7 @@ export function Mark({ v, sides, league, size = 40 }: { v: CallView; sides: Side
       <span className="relative block flex-none" style={{ width: size, height: size }} aria-hidden>
         {[v.person, v.and].map((id, i) => (
           <span key={id} className={`absolute ${i ? "bottom-0 right-0" : "left-0 top-0"}`} style={{ width: size * 0.66, height: size * 0.66 }}>
-            <Face src={headshotOf(league, id)} name="" alt="" className={`absolute inset-0 size-full rounded-full bg-secondary object-cover ${i ? "shadow-[0_0_0_2px_var(--plate)]" : ""}`} />
+            <Shot src={headshotOf(league, id)} who={id} name={v.answers.find((a) => a.person === id)?.label} corner={!i} alt="" className={`absolute inset-0 size-full rounded-full bg-secondary object-cover ${i ? "shadow-[0_0_0_2px_var(--plate)]" : ""}`} />
           </span>
         ))}
       </span>
@@ -39,7 +72,7 @@ export function Mark({ v, sides, league, size = 40 }: { v: CallView; sides: Side
   if (v.person)
     return (
       <span className="relative block flex-none" style={{ width: size, height: size }} aria-hidden>
-        <Face src={headshotOf(league, v.person)} name={v.title} alt="" className="absolute inset-0 size-full rounded-full bg-secondary object-cover" />
+        <Shot src={headshotOf(league, v.person)} who={v.person} name={v.title} corner={!!club && size >= 30} alt="" className="absolute inset-0 size-full rounded-full bg-secondary object-cover" />
         {club && size >= 30 && (
           <span className="absolute -bottom-1 -right-1 origin-bottom-right" style={{ transform: `scale(${(size * 0.5) / 26})` }}>
             {mark(club, false)}
@@ -118,7 +151,7 @@ export function Pair({ v, odds, bet = null, sides, league, mine, said, onAnswer,
               className={`flex size-full min-h-[58px] gap-2 bg-plate group-focus-visible/answer:[box-shadow:inset_0_0_0_3px_var(--foreground)] ${piles ? "items-start py-2" : told ? "items-center py-1" : "items-center"} ${i === 0 ? "pl-3 pr-4" : "pl-5 pr-3"} ${lit}`}
               style={{ clipPath: CUT[i] }}
             >
-              {a.person && !crowd && <Face src={headshotOf(league, a.person)} name={a.label} alt="" aria-hidden className={`size-8 flex-none rounded-full bg-secondary text-detail ${trivia ? "max-[359px]:hidden" : ""}`} />}
+              {a.person && !crowd && <Shot src={headshotOf(league, a.person)} who={a.person} name={a.label} alt="" aria-hidden className={`size-8 flex-none rounded-full bg-secondary text-detail ${trivia ? "max-[359px]:hidden" : ""}`} />}
               {side && !crowd && <TeamMark abbr={side.abbr} color={side.color} alt={side.alt} size="xs" team={`team:${league}:${side.id}`} />}
               <span className="flex min-w-0 flex-1 flex-col justify-center">
                 {/* On a narrow phone how likely it is goes under the answer, which is never cut for it. */}
@@ -283,7 +316,7 @@ export function Climb({ v, s, league, mine = null, tall = false }: { v: CallView
   if (s.both) {
     const [a, b] = s.both;
     const lead = a === b ? 0 : a > b ? 1 : -1;
-    const face = (i: number) => v.answers[i]?.person && <Face src={headshotOf(league, v.answers[i].person!)} name={v.answers[i].label} alt="" aria-hidden className={`flex-none rounded-full bg-secondary text-badge ${tall ? "size-7" : "size-5"} ${v.answers[i].value === mine ? "outline-2 outline-foreground" : ""}`} />;
+    const face = (i: number) => v.answers[i]?.person && <Shot src={headshotOf(league, v.answers[i].person!)} who={v.answers[i].person} name={v.answers[i].label} alt="" aria-hidden className={`flex-none rounded-full bg-secondary text-badge ${tall ? "size-7" : "size-5"} ${v.answers[i].value === mine ? "outline-2 outline-foreground" : ""}`} />;
     const won = (i: number) => !!s.answer && s.answer === mine && v.answers[i]?.value === mine;
     const share = a + b > 0 ? Math.max(0, Math.min(1, a / (a + b))) : 0.5;
     return (

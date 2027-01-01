@@ -21,7 +21,7 @@ export const Mark = ({ fixed = false }: { fixed?: boolean }) => (fixed ? null : 
 /** The number a part leads with, and what it's a number of. */
 const Lead = ({ n, children, fixed }: { n: ReactNode; children: ReactNode; fixed: boolean }) => (
   <span className="flex min-w-0 items-baseline gap-1.5 text-body font-bold">
-    <Num size={34}>{n}</Num>
+    {n !== null && <Num size={34}>{n}</Num>}
     {children}
     <Mark fixed={fixed} />
   </span>

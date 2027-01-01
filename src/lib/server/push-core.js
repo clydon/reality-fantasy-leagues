@@ -188,6 +188,10 @@ async function deliver(sub, payload, options) {
 // show's push, that show's Notifications; anything else, Your settings' Notifications (settings Round 1).
 //
 // Resolves to { sent, removed, kept } for tests/logging; never rejects.
+// An award show's one night is "the show" wherever an episode's named (show-words.ts nightLabel): with its capital where a title or a body opens on it.
+const opened = (t) => (typeof t === 'string' ? t.replace(/(^|[.!?] |· )the show\b/g, '$1The show') : t);
+const opensWell = (w) => ({ ...w, title: opened(w.title), body: opened(w.body), ...(w.safe ? { safe: { ...w.safe, title: opened(w.safe.title), body: opened(w.safe.body) } } : {}) });
+
 /** Where a push's Notification settings button opens: the show's own Notifications, else Your settings' Notifications. */
 function settingsFor(seasonId) {
   return seasonId ? `/show/${seasonId}/tonight?notify=1` : "/settings?page=notifications";
@@ -211,6 +215,7 @@ async function sendPush(pool, userIds, type, message, opts) {
         continue;
       }
       if (!words) continue;
+      words = opensWell(words);
       if (!o.ignorePrefs && o.bell !== false && type !== "chat") {
         if (!(await keep(pool, reader.userId, type, words, o.seasonId))) continue;
         result.kept++;

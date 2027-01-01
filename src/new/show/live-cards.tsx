@@ -20,6 +20,7 @@ import { BingoDoor } from "./bingo";
 import { SheetDoor } from "./questions";
 import { CallRows } from "./calls";
 import { teamNamed } from "@/lib/game/people-named";
+import { useSay } from "./say";
 
 // The live view's game cards (docs/PLAN-community-scoring.md slice 3b), as the chosen design draws them: Round 2c's Elevator with
 // bars (the user, 2026-11-27: "I like B overall, I just wish it had A's bars"). You held on the yellow plate in a window of the
@@ -84,6 +85,7 @@ function Count({ value, delay }: { value: number; delay: number }) {
 }
 
 function Card({ game, sc, results, onFace, fold, own: part = null }: { game: Game; sc: ScoreIt | null; results: LiveSeen[]; onFace?: (name: string) => void; fold: { onFold: () => void; just: boolean } | null; /** A game whose night is its own part (a sheet, a bank, a ranking, calls, a card; lane 7 part 5): drawn under the head, the standings under it. */ own?: React.ReactNode }) {
+  const say = useSay();
   const goals = game.door?.goals ?? null;
   // A game played on goals: tonight's, over its standings (lane 8 part 3, A5).
   const own = part ?? (goals ? (
@@ -233,8 +235,8 @@ function Card({ game, sc, results, onFace, fold, own: part = null }: { game: Gam
       {season.length > 1 && <ol className={`relative ${tonight || own || (door?.stages && !over) ? "mt-1.5" : "mt-3"}`} style={{ height: shown.length * ROW + (cutAt >= 0 ? BAND : 0) + GAP }} aria-label={`${game.name} standings`}>
         {cutAt >= 0 && door?.cut && (
           // The next cut (Knockouts): a Live Red rule and its episode in its own band, above the seats it would take.
-          <li aria-label={`Cut after Episode ${door.cut.after}`} data-cut-line={door.cut.after} className="absolute inset-x-0 flex items-center gap-2 px-2" style={{ top: cutAt * ROW, height: BAND }}>
-            <span className="type-caption flex-none text-badge text-live">Cut after Ep {door.cut.after}</span>
+          <li aria-label={`Cut after ${say.ep(door.cut.after)}`} data-cut-line={door.cut.after} className="absolute inset-x-0 flex items-center gap-2 px-2" style={{ top: cutAt * ROW, height: BAND }}>
+            <span className="type-caption flex-none text-badge text-live">Cut after {say.ep(door.cut.after, "short")}</span>
             <i aria-hidden className="h-px flex-1 bg-live" />
           </li>
         )}
@@ -363,7 +365,8 @@ function Role({ role }: { role: { name: string; mine: boolean } }) {
 /** What the game's own rules did this season (lane 8 part 3, A9): an episode, what happened and to whom, newest first; four, then how many
  *  more. */
 function Changes({ list }: { list: { episodes: number[]; line: string }[] }) {
-  const eps = (xs: number[]) => (xs.length > 1 ? `Ep ${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : `Ep ${xs[0]}`);
+  const say = useSay();
+  const eps = (xs: number[]) => (xs.length > 1 ? `${say.Ep(xs.slice(0, -1).join(", "), "short")} and ${xs.at(-1)}` : `${say.Ep(xs[0], "short")}`);
   return (
     <div data-door-changes className="mt-4">
       <p className="type-label text-muted-foreground">What changed this season</p>
@@ -679,6 +682,7 @@ function BenchTonight({ pic, rows, sc }: { pic: Extract<Picture, { kind: "lineup
 
 /** A lineup game over before tonight (A10): each seat's season on the bench, from the server's read (door.bench). */
 function BenchSeason({ bench, rows, sc }: { bench: NonNullable<NonNullable<Game["door"]>["bench"]>; rows: Row[]; sc: ScoreIt | null }) {
+  const say = useSay();
   const first = (n: string) => (sc ? firstOf(sc, n) : called(n));
   return (
     <div data-bench-season className="mt-4">
@@ -692,7 +696,7 @@ function BenchSeason({ bench, rows, sc }: { bench: NonNullable<NonNullable<Game[
               <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
               <span className="min-w-0">
                 <span className={`type-row block ${r.you ? "font-extrabold" : ""}`}>{r.you ? "You" : r.name}</span>
-                <small className="block text-detail text-muted-foreground">{b.most ? `Most in Ep ${b.most.episode}: ${b.most.faces.map((f) => `${first(f.name)} ${signed(f.points)}`).join(", ")}` : "Never scored"}</small>
+                <small className="block text-detail text-muted-foreground">{b.most ? `Most in ${say.ep(b.most.episode, "short")}: ${b.most.faces.map((f) => `${first(f.name)} ${signed(f.points)}`).join(", ")}` : "Never scored"}</small>
               </span>
               <span className={`type-num text-num-row ${b.points > 0 ? "" : "text-muted-foreground"}`}>{signed(b.points)}</span>
             </li>
@@ -712,6 +716,7 @@ type Team = Extract<Picture, { kind: "team" }>["players"][number];
  * out tonight drains to grey as its tag wipes in. A face opens them on the cast card. Rows hold their height whatever happens.
  */
 function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows: Row[]; sc: ScoreIt; results: LiveSeen[]; onFace?: (name: string) => void; name: string }) {
+  const say = useSay();
   const { did, groupDid, left } = tonightOf(results, sc);
   const groupOf = (n: string) => sc.cast.find((c) => c.name === n)?.group ?? null;
   const tagOf = (n: string) => did.get(n) ?? (groupOf(n) ? groupDid.get(groupOf(n)!) : undefined) ?? null;
@@ -789,7 +794,7 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
                         ) : tonight ? (
                           <small className="out-wipe block max-w-full truncate rounded-[3px] bg-live px-1 text-badge font-bold leading-[17px] text-live-foreground">Out tonight</small>
                         ) : out ? (
-                          <small className={`block truncate text-[11.5px] leading-[17px] ${r.you ? "opacity-70" : "text-muted-foreground"}`}>Ep {f.outEp}</small>
+                          <small className={`block truncate text-[11.5px] leading-[17px] ${r.you ? "opacity-70" : "text-muted-foreground"}`}>{say.Ep(f.outEp, "short")}</small>
                         ) : tag ? (
                           <small className="block max-w-full rounded-[3px] bg-quiet-tag px-1 text-badge font-bold uppercase leading-[17px] text-muted-foreground animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">
                             <FitLine sizes={[11, 10, 9]}>{tag}</FitLine>

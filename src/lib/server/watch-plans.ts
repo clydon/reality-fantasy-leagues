@@ -362,7 +362,7 @@ export async function planNight(
     // The couch chat hears it from you (a plain message, so it folds and reads like anything you'd say there). Best effort: a
     // chat you can't post in (a game you're out of) leaves the push and the plan to say it.
     try {
-      const names = h.show.kind === "sport" ? (await sportsGameNames([seasonId])).get(seasonId) : null;
+      const names = h.show.kind === "sport" || h.show.kind === "awards" ? (await sportsGameNames([seasonId])).get(seasonId) : null;
       await postCouchChat(user, await chatScope(user, seasonId, couchId), `Starting ${epName({ episode: "Episode", names }, episode as number)} now. Join me in the watch along?`);
     } catch {
       /* the plan and its push stand */

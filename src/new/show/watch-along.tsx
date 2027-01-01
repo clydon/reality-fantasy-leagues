@@ -123,7 +123,7 @@ import { CastCard, castCount, momentsOf } from "./live-cast-card";
 import { carriedOn, carryingOn, endWatching, reopened, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
 import { catchingUpOn, lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { CountWall } from "./story/count";
 import { firstOf, ScoreItSheet, type ScoreActions, type ScoreOpen } from "./live-view";
 import { StageSheet, type StageActions, type StageOpen } from "./score-stages";
@@ -146,6 +146,7 @@ import { SipRow } from "../sip/door";
 import { openSip } from "../sip/host";
 import { heardSip, type SipPlace } from "../sip/table";
 import { sayCopy, type MyCopy } from "./my-copy";
+import { useSay } from "./say";
 // (Its motion, and a game's: here and in sports/live-view.tsx, which are only loaded as they're opened, and not in watch/, whose parts are in pages that are always there.)
 import "@/play/motion.css";
 import "../watch/watch.css";
@@ -227,6 +228,7 @@ const AFTER = { maxMs: 30 * 60_000 };
 
 
 export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = false, lobby = null, onClose }: { show: ShowData; episode: number; planId: string | null; make?: boolean; /** Come to from a lobby: the clock and everybody's comments, with nothing of a couch's (../lobbies/watching.tsx). */ lobby?: FromLobby | null; onClose: () => void }) {
+  const say = useSay();
   // What was in your hands when the phone closed the app in the middle, there again as it's opened on it (in-hand.ts): the line half typed, Score it's words, the
   // stages or a sheet open, a door's look.
   useHand();
@@ -451,7 +453,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const heldAfter = useWakeLock(overHere && !covered, AFTER);
   const held = heldOn || heldAfter;
   // What's left of it on your clock: till then, the app opened again comes back to it (last-page.tsx).
-  useWatching(phase === "on" ? now + Math.max(0, end - heldAt) : null, `${header.show.name} · ${epName(show.words, n, "tag")}`);
+  useWatching(phase === "on" ? now + Math.max(0, end - heldAt) : null, `${header.show.name} · ${epTitle(show.words, n, "tag")}`);
   useUncover(!rejoining);
 
   const [tg, setTg] = useState<Together | null>(null);
@@ -1854,7 +1856,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const nightAsks = useNightPolls({
     seasonId,
     n,
-    episode: epName(show.words, n),
+    episode: epTitle(show.words, n),
     me: { id: me ?? "you", name: myName ?? "You" },
     read: pollsNow,
     ready: !!info,
@@ -1923,7 +1925,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // Something about the episode has been shown here: somebody else's result, or their word or Reddit's from inside it. (What Reddit says before it's on is about nothing in it.)
   if (!told && phase === "on" && (shown.some((r) => !r.mine) || lines.some((l) => !l.mine && l.runtimeMs <= upTo && l.runtimeMs > 0) || outside.talk.said.some((c) => c.place > 60_000))) setTold(true);
   // Where it starts, under what people said before it (1200).
-  const begins: TalkLine | null = !counting && outside.talk.said.length > 0 && outside.talk.said[0].place < 0 ? { key: "begins", place: 0, fresh: false, node: <Begins>{epName(show.words, n)} starts</Begins> } : null;
+  const begins: TalkLine | null = !counting && outside.talk.said.length > 0 && outside.talk.said[0].place < 0 ? { key: "begins", place: 0, fresh: false, node: <Begins>{epTitle(show.words, n)} starts</Begins> } : null;
   const callStatus = (v: CallView): CallLineStatus => {
     const d = v.decision;
     if (d?.answer && !d.covered) return v.yours === d.answer ? { text: d.answer, mark: "won" } : { text: v.yours ? `${d.answer} · you missed` : d.answer, mark: null };
@@ -2037,7 +2039,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     openSip({
       place: sipPlace,
       name: showName,
-      when: epName(show.words, n),
+      when: epTitle(show.words, n),
       on: sipOn,
       couch: (show.couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })),
       at: () => placeNow(wallClock()),
@@ -2112,8 +2114,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       (e: Error) => toast.quiet(e.message)
     );
   };
-  const named = epName(show.words, n);
-  const title = <b data-watch-title className="type-caption block whitespace-nowrap text-num">{named}</b>;
+  const named = epName(show.words, n), Named = epTitle(show.words, n);
+  const title = <b data-watch-title className="type-caption block whitespace-nowrap text-num">{Named}</b>;
   const by = lobby && !signal ? fromLobby.by : <WithLine here={lobby ? [] : here} door={door} coming={together && nightIn.length ? `${namesLine(nightIn)} ${nightIn.length === 1 ? "is" : "are"} in` : null} signal={signal} />;
   const onAir = airFrom !== null && !dayOnly(airFrom) && now >= airFrom && now - airFrom < runtimeMs;
   const nowWords = clockPos >= end ? null : mode === "live" && !together ? "Go to live" : `I’m at ${runtimeText(clockPos)}`;
@@ -2150,9 +2152,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     <Layer>
       <div data-watch-head {...(phase === "on" ? clockAttrs : {})} data-wake-lock={held || undefined} data-stand={stand ?? undefined} className="relative z-[16] flex-none bg-background">
         {ended && stand !== "gone" ? (
-          <Ended title={`${named} ended`} by={by} results={lobby ? "Back to the lobby" : resultsWait ? "See the results" : "Finish"} over="Not over yet?" onResults={() => setLeaving(true)} onOver={notOver} onLeave={close} />
+          <Ended title={`${Named} ended`} by={by} results={lobby ? "Back to the lobby" : resultsWait ? "See the results" : "Finish"} over="Not over yet?" onResults={() => setLeaving(true)} onOver={notOver} onLeave={close} />
         ) : paused && phase === "on" ? (
-          <Stopped title={named} by={by} time={runtimeText(clockPos)} word={stand === "put" ? "Put your TV at" : stopped ? `${stopped} paused` : "Paused"} onSet={stand === "put" ? undefined : () => setSheet("time")} onGo={go} onLeave={close} onDone={sawAll} done={stand === "put" ? null : `finish ${named}`} />
+          <Stopped title={Named} by={by} time={runtimeText(clockPos)} word={stand === "put" ? "Put your TV at" : stopped ? `${stopped} paused` : "Paused"} onSet={stand === "put" ? undefined : () => setSheet("time")} onGo={go} onLeave={close} onDone={sawAll} done={stand === "put" ? null : `finish ${named}`} />
         ) : (
           <Head
             title={title}
@@ -2192,7 +2194,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       <div data-watch-pane className="relative mt-2 min-h-0 flex-1 overflow-y-auto">
           <div data-watch-early className="mx-4 mt-3 flex flex-col items-center gap-2 rounded-[4px] bg-card px-4 py-7">
             <span className="type-num text-[88px] leading-[.9]">{runtimeText(Math.max(0, (airFrom ?? clock.since!) - now))}</span>
-            <span className="text-row text-muted-foreground">until Episode {n} airs</span>
+            <span className="text-row text-muted-foreground">until {say.ep(n)} airs</span>
             {watchers.list.length > 0 && (
               <span className="mt-2 flex items-center gap-2 text-row">
                 <span className="flex">{watchers.list.slice(0, 3).map((w) => <span key={w.userId} className="-mr-1.5"><Avatar id={w.userId} name={w.name} size={22} /></span>)}</span>
@@ -2245,7 +2247,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             empty={
               (
                 <li data-watch-chat-empty className="pb-1 text-detail leading-snug text-muted-foreground">
-                  {lobby ? "Tap one as it happens. Whoever watches after you gets it right there." : toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode."}
+                  {say.as(lobby ? "Tap one as it happens. Whoever watches after you gets it right there." : toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode.")}
                 </li>
               )
             }
@@ -2378,7 +2380,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       {/* A game with no team of yours yet: asked for once, before the episode that would go by without one. */}
       {phase === "start" && !lobby && <TeamFirst show={show} n={n} />}
       {phase === "end" && lobby && fromLobby.over}
-      <SipEnd place={sipPlace} over={leaving} onDone={results1} name={`${showName} · ${epName(show.words, n)}`} on={sipOn} />
+      <SipEnd place={sipPlace} over={leaving} onDone={results1} name={`${showName} · ${epTitle(show.words, n)}`} on={sipOn} />
       {seen1.node}
       {drill.sheets}
       <GifSheet
@@ -2422,6 +2424,7 @@ const hourOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "nume
  * button from under a thumb (BACKLOG 859). What can change late in the foot itself goes at its top. With nothing over them, the art fills.
  */
 function StartFrame({ show, n, tag, live = false, onClose, foot, children, ...rest }: { show: ShowData; n: number; tag: string | null; live?: boolean; onClose: () => void; foot: React.ReactNode; children?: React.ReactNode } & Record<`data-${string}`, string | undefined>) {
+  const named = useSay();
   const header = show.header!;
   const art = header.show.backdropUrl || header.show.artUrl;
   const colour = useShowColour(header.seasonId, art);
@@ -2437,7 +2440,7 @@ function StartFrame({ show, n, tag, live = false, onClose, foot, children, ...re
           <p data-start-kicker className="type-kicker truncate ">
             {kickerOf(header.show.name, header)}
           </p>
-          <h3 className="type-caption mt-1 text-[48px] font-black italic leading-[0.86] [word-spacing:0.14em]">Episode {n}</h3>
+          <h3 className="type-caption mt-1 text-[48px] font-black italic leading-[0.86] [word-spacing:0.14em]">{named.Ep(n)}</h3>
           {/* The tag's place is held before it's known, so nothing under it moves when it comes (the slow filmstrip's rule). */}
           <p className="mt-3 flex h-7">
             {tag && (
@@ -2560,7 +2563,7 @@ function StartPanel({ plain = false, show, episode: n, e, sized, own, typed, ans
   const small = `nd-press h-12 min-w-0 rounded-[3px] bg-card px-2 text-row font-bold ${RING}`;
   const who = (
     <>
-      <b className="type-title block whitespace-nowrap text-headline-card leading-none">{epName(show.words, n)}</b>
+      <b className="type-title block whitespace-nowrap text-headline-card leading-none">{epTitle(show.words, n)}</b>
       {!plain && <With who={signal ? [] : onIt.length ? onIt.map((w) => ({ id: w.userId, name: w.name })) : door?.on ? door.who.slice(0, 3) : []} words={signal ? [signal] : onIt.length ? [`${namesLine(onIt.map((w) => w.name))} ${onIt.length === 1 ? "is" : "are"} watching`, "Watching now"] : [!door ? "Just you" : door.on ? JOIN : ALONE]} signal={!!signal} />}
     </>
   );

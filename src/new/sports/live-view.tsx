@@ -69,6 +69,7 @@ import { lineOn } from "@/lib/sports/quick-football";
 import { PlayersCard, playersAt, playersSaid } from "./live-players";
 import { MidPlate, nextWords, Riding } from "./midgame/midgame";
 import { LineAt } from "./midgame/field-line";
+import { ShirtsContext, shirtsOf, Shot } from "./midgame/parts";
 import { midAnswers, nightOf, pointOf, useMidgame, type Midgame } from "./midgame/use-midgame";
 import { openMakeGame } from "./make-open";
 import { SipFoot } from "../sip/foot";
@@ -537,6 +538,8 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const firstPlay = game?.plays.map(playMoment).find((x): x is number => x != null) ?? (game?.startsAt ? new Date(game.startsAt).getTime() : null);
   // What people outside say about it: Reddit's threads for the game (outside.ts).
   const outside = useGameReading({ league, sides, game, clock, moment: clock?.mode === "synced" ? momentOf(clock, now) : null, firstPlay, away, setting: !!tv, couchId: ours?.id ?? null, just });
+  /** A player nobody has a picture of is his number on his team's color (midgame/parts.tsx Shot). */
+  const shirts = useMemo(() => shirtsOf(sides, game?.people, read.matchup?.sides.map((s) => s.roster)), [sides, game?.people, read.matchup]);
   // The calls that come up by themselves, and the couch's own beside them (midgame/use-midgame.ts).
   const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, seen: places[event]?.seen ?? 0, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), drawing: !!field?.hold, paused: !!tv || !!stand || gamesOpen !== null || whoOpen, cards: !!gamesOpen?.startsWith("c:"), couchId, just, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
   if (!game) {
@@ -958,6 +961,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const lastTold = told.find((t) => t.play.id === lastSeen?.id);
 
   return (
+    <ShirtsContext value={shirts}>
     <Layer label={`Live: ${name}`}>
       {/* Where you are (watch/parts.tsx): the score and the game's clock, stopped, or over. */}
       <div {...head} className="relative z-[16] flex-none bg-background">
@@ -1127,6 +1131,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
       ))}
       {tvSheet}
     </Layer>
+    </ShirtsContext>
   );
 }
 

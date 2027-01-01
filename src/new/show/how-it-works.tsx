@@ -13,6 +13,7 @@ import { ScoringLink } from "./scoring";
 import { MomentBars } from "./scoring-page";
 import { Face, IconBox } from "./parts";
 import { seasonTail } from "@/lib/game/season-name.js";
+import { useSay } from "./say";
 
 // How it works (the mock's rulebook.js howPage), for everyone: a page pushed over the show from its ⋯ menu and the
 // Games tab (?page=how-it-works). It draws R1's view model (formats/rulebook-describe.js howItWorks): the premise,
@@ -72,6 +73,7 @@ export function HowItWorksPage({
 /** A section's heading; `jump`: the jump bar's key for it (the page scrolls to the heading). */
 /** One line of the rulebook's timeline: the episode, what changed (or where the game starts or ends), and its tag. */
 function UpdateRow({ u }: { u: HowItWorksPage["how"]["updates"]["shown"][number] }) {
+  const say = useSay();
   return (
     <div className="flex items-start gap-4 border-t border-border py-3">
       <span className="w-9 flex-none text-center">
@@ -83,7 +85,7 @@ function UpdateRow({ u }: { u: HowItWorksPage["how"]["updates"]["shown"][number]
         <small className="block text-detail leading-snug text-muted-foreground">{u.detail}</small>
         {u.note && <small className="mt-1 block text-detail leading-snug">{u.note}</small>}
         {/* Whoever's further on, or runs a game, may well be asked about it by somebody who isn't. */}
-        {u.kind === "showChanged" && <small data-told-from={u.episode} className="mt-1 block text-detail leading-snug text-muted-foreground">Only told to people who’ve seen Episode {u.episode}</small>}
+        {u.kind === "showChanged" && <small data-told-from={u.episode} className="mt-1 block text-detail leading-snug text-muted-foreground">Only told to people who’ve seen {say.ep(u.episode)}</small>}
       </span>
       {u.tag && <span className="type-caption rounded-[2px] bg-good px-2 py-0.5 text-[12px] tracking-[0.08em] text-good-foreground">{u.tag}</span>}
     </div>
@@ -211,6 +213,8 @@ export function HowItWorksBody({
       </ol>
 
       {/* The season: a cell per episode, then its phases */}
+      {s && (
+      <>
       <Head jump="season" title={s.label} aside={s.total ? `${s.total} ${s.unit.toLowerCase()}s` : null} />
       <div className="px-2">
         {s.cells.length > 0 && (
@@ -269,7 +273,12 @@ export function HowItWorksBody({
         )}
       </div>
 
-      {/* Who's playing */}
+      </>
+      )}
+
+      {/* Who's playing. An award show's nominees are its own page's, by award. */}
+      {how.jump.some((j) => j.key === "who") && (
+      <>
       <Head jump="who" title={how.who.label} aside={count} />
       <div className="px-2">
         {cast.length > 0 && (
@@ -284,6 +293,8 @@ export function HowItWorksBody({
         {/* How many is said over the faces: under them, only what there is to add. */}
         {`${count}.` !== who && <p className="mt-2.5 type-body text-muted-foreground">{who}</p>}
       </div>
+      </>
+      )}
 
       {/* Ways out, twists */}
       {how.waysOut && (
@@ -393,7 +404,7 @@ export function HowItWorksBody({
             <CircleQuestionMark className="size-[18px]" aria-hidden />
             Something off? Suggest a fix
           </button>
-          {fixing && <SuggestFixSheet seasonId={seasonId} couchId={suggest.couchId} name={short} onClose={() => setFixing(false)} />}
+          {fixing && <SuggestFixSheet seasonId={seasonId} couchId={suggest.couchId} name={short} awards={!s} onClose={() => setFixing(false)} />}
         </>
       )}
     </div>
@@ -408,7 +419,7 @@ const ABOUT = [
 ] as const;
 
 /** The mock's rbFixSheet: what it's about, what's off, Send. It reaches the admin's Inbox; the rulebook changes only when they fix it. */
-function SuggestFixSheet({ seasonId, couchId, name, onClose }: { seasonId: string; couchId: string | null; name: string; onClose: () => void }) {
+function SuggestFixSheet({ seasonId, couchId, name, awards, onClose }: { seasonId: string; couchId: string | null; name: string; awards: boolean; onClose: () => void }) {
   const [about, setAbout] = useState<(typeof ABOUT)[number][0] | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -416,7 +427,7 @@ function SuggestFixSheet({ seasonId, couchId, name, onClose }: { seasonId: strin
     <Sheet open onOpenChange={(o) => !o && onClose()} title="Suggest a fix" subtitle={`${name}'s rulebook`}>
       <div data-suggest-sheet>
         <div className="flex flex-wrap gap-2">
-          {ABOUT.map(([k, label]) => (
+          {(awards ? ABOUT.filter(([k]) => k !== "wayOut").map(([k, label]) => [k, k === "segment" ? "A part of the show" : label] as const) : ABOUT).map(([k, label]) => (
             <Chip key={k} data-about={k} on={about === k} className="h-11" onClick={() => setAbout(k)}>
               {label}
             </Chip>
@@ -429,7 +440,7 @@ function SuggestFixSheet({ seasonId, couchId, name, onClose }: { seasonId: strin
             rows={3}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. Reward challenges are only some episodes this season"
+            placeholder={awards ? "e.g. There’s a monologue before the first award" : "e.g. Reward challenges are only some episodes this season"}
             className="mt-1.5 w-full rounded-[3px] bg-background p-3 text-base outline-1 -outline-offset-1 outline-input"
           />
         </label>

@@ -10,7 +10,7 @@ import { leadLine, statWords } from "@/lib/sports/box-words";
 import { useWeekShow } from "../sports/week-show";
 import { ShowButton } from "../sports/scores";
 import { airTime, dayOf, timeOf } from "../clock";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { someNamed } from "@/lib/game/people-named";
 import { playoffRun } from "@/lib/game/playoff-runs";
 import { raceStep } from "@/lib/sports/race";
@@ -257,7 +257,7 @@ function NewsPlate({ last, onOpen, words }: { last: NonNullable<WeekCard["last"]
     <button type="button" data-open-last data-week-news onClick={onOpen} className="nd-press mt-3 block w-full text-left">
       <span className="flex min-h-[52px] overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-plate">
         <span className={`tag-cut type-caption flex flex-none items-center whitespace-nowrap py-1 pl-3 pr-[26px] text-row tracking-[0.04em] ${tone}`}>
-          {epName(words, last.episode, "tag")}
+          {epTitle(words, last.episode, "tag")}
         </span>
         <span className="tag-tuck flex min-w-0 flex-1 flex-col justify-center py-2 pl-[26px] pr-3">
           <b className="type-head">{last.line.replace(`${epName(words, last.episode, "tag")} · `, "").replace(/(\d)–(\d)/g, "$1–\u2060$2")}</b>
@@ -498,7 +498,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
           {/* Lane 6 part 6: set, the week ahead as projected ("You're set · projected to win by 14.2"). */}
           {projOn && !duel && !w.score && pYou !== null && pThem !== null && /^You're set\b/.test(w.state) && (pYou === pThem ? " · projected even" : ` · projected to ${pYou > pThem ? "win" : "lose"} by ${proj1(Math.abs(pYou - pThem))}`)}
           {/* Lane 6 part 8: a week under way but held for you: its one Show (asked first: it counts the week as watched for you). */}
-          {weekShow && begunHeld && league && <ShowButton ids={begunHeld.events} later={begunHeld.later} week={epName(words, begunHeld.episode, "short")} what={heldNames.length === 1 ? `Show ${heldNames[0]}` : heldNames.length ? `Show ${heldNames.length} hidden` : null} league={league} data={{ "data-week-show": String(begunHeld.episode) }} />}
+          {weekShow && begunHeld && league && <ShowButton ids={begunHeld.events} later={begunHeld.later} week={epTitle(words, begunHeld.episode, "short")} what={heldNames.length === 1 ? `Show ${heldNames[0]}` : heldNames.length ? `Show ${heldNames.length} hidden` : null} league={league} data={{ "data-week-show": String(begunHeld.episode) }} />}
         </p>
       )}
       {note && (
@@ -521,7 +521,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
             <ResultSquare r={w.last.result} />
             <span className="min-w-0 flex-1 text-row font-semibold">{w.last.line.replace(`${epName(words, w.last.episode, "tag")} · `, "")}</span>
             <span className="text-detail text-muted-foreground">
-              {epName(words, w.last.episode, "tag")}
+              {epTitle(words, w.last.episode, "tag")}
             </span>
             <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
           </button>
@@ -665,7 +665,7 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
           const captain = isCap ? "Captain" : null;
           const rate = best && yours && r.weeks.length ? `counted ${weeksCounted.get(id) ?? 0} of ${r.weeks.length}` : null;
           // A position every player shares (golf's one: "G") says nothing (lane 6 part 25), nor does a sport's "Still in".
-          const line = !yours ? "No longer on your team" : c.left ? (c.out ? `Out · ${epName(words, c.out, "tag")}` : "Out") : [captain, oneRole ? null : c.role, c.tribe?.name, rate].filter(Boolean).join(" · ") || (league ? null : "Still in");
+          const line = !yours ? "No longer on your team" : c.left ? (c.out ? `Out · ${epTitle(words, c.out, "tag")}` : "Out") : [captain, oneRole ? null : c.role, c.tribe?.name, rate].filter(Boolean).join(" · ") || (league ? null : "Still in");
           // A whole team's captain: their points as they count (the weeks they were captain multiplied).
           const points = lineup ? (counted.get(id) ?? 0) : (cap?.made?.[id] ?? c.points ?? 0);
           // BACKLOG 471 (the user, 2026-12-13): their projection, as it counts (a captain's times): before the game in the points' place,
@@ -707,7 +707,7 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                   {!held && yours && league && c.stats?.length ? (
                     <small className="line-clamp-2 text-detail text-foreground/85" data-team-stats={id}>
                       {/* Its week named (the part 10 cold read: a week under way mixes this week's lines with last week's). */}
-                      {c.statsOf != null && <span className="text-muted-foreground">{`${epName(words, c.statsOf, raceStep(words.episode) === "week" ? "short" : "tag")}: `}</span>}
+                      {c.statsOf != null && <span className="text-muted-foreground">{`${epTitle(words, c.statsOf, raceStep(words.episode) === "week" ? "short" : "tag")}: `}</span>}
                       {/* A number never wraps from its stat ("19 / BIR" at 390, lane 6 part 25). */}
                       {statWords(c.stats, league).replace(/(\d) (?=\S)/g, "$1\u00a0")}
                     </small>
@@ -813,7 +813,7 @@ export function MatchupTitle(g: GameView, pid: string, n: number, words: ShowDat
   // The last round of the playoffs is named (round e3n's check: the championship's sheet was titled "Wk 17").
   const po = g.matchups?.playoffs;
   const last = !!po && po.bracket.at(-1)?.episode === n;
-  const title = last ? `${g.lineup?.games || g.lineup?.eachGame ? "The championship" : "The final"} · ${epName(words, n, "short")}` : epName(words, n, "short");
+  const title = last ? `${g.lineup?.games || g.lineup?.eachGame ? "The championship" : "The final"} · ${epTitle(words, n, "short")}` : epName(words, n, "short");
   const pair = `${an} vs ${bn}`;
   let subtitle: string;
   if (m.quiet) subtitle = `${pair} · counted for nobody, records unchanged`;
@@ -828,7 +828,7 @@ export function MatchupTitle(g: GameView, pid: string, n: number, words: ShowDat
       : `${pair} · ${verb === "a tie" ? "a tie" : `${verb} by ${by}`}`;
   } else if (sportWeek(g) && n > g.through && (g.revealFirst === n || (!!g.catchUp && n <= g.catchUp.latest)))
     // Lane 6 part 6 (the shape's sublines): a week played but held at your own pace isn't pending.
-    subtitle = `${pair} · ${epName(words, n, "short")}'s results are hidden`;
+    subtitle = `${pair} · ${epTitle(words, n, "short")}'s results are hidden`;
   // Lane 6 part 8 (the check: Fan's held sheet said "final once the box scores are in"): a week under way, held for you.
   else if (sportWeek(g) && m.a?.you && g.weekBegun?.episode === n && g.weekLive?.episode !== n) subtitle = `${pair} · under way · scores hidden`;
   else if (m.lockA && sportWeek(g) && m.a?.you && g.lineup?.games && g.lineup.episode === n) {
@@ -1013,7 +1013,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
       {/* Lane 6 part 8: a week under way held for you: its one Show, as on the page. */}
       {sport && league && !live && !m.played && m.a?.you && g.weekBegun?.episode === n && (
         <div className="mt-2 flex justify-center">
-          <ShowButton ids={g.weekBegun.events} later={g.weekBegun.later} week={epName(words, n, "short")} league={league} data={{ "data-matchup-week-show": String(n) }} />
+          <ShowButton ids={g.weekBegun.events} later={g.weekBegun.later} week={epTitle(words, n, "short")} league={league} data={{ "data-matchup-week-show": String(n) }} />
         </div>
       )}
       {weekShow && !m.played && (
@@ -1210,7 +1210,7 @@ export function WeekGames({ g, words, onOpen, behind = false, sport = false }: {
       <div className="mb-1 flex items-baseline justify-between gap-3">
         <h2 className="type-caption text-[20px]">{final ? (g.lineup?.games || g.lineup?.eachGame ? "The championship" : "The final") : "The other games"}</h2>
         <span className="text-detail text-muted-foreground">
-          {epName(words, wk.episode, "tag")}
+          {epTitle(words, wk.episode, "tag")}
         </span>
       </div>
       {others.map((x) => (
@@ -1347,11 +1347,11 @@ export function PersonSeason({ g, r, words, sport, at = null, onMatchup, onWeek,
                   <th key={w.episode} data-week-col className={`${COL} pb-1 align-bottom font-normal`}>
                     {h2h && s?.result ? (
                       // The week's matchup: its square, who against and the week's name, one door.
-                      <button type="button" data-person-week={w.episode} onClick={() => onMatchup(w.episode)} aria-label={`${epName(words, w.episode, "long")}: ${s.result.r === "W" ? "won" : s.result.r === "L" ? "lost" : "tied"} against ${o?.name ?? "the middle score"}, ${scoreWords(s.result.us, s.result.them)}`} className="nd-press flex min-h-11 w-full flex-col items-center justify-end gap-0.5">
+                      <button type="button" data-person-week={w.episode} onClick={() => onMatchup(w.episode)} aria-label={`${epTitle(words, w.episode, "long")}: ${s.result.r === "W" ? "won" : s.result.r === "L" ? "lost" : "tied"} against ${o?.name ?? "the middle score"}, ${scoreWords(s.result.us, s.result.them)}`} className="nd-press flex min-h-11 w-full flex-col items-center justify-end gap-0.5">
                         <ResultSquare r={s.result.r === "W" ? "win" : s.result.r === "L" ? "loss" : "tie"} />
                         <span className="text-badge font-semibold">{o ? (o.you ? "You" : first(o.name)) : "Mid"}</span>
                         <span className={`type-caption block text-center text-detail ${w.episode === at ? "text-foreground" : "text-muted-foreground"}`}>
-                          {epName(words, w.episode, "narrow")}
+                          {epTitle(words, w.episode, "narrow")}
                         </span>
                       </button>
                     ) : onWeek ? (
@@ -1360,18 +1360,18 @@ export function PersonSeason({ g, r, words, sport, at = null, onMatchup, onWeek,
                         type="button"
                         data-season-week={w.episode}
                         aria-pressed={w.episode === at}
-                        aria-label={`${epName(words, w.episode, "long")}: their lineup that ${words.episode.toLowerCase()}`}
+                        aria-label={`${epTitle(words, w.episode, "long")}: their lineup that ${words.episode.toLowerCase()}`}
                         onClick={(ev) => {
                           onWeek(w.episode);
                           ev.currentTarget.closest<HTMLElement>("[data-sheet-player]")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
                         }}
                         className={`nd-press type-caption flex min-h-11 w-full items-end justify-center text-center text-detail underline decoration-border decoration-2 underline-offset-[4px] ${w.episode === at ? "text-foreground" : "text-muted-foreground"}`}
                       >
-                        {epName(words, w.episode, "narrow")}
+                        {epTitle(words, w.episode, "narrow")}
                       </button>
                     ) : (
                       <span className="type-caption block text-center text-detail text-muted-foreground">
-                        {epName(words, w.episode, "narrow")}
+                        {epTitle(words, w.episode, "narrow")}
                       </span>
                     )}
                   </th>
@@ -1783,7 +1783,7 @@ export function CompareBody({ g, a, b, episode, words, onFace, onEpisode }: { g:
       <span className="mt-0.5 text-detail text-muted-foreground">{[c.role ? slotWord(c.role.toUpperCase()) : null, whose(c.id)].filter(Boolean).join(" · ")}</span>
       {wk !== null && <b className="type-num mt-1 text-num-lead leading-none">{signed(wk)}</b>}
       <span className="mt-0.5 text-detail text-muted-foreground">
-        {wk !== null ? `${epName(words, episode!, "tag")}${wl && episode === wl.episode ? " so far" : ""} · ` : ""}
+        {wk !== null ? `${epTitle(words, episode!, "tag")}${wl && episode === wl.episode ? " so far" : ""} · ` : ""}
         {fmt(total)} over {counted} {counted === 1 ? "week" : "weeks"}
       </span>
     </button>
@@ -1820,7 +1820,7 @@ export function CompareBody({ g, a, b, episode, words, onFace, onEpisode }: { g:
                   );
                 })}
                 <text x={i * colW + colW / 2} y={H + 14} textAnchor="middle" fontSize={11} fontWeight={i === at ? 700 : 400} fill={i === at ? "var(--foreground)" : "var(--muted-foreground)"}>
-                  {epName(words, e, "narrow")}
+                  {epTitle(words, e, "narrow")}
                 </text>
               </g>
             );
@@ -1830,7 +1830,7 @@ export function CompareBody({ g, a, b, episode, words, onFace, onEpisode }: { g:
         {onEpisode && (
           <div className="absolute inset-0 flex">
             {cw.episodes.map((e, i) => (
-              <button key={e} type="button" data-compare-week={e} aria-pressed={i === at} aria-label={`${epName(words, e, "short")}: ${castName(ca, g)} ${signed(sa[i])}, ${castName(cb, g)} ${signed(sb[i])}`} onClick={() => onEpisode(e)} className="h-full flex-none rounded-[3px] active:bg-foreground/[0.06]" style={{ width: colW }} />
+              <button key={e} type="button" data-compare-week={e} aria-pressed={i === at} aria-label={`${epTitle(words, e, "short")}: ${castName(ca, g)} ${signed(sa[i])}, ${castName(cb, g)} ${signed(sb[i])}`} onClick={() => onEpisode(e)} className="h-full flex-none rounded-[3px] active:bg-foreground/[0.06]" style={{ width: colW }} />
             ))}
           </div>
         )}
@@ -1851,11 +1851,11 @@ export function CompareBody({ g, a, b, episode, words, onFace, onEpisode }: { g:
                 <td className="text-muted-foreground">
                   {onEpisode ? (
                     <button type="button" data-compare-row={e} aria-pressed={i === at} onClick={() => onEpisode(e)} className="flex min-h-11 w-full items-center text-left underline decoration-border decoration-2 underline-offset-[4px]">
-                      {epName(words, e, "tag")}
+                      {epTitle(words, e, "tag")}
                     </button>
                   ) : (
                     <span className="block py-1.5">
-                      {epName(words, e, "tag")}
+                      {epTitle(words, e, "tag")}
                     </span>
                   )}
                 </td>
@@ -1923,7 +1923,7 @@ export function GameTable({ g, words, onFace, ground = "var(--background)" }: { 
             <span className="sr-only">, held by {said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said.at(-1)}` : said[0]}</span>
           </>
         ) : (
-          <span className="min-w-0 truncate">{c.left ? `Out · ${epName(words, c.out!, "tag")}` : "Free"}</span>
+          <span className="min-w-0 truncate">{c.left ? `Out · ${epTitle(words, c.out!, "tag")}` : "Free"}</span>
         )}
       </span>
     );
@@ -1960,7 +1960,7 @@ export function GameTable({ g, words, onFace, ground = "var(--background)" }: { 
                 {eps.map((e, i) => (
                   <th key={e} data-week-col className="w-[46px] min-w-[46px] pb-1">
                     <button type="button" onClick={() => setSortBy(i)} aria-pressed={sortBy === i} className={`type-caption min-h-11 w-full text-center text-detail ${sortBy === i ? "text-foreground underline underline-offset-4" : "font-normal text-muted-foreground"}`}>
-                      {epName(words, e, "narrow")}
+                      {epTitle(words, e, "narrow")}
                     </button>
                   </th>
                 ))}

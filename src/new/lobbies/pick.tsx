@@ -3,6 +3,7 @@
 // Picking, in a lobby you're in (docs/PLAN-lobbies.md): three of them, the one who goes home, or an answer to each question; then Start, pressed as your television starts, which is the last moment they can change.
 // What's picked is kept as it's whole, so the way back is the list, and another game on the same episode before you start. What there is to go by (lib/server/lobby-form.ts) is the same for everybody at the table and
 // stops at the episode before: a line under each face, and for whoever loves the numbers the app's own table of the cast, whose rows pick them as the faces do.
+import { epName } from "@/lib/game/show-words";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -163,7 +164,7 @@ export function Picking({ l, form, me, up }: { l: LobbyRead; form: LobbyForm | n
       )}
       <Foot>
         <Yellow data-next="begin" off={!ready} busy={going} line={!ready ? undefined : tonight ? (when ?? " ") : "Press it as yours starts"} onClick={start}>
-          {!ready ? `${left} to go` : tonight ? "Watch along" : `Start ${l.season.words.episode} ${l.episode.n}`}
+          {!ready ? `${left} to go` : tonight ? "Watch along" : `Start ${epName(l.season.words, l.episode.n)}`}
         </Yellow>
         {tonight && ready && <p className="mt-2 text-center text-body-small font-semibold text-foreground/85">Change them till it starts.</p>}
       </Foot>

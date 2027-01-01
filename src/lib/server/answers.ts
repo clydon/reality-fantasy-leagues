@@ -5,6 +5,7 @@ import { finishOf, placeOf } from "@/lib/game/selectors";
 import StateLogic from "@/lib/game/state-logic.js";
 import { seatDone, type SeatDone } from "@/lib/game/seat-done.js";
 import { ownKindOf } from "@/lib/sports/own-calls";
+import { withLeft } from "@/lib/game/awards/ballot.js";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import * as Wallet from "@/lib/game/wallet/index.js";
 import { asKnown } from "./known-rules";
@@ -34,7 +35,7 @@ import { WE_GUESSED } from "@/lib/game/due-words.js";
 import { playedInSheet, triviaWritten } from "./trivia-key";
 import { pastOf } from "@/lib/game/story-rules";
 import { factContextForSeason } from "./episode-facts";
-import { fromBook, tvmazeLinked } from "./outside-numbers";
+import { chancesSaid, fromBook, tvmazeLinked } from "./outside-numbers";
 import { drawNow, sidesFor } from "./sports/score";
 import { keepLines } from "./question-lines";
 import { PLAYOFFS } from "@/lib/sports/playoffs";
@@ -156,6 +157,8 @@ export interface SeeItem {
   by: "results" | "gpt" | "couch" | "people" | "hand" | null;
   /** This game couldn't settle it: it counts for nobody. */
   none?: true;
+  /** An award's: what each of them is worth, by key. */
+  worth?: Record<string, number>;
 }
 
 export interface QuestionPerson {
@@ -170,6 +173,10 @@ export interface QuestionPerson {
   earned: number;
   /** It came late, tapped in time with no signal (a call on a part of a game). */
   late?: true;
+  /** An award they left, on a ballot they'd picked others on: who it was filled in with, which is what paid or didn't. `answer` is null. */
+  left?: string;
+  /** On a whole ballot: every award they left, and who each was filled in with (awards/ballot.js withLeft). */
+  filled?: Record<string, string>;
   /** They left it: a guess put in for them (game-spec extras.forgot), nothing they said. */
   guessed?: true;
 }
@@ -296,6 +303,8 @@ export interface QuestionView {
   /** docs/PLAN-story-games.md: an episode's questions, answered { [id]: "yes" | "no" } for any of them ([]: nobody's written them yet); absent for any
    *  other question, or while you haven't seen the episode before. */
   see?: SeeItem[];
+  /** They're a ceremony's awards (docs/PLAN-award-shows.md, section 6): one pick is a ballot, and the awards somebody leaves are filled in for them. */
+  ballot?: true;
   mine: unknown;
   /** How many have answered: a count, nobody named. */
   answered: number;
@@ -677,8 +686,11 @@ async function readFrom(h: GameHere, seasonId: string, now: Date, rows?: AnswerR
 const seeItem = (t: Spec.SeeKeyItem, cast: { name: string; goesBy?: string | null; photoUrl?: string | null; seasonCastId?: string | null }[], teams: { name: string; color?: string | null }[]): SeeItem => ({
   id: t.id, question: t.question ?? "", shape: t.shape ?? null, choices: choicesOf(t, cast.map((c) => ({ id: c.seasonCastId, name: c.name, goesBy: c.goesBy, photo: c.photoUrl })), teams), points: t.points ?? 1,
   who: t.who ?? null, photo: (t.who && publicMediaSrc(cast.find((c) => c.name === t.who)?.photoUrl ?? null)) || null,
-  book: !!t.book, right: t.right, why: t.why ?? null, by: t.by ?? null, ...(t.none ? { none: true as const } : {}),
+  book: !!t.book, right: t.right, why: t.why ?? null, by: t.by ?? null, ...(t.none ? { none: true as const } : {}), ...(t.worth ? { worth: t.worth } : {}), 
 });
+
+/** A ballot's verdict as a page is sent it: nothing of how likely anybody was, which is only for working out a guess. */
+const toldOf = (v: Verdict | null): Verdict | null => (v?.state === "known" && v.each ? { ...v, each: Object.fromEntries(Object.entries(v.each).map(([id, one]) => [id, Object.assign({}, one, { award: undefined })])) } : v);
 
 /** A13: a trivia round's key at a window (facts.trivia: the batch written after the episode before it), [] when there's none. */
 const roundKey = (r: Read, ep: number) => r.facts.trivia?.get(ep) ?? [];
@@ -708,7 +720,10 @@ const triviaBefore = (r: Read, q: Question, ep: number) =>
 /** Whether a question is closed for an episode (the full state's lock: StateLogic.AnswerLogic.closed), for you: a game with a late
  *  lock (step A7) keeps it open while you haven't seen it. */
 function isClosed(r: Read, q: Question, episode: number): boolean {
-  const { airAt } = closing(r, q, episode);
+  const { at, airAt } = closing(r, q, episode);
+  // A ballot shuts as the show starts, by the schedule as it is now: an award show's start gets moved, and the game may still have the one it was made with.
+  const starts = q.awards === true && at !== null && !StateLogic.GhostLogic.ownPace(r.h.state) ? startsAt(r, at) : null;
+  if (starts && Date.parse(starts) <= r.now.getTime()) return true;
   // L3 part 2f part 2: a question about each game, at its episode's last game's start.
   const lastStart = q.each === "game" ? lastStartOf(r.facts, episode) : null;
   return StateLogic.AnswerLogic.closed(r.h.state, q, episode, { now: r.now.getTime(), finale: r.finale?.number ?? null, airAt, mark: r.h.mark, lastStart, player: r.h.playerId || null });
@@ -814,9 +829,12 @@ export function apart<T extends { questions: QuestionView[] }>(d: T): T {
         ...q, id: `${q.id}:${t.id}`, round: q.id, ask: pastOf(t.question), answer: yesNo ? ("yesNo" as const) : ("choice" as const), options: yesNo ? null : t.choices.map((c) => c.label), see: undefined, points: q.points * t.points, mine: say(said(q.mine, t.id)),
         verdict: t.right ? { state: "known" as const, right: t.right.map(say).filter((x): x is string => x !== null) } : { state: "waiting" as const },
         people: q.people.map((p) => {
-          const a = said(p.answer, t.id);
-          const right = a === null || !t.right ? null : t.right.includes(a);
-          return { ...p, answer: say(a), right, earned: right ? q.points * t.points : 0 };
+          // (A ballot's pick on somebody who's since been withdrawn is nobody's.)
+          const on = said(p.answer, t.id);
+          const a = q.ballot && !t.choices.some((c) => c.key === on) ? null : on;
+          const has = a ?? p.filled?.[t.id] ?? null;
+          const right = has === null || !t.right ? null : t.right.includes(has);
+          return { ...p, answer: say(a), ...(has !== a ? { left: say(has) ?? undefined } : {}), right, earned: right ? q.points * (t.worth?.[has!] ?? t.points) : 0 };
         }),
       };
     });
@@ -1042,6 +1060,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       offWhy: !behind ? (triviaOff ?? offWhy(q, facts.formatGroups?.get(ep))) : null,
       trivia: round,
       ...(five ? { see: five } : {}),
+      ...(five && q.awards === true ? { ballot: true as const } : {}),
       mine,
       answered: new Set(theirs.filter((a) => !("guessed" in a && a.guessed)).map((a) => a.playerId)).size,
       ...(StateLogic.GuessLogic.on(h.state) && Spec.guessable(q) ? { guesses: true as const } : {}),
@@ -1096,7 +1115,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     if (closed) {
       // Locked: everyone's answers, and how each stands as far as you've seen (the view is cut at your mark).
       // Called off over a player who never got in (lane 6 part 63): who, by name.
-      view1.verdict = v?.state === "off" && v.sat ? { ...v, why: `${satWords(satNames(view as Parameters<typeof satNames>[0], v.sat))}: it doesn't count either way` } : v;
+      view1.verdict = v?.state === "off" && v.sat ? { ...v, why: `${satWords(satNames(view as Parameters<typeof satNames>[0], v.sat))}: it doesn't count either way` } : view1.ballot ? toldOf(v) : v;
       const list = theirs.map((a) => ({ playerId: a.playerId, answer: a.answer }));
       // What each earned there, A9's ways of combining in (a split pot, a rollover's jackpot, a parlay, a shrinking call).
       const earned = graded.earned.get(`${q.id}|${ep}`) ?? new Map<string, number>();
@@ -1110,6 +1129,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
           right: Spec.isRight(q, v as Verdict, { playerId: a.playerId, answer: a.answer }, list, facts),
           earned: earned.get(a.playerId) ?? 0,
           ...lateOf(a),
+          ...(view1.ballot ? { filled: withLeft(facts.see?.get(ep) ?? [], a.answer as Record<string, string> | null, a.playerId).left } : {}),
         }))
         .sort((x, y) => Number(y.you) - Number(x.you) || y.earned - x.earned || x.name.localeCompare(y.name));
       // A14 part 2: the bot's call, once it's closed for you (the grade's facts carry it from the game's lock: botCallsFor).
@@ -1549,8 +1569,8 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
 export async function questionContext(leagueId: string, seasonId: string, told = Infinity): Promise<SpecContext> {
   // A13: and whether the season's research writes the trivia a trivia question is settled by; part 2, what research has returned
   // of each episode fact on the show; A14 part 7, whether the season is linked to TVmaze (an episode's rating).
-  const [book, trivia, facts, tvmaze, written] = await Promise.all([leagueBook(leagueId, seasonId, told), triviaWritten(seasonId), factContextForSeason(seasonId), tvmazeLinked(seasonId), fromBook(seasonId)]);
-  return { ...contextOf(book), trivia, facts, tvmaze, book: written };
+  const [book, trivia, facts, tvmaze, written, chances] = await Promise.all([leagueBook(leagueId, seasonId, told), triviaWritten(seasonId), factContextForSeason(seasonId), tvmazeLinked(seasonId), fromBook(seasonId), chancesSaid(seasonId)]);
+  return { ...contextOf(book), trivia, facts, tvmaze, book: written, ...(chances === undefined ? {} : { chances }) };
 }
 
 /** The rules a game plays by: the couch's own copy (Make it ours), else the season's rulebook, else its show's format read back
@@ -1642,7 +1662,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
   if (picks && !picks.of && open.every((q) => q.each === "game") && open.some((q) => q.games?.some((x) => x.waits)) && !open.some((q) => answered(q.mine) && Object.keys(q.mine as object).length)) return null;
   // An episode's questions: how many of them, and how many you've said (docs/PLAN-story-games.md).
   const said = (q: QuestionView) => (q.see ?? []).filter((t) => (q.mine as Record<string, unknown> | null)?.[t.id]).length;
-  const done = (q: QuestionView) => (q.each === "game" && q.games ? gamePicks(q).picked >= gamePicks(q).of : q.see ? said(q) >= q.see.length : q.pairs?.length ? countPairs(q.pairs, q.mine).picked >= q.pairs.length : answered(q.mine));
+  const done = (q: QuestionView) => (q.each === "game" && q.games ? gamePicks(q).picked >= gamePicks(q).of : q.see ? (q.ballot ? said(q) > 0 : said(q) >= q.see.length) : q.pairs?.length ? countPairs(q.pairs, q.mine).picked >= q.pairs.length : answered(q.mine));
   const behind = questions.find((q) => q.status === "behind")?.catchUp ?? null;
   if (!open.length && behind === null) return null;
   const locks = open.map((q) => (q.closesAt ? Date.parse(q.closesAt) : Infinity));
@@ -1666,7 +1686,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     called: open.length === 1 && typeof open[0].mine === "string" ? (g.cast.find((c) => c.id === open[0].mine)?.name ?? null) : null,
     ...(open.length === 1 && open[0].answer === "confidence" ? { rank: true } : {}),
     ...(open.length === 1 && open[0].answer === "trivia" ? { trivia: true, round: open[0].trivia?.length ?? 0 } : {}),
-    ...(open.length === 1 && open[0].see ? { see: { of: open[0].see.length, said: said(open[0]) } } : {}),
+    ...(open.length === 1 && open[0].see ? { see: { of: open[0].see.length, said: said(open[0]), ...(open[0].ballot ? { ballot: true as const } : {}) } } : {}),
     ...(open.length === 1 && open[0].pairs?.length ? { pairs: { of: open[0].pairs.length, picked: countPairs(open[0].pairs, open[0].mine).picked } } : {}),
     ...(open.length && open.every((q) => q.asked === "once") && !finale ? { once: true } : {}),
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null, due: unpicked.length ? new Date(Math.min(...unpicked)).toISOString() : null } } : {}),
@@ -1991,6 +2011,7 @@ export function sheetMoveText(m: SheetMove): string {
   // One call says itself and what it's worth ("Who wins? · +3": round e3o; Outlast's only move after the draft read "Fill in your sheet").
   if (m.rank && !m.answered) return "Rank who goes home";
   if (m.trivia && !m.answered) return "Play the trivia";
+  if (m.see?.ballot && !m.answered) return "Make your picks";
   if (m.see && !m.answered) return m.see.said ? `Answer ${m.see.of - m.see.said} more (${m.see.said} of ${m.see.of} answered)` : `Answer ${m.see.of} questions`;
   if (m.pairs && !m.answered) return m.pairs.picked ? `Finish your pairs (${m.pairs.of - m.pairs.picked} to go)` : `Say who outlasts whom (${m.pairs.of} ${m.pairs.of === 1 ? "pair" : "pairs"})`;
   if (m.once) return m.answered ? `Make ${m.of - m.answered} more (${m.answered} of ${m.of} made)` : `Make your ${m.of} season ${m.of === 1 ? "call" : "calls"}`;

@@ -136,7 +136,7 @@ export function JoinScreen({ code, way, welcome, game = null, just = false }: { 
             const one = s.games.length > 1 && lines.size === 1 ? [...lines][0] : null;
             return (
             <section key={s.seasonId} className="mt-7 px-4" data-join-season={s.seasonId}>
-              <SectionHead title={`${s.name.replace(/^The /, "")}${seasonTail(s)} games`} aside={s.next && !s.games.some((g) => g.sport) ? `Episode ${s.next} is next` : undefined} flush />
+              <SectionHead title={`${s.name.replace(/^The /, "")}${seasonTail(s)} games`} aside={s.next && !s.oneNight && !s.games.some((g) => g.sport) ? `Episode ${s.next} is next` : undefined} flush />
               {one && <p className="mb-1 type-small text-muted-foreground">{one}</p>}
               {inv.onIt ? (
                 s.games.map((g) => <JoinGameRow key={g.leagueId} couchId={inv.couch.id} g={g} said={!!one} onJoin={setJoining} />)

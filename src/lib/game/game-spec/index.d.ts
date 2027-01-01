@@ -338,6 +338,10 @@ export interface SpecQuestion {
   book?: true;
   /** docs/PLAN-award-shows.md: its questions are the ceremony's awards ("Pick the winners"), each settled by who won it. */
   awards?: true;
+  /** A ballot where long shots pay more: a pick's worth 1 to 10 by how likely it is, and the favorite's marked. Left out: a point each, and the most right wins. */
+  longShots?: true;
+  /** What a ballot's award goes to for somebody who's picked another and left it: their own guess, by how likely each of them is (left out), or its favorite. */
+  left?: "guess" | "favorite";
   /** A9 (asked once, closing at the finale): its points shrink by `points` for each of the game's episodes that had started when
    *  the answer was made, or each change made once the game started; never below 0. */
   shrink?: { points: number; per: "episode" | "change" };
@@ -528,6 +532,10 @@ export interface SeeKeyItem {
   worth?: Record<string, number>;
   /** An award's favorite, by its key; null: nobody's called that. */
   favorite?: string | null;
+  /** An award: what it goes to for somebody who picked others and left it (awards/ballot.js withLeft), `fill`, its favorite, or a guess of their own from `draw`, how likely each was. None: it stays empty. */
+  left?: "guess" | "favorite" | null;
+  fill?: string | null;
+  draw?: Record<string, number>;
   /** When an award was read out, once whoever's looking has been told it (ms). */
   given?: number | null;
   /** Whose picture it wears (their name in the cast), or null: the show's own. */
@@ -839,6 +847,10 @@ export interface SpecContext {
   counts?: true;
   /** An award show (docs/PLAN-award-shows.md): one night, and nobody in a cast. Start a game offers only what plays on one. */
   awards?: true;
+  /** ...and whether anybody's said how likely its nominees are, which a long shot's points and a favorite come from. Left out: not checked. */
+  chances?: boolean;
+  /** An award show's: whether who's nominated is in (false: not yet, so there's no ballot). Left out: not checked. */
+  nominees?: boolean;
   /** docs/PLAN-story-games.md: whether the show's from a book, as its listing says (shows.from_book), for questions out of it. Left out: not checked. */
   book?: boolean;
   /** A14 part 7: whether the season is linked to its TVmaze listing (an outside number, an episode's rating, needs it). Left out:

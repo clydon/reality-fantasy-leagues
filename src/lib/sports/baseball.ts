@@ -1,4 +1,4 @@
-import { TeamSport, addStats, boxTables, count, headerTeams, kindStats, listedRow, type PlayKind, idOf, inOrder, isFinal, num, ordinal, position as pos, per, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type SheetShape, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, boxTables, count, headerTeams, kindStats, listedRow, type PlayKind, idOf, inOrder, isFinal, num, numberIn, ordinal, position as pos, per, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type SheetShape, type StatDef, type Stats } from "./sport";
 import { rateCol, total, type SportLeaders } from "./leaders";
 import type { ListedPlayer } from "./players-sheet";
 
@@ -472,7 +472,7 @@ export class Baseball extends TeamSport {
         for (const row of table.athletes ?? []) {
           const id = idOf(row.athlete?.id);
           if (!id) continue;
-          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", ...(str(row.athlete?.lastName) ? { last: str(row.athlete?.lastName)! } : {}), team, position: null, stats: {} });
+          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", ...(str(row.athlete?.lastName) ? { last: str(row.athlete?.lastName)! } : {}), ...numberIn(row), team, position: null, stats: {} });
           const v = row.stats ?? [];
           const has = (label: string) => labels.includes(label);
           const at = (label: string) => v[labels.indexOf(label)];

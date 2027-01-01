@@ -30,6 +30,7 @@ import { Crowd, isCrowd } from "../crowd";
 import { PairTile } from "../pair-tile";
 import { rosterMarks, triviaAnswers, type Answered } from "./words";
 import { ColourShift, EASE, Enter, Rise, STEP, T, useLook, Waits } from "./motion";
+import { useSay } from "../say";
 
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const shortOf = (lab: Lab) => (name: string) => lab.short[name] ?? first(name);
@@ -59,6 +60,7 @@ function Bar({ pct, i, className, style }: { pct: number; i: number; className: 
  * before with the couch's scores on it, each question's right answer with its face, yours ticked or said, and who on the couch got it.
  */
 export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
+  const say = useSay();
   const me = useMe();
   const seasonId = show.header!.seasonId;
   const couchId = show.solo ? null : (show.couch?.id ?? null);
@@ -77,7 +79,7 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
   const rate = (p: { right: number; of: number }) => (p.of ? p.right / p.of : 0);
   const faces = new Map([...(t.couch ?? []), ...(last?.couch ?? [])].map((p) => [p.userId, p.name]));
   const lists = triviaAnswers(t);
-  const lastRound = last ? (last.episode ? `Ep ${last.episode}` : "Last week") : null;
+  const lastRound = last ? (last.episode ? `${say.Ep(last.episode, "short")}` : "Last week") : null;
   const opens = !!lists.week || !!last;
   const label = (s: string) => <p className="mb-2 type-label text-muted-foreground">{s}</p>;
   const answers = (list: Answered[], data: string) => (
@@ -195,6 +197,7 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
 /** Everyone still in, under their group, the last episode's Immunity and Reward on their faces; then Gone, small greyed faces. Once a season
  *  nobody wins is over, whoever was there at the end of it stands where they did. */
 export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
+  const say = useSay();
   const short = shortOf(lab);
   const ended = endsOf(lab.cast);
   const here = [...lab.stillIn, ...ended.flatMap((x) => x.people)];
@@ -229,7 +232,7 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
         <span className={`mt-1 block text-badge font-semibold leading-tight ${gone ? "text-muted-foreground" : ""}`}>
           <FitName px={11}>{short(c.name)}</FitName>
         </span>
-        {gone && <span className="block type-num text-badge text-muted-foreground">Ep {c.out}</span>}
+        {gone && <span className="block type-num text-badge text-muted-foreground">{say.Ep(c.out, "short")}</span>}
         {gone && lab.was[c.name] && <span data-was={lab.was[c.name]} className="block text-badge font-semibold leading-tight">{lab.was[c.name]}</span>}
       </button>
     );
@@ -237,7 +240,7 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
   return (
     <>
       <section className="mt-8 px-4" data-a2-roster>
-        <Head aside={lab.mark ? `${lab.phase && !lab.phase.first ? `${lab.phase.name} · after` : "After"} Ep ${lab.mark}` : `${here.length} ${word}`}>{ended.length ? ended.map((x) => x.said).join(", ") : gone.length && !lab.story ? `${lab.stillIn.length} still in` : `The ${word}`}</Head>
+        <Head aside={lab.mark ? `${lab.phase && !lab.phase.first ? `${lab.phase.name} · after` : "After"} ${say.ep(lab.mark, "short")}` : `${here.length} ${word}`}>{ended.length ? ended.map((x) => x.said).join(", ") : gone.length && !lab.story ? `${lab.stillIn.length} still in` : `The ${word}`}</Head>
         {pairs && (
           <div data-pairs={tribes.length} className="mt-3 grid grid-cols-3 gap-x-2.5 gap-y-3">
             {tribes.map((t) => (
@@ -270,7 +273,7 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
       {home.length > 0 && (
         <section className="mt-7 px-4" data-a2-gone>
           <Head aside={`${home.length} gone`}>Gone</Head>
-          <div className="mt-3">{isCrowd(home) ? <Crowd people={home} first={12} onOpen={(c) => open(c.name)} line={(c) => (c.out ? `Ep ${c.out}` : null)} label={`All ${home.length} gone`} /> : <div className="grid grid-cols-5 gap-x-2 gap-y-2.5">{home.map((c) => tile(c, true))}</div>}</div>
+          <div className="mt-3">{isCrowd(home) ? <Crowd people={home} first={12} onOpen={(c) => open(c.name)} line={(c) => (c.out ? `${say.Ep(c.out, "short")}` : null)} label={`All ${home.length} gone`} /> : <div className="grid grid-cols-5 gap-x-2 gap-y-2.5">{home.map((c) => tile(c, true))}</div>}</div>
         </section>
       )}
     </>
@@ -386,13 +389,14 @@ function Placed({ i, onClick, children }: { i: number; onClick: () => void; chil
 // ---------- best on the night ----------
 
 export function BestOnTheNight({ lab, open }: { lab: Lab; open: (name: string) => void }) {
+  const say = useSay();
   const short = shortOf(lab);
   const s = (lab.last?.scorers ?? []).slice(0, 4);
   if (!s.length) return null;
   const top = Math.max(...s.map((x) => x.points), 1);
   return (
     <section className="mt-8 px-4" data-a2-best>
-      <Head aside={`Ep ${lab.last!.number} · points`}>Best on the night</Head>
+      <Head aside={`${say.Ep(lab.last!.number, "short")} · points`}>Best on the night</Head>
       <ol className="mt-3 overflow-hidden rounded-[4px] bg-card [&>*+*]:border-t [&>*+*]:border-border">
         {s.map((x, i) => (
           <li key={x.name}>

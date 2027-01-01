@@ -7,6 +7,7 @@
 // place (the finale's winner first), the box score one tap down, and the door to the episode's page. The write-up keeps today's rules
 // (words.ts writeUpOf); with none, the card holds the ask for one (`ask`) or nothing. The real Tonight's Last time and the lab's A2.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { epTitle, type ShowWords } from "@/lib/game/show-words";
 import { ChevronDown, ChevronLeft, ChevronRight, Crown } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import { endsOf, finishedAs, wasA, whoWon } from "@/lib/game/finished";
@@ -18,6 +19,7 @@ import { mentionOrder, useEpisodeFocus } from "./strip";
 import { writeUpOf } from "./words";
 import { alike, Crowd } from "../crowd";
 import { NavLink } from "../../nav";
+import { useSay } from "../say";
 
 const DEPTH = `
 @supports (animation-timeline: view()) {
@@ -45,7 +47,7 @@ const saidOf = (c: Out, lab: Lab) => {
 };
 
 /** The card's caps headline: who left, in first names, else the episode's title, else its number. Short, never a whole sentence. */
-export function capsHeadline(e: EpisodeRow, lab: Lab): string {
+export function capsHeadline(e: EpisodeRow, lab: Lab, words: ShowWords): string {
   const short = (c: { name: string }) => lab.short[c.name] ?? first(c.name);
   const outs = e.out ?? [];
   const won = whoWon(outs);
@@ -62,11 +64,12 @@ export function capsHeadline(e: EpisodeRow, lab: Lab): string {
   if (gone.length === 1) return `${short(gone[0])} out`;
   if (gone.length === 2) return `${short(gone[0])} and ${short(gone[1])} out`;
   if (gone.length > 2) return `${gone.length} out`;
-  return lab.titles[e.number] ?? `Episode ${e.number}`;
+  return lab.titles[e.number] ?? epTitle(words, e.number);
 }
 
 /** `ask`: what stands where a write-up would, when an episode has none (the real Tonight's NoRecap); `recap`: its page's address. */
 export function A2Pager({ lab, open, className = "", ask, recap }: { lab: Lab; open: (name: string) => void; className?: string; ask?: (n: number) => ReactNode; recap?: (n: number) => string }) {
+  const say = useSay();
   const cards = lab.seen;
   const rail = useRef<HTMLDivElement>(null);
   const [place, setAt] = useState(cards.length - 1);
@@ -155,7 +158,7 @@ export function A2Pager({ lab, open, className = "", ask, recap }: { lab: Lab; o
     <div className={className} data-recap-pager>
       {active && <style>{DEPTH}</style>}
       {/* The strip's box moved it from further up the page: said, since nothing where the tap was has changed. */}
-      <p aria-live="polite" className="sr-only">{focus.by === "strip" ? `Episode ${cards[at]?.number}: ${cards[at] ? capsHeadline(cards[at], lab) : ""}` : ""}</p>
+      <p aria-live="polite" className="sr-only">{focus.by === "strip" ? `${say.Ep(cards[at]?.number)}: ${cards[at] ? capsHeadline(cards[at], lab, say.words) : ""}` : ""}</p>
       <div ref={rail} data-a2-depth={active ? "" : undefined} className="flex snap-x snap-mandatory items-start gap-2.5 overflow-y-hidden overflow-x-auto transition-[height] duration-300 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none scroll-pl-[34px] px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Episodes you've seen" role="group">
         {cards.map((e, i) => (
           <Card key={e.number} e={e} lab={lab} open={open} arrive={active && !reduced && arrived.has(i)} ask={ask} recap={recap} />
@@ -164,7 +167,7 @@ export function A2Pager({ lab, open, className = "", ask, recap }: { lab: Lab; o
       </div>
       {cards.length > 1 && (
         <div className="mt-2 flex items-center gap-1 px-2">
-          <button type="button" onClick={() => go(at - 1)} disabled={at === 0} aria-label={at > 0 ? `Earlier: Episode ${cards[at - 1].number}` : "No earlier episode"} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] text-foreground disabled:text-muted-foreground/40">
+          <button type="button" onClick={() => go(at - 1)} disabled={at === 0} aria-label={at > 0 ? `Earlier: ${say.ep(cards[at - 1].number)}` : "No earlier episode"} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] text-foreground disabled:text-muted-foreground/40">
             <ChevronLeft className="size-5" aria-hidden />
           </button>
           <ol className="flex min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden">
@@ -173,7 +176,7 @@ export function A2Pager({ lab, open, className = "", ask, recap }: { lab: Lab; o
               if (!shown(i)) return shown(i - 1) ? <li key={e.number} aria-hidden className="px-0.5 text-muted-foreground">…</li> : null;
               return (
                 <li key={e.number}>
-                  <button type="button" onClick={() => go(i)} aria-current={i === at ? "true" : undefined} aria-label={`Episode ${e.number}`} className={`nd-press grid h-11 min-w-11 place-items-center rounded-[3px] px-1 type-num text-num-row ${i === at ? "text-foreground" : "text-muted-foreground"}`}>
+                  <button type="button" onClick={() => go(i)} aria-current={i === at ? "true" : undefined} aria-label={`${say.Ep(e.number)}`} className={`nd-press grid h-11 min-w-11 place-items-center rounded-[3px] px-1 type-num text-num-row ${i === at ? "text-foreground" : "text-muted-foreground"}`}>
                     <span className="relative pb-1">
                       {e.number}
                       {i === at && (active ? <m.i aria-hidden layoutId="a2-at" className="absolute inset-x-0 bottom-0 h-[2px] bg-foreground" transition={{ duration: T.standard, ease: EASE }} /> : <i aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] bg-foreground" />)}
@@ -183,7 +186,7 @@ export function A2Pager({ lab, open, className = "", ask, recap }: { lab: Lab; o
               );
             })}
           </ol>
-          <button type="button" onClick={() => go(at + 1)} disabled={at === cards.length - 1} aria-label={at < cards.length - 1 ? `Later: Episode ${cards[at + 1].number}` : "Your last episode"} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] text-foreground disabled:text-muted-foreground/40">
+          <button type="button" onClick={() => go(at + 1)} disabled={at === cards.length - 1} aria-label={at < cards.length - 1 ? `Later: ${say.ep(cards[at + 1].number)}` : "Your last episode"} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] text-foreground disabled:text-muted-foreground/40">
             <ChevronRight className="size-5" aria-hidden />
           </button>
         </div>
@@ -193,6 +196,7 @@ export function A2Pager({ lab, open, className = "", ask, recap }: { lab: Lab; o
 }
 
 function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; open: (name: string) => void; arrive: boolean; ask?: (n: number) => ReactNode; recap?: (n: number) => string }) {
+  const say = useSay();
   const [more, setMore] = useState(false);
   const [box, setBox] = useState(false);
   const short = (n: string) => lab.short[n] ?? first(n);
@@ -204,7 +208,7 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
   const highs = (e.happened ?? []).filter((h) => h.winners.length);
   // (Never on a story: who did what small thing in it isn't something a recap says, so a list of it is always part of one. The user, 2026-12-26: "So many small nuances aren't covered in recaps".)
   const moments = lab.story ? [] : (lab.moments[e.number] ?? []);
-  const caps = capsHeadline(e, lab);
+  const caps = capsHeadline(e, lab, say.words);
   // The sentence under the caps: the episode's own headline, where it agrees with the write-up; without one, nothing (the write-up follows).
   const { sentence, summary } = writeUpOf(e, outs.map((c) => c.name), caps, outs.map((c) => short(c.name)));
   return (
@@ -216,7 +220,7 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
       )}
       <h3 className="type-caption text-num-lead leading-[1.02] [text-wrap:balance]">{caps}</h3>
       {sentence && <p className="mt-1.5 type-row leading-snug">{sentence}</p>}
-      <p className="mt-1 type-small text-muted-foreground">{[`Ep ${e.number}`, title && caps !== title ? `“${title}”` : null, aired(e.airAt)?.replace(",", ""), e.stage === "early" ? "Early results" : null].filter(Boolean).join(" · ")}</p>
+      <p className="mt-1 type-small text-muted-foreground">{[`${say.Ep(e.number, "short")}`, title && caps !== title ? `“${title}”` : null, aired(e.airAt)?.replace(",", ""), e.stage === "early" ? "Early results" : null].filter(Boolean).join(" · ")}</p>
       {summary ? (
         <div className="mt-2.5">
           <p className={`type-body leading-[1.5] text-foreground/90 ${more ? "" : "line-clamp-4"}`}>{summary}</p>
@@ -245,7 +249,7 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
                 <Photo c={c} size={40} />
                 <span className="min-w-0 flex-1">
                   <b className="block type-row">{c.name}</b>
-                  <small className="block type-small text-muted-foreground">{c.left === e.number ? "Left and came back the same night" : `Out since Ep ${c.left}`}</small>
+                  <small className="block type-small text-muted-foreground">{c.left === e.number ? "Left and came back the same night" : `Out since ${say.ep(c.left, "short")}`}</small>
                 </span>
                 <Tag tone="good">Back</Tag>
               </button>
@@ -325,7 +329,7 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
       )}
       {recap && (
         <NavLink href={recap(e.number)} data-last-recap={e.number} className="nd-press flex h-12 items-center justify-between border-t border-border type-row font-semibold">
-          Ep {e.number} in full
+          {say.Ep(e.number, "short")} in full
           <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
         </NavLink>
       )}

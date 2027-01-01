@@ -17,6 +17,7 @@ import { MenuChips, MenuSquare, OwnSquare, SayIt, Slot } from "../couch/gallery-
 import { Group, Opened, PartLabel, Row, Seg, SettleLine, Stepper } from "../couch/gallery-bold/setup";
 import { FOCUS, PICKED, StartBar } from "../couch/gallery-bold/parts";
 import { EVEN, MAX_OWN_CHOICES, OU_LINE, OWN_LINE, OWN_UNIT_LINE as UNIT_LINE, ouOptions, readOwn, shortGroupNames, type OwnUnit } from "@/lib/game/show-calls";
+import { useSay } from "./say";
 
 // Show calls' screens (docs/PLAN-show-calls.md step 5; the design: docs/design-round/night-game-journey.md, its mock
 // .impeccable/mocks/night-game/): Make a game on the episode (since B4 of docs/PLAN-create-a-game.md, Start a game's grammar on its
@@ -172,6 +173,7 @@ const triesOf = (offers: Offer[], story: boolean) => {
  * settles it, More rules, the summary over Start it). Back goes from the setup to the menu, keeping what was set on that square.
  */
 export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, onEvery, top = null, solo = false, undone = 0 }: { /** Something else to start here, over the squares. */ top?: React.ReactNode; open: boolean; onClose: () => void; read: CallsRead | null; sc: ScoreIt | null; episode: number; at: number; onStart: (b: MakeCallBody) => Promise<boolean>; onEvery?: () => void; solo?: boolean; undone?: number }) {
+  const say = useSay();
   const [chip, setChip] = useState<Chip>("now");
   // The square open: an offer's id, or your own ("own", "own-ou" from Over/under, "own-people" from Call it): each keeps its own setup.
   const [picked, setPicked] = useState<string | null>(null);
@@ -312,7 +314,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
       tall
       onOpenChange={(x) => !x && close()}
       title={o ? (o.form === "own" ? "Your own question" : o.form === "ou" ? subjectOf(o.question) : o.question) : listing ? ALL_WORDS[at0] : "Make a game"}
-      subtitle={<span data-call-sub>Episode {episode} · at your {clockWords(at)}</span>}
+      subtitle={<span data-call-sub>{say.Ep(episode)} · at your {clockWords(at)}</span>}
       back={o ? { label: "Back", onClick: () => { setPicked(null); setFailed(false); } } : listing ? { label: "Back", onClick: () => setListing(false) } : undefined}
       foot={
         o && k ? (

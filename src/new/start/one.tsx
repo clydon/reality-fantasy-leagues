@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useWhatIfs } from "../data";
 import { askWords, firstAsk } from "../couch/ready/ready";
 import { epOf, say } from "../couch/gallery-bold/model";
+import { useSay } from "../show/say";
 import type { Mark } from "../couch/gallery-bold/sport";
 import { whoseOf } from "../couch/gallery-bold/whose";
 import { Cover, COVER_H } from "../covers/cover";
@@ -205,6 +206,7 @@ export function One(p: OneProps) {
     : id === "points" ? <WhatCounts spec={spec} league={league} points={came.by === "stats" && came.points ? came.points : fantasyOf(league)} onSpec={put} />
     : null;
 
+  const night = useSay(input.seasonId);
   const rules = sheet === "rules" ? gm.check(spec, { ...input.pg, bots: bots?.n ?? 0 }) : null;
 
   return (
@@ -226,8 +228,8 @@ export function One(p: OneProps) {
           </Sheet>
           <Sheet open={sheet === "rules"} onOpenChange={(v) => !v && close()} title="Every rule">
             <div data-one-rules className="flex flex-col gap-3 pb-2 text-row leading-snug">
-              {rules?.sentence && <p className="font-semibold">{rules.sentence}</p>}
-              {(rules?.rules ?? []).map((r, i) => <p key={i} className="border-t border-border pt-3 text-muted-foreground">{r}</p>)}
+              {rules?.sentence && <p className="font-semibold">{night.as(rules.sentence)}</p>}
+              {(rules?.rules ?? []).map((r, i) => <p key={i} className="border-t border-border pt-3 text-muted-foreground">{night.as(r)}</p>)}
             </div>
           </Sheet>
         </>
