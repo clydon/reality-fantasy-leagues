@@ -155,6 +155,13 @@ What the user sends from December 28 on, in their words, written down and not lo
   What's wrong: the big score isn't the same distance from the middle on both sides; -5 has a longer bar than 3, so the worse score looks better; the points beside each reason don't line up; whoever both started has the same number twice; and a season is ten strings ("8 to -3") to read and subtract, with nothing to show which were close.
   
   Being drawn again on `h2h-redraw`: numbers in straight columns, and one bar for who came out ahead and by how much, from a middle line toward whoever won, to one scale, so on the reveal they add up to the margin. The same everywhere in that drawing that a score shows, and a captain in the pictures. Goes before head to head's build (1163, 1164, 1176, 1117). (Pictures, on this PC only: 1193-1.jpg, 1193-2.jpg.)
+- **1194** **Dashed borders and white blocks still about, by a search.** Found by a search on December 31 while the reveal's was taken out (1182), none of it in the user's words tonight; their standing rules are no dashed styling and no white block for what's chosen.
+  
+  Dashed borders, where a place is empty or something can be added: in `src/new/show`, game-page-parts, game-sheets, game-week, games, league-moments, whats-on, lineup-sheet, progress, draft, and one or two each in answer-controls, bingo, dock, first-look, getting-ready, league-page, live-view, make-game, something-wrong, step-through; `couch/gallery-bold` (menu, pictures) and join-game; `screens/league-chat` and show-space; `desk/library` and seats; `welcome/welcome.css`. The ball's trail on the football field is a line of flight, not a border, and stays.
+  
+  White blocks for what's chosen: the desk's tabs and filters almost everywhere, the archive's episode in join-game, a show chosen on the couch's pages (hub/couch-pages.tsx).
+  
+  One look for an empty place (a plain darker fill with its plus or its words) and one for chosen (lighter grey, a white line on top) as shared parts, then each of these takes them. The pages people use first, the desk after. [M · polish, in two sittings]
 <!-- thursday: new ones go above this line -->
 
 ---
