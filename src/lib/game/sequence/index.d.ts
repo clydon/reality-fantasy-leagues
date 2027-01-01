@@ -198,7 +198,14 @@ export function knockouts(series: (SeriesEpisode | WalkNight)[], o: {
   playing?: (id: string, k: number) => boolean;
   /** C6: a bank that runs out: whoever's in on 0 or less after a night goes out. */
   broke?: boolean;
-}): { out: Map<string, number>; ends: number | null; lives: Map<string, number> | null; shared: Set<string>; walked: SeriesEpisode[] };
+  /** Whether a side hasn't watched episode k yet, in a game that waits for everybody (StateLogic.KnockoutLogic.waitsForAll); and what has
+   *  fallen for good there. */
+  waits?: (id: string, k: number) => boolean;
+  kept?: KeptOut | null;
+}): { out: Map<string, number>; ends: number | null; lives: Map<string, number> | null; shared: Set<string>; walked: SeriesEpisode[]; keep?: KeptOut; held?: { k: number; ids: string[] } | null };
+/** Who has gone out for good in a game that waits for everybody: through the last episode everybody then still in had watched. `lost`: the
+ *  lives a co-op couch has. */
+export interface KeptOut { through: number; out: Record<string, number>; ends: number | null; lost?: { episode: number; question: string }[] }
 export function roundRobin(ids: string[], r: number): [string, string | null][];
 export function median(values: number[]): number;
 export function bracket(size: number): number[];
@@ -228,7 +235,7 @@ export function matchups(series: SeriesEpisode[], o: {
 };
 export function teamStep(run: Map<string, number>, grown: Map<string, number[]>, how: "sum" | "mean" | string): void;
 export function saved(said: number, right: number, saves: "one" | "most" | "all" | string): boolean;
-export function coop(series: CoopNight[], o: { lives: number }): { lives: number; lost: { episode: number; question: string }[]; ends: number | null; walked: SeriesEpisode[] };
+export function coop(series: CoopNight[], o: { lives: number; waits?: (k: number) => boolean; kept?: KeptOut | null }): { lives: number; lost: { episode: number; question: string }[]; ends: number | null; walked: SeriesEpisode[]; keep?: KeptOut; waiting: boolean };
 export function total(row: { locked: number; bonus: number; finale: number; questions?: number; bounty?: number; role?: number }, bets: boolean, rounded: boolean): number;
 export function compareKeys(a: number[], b: number[]): number;
 export function byTotal<T extends { total: number }>(rows: T[]): T[];

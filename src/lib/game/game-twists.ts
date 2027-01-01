@@ -113,7 +113,9 @@ export function twistsOf(view: LeagueState, me: string, next: number, teams: Map
   const ko = S.KnockoutLogic.parts(view);
   const first = ko?.cuts?.[0];
   const cut0: GameTwists["cut"] = first ? nextCut(first, S.GhostLogic.startFor(view, me) ?? 1, through, last) : null;
-  const cut = cut0 ? { ...cut0, stand: S.KnockoutLogic.standing(view) } : null;
+  const stand = first ? S.KnockoutLogic.standing(view) : null;
+  // One that waits for somebody to watch its episode is still the next (KnockoutLogic.waitsForAll), however far you've seen.
+  const cut: GameTwists["cut"] = first && stand?.waits ? { after: stand.waits.after, phase: null, out: first.out, stand } : cut0 ? { ...cut0, stand } : null;
   const out = ko ? (view.players ?? []).map((p) => p.id).filter((id) => S.KnockoutLogic.isOut(view, id)) : [];
   const outAfter = ko && seat ? S.KnockoutLogic.outOf(view, me) : null;
 

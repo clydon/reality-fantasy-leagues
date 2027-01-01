@@ -205,7 +205,7 @@ test("somebody leaves while they're catching up: their seat stays once a game of
   M.settle(plain);
   assert.equal(M.holdsSeat(plain, "bo"), false, "a live game's rule is its own");
   const src = fs.readFileSync(path.join(__dirname, "..", "src", "lib", "server", "backstage-members.ts"), "utf8");
-  assert.match(src, /const held = !!seat && StateLogic\.MatchupLogic\.holdsSeat\(s, seat\.id\);/);
+  assert.match(src, /const held = !!seat && StateLogic\.GhostLogic\.holdsSeat\(s, seat\.id\);/);
 });
 
 test("a live game is as it was: a late one in once they've caught up, from the next episode, the ones played as they were", () => {

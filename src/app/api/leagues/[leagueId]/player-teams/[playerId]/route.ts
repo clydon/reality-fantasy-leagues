@@ -28,7 +28,7 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
     leagueId,
     (s) => {
       const now = Date.now();
-      const asRuns = by === "runs" || (runs && StateLogic.TeamLogic.started(s, now));
+      const asRuns = by === "runs" || (runs && StateLogic.TeamLogic.begun(s, now));
       const opts = { by: asRuns ? ("runs" as const) : ("self" as const), now };
       const problem = StateLogic.TeamLogic.chooseProblem(s, playerId, team, opts);
       if (problem) throw new HttpError(400, problem);
