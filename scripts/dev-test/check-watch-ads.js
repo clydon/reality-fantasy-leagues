@@ -135,7 +135,7 @@ const check = (ok, what, detail = "") => {
     await p.locator("[data-watch-time]").fill("40:00");
     await p.locator("[data-watch-time]").press("Enter");
     const t0 = Date.now();
-    // Nobody's spoken yet, so Reddit has the whole talk: its last fourteen, and (once alex has said something) one row of all that's passed.
+    // Nobody's spoken yet, so Reddit has the whole talk, every line of it; and once alex has said something, one row of all that's passed.
     const some = await until(async () => (await lines.count()) >= 12);
     check(some, `back: the thread up to your mark is there in ${((Date.now() - t0) / 1000).toFixed(1)} s (${await lines.count()})`);
     const back = await aired();

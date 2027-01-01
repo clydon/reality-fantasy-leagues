@@ -5,48 +5,78 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { foldTalk, counter, countWords, missedBefore, standsFor, topOf, nextNow, footFor, isQuiet, thin, readNext, heldFor, TWO_LINES } = jiti("../src/lib/talk.ts");
+const { foldTalk, counter, countWords, missedBefore, standsFor, topOf, nextNow, footFor, isQuiet, thin, readNext, heldFor, plainSince, tallOf, TWO_LINES } = jiti("../src/lib/talk.ts");
 
 const S = 1000;
 const MIN = 60 * S;
 let id = 0;
 const c = (at, more = {}) => ({ id: `c${++id}`, sub: "survivor", at, place: at, score: 1, body: "five words said right here", url: "", ...more });
 const said = (key, at) => ({ key, place: at, person: true });
-const shape = (rows) => rows.map((r) => (r.line ? r.key + (r.tight ? "*" : "") : `[${r.stretch.cs.length}]`)).join(" ");
+/** A line by its key, a stretch by how many are in it, a comment on its own as a dot. */
+const shape = (rows) => rows.map((r) => (r.line ? r.key + (r.tight ? "*" : "") : r.said ? "." : `[${r.stretch.cs.length}]`)).join(" ");
 
-test("Reddit between two people is one row; what's come since the last is what it says now", () => {
-  const { rows, now } = foldTalk([said("a", 100 * S), said("b", 200 * S)], [c(50 * S), c(110 * S), c(150 * S), c(199 * S), c(201 * S), c(230 * S)]);
-  assert.equal(shape(rows), "[1] a [3] b");
-  assert.equal(now.cs.length, 2);
-  assert.equal(now.from, 200 * S);
+test("Reddit between two people is one row; so is what's come since, all but the plain lines", () => {
+  const cs = [c(50 * S), c(110 * S), c(150 * S), c(199 * S), c(201 * S), c(230 * S), c(231 * S)];
+  const rows = foldTalk([said("a", 100 * S), said("b", 200 * S)], cs);
+  assert.equal(shape(rows), "[1] a [3] b [3]");
+  assert.equal(rows[4].stretch.from, 200 * S);
+  const some = foldTalk([said("a", 100 * S), said("b", 200 * S)], cs, 230 * S);
+  assert.equal(shape(some), "[1] a [3] b [1] . .");
+  assert.equal(some[4].stretch.to, 230 * S, "what's folded is counted up to the first plain one");
+  // A stretch somebody has open stays the same one as a friend speaks.
+  assert.equal(foldTalk([said("a", 100 * S), said("b", 200 * S), said("d", 300 * S)], cs)[4].key, rows[4].key);
 });
 
 test("within twenty seconds is one burst: nothing comes between, and it waits for the next stretch", () => {
-  const { rows, now } = foldTalk([said("a", 100 * S), said("b", 104 * S), said("c", 119 * S), said("d", 160 * S)], [c(90 * S), c(101 * S), c(110 * S), c(130 * S), c(170 * S)]);
-  assert.equal(shape(rows), "[1] a b* c [3] d");
+  const rows = foldTalk([said("a", 100 * S), said("b", 104 * S), said("c", 119 * S), said("d", 160 * S)], [c(90 * S), c(101 * S), c(110 * S), c(130 * S), c(170 * S)]);
+  assert.equal(shape(rows), "[1] a b* c [3] d [1]");
   // The stretch starts where the burst did, so what came inside it is counted there.
   assert.equal(rows[4].stretch.from, 100 * S);
-  assert.equal(now.cs.length, 1);
 });
 
 test("a result or a call is a row of its own: Reddit before it and after it are two stretches", () => {
-  const { rows } = foldTalk([said("a", 100 * S), { key: "r", place: 110 * S }, said("b", 115 * S)], [c(105 * S), c(112 * S)]);
+  const rows = foldTalk([said("a", 100 * S), { key: "r", place: 110 * S }, said("b", 115 * S)], [c(105 * S), c(112 * S)]);
   // b is still in a's burst (15 s): the card doesn't start the clock again.
-  assert.equal(shape(rows), "a [1] r b");
+  assert.equal(shape(rows), "a [1] r b [1]");
 });
 
 test("a friend behind you speaks into the middle: only the stretch they're in is split", () => {
   const cs = [10, 20, 30, 40, 50, 60].map((s) => c(s * MIN));
-  const before = foldTalk([said("a", 5 * MIN), said("b", 70 * MIN)], cs);
-  const after = foldTalk([said("a", 5 * MIN), said("late", 35 * MIN), said("b", 70 * MIN)], cs);
-  assert.equal(shape(before.rows), "a [6] b");
-  assert.equal(shape(after.rows), "a [3] late [3] b");
+  assert.equal(shape(foldTalk([said("a", 5 * MIN), said("b", 70 * MIN)], cs)), "a [6] b");
+  assert.equal(shape(foldTalk([said("a", 5 * MIN), said("late", 35 * MIN), said("b", 70 * MIN)], cs)), "a [3] late [3] b");
 });
 
-test("nobody's spoken: no rows, and all of it is now", () => {
-  const { rows, now } = foldTalk([], [c(1), c(2)]);
-  assert.deepEqual(rows, []);
-  assert.equal(now.cs.length, 2);
+test("nobody's spoken: every one of them is a line, in order of time, and so is a poll (1142, 1175)", () => {
+  const cs = Array.from({ length: 31 }, (_, i) => c(i * 10 * S));
+  const polls = [{ key: "p1", place: 95 * S }, { key: "p2", place: 205 * S }];
+  assert.equal(plainSince(polls, cs, 60, () => 60), -Infinity);
+  const rows = foldTalk(polls, cs, -Infinity);
+  assert.equal(rows.length, 33);
+  assert.ok(rows.every((r) => !r.stretch), "none of them behind a row");
+  const places = rows.map((r) => r.said?.place ?? r.line.place);
+  assert.deepEqual(places, [...places].sort((a, b) => a - b));
+  // One poll more, and every other row is where it was among the rest.
+  assert.deepEqual(foldTalk(polls.slice(1), cs, -Infinity).map((r) => r.key), rows.map((r) => r.key).filter((k) => k !== "p1"));
+});
+
+test("a friend has spoken: only as many plain lines after them as fit, one at least, and none with no room", () => {
+  const cs = [10, 20, 110, 120, 130, 140].map((s) => c(s * S));
+  const talk = [said("a", 100 * S), said("b", 105 * S)];
+  assert.equal(plainSince(talk, cs, 130, () => 60), 130 * S);
+  assert.equal(plainSince(talk, cs, 5, () => 60), 140 * S);
+  assert.equal(plainSince(talk, cs, 9999, () => 60), 110 * S, "nothing from before they spoke");
+  assert.equal(plainSince(talk, cs, 0, () => 60), Infinity);
+  assert.equal(shape(foldTalk(talk, cs, 130 * S)), "[2] a b* [2] . .");
+  // At A few, the ones that were chosen: the rest of them are nobody's gap.
+  const picked = (x) => x.place % (20 * S) === 0;
+  assert.equal(plainSince(talk, cs, 130, () => 60, picked), 120 * S);
+  assert.equal(shape(foldTalk(talk, cs, 120 * S, picked)), "[2] a b* [1] . .");
+});
+
+test("how tall one is: its lines at the talk's width", () => {
+  assert.ok(tallOf(c(0, { body: "short" }), 412) < 32);
+  assert.ok(tallOf(c(0, { body: "x".repeat(200) }), 412) > 80);
+  assert.ok(tallOf(c(0, { body: "x".repeat(200) }), 360) >= tallOf(c(0, { body: "x".repeat(200) }), 412));
 });
 
 test("the count is of what came, not of the words kept; an off subreddit's aren't in it", () => {
@@ -107,19 +137,30 @@ test("the best six are told in the order they were said", () => {
   assert.ok(six.every((x) => x.score === 10));
 });
 
-test("what Reddit says now: the last few at once, then one of what's new, held long enough to read; nothing old, nothing twice", () => {
+test("A few: the best of what's there at once, then one of what's new, held long enough to read; nothing twice", () => {
   const seen = new Set();
-  const first = [c(1 * S), c(40 * S), c(41 * S), c(42 * S)];
-  const a = nextNow(first, seen, null, 2);
-  assert.deepEqual(a.show.map((x) => x.at), [41 * S, 42 * S]);
-  assert.equal(nextNow(first, seen, null, 2), null, "nothing new");
-  const more = [...first, c(43 * S), c(44 * S, { score: 9, body: "a long one ".repeat(12) }), c(45 * S)];
-  const b = nextNow(more, seen, null, 2);
-  assert.equal(b.show.length, 1);
-  assert.equal(b.show[0].at, 44 * S);
+  const chosen = new Set();
+  const next = (cs, hold) => {
+    const got = nextNow(cs, seen, chosen, null, hold);
+    for (const x of got?.show ?? []) chosen.add(x.id);
+    return got;
+  };
+  // Three minutes of it, twenty a minute.
+  const first = Array.from({ length: 60 }, (_, i) => c(i * 3 * S, { score: 1 + (i % 20) }));
+  const a = next(first);
+  assert.equal(a.show.length, 15, "five a minute, as a history keeps");
+  assert.ok(a.show.every((x) => x.score >= 16));
+  assert.equal(next(first), null, "nothing new");
+  const more = [...first, c(181 * S), c(182 * S, { score: 9, body: "a long one ".repeat(12) }), c(183 * S)];
+  assert.equal(next(more, true), null, "one of them's open, or it's paused");
+  const b = next(more);
+  assert.deepEqual(b.show.map((x) => x.at), [182 * S]);
   assert.equal(b.wait, 9 * S);
   assert.equal(heldFor(c(1)), 6 * S);
-  assert.equal(nextNow(more, seen, null, 2), null, "what it passed over stays passed");
+  assert.equal(next(more), null, "what it passed over stays passed");
+  // Gone on ten minutes: what's between is filled in too, paused or not.
+  const on = [...more, ...Array.from({ length: 40 }, (_, i) => c(600 * S + i * 3 * S))];
+  assert.equal(next(on, true).show.length, 10);
 });
 
 test("Reddit's room: two lines while people talk, most of it once they're quiet, all of it alone, none where both don't fit", () => {

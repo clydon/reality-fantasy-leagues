@@ -145,10 +145,11 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
   const say = (p: Poll, answer: string) => answer !== p.yours?.answer && o.onSay(p.key, answer, askedAt(p));
   const lines: { key: string; at: number; node: ReactNode }[] = [];
   for (const p of due) {
-    if (p.key === up?.id || !(p.yours || hadTurn(p))) continue;
+    // (One that's up has its line already, under it, so nothing in the talk moves as it's put away: 1142.)
+    if (p.key !== up?.id && !(p.yours || hadTurn(p))) continue;
     const others = (p.given ?? []).filter((g) => !g.you).length;
     // One you put away with nobody else in it is nothing; nor's one left by on a night you've asked to be left alone.
-    if (!p.yours && (marks.shut.includes(p.key) ? !others : skipped)) continue;
+    if (p.key !== up?.id && !p.yours && (marks.shut.includes(p.key) ? !others : skipped)) continue;
     lines.push({ key: `p:${p.key}`, at: askedAt(p), node: <PollLine p={p} read={read!} nameOf={nameOf} me={o.me} onOpen={() => raise(p.key, !!p.yours || marks.shut.includes(p.key))} /> });
   }
   // The night, once there's nothing more to ask you.
