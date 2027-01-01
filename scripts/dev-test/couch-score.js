@@ -106,8 +106,10 @@ async function main() {
     const KEY = `gys-sport-clock:${world.league}:${world.event}`, LEFT = `gys-sport-left:${world.event}`;
     /** The game opened with this clock on the phone (null: nobody's said where they are), left `ago` minutes back. */
     const go = async (clock, ago = 0) => {
+      // (Left first: a page tells the server where you were as it closes, and that would put the place back.)
+      await p.goto(`${BASE}/robots.txt`, { waitUntil: "load" });
+      await p.waitForTimeout(1200);
       await pool.query("DELETE FROM sports_places WHERE league = $1", [world.league]);
-      await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
       await p.evaluate(([k, l, c, left]) => {
         for (const x of Object.keys(localStorage)) if (x.includes(k.split(":").pop())) localStorage.removeItem(x);
         if (c) localStorage.setItem(k, JSON.stringify(c));
@@ -152,6 +154,9 @@ async function main() {
       console.log(`  after the next: ${await tv.corner(p)}`);
     }
     if (wants("late")) {
+      // (For a moment after the next play's been tapped, its Undo stands where Too soon? does.)
+      await p.locator("[data-soon]").filter({ visible: true }).first().waitFor({ timeout: 20_000 }).catch(() => {});
+      await p.waitForTimeout(1200); // (Just turned back, it hears nothing for a moment.)
       const was = await p.locator("[data-sport-live-top]").getAttribute("data-sport-moment");
       await tap("[data-soon]", 700).catch((e) => ok(false, "Too soon? is there", e.message.slice(0, 120)));
       await look(p, "late");
@@ -160,7 +165,7 @@ async function main() {
     }
     if (wants("paused")) {
       await tap("[data-pause]", 900);
-      await stands("paused", "synced", "paused");
+      ok(await p.locator("[data-stopped]").count(), "paused: the top's stopped");
       await look(p, "paused");
       await tap("[data-go]", 700);
       await stands("going again", "synced", "on");

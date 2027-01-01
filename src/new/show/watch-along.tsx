@@ -161,6 +161,9 @@ import { SipRow } from "../sip/door";
 import { openSip } from "../sip/host";
 import { heardSip, type SipPlace } from "../sip/table";
 import { sayCopy, type MyCopy } from "./my-copy";
+// (Its motion, and a game's: here and in sports/live-view.tsx, which are only loaded as they're opened, and not in watch/, whose parts are in pages that are always there.)
+import "@/play/motion.css";
+import "../watch/watch.css";
 
 // Watch along, the one name for watching with the couch. A layer over the show space (`?page=watch&ep=N`, so the hub and a link open it too), and one screen (docs/design-round/watch-along-one-spec.md;
 // the drawing: src/new/dev/watch-lab). What the couch said there comes 30 s after its moment as you reach it, never before: the server sends nothing nearer, and nothing about an episode past
@@ -2967,8 +2970,9 @@ function StartPanel({ plain = false, show, episode: n, e, sized, own, typed, ans
             </div>
           </>
         )}
+        {/* (At the foot of what there is, over the way in: what's read a moment late is above it, and nothing under a thumb moves.) */}
         {ask && !(soon && known) && (
-          <div className="mx-3 mt-3 flex-none">
+          <div className="mx-3 mt-auto flex-none pt-3">
             <Copies
               copy={copy}
               e={sized ? e : null}
@@ -2983,7 +2987,7 @@ function StartPanel({ plain = false, show, episode: n, e, sized, own, typed, ans
             />
           </div>
         )}
-        <p data-guess className="mx-3 mb-1 mt-2 flex-none text-detail text-muted-foreground">{GUESS_LINE}</p>
+        <p data-guess className={`mx-3 mb-1 flex-none pt-2 text-detail text-muted-foreground ${ask && !(soon && known) ? "" : "mt-auto"}`}>{GUESS_LINE}</p>
       </div>
       <div data-start-foot data-toast-floor className="flex-none px-3 pt-2.5" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}>
         {/* (Who's on it comes and goes as it's read again: over the ways in, where it moves none of them.) */}
@@ -3003,6 +3007,9 @@ function StartPanel({ plain = false, show, episode: n, e, sized, own, typed, ans
         )}
         {soon ? (
           <p className="mt-2 flex h-12 items-center justify-center text-row text-muted-foreground">{noHour ? `Out ${comingTime(airAt!, now)}` : "It starts by itself then"}</p>
+        ) : !plain && !show.known && !show.stuck ? (
+          // (Whether they can say they've seen it comes with their games: wordless till then, never one button that gives half its place away.)
+          <div aria-busy className="mt-2 h-12 animate-pulse rounded-[3px] bg-card motion-reduce:animate-none" />
         ) : (
           <div className={`mt-2 grid gap-2 ${plain || !seen.one ? "" : seen.upTo ? "grid-cols-[1.5fr_1fr_.8fr]" : "grid-cols-2"}`}>
             <button type="button" data-start="set" onClick={() => setPart(true)} className={small}>{seen.upTo && !plain ? "I’m part way" : "I’m part way through"}</button>

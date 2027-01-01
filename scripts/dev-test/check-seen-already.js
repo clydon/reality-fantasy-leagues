@@ -103,7 +103,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
           const out = await inView(p, both);
           check(!out.length, `watcher, ${height}: Start and "${(await p.locator(both[1]).innerText()).trim()}" are both in the first view`, out);
           const [a, c] = await p.evaluate((sels) => sels.map((x) => document.querySelector(x).getBoundingClientRect().height), both);
-          check(Math.abs(a - c) <= 3, `watcher, ${height}: as tall as Start (${Math.round(a)}, ${Math.round(c)})`);
+          check(c >= 44 && a >= c, `watcher, ${height}: as easy to hit as Start is, and not as loud (${Math.round(a)}, ${Math.round(c)})`);
           await shot(p, `watcher-${height}`);
           await p.locator("[data-watch-start] button[aria-label=Close]").click();
           check((await until(() => onTonight(p))) && same(was, await written(T, riley)), `watcher, ${height}: the X puts them back on Tonight, nothing changed`);
@@ -151,9 +151,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       if (want("partway")) {
         for (const height of [844, 667]) {
           // (Left an hour ago, it opens covered: where they were, and All of it, held down.)
-          const b = await open({ user: step.username("riley"), pass: "zt-pass-12345", width: WIDTH, height });
+          const b = await open({ user: step.username("riley"), pass: "zt-pass-12345", width: 390, height });
           const p = b.page;
-          await p.context().addInitScript(([k, v]) => localStorage.setItem(k, v), [`gys-watch:${T}:9`, JSON.stringify({ at: 22 * 60_000, mode: "stream", savedAt: Date.now() - 3_600_000 })]);
+          await p.context().addInitScript(([k, v]) => localStorage.setItem(k, v), [`gys-watch:${T}:9`, JSON.stringify({ at: 22 * 60_000, mode: "stream", savedAt: Date.now() - 3_600_000, clock: { at: 22 * 60_000, since: Date.now() - 3_600_000 } })]);
           await p.goto(`${BASE}/show/${T}/tonight?page=watch&ep=9`, { waitUntil: "load", timeout: 120000 });
           await p.locator("[data-away]").waitFor({ timeout: 60000 });
           await wait(1500);

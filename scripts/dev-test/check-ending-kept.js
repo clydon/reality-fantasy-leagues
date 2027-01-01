@@ -60,8 +60,17 @@ async function watch(pool, name, opts, { to, more, sport }, over) {
     out.before = await choices(p, "[data-board] [role=radio]");
     let text = await words(p);
     check(!more.test(text), `${name}, before: nothing says it went on`, around(text, more));
-    out.other = await p.locator("[data-watch-other]").first().innerText();
-    if (over.into !== undefined) return out;
+    if (over.into !== undefined) {
+      // On now: what "I'm watching live" says, and the page with it picked.
+      const way = p.locator('[data-copy="live"]').first();
+      out.other = await way.innerText();
+      await way.click();
+      await p.waitForTimeout(600);
+      text = await words(p);
+      check(!more.test(text), `${name}, live picked: nothing says it went on`, around(text, more));
+      await shot("2-live");
+      return out;
+    }
     // In: from the start, then on to where ten minutes or so gets to.
     await p.locator('[data-play="watch-from"]').click();
     await p.locator('[data-sport-clock="synced"]').waitFor({ timeout: 20_000 });
@@ -125,7 +134,7 @@ const ONES = {
   }
   if (ONLY.includes("live")) {
     const got = one("nfl-in-overtime-now");
-    check(/live/i.test(got.other) && !/now/i.test(got.other), `on now, in overtime: "${got.other.replace(/\s*\n\s*/g, ", ")}"`);
+    check(/live/i.test(got.other) && !/OT\b|overtime|quarter|Q\d/i.test(got.other), `on now, in overtime: "${got.other.replace(/\s*\n\s*/g, ", ")}"`);
   }
   process.exit(failed ? 1 : 0);
 })().catch((e) => {

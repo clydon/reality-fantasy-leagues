@@ -30,6 +30,9 @@ const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const live = require("./sport-live-fixture");
+const tv = require("./sport-where");
+/** The first part of a game, as its board names it. */
+const FIRST = { nhl: "P1", ncaam: "H1" };
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
@@ -101,9 +104,8 @@ const check = (ok, what, detail = "") => {
     await p.locator("[data-sport-live-top]").waitFor({ timeout: 30000 });
     const from = await p.locator("[data-watch-from]").waitFor({ timeout: 30000 }).then(() => true, () => false);
     check(from && (await p.locator("[data-sport-score]").allTextContents()).every((t) => !/\d/.test(t)), "first time in: Watch from, no score shown");
-    if (from) await p.locator('[data-watch-other="live"]').click();
-    // Going live shows the score: it asks first (BACKLOG 471).
-    if (from) await p.getByRole("button", { name: "Show it" }).click();
+    // (It says the score shows when you start, so Watch live is the one tap.)
+    if (from) await tv.start(p, "live");
     await p.locator("[data-sport-score]").first().waitFor({ timeout: 30000 });
     await p.waitForFunction(() => document.querySelectorAll("[data-sport-score]").length === 2 && !/–/.test(document.querySelector("[data-sport-score]").textContent), null, { timeout: 30000 }).catch(() => {});
     const at = world.replay.at();
@@ -113,8 +115,8 @@ const check = (ok, what, detail = "") => {
     // A play may land between the read and the expectation: allow the state a minute either side.
     const near = [world.stateAt(at - 60_000), world.stateAt(at + 60_000)].map((s) => [world.away.id, world.home.id].map((id) => String(s.score[id] ?? 0)).join("-"));
     check(shown.join("-") === expect.join("-") || near.includes(shown.join("-")), `top: the score is the replay's (${shown.join("-")}, expected ${expect.join("-")})`);
-    const where = (await p.locator("[data-sport-where]").textContent()) ?? "";
-    check((SPORT === "mlb" ? /^(Top|Bot) \d+/ : /^(Q\d|OT|Halftime)/).test(where.trim()), `top: where the game is (${where.trim()})`);
+    const where = await tv.corner(p);
+    check((SPORT === "mlb" ? /^(Top|Bottom|Mid|End)/ : /^(Q\d|OT|Halftime)/).test(where.trim()), `top: where the game is (${where.trim()})`);
     const pins = await p.locator("[data-sport-bar] [data-pin]").count();
     const scoredSoFar = (() => {
       let n = 0;
@@ -184,7 +186,12 @@ const check = (ok, what, detail = "") => {
     await p.keyboard.press("Enter");
     const said = await p.locator("[data-chat-mine]", { hasText: "What a drive" }).waitFor({ timeout: 10000 }).then(() => true, () => false);
     check(said, "chat: what alex says lands in the chat, as theirs");
-    const { rows } = await pool.query("SELECT sports_event FROM chat_messages WHERE sports_league = $1 AND text = $2 ORDER BY created_at DESC LIMIT 1", [world.league, "What a drive"]).catch(() => ({ rows: [] }));
+    // (In the chat as it's sent, and kept a moment after.)
+    let rows = [];
+    for (let i = 0; i < 20 && !rows.length; i++) {
+      if (i) await p.waitForTimeout(400);
+      ({ rows } = await pool.query("SELECT sports_event FROM chat_messages WHERE sports_league = $1 AND text = $2 ORDER BY created_at DESC LIMIT 1", [world.league, "What a drive"]));
+    }
     check(rows.length === 1 && rows[0].sports_event === world.event, "chat: in the game's thread");
     await wide("chat");
     await shot("chat");
@@ -199,7 +206,7 @@ const check = (ok, what, detail = "") => {
       check(at === "Bottom 2nd", `sync: the bottom of the 2nd put in, the game's there (${at})`);
     } else {
       // A phone's number pad has no colon: the digits alone, the colon put in.
-      await tv.put(p, { part: FIRST, clock: "9:00" });
+      await tv.put(p, { part: FIRST[SPORT] ?? "Q1", clock: "9:00" });
       const typed = (await p.locator("[data-board] [data-tv-says]").innerText()).trim();
       check(typed === "9:00", `sync: 900 typed reads 9:00 (${typed})`);
       await shot("sync-clock");

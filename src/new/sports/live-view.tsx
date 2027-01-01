@@ -105,6 +105,8 @@ import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import { atYourMoment, bankSaid, betAnswers, momentGames, momentRace, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, yourNights, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { StartWord } from "@/lib/sports/make-game";
+import "@/play/motion.css";
+import "../watch/watch.css";
 import { headerWords, hereOnClock } from "@/lib/sports/watch-header";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md

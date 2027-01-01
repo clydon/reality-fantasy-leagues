@@ -273,11 +273,15 @@ const WORDS = Object.values(SAID).join("|");
         line: () => p.locator("[data-talk-here]").first().innerText().then((t) => t.replace(/\s+/g, " ").trim(), () => ""),
         /** Who's here opened, the couch's switch put to `to`, and the list put away. `at`: a picture of it. On a game it's a row on, under Who can join. */
         couch: async (to, at = null) => {
-          await p.locator("[data-here-open]").first().click();
-          await p.locator("[data-talk-here-list]").waitFor();
-          await wait(350);
-          const who = p.locator("[data-come-in-open]");
-          if (await who.count()) await who.click();
+          // (On an episode it's who's with you, in the top, and the switch is in what that opens.)
+          const top = p.locator("[data-watch-head] [data-who]");
+          await top.or(p.locator("[data-here-open]")).first().click();
+          if (!(await top.count())) {
+            await p.locator("[data-talk-here-list]").waitFor();
+            await wait(350);
+            const who = p.locator("[data-come-in-open]");
+            if (await who.count()) await who.click();
+          }
           await p.locator("[data-couch-switch]").waitFor();
           await wait(450);
           if (at) await own.shot(`${at}-was`);
@@ -286,7 +290,7 @@ const WORDS = Object.values(SAID).join("|");
           await wait(350);
           if (at) await own.shot(at);
           await p.mouse.click(W / 2, 30);
-          await p.locator("[data-talk-here-list], [data-come-in]").waitFor({ state: "detached" });
+          await p.locator("[data-talk-here-list], [data-come-in], [data-with]").waitFor({ state: "detached" });
         },
         /** Live, from wherever it opened. */
         toLive: async () => {

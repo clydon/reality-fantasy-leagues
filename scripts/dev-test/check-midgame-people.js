@@ -84,11 +84,11 @@ const text = (p, sel) => p.locator(sel).first().textContent({ timeout: 2500 }).t
 const there = (p, sel, timeout) => p.locator(sel).first().waitFor({ timeout }).then(() => true, () => false);
 const goes = (p, sel, timeout) => p.locator(sel).first().waitFor({ state: "detached", timeout }).then(() => true, () => false);
 const shot = (p, name) => p.screenshot({ path: path.join(OUT, `${name}.png`) });
-/** The phones' own clocks, moved with the replay's: someone who opens a live game is asked by how long ago its break was. */
+/** The phones' own clocks, moved with the replay's: someone who opens a live game is asked by how long ago its break was. (And touched as they are: twenty minutes with nobody's thumb on it covers everything.) */
 async function toMoment(w, at) {
   w.replay.set(at);
   w.skew = at - Date.now();
-  for (const b of browsers) await b.page.evaluate((k) => (localStorage.setItem("zt-skew", String(k)), (window.__skew = k)), w.skew).catch(() => {});
+  for (const b of browsers) await b.page.evaluate((k) => (localStorage.setItem("zt-skew", String(k)), (window.__skew = k), window.dispatchEvent(new PointerEvent("pointerdown"))), w.skew).catch(() => {});
 }
 async function onTheClock(b, w) {
   await b.page.context().addInitScript((k) => {

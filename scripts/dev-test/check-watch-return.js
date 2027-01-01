@@ -192,9 +192,11 @@ const check = (ok, what, detail = "") => {
     await shot("away");
     await pg.locator("[data-back-to]").click();
     await pg.waitForTimeout(1000);
-    check((await clockOf()) >= 300 && (await clockOf()) < 306 && !(await pg.locator("[data-away]").count()), "Back to 5:00: on from there", `at ${await clockOf()}s`);
+    check((await clockOf()) >= 300 && (await clockOf()) < 306 && !(await pg.locator("[data-away]").count()), "Back to 5:00: there", `at ${await clockOf()}s`);
+    check((await pg.locator("[data-stopped]").count()) === 1, "and it waits for her there: the top's yellow till she says go");
 
     // Paused, out, back: where she paused it.
+    await along.go(pg);
     await along.pause(pg);
     const paused = await clockOf();
     await close();
@@ -212,7 +214,7 @@ const check = (ok, what, detail = "") => {
     await away(200, false);
     await bar.locator("[data-watch-return-open]").click();
     await inside();
-    check((await clockOf()) === 300 && (await pg.locator("[data-stopped]").count()) === 1 && !(await pg.locator("[data-away], [data-gone]").count()), "paused, and back three hours on: where she paused it, nothing asked", `at ${await clockOf()}s`);
+    check((await clockOf()) === paused && (await pg.locator("[data-stopped]").count()) === 1 && !(await pg.locator("[data-away], [data-gone]").count()), "paused, and back three hours on: where she paused it, nothing asked", `at ${await clockOf()}s`);
 
     // X lets the bar go, and it stays gone.
     await close();

@@ -52,6 +52,7 @@ const go = async (p) => (await seen(p, "[data-go]").first().click(), await seen(
 const secs = (p) => p.locator("[data-watch-clock]").first().getAttribute("data-watch-clock").then(Number);
 /** The last of it that can be put in, and the little that's left let go by. */
 async function over(p) {
+  if (await seen(p, "[data-ended]").count()) return;
   await open(p);
   if (await seen(p, "[data-live-by]").count()) await seen(p, '[data-where] [data-copy="ads"]').click();
   await p.locator("[data-slider] input").fill(await p.locator("[data-slider] input").getAttribute("max"));

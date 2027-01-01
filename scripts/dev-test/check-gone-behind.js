@@ -60,8 +60,7 @@ const check = (ok, what, detail = "") => {
   if (!ok) failed++;
   console.log(`${ok ? "PASS" : "FAIL"}  ${what}${!ok && detail !== "" ? `  (${typeof detail === "string" ? detail : JSON.stringify(detail)})` : ""}`);
 };
-/** Home's Games, both ways in: the page its button opens (your games in a row, over the wall: a show's, so never read) and the sheet under it of what
- *  else is on; then the whole sheet of your games, a sport's matchups in it, over Home (?page=break). The sheet is left up. */
+/** Home's Games, both ways in: the page its button opens (your games in a row, over the wall: a show's, so never read); then the whole sheet of your games, a sport's matchups in it, over Home (?page=break). The sheet is left up. */
 async function gamesOf(b, settle) {
   const p = b.page;
   const said = async (sel) => (await p.locator(sel).last().innerText({ timeout: 2000 }).catch(() => "")).replace(/\s*\n+\s*/g, " · ");
@@ -69,15 +68,11 @@ async function gamesOf(b, settle) {
   await p.getByRole("button", { name: /^Games/ }).first().click();
   await p.locator("[data-games-page]").waitFor({ timeout: 30_000 });
   await settle();
-  const yours = await said("[data-games-yours]");
-  await p.locator("[data-games-more]").click();
-  await sheet();
-  await settle();
-  const others = await said("[role=dialog]");
+  const yours = await said("[data-games-page] [data-your-games]");
   await p.goto(`${BASE}/home?page=break`, { waitUntil: "load" });
   await sheet();
   await settle();
-  return { page: `${yours} | ${others}`, sheet: await said("[role=dialog]") };
+  return { page: yours, sheet: await said("[role=dialog]") };
 }
 /** Where two texts part, for a line that says so. */
 const apart = (a, b) => {
@@ -205,6 +200,7 @@ async function drafted(pool, w, d, jordan) {
     const squares = (await alex.call("GET", `/api/seasons/${world.seasonId}/games`)).body.games?.find((g) => g.squares)?.leagueId ?? null;
     const phone = async (who, base = BASE) => {
       const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, headers: world.headers, motion: "off" });
+      b.page.setDefaultNavigationTimeout(120_000); // (the dev server builds a page the first time it is asked for)
       phones.push(b);
       b.base = base;
       return b;
@@ -284,7 +280,7 @@ async function drafted(pool, w, d, jordan) {
       const from = world.replay.at();
       const before = await screens(b, "1-live");
       await p.goto(watch(b), { waitUntil: "load" });
-      await p.locator('[data-watch-other="live"]').click({ timeout: 40_000 });
+      await tv.start(p, "live");
       await p.locator('[data-sport-clock="live"]').waitFor({ timeout: 20_000 });
       await p.waitForTimeout(3000);
       const now = scoreAt(world.replay.at());
@@ -369,8 +365,8 @@ async function drafted(pool, w, d, jordan) {
       const b = await phone("sam");
       const p = b.page;
       await p.goto(watch(b), { waitUntil: "load" });
-      await p.locator('[data-watch-other="live"]').click({ timeout: 40_000 });
-      await p.locator("[data-watch-show]").click();
+      await p.locator('[data-copy="live"]').click({ timeout: 40_000 });
+      await p.locator('[data-play="watch-from"]').click();
       // His game at his own pace asks first: showing it counts it as watched there.
       const asks = await p.locator("[data-show-ask-show]").waitFor({ timeout: 15_000 }).then(() => true, () => false);
       check(asks, "holder: jumping to live asks first, for the game at his own pace");

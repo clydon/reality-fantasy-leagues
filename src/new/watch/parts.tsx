@@ -4,11 +4,9 @@
 // touched it. What each says is its page's (show/watch-along.tsx, sports/live-view.tsx); the rules of the clock are lib/game/tv-clock.ts's.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FastForward, Pause, Pencil, Play, X } from "lucide-react";
-import "@/play/motion.css";
 import { Avatar } from "../ui/bars";
 import { isBotSeat } from "../ui/bot-seats";
 import { FitFirst, FitLine } from "../ui/fit-line";
-import "./watch.css";
 
 export const RING = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
 export interface Who { id: string; name: string }

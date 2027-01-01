@@ -110,7 +110,7 @@ async function toMoment(w, at) {
   const to = Math.max(at, Date.now() + (w.skew ?? -Infinity));
   w.replay.set(to);
   w.skew = to - Date.now();
-  for (const b of browsers) await b.page.evaluate((k) => (localStorage.setItem("zt-skew", String(k)), (window.__skew = k)), w.skew).catch(() => {});
+  for (const b of browsers) await b.page.evaluate((k) => (localStorage.setItem("zt-skew", String(k)), (window.__skew = k), window.dispatchEvent(new PointerEvent("pointerdown"))), w.skew).catch(() => {});
 }
 const nowIn = (w) => Date.now() + w.skew;
 /** The watch along, live, or on a clock of their own (`at`: where they are). `said`: not till our server's been told of that clock. Put on the phone here and not by its own screen, which tells it as

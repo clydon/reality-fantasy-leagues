@@ -5,6 +5,8 @@
 //
 //   sam, Episode 4 on his own copy: start start-open start-typing start-slip start-part | first late rec-twice where where-past paused asleep asleep-where gone ended
 //   alex, Episode 6 on the air: start-live live where-live live-moved live-late
+//   sam with 2, 6 and 12 in it, and alex's start with 1, 2 and 10 games that lock as he does (both put into what the app reads, so nobody's made for it):
+//     people-2-start people-2 people-2-who people-2-paused, people-6…, people-12…, games-1 games-2 games-10
 //   --look: pictures alone, nothing checked
 //
 // Needs the dev server (BASE) on the same local database as AUTH_DATABASE_URL here; zt rows only, taken out after. Exits 1 with what was wrong.
@@ -62,6 +64,22 @@ async function look(p, name) {
   await p.waitForTimeout(150);
 }
 
+// Names of every length a couch has.
+const CROWD = ["Christopher", "Jo", "Priya", "Maximilian", "Dana", "Theo", "Nina", "Beatriz", "Omar", "Harriet", "Lee"];
+/** So many in it with you (you're one of them): one a little ahead, one behind, one stopped. */
+const crowd = (n, at) => CROWD.slice(0, n - 1).map((name, i) => ({ userId: `zt-crowd-${i}`, name, episode: 4, mode: "stream", at: Math.max(0, at + [1, -2, 200, 0, -150][i % 5] * 1000), running: i % 5 !== 3, ad: false }));
+/** What the app's read, with something put in it. */
+const put = async (p, re, change) => {
+  await p.unroute(re).catch(() => {});
+  await p.route(re, async (route) => {
+    const res = route.request().method() === "GET" && (await route.fetch().catch(() => null));
+    if (!res || !res.ok()) return route.continue().catch(() => {});
+    const body = await res.json();
+    change(body);
+    await route.fulfill({ response: res, json: body }).catch(() => {});
+  });
+};
+
 async function main() {
   const pool = new Pool({ connectionString: DB });
   const fx = await fixture.up(pool);
@@ -75,7 +93,7 @@ async function main() {
     const seen = (sel) => p.locator(sel).filter({ visible: true });
     const tap = async (sel, ms = 450) => { await seen(sel).first().click({ timeout: 10_000 }); await p.waitForTimeout(ms); };
     const go = async (n, saved = null, answer = null) => {
-      await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
+      await p.goto(`${BASE}/robots.txt`, { waitUntil: "load" });
       await p.evaluate(([sid, n, v, a]) => {
         for (const k of Object.keys(localStorage)) if (k.startsWith("gys-watch") || k.startsWith("gys-live-behind") || k === "gys.in-hand") localStorage.removeItem(k);
         if (v) localStorage.setItem(`gys-watch:${sid}:${n}`, JSON.stringify(v));
@@ -93,8 +111,24 @@ async function main() {
   /** A clock kept on the phone: this far in, left this many minutes ago. */
   const kept = (min, ago, { running = true, mode = "stream" } = {}) => ({ at: min * MIN, savedAt: Date.now() - ago * MIN, mode, clock: { at: min * MIN, since: running ? Date.now() - ago * MIN : null }, spot: { told: min * MIN, taps: [], back: 0, soon: 0, slowed: 0, still: 0 }, runtimeMs: 66 * MIN, told: true });
   try {
-    await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg', network = 'CBS' WHERE slug = 'zt-nd-survivor'`);
+    await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg', listing = coalesce(listing, '{}') || '{"network":"CBS"}' WHERE slug = 'zt-nd-survivor'`);
     const sam = await person("sam"), { p, go, tap, clock, slide, seen } = sam;
+    for (const n of [2, 6, 12]) {
+      if (!wants(...["-start", "", "-who", "-paused"].map((x) => `people-${n}${x}`))) continue;
+      const began = Date.now();
+      await put(p, /\/api\/seasons\/[^/]+\/watch(\/4)?\?/, (body) => "now" in body && (body.now = crowd(n, 9 * MIN + Date.now() - began)));
+      await go(4, null, { copy: "stream", lengths: { 4: 64 * MIN }, counts: false });
+      await look(p, `people-${n}-start`);
+      await tap('[data-start="join"]', 2500);
+      await look(p, `people-${n}`);
+      await tap("[data-watch-head] [data-who]", 700);
+      await look(p, `people-${n}-who`);
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(600);
+      await tap("[data-pause]", 900);
+      await look(p, `people-${n}-paused`);
+    }
+    await p.unrouteAll({ behavior: "ignoreErrors" });
     await go(4);
     await look(p, "start");
     if (wants("start-open", "start-typing", "start-slip")) {
@@ -146,12 +180,19 @@ async function main() {
     await look(p, "asleep-where");
     await go(4, kept(25, 8), { copy: "rec", lengths: {}, counts: false });
     await look(p, "gone");
-    await go(4, kept(65.8, 0), { copy: "stream", lengths: {}, counts: false });
+    await go(4, kept(65.8, 0), { copy: "stream", lengths: { 4: 66 * MIN }, counts: false });
     await p.waitForTimeout(16_000);
     await look(p, "ended");
-    if (!wants("start-live", "live", "where-live", "live-moved", "live-late")) return;
+    const games = [1, 2, 10].filter((n) => wants(`games-${n}`));
+    if (!games.length && !wants("start-live", "live", "where-live", "live-moved", "live-late")) return;
     await pool.query(`UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '12 minutes')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '12 minutes')::time WHERE id = $1`, [fx.seasonId]);
     const alex = await person("alex");
+    for (const n of games) {
+      await put(alex.p, /\/watch\/6\/locks/, (body) => (body.locks = Array.from({ length: n }, (_, i) => ({ ...body.locks[i % body.locks.length], leagueId: `${body.locks[i % body.locks.length].leagueId}${i || ""}`, name: ["Couch Cup", "The Long Weekend Pool", "Lineup League", "Jo"][i % 4] }))));
+      await alex.go(6);
+      await look(alex.p, `games-${n}`);
+    }
+    await alex.p.unrouteAll({ behavior: "ignoreErrors" });
     await alex.go(6);
     await look(alex.p, "start-live");
     await alex.tap("[data-start]", 1500);
