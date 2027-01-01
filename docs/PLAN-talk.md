@@ -1,6 +1,8 @@
 # Plan: talk as one conversation
 
-> **Status (2026-12-23, night): slices 1, 2 and 3 are written, on `talk-round` (folder rfl-release), joined with the old design's removal (a433e79ee), which goes live first.** Release 5.4, with its late-line fix, is joined in (00cbe463f).
+> **Status (December 31, 2026):** slices 1 to 4 are live (5.8, 5.13, and the one Chat in 5.21). Left: 5, answering, and 6, the notes (BACKLOG 850).
+>
+> *Before that:* **Status (2026-12-23, night): slices 1, 2 and 3 are written, on `talk-round` (folder rfl-release), joined with the old design's removal (a433e79ee), which goes live first.** Release 5.4, with its late-line fix, is joined in (00cbe463f).
 > **The user said yes to the three together (2026-12-23, 10:45 PM), the news first and what was said under it; the main session releases them from the branch `talk-1` (42b555766).** Checked: "What's been checked", under the slices. BACKLOG 850 to 859, migration **0510**. They're live (5.8, and their second release in 5.13). **Slice 4, the one Chat, is built on 5.13 and waits for the user's look** ([RELEASE-TALK-4.md](RELEASE-TALK-4.md)).
 
 **The user, 2026-12-23:** *"Chat; it feels disjointed. Discussions in watch alongs are lost."* Then, on the three ways: *"Chat Ill take your rec."*

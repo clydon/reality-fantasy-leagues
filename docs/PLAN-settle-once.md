@@ -1,6 +1,8 @@
 # Plan: settle once, read many
 
-> **Status (2026-12-17): step 1 done: live, and production's 42 games slimmed (34.9 MB) on the user's word.** Asked for by the user the day Vercel's free CPU ran out ("yes, push the
+> **Status (December 31, 2026):** steps 1, 2b, 3 and 4a are live. Left: step 7, one ask for what changed, designed.
+>
+> *Before that:* **Status (2026-12-17): step 1 done: live, and production's 42 games slimmed (34.9 MB) on the user's word.** Asked for by the user the day Vercel's free CPU ran out ("yes, push the
 > fixes and write up the redesign plan"; before it: "consider the user's intent (and the app's intent) because we could redesign how things
 > are done. I'm open to drastic changes as long as the app's overall vision remains"). The first fixes are live (d46ee7dc, [HOSTING.md](HOSTING.md)'s
 > Changelog 2026-12-17); so is step 0.1, the restore fix (a283be9d, pushed with this plan: "yes, push the restore fix and plan, then start

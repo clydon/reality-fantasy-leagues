@@ -1,6 +1,8 @@
 # Plan: the watch along's talk, and the screen around it
 
-> **Status (2026-12-23): built, and the user said yes ("release the watch along")** to the film at
+> **Status (December 31, 2026):** live since 5.2, December 23; a tap with no signal since 5.20.
+>
+> *Before that:* **Status (2026-12-23): built, and the user said yes ("release the watch along")** to the film at
 > https://claude.ai/artifact/3K3TLSeupxETJsrvYrBFxG. Branch `watch-along-build`, over release 5; it goes out in a release of its own once that's
 > live: [RELEASE-WATCH-ALONG.md](RELEASE-WATCH-ALONG.md). The slices were built 1, 4, 2, 3, 5, 6, then the shelf (below). **Next: a tap made with
 > no signal** (BACKLOG 723 to 725).

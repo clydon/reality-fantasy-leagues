@@ -1,6 +1,8 @@
 # Scoring: one page, everywhere (the page spec)
 
-> **Status (2026-12-24): release 1 is live (5.7); release 2, changing the points, is built and waits for the user's yes** ([RELEASE-SCORING-2.md](../RELEASE-SCORING-2.md), "Release 2, as it's built" at the end). Release 1: ([RELEASE-SCORING-1.md](../RELEASE-SCORING-1.md); the story: https://claude.ai/artifact/Vf73RJcbAedV1DVfEJE1pu). The user: "Scoring I pick Big Numbers." Release 1 is `src/new/show/scoring-page.tsx`, over `src/lib/game/scoring-page.ts`. The brief: the user's words of 2:33 PM, and their four of about 3:20 (below). BACKLOG 830 to 836.
+> **Status (December 31, 2026):** releases 1 and 2 are live (5.7 and 5.13, December 24). Left: 3 to 6 (BACKLOG 831); of step 5, points saved with a name are built.
+>
+> *Before that:* **Status (2026-12-24): release 1 is live (5.7); release 2, changing the points, is built and waits for the user's yes** ([RELEASE-SCORING-2.md](../RELEASE-SCORING-2.md), "Release 2, as it's built" at the end). Release 1: ([RELEASE-SCORING-1.md](../RELEASE-SCORING-1.md); the story: https://claude.ai/artifact/Vf73RJcbAedV1DVfEJE1pu). The user: "Scoring I pick Big Numbers." Release 1 is `src/new/show/scoring-page.tsx`, over `src/lib/game/scoring-page.ts`. The brief: the user's words of 2:33 PM, and their four of about 3:20 (below). BACKLOG 830 to 836.
 > The story: https://claude.ai/artifact/Dsyyc6U1qtLSjDgPY19Mug. To tap through: https://claude.ai/artifact/MgBEGvchu5mGE6bBwBA2tm. The recommendation was By worth; the user picked Big numbers, so that's what's built.
 > The lab: `src/new/dev/scoring-lab/` (`/home/scoring-lab`), or with no server `scripts/dev-test/scoring-lab-world.js`, then `scoring-lab-static.js [--try]` and `scoring-lab-shots.js`. Today's screens: `scoring-before-shots.js`.
 

@@ -1,6 +1,8 @@
 # Plan: a show's night on the couch
 
-> **Status (2026-12-23, 9 AM): the drawing is open again; only slice 0 (the words) is built, on branch `guests`.** The user turned the first drawing down: "Hourglass looks tacky. It was a figurative design pattern, not
+> **Status (December 31, 2026):** overtaken by [PLAN-show-nights.md](PLAN-show-nights.md), December 27. Slice 0, how each moment is asked and told (migration 0499), is live and used there; nothing else here was built.
+>
+> *Before that:* **Status (2026-12-23, 9 AM): the drawing is open again; only slice 0 (the words) is built, on branch `guests`.** The user turned the first drawing down: "Hourglass looks tacky. It was a figurative design pattern, not
 > literal. Also the UI looks misleading, you make your prediction and it looks like it's the definitive answer." Then, on the new one: "each show has 3 main things to predict. Then the fourth tile is an 'other'", "other predictions that players
 > manually make could appear", "they need to be able to collapse when game tiles open and vise versa", "how does a user get to the cast view", and "we are still in the spitballing phase so nothing is concrete".
 > **What's settled:** no hourglass; a guess never looks like what happened; about three main things from the show, and an Other for the obscure ones; everything folds so the talk keeps its room; the cast is always reachable. **What isn't:** how many tiles, how they're laid out, where

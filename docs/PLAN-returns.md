@@ -1,6 +1,8 @@
 # Plan: somebody who leaves and comes back
 
-> **Status (2026-12-24):** built on branch `returns`, steps 1 to 4, over looks-live (1fa217899); not released. The user has seen
+> **Status (December 31, 2026):** live since 5.20, December 25.
+>
+> *Before that:* **Status (2026-12-24):** built on branch `returns`, steps 1 to 4, over looks-live (1fa217899); not released. The user has seen
 > [the story](https://claude.ai/artifact/GAYJihhVUFRtuJ3iebiH4J) (`story-returns.js`) and said yes to all five answers below on December 24, 2026, at 5:38 PM. To go live December 25, joined onto
 > release 5.19. What was built, and where it differs from the plan, is under "As built". BACKLOG 778, 912 to 916.
 

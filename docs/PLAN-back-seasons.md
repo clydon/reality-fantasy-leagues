@@ -1,6 +1,8 @@
 # Plan: the back seasons of Survivor and The Challenge
 
-> **Status (2026-12-24):** begun, on branch `library-3` (off `library-live`, release 5.12). The state of each part is at the end. No season's results are in this repo, here or anywhere: counts and seasons only.
+> **Status (December 31, 2026):** the seasons are made and checked ("State", below), and some are up; the rest waits, as all library research has been stopped by the user since December 25.
+>
+> *Before that:* **Status (2026-12-24):** begun, on branch `library-3` (off `library-live`, release 5.12). The state of each part is at the end. No season's results are in this repo, here or anywhere: counts and seasons only.
 
 The user, December 24: "Also for the library I want to get as many challenge and survivor seasons added".
 

@@ -1,6 +1,8 @@
 # Plan: sports in good shape, technically and in design
 
-> **Phase 2 (2.1 to 2.8) merged and live:** 2.1 to 2.6 on 2026-11-20 (d4e594cf); 2.7, 2.8 and 2.8's design round on 2026-11-21
+> **Status (December 31, 2026):** Phases 0 to 2 are live, and much of Phase 4's design came with release 5 (December 23). Left: Phase 3, a whole recorded season replayed.
+>
+> *Before that:* **Phase 2 (2.1 to 2.8) merged and live:** 2.1 to 2.6 on 2026-11-20 (d4e594cf); 2.7, 2.8 and 2.8's design round on 2026-11-21
 > (1484417a; migration 0312, additive, applied by the build without a rehearsal on the user's word). Next is 4.1, then Phase 3.
 >
 > **Status (2026-11-20): Active, Phase 0 and Phase 1 done but 1.1's screens, merged and live** (f1488cf1..ba8f3a8e, deployed

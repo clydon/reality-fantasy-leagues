@@ -1,6 +1,8 @@
 # Plan: picking by the numbers (the people's stats, for sports and shows)
 
-> **Status (2026-11-30, evening): being built on branch `player-stats`** (Phases 1-3 and the first pick: "Built so far" below; the
+> **Status (December 31, 2026):** live since early December. One leftover: BACKLOG 312.
+>
+> *Before that:* **Status (2026-11-30, evening): being built on branch `player-stats`** (Phases 1-3 and the first pick: "Built so far" below; the
 > rest is BACKLOG 312). **Earlier the same day: a plan with its design drawn, waiting on the user's look.** It combines five older stats plans into one, on
 > today's app (Make a game, a sports game's own page, the league's pages). The design went through the human walkthrough session:
 > the walk as it is (WALKTHROUGH.md round 15), Perception-First Design, the journey

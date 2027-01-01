@@ -1,6 +1,8 @@
 # Sports polish: NFL first
 
-**Status (2026-11-29):** a plan, not started. The next work after the casual-backend release (bf544832), before anything else in
+> **Status (December 31, 2026):** steps 0 to 6 built and live, November 29; what it noticed is in BACKLOG.
+
+*Before that:* **Status (2026-11-29):** a plan, not started. The next work after the casual-backend release (bf544832), before anything else in
 the backlog's sports groups.
 
 ## The direction (the user, 2026-11-29)

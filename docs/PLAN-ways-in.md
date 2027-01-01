@@ -1,6 +1,8 @@
 # The ways in: a party, a game, a couch
 
-> **Status (2026-12-24, evening): the user said yes, and slices 1a, 1b and 2 are being built,** a branch a slice, each on the one before (`ways-1a`, `ways-1b`, `ways-2`), from release 5.18 with the show pages joined (903c1971c). Nothing's live. The story the user reads: [A party, a game, a couch](https://claude.ai/artifact/V2UXRppd3bKd8GJWzJU38i) (private). Its source: [design-round/ways-in/](design-round/ways-in/) (`draw.js` draws `screens.jsx`;
+> **Status (December 31, 2026):** slices 1a and 1b are live: a game you can be in by itself (5.20) and an invite that's only the game (5.21). Slice 2, a game's own link, was built on `ways-2` and never released.
+>
+> *Before that:* **Status (2026-12-24, evening): the user said yes, and slices 1a, 1b and 2 are being built,** a branch a slice, each on the one before (`ways-1a`, `ways-1b`, `ways-2`), from release 5.18 with the show pages joined (903c1971c). Nothing's live. The story the user reads: [A party, a game, a couch](https://claude.ai/artifact/V2UXRppd3bKd8GJWzJU38i) (private). Its source: [design-round/ways-in/](design-round/ways-in/) (`draw.js` draws `screens.jsx`;
 > [design.md](design-round/ways-in/design.md) says why each screen is as it is). Files and lines are as of aa60ed8ef.
 
 **The user, 2026-12-24,** having sent somebody a week of NFL picks: "did I accidentally invite this user to our couch or just the game?" It was both. "We should default to just this game then have an explicit "invite to couch too?" ... sometime you have a

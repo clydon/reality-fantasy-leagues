@@ -1,5 +1,7 @@
 # Plan: a sport is a show, built (Casual first, Round 1)
 
+> **Status (December 31, 2026):** live since November 29 (bf544832); a league's pages have been drawn again since (release 5, 5.13).
+
 The user, 2026-11-29: "Let's do the views first then reddit." The design is Round 1, approved: approach B (motion, 2026-11-27), the
 open questions answered "yes to all" on 2026-11-29 (decisions.md: a tap on a side starts the couch's one-game Pick'em; four tabs).
 Branch `casual-backend`, after the sports live view (PLAN-live-view.md slices 1-2); Reddit (its slices 3-4) comes after this.

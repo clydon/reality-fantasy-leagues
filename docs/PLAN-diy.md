@@ -1,6 +1,8 @@
 # Plan: free and do-it-yourself, so a couch never depends on one person or on our bot
 
-> **Status (2026-12-14): Discovery done and the direction settled with the user (12 decisions). Round 1, episode results, is
+> **Status (December 31, 2026):** e3-midseason is merged and live, with Check the results and a show's own sources in it. Round 1, results with your own ChatGPT, still has to be wired up.
+>
+> *Before that:* **Status (2026-12-14): Discovery done and the direction settled with the user (12 decisions). Round 1, episode results, is
 > designed; its screens are built on made-up states and the link code is built and tested; none of it is wired to the
 > server. Committed on e3-midseason, not pushed. What's left is listed under "Round 1 ... what's built and what's left".** The inventory and the research below are
 > facts as of this date; "The shape" is a proposal; "Decisions" fills in as the user answers. Takes over the do-it-yourself half

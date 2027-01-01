@@ -1,6 +1,8 @@
 # Start a game, redone: the wizard, the engine it reaches, and short games with an archive
 
-> **Status (2026-11-19): Active.** Rounds 1-5, B1-B4, E1, E2 and E3's first slice merged and live 2026-11-19 (4ddae7a7). Next: C8, then the rest of E3 (BACKLOG 94, s45, BACKLOG 84, BACKLOG 42's two parts, cast properties chunk 7), then E5-E10. The Rounds' 'waiting on the user's review' lines are history.
+> **Status (December 31, 2026):** its rounds are live, and Start a game itself has been built again since (5.23). Left: C8, the rest of E3, E5 to E10.
+>
+> *Before that:* **Status (2026-11-19): Active.** Rounds 1-5, B1-B4, E1, E2 and E3's first slice merged and live 2026-11-19 (4ddae7a7). Next: C8, then the rest of E3 (BACKLOG 94, s45, BACKLOG 84, BACKLOG 42's two parts, cast properties chunk 7), then E5-E10. The Rounds' 'waiting on the user's review' lines are history.
 
 The user, 2026-11-17:
 - "I really want to prioritize the create a game wizard. But with that probably should be remaining engine ideas, and related

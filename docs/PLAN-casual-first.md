@@ -1,6 +1,8 @@
 # Brief: casual first (a sport is a show, the night in the order people use it, where you stand)
 
-> **Status (2026-11-26): a brief, not started.** (2026-11-30: Part C, a show's stats as sports standings, is now
+> **Status (December 31, 2026):** its rounds were designed, built and released from November 29 on (bf544832), and most of their screens have been drawn again since. Kept for the user's words.
+>
+> *Before that:* **Status (2026-11-26): a brief, not started.** (2026-11-30: Part C, a show's stats as sports standings, is now
 > [PLAN-player-stats.md](PLAN-player-stats.md).) The user's notes of 2026-11-26, organized by Claude and then settled with the
 > user in an interview the same day. The interview's answers below are the user's decisions; nothing is designed yet. Each round
 > designs its part through [DESIGN-PROCESS.md](DESIGN-PROCESS.md) and pauses for the user. **Next: Round 1, a sport is a show**

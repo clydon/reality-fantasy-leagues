@@ -1,6 +1,8 @@
 # Plan: a cast of teams of two (The Amazing Race 39)
 
-> **Status (2026-12-24):** its file is made and checked (`~/.gys/library/the-amazing-race-39`): 13 teams with their official photos, 307 results over 12 episodes, 12 write-ups. Tried for real on a copy of the December 22 backup: the 26
+> **Status (December 31, 2026):** what it needs is live with the library (5.12). Putting the teams in on the site waits for the user's word (BACKLOG 903).
+>
+> *Before that:* **Status (2026-12-24):** its file is made and checked (`~/.gys/library/the-amazing-race-39`): 13 teams with their official photos, 307 results over 12 episodes, 12 write-ups. Tried for real on a copy of the December 22 backup: the 26
 > come out, the teams go in, and a second try has nothing to add. Steps 1 to 4 below are done; 5 to 7 wait for the user's look at the library's first five. What it needed is on `library-next`, joined into the library's release.
 > BACKLOG 903. The season is on the site as 26 people, its own rulebook says 13 teams of two (`cast.unit: "pairs"`), and the card for a face shows two people together.
 

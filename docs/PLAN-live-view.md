@@ -1,5 +1,7 @@
 # Plan: the live view for shows and sports, with Reddit's comments
 
+> **Status (December 31, 2026):** live since November 29 (bf544832); the watch along has been built again since (December 4, and 5.2).
+
 The user, 2026-11-29: "move on to the live view page making sure it works for both shows and sports (We also want to get the
 reddit comments in)". Branch `casual-backend`, after Tonight E (PLAN-tonight-e.md).
 

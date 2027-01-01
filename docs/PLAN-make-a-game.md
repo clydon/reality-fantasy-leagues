@@ -1,6 +1,8 @@
 # Make a game: the build
 
-**Status (2026-11-30):** steps 1 to 5 built (step 4's story: claude.ai artifact YKsh691e6yNMGUErvgdPcG; step 5's: see BACKLOG 179). The design is docs/design-round/make-a-game-journey.md (rounds 1 to 6, the user's
+> **Status (December 31, 2026):** steps 1 to 5 live since early December; its leftovers are in BACKLOG, "Make a game on the game you're watching".
+
+*Before that:* **Status (2026-11-30):** steps 1 to 5 built (step 4's story: claude.ai artifact YKsh691e6yNMGUErvgdPcG; step 5's: see BACKLOG 179). The design is docs/design-round/make-a-game-journey.md (rounds 1 to 6, the user's
 decisions in it) and its story (claude.ai artifact ERnGMvZqGbUAQ3B3vF3wVi). BACKLOG 298, 299, 301, 302 and 179 are its parts.
 
 ## What's decided (from the journey)

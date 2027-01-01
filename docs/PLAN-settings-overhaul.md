@@ -1,6 +1,8 @@
 # Settings: the overhaul
 
-> **One door (2026-12-23): built on branch `settings-one-door`, not released. Read this part first.** The user, for the third time:
+> **Status (December 31, 2026):** One door is live since 4.3 (December 23), and a game's settings as one page since 5.23. Left: Round 5, the site admin's desk.
+>
+> *Before that:* **One door (2026-12-23): built on branch `settings-one-door`, not released. Read this part first.** The user, for the third time:
 > "confusing that there are two; the gear and the profile pic ... look at any 'settings' menu ... wordy does not solve the issue."
 > The round, its reasons, every menu's verdict and the walks: [design-round/settings-one-door.md](design-round/settings-one-door.md).
 >

@@ -1,6 +1,8 @@
 # Play: the games' own place
 
-> **The page drawn again (2026-12-25), built on branch `games-home` over `start-wall`, not live:** "Games, drawn again" below says what it is now. It goes live with the new Start a game,
+> **Status (December 31, 2026):** live: slices 1 to 4 in release 5 (December 23), the page drawn again in 5.23, one show picker in 5.28, Play live at its top in 5.61. Slices 6 and 7 are open.
+>
+> *Before that:* **The page drawn again (2026-12-25), built on branch `games-home` over `start-wall`, not live:** "Games, drawn again" below says what it is now. It goes live with the new Start a game,
 > whose wall it stands on. The page of December 23 it replaces is described under "Games, as built", for its reasons; how a season's played back and kept is still as that says.
 >
 > **Status (2026-12-23): slices 3, 4 and most of 5 are built on branch `games-page`, over release 5, not merged** ("Games, as built", below;
