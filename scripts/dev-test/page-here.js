@@ -191,7 +191,13 @@ const ENTRY = `
     useEffect(hearBack, []);
     return children;
   }
-  createRoot(document.getElementById("root")).render(
+  // A fault says which part of the page it was in, and whether React got over it by itself.
+  const fault = (how) => (e, info) => {
+    const said = e instanceof Error ? e : new Error(String(e));
+    said.stack = how + ": " + said.message + (info?.componentStack ?? "").split("\\n").slice(0, 14).join("\\n").replace(/ \\(http[^)]*\\)/g, "");
+    how === "caught" ? console.error(said.stack) : reportError(said);
+  };
+  createRoot(document.getElementById("root"), { onUncaughtError: fault("the page went down"), onCaughtError: fault("caught"), onRecoverableError: fault("got over") }).render(
     <Router><QueryProvider><MotionProvider>${INSTALLED ? "<PhoneBack signedIn={!!globalThis.__ME} />" : ""}<NewShell><App>{(me) => (
       <SessionProvider me={me}><KeptReads who={me.id} hidden={me.face?.hidden ?? null}>
         ${OUTBOX ? "<OutboxHost who={me.id} />" : ""}
