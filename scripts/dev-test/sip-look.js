@@ -267,9 +267,7 @@ async function look(world, users, couchId, size) {
       if (world.kind === "show") {
         await page.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [`gys-watch:${world.seasonId}:${world.n}`, { at, mode: "stream", clock: { at, since: Date.now() }, savedAt: Date.now(), runtimeMs: world.runtime * MIN }]);
         await page.goto(`${process.env.BASE}/show/${world.seasonId}/tonight?page=watch&ep=${world.n}`);
-        await page.locator("[data-watch-start] button").first().waitFor();
-        await phone.quiet();
-        await page.locator("[data-start-carry], [data-start-foot] button").first().click();
+        // (Left a moment ago, it just goes on: there's nothing to start.)
       } else await page.goto(`${process.env.BASE}/home?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}&go=live`);
       const night = page.locator("[data-night]").first();
       await night.waitFor({ timeout: 30_000 });
