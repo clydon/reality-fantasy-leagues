@@ -273,6 +273,38 @@ test("the rules the opener doesn't show: a missed heave isn't an attempt, a doub
   assert.deepEqual([jump.kind, jump.unit, after.unit], ["jump-ball", miss.unit, miss.unit]);
 });
 
+// ESPN files a travel as its own type, and one in three says only "… traveling" (111 of 314 in 314 NBA games): each is the player's turnover as
+// it happens, once, and the foul, goaltending or kicked ball that isn't one stays what it is.
+test("a travel is a turnover when it happens, however it's worded, and the final doesn't count it again", () => {
+  const plays = [
+    { type: "Traveling", text: "Al Able traveling", team: { id: "1" }, who: ["a1"] },
+    { type: "Jump Shot", text: "Di Dunn misses 12-foot jumper", team: { id: "2" }, shootingPlay: true, pointsAttempted: 2, who: ["h2"] },
+    { type: "Defensive Rebound", text: "Al Able defensive rebound", team: { id: "1" }, who: ["a1"] },
+    { type: "Traveling", text: "Al Able traveling turnover", team: { id: "1" }, who: ["a1"] },
+    // An offensive foul is two plays, the foul and its turnover.
+    { type: "Offensive Foul", text: "Cy Cole offensive foul", team: { id: "2" }, who: ["h1"] },
+    { type: "Offensive Foul Turnover", text: "Cy Cole turnover", team: { id: "2" }, who: ["h1"] },
+    { type: "Kicked Ball", text: "Di Dunn kicked ball violation", team: { id: "2" }, who: ["h2"] },
+    { type: "Double Dribble Turnover", text: "Bo Baker double dribble turnover", team: { id: "1" }, who: ["a2"] },
+    { type: "5-Second Turnover", text: "5 second violation", team: { id: "2" } },
+  ];
+  const game = made(plays);
+  const read = basketball.readPlays(game);
+  const count = (x) => Object.fromEntries(Object.entries(basketball.reduce(x).lines).map(([who, l]) => [who, l.TO ?? 0]));
+  assert.deepEqual(count(read), { a1: 2, h2: 0, h1: 1, a2: 1 });
+  assert.equal(read[0].kind, "turnover");
+  assert.notEqual(read[1].unit, read[0].unit, "the other side's ball");
+  // The final box score says the same: its correction has nothing to add.
+  const over = structuredClone(game);
+  over.header.competitions[0].status.type = { state: "post", completed: true };
+  const line = (who, name, to) => ({ athlete: { id: who, displayName: name }, stats: [`${to}`] });
+  over.boxscore.players[0].statistics[0] = { labels: ["TO"], athletes: [line("a1", "Al Able", 2), line("a2", "Bo Baker", 1)] };
+  over.boxscore.players[1].statistics[0] = { labels: ["TO"], athletes: [line("h1", "Cy Cole", 1), line("h2", "Di Dunn", 0)] };
+  const end = basketball.timeline(over);
+  assert.deepEqual(count(end), { a1: 2, h2: 0, h1: 1, a2: 1 });
+  assert.deepEqual(end.filter((p) => p.final).flatMap((p) => Object.values(p.deltas)).filter((d) => d.TO), []);
+});
+
 test("Basketball's defaults are data the spec reads: Yahoo's points and categories, slots of its positions, daily locks", () => {
   const d = defaultsFor("basketball");
   assert.equal(d.sport, "basketball");
