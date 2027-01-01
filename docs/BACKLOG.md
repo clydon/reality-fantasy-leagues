@@ -264,6 +264,9 @@ What the user sends from December 28 on, in their words, written down and not lo
 - **1230** **A slider for where you are in the episode, with a sticky mark where you left off.** "Worth designing a Slider component for setting your position with a sticky "where you left off" marker in the slider? Looking for genuine thoughts" (January 1, 1:17 AM, on the drawing's "Your TV says", opened from "You were last here at 24:10" and showing 44:10.)
   
   Yes, for shows. Falling asleep and coming in part way through are big moves of unknown size, and a bar is what every player has. It's coarse (on a phone a few pixels is about a minute), so it takes the place of −1 min and +1 min and the 10-second buttons finish it; the number can still be tapped and typed. One mark, where you left off: it sticks, its words can be tapped, and the sheet opens there and not where the clock ran on to. Past it, the bar says how much is being opened. Nothing moves until Done. Nothing else on the bar (moments ahead give things away). Not in a game: the bar's end would give overtime away. The thin bar along the top stays for looking at. Being drawn with 1229. Built as the app's one slider: there are six hand-made ones now (answer-controls, cast, score-stages, race-chart, span-range, desk art). (Pictures, on this PC only: 1230-1.jpg.)
+- **1231** **Award shows: the Oscar ballot everybody prints for a party, but better.** "Lots of online resource of "Oscar ballots" for party prediction games. We kinda want ours to have that game mode of that essence but better" (January 1, 1:22 AM.)
+  
+  It's the first game of the award shows' ten already ("Pick the winners": a ballot, long shots worth more, the last award that told two people apart settles a tie). What the ballots people print and the ones online do is being looked at for what to take and what to beat, and goes to both award agents (.gys/small/awards/).
 <!-- thursday: new ones go above this line -->
 
 ---
