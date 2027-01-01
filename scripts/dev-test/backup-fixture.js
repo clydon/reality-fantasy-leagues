@@ -332,6 +332,7 @@ async function beside(pool, { one, me, ann, classic, roster, couch, season, book
     [couch]
   )).id;
   await q(`INSERT INTO midgame_call_answers (call_id, who, user_id, answer, moment) VALUES ($1, $2, $2, 'yes', now()), ($1, 'bot:Ada', NULL, 'no', NULL)`, [midgame, ann]);
+  await q(`INSERT INTO midgame_asks (couch_id, league, event_id, user_id, kind, moment, call_id) VALUES ($1, 'football/zt', 'zt-1', $2, 'football-line', now(), $3), ($1, 'football/zt', 'zt-1', $2, 'football-first', now(), NULL)`, [couch, ann, midgame]);
 
   // The couch's room for a league (0314): a message, how far ann has read, and the lap it's the message of (0452).
   const room = (await one(

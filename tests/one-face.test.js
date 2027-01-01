@@ -70,6 +70,7 @@ const NOT_OURS = {
   "src/new/show/every/people.tsx#TwoPage": "side by side: a tap swaps who's on that side",
   "src/new/hub/couch-pages.tsx#StatRow": ROW,
   "src/new/hub/couch-pages.tsx#ShowRecap": ROW,
+  "src/new/show/night/pages.tsx#ListPage": ROW,
   "src/new/show/episodes.tsx#SeenRow": ROW,
   "src/new/show/every/home.tsx#LeaderPlate": ROW,
   "src/new/show/every/home.tsx#StatRow": ROW,

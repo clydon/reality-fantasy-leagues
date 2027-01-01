@@ -7,6 +7,7 @@
 //   node scripts/dev-test/plays-well.js check [game]                the rules here against the real engine (state-logic.js, game-spec): the same seasons, teams and answers, the same totals
 //   node scripts/dev-test/plays-well.js lead                        what each show here would lead with, by rule, and the facts that say so
 //   node scripts/dev-test/plays-well.js ticket [show] [people]      somebody who puts a ticket on every episode: how many of a hundred they win, by the most one pays and how they go about it
+//   node scripts/dev-test/plays-well.js pays [show] [people]        the betting pool: what each point bet makes, by question, as it paid before 2027-01-01 and now (by who keeps doing it)
 //   node scripts/dev-test/plays-well.js hearts [show] [people]      All together: how many in a hundred lose with that many hearts, and how many lives.js gives
 //   node scripts/dev-test/plays-well.js never [show] [people]       somebody who never answers: how they do with nothing, the favorite or a guess put in for them (--of=sheet,picks --others=casual --soft=2.5)
 //   node scripts/dev-test/plays-well.js people [show]               how well the made-up people guess, which everything else rests on
@@ -27,7 +28,7 @@
 // did (they're spoilers). "What happens next?" makes its questions with the app's own code and keeps them in .ui-atlas/plays-well/ (ignored): the first run of a show takes about half a minute.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 const { evenLives } = require("../../src/lib/game/start-gallery/lives.js");
-const { nameTimes, yesNoTimes, ticketTimes } = require("../../src/lib/game/likely.js");
+const { nameTimes, likeliest, yesNoTimes, ticketTimes } = require("../../src/lib/game/likely.js");
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -514,7 +515,9 @@ const bank = (o) => (c) => {
     const n = inAt(s, e).length, right = Object.fromEntries(ids.map((id) => [id, Q[id].right(s, e)]));
     // Fair: a name pays half of how many are left (so twice as good as a blind guess comes out even), a yes or no 1.4 times. Nothing to bet on the last night, when all but the winner are right.
     const before = Array.from({ length: e - 1 }, (_, j) => j + 1), often = (id) => (1 + sum(before, (x) => (Q[id].right(s, x)[0] === "yes" ? 1 : 0))) / (e + 1), many = (id) => { const k = before.map((x) => Q[id].right(s, x).length).filter(Boolean); return (1 + sum(k)) / (1 + k.length); };
-    const payLikely = (id, a) => (id === "idol" && !sure(s) ? yesNoTimes(comes(s, about(s, "idol")) ?? 0.25, a === "yes") : nameTimes({ of: n, usual: usually(s, id === "boot" && !s.stays ? "boot" : about(s, id)).many, last: id === "boot" && e === s.last && !s.stays }));
+    // Who something happens to pays less once somebody keeps doing it (ask[].record): how often the likeliest person still in has, out of the episodes it's happened in.
+    const again = (k) => { const nights = before.map((x) => moment(s, x, k)).filter((r) => r.length); return likeliest({ times: inAt(s, e).map((p) => nights.filter((r) => r.includes(p)).length), seen: nights.length, of: n, usual: usually(s, k).many }); };
+    const payLikely = (id, a) => { const k = id === "boot" && !s.stays ? "boot" : about(s, id); return id === "idol" && !sure(s) ? yesNoTimes(comes(s, about(s, "idol")) ?? 0.25, a === "yes") : nameTimes({ of: n, usual: usually(s, k).many, last: k === "boot" && e === s.last, best: k === "boot" || o.was ? 0 : again(k) }); };
     const pay = (id, a) => (o.app ? payLikely(id, a) : o.likely ? (id === "idol" ? Math.min(4, Math.max(1.1, 0.95 / (a === "yes" ? often(id) : 1 - often(id)))) : Math.max(1.5, n / 2 / many(id))) : o.pays ? o.pays[id] : o.fair ? (id === "idol" ? 1.4 : Math.max(1.5, n / 2)) : flat[id]);
     c.who.forEach((k, i) => {
       if (away(c, i, e) || ((o.fair || o.likely) && e === s.last && !s.stays)) return;
@@ -646,7 +649,7 @@ const WEEK = { each: 5, order: "blind", start: 3, refill: true }, TR = ["form", 
 const G = {
   fantasy: { does: "Pick 5, play 3 an episode; what they do scores", play: team(WEEK), tricks: [...TR, "copy"] },
   "fantasy+fewer": { does: "once fewer than six are left, half of them play (five or four: two; three: one)", play: team({ ...WEEK, fewer: true }) },
-  "h2h+fewer": { does: "the same", play: team({ ...WEEK, h2h: {}, fewer: true }) },
+  "h2h+before": { does: "as many play right to the end, as it was till 2027", play: team({ ...WEEK, h2h: {} }) },
   "fantasy+three": { does: "pick 3 and all 3 count, somebody new when one goes", play: team({ ...WEEK, each: 3, start: null }) },
   "fantasy+best3": { does: "5 each, the best 3 count by themselves, somebody new when one goes", play: team({ ...WEEK, start: null, best: 3 }) },
   "fantasy+swap": { does: "pick 3, all 3 count, and change one each episode", play: team({ ...WEEK, each: 3, start: null, swap: true }) },
@@ -656,8 +659,8 @@ const G = {
   teams: { does: "Fantasy league in two sides", play: team({ ...WEEK, sides: true }) },
   race: { does: "Fantasy league, first to 100", play: team({ ...WEEK, race: 100 }) },
   "race+200": { does: "first to 200", play: team({ ...WEEK, race: 200 }) },
-  h2h: { does: "Fantasy league, somebody to beat each episode; the top two play the finale", play: team({ ...WEEK, h2h: {} }), tricks: [...TR, "copy"] },
-  "h2h+nofinal": { does: "no final: most wins", play: team({ ...WEEK, h2h: { final: false } }) },
+  h2h: { does: "Fantasy league, somebody to beat each episode; the top two play the finale. Never more than half of who's left play", play: team({ ...WEEK, h2h: {}, fewer: true }), tricks: [...TR, "copy"] },
+  "h2h+nofinal": { does: "no final: most wins", play: team({ ...WEEK, h2h: { final: false }, fewer: true }) },
   draft: { does: "Take turns picking 3; what they do scores; somebody new when one goes", play: team({ each: 3, order: "snake", refill: true }) },
   "draft+before": { does: "nobody new", play: team({ each: 3, order: "snake" }) },
   few: { does: "Pick any 3 in private; what they do scores", play: team({ each: 3, order: "blind" }) },
@@ -919,7 +922,7 @@ function check(S, only) {
   const teamOf = (L, teams) => teams.forEach((t, i) => t.forEach((p) => { const c = L.st.castaways.find((x) => x.id === L.id.get(p)); c.ownerIds = [...new Set([...(c.ownerIds || []), `s${i}`])]; }));
   const WAIVE = { extras: undefined };
   /** A bet that goes by how likely it is, told what usually happens on this show (the app does it as the game's set up: start-gallery/index.js byLikely). Three people, so nobody's bet is on a team here. */
-  const likely = (s, spec) => ({ ...spec, ask: spec.ask.map((q) => (q.odds !== "likely" || q.settle.of ? q : q.answer === "yesNo" && sure(s) ? { ...q, answer: "person", ask: "Who does it?", settle: { ...q.settle, take: "who" }, usual: usually(s, about(s, q.id)).many } : { ...q, usual: q.answer === "yesNo" ? comes(s, about(s, q.id)) ?? 0.25 : usually(s, q.id === "boot" ? "boot" : about(s, q.id)).many })) });
+  const likely = (s, spec) => ({ ...spec, ask: spec.ask.map((q) => (q.odds !== "likely" || q.settle.of ? q : q.answer === "yesNo" && sure(s) ? { ...q, answer: "person", ask: "Who does it?", settle: { ...q.settle, take: "who" }, record: true, usual: usually(s, about(s, q.id)).many } : { ...q, usual: q.answer === "yesNo" ? comes(s, about(s, q.id)) ?? 0.25 : usually(s, q.id === "boot" ? "boot" : about(s, q.id)).many, ...(q.id === "imm" ? { record: true } : {}) })) });
   const kinds = {
     // A lineup is set to whoever scored here; somebody new is held from the start and only plays from when they came.
     lineup: (g, base) => (s, r, N) => {
@@ -945,7 +948,7 @@ function check(S, only) {
     },
     once: (g, base, answers) => (s, r, N) => { const L = league(s, span(bases.get(base)), N); happened(s, L); const said = r.said.flatMap((a, i) => answers(a, L).map(([question, answer]) => ({ playerId: `s${i}`, question, episode: 0, answer }))), far = E.AnswerLogic.lasted(L.st, said); return graded(L, N, said).map((n, i) => n + (far ? far.get(`s${i}`) / 1000 : 0)); },
   };
-  const P = { fantasy: kinds.lineup("fantasy", "fantasy"), "draft+before": kinds.owned("draft", "draft"), few: kinds.owned("few", "few"), bestball: kinds.owned("bestball", "bestball"), "outlast+before": kinds.owned("outlast", "outlast"), reverse: kinds.owned("reverse", "reverse"), hat: kinds.owned("hat", "hat"), bounty: kinds.owned("bounty", "bounty") };
+  const P = { fantasy: kinds.lineup("fantasy", "fantasy"), h2h: kinds.lineup("h2h", "h2h"), "draft+before": kinds.owned("draft", "draft"), few: kinds.owned("few", "few"), bestball: kinds.owned("bestball", "bestball"), "outlast+before": kinds.owned("outlast", "outlast"), reverse: kinds.owned("reverse", "reverse"), hat: kinds.owned("hat", "hat"), bounty: kinds.owned("bounty", "bounty") };
   Object.assign(P, { pool: kinds.picks("pool", "pool", "longestStreak"), lives: kinds.picks("lives", "lives", (r) => r.total + r.made / 1000), norepeat: kinds.picks("norepeat", "norepeat"), picks: kinds.picks("picks", "picks"), sheet: kinds.answers("sheet", "sheet"), beatbot: kinds.answers("beatbot", "beatbot"), majority: kinds.answers("majority", "majority", { boot: "herd" }), parlay: kinds.answers("parlay", "parlay", { boot: "out" }), pot: kinds.answers("pot", "pot"), jackpot: kinds.answers("jackpot", "jackpot") });
   Object.assign(P, { confidence: kinds.answers("confidence", "confidence"), bank: (s, r, N) => kinds.answers("bank", "bank", {}, likely(s, bases.get("bank")))(s, r, N), double: kinds.answers("double", "double"), seasonpred: kinds.once("seasonpred", "seasonpred", (a, L) => [["winner", L.id.get(a.w)], ["top3", a.top.map((p) => L.id.get(p))]]), bootorder: kinds.once("bootorder", "bootorder", (a, L) => [["bootOrder", a.map((p) => L.id.get(p))]]) });
   // All of them together: the episode their lives ran out (0: they never did), the same for each.
@@ -984,12 +987,12 @@ function check(S, only) {
 module.exports = { load, mixed, made, G, Q, table, reseed, inAt, outs, moment, asked, about, away, rate, by, votedOut, goneBy, sum };
 
 // ---------- what a show leads with ----------
-/** From four facts of a show, never its name (.gys/small/plays-well/shows.md): does anything score, how often somebody goes home, how many of them score in an ordinary episode, and how many people there
- *  are for everybody playing. `lead` prints them and the answer for every show here, by its last five seasons. */
+/** The app's own rule (start-gallery/leads.js), from four facts of a show, never its name: does anything score, how often somebody goes home, how many of them score in an ordinary episode, and how many people
+ *  there are for everybody playing. `lead` prints them and the answer for every show here, by its last five seasons. */
+const { leadsOf } = require(path.join(__dirname, "../../src/lib/game/start-gallery/leads.js"));
 const leads = ({ scores = true, goes, scoring, cast }, people = 3) => {
-  if (!scores) return { season: ["see", "majority", "trivia"], night: ["see", "sip"] };
-  const round = cast >= 3 * people, most = scoring >= 2 / 3;
-  return { season: [goes >= 0.8 ? "outlast" : round ? "draft" : "two sides", most ? "one and done" : "one and done, two picks", most ? "fantasy" : "h2h"], night: [round ? "draft" : people >= 4 ? "two sides" : "see", "see"].filter((x, i, a) => a.indexOf(x) === i) };
+  const say = (nights) => leadsOf({ scores, goes, most: scoring >= 2 / 3, pool: cast, people, nights, picks: scoring >= 2 / 3 ? 1 : 2 }).leads.map(([x]) => (x.id === "picks" ? x.why : x.id));
+  return { season: say(null), night: say(1) };
 };
 const facts = (S) => {
   const T = S.slice(-5), E = T.flatMap((s) => Array.from({ length: s.last - 2 }, (_, i) => [s, i + 2]));
@@ -1022,13 +1025,24 @@ if (require.main === module)
       console.log(`  there's an answer, episodes in 100: ${["boot", "imm"].map((id) => pc(mean(S.flatMap((s) => Array.from({ length: s.last - 2 }, (_, j) => (Q[id].right(s, j + 2).length ? 1 : 0)))))).join(" / ")}; the yes or no is yes ${pc(mean(S.flatMap((s) => Array.from({ length: s.last - 2 }, (_, j) => (Q.idol.right(s, j + 2)[0] === "yes" ? 1 : 0)))))}`);
       return console.log(`  two people say the same name ${pc(mean(two))} times in 100`);
     }
+    // What a point bet comes to in the betting pool, by question: as it paid by how many it could be alone, and by who keeps doing it too.
+    if (what === "pays") {
+      console.log(`${show}, ${S.length} seasons. What each point bet makes (0 is even), a sharp's / a casual's: boot, who goes home or the first thing asked; imm, who does the big thing; idol, the yes or no`);
+      for (const n of people.split(",").map(Number)) for (const was of [true, false]) {
+        const play = bank({ app: true, top: TOP, was }), N = {};
+        reseed(7);
+        for (const s of S) for (let x = 0; x < GAMES; x++) { const r = play(table(s, Array.from({ length: n }, (_, i) => ["casual", "sharp"][(i + x) % 2]), split)); for (const [id, m] of Object.entries(r.net)) for (const [k, v] of Object.entries(m)) ((N[id] ??= {})[k] ??= []).push(...v); }
+        console.log(`${String(n).padStart(3)} people  ${was ? "before" : "now   "}  ${Object.entries(N).map(([id, m]) => `${id} ${mean(m.sharp).toFixed(2)} / ${mean(m.casual).toFixed(2)}`).join("   ")}`);
+      }
+      return;
+    }
     // Somebody at the table has a ticket on every episode, as good at it as anybody: with people of every kind, and with people just like them. Even is one in however many there are.
     if (what === "ticket") {
       const LEGS = opt("legs", "boot+idol,boot+imm,imm+idol,boot+imm+idol").split(",").map((x) => x.split("+")), HOW = opt("how", "casual,ticket,more,extra,deeper,deep").split(",");
       console.log(`${show}, ${S.length} seasons. Wins in 100 against an even share of 1, with everybody / with people like them. ticket: the free hundred on it; extra: 25 more beside the usual bets; deep: a tenth of their bank beside them; more, deeper: the same on the bets themselves and no ticket`);
       for (const n of people.split(",").map(Number)) for (const top of opt("top", "10,8,6").split(",").map(Number)) {
         const rows = LEGS.map((legs) => {
-          const play = bank({ app: true, top, legs });
+          const play = bank({ app: true, top, legs, was: opt("was", "") === "1" });
           return [legs.join("+"), ...HOW.map((k) => [KIND, ["casual"]].map((kinds) => { let won = 0, of = 0; reseed(7); for (const s of S) for (let x = 0; x < GAMES; x++) { const who = Array.from({ length: n }, (_, i) => (i ? kinds[(i + x) % kinds.length] : k)), W = tops(play(table(s, who, split)).h.map((h) => h.at(-1))); of++; if (W.includes(0)) won += 1 / W.length; } return ((n * won) / of).toFixed(2); }).join("/"))];
         });
         for (const r of rows) console.log(`${String(n).padStart(3)} people, ${String(top).padStart(2)} at most  ${r[0].padEnd(16)} ${HOW.map((k, j) => `${k === "casual" ? "no ticket" : k} ${r[j + 1]}`).join("   ")}`);

@@ -33,6 +33,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
 const { standingOf, viewOf } = jiti("../../src/lib/sports/call-view.ts");
 const { sportOf } = jiti("../../src/lib/sports/index.ts");
+const { shutsAt } = jiti("../../src/lib/sports/mid-judge.ts");
 
 const { chipsOf, mostOf, usualOf, winOf } = jiti("../../src/lib/sports/call-points.ts");
 
@@ -66,7 +67,13 @@ async function watch(b, w, clock = null) {
   await db.query("DELETE FROM sports_places WHERE league = $1", [w.league]);
   await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
   await p.evaluate(([k, c]) => (c ? localStorage.setItem(k, JSON.stringify(c)) : localStorage.removeItem(k)), [`gys-sport-clock:${w.league}:${w.event}`, clock]);
-  await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`, { waitUntil: "load" });
+  const to = `${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`;
+  // (A dev server that's still making the page drops the first ask for it.)
+  await p.goto(to, { waitUntil: "load", timeout: 90000 }).catch(async (e) => {
+    if (!/ERR_ABORTED/.test(e.message)) throw e;
+    await p.waitForTimeout(5000);
+    await p.goto(to, { waitUntil: "load", timeout: 90000 });
+  });
   const ready = p.locator("[data-sport-chat-input]");
   const pick = p.locator('[data-watch-other="live"]');
   await ready.or(pick).first().waitFor({ timeout: 90000 });
@@ -78,7 +85,10 @@ async function watch(b, w, clock = null) {
     }
   }
   await ready.waitFor({ timeout: 20000 });
+  await handOff(b);
 }
+/** The mouse, off whatever it last tapped: a question's held for as long as there's one over it, and a phone has none. */
+const handOff = (b) => b.page.mouse.move(2, 2);
 const ASK = "[data-mid-ask]";
 const text = (p, sel) => p.locator(sel).first().textContent({ timeout: 2500 }).then((x) => x.replace(/\s+/g, " ").trim(), () => "");
 const there = (p, sel, timeout) => p.locator(sel).first().waitFor({ timeout }).then(() => true, () => false);
@@ -89,6 +99,12 @@ async function toMoment(w, at) {
   w.replay.set(at);
   w.skew = at - Date.now();
   for (const b of browsers) await b.page.evaluate((k) => (localStorage.setItem("zt-skew", String(k)), (window.__skew = k), window.dispatchEvent(new PointerEvent("pointerdown"))), w.skew).catch(() => {});
+}
+/** Before a kickoff a phone looks again as it's due, and it's the game's clock that's jumped here, not the phone's wait: past the one that's asked before it, they're opened again. */
+async function begun(w, plan, n, phones) {
+  if (!n || plan[n - 1].kind !== "football-opens") return;
+  await toMoment(w, plan[n].at - 60_000);
+  for (const b of phones) await watch(b, w);
 }
 async function onTheClock(b, w) {
   await b.page.context().addInitScript((k) => {
@@ -103,6 +119,8 @@ async function onTheClock(b, w) {
   }, w.skew);
   return b;
 }
+/** The one that's asked as the half ends. (Nothing settles it till they're back, so it's up its whole minute.) */
+const atHalf = (plays, x) => plays.find((p) => p.id === x.id)?.kind === "end-of-half";
 /** What the plate lies over that it shouldn't: the score, the field, your games' row, the input, the seam's buttons. */
 const covers = (p) =>
   p.evaluate(() => {
@@ -133,7 +151,8 @@ async function planOf(w, reader) {
   const settles = (x) => {
     for (let i = plays.findIndex((p) => p.id === x.id); i < plays.length; i++) {
       const v = standingOf(x.make, plays.slice(0, i + 1), false);
-      if (v.answer) return { at: Date.parse(plays[i].at), answer: v.answer };
+      // (The recording says where a play began and not where it ended, so how far one got is known as the next is run.)
+      if (v.answer) return { at: Date.parse(plays[x.kind === "football-line" ? Math.min(i + 1, plays.length - 1) : i].at), answer: v.answer };
     }
     return { at: w.last + 60_000, answer: standingOf(x.make, plays, true).answer };
   };
@@ -180,16 +199,18 @@ async function whole() {
     for (const [n, x] of plan.entries()) {
       if (CALLS && !CALLS.includes(n + 1)) continue;
       const nn = String(n + 1).padStart(2, "0");
-      const i = plays.findIndex((p) => p.id === x.id);
+      await begun(w, plan, n, here());
+      if (n && atHalf(plays, plan[n - 1])) for (const b of here()) await goes(b.page, ASK, 70_000);
       await toMoment(w, x.at - 12_000);
+      for (const b of here()) await handOff(b);
       await alex.page.waitForTimeout(7500);
       for (const b of here()) if (await b.page.locator(`${ASK}[data-mid-phase="ask"]`).count()) wrong.push(`${b.who} asked before the break at ${n + 1}`);
       await toMoment(w, x.at + 1000);
-      if (x.kind === "half") {
+      if (atHalf(plays, x)) {
         // Sam opens it a minute and a half into the half.
         await toMoment(w, x.at + 90_000);
         sam = await onTheClock(await phone("sam", w), w);
-        void watch(sam, w).catch((e) => wrong.push(`sam couldn't open it: ${e.message.slice(0, 80)}`));
+        await watch(sam, w).catch((e) => wrong.push(`sam couldn't open it: ${e.message.slice(0, 80)}`));
       }
       const t0 = Date.now();
       const got = await Promise.all(here().map(async (b) => ({ b, on: await there(b.page, `${ASK}[data-mid-phase="ask"]`, b.who === "sam" ? 60000 : 28000), ms: Date.now() - t0, c: await b.page.waitForTimeout(700).then(() => covers(b.page)) })));
@@ -212,20 +233,26 @@ async function whole() {
           .catch((e) => wrong.push(`${b.who} couldn't tap at ${n + 1}: ${e.message.split("\n")[0]}`));
       const taps = [tap(alex, n % 2)];
       if (n % 4 === 1 || n % 4 === 2) taps.push(tap(jordan, 1));
-      if (sam && x.kind === "half") taps.push(tap(sam, 0));
+      if (sam && atHalf(plays, x)) taps.push(tap(sam, 0));
       await Promise.all(taps);
-      if (n % 4 === 1 || n % 4 === 2 || x.kind === "half") {
+      if (n % 4 === 1 || n % 4 === 2 || atHalf(plays, x)) {
         await alex.page.waitForTimeout(900);
         await shot(jordan.page, `whole-${nn}a-jordan`);
         await alex.page.waitForTimeout(2300);
         for (const b of here()) await shot(b.page, `whole-${nn}b-${b.who}`);
       } else await alex.page.waitForTimeout(2600);
-      // Left alone, all its time.
-      if (n % 3 === 2 && !(await goes(riley.page, `${ASK}[data-mid-phase="ask"]`, 30000))) wrong.push(`riley's stayed at ${n + 1}`);
-      // What opens its window is there: whatever's still asking goes at once.
-      const opens = plays.slice(i + 1).find((p) => (x.make.part.from.kind === "next-unit" ? p.unit && p.unit !== plays[i].unit && p.kind !== "kickoff" : !/^end|timeout|warning/.test(p.kind)) && Date.parse(p.at) > x.at);
-      await toMoment(w, Date.parse(opens.at) + 1500);
-      for (const b of here()) if (!(await goes(b.page, `${ASK}[data-mid-phase="ask"]`, 16000))) wrong.push(`${b.who}'s still asking after the next play at ${n + 1}`);
+      // Left alone, all its time: a minute of it.
+      if (n % 3 === 2 && !(await goes(riley.page, `${ASK}[data-mid-phase="ask"]`, 65000))) wrong.push(`riley's stayed at ${n + 1}`);
+      // What shuts it is there, as the app has it: whatever's still asking goes at once. (One that nothing shuts before the next break goes as its minute does.)
+      const opens = plays.find((p, k) => shutsAt({ play: x.id, at: x.at, make: x.make }, plays.slice(0, k + 1), w.league) != null);
+      const next = plan[n + 1]?.at ?? w.last;
+      const soon = !!opens && Date.parse(opens.at) + 1500 < next - 40_000;
+      await toMoment(w, soon ? Date.parse(opens.at) + 1500 : Math.max(Date.now() + w.skew, next - 75_000));
+      const from = Date.now();
+      const left = await Promise.all(here().map(async (b) => ({ b, was: await b.page.locator(`${ASK}[data-mid-phase="ask"]`).count(), off: await goes(b.page, `${ASK}[data-mid-phase="ask"]`, soon ? 35_000 : 65_000), ms: Date.now() - from })));
+      for (const { b, off } of left) if (!off) wrong.push(`${b.who}'s still asking after ${soon ? "the play that shuts it" : "its minute"} at ${n + 1}`);
+      for (const { b, off } of left) if (!off) console.log(`       ${b.who}: ${await text(b.page, "[data-mid-ask]")} | the mouse on it: ${await b.page.evaluate(() => !!document.querySelector("[data-mid-plate] > div:hover"))} | asked ${await b.page.evaluate(() => Object.entries(localStorage).filter(([k]) => /midgame|mid-|:up$/.test(k)).map(([k, v]) => `${k.slice(-28)} ${v.slice(-260)}`).join(" ; "))} | the play ${opens?.id} ${opens?.kind} ${opens?.at}, now ${new Date(Date.now() + w.skew).toISOString()}`);
+      if (left.some((x) => x.was)) console.log(`       gone after ${soon ? "the play that shuts it" : "its minute"}: ${left.filter((x) => x.was).map((x) => `${x.b.who} ${Math.round(x.ms / 1000)}s`).join(" · ")}`);
       // On to where it settles, if that's before the next break, to see how it's told.
       const end = settles(x);
       if (end.at < (plan[n + 1]?.at ?? w.last) - 30_000) {
@@ -334,7 +361,8 @@ async function later() {
     for (const x of [plan[0], plan[3]]) {
       await watch(b, w, { mode: "synced", at: x.at - 6000, wall: Date.now(), running: true });
       ok(await there(p, `${ASK}[data-mid-phase="ask"]`, 45000), "asked at its break", await text(p, ASK));
-      await p.waitForTimeout(400);
+      // (His clock's his account's once the game's been read, which a busy dev server takes its time over; till then an answer's taken as one from live, and that closed hours ago.)
+      for (let i = 0; i < 40 && !(await db.query("SELECT 1 FROM sports_places WHERE league = $1", [w.league])).rowCount; i++) await p.waitForTimeout(500);
       await shot(p, `later-${x.kind}`);
       await p.locator(`${ASK} [data-mid-answer]`).nth(1).click();
       await there(p, '[data-mid-phase="said"]', 9000);
@@ -401,7 +429,7 @@ async function points() {
   await football({}, async (w, { plan, plays, settles }) => {
     const casey = (await db.query('SELECT id FROM "user" WHERE username = $1', [fixture.username("casey")])).rows[0].id;
     await db.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING", [w.couchId, casey]);
-    await toMoment(w, plan[0].at - 90_000);
+    await toMoment(w, plan[CALLS ? Math.min(...CALLS) - 1 : 0].at - 90_000);
     const [alex, jordan, off] = [await onTheClock(await phone("alex", w), w), await onTheClock(await phone("jordan", w, { height: 667 }), w), await onTheClock(await phone("casey", w), w)];
     await off.page.context().addInitScript(() => { try { localStorage.setItem("gys-call-points", "off"); } catch {} });
     for (const b of [alex, jordan, off]) await watch(b, w);
@@ -413,17 +441,19 @@ async function points() {
     for (const [n, x] of plan.entries()) {
       if (CALLS && !CALLS.includes(n + 1)) continue;
       const nn = String(n + 1).padStart(2, "0");
+      await begun(w, plan, n, [alex, jordan, off]);
+      if (n && atHalf(plays, plan[n - 1])) for (const b of [alex, jordan, off, sam].filter(Boolean)) await goes(b.page, ASK, 70_000);
       await toMoment(w, x.at - 12_000);
       await alex.page.waitForTimeout(7500);
       await toMoment(w, x.at + 1000);
-      if (x.kind === "half") {
+      if (atHalf(plays, x)) {
         sam = await onTheClock(await phone("sam", w), w);
         await toMoment(w, x.at + 60_000);
         await watch(sam, w);
         await there(sam.page, "[data-mid-bank], [data-mid-stake]", 30000);
         const b = await bankOn(sam.page);
         // With no game of his own here there's no chip for it till he's answered.
-        if (b !== 200 && (b != null || (await sam.page.locator("[data-wa-chip]").count()))) wrong.push(`sam at the half has ${b}`);
+        if (b !== 200 && (b != null || (await sam.page.locator('[data-wa-chip="calls"]').count()))) wrong.push(`sam at the half has ${b}`);
       }
       const here = [alex, jordan, off, sam].filter(Boolean);
       const on = await Promise.all(here.map((b) => there(b.page, `${ASK}[data-mid-phase="ask"]`, 40000)));
@@ -474,7 +504,8 @@ async function points() {
       const bets = await betsIn(w);
       const now = Date.now() + w.skew;
       const line = [];
-      for (const b of here.filter((y) => y !== off)) {
+      // (The last is known as the game ends, a long way on: "Welcome back" is over the page, and the table at the end has the sum.)
+      for (const b of n === plan.length - 1 ? [] : here.filter((y) => y !== off)) {
         const want = sumOf(bets, plan, settles, fixture.username(b.who), now - 9000);
         // A result still to be told isn't in the bank yet: one's told at a time.
         let has = await bankOn(b.page);
@@ -495,7 +526,7 @@ async function points() {
     }
     ok(/Right calls tonight/.test(offEnd), "casey's end is right calls, no points", offEnd);
     const bets = await betsIn(w);
-    const ends = Object.fromEntries(["alex", "jordan", "sam"].map((k) => [k, sumOf(bets, plan, settles, fixture.username(k), Infinity)]));
+    const ends = Object.fromEntries(["alex", "jordan", ...(sam ? ["sam"] : [])].map((k) => [k, sumOf(bets, plan, settles, fixture.username(k), Infinity)]));
     await alex.page.locator("[data-mid-tally]").click().catch(() => {});
     await alex.page.waitForTimeout(1500);
     await shot(alex.page, "points-end-alex-open");
@@ -526,10 +557,10 @@ async function points() {
       await shot(riley.page, `points-behind-${String(n + 1).padStart(2, "0")}`);
       // Everyone's, at her moment: her row's line has the first three.
       const bets2 = await betsIn(w);
-      const row = await text(riley.page, '[data-wa-row="calls"]');
+      const row = await riley.page.locator('[data-wa-row="calls"]').first().innerText({ timeout: 2500 }).catch(() => "");
       const then = ["alex", "jordan", "sam"].map((k) => sumOf(bets2, plan, settles, fixture.username(k), x.at));
       const past = ["alex", "jordan", "sam"].map((k) => sumOf(bets2, plan, settles, fixture.username(k), Infinity));
-      const shown = [...row.matchAll(/(?:zt_nd_\w+|You) (\d+)/g)].map((m) => Number(m[1]));
+      const shown = [...row.matchAll(/(?:zt_nd_\w+|You)\s+(\d+)/g)].map((m) => Number(m[1]));
       if (shown.length > 1 && !shown.every((v) => [has, ...then].includes(v))) late.push(`at ${n + 1} the table says ${shown}, at her moment ${then}, in the end ${past}`);
       if (n % 2) await sizeTo(riley.page, 40);
       await riley.page.locator(`${ASK} [data-mid-answer]`).nth(n % 2).click({ timeout: 4000 }).catch((e) => late.push(`couldn't tap at ${n + 1}: ${e.message.split("\n")[0]}`));
@@ -582,7 +613,9 @@ async function twelve() {
           const me = everyone.find(([k]) => k === fixture.username("alex"))[1];
           const ahead = everyone.filter(([, n]) => n > me).length;
           const chip = await text(p, '[data-wa-chip="calls"]');
-          ok(Number((/(\d+)(st|nd|rd|th)/.exec(chip) ?? [])[1]) >= ahead + 1 && chip.endsWith(String(me)), "your place and your bank at that moment", `${chip}; ${ahead} ahead of ${me}: ${everyone.map(([k, n]) => `${k.replace("zt_nd_", "")} ${n}`).join(", ")}`);
+          // (Your 200 and your place are two things beside each other: read apart, or 114 and 12th are 11412th.)
+          const [bank, place] = await p.locator("[data-mid-bank]").first().evaluate((b) => [Number(b.dataset.midBank), parseInt(b.nextElementSibling?.textContent ?? "", 10)]).catch(() => []);
+          ok(place >= ahead + 1 && bank === me, "your place and your bank at that moment", `${chip}; ${ahead} ahead of ${me}: ${everyone.map(([k, n]) => `${k.replace("zt_nd_", "")} ${n}`).join(", ")}`);
         }
         await p.locator("[data-mid-answer]").first().click();
         await there(p, '[data-mid-phase="said"]', 9000);
@@ -623,6 +656,8 @@ async function rules() {
     const [a, b, c, d] = plan;
     const v = (x) => Object.keys(x.odds);
     w.replay.set(a.at + 9000);
+    // (The server keeps a game's plays half a minute, and it's just read this one twenty minutes in.)
+    await new Promise((next) => setTimeout(next, 33_000));
     let r = await say(alex, a, v(a)[0], 999);
     ok(r.status === 200 && mine(r).bet === 40, "999 asked for: 40, the most there is", String(mine(r)?.bet));
     r = await say(alex, a, v(a)[1], 10);
@@ -657,10 +692,14 @@ async function rules() {
     ok(mine(r).bet === 20, "behind, a bet that's already won live is still only held", `${mine(r).bet} left`);
     const read = (await riley.call("GET", `${url}&league=${encodeURIComponent(w.league)}&event=${w.event}&v=2&at=${y.at + 9000}`)).body.calls;
     ok(read.every((k) => k.came == null && k.cameAt == null), "...and the read says nothing of how it went");
-    // Odds nobody's picker says.
-    const fake = { ...d.make, odds: { [v(d)[0]]: 1, [v(d)[1]]: 99 } };
-    r = await say(riley, d, v(d)[0], 20, { make: fake });
-    ok(r.status === 200 && mine(r).bet === null && !r.body.call.make.odds, "made-up odds carry no points", JSON.stringify(r.body.call?.make?.odds ?? null));
+    // Odds nobody's picker says: a longer one has no points on it, and a quick one's nothing without them.
+    const isQuick = (k) => k.make.part?.asks?.kind === "quick";
+    const fake = (k) => say(riley, k, v(k)[0], 20, { make: { ...k.make, odds: { [v(k)[0]]: 1, [v(k)[1]]: 99 } } });
+    const fresh = (quick) => plan.find((k) => isQuick(k) === quick && v(k).length === 2 && ![a, b, c, x, y].includes(k));
+    r = await fake(fresh(false));
+    ok(r.status === 200 && mine(r).bet === null && !r.body.call.make.odds, "made-up odds carry no points", `${r.status} ${JSON.stringify(r.body.call?.make?.odds ?? r.body)}`);
+    r = await fake(fresh(true));
+    ok(r.status === 400, "...and on a quick one they aren't a call at all", `${r.status} ${JSON.stringify(r.body).slice(0, 120)}`);
     // A result put right: kept wrong, the next read has it as the plays do.
     const z = plan.find((k) => settles(k).answer !== "off");
     await db.query("DELETE FROM midgame_calls WHERE couch_id = $1", [w.couchId]);

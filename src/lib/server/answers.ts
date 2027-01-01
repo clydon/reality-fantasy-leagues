@@ -2,6 +2,7 @@ import { calledOf } from "@/lib/game/cast-name.js";
 import { askNow, askThen } from "@/lib/game/does-what.js";
 import { momentName } from "@/lib/game/moment-names";
 import { finishOf, placeOf } from "@/lib/game/selectors";
+import Bots from "@/lib/game/bot-logic.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import { seatDone, type SeatDone } from "@/lib/game/seat-done.js";
 import { ownKindOf } from "@/lib/sports/own-calls";
@@ -31,6 +32,7 @@ import type { AnswerLines, AnswerWalk, CoopWalk } from "@/lib/game/state-logic.j
 import { seasonBook } from "./calls";
 import { gamesHere, type GameHere } from "./season-games";
 import type { RevealAnswer } from "@/lib/game/episode-view";
+import type { AskedNight, FactAsk, FactSaid } from "@/lib/game/reveal-facts";
 import { WE_GUESSED } from "@/lib/game/due-words.js";
 import { playedInSheet, triviaWritten } from "./trivia-key";
 import { pastOf } from "@/lib/game/story-rules";
@@ -186,6 +188,8 @@ export interface QuestionView {
   /** Leave it, and a guess goes in for you once it's closed (extras.forgot): the page says so before, and `guessed` marks one put in for you after. */
   guesses?: true;
   guessed?: true;
+  /** A ranking nobody's touched comes filled in, and with this: the guess that goes in if they leave it (bot-logic.js guessAhead). */
+  filled?: string[];
   id: string;
   /** A question of a trivia round that's been graded: the round it's of (lane 7 part 17). */
   round?: string;
@@ -824,8 +828,8 @@ export function apart<T extends { questions: QuestionView[] }>(d: T): T {
   const each = (q: QuestionView): QuestionView[] =>
     q.see!.map((t) => {
       // (Said in its choices' own words from here on: whatever tells a night knows a choice by what it says.)
-      const say = (key: string | null) => (key === null ? null : t.shape === null || t.shape === "any" ? key : (t.choices.find((c) => c.key === key)?.label ?? null));
-      const yesNo = t.shape === null || t.shape === "any";
+      const yesNo = !q.ballot && (t.shape === null || t.shape === "any");
+      const say = (key: string | null) => (key === null ? null : yesNo ? key : (t.choices.find((c) => c.key === key)?.label ?? null));
       return {
         ...q, id: `${q.id}:${t.id}`, round: q.id, ask: pastOf(t.question), answer: yesNo ? ("yesNo" as const) : ("choice" as const), options: yesNo ? null : t.choices.map((c) => c.label), see: undefined, points: q.points * t.points, mine: say(said(q.mine, t.id)),
         verdict: t.right ? { state: "known" as const, right: t.right.map(say).filter((x): x is string => x !== null) } : { state: "waiting" as const },
@@ -1004,6 +1008,9 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     // Step A14 part 6: a host who sits their own card out: its lines aren't theirs to answer (not a move, refused if sent).
     const card0 = cardView(view, q, ep, r.facts);
     const line = card0 && StateLogic.HostLogic.sitsOut(h.state, ep, h.playerId) ? { ...card0, sitOut: true as const } : card0;
+    // (From what's been seen, so never before the one before it has been: whoever's gone from it would say so.)
+    const ahead = q.answer === "confidence" && mine === null && !closed && !behind && later === null && me && mark >= ep - 1 ? Bots.guessAhead(h.state, q, ep, me) : null;
+    const filled = Array.isArray(ahead) && ahead.length ? (ahead as string[]) : null;
     const view1: QuestionView = {
       id: q.id,
       // A trivia round by the episode it's about ("Trivia on Ep 5"), never "the episode before".
@@ -1065,6 +1072,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       mine,
       answered: new Set(theirs.filter((a) => !("guessed" in a && a.guessed)).map((a) => a.playerId)).size,
       ...(StateLogic.GuessLogic.on(h.state) && Spec.guessable(q) ? { guesses: true as const } : {}),
+      ...(filled ? { filled } : {}),
       ...(mineRow && "guessed" in mineRow && mineRow.guessed ? { guessed: true as const } : {}),
       verdict: null,
       settledAt: closed ? (facts.games?.get(ep)?.callAt ?? null) : null,
@@ -1745,9 +1753,11 @@ export function bankBehindProblem(o: { bonus: number; stake: number; bonusRoom: 
  * person who went home, with where the others had them. `news`: the night in the bell's words (sheetNightWords); `note`: whose season call
  * went home tonight, when it isn't yours.
  */
-export async function revealAnswers(h: GameHere, seasonId: string, n: number): Promise<{ answers: RevealAnswer[]; news: { head: string; cost?: boolean } | null; note: string | null }> {
+export async function revealAnswers(h: GameHere, seasonId: string, n: number, late: ReadonlyMap<string, unknown> = new Map()): Promise<{ answers: RevealAnswer[]; news: { head: string; cost?: boolean } | null; note: string | null; asked: AskedNight | null }> {
   const r = await readFrom({ ...h, mark: n }, seasonId, new Date(), undefined, h.userOf(h.playerId));
-  const d = apart(await readQuestions(r, n));
+  const read = apart(await readQuestions(r, n));
+  // (`late`: who hasn't watched it, by seat. What they said is nobody's to hear yet.)
+  const d = late.size ? { ...read, questions: read.questions.map((q) => ({ ...q, people: q.people.filter((p) => p.you || !late.has(p.playerId)) })) } : read;
   const photo = (id: string) => d.cast.find((c) => c.id === id)?.photo ?? null;
   const nameOf = (id: string) => d.cast.find((c) => c.id === id)?.name ?? (d.groups ?? []).find((g) => g.id === id)?.name ?? "";
   // A person by what they go by (cast-name.js), an athlete by surname (only a sport's roster gives last names: BACKLOG 675), a group by
@@ -1775,6 +1785,7 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
     return how === "end" ? "Finished the season" : how === "final" && place ? `Finished ${ord(place)}` : "Went home";
   };
   const paid = (x: number) => (x > 0 ? `+${n0(x)}` : x < 0 ? `−${n0(-x)}` : null);
+  const asked = askedNight(d, n, { me: h.playerId, nameOf: (id) => firstOf(id), photoOf: photo, exitOf: (id) => exitNumberIn(r.view, id) });
   const out: RevealAnswer[] = [];
   for (const q of d.questions.filter((x) => x.episode === n && !x.ticket)) {
     const me = q.people.find((p) => p.you);
@@ -1830,14 +1841,14 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
         : [
             mark === "right"
               ? q.share === "only"
-                ? alsoRight.length ? `${rights.length > 1 ? `${alsoRight.length > 1 ? `${alsoRight.length} others were` : `${alsoRight[0]} was`} right too` : `${someNamed(alsoRight)} said it too`}, so it pays nobody` : others.length ? "Only you had it" : null
+                ? alsoRight.length ? `${rights.length > 1 ? `${alsoRight.length > 1 ? `${alsoRight.length} others were` : `${alsoRight[0]} was`} right too` : `${someNamed(alsoRight)} said it too`}, so it pays nobody` : others.length && !late.size ? "Only you had it" : null
                 : q.share === "split"
-                  ? alsoRight.length ? `Split with ${someNamed(alsoRight)}` : others.length ? "Only you had it" : null
+                  ? alsoRight.length ? `Split with ${someNamed(alsoRight)}` : others.length && !late.size ? "Only you had it" : null
                   : q.settle?.by === "players" ? "Most of you said it" : null
               : was,
             mark === "wrong" && q.share && alsoRight.length ? `${someNamed(alsoRight)} ${q.share === "split" && alsoRight.length > 1 ? "split it" : "took it"}` : null,
             stake && mark === "right" ? `${n0(stake)} on it` : null,
-            q.rollover && v?.state === "known" && !alsoRight.length && mark !== "right" ? `${n0(pot)} rolls over` : null,
+            q.rollover && v?.state === "known" && !alsoRight.length && !late.size && mark !== "right" ? `${n0(pot)} rolls over` : null,
           ].filter(Boolean).join(" · ") || null].filter(Boolean).join(" · ") || null;
     const same = JSON.stringify([...ids(pick)].sort()) + (typeof pick === "number" ? pick : "");
     // (A week's picks are a pick a game: nobody "also said" them for having picked the same week.)
@@ -1875,7 +1886,7 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   // The finale: the first of yours to leave with no place, never a finalist ("Your 3rd finished 2nd" is its row's).
   const best = out.find((a) => a.plain && a.ask === "Went home");
   const news = words ? { head: best && /^your \S+ went home$/.test(words.head) ? `your ${/^Your (\S+)/.exec(best.rule ?? "")?.[1] ?? "pick"} went home` : words.head, cost: /, is out$/.test(words.head) } : null;
-  if (out.length) return { answers: out, news, note: null };
+  if (out.length) return { answers: out, news, note: null, asked };
   // Season calls: where each of yours stands once this episode is seen: the winner won, a finalist by their place, never "Out" (lane 8
   // part 1: the finale greyed out the winner you had called).
   const people = d.questions.filter((x) => x.asked === "once" && x.answer === "person");
@@ -1946,8 +1957,116 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
       ? { head: winnerCall.right ? `you called ${firstOf(champions.find((c) => ids(winnerCall.answer).includes(c.id))?.id ?? champion.id)} to win` : `${and(champions.map((c) => firstOf(c.id)))} won, you said ${firstOf(ids(winnerCall.answer)[0] ?? "")}` }
       : null
     : open ? { head: all.some((a) => a.mark === "wrong") ? `${all.filter((a) => a.mark !== "wrong").length} of ${all.length} calls still in` : "Your calls all still in" } : null;
-  return { answers: out, news: news ?? standing, note: gone.length ? gone.map((x) => `${x.who}'s winner, ${firstOf(x.id!)}, is out`).join(" · ") : null };
+  return { answers: out, news: news ?? standing, note: gone.length ? gone.map((x) => `${x.who}'s winner, ${firstOf(x.id!)}, is out`).join(" · ") : null, asked };
 }
+
+/** When somebody left, as far as this view has it. */
+const exitNumberIn = (view: LeagueState, id: string): number | null => {
+  const c = StateLogic.getCastaway(view, id);
+  return c && c.status === "eliminated" ? (view.episodes.find((e) => e.id === c.exitEpisodeId)?.number ?? null) : null;
+};
+
+/**
+ * What a game of questions was asked on episode `n` (or once, where that episode asked nothing of its own), what was right, and what everybody said to it: the reveal's card of it
+ * (game/reveal-facts.ts). Everybody's: whoever sends it on leaves out the ones who haven't watched. What can still be changed is only your own (`me`). Null where its questions have
+ * answers a face or a word can't say.
+ */
+export function askedNight(d: GameQuestions, n: number, o: { me: string; nameOf: (id: string) => string; photoOf: (id: string) => string | null; exitOf: (id: string) => number | null }): AskedNight | null {
+  // (A split of votes is one answer, a number a finalist: "5-2-1".)
+  const ids = (v: unknown) => (Array.isArray(v) ? (v.length && v.every((x) => typeof x === "number") ? [[...v].filter((x) => x > 0).sort((a, b) => b - a).join("-")] : v.filter((x): x is string => typeof x === "string")) : typeof v === "string" ? [v] : typeof v === "number" ? [String(v)] : []);
+  const isBet = (v: unknown): v is { answer?: unknown; legs?: string[]; stake?: number; each?: number[] } => !!v && typeof v === "object" && !Array.isArray(v) && ("answer" in v || "legs" in v);
+  const tonight = d.questions.filter((q) => q.episode === n);
+  const once = tonight.length ? [] : d.questions.filter((q) => q.asked === "once");
+  const qs = (tonight.length ? tonight : once.filter((q) => q.answer !== "pairs" && q.answer !== "order"));
+  if (qs.some((q) => q.each || ["pairs", "chips", "bracket", "order"].includes(q.answer))) return null;
+  const cast: AskedNight["cast"] = {};
+  const say = (q: QuestionView, x: string) => {
+    const words = q.answer === "yesNo" ? (x === "yes" ? "Yes" : x === "no" ? "No" : x) : q.answer === "overUnder" ? (x === "over" ? "Over" : x === "under" ? "Under" : x) : q.answer === "split" ? x.replace(/-/g, "–") : o.nameOf(x) || x;
+    const out = o.exitOf(x);
+    cast[x] ??= { name: words, photo: o.photoOf(x), ...(out !== null ? { out } : {}) };
+    return x;
+  };
+  const by: AskedNight["by"] = {};
+  const guessed = new Set<string>();
+  const put = (p: QuestionPerson, s: FactSaid) => {
+    (by[p.playerId] ??= []).push(s);
+    if (p.guessed) guessed.add(p.playerId);
+  };
+  const asks: FactAsk[] = [];
+  // Who outlasts whom settles a pair at a time: tonight's, each as the question it was. (A night that settled none shows the ones still to go.)
+  for (const q of once.filter((x) => x.answer === "pairs")) {
+    const each = q.verdict?.state === "known" ? q.verdict.each : undefined;
+    const pairs = (q.pairs ?? []).map((p) => { const v = each?.[p.key]; return { ...p, won: v?.state === "known" ? v.right[0] : undefined }; });
+    const settled = pairs.filter((p) => p.won && Math.max(...p.faces.filter((f) => f.id !== p.won).map((f) => o.exitOf(f.id) ?? 0)) === n);
+    for (const p of settled.length ? settled : pairs.filter((x) => !x.won && x.faces.every((f) => o.exitOf(f.id) === null))) {
+      asks.push({ id: `${q.id}|${p.key}`, ask: `${orWords(p.faces.map((f) => cast[say(q, f.id)].name))}?`, ...(p.won ? { was: [p.won] } : { was: null, once: 1, pair: true as const }) });
+      for (const s of q.people) {
+        const x = (s.answer as Record<string, unknown> | null)?.[p.key];
+        if (typeof x === "string") put(s, { ask: `${q.id}|${p.key}`, ids: [say(q, x)], right: p.won ? x === p.won : null, net: x === p.won ? q.points : 0 });
+      }
+    }
+  }
+  // The order they go is one list for the season, paid at its end: tonight's is where each of you had whoever went.
+  const order = once.find((q) => q.answer === "order");
+  if (order && !qs.length && !asks.length) {
+    const out = d.cast.filter((c) => o.exitOf(c.id) === n).map((c) => say(order, c.id));
+    const nth = 1 + d.cast.filter((c) => (o.exitOf(c.id) ?? n) < n).length;
+    asks.push({ id: order.id, ask: order.ask, was: out, once: order.pick ?? 1, ...(out.length ? { nth } : {}) });
+    for (const p of order.people) {
+      const l = ids(answerIn(p.answer)), had = out.filter((x) => l.includes(x));
+      if (!l.length) continue;
+      if (!had.length) put(p, { ask: order.id, ids: [], right: null, net: 0 });
+      for (const x of had) put(p, { ask: order.id, ids: [x], right: null, net: 0, at: l.indexOf(x) + 1 });
+    }
+    return { asks, by, guessed: [...guessed], cast, ranked: order.pick ?? Math.max(1, ...order.people.map((p) => ids(answerIn(p.answer)).length)), covered: {} };
+  }
+  if (!qs.length && !asks.length) return null;
+  const list = qs.find((q) => q.answer === "confidence") ?? null;
+  for (const q of qs) {
+    const v = q.verdict, off = v?.state === "off";
+    const right = rightIds(q, v);
+    const take = (q.settle as { by?: string; take?: string } | undefined)?.by === "results" ? (q.settle as { take?: string }).take : undefined;
+    // (A line of the game's own card is asked by what it's about: what they're all of is the game's name.)
+    asks.push({ id: q.id, ask: q.ticket ? "Both right?" : q.card?.label || q.ask, was: v?.state === "known" ? right.map((x) => say(q, x)) : null, ...(off ? { off: true as const } : {}), ...(q.ticket ? { ticket: true as const } : {}), ...(q.asked === "once" ? { once: q.pick ?? 1, ...(q.answer === "person" && take && ["winner", "top", "placed", "stays"].includes(take) ? { lasts: true as const } : {}), ...(q.status !== "closed" && !q.shown ? { open: true as const } : {}) } : {}) });
+    // (Still to close: nobody's but yours is here.)
+    const own: QuestionPerson[] = q.status !== "closed" && q.mine != null && !q.people.some((p) => p.you) ? [{ playerId: o.me, userId: null, name: "", you: true, answer: q.mine, right: null, earned: 0 }] : [];
+    for (const p of [...own, ...q.people]) {
+      // (An award they left on their ballot: whoever it was filled in with, which is what paid or didn't.)
+      const left = p.answer == null && p.left ? p.left : null;
+      if (p.answer == null && !left) continue;
+      if (q.ticket) {
+        const a = p.answer as { legs?: string[]; stake?: number };
+        if (!a.legs?.length || !a.stake) continue;
+        const on = a.legs.map((id) => qs.find((x) => x.id === id)).filter((x): x is QuestionView => !!x);
+        const faces = on.flatMap((x) => ids(answerIn(x.people.find((y) => y.playerId === p.playerId)?.answer)).map((y) => say(x, y)));
+        put(p, { ask: q.id, ids: faces, right: p.right, net: p.right === null ? 0 : p.right ? p.earned : -a.stake, stake: a.stake, on: a.legs });
+        continue;
+      }
+      const said = left ? [left] : ids(answerIn(p.answer));
+      if (!said.length) continue;
+      said.forEach((x) => say(q, x));
+      if (q.answer === "confidence") {
+        for (const x of right.filter((y) => said.includes(y))) put(p, { ask: q.id, ids: [x], right: true, net: 0, at: said.indexOf(x) + 1 });
+        if (!right.some((y) => said.includes(y))) put(p, { ask: q.id, ids: [], right: null, net: 0 });
+        continue;
+      }
+      const bet = isBet(p.answer) ? p.answer : null, stake = bet?.stake ?? 0;
+      if (bet && stake && said.length > 1) {
+        // Two bets on one question: each by itself, and what the right one made is what the two came to, with the other's loss put back.
+        const each = Array.isArray(bet.each) && bet.each.length === said.length ? bet.each : said.map(() => stake / said.length);
+        const won = said.map((x) => v?.state === "known" && right.includes(x));
+        const lost = each.reduce((t, x, i) => t + (won[i] ? 0 : x), 0), on = each.reduce((t, x, i) => t + (won[i] ? x : 0), 0);
+        said.forEach((x, i) => put(p, { ask: q.id, ids: [x], right: v?.state === "known" ? won[i] : null, stake: each[i], net: v?.state !== "known" ? 0 : won[i] ? Math.round(((p.earned + lost) * each[i]) / on) : -each[i] }));
+        continue;
+      }
+      put(p, { ask: q.id, ids: said, right: p.right, net: stake && p.right === false ? -stake : p.earned, ...(stake ? { stake } : {}), ...(left ? { left: true as const } : {}) });
+    }
+  }
+  return { asks, by, guessed: [...guessed], cast, ...(list ? { ranked: Math.max(1, ...list.people.map((p) => ids(answerIn(p.answer)).length)) } : {}), ...(qs.length && qs.every((q) => q.wager || q.ticket) ? { staked: true as const } : {}), covered: d.covered ?? {} };
+}
+const orWords = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} or ${l.at(-1)}` : (l[0] ?? ""));
+/** An answer without its stake. */
+const answerIn = (v: unknown): unknown => (v && typeof v === "object" && !Array.isArray(v) && "answer" in v ? (v as { answer: unknown }).answer : v);
 
 /**
  * A game of questions' night in the bell's words (lane 5, C38), from its sheet as one person has now seen it (their reveal of `seen`):

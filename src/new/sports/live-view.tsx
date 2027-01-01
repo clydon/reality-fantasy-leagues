@@ -69,7 +69,7 @@ import { tableOf, topOf, type NightRow } from "@/lib/sports/call-points";
 import { lineOn } from "@/lib/sports/quick-football";
 import { PlayersCard, playersLine, playersDoor, PlayersPanel, playersAt, usePlayersNow } from "./live-players";
 import { MidChip, MidPlate, MidRow, midRowOn, nextWords } from "./midgame/midgame";
-import { LineAt } from "./midgame/field-line";
+import { AskedLine, CouchAsk } from "./midgame/couch-ask";
 import { OftenPick } from "./midgame/night-parts";
 import { NightTable, ShirtsContext, shirtsOf, Shot, Tray } from "./midgame/parts";
 import { setOften } from "./midgame/switches";
@@ -985,7 +985,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const place = byPoints && ranked > 1 && you?.place && (you.bank == null || you.bank === mid.bank) ? ordinalOf(you.place) : null;
   const callsNext = nextWords(mid);
   /** A line on the grass you've something on. */
-  const askedLine = mid.running.map((w) => (w.item.make ? lineOn(w.item.make, sides[1]?.id) : null)).find((x) => x != null);
+  const askedLine = mid.running.flatMap((w) => ((yard) => (yard == null ? [] : [{ item: w.item, yard }]))(w.item.make ? lineOn(w.item.make, sides[1]?.id) : null))[0];
   /** Asked in the row, where there's no line for it: what's on it is in the Calls chip's place over it. */
   const rowBet = mid.up?.row && mid.chips && mid.chip && mid.less && mid.left > 0 ? <Tray chips={mid.chips} pile={mid.pile} left={mid.left} most={mid.most} onChip={mid.chip} onBack={mid.less} /> : null;
   // The Calls chip's place is there from the start beside your games where calls come up, so an answer has somewhere to go; with no
@@ -1084,7 +1084,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
       <YoursLoading />
     ) : doorIds.length > 0 ? (
       <YoursPanel
-        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided } : null} doors={doors} chosen={midRow && shelfOpen ? "calls" : sp.looking && deep ? (deep.part === "stats" ? "players" : (deep.focus ?? null)) : shelfOpen} onChoose={(id) => (id === shelfOpen ? closeShelf() : openShelf(id))} fresh={NO_CHANGES} waiting={!!waitingCall && !mid.up} callsFill callsMark={mid.watched || mid.points ? <MidChip w={mid.watched} sides={sides} league={league} bank={mid.points ? mid.bank : null} place={callsNext?.chip ? place : null} /> : null} callsNext={callsNext?.chip ?? null} callsWide={mid.points} callsTag={place} callsLabel={mid.points ? `Tonight's calls. You have ${mid.bank} points${place ? `, ${place} of ${ranked}` : ""}${callsNext ? `. ${callsNext.said}` : ""}` : null} callsBet={rowBet} />}
+        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided } : null} doors={doors} chosen={midRow && shelfOpen ? "calls" : sp.looking && deep ? (deep.part === "stats" ? "players" : (deep.focus ?? null)) : shelfOpen} onChoose={(id) => (id === shelfOpen ? closeShelf() : openShelf(id))} fresh={NO_CHANGES} waiting={!!waitingCall && !mid.up} callsFill callsMark={mid.watched || mid.points ? <MidChip w={mid.watched} sides={sides} league={league} bank={mid.points ? mid.bank : null} place={callsNext?.chip && !callsNext.nth ? place : null} /> : null} callsNext={callsNext?.chip ?? null} callsWide={mid.points} callsTag={place} callsLabel={mid.points ? `Tonight's calls. You have ${mid.bank} points${place ? `, ${place} of ${ranked}` : ""}${callsNext ? `. ${callsNext.said}` : ""}` : null} callsBet={rowBet} />}
         row={<ShelfPanels open={shelfOpen} panels={Object.fromEntries(doorIds.map((id) => [id, panelOf(id)]))} moved={shelf.moved} boxRef={shelfRef} />}
         said={null}
       />
@@ -1275,7 +1275,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
                   field={
                     <div className="relative">
                       <SpotStrip sides={sides} plays={goes ? seenPlays.slice(0, seenPlays.findLastIndex((p) => !isStop(p)) + 1) : seenPlays} lines={st.lines} people={game.people} onField={setField} rest={{ sport: sportId, words: restWords, matchup: name }} />
-                      {askedLine != null && seenPlays.length > 0 && <LineAt yard={askedLine} />}
+                      {askedLine && seenPlays.length > 0 && <AskedLine {...askedLine} meId={mid.meId} />}
                     </div>
                   }
                   end={null}
@@ -1919,7 +1919,7 @@ function PicksHere({ ask, worth, answers }: { ask: string; worth: number; answer
 function CallSwitches({ mid, league }: { mid: Midgame; league: string }) {
   return (
     <>
-      <OftenPick at={mid.often} league={league} onPick={setOften} />
+      <OftenPick at={mid.often} league={league} own={!!mid.asking} onPick={setOften} />
       {mid.priced && mid.asks && <FilterSwitch data="points" label="Points on calls" line={mid.counts ? "200 each game, and chips that add up" : "Off for you · you still answer, for the count"} on={mid.counts} onToggle={mid.togglePoints} />}
     </>
   );
@@ -2422,6 +2422,8 @@ function LiveChat(p: {
           <EmojiButton input={sayBox} disabled={!says} onSay={(x) => say(x)} onGif={!p.just && !p.onLeave && room?.gifs ? () => setGifs(true) : undefined} onOpen={p.mid.setPanel} />
         )}
         </span>
+        {/* One of your own, for everybody here at the next break that's anybody's. */}
+        <CouchAsk mid={p.mid} league={p.league} />
         {/* Make a game at your moment (docs/PLAN-make-a-game.md step 4: the live view's door; its calls come with step 5). It's the couch's, who hear of
             it: by yourself there's only a sip to take, and on somebody else's there's none. */}
         <button type="button" hidden={!!p.onLeave} data-live-calls data-make-door={p.event} aria-label="Make a game on this" onClick={() => (p.just || !p.couchId ? openDeal() : openMakeGame({ league: p.league, event: p.event, sip: openDeal }))} className="nd-press grid size-11 flex-none place-items-center rounded-full bg-card text-foreground">

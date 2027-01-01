@@ -5,8 +5,8 @@
 //      replacements that wait on them; the Episodes tab opens on Episode 4 (who went home, your games that night), and
 //      Episode 5's box on its strip has a page that says it isn't seen yet, Watch Episode 5 and I've seen it, and nothing
 //      that happened; Games stands at Episode 4, its bar with Watch Ep 5.
-//   2. The reveal, from Episode 5's page: I've seen it asks, then plays the beats (opener, who went home, Your night with a line a game, each opening
-//      that game's slide, then the slides with something of their own, their tables moving),
+//   2. The reveal, from Episode 5's page: I've seen it asks, then plays the beats (opener, who went home, the list of your games with a row each, each opening
+//      that game's card, then a card for each where something happened, then your guesses: src/new/show/night/, check-night.js),
 //      and moves alex to Episode 5 in every league of theirs on the season (the other couch's too) and in
 //      show_follows, with one chat line per chat; Share your night leaves out who went home until switched on, posts
 //      to the couch, and saves the card as an image; back, the tab is on Episode 5, and Tonight has its recap.
@@ -107,19 +107,16 @@ function check(ok, what, detail = "") {
     };
     const text = async (sel) => ((await page.locator(sel).first().textContent().catch(() => "")) || "").replace(/\s+/g, " ");
     const reveal = page.locator("[role=dialog][aria-label='The reveal']");
-    /** Taps through the beats to the last, screenshotting each; returns the beats seen. On Your night each line is opened too, and back (a game
-     *  whose slide would only say its line again is left out of the tap through), so beatText has every game's slide. */
+    /** Goes through the beats to the last, screenshotting each; returns the beats seen. On the list each row is opened too, and back (a game where
+     *  nothing happened has no turn of its own), so beatText has every game's card. */
     const beatText = {};
-    const ladders = {};
     const playBeats = async (name) => {
       for (const k of Object.keys(beatText)) delete beatText[k];
-      const stage = reveal.locator("[data-stage]");
-      // A game's slide is keyed by its league: named here by which of the couch's three it is.
+      // A game's card is keyed by its league: named here by which of the couch's three it is.
       const read = async () => {
         const key = await reveal.locator("[data-beat]").getAttribute("data-beat");
-        const beat = Object.keys(L).find((k) => key === `slide-${L[k]}`) ?? key;
+        const beat = Object.keys(L).find((k) => key === `card-${L[k]}`) ?? key;
         beatText[beat] = await text("[data-beat]");
-        if (beat !== key) ladders[beat] = await reveal.locator("[data-beat] [data-reveal-ladder]").getAttribute("data-reveal-ladder").catch(() => null);
         return beat;
       };
       const beats = [];
@@ -128,23 +125,25 @@ function check(ok, what, detail = "") {
         await page.waitForTimeout(900);
         const beat = await read();
         beats.push(beat);
-        check(/Episode 5/i.test(await text("[data-reveal-head]")), `${name} ${k}: the head says it's Episode 5's`, await text("[data-reveal-head]"));
+        const ours = await reveal.locator("[data-night]").count(); // (one of the night's own pages: its heading says the episode, and Next goes on)
+        const head = await text(ours ? "[data-beat]" : "[data-reveal-head]");
+        check(/Episode 5/i.test(head), `${name} ${k}: the head says it's Episode 5's`, head.slice(0, 80));
         await shot(`${name}-${k}-${beat}`);
         if ((await reveal.getByRole("button", { name: /^Back to / }).count()) && (await reveal.getByRole("button", { name: /^Back to / }).isVisible())) break;
-        if (beat === "yours")
-          for (const id of await reveal.locator("[data-night-line]").evaluateAll((els) => els.map((e) => e.dataset.nightLine))) {
-            await reveal.locator(`[data-night-line="${id}"]`).click();
-            const opened = await reveal.locator(`[data-beat="slide-${id}"]`).waitFor({ timeout: 5000 }).then(() => true, () => false);
+        if (beat === "list")
+          for (const id of (await reveal.locator("[data-row-of]").evaluateAll((els) => els.map((e) => e.dataset.rowOf))).filter((x) => x !== "guesses")) {
+            await reveal.locator(`[data-row-of="${id}"]`).click();
+            const opened = await reveal.locator(`[data-beat="card-${id}"]`).waitFor({ timeout: 5000 }).then(() => true, () => false);
             await page.waitForTimeout(700);
             const at = await read();
-            check(opened, `${name}: Your night's line opens its game's slide (${at})`, id);
-            await tapStage(stage, 0.1);
-            await reveal.locator('[data-beat="yours"]').waitFor({ timeout: 5000 }).catch(() => {});
+            check(opened, `${name}: a row of the list opens its game's card (${at})`, id);
+            await reveal.locator("[data-back]").first().click();
+            await reveal.locator('[data-beat="list"]').waitFor({ timeout: 5000 }).catch(() => {});
             await page.waitForTimeout(700);
           }
         // Somebody to pick: a tap beside the faces goes nowhere, Later goes on (src/new/show/replace/pick-beat.tsx).
         if (beat.startsWith("pick-")) await reveal.getByRole("button", { name: "Later" }).click();
-        else await tapStage(stage);
+        else await tapStage(reveal.locator("[data-stage]"));
       }
       return beats;
     };
@@ -202,9 +201,9 @@ function check(ok, what, detail = "") {
     await page.locator("[data-watched-yes]").click();
     await page.waitForURL(/\?page=reveal/);
     const beats = await playBeats("2-beat");
-    check(beats[0] === "open" && beats[1] === "out" && beats.indexOf("yours") > 1 && beats.length > beats.indexOf("yours") + 1 && ["lineup", "outlast", "pool"].every((k) => beatText[k]), "the beats: opener, who went home, your night, and a slide for each of your games", `${beats.join(" > ")} | ${Object.keys(beatText).join()}`);
+    check(beats[0] === "open" && beats[1] === "out" && beats.indexOf("list") > 1 && beats.length > beats.indexOf("list") + 1 && ["lineup", "outlast", "pool"].every((k) => beatText[k]), "the beats: opener, who went home, the list, and a card for each of your games", `${beats.join(" > ")} | ${Object.keys(beatText).join()}`);
     await page.waitForTimeout(800);
-    check(Object.values(ladders).includes("after"), "a slide's table moves to after the episode", JSON.stringify(ladders));
+    check(["lineup", "outlast", "pool"].every((k) => /\d(st|nd|rd|th)/.test(beatText[k])), "every card says where you stand", JSON.stringify(beatText));
     const after = await marks("alex");
     check(after.every((m) => m.n === 5), "alex is on Episode 5 in every league on the season, the other couch's too", JSON.stringify(after.map((m) => m.n)));
     check((await follow("alex")).seen_through === 5, "show_follows moved to 5");
@@ -258,7 +257,7 @@ function check(ok, what, detail = "") {
     await go("tonight");
     await page.locator("[data-seen-it='5'] [data-seen-it-yes]").click();
     const early = await playBeats("3-beat");
-    const lineupBeat = early.includes("yours") && !!beatText.lineup;
+    const lineupBeat = early.includes("list") && !!beatText.lineup;
     check(lineupBeat, "the early reveal still shows your lineup");
     check(/so far|to come/i.test(beatText.lineup || ""), "and says its points are only so far", beatText.lineup);
     check(/5\s*in a row/.test(beatText.pool || ""), "early: the pool's run moves, not the lineup's", beatText.pool);

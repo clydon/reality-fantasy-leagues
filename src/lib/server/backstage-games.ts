@@ -696,7 +696,7 @@ export function missingOf(s: LeagueState, seen: number | null, users: Map<string
     episode: ep.number,
     epId: ep.id,
     kind: lineup ? "lineup" : "pick",
-    starters: lineup ? StateLogic.ActiveRosterLogic.activeSlots(s) : 1,
+    starters: lineup ? StateLogic.ActiveRosterLogic.activeSlots(s, ep.number) : 1,
     of: others.length,
     faces: Object.fromEntries(view.castaways.filter((c) => named.has(c.id)).map((c) => [c.id, { name: c.name, photo: publicMediaSrc(c.photoUrl) }])),
     people,

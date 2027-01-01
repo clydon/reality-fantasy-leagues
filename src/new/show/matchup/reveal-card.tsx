@@ -19,6 +19,9 @@ function peopleOf(d: DuelNight): People {
   };
 }
 
+/** How it went, in a line: its row's in the list of your games. */
+export const duelSaid = (d: DuelNight): string => said(dress(d.match, peopleOf(d)));
+
 /** `news`: what the playoffs did to you tonight, in the night's own words (episode-view.ts nightOf: you're out of them, or missed them). */
 export function DuelCard({ d, news = null }: { d: DuelNight; news?: string | null }) {
   const people = useMemo(() => peopleOf(d), [d]);

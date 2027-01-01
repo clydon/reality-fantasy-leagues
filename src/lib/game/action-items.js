@@ -301,7 +301,7 @@ function liveItems(state, playerId, seenThrough) {
     if (ep && !StateLogic.ActiveRosterLogic.isLineupLocked(state, ep.id)) {
       const available = state.castaways.filter((c) => c.ownerIds.includes(playerId) && c.status !== "eliminated");
       const fielded = StateLogic.activeRosterLineupFor(state, ep.id, playerId).filter((id) => available.some((c) => c.id === id));
-      const need = Math.min(StateLogic.ActiveRosterLogic.activeSlots(state), available.length);
+      const need = Math.min(StateLogic.ActiveRosterLogic.activeSlots(state, ep.number), available.length);
       // Behind, a gap is news: someone of theirs went home in an episode they haven't watched. So only whether a lineup stands at all is
       // said, as the show's strip says it (game-view.ts aheadOf's `has`), never how many places are empty (the due check, 2026-12-23).
       if (Number.isInteger(seenThrough) && seenThrough < StateLogic.SpoilerLogic.latestWithResults(state)) {

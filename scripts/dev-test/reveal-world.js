@@ -8,6 +8,9 @@
 //   node scripts/dev-test/reveal-world.js facts --db=restore_<name> [--season=survivor:51] [--episodes=7,8]
 //        the same, and keeps what the drawing reads (src/new/dev/reveal-lab/night.json): each game's people before and after, what each did and what it
 //        was worth, by the engine, and the episodes' castaways with why each scored. No ids of the database's, and nothing past the last of those episodes.
+//   node scripts/dev-test/reveal-world.js crowd --db=restore_<name> [--people=12] [--late=2] [--episode=7] [--bases=picks,see,h2h] [--hearts=9] [--calls] [--before]
+//        any of Start a game's bases, played by Jo and however many computer players by themselves (Jo does what one of them did), then all but two of those made into
+//        people (`--calls`: with two calls made while they watched it); the last `--late` of them are an episode behind, three behind, and so on. Ids as `up`'s. (reveal-real.js draws it with no server.)
 //   node scripts/dev-test/reveal-world.js down --db=restore_<name>
 //
 // Its rows are zt_rev…. A restore_ copy on this machine only, and never a season in NEVER.
@@ -35,6 +38,7 @@ const slug = (s) => s.toLowerCase().normalize("NFD").replace(/[^a-z]+/g, "-").re
 let c;
 const q = async (sql, p) => (await c.query(sql, p)).rows;
 async function down() {
+  await q("DELETE FROM show_calls WHERE made_by LIKE 'zt_rev%'");
   await q("DELETE FROM leagues WHERE couch_id IN (SELECT id FROM couches WHERE created_by LIKE 'zt_rev%')");
   await q("DELETE FROM couches WHERE created_by LIKE 'zt_rev%'");
   await q(`DELETE FROM "user" WHERE id LIKE 'zt_rev%'`);
@@ -268,6 +272,114 @@ const CMD = {
     fs.writeFileSync(path.join(KEPT, "up.json"), JSON.stringify({ games: g.made, couch: g.me.couch, seasonId: season.id, slug: season.slug, season: season.n, through, user: g.me.id, cookie: g.me.cookie }));
     log(`up: ${Object.keys(g.made).length} games, Jo has seen Episode ${through}`);
   },
+  async crowd() {
+    await down();
+    const season = await seasonOf(arg("season", "survivor:51")), people = Number(arg("people", "12")), late = Number(arg("late", "2")), until = Number(arg("episode", "7"));
+    const bases = arg("bases", "fantasy,cap,bank,picks,lives,sheet,outlast,see,bingo,calls,coop,h2h,confidence,seasonpred").split(",").filter(Boolean);
+    const me = await person(season), made = {}, S = require("../../src/lib/game/state-logic.js");
+    for (const id of bases) {
+      const b = C.BASES.find((x) => x.id === id), spec = structuredClone(b.spec);
+      if (id === "coop" && arg("hearts")) spec.score.lives = Number(arg("hearts"));
+      if (spec.get?.by === "draft" && spec.get.own === "exclusive") spec.get.each = Math.max(1, Math.min(spec.get.each, Math.floor(18 / people)));
+      const r = await me.ask("POST", `/api/seasons/${season.id}/start?couch=${me.couch}`, { spec, name: b.name, bots: Math.min(5, people - 1), level: "normal", tell: false, pace: "own" }, true);
+      if (r.leagueId) made[id] = r.leagueId;
+      else log(`${id}: ${r.error ?? JSON.stringify(r).slice(0, 200)}`);
+      // (Five computer players is the most it gives you: the rest are more of them, sat down by hand.)
+      if (r.leagueId && people > 6) {
+        const st = (await q("SELECT state FROM leagues WHERE id = $1", [r.leagueId]))[0].state, bots = st.players.filter((p) => p.automated);
+        for (let i = 0; i < people - 6; i++) {
+          const x = { ...structuredClone(bots[i % bots.length]), id: `p_${crypto.randomBytes(5).toString("hex").slice(0, 7)}`, name: ["Ivo", "Uma", "Sol", "Fay", "Taj", "Pia", "Ned", "Oda"][i % 8] };
+          st.players.push(x);
+          for (const k of ["draftOrder", "matchupSeats"]) if (Array.isArray(st[k]) && st[k].includes(bots[i % bots.length].id)) st[k].push(x.id);
+        }
+        await q("UPDATE leagues SET state = $2, updated_at = now() WHERE id = $1", [r.leagueId, st]);
+      }
+    }
+    if (made.see)
+      for (let n = 1; n <= until + 1; n++)
+        for (const [k, [ask, right]] of [["Does somebody cry?", "yes"], ["Is there a fight at camp?", "no"], ["Does it rain?", n % 2 ? "yes" : "no"]].entries())
+          await q("INSERT INTO story_questions (season_id, league_id, episode_number, position, question, answer, settled_by, settled_at, source, points) VALUES ($1, $2, $3, $4, $5, $6, 'hand', now(), 'hand', $7)", [season.id, made.see, n, k, ask, right, k + 1]);
+    const stateOf = async (id) => (await q("SELECT state FROM leagues WHERE id = $1", [id]))[0].state;
+    const mine = Object.fromEntries((await q("SELECT league_id, player_id FROM league_memberships WHERE user_id = $1", [me.id])).map((r) => [r.league_id, r.player_id]));
+    // (Jo builds the team one of the computer players would; where people are had by one of you only, they're dealt round, three each or as far as they go.)
+    for (const league of Object.values(made)) {
+      const st = await stateOf(league), teams = st.players.filter((p) => p.teamOrder?.length && p.id !== mine[league]);
+      if (teams.length) { const r = await me.ask("POST", `/api/leagues/${league}/team`, { castawayIds: teams[teams.length - 1].teamOrder }, true); if (r.error) log(`${league} team: ${r.error}`); }
+      else if (S.gameOf(st).get?.by === "draft" && !st.castaways.some((c) => c.ownerIds?.length)) {
+        const rounds = Math.max(1, Math.min(3, Math.floor(st.castaways.length / st.players.length))), log = [];
+        for (let r = 0; r < rounds; r++) for (const [i, p] of st.players.entries()) {
+          const x = st.castaways[(r % 2 ? (r + 1) * st.players.length - 1 - i : r * st.players.length + i) * 5 % st.castaways.length];
+          const c = x.ownerIds?.length ? st.castaways.find((y) => !y.ownerIds?.length) : x;
+          if (c) { Object.assign(c, { ownerIds: [p.id], acquiredVia: "draft" }); log.push({ playerId: p.id, castawayId: c.id, pick: log.length + 1 }); }
+        }
+        await q("UPDATE leagues SET state = $2, updated_at = now() WHERE id = $1", [league, { ...st, draftLog: log, draftPicksMade: log.length, draftForceStarted: true }]);
+      }
+    }
+    let bank = 0; // what Jo's pile stood at after the last one
+    for (let n = 1; n <= until; n++) {
+      for (const [id, league] of Object.entries(made)) {
+        const st = await stateOf(league), jo = mine[league], others = st.players.filter((p) => p.id !== jo), like = others[(n + id.length) % others.length]?.id;
+        if (!like) continue;
+        // (All together goes on a while: a third of you name who it was, two episodes in three.)
+        const gone = id === "coop" && n % 3 ? st.castaways.find((c) => c.exitEpisodeId && c.exitEpisodeId === st.episodes.find((e) => e.number === n)?.id)?.id : null;
+        if (gone)
+          for (const p of st.players.slice(0, Math.ceil(st.players.length / 3)))
+            await q("INSERT INTO game_answers (league_id, player_id, question, episode, answer) SELECT $1, $2, 'boot', $3, jsonb_build_array($4::text) || COALESCE((SELECT jsonb_path_query_array(jsonb_path_query_array(answer, '$[*] ? (@ != $x)', jsonb_build_object('x', $4::text)), '$[0 to 1]') FROM game_answers WHERE league_id = $1 AND player_id = $5 AND question = 'boot' AND episode = $3), '[]'::jsonb) ON CONFLICT (league_id, player_id, question, episode) DO UPDATE SET answer = EXCLUDED.answer", [league, p.id, n, gone, like]);
+        for (const e of n === 1 ? [0, 1] : [n])
+          await q("INSERT INTO game_answers (league_id, player_id, question, episode, answer) SELECT league_id, $2, question, episode, answer FROM game_answers WHERE league_id = $1 AND player_id = $3 AND episode = $4 ON CONFLICT DO NOTHING", [league, jo, like, e]);
+        // (Somebody else's chips can be more than Jo has: they're cut to what's there.)
+        if (id === "bank") {
+          const on = await q("SELECT question, (answer->>'stake')::int AS stake FROM game_answers WHERE league_id = $1 AND player_id = $2 AND episode = $3 AND jsonb_typeof(answer) = 'object' AND answer ? 'stake'", [league, jo, n]);
+          const all = on.reduce((t, r) => t + r.stake, 0), has = Math.max(0, bank) + 100;
+          if (all > has) for (const r of on) await q("UPDATE game_answers SET answer = jsonb_set(answer, '{stake}', to_jsonb($4::int)) WHERE league_id = $1 AND player_id = $2 AND episode = $3 AND question = $5", [league, jo, n, Math.max(1, Math.floor((r.stake * has) / all)), r.question]);
+        }
+        const e = st.episodes.find((x) => x.number === n), pieces = S.piecesOf(st);
+        if (e && pieces.hasWeeklyPicks && !e.picks?.some((p) => p.playerId === jo)) {
+          const can = S.pickEmEligibility(st, e.id, jo).available, x = can[(n * 5 + id.length) % Math.max(1, can.length)];
+          if (x) { (e.picks ??= []).push({ playerId: jo, castawayId: x.id ?? x }); await q("UPDATE leagues SET state = $2, updated_at = now() WHERE id = $1", [league, st]); }
+        }
+      }
+      if (n === until && process.argv.includes("--before")) break;
+      const r = await me.ask("POST", `/api/seasons/${season.id}/reveal`, { episode: n, couch: me.couch }, true);
+      if (r.error) log(`Episode ${n}: ${r.error}`);
+      bank = r.cards?.find((c) => c.leagueId === made.bank)?.people.find((p) => p.you)?.total ?? bank;
+    }
+    const through = process.argv.includes("--before") ? until - 1 : until;
+    // (Everybody but two of the computer players is somebody, the same one in every game.)
+    const names = ["Rose", "Dev", "Kim", "Mo", "Bea", "Theo", "Ash", "Nia", "Lou", "Gus", "Ida", "Cal"], looks = Object.values(LOOKS).slice(1), some = Math.max(0, people - 1 - (people > 3 ? 2 : 0));
+    await q("UPDATE couches SET name = 'The couch' WHERE id = $1", [me.couch]);
+    const look = (id, l) => q("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $3, $2) ON CONFLICT (user_id) DO UPDATE SET colour = $2, face = $3", [id, ...l]);
+    await look(me.id, LOOKS.jo);
+    const markOf = (i) => (i >= some - late ? Math.max(0, through - 1 - 2 * (some - 1 - i)) : through);
+    for (let i = 0; i < some; i++) {
+      await q(`INSERT INTO "user" (id, name, username, "displayUsername", email, "emailVerified", "createdAt", "updatedAt") VALUES ($1, $2, $1, $1, $1 || '@example.com', true, now(), now())`, [`zt_rev${i + 2}`, names[i]]);
+      await look(`zt_rev${i + 2}`, [["#e86f9a", "#f2804b", "#a76bb0", "#8db85e", "#c0b04e", "#5fb3b3", "#c95f5f", "#7a6ad8", "#4f7fae", "#4e9a6b", "#b3784e", "#9a9a9a"][i], looks[i % looks.length][1]]);
+      await q("INSERT INTO couch_members (couch_id, user_id) VALUES ($1, $2)", [me.couch, `zt_rev${i + 2}`]);
+      await q("INSERT INTO show_follows (user_id, season_id, following, seen_through) VALUES ($1, $2, true, $3)", [`zt_rev${i + 2}`, season.id, markOf(i)]);
+    }
+    for (const league of Object.values(made)) {
+      const st = await stateOf(league);
+      for (const [i, p] of st.players.filter((x) => x.id !== mine[league]).slice(0, some).entries()) {
+        await q("INSERT INTO league_memberships (league_id, user_id, player_id, role, results_seen_through) VALUES ($1, $2, $3, 'member', $4)", [league, `zt_rev${i + 2}`, p.id, markOf(i)]);
+        p.name = names[i];
+        delete p.automated;
+      }
+      await q("UPDATE leagues SET state = $2, updated_at = now() WHERE id = $1", [league, st]);
+    }
+    // (Two calls from the watch along, both settled: Jo had one of them right, and so did whoever else has watched.)
+    if (process.argv.includes("--calls")) {
+      const cast = (await q("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY name LIMIT 6", [season.id])).map((c) => c.name);
+      for (const [i, [segment, label, moment]] of [["immunityChallenge", "Immunity challenge", "individualImmunity"], ["rewardChallenge", "Reward challenge", "rewardWon"]].entries()) {
+        const ask = { id: `wins:${segment}`, form: "wins", next: false, ways: [], entry: segment, answers: "people", moments: [moment], options: [], segment, settler: "research", question: `Who wins ${label}?`, scoreMoment: `${segment}Won`, segmentName: label };
+        const [call] = await q("INSERT INTO show_calls (season_id, episode, couch_id, made_by, ask, anchor, made_at_ms, span_ms, mode, bots, research) VALUES ($1, $2, $3, $4, $5, $6, $7, 120000, 'stream', 0, $8) RETURNING id", [season.id, through, me.couch, me.id, ask, { nth: 1, ways: [], afterMs: (i + 1) * 600000, moments: [moment], segment }, (i + 1) * 600000, { at: new Date().toISOString(), answer: cast[i], source: "https://example.com" }]);
+        for (const [who, said] of [[me.id, cast[i * 2]], ...names.slice(0, some).map((_, k) => [`zt_rev${k + 2}`, cast[(i + k) % 3]])])
+          await q("INSERT INTO show_call_answers (call_id, who, user_id, answer, at_ms) VALUES ($1, $2, $2, $3, $4)", [call.id, who, said, (i + 1) * 600000]);
+      }
+    }
+    fs.mkdirSync(KEPT, { recursive: true });
+    fs.writeFileSync(path.join(KEPT, "up.json"), JSON.stringify({ games: made, couch: me.couch, seasonId: season.id, slug: season.slug, season: season.n, through, user: me.id, cookie: me.cookie, people: Object.fromEntries(names.slice(0, some).map((x, i) => [x, markOf(i)])) }));
+    log(`up: ${Object.keys(made).length} games of ${people}, Jo has seen Episode ${through}; ${names.slice(0, some).filter((_, i) => markOf(i) < through).join(" and ") || "nobody"} behind`);
+  },
   async facts() {
     await down();
     const g = await play(await seasonOf(arg("season", "survivor:51")), false, 8);
@@ -291,7 +403,7 @@ const CMD = {
 if (require.main === module)
   (async () => {
     const f = CMD[process.argv[2]];
-    if (!f) throw new Error("up, facts or down");
+    if (!f) throw new Error("up, crowd, facts or down");
     c = new Client({ connectionString: url.toString() });
     await c.connect();
     await f();
