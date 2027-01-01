@@ -254,6 +254,7 @@ In both:
 - Picked nothing: you aren't playing that ballot. No guesses, no points and no place.
 - Who's level goes by what each had, guesses included. "The same as yours", where two part, who's with you, and who had an upset go by what each of you picked.
 - Nothing guessed is written down: `withLeft` (`awards/ballot.js`) works it out as it's read. The page has `pick`, `guess` and `left` apart, and who left an award (`leftOn`), which is only said once picks have closed.
+- **Beside the shows' games' guess (0570, `StateLogic.GuessLogic`, `server/guesses.ts`):** the same words ("We guessed", "our guess"), and never both on one game: a ballot's question isn't one of theirs (`Spec.guessable`, tested). Their column marks a whole answer as ours, and a ballot's answer is one row with every award in it, most of them part yours and part ours, so the column can't say which. Its guess is worked out the same way each time instead.
 - At your own pace, after the night, an award closes as you're told it.
 - The rules also have `left: "favorite"`, which no screen offers.
 
@@ -299,7 +300,7 @@ Where the app already has the game, its name stays, with a line of its own for t
 
 **Dropped:** the short ballot, as they come, ranking them all, three misses, longest run, head to head, the season's one table as a game, nominations morning. In place of the season's table, it says "you've won two of three" somewhere.
 "Will win, should win" isn't a game either: the poll "Who deserves it?" is the should. What's missing is one page at the end, who your couch gave its awards to beside who got them.
-**As built (January 1), with no screen yet:** the ballot's page gives each award's `deserved` and the couch's own list (`couchAwards`); `do: "deserved"` on `/api/seasons/<id>/ballot` says it; `?with=<seat>` is you and one friend, and where you part. Nobody's choice is told to somebody who hasn't been told that winner or hasn't said their own; until then it's only how many have said. It's asked only after the winner's been opened, and it never moves a point. An award is the couch's when two of you have said (one, if you're the only one with an account).
+**As built (January 1; its pages are `src/new/show/ballot/`, the guest's door `src/new/welcome/ballot-door.tsx`):** the ballot's page gives each award's `deserved` and the couch's own list (`couchAwards`); `do: "deserved"` on `/api/seasons/<id>/ballot` says it; `?with=<seat>` is you and one friend, and where you part. Nobody's choice is told to somebody who hasn't been told that winner or hasn't said their own; until then it's only how many have said. It's asked only after the winner's been opened, and it never moves a point. An award is the couch's when two of you have said (one, if you're the only one with an account).
 
 **An award that stays open until it's given out** comes with piece F. Friends need nothing more. **In a public room a pick counts only if it was in ten minutes before the app heard the winner:** the app hears late, and somebody could have heard first. A pick already carries when it was made.
 
