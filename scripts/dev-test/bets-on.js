@@ -43,6 +43,7 @@ async function putOn(p, question, answer, n) {
   const down = (k) => k === 0 || (k >= 20 && [100, 50, 20].some((c) => c <= k && down(k - c)));
   let more = n - 10;
   if (!down(more)) {
+    await pause(p, 400); // (a pile that's only just landed isn't taken back by the tap after it)
     await pile.click();
     await pause(p, BEAT);
     more = n;

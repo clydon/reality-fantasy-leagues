@@ -3,7 +3,7 @@
 // Putting chips down, wherever there's something to bet on (docs/design-round/reveal-and-bets-spec.md, "Betting"; the user, 2027-01-01: one way of doing it). A chip in the tray, a pile of them on an
 // answer with its minus, and the tray of a whole sheet: before an episode (show/bets.tsx). A game on TV's table (sports/midgame/table.tsx) has a tray of its own shape, out of the same chips.
 import { Minus } from "lucide-react";
-import { useCallback, useRef, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { Chip, type ChipKind } from "./chip";
 
 const COLOUR = ["var(--chart-4)", "var(--chart-3)", "var(--chart-1)"];
@@ -45,22 +45,28 @@ export const TakeBack = ({ className = "", style }: { className?: string; style?
 /** A chip's color, by what it's worth: cool to warm. */
 const kindOf = (n: number): ChipKind => (n < 50 ? 0 : n < 100 ? 1 : 2);
 
-/** What you've put down on one answer: the chips, and what they come to. Its own button: a tap takes the last one back. `low`: on a picture with a name under it. */
+const LANDED_MS = 350;
+/** What you've put down on one answer: the chips, and what they come to. Its own button: a tap takes the last one back. `low`: on a picture with a name under it and the i in
+ *  its top right corner, so it stands to the left, and its number stays low however tall it gets. */
 export function Pile({ chips, low = false, held = false, label, onBack }: { chips: number[]; low?: boolean; /** Shut: it's only to look at. */ held?: boolean; label: string; onBack: () => void }) {
   const sum = chips.reduce((t, n) => t + n, 0);
   const shown = chips.slice(-4);
+  const up = low ? 4 : 5;
+  // It lands where the thumb still is: the tap that put it there, twice, isn't one that takes it back.
+  const since = useRef(0);
+  useEffect(() => void (since.current = Date.now()), []);
   return (
-    <button type="button" onClick={onBack} disabled={held} aria-label={held ? undefined : label} data-pile={sum} className={`nd-press absolute right-0 grid h-[58px] w-[54px] place-items-end justify-center ${low ? "bottom-[22px]" : "bottom-1/2 translate-y-1/2"}`}>
-      <span className="relative block" style={{ width: 40, height: 38 + (shown.length - 1) * 5 }}>
+    <button type="button" onClick={() => Date.now() - since.current >= LANDED_MS && onBack()} disabled={held} aria-label={held ? undefined : label} data-pile={sum} className={`nd-press absolute grid h-[58px] w-[54px] place-items-end ${low ? "bottom-[22px] left-0 justify-start" : "bottom-1/2 right-0 translate-y-1/2 justify-center"}`}>
+      <span className={`relative block ${low ? "-ml-px" : ""}`} style={{ width: 40, height: 38 + (shown.length - 1) * up }}>
         {shown.map((n, i) => (
-          <span key={chips.length - shown.length + i} data-chip-at={i === shown.length - 1 ? "top" : undefined} className="absolute left-1/2 -translate-x-1/2" style={{ bottom: i * 5 + 3 }}>
+          <span key={chips.length - shown.length + i} data-chip-at={i === shown.length - 1 ? "top" : undefined} className="absolute left-1/2 -translate-x-1/2" style={{ bottom: i * up + 3 }}>
             <span className="chip-land block"><Disc size={34} kind={kindOf(n)} /></span>
           </span>
         ))}
-        <b className="type-num absolute inset-x-[-14px] top-[7px] text-center text-num text-white" style={{ textShadow: "0 0 3px #05070c, 0 1px 6px #05070c, 0 0 9px #05070c" }}>
+        <b className={`type-num absolute inset-x-[-14px] ${low ? "bottom-[8px]" : "top-[7px]"} text-center text-num text-white`} style={{ textShadow: "0 0 3px #05070c, 0 1px 6px #05070c, 0 0 9px #05070c" }}>
           {sum.toLocaleString("en-US")}
         </b>
-        {!held && <TakeBack className="absolute -right-1.5 -top-1.5" />}
+        {!held && <TakeBack className={`absolute -top-1.5 ${low ? "left-0" : "-right-1.5"}`} />}
       </span>
     </button>
   );
