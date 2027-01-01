@@ -335,7 +335,7 @@ saved by.
   say they can take one.
 - On a small phone (360 by 640) the picture beside a question has no room, as before; the asker's face goes in the heading's own line instead.
 - Among friends, a page from before is never asked what it can't show: theirs lean no further than one of ours (63, not 75), so a line to get to fits fewer turns till that page is opened again.
-- Looked at with 2, 6, 12 and 100 in it: `scripts/dev-test/ask-look.js`. Checked: `tests/rooms-ask.test.js` (the line, and everything somebody could do to it), `tests/ask-anybody.test.js` (what a phone
+- Looked at with 2, 6, 12, 40 and 100 in it: `scripts/dev-test/ask-look.js`. Checked: `tests/rooms-ask.test.js` (the line, and everything somebody could do to it), `tests/ask-anybody.test.js` (what a phone
   makes of it), `tests/rooms-ask-night.test.js` (whole games).
 
 ### Putting people asking out, and putting it back
