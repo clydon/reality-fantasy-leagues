@@ -10,7 +10,7 @@
 import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, HeartCrack, VenetianMask } from "lucide-react";
 import type { GameView } from "@/lib/game/game-view";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { firstName, num, ord, plural, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
 import { savers } from "@/lib/game/finale-need";
 import { cutSteps, episodesWon, headLine, reachedAt } from "@/lib/game/page-parts";
@@ -121,7 +121,7 @@ export function stageStepsOf(show: ShowData, g: GameView, stages: GameView[]): S
       name: x.name.split(" · ").slice(-1)[0],
       // (Before the game starts nothing is on yet: a lit bar read as under way.)
       state: x.over ? ("done" as const) : x.leagueId === nowId && show.latestAired >= (from ?? 1) ? ("now" as const) : ("next" as const),
-      ...(from != null ? { when: to != null && to > from ? `${epName(show.words, from, "short")} to ${to}` : `From ${epName(show.words, from, "short")}` } : {}),
+      ...(from != null ? { when: to != null && to > from ? `${epTitle(show.words, from, "short")} to ${to}` : `From ${epName(show.words, from, "short")}` } : {}),
       ...(top.length ? { won: top.length > 1 ? `${andList(top.map((r) => (r.you ? "You" : firstName(r.name))))} tied` : `${top[0].you ? "You" : firstName(top[0].name)} won` } : {}),
     };
   });
@@ -360,7 +360,7 @@ export function GoalsNext({ show, wg }: Pick<Own, "show" | "wg">) {
   const day = wg.card?.next;
   if (!day?.moments.length) return null;
   return (
-    <Part title={`${epName(show.words, day.episode, "short")}'s goals`} aside={`${plural(day.moments[0].worth, "point")} each`} data="goals">
+    <Part title={`${epTitle(show.words, day.episode, "short")}'s goals`} aside={`${plural(day.moments[0].worth, "point")} each`} data="goals">
       <ul className="mt-2.5 grid gap-2">
         {day.moments.map((m) => (
           <li key={m.id} className="type-row flex items-baseline gap-2.5">
@@ -425,7 +425,7 @@ export function CoopNights({ show, wg }: Pick<Own, "show" | "wg">) {
   return (
     <ol className="mt-3 grid grid-cols-7 gap-x-1 gap-y-2.5">
       {asked.map((n) => (
-        <li key={n.episode} role="img" aria-label={`${epName(show.words, n.episode, "short")}: ${n.saved ? "saved" : "lost a life"}`} className="flex flex-col items-center gap-1">
+        <li key={n.episode} role="img" aria-label={`${epTitle(show.words, n.episode, "short")}: ${n.saved ? "saved" : "lost a life"}`} className="flex flex-col items-center gap-1">
           <span className="type-caption text-muted-foreground">{n.episode}</span>
           {n.saved ? <Check aria-hidden strokeWidth={3} className="size-[18px] text-good" /> : <HeartCrack aria-hidden className="size-[18px] text-foreground" />}
         </li>
@@ -600,7 +600,7 @@ export function SlotsPart({ show, wg, gl }: Own) {
       {mine.length > 0 ? (
         <ol className="mt-3 flex flex-wrap gap-x-2 gap-y-3">
           {mine.map((s) => (
-            <li key={`${s.episode}-${s.group}`} role="img" aria-label={`${epName(show.words, s.episode, "short")}: ${s.group}, ${signed(s.points)}`} className="flex w-[52px] flex-col items-center gap-1">
+            <li key={`${s.episode}-${s.group}`} role="img" aria-label={`${epTitle(show.words, s.episode, "short")}: ${s.group}, ${signed(s.points)}`} className="flex w-[52px] flex-col items-center gap-1">
               <span className="type-caption text-muted-foreground">{s.episode}</span>
               <b className="type-num text-num">{s.points ? signed(s.points) : "0"}</b>
               <GroupTag word={s.group} colour={g.colours[s.group]} />

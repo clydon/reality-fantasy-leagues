@@ -1,7 +1,7 @@
 import { called as first } from "@/lib/game/cast-name.js";
 import type { GameView, TableRow } from "../data";
 import { ordinal } from "../games";
-import { epName, type GameLabel } from "@/lib/game/show-words";
+import { epName, type GameLabel, epTitle } from "@/lib/game/show-words";
 import { raceStep } from "@/lib/sports/race";
 import { surname as surnameOf } from "@/lib/sports/matchup-game";
 import { recordWords as recordInWords } from "@/lib/game/glance";
@@ -268,7 +268,7 @@ function cardOf(g: GameView, c: WeekContext): WeekCard | null {
         l.result === "win" ? `You won by ${by}` : l.result === "loss" ? `${opp ? first(opp.name) : "They"} won by ${by}` : l.result === "tie" ? "A tie" : "Counted for nobody";
       return {
         kind: "matchup",
-        label: `${epName(W, l.episode, "tag")} · Final`,
+        label: `${epTitle(W, l.episode, "tag")} · Final`,
         you,
         them: opp ? sideOf(opp) : null,
         stand: l.stand ?? null,
@@ -297,7 +297,7 @@ function cardOf(g: GameView, c: WeekContext): WeekCard | null {
               const [wp, lp] = fin.winner === fin.a ? [fin.aPoints!, fin.bPoints!] : [fin.bPoints!, fin.aPoints!];
               const name = (id: string) => (id === me.playerId ? "You" : first(row(id)?.name ?? "someone"));
               const ep = m.playoffs!.bracket.at(-1)!.episode;
-              return { episode: ep, line: `${epName(W, ep, "tag")} · ${FINAL} · ${name(w)} beat ${name(l) === "You" ? "you" : name(l)} · ${scoreWords(wp, lp)}`, result: w === me.playerId ? "win" : l === me.playerId ? "loss" : "final" };
+              return { episode: ep, line: `${epTitle(W, ep, "tag")} · ${FINAL} · ${name(w)} beat ${name(l) === "You" ? "you" : name(l)} · ${scoreWords(wp, lp)}`, result: w === me.playerId ? "win" : l === me.playerId ? "loss" : "final" };
             })()
           : null;
       const place = me.rank.startsWith("T") ? `tied ${ordinal(Number(me.rank.slice(1)))}` : ordinal(me.place);
@@ -332,7 +332,7 @@ function cardOf(g: GameView, c: WeekContext): WeekCard | null {
     // A time beside its own week only (lane 6 part 55): held at Week 11, the plate's Week 12 matchup said Week 13's open picks' "First
     // game Mon, Dec 28" (the week's when is the sheet's, nextEp's).
     const ownWhen = !next || next.episode === nextEp ? when : null;
-    const label = [roundName, next ? `${epName(W, next.episode, "tag")}` : nextEp !== null ? `${epName(W, nextEp, "tag")}` : null, roundName ? null : ownWhen].filter(Boolean).join(" · ");
+    const label = [roundName, next ? `${epTitle(W, next.episode, "tag")}` : nextEp !== null ? `${epTitle(W, nextEp, "tag")}` : null, roundName ? null : ownWhen].filter(Boolean).join(" · ");
     // Out of the playoffs once they're seeded (how far they went, in the ladder's words, never OUT): the final's two still shown, small.
     if (seeded && !me.record?.alive && !next) {
       const run = playoffRun(po, me.side?.id ?? me.playerId);
@@ -347,12 +347,12 @@ function cardOf(g: GameView, c: WeekContext): WeekCard | null {
       const finalLine: WeekCard["last"] =
         a && b && bracket
           ? won && won[0] && won[1]
-            ? { episode: bracket.episode, line: `${epName(W, bracket.episode, "tag")} · ${FINAL} · ${first(won[0].name)} beat ${first(won[1].name)} · ${scoreWords(won[2]!, won[3]!)}`, result: "final", playerId: won[0].playerId }
-            : { episode: bracket.episode, line: `${epName(W, bracket.episode, "tag")} · ${FINAL} · ${first(a.name)}${seedOf(a)} vs ${first(b.name)}${seedOf(b)}`, result: "final", playerId: a.playerId }
+            ? { episode: bracket.episode, line: `${epTitle(W, bracket.episode, "tag")} · ${FINAL} · ${first(won[0].name)} beat ${first(won[1].name)} · ${scoreWords(won[2]!, won[3]!)}`, result: "final", playerId: won[0].playerId }
+            : { episode: bracket.episode, line: `${epTitle(W, bracket.episode, "tag")} · ${FINAL} · ${first(a.name)}${seedOf(a)} vs ${first(b.name)}${seedOf(b)}`, result: "final", playerId: a.playerId }
           : last;
       return {
         kind: "standing",
-        label: c.sport ? "Out of the championship" : po && po.rounds === 1 ? `The final · ${epName(W, po.from, "tag")}` : `The playoffs · from ${epName(W, po?.from, "tag")}`,
+        label: c.sport ? "Out of the championship" : po && po.rounds === 1 ? `The final · ${epTitle(W, po.from, "tag")}` : `The playoffs · from ${epName(W, po?.from, "tag")}`,
         you,
         them: null,
         stand: null,
@@ -459,7 +459,7 @@ function cardOf(g: GameView, c: WeekContext): WeekCard | null {
     const best = me.weeks.length ? Math.max(...me.weeks.map((w) => w.total)) : null;
     return {
       kind: "solo",
-      label: [nextEp !== null ? `${epName(W, nextEp, "tag")}` : null, when].filter(Boolean).join(" · "),
+      label: [nextEp !== null ? `${epTitle(W, nextEp, "tag")}` : null, when].filter(Boolean).join(" · "),
       you,
       them: null,
       stand: null,
@@ -483,7 +483,7 @@ function cardOf(g: GameView, c: WeekContext): WeekCard | null {
   const place = me.rank.startsWith("T") ? `Tied ${ordinal(Number(me.rank.slice(1)))}` : ordinal(me.place);
   return {
     kind: "standing",
-    label: g.over ? "Final" : [nextEp !== null ? `${epName(W, nextEp, "tag")}` : null, when].filter(Boolean).join(" · "),
+    label: g.over ? "Final" : [nextEp !== null ? `${epTitle(W, nextEp, "tag")}` : null, when].filter(Boolean).join(" · "),
     you,
     them: null,
     stand: null,
@@ -508,16 +508,16 @@ function cardOf(g: GameView, c: WeekContext): WeekCard | null {
 function lastLine(g: GameView, l: NonNullable<NonNullable<GameView["matchups"]>["last"]>, W: WeekContext["words"]): WeekCard["last"] {
   const opp = g.table.find((r) => r.playerId === l.opponent);
   const who = opp ? first(opp.name) : l.stand === "median" ? (g.categories ? "the others' middle" : "the middle score") : "a bye";
-  if (l.result === null) return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · Counted for nobody · records unchanged`, result: "quiet" };
+  if (l.result === null) return { episode: l.episode, line: `${epTitle(W, l.episode, "tag")} · Counted for nobody · records unchanged`, result: "quiet" };
   // Lane 6 part 7 (the part 6 cold read's first miss: "Beat Fan" beside Fan's held week): at their own pace an opponent who hasn't
   // played the week yet can still change that lineup, so it's a lead, not a result, and never the win's colour.
   if (opp?.toPlay?.includes(l.episode)) {
     const lead = l.result === "win" ? `Ahead of ${who}` : l.result === "loss" ? `Behind ${who}` : `Level with ${who}`;
-    return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${lead} · ${matchScore(l.points ?? 0, l.against, !!g.matchups?.right)}`, result: "quiet", open: who };
+    return { episode: l.episode, line: `${epTitle(W, l.episode, "tag")} · ${lead} · ${matchScore(l.points ?? 0, l.against, !!g.matchups?.right)}`, result: "quiet", open: who };
   }
   const verb = l.result === "win" ? `Beat ${who}` : l.result === "loss" ? `Lost to ${who}` : `Tied ${who}`;
   // A categories game's plate says the verdict alone: the categories card under it opens on the same week and says how many ("You
   // took 8 of 9 against Cy" over its strip), so the plate's "8 of 9 categories" said it twice (lane 6 part 12's check, P1).
-  if (g.categories) return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${verb}`, result: l.result };
-  return { episode: l.episode, line: `${epName(W, l.episode, "tag")} · ${verb} · ${matchScore(l.points ?? 0, l.against, !!g.matchups?.right)}`, result: l.result };
+  if (g.categories) return { episode: l.episode, line: `${epTitle(W, l.episode, "tag")} · ${verb}`, result: l.result };
+  return { episode: l.episode, line: `${epTitle(W, l.episode, "tag")} · ${verb} · ${matchScore(l.points ?? 0, l.against, !!g.matchups?.right)}`, result: l.result };
 }

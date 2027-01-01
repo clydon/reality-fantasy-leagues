@@ -22,6 +22,7 @@ import { sayTime } from "@/lib/game/due-words.js";
 import { planAsk, planHow } from "@/lib/game/plan-words";
 import { nightDue, START_EARLY_MS } from "@/lib/game/watch-along";
 import { openCouchSheet } from "./couch-sheets";
+import { useSay } from "../show/say";
 
 // Planned nights (docs/PLAN-new-design.md step 11 part 3; docs/design-round/look-couch-spec.md), opened from anywhere signed in with openPlan:
 //   new   Plan a watch along: which episode (your next by default), as it airs or at your own time (a day and a time; a streaming season or an
@@ -96,13 +97,14 @@ export function whoLine(p: WatchPlan, me: string): string {
 
 /** The row for each planned night here: whose idea, when, who's in, and I'm in for whoever hasn't said (the bell's own row). */
 export function PlanPlates({ plans, me }: { plans: WatchPlan[]; me: string }) {
+  const say = useSay();
   const setPlans = useSetPlans();
   const openTogether = useOpenTogether();
   const now = useNow(false);
   if (!plans.length) return null;
   const answer = async (p: WatchPlan) => {
     setPlans((await plansApi.answer(p.id, "in")).plans);
-    toast(`You’re in · ${p.label} Episode ${p.episode}, ${comingTime(Date.parse(p.startsAt))}`);
+    toast(`You’re in · ${p.label} ${say.ep(p.episode)}, ${comingTime(Date.parse(p.startsAt))}`);
   };
   return (
     <div className="flex flex-col gap-2">
@@ -114,7 +116,7 @@ export function PlanPlates({ plans, me }: { plans: WatchPlan[]; me: string }) {
               mark={p.host.userId ? <Avatar id={p.host.userId} name={p.host.name} size={40} /> : <PlanMark />}
               title={
                 <button type="button" data-plan-open onClick={() => openPlan({ kind: "plan", planId: p.id })} className="text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring">
-                  Watch along, Episode {p.episode}, {comingTime(Date.parse(p.startsAt))}
+                  Watch along, {say.ep(p.episode)}, {comingTime(Date.parse(p.startsAt))}
                 </button>
               }
               line={`${planHow(p.how === "live")} · ${whoLine(p, me)}`}
@@ -262,6 +264,7 @@ function NewPlanSheet({ target, onOpenChange }: { target: { seasonId: string; co
 }
 
 function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | null }) {
+  const say = useSay();
   const setPlans = useSetPlans();
   const home = useHome().data;
   const me = home?.user.id ?? "";
@@ -298,12 +301,12 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
     if (at == null || !invited.size) return;
     const r = await plansApi.plan(o.seasonId, o.couchId, { episode: e.number, how, startsAt: how === "start" ? new Date(at).toISOString() : undefined, invite: [...invited] });
     setPlans(r.plans);
-    toast(`Invites sent · ${o.label} Episode ${e.number}, ${comingTime(Date.parse(r.plan.startsAt))}`);
+    toast(`Invites sent · ${o.label} ${say.ep(e.number)}, ${comingTime(Date.parse(r.plan.startsAt))}`);
     close();
   };
 
   const chosenDay = `${dayWord(day, now)}${time ? `, ${clockWords(time)}` : ""}`;
-  const ask = at == null ? null : planAsk({ host: home?.user.name ?? "You", show: o.label, ep: `Episode ${e.number}`, live: how === "live", when: sayTime(at, now) });
+  const ask = at == null ? null : planAsk({ host: home?.user.name ?? "You", show: o.label, ep: `${say.Ep(e.number)}`, live: how === "live", when: sayTime(at, now) });
   return (
     <>
       {o.episodes.length > 1 && (
@@ -311,7 +314,7 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
         <div className={ROW} data-plan-episodes role="group" aria-label="Which episode">
           {o.episodes.map((x) => (
             <Chip key={x.number} on={x.number === e.number} data-plan-episode={x.number} onClick={() => setEpisode(x.number)} className="h-[52px] flex-none flex-col justify-center whitespace-nowrap !px-3.5">
-              <span className="text-body-small font-bold leading-tight">Ep {x.number}</span>
+              <span className="text-body-small font-bold leading-tight">{say.Ep(x.number, "short")}</span>
               <small className="text-[12px] font-medium leading-tight text-muted-foreground">{episodeWhen(x, now, o.release === "binge")}</small>
             </Chip>
           ))}
@@ -320,7 +323,7 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
       {existing ? (
         <div className="mt-4 flex flex-col gap-2.5" data-plan-existing={existing.id}>
           <p className="type-body text-muted-foreground">
-            {existing.you === "host" || existing.you === "in" ? `You’re in for Episode ${e.number} already.` : `${existing.host.name} got there first.`}
+            {existing.you === "host" || existing.you === "in" ? `You’re in for ${say.ep(e.number)} already.` : `${existing.host.name} got there first.`}
           </p>
           <PlanPlates plans={[existing]} me={me} />
         </div>
@@ -424,7 +427,7 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
               )}
               {at == null && (
                 <p data-plan-when-bad className="mt-2 text-detail text-muted-foreground">
-                  {time && momentOf(day, time) > latest ? "Plan it within two months" : `Pick a time still to come${out > now ? `, once Episode ${e.number} is out` : ""}`}
+                  {time && momentOf(day, time) > latest ? "Plan it within two months" : `Pick a time still to come${out > now ? `, once ${say.ep(e.number)} is out` : ""}`}
                 </p>
               )}
             </div>
@@ -489,6 +492,7 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
 const ANSWER_WORD = { in: "In", invited: "Asked", out: "Can\u2019t make it" } as const;
 
 function PlanSheet({ planId, onOpenChange }: { planId: string | null; onOpenChange: (o: boolean) => void }) {
+  const say = useSay();
   const home = useHome().data;
   const setPlans = useSetPlans();
   const openTogether = useOpenTogether();
@@ -530,7 +534,7 @@ function PlanSheet({ planId, onOpenChange }: { planId: string | null; onOpenChan
           Open the watch along
         </Btn>
       ) : (
-        <Btn tone="must" wide data-plan-yes action={() => run(() => plansApi.answer(p.id, "in"), `You\u2019re in · ${p.label} Episode ${p.episode}`)}>
+        <Btn tone="must" wide data-plan-yes action={() => run(() => plansApi.answer(p.id, "in"), `You\u2019re in · ${p.label} ${say.ep(p.episode)}`)}>
           I&rsquo;m in
         </Btn>
       )}
@@ -547,7 +551,7 @@ function PlanSheet({ planId, onOpenChange }: { planId: string | null; onOpenChan
           action={async () => {
             await run(
               () => plansApi.cancel(p.id, true),
-              `Watch along called off · ${p.label} Episode ${p.episode}`,
+              `Watch along called off · ${p.label} ${say.ep(p.episode)}`,
               () => plansApi.cancel(p.id, false)
             );
             close();
@@ -567,7 +571,7 @@ function PlanSheet({ planId, onOpenChange }: { planId: string | null; onOpenChan
       open={!!planId}
       onOpenChange={onOpenChange}
       title="Watch along"
-      subtitle={p ? `${p.label} · Episode ${p.episode}` : undefined}
+      subtitle={p ? `${p.label} · ${say.Ep(p.episode)}` : undefined}
       cover={p ? <ShowArt seasonId={`plan-${p.seasonId}`} artUrl={p.artUrl} name={p.name} bare className="size-full" /> : undefined}
       foot={footed ? acts : undefined}
     >

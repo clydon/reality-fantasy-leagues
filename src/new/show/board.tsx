@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { Hearts } from "../ui/hearts";
-import { epName, yourTeam } from "@/lib/game/show-words";
+import { epName, isOneNight, yourTeam } from "@/lib/game/show-words";
 import { glanceOf, nothingIn, num, plural, recordWords, TO_COME, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
 import { amountOf, cardWords, finaleTimesOf, glanceEnd, glanceLead, glanceLife, isSeasonWinner, leadOf, matchOf, placeWords, togetherWords, type LeadIn } from "@/lib/game/modules";
@@ -85,7 +85,7 @@ function finishOf(show: ShowData, g: GameView, gl: GlanceM, won: boolean, said: 
 
 const seatsOf = (g: GameView) => `${g.players} ${g.players === 1 ? "player" : "players"}`;
 /** When a game starts, in words: "Starts Ep 6", "Starts when Merged starts". */
-const startsOf = (show: ShowData, g: GameView) => `Starts ${g.from ? epName(show.words, g.from, "short") : g.phase ? `when ${g.phase} starts` : "soon"}`;
+const startsOf = (show: ShowData, g: GameView) => isOneNight(show.words) ? "Starts with the show" : `Starts ${g.from ? epName(show.words, g.from, "short") : g.phase ? `when ${g.phase} starts` : "soon"}`;
 
 /** The line under a card's name, and its chip (games-shape.md, 1 and "Every state, one card"). */
 function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean; drafting: boolean; stage: GameView | null }): { chip: string | null; won: boolean; fact: string } {

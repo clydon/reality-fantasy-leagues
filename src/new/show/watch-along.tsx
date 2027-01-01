@@ -137,7 +137,7 @@ import { callLine } from "../ui/fold";
 import { carriedOn, carryingOn, endWatching, reopened, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
 import { catchingUpOn, lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { CountWall } from "./story/count";
 import { ResultFeed, ScoreItSheet, ScorePill, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
 import { StageSheet, type StageActions, type StageOpen } from "./score-stages";
@@ -163,6 +163,7 @@ import { SipRow } from "../sip/door";
 import { openSip } from "../sip/host";
 import { heardSip, type SipPlace } from "../sip/table";
 import { sayCopy, type MyCopy } from "./my-copy";
+import { useSay } from "./say";
 
 // Watch along (docs/PLAN-new-design.md step 13 part 1; the mock's index.html openWatch and watching.js's wrap of it): the one name
 // for watching with the couch. A layer over the show space (`?page=watch&ep=N`, so the hub and a link open it too): start it when
@@ -295,6 +296,7 @@ const AFTER = { maxMs: 30 * 60_000 };
 
 
 export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = false, lobby = null, onClose }: { show: ShowData; episode: number; planId: string | null; make?: boolean; /** Come to from a lobby: the clock and everybody's comments, with nothing of a couch's (../lobbies/watching.tsx). */ lobby?: FromLobby | null; onClose: () => void }) {
+  const named = useSay();
   // What was in your hands when the phone closed the app in the middle, there again as it's opened on it (in-hand.ts): the line half typed, Score it's words, the
   // stages or a sheet open, a door's look.
   useHand();
@@ -459,7 +461,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const heldAfter = useWakeLock(overHere, AFTER);
   const held = heldOn || heldAfter;
   // What's left of it on your clock: till then, the app opened again comes back to it (last-page.tsx).
-  useWatching(phase === "on" ? now + Math.max(0, lengthMs - clockPos) : null, `${header.show.name} · ${epName(show.words, n, "tag")}`);
+  useWatching(phase === "on" ? now + Math.max(0, lengthMs - clockPos) : null, `${header.show.name} · ${epTitle(show.words, n, "tag")}`);
   useUncover(!rejoining);
   const seen = useRef(new Set<string>());
   const since = useRef(-1);
@@ -1763,7 +1765,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const nightAsks = useNightPolls({
     seasonId,
     n,
-    episode: epName(show.words, n),
+    episode: epTitle(show.words, n),
     me: { id: me ?? "you", name: myName ?? "You" },
     read: pollsNow,
     ready: !!info,
@@ -1890,7 +1892,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     return () => window.clearInterval(t);
   }, [marks, redditLive]);
   // Where it starts, under what people said before it (1200).
-  const begins: TalkLine | null = !preAir && !counting && redditSaid.length > 0 && redditSaid[0].place < 0 ? { key: "begins", place: 0, when: "", fresh: false, node: <Begins>{epName(show.words, n)} starts</Begins> } : null;
+  const begins: TalkLine | null = !preAir && !counting && redditSaid.length > 0 && redditSaid[0].place < 0 ? { key: "begins", place: 0, when: "", fresh: false, node: <Begins>{epTitle(show.words, n)} starts</Begins> } : null;
   // On a channel with ads, for an episode that aired in a slot. Thread or not: one can be pasted once you're in (hidden until then,
   // the user couldn't find it: 2026-12-16). Once its slot's length has read: the guess comes from it.
   // Until it has, the question stands without its numbers, so nothing on the clock's sheet moves up as they come (BACKLOG 859).
@@ -2181,7 +2183,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     openSip({
       place: sipPlace,
       name: showName,
-      when: epName(show.words, n),
+      when: epTitle(show.words, n),
       on: sipOn,
       couch: (show.couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })),
       at: () => placeNow(wallClock()),
@@ -2207,8 +2209,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         </button>
         {ended ? (
           <>
-            <button type="button" data-watch-nudge="time" data-watch-clock={Math.floor(lengthMs / 1000)} data-watch-ended onClick={() => setSheet("time")} aria-label={`Episode ${n} ended. Not over yet? Set the time`} className="nd-press min-h-11 min-w-0 text-left">
-              <b className="type-caption block text-[19px] leading-[1.05]">Episode {n} ended</b>
+            <button type="button" data-watch-nudge="time" data-watch-clock={Math.floor(lengthMs / 1000)} data-watch-ended onClick={() => setSheet("time")} aria-label={`${named.Ep(n)} ended. Not over yet? Set the time`} className="nd-press min-h-11 min-w-0 text-left">
+              <b className="type-caption block text-[19px] leading-[1.05]">{named.Ep(n)} ended</b>
               <small className="block truncate text-detail text-muted-foreground">Not over yet?</small>
             </button>
             {/* The way on, for when they're ready: not yellow, the results never are. */}
@@ -2220,7 +2222,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           <>
             <div className="min-w-0">
               <b className="type-caption block truncate text-[19px]" title={label}>
-                Episode {n}
+                {named.Ep(n)}
               </b>
               <small data-watch-top className="flex items-center gap-1.5 truncate text-detail text-muted-foreground">
                 <i className={`size-2 flex-none rounded-full ${ad || paused || counting ? "bg-muted-foreground" : mode === "live" || together ? "bg-live" : "bg-good"}`} aria-hidden />
@@ -2312,7 +2314,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         {preAir && (
           <div data-watch-early className="mx-4 mt-3 flex flex-col items-center gap-2 rounded-[4px] bg-card px-4 py-7">
             <span className="type-num text-[88px] leading-[.9]">{runtimeText(clock.since! - now)}</span>
-            <span className="text-row text-muted-foreground">until Episode {n} airs</span>
+            <span className="text-row text-muted-foreground">until {named.ep(n)} airs</span>
             {watchers.list.length > 0 && (
               <span className="mt-2 flex items-center gap-2 text-row">
                 <span className="flex">{watchers.list.slice(0, 3).map((w) => <span key={w.userId} className="-mr-1.5"><Avatar id={w.userId} name={w.name} size={22} /></span>)}</span>
@@ -2433,7 +2435,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             empty={
               (
                 <li data-watch-chat-empty className="pb-1 text-detail leading-snug text-muted-foreground">
-                  {lobby ? (redditOff ? "Everybody’s comments land here, each at its moment." : "No comments found for this episode.") : toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode."}
+                  {named.as(lobby ? (redditOff ? "Everybody’s comments land here, each at its moment." : "No comments found for this episode.") : toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode.")}
                 </li>
               )
             }
@@ -2656,7 +2658,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         />
       )}
 
-      <SipEnd place={sipPlace} over={phase === "end"} name={`${showName} · ${epName(show.words, n)}`} on={sipOn} />
+      <SipEnd place={sipPlace} over={phase === "end"} name={`${showName} · ${epTitle(show.words, n)}`} on={sipOn} />
       {drill.sheets}
       <GifSheet
         open={sheet === "gif"}
@@ -2710,6 +2712,7 @@ const hourOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "nume
  * button from under a thumb (BACKLOG 859). What can change late in the foot itself goes at its top. With nothing over them, the art fills.
  */
 function StartFrame({ show, n, tag, live = false, onClose, foot, children, ...rest }: { show: ShowData; n: number; tag: string | null; live?: boolean; onClose: () => void; foot: React.ReactNode; children?: React.ReactNode } & Record<`data-${string}`, string | undefined>) {
+  const named = useSay();
   const header = show.header!;
   const art = header.show.backdropUrl || header.show.artUrl;
   const colour = useShowColour(header.seasonId, art);
@@ -2725,7 +2728,7 @@ function StartFrame({ show, n, tag, live = false, onClose, foot, children, ...re
           <p data-start-kicker className="type-kicker truncate ">
             {kickerOf(header.show.name, header)}
           </p>
-          <h3 className="type-caption mt-1 text-[48px] font-black italic leading-[0.86] [word-spacing:0.14em]">Episode {n}</h3>
+          <h3 className="type-caption mt-1 text-[48px] font-black italic leading-[0.86] [word-spacing:0.14em]">{named.Ep(n)}</h3>
           {/* The tag's place is held before it's known, so nothing under it moves when it comes (the slow filmstrip's rule). */}
           <p className="mt-3 flex h-7">
             {tag && (
@@ -2993,6 +2996,7 @@ function StartPanel({ plain = false, show, episode: n, saved, runtimeMs, onStart
 
 /** I'm part way through: the time on their TV, then one button that says what it does. Closed, nothing's happened. */
 function WhereSheet({ open, onOpenChange, n, locks, onStart }: { open: boolean; onOpenChange: (o: boolean) => void; n: number; /** Starting closes picks of theirs. */ locks: boolean; onStart: (ms: number) => void }) {
+  const named = useSay();
   const [text, setText] = useState("");
   const ms = parseRuntime(text);
   return (
@@ -3010,14 +3014,14 @@ function WhereSheet({ open, onOpenChange, n, locks, onStart }: { open: boolean; 
           value={text}
           onChange={setText}
           placeholder="0:00"
-          aria-label={`The time on your TV, in Episode ${n}`}
+          aria-label={`The time on your TV, in ${named.ep(n)}`}
           style={{ fontSize: 40 }}
           className="type-num h-[76px] w-full rounded-[4px] bg-background text-center outline-[1.5px] -outline-offset-[1.5px] outline-edge focus:outline-foreground"
         />
         {locks && (
           <p data-start-where-locks className="mt-3 flex items-center gap-2 text-body font-semibold leading-snug">
             <Lock className="size-[18px] flex-none" aria-hidden />
-            Starting locks your picks for Episode {n}
+            Starting locks your picks for {named.ep(n)}
           </p>
         )}
         <Btn tone="must" wide type="submit" data-start-where-go disabled={ms === null} className="mt-3">
@@ -3049,6 +3053,7 @@ const awayText = (ms: number) => {
  * start). Carry on isn't offered once its clock would be past the episode's end, or for a spot kept before it knew when you left.
  */
 function BackChoices({ n, saved, now, runtimeMs, live, known, onCarry, onStart }: { n: number; saved: Saved; now: number; runtimeMs: number; live: { at: number; ad: boolean; with?: string | null } | null; known: boolean; onCarry: (c: Clock, m: Mode) => void; onStart: (m: Mode, at: number, ad?: boolean, since?: number | null, lagMs?: number) => void }) {
+  const named = useSay();
   const carry = carryClock(saved);
   const carryAt = carry ? clockAt(carry, now) : null;
   const canCarry = carry != null && carryAt != null && carryAt < runtimeMs;
@@ -3105,7 +3110,7 @@ function BackChoices({ n, saved, now, runtimeMs, live, known, onCarry, onStart }
         {live ? <i className="size-2 flex-none rounded-full bg-live" aria-hidden /> : <Undo2 className="size-4 flex-none text-muted-foreground" aria-hidden />}
         <span className="min-w-0 flex-1">
           <b className="block text-row leading-tight">{live ? "Join the live airing" : "From the start"}</b>
-          <small className="block text-detail text-muted-foreground">{live ? `On air now, ${runtimeText(live.at)} in${live.with ? ` · with ${live.with}` : ""}` : `Episode ${n} from 0:00`}</small>
+          <small className="block text-detail text-muted-foreground">{live ? `On air now, ${runtimeText(live.at)} in${live.with ? ` · with ${live.with}` : ""}` : `${named.Ep(n)} from 0:00`}</small>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -3221,6 +3226,7 @@ function TogetherStart({ show, episode: n, night, tg, me, onStart, onClose }: { 
 // ---------- the end ----------
 
 function EndPanel({ show, episode: n, info, polls, how, onBack, onKeepWatching }: { show: ShowData; episode: number; info: WatchRead | null; /** What's left to ask of the night, and what it came to (night-polls.tsx). */ polls: React.ReactNode; /** One of them asks how it was. */ how: boolean; onBack: () => void; onKeepWatching: () => void }) {
+  const named = useSay();
   const header = show.header!;
   const couchId = show.couch?.id ?? null;
   const art = header.show.backdropUrl || header.show.artUrl;
@@ -3260,9 +3266,9 @@ function EndPanel({ show, episode: n, info, polls, how, onBack, onKeepWatching }
         <Backdrop art={art} colour={colour} />
         <hgroup className="relative px-4">
           <p className="type-kicker truncate ">
-            {kickerOf(header.show.name, header)} · Episode {n}
+            {kickerOf(header.show.name, header)} · {named.Ep(n)}
           </p>
-          <h3 className="type-caption mt-1 text-[44px] font-black italic leading-[0.86] text-balance [word-spacing:0.14em]">{how ? `Episode ${n}` : `How was Episode ${n}?`}</h3>
+          <h3 className="type-caption mt-1 text-[44px] font-black italic leading-[0.86] text-balance [word-spacing:0.14em]">{how ? `${named.Ep(n)}` : `How was ${named.ep(n)}?`}</h3>
         </hgroup>
       </div>
       <div className="px-4 pt-4">
@@ -3277,7 +3283,7 @@ function EndPanel({ show, episode: n, info, polls, how, onBack, onKeepWatching }
                   ? show.solo || !show.following || show.watchingPrivately
                     ? `Any GIF you like: ${gifGoes(show)}.`
                     : "Any GIF you like, then see the couch's."
-                  : `Any GIF you like. It marks Episode ${n} watched.`}
+                  : `Any GIF you like. It marks ${named.ep(n)} watched.`}
         </p>
         {polls}
       </div>
@@ -3285,11 +3291,11 @@ function EndPanel({ show, episode: n, info, polls, how, onBack, onKeepWatching }
       <div className={`sticky mt-auto grid gap-2.5 bg-background px-4 pt-4 ${!waiting && !toReveal ? "grid-cols-[1fr_auto]" : ""}`} style={{ bottom: "calc(-16px - env(safe-area-inset-bottom, 0px))", paddingBottom: "calc(16px + env(safe-area-inset-bottom, 0px))" }}>
         {paced ? (
           <Btn tone="must" wide data-watch-reveal-pace disabled={paceRun.busy} onClick={paceRun.start}>
-            Reveal Episode {n}
+            Reveal {named.ep(n)}
           </Btn>
         ) : toReveal ? (
           <Btn tone="must" wide data-watch-reveal onClick={() => revealAsk.ask(n)}>
-            Reveal Episode {n}
+            Reveal {named.ep(n)}
           </Btn>
         ) : (
           <Btn tone="must" wide data-watch-done onClick={onBack}>

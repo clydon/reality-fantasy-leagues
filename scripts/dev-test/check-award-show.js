@@ -253,6 +253,21 @@ async function main() {
   await settle();
   if (begun.leagueId) await q("DELETE FROM leagues WHERE id = $1", [begun.leagueId]);
 
+  // ---- one night: nobody's told of an episode, and its bingo isn't a weekly one ----
+  const EPISODE = /\b(episode|ep \d|finale|premiere|season|weekly)\b/i;
+  const card = { spec: 1, span: { from: 1, to: 1 }, get: { by: "card" }, score: { by: "lines" }, rank: { by: "total" } };
+  const night = await lib("lib/server/start-spec.ts").startFromSpec(ann, lan, couch.id, { spec: card, name: "Weekly Bingo", pace: "live", tell: true }).catch((e) => ({ said: e.message }));
+  const P = lib("lib/server/push-events.ts");
+  P.notifyPlanned({ planId: crypto.randomUUID(), userIds: [ann.id], seasonId: lan, host: "Bo", episode: 1, live: true, at: Date.now() + 86_400_000 });
+  await settle();
+  const stood = night.leagueId ? await lib("lib/server/couch-hub.ts").gameWordsAt(ann.id, night.leagueId, 0) : null;
+  const told = (await q("SELECT title, body, safe FROM notifications WHERE season_id = $1", [lan])).flatMap((n) => [n.title, n.body, ...Object.values(n.safe ?? {})].filter((x) => typeof x === "string"));
+  check(night.name?.startsWith("Bingo · ") && !EPISODE.test(night.name), "one night: a game on it is named for the show", night);
+  check(stood?.glance.line.startsWith("Starts with the show"), "one night: a game starts with the show", stood?.glance);
+  check(told.some((x) => /the show/i.test(x)) && !told.some((x) => EPISODE.test(x)), "one night: nobody's told of an episode", told);
+  if (night.leagueId) await q("DELETE FROM leagues WHERE id = $1", [night.leagueId]);
+  await q("DELETE FROM notifications WHERE season_id = $1", [lan]);
+
   // ---- begun: nobody on or off ----
   await q("UPDATE season_awards SET created_at = now() - interval '10 days' WHERE season_id = $1", [lan]);
   const aired = await q("SELECT air_at FROM season_episodes WHERE season_id = $1", [lan]);

@@ -8,17 +8,19 @@ import { useWakeLock } from "../../ui/keep-awake";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import { Beats, ChatGptPicture, Quiet } from "../get-results";
+import { useSay } from "../say";
 
 // Get the answers with your own ChatGPT (docs/design-round/scripted-games-shape.md, "Getting the answers"): the app's one way of getting anything (get-results.tsx), for everything still open of an
 // episode or for one question alone. Open ChatGPT, tap the link it writes, and they're on the page: the sheet puts itself away. Nothing here says what it found or didn't.
 
 /** What came of a trip that brought nothing home. */
-const CAME: Record<string, (ep: number) => string> = {
-  "not-found": (ep) => `ChatGPT couldn’t find Episode ${ep} yet. Try again in an hour.`,
+const CAME: Record<string, (ep: string) => string> = {
+  "not-found": (ep) => `ChatGPT couldn’t find ${ep} yet. Try again in an hour.`,
   part: () => "Part of its link was missing. Copy ChatGPT’s whole reply, then tap Paste it.",
 };
 
 export function GetAnswers({ d, seasonId, one, onClose }: { d: StoryPage; seasonId: string; one: StoryPageItem | null; onClose: () => void }) {
+  const say = useSay();
   const [open, setOpen] = useState(true);
   const [run, setRun] = useState<string | null>(null);
   const [trouble, setTrouble] = useState(false);
@@ -68,8 +70,8 @@ export function GetAnswers({ d, seasonId, one, onClose }: { d: StoryPage; season
     after(seasonId, d.leagueId);
     shut();
   };
-  const came = state && state !== "in" && state !== "out" ? (CAME[state] ?? CAME.part)(d.episode) : null;
-  const title = waiting || trouble ? "When ChatGPT’s done, tap its link" : one ? one.past : `Get Episode ${d.episode}’s answers`;
+  const came = state && state !== "in" && state !== "out" ? (CAME[state] ?? CAME.part)(say.ep(d.episode)) : null;
+  const title = waiting || trouble ? "When ChatGPT’s done, tap its link" : one ? one.past : `Get ${say.ep(d.episode)}’s answers`;
   const ask = (words: string, must: boolean) => (
     <Btn tone={must ? "must" : "optional"} wide data-get="open" onClick={openTab} action={go} busyLabel="Getting it ready…" className="mt-5 h-[52px]">
       {words}
@@ -110,7 +112,7 @@ export function GetAnswers({ d, seasonId, one, onClose }: { d: StoryPage; season
         ) : (
           <>
             <Beats at={1} />
-            <ChatGptPicture episode={`Episode ${d.episode}`} found={`Checked Episode ${d.episode}.`} what={one ? "answer" : "answers"} />
+            <ChatGptPicture episode={`${say.Ep(d.episode)}`} found={`Checked ${say.ep(d.episode)}.`} what={one ? "answer" : "answers"} />
             <p className="mt-5 flex min-h-[52px] items-center justify-center gap-2.5 text-row text-muted-foreground" aria-live="polite">
               <i className="size-2.5 animate-pulse rounded-full bg-foreground/70" aria-hidden />
               Waiting for ChatGPT&rsquo;s answer

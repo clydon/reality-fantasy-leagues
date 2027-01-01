@@ -17,7 +17,7 @@ import { useMe } from "../session";
 import { someNamed } from "@/lib/game/people-named";
 import { PlayIt } from "./games";
 import { Avatar, useNow } from "../ui/bars";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
@@ -90,7 +90,7 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
   useBodyReads(show, lab ? (lab.last?.number ?? null) : seen);
   useEpisodesAhead(show);
   const open = (name: string) => drill.open({ kind: "cast", name });
-  const calls = seen != null && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epName(show.words, seen, "short")} />;
+  const calls = seen != null && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epTitle(show.words, seen, "short")} />;
   const now = useNow(false);
   // Not started (tonight/coming.tsx): a page of its own until its first night, when this is it again.
   if (!sit && comingNow(show, now))
@@ -180,7 +180,7 @@ function SportTonight({ seasonId, show }: { seasonId: string; show: ShowData }) 
           <LastTime seasonId={seasonId} show={show} open={drill.open} />
           <YourNight show={show} open={drill.open} inChapter />
           <CouchGames show={show} open={drill.open} />
-          {show.header.show.kind !== "sport" && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epName(show.words, seen, "short")} />}
+          {show.header.show.kind !== "sport" && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epTitle(show.words, seen, "short")} />}
         </PastChapter>
       ) : (
         playing && <FillItIn seasonId={seasonId} show={show} />
@@ -391,7 +391,7 @@ function AfterEpisode({ show }: { show: ShowData }) {
           </span>
           <span className="flex flex-1 flex-col justify-center gap-[3px] py-[7px] pl-5 pr-2.5">
             <span className="text-[17px] font-bold">Final results are in</span>
-            <span className="text-detail text-plate-muted">{epName({ ...show.words, ep: show.words.episode }, n, "tag")} · every point counted</span>
+            <span className="text-detail text-plate-muted">{epTitle({ ...show.words, ep: show.words.episode }, n, "tag")} · every point counted</span>
           </span>
           <span className="grid place-items-center px-3">
             <ChevronRight className="size-5" aria-hidden />
@@ -422,7 +422,7 @@ function FillItIn({ seasonId, show }: { seasonId: string; show: ShowData }) {
       <button type="button" data-fill-it={n} onClick={() => setOpen(true)} className="nd-press flex min-h-[64px] w-full items-center gap-3 rounded-[4px] bg-card p-3.5 text-left outline-1 -outline-offset-1 outline-input">
         <span className="min-w-0 flex-1">
           <b className="block text-body">Full scores need one paste</b>
-          <small className="block text-detail text-muted-foreground">{epName({ ...show.words, ep: show.words.episode }, n, "tag")} · anyone on the couch can do it · about 2 minutes</small>
+          <small className="block text-detail text-muted-foreground">{epTitle({ ...show.words, ep: show.words.episode }, n, "tag")} · anyone on the couch can do it · about 2 minutes</small>
         </span>
         <span className="text-row font-bold">Fill it in</span>
       </button>
@@ -484,7 +484,7 @@ function LastTime({ seasonId, show, open }: { seasonId: string; show: ShowData; 
           <WriteUp
             text={e.summary}
             headline={e.headline && headlineAgrees(e.headline, e.summary, outs) ? e.headline : null}
-            label={epName(show.words, n, "tag")}
+            label={epTitle(show.words, n, "tag")}
             word={show.words.episode.toLowerCase()}
           />
         )}
@@ -507,7 +507,7 @@ function LastTime({ seasonId, show, open }: { seasonId: string; show: ShowData; 
             data-last-recap
             className={`nd-press flex h-12 items-center justify-center gap-1 rounded-[4px] font-bold outline-1 -outline-offset-1 outline-edge ${show.solo || !couchId || show.readOnly ? "col-span-2" : ""}`}
           >
-            {epName(show.words, n, "tag")} recap
+            {epTitle(show.words, n, "tag")} recap
             <ChevronRight className="size-4" aria-hidden />
           </NavLink>
         </div>
@@ -729,7 +729,7 @@ function NextEpisode({ seasonId, show, sit, games = true }: { seasonId: string; 
     <section data-next-episode={up.number} className="mt-3.5 px-4">
       {!covered && (
         <p className="mb-1 text-[12px] font-bold uppercase tracking-[.08em] text-muted-foreground">
-          {epName({ ...show.words, ep: show.words.episode }, up.number, "tag")} {t != null ? `airs ${airDay(t, now)}` : "is next"}
+          {epTitle({ ...show.words, ep: show.words.episode }, up.number, "tag")} {t != null ? `airs ${airDay(t, now)}` : "is next"}
         </p>
       )}
       <div className="flex flex-col">

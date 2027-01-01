@@ -1,6 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import { epName, epTitle, showWords } from "@/lib/game/show-words";
 import { useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Crown, Shield, Tv, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { tileArt } from "@/lib/game/adding";
@@ -659,7 +660,7 @@ function ShowRecap({ s, shows, couch, onPick }: { s: HomeShow; shows: HomeShow[]
         {w !== null && (
           <span data-po-safe className="absolute left-3 top-3 flex items-center gap-1.5 rounded-[3px] bg-[rgba(16,14,21,.8)] px-[9px] py-[5px] text-xs font-semibold">
             <Shield className="size-3.5 text-good" aria-hidden />
-            {eps.data?.seenThrough === null ? "Everything so far" : `Up to Episode ${w} · nothing past it`}
+            {eps.data?.seenThrough === null ? "Everything so far" : `Up to ${epName(showWords(s.show.terms, s.gameNames), w)} · nothing past it`}
           </span>
         )}
         <b className="type-caption block text-[52px] leading-[.85]">Previously on</b>
@@ -672,7 +673,7 @@ function ShowRecap({ s, shows, couch, onPick }: { s: HomeShow; shows: HomeShow[]
       ) : (
         <>
           <section className="mt-6 px-3">
-            <SectionHead title="Last time" aside={`Episode ${last.number}`} flush />
+            <SectionHead title="Last time" aside={epTitle(showWords(s.show.terms, s.gameNames), last.number)} flush />
             {last.out?.length ? (
               <div className={last.out.length > 1 ? "grid grid-cols-2 gap-2.5" : ""}>
                 {last.out.map((c) => (

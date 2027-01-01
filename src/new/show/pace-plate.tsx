@@ -32,6 +32,7 @@ import { openSheet } from "./questions";
 import { openCall } from "./calls";
 import { useWakeLock } from "../ui/keep-awake";
 import { finishWords, howWonWords, lastedWords, poolSeatsOf, whoWords } from "@/lib/game/pool-words";
+import { useSay } from "./say";
 
 // A game at your own pace on Tonight (its plates a sport's alone since Tonight A 2.0's part 3; docs/PLAN-own-pace-games.md, "The UI, mocked": the user's pick, 2026-11-05). Its weekly loop
 // (Pick · Watch · Reveal) is folded into the show's two parts since the design round's step 3 (the user, 2026-11-15: "fold"): the
@@ -642,6 +643,7 @@ export function TeamSheet({ seasonId, g, open, onOpenChange, words, onPicked }: 
 /** The reveal, full screen (reveal.tsx PaceRevealScreen: the same beats as the show's), and its end: where each game stands now,
  *  then the way on: the next episode's move, Done for now, or how you finished. */
 function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games: GameView[]; reveals: CatchUpReveal[]; night: PaceNight | null } | null; onClose: () => void }) {
+  const say = useSay();
   const nav = useNav();
   // Each game as it reads now (the reveal refreshed it), for its place.
   const now = (x: GameView) => (show.play ?? []).find((y) => y.leagueId === x.leagueId) ?? x;
@@ -675,7 +677,7 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
       const won = howWonWords(ps, x.over);
       if (won) return `${finishWords(me, ps, won.winners)}.`;
       const standing = ps.filter((z) => z.out == null).length;
-      return me.out != null ? `Out Ep ${me.out} · ${standing} still standing.` : `Still in · ${standing} standing.`;
+      return me.out != null ? `Out ${say.ep(me.out, "short")} · ${standing} still standing.` : `Still in · ${standing} standing.`;
     }
     if (x.table.length === 1) {
       const b = x.gameType === "active-roster" ? bestLineup(y, slotsOf(x)) : null;

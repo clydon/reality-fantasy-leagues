@@ -10,7 +10,7 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { BASES } from "@/lib/game/start-gallery/index.js";
 import { wayName } from "@/lib/game/start-gallery/menu.js";
-import { epName } from "@/lib/game/show-words";
+import { epTitle } from "@/lib/game/show-words";
 import { openStartGame, type StartAlso } from "../../couch/start-game";
 import { useCouchHub, useStoryAhead } from "../../data";
 import { Wall } from "../../play/new-game";
@@ -91,7 +91,7 @@ export function PlayHere({ show, also, under }: { show: ShowData; also?: StartAl
   return (
     <div data-play-here={q ? "question" : "wall"}>
       {q ? (
-        <Lead show={show} name={SEE_NAME} aside={epName(show.words, q.episode, "long")} title={q.question} under={worth(q.points)}>
+        <Lead show={show} name={SEE_NAME} aside={epTitle(show.words, q.episode, "long")} title={q.question} under={worth(q.points)}>
           <div className="mt-4" data-lead-choices={q.options.length}>
             <Choices big seasonId={seasonId} item={{ id: "ahead", question: q.question, shape: null, choices: q.options }} on={[]} me={null} onPick={start} />
           </div>

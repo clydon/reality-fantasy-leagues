@@ -6,7 +6,7 @@ import { useAfterWatching, useAiredEpisodes, watching } from "../data";
 import { lockTime } from "../clock";
 import { knownMark } from "../couch/where";
 import { type ShowData } from "./use-show";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { useWakeLock } from "../ui/keep-awake";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
@@ -141,7 +141,7 @@ export function SeenItCard({ show, play = false, flush = false }: { show: ShowDa
         {title && !play && <small className="text-[13.5px] font-semibold leading-snug">{title}</small>}
         <small className="text-detail leading-snug text-muted-foreground">
           {/* Several out: the one it asks about, by the night it aired (a watcher doesn't always count episodes). */}
-          {many ? (firstAired ? `${epName(w, from, "short")} aired ${firstAired}. Seen it?` : `Seen ${epName(w, from, "short")}?`) : "Seen it?"}{" "}
+          {many ? (firstAired ? `${epTitle(w, from, "short")} aired ${firstAired}. Seen it?` : `Seen ${epName(w, from, "short")}?`) : "Seen it?"}{" "}
           {play ? (many ? "Its results play when you say." : "They play when you say, not before.") : <>Its results, stats and the couch&rsquo;s chat open when you say, not before.</>}
         </small>
         {play &&

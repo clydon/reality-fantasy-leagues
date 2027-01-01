@@ -5,7 +5,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { showWords, pluralWord, episodeWordFromTitles, epName, epCount, epList, allOutWords, unbroken } = jiti("../src/lib/game/show-words.ts");
+const SW = jiti("../src/lib/game/show-words.ts");
+const { showWords, pluralWord, episodeWordFromTitles, epName, epCount, epList, allOutWords, unbroken } = SW;
 
 test("a show made of episodes keeps Episode, Ep and its people's word", () => {
   const w = showWords({ castaway: "Castaway", episode: "Episode" });
@@ -88,4 +89,48 @@ test("an episode's number stays beside its word, and an hour beside its AM or PM
   assert.equal(say("By 8 PM tonight, then Week 16 and Eps 4 to 7"), "By 8_PM tonight, then Week_16 and Eps_4 to 7");
   assert.equal(say("After you reveal Leg 3 · until Sun 11:30 AM"), "After you reveal Leg_3 · until Sun 11:30_AM");
   assert.equal(say("3 PMs ago: 2 games to join"), "3 PMs ago: 2 games to join", "nothing else is touched");
+});
+
+// An award show: one night, once a year. Its word is "Show" and it has no number, whoever's asking: the screens by the show's word, a notification by the night's name.
+test('an award show never says episode, finale, premiere or season', () => {
+  const { showWords, epName, epTitle, epList, allOutWords, inShowWords, nightLabel, namedAfter, startsWell, ONE_NIGHT } = SW;
+  const w = showWords({ episode: ONE_NIGHT, castaway: 'Nominee' });
+  for (const form of [undefined, 'short', 'tag']) assert.equal(epName(w, 1, form), 'the show');
+  assert.equal(epName(w, 1, 'narrow'), 'Show');
+  assert.equal(epTitle(w, 1), 'The show');
+  assert.equal(epList(w, [1]), 'the show');
+  assert.equal(allOutWords(ONE_NIGHT, 1), 'it’s been on');
+  // Told only the night's name (a notification, a chat line): the same.
+  const names = { 1: nightLabel('The Lantern Awards') };
+  assert.equal(epName({ episode: 'Episode', ep: 'Ep', names }, 1, 'tag'), 'the show');
+  assert.equal(namedAfter(names[1]), 'The Lantern Awards');
+  assert.equal(namedAfter({ long: 'Week 11 at Bengals', short: 'at Bengals', tag: '@CIN' }), 'Week 11 at Bengals');
+  assert.equal(startsWell('the show is out · the show'), 'The show is out · The show');
+  for (const [was, now] of [
+    ['5 questions an episode', '5 questions'],
+    ["Fill in episode 1's results", "Fill in the show's results"],
+    ['Episode 1 has aired', 'The show has aired'],
+    ['See Episode 1 first', 'See the show first'],
+    ['Tonight · Ep 1', 'Tonight · The show'],
+    ['What happens in an episode', 'What happens in the show'],
+    ['No card for this episode yet', 'No card for the show yet'],
+    ['Calls change till the finale', 'Calls change till the show'],
+    ['Points each episode', 'Points'],
+    ['A bingo card an episode', 'A bingo card'],
+    ['A new bingo card every episode.', 'A new bingo card.'],
+    // A game's life, as Home and the watch along say it.
+    ['Starts Ep 1 · 5 questions', 'Starts with the show · 5 questions'],
+    ['Ended Ep 1 · you won by 2 points', 'You won by 2 points'],
+    ['Finale · 2 points behind Jordan', '2 points behind Jordan'],
+    ['Finale next', 'The show\'s next'],
+  ]) assert.equal(inShowWords(was, w), now);
+});
+
+test('any other show reads as it did', () => {
+  const { showWords, epName, epTitle, inShowWords } = SW;
+  const w = showWords(null);
+  assert.equal(epTitle(w, 4), 'Episode 4');
+  assert.equal(epName(w, 4, 'short'), 'Ep 4');
+  assert.equal(inShowWords('5 questions an episode · the finale', w), '5 questions an episode · the finale');
+  assert.equal(inShowWords('5 questions an episode', showWords({ episode: 'Race' })), '5 questions an race');
 });

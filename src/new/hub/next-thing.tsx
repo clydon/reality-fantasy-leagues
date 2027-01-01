@@ -3,6 +3,7 @@
 // The one next thing on a hub that's still filling up (src/lib/hub/next-thing.ts says which): what to watch, who with, a first
 // game, the next show. Gone as soon as it's done; somebody who watches alone can say so and isn't asked again on that phone.
 import { dayOnly, dayPoint } from "@/lib/game/day-only";
+import { epTitle, showWords } from "@/lib/game/show-words";
 import { useSyncExternalStore } from "react";
 import { Plus } from "lucide-react";
 import { nextThing } from "@/lib/hub/next-thing";
@@ -56,7 +57,7 @@ function whenOf(s: HomeShow | undefined): string {
   if (!at || !s?.upNext || +at < Date.now()) return "Guess who goes home, draft a team, and more. It can start with the next episode.";
   const by = new Date(dayPoint(+at));
   const day = by.toDateString() === new Date().toDateString() ? (dayOnly(+at) ? "today" : "tonight") : `on ${by.toLocaleDateString("en-US", +at - Date.now() < 6 * 86_400_000 ? { weekday: "long" } : { month: "long", day: "numeric" })}`;
-  return `Guess who goes home, draft a team, and more. Episode ${s.upNext.number} is ${day}.`;
+  return `Guess who goes home, draft a team, and more. ${epTitle(showWords(s.show.terms, s.gameNames), s.upNext.number)} is ${day}.`;
 }
 
 export function NextUp({ home, couch, className = "mx-4 mt-3", quiet, games }: { home: Home; couch: Couch | null; className?: string; /** Under a page whose yellow is what's due: this never is. */ quiet?: boolean; /** Games to play are offered beside it (play/first-choices.tsx): it asks for none. */ games?: boolean }) {

@@ -10,7 +10,7 @@ import { useSearchParams } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { glanceOf } from "@/lib/game/glance";
 import { glanceEnd } from "@/lib/game/modules";
-import { epName, unbroken } from "@/lib/game/show-words";
+import { epName, isOneNight, unbroken, epTitle } from "@/lib/game/show-words";
 import { counting, friendsAlone, lengthOf, ours, usIn, type Length } from "@/lib/game/show-us";
 import { byWords, sayHow } from "@/lib/game/whos-won-words";
 import { GAME_NAMES } from "@/lib/server/league-season";
@@ -138,7 +138,7 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
     ...(["night", "few", "season"] as Length[])
       .map((long) => ({ long, xs: lines.filter((l) => l.long === long) }))
       .filter((g) => g.xs.length)
-      .map((g) => ({ key: g.long, label: label(g.long, g.xs), aside: seen !== null && g.xs.some((l) => counts.has(l.x.id)) ? epName(show.words, seen, "short") : g.xs.some((l) => finals.has(l.x.id)) ? "Final" : undefined, lines: g.xs.map((l) => l.x) })),
+      .map((g) => ({ key: g.long, label: label(g.long, g.xs), aside: seen !== null && g.xs.some((l) => counts.has(l.x.id)) ? epTitle(show.words, seen, "short") : g.xs.some((l) => finals.has(l.x.id)) ? "Final" : undefined, lines: g.xs.map((l) => l.x) })),
     ...(ended.length ? [{ key: "ended", label: `Ended with ${epName(show.words, seen!, "short")}`, lines: ended.map(endedLine) }] : []),
   ];
   const finished = [...(page0?.won?.games ?? []), ...(page0?.won?.runs ?? []).flatMap((r) => r.games)].filter((g) => !up.has(g.id) && !ended.some((a) => a.leagueId === g.id)).length;
@@ -224,7 +224,7 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
       )}
       {couchId && <JoinGameSheet door={couchId} game={toJoin} onOpenChange={(o) => !o && setToJoin(null)} />}
       <SeasonWon seasonId={seasonId} couchId={onCouch ? couchId : null} own={page0?.won} />
-      <PushedPage open={more.open} onClose={more.close} title={`With each ${show.words.episode.toLowerCase()}`} back="Games">
+      <PushedPage open={more.open} onClose={more.close} title={isOneNight(show.words) ? "With the show" : `With each ${show.words.episode.toLowerCase()}`} back="Games">
         <div className="px-4 pb-12 pt-2">{extras}</div>
       </PushedPage>
       <SeasonPage open={season.open} onClose={season.close} show={show} games={everyOne} me={me} nameOf={nameOf} nameFor={nameFor} onPerson={(id) => pair.showWith({ who: id })} onEpisode={(n) => went.showWith({ n: String(n) })} />

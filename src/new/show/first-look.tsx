@@ -14,6 +14,7 @@ import { has } from "@/lib/game/game-page/compile";
 import type { ShowData } from "../screens/show-space";
 import { BankHero, Pic, PicBracket, PicCaptain, PicCoop, PicKnock, PicLives, PicParlay, PicProvider, PicRace, PicTeams, PicTimes, PicTraitors, SEAT_COLOURS, type PicCtx } from "../couch/gallery-bold/pictures";
 import { PersonTile } from "./people-look";
+import { useSay } from "./say";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -145,6 +146,7 @@ export function soloTarget(wg: GameView): string {
  * dashed and named; the count says people and computer players apart. Alone, "Just you" and the score you're playing for.
  */
 export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
+  const say = useSay();
   const rows = wg.table;
   const bots = rows.filter((r) => r.bot);
   const people = rows.filter((r) => !r.bot);
@@ -169,7 +171,7 @@ export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
       ? `${names(notIn.map((p) => first(p.name)).slice(0, 3))}${notIn.length > 3 ? ` and ${notIn.length - 3} more` : ""} ${notIn.length === 1 ? "hasn't" : "haven't"} joined`
       : wg.through >= Math.max(1, wg.from ?? 1)
         ? "Everyone's in"
-        : `Everyone's in · scoring starts with Ep ${Math.max(1, wg.from ?? 1)}`;
+        : `Everyone's in · scoring starts with ${say.ep(Math.max(1, wg.from ?? 1), "short")}`;
   return (
     <div data-your-line data-who-is-in={alone ? "alone" : "couch"} className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5">
       <span className="flex flex-none items-center">

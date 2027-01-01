@@ -20,9 +20,10 @@ export const GAME_NAMES: Record<string, string> = {
   stages: "Stages",
 };
 
-/** A league type's name in the new design ("Weekly Lineup"), from settings.leagueTypeId. */
-export function gameName(leagueTypeId: string | null | undefined): string {
-  return GAME_NAMES[leagueTypeId || "classic-draft"] ?? "Outlast";
+/** A league type's name in the new design ("Weekly Lineup"), from settings.leagueTypeId. An award show is on once: "Bingo", never "Weekly Bingo". */
+export function gameName(leagueTypeId: string | null | undefined, oneNight = false): string {
+  const name = GAME_NAMES[leagueTypeId || "classic-draft"] ?? "Outlast";
+  return oneNight ? name.replace(/^Weekly /, "") : name;
 }
 
 /** A league's season by name ("Survivor 51"), as SQL over `leagues l` (null for a league not in the catalog). */

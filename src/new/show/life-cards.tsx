@@ -16,7 +16,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { GameView } from "@/lib/game/game-view";
 import { playoffRun } from "@/lib/game/playoff-runs";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { firstName, type GlanceM } from "@/lib/game/glance";
 import { lockTime } from "../clock";
 import { useGameQuestions } from "../data";
@@ -204,7 +204,7 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
   return (
     <section data-life-card="finale" className={PANEL}>
       <h2 className={HEAD}>
-        Finale · {epName(show.words, last, "long")}
+        Finale · {epTitle(show.words, last, "long")}
         {times > 1 && <span className="text-muted-foreground"> · counts {times === 2 ? "double" : `×${times}`}</span>}
         {/* When it airs, for someone with no lock left to say it (lane 7 part 12). */}
         {rivals.length > 0 && show.upNext?.number === last && show.upNext.airAt && <span className="text-muted-foreground"> · {lockTime(Date.parse(show.upNext.airAt))}</span>}

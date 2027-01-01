@@ -210,7 +210,7 @@ export async function moveOver(): Promise<number> {
   const ids = types.filter((t) => kindOf(t.type, [], t.name ?? "") === "awards").map((t) => t.id);
   if (!ids.length) return 0;
   await tx(async (db) => {
-    await db.query("UPDATE shows SET kind = 'awards', castaway_term = 'Nominee', castaway_plural = NULL, updated_at = now() WHERE id = ANY($1::uuid[])", [ids]);
+    await db.query("UPDATE shows SET kind = 'awards', castaway_term = 'Nominee', castaway_plural = NULL, episode_term = 'Show', updated_at = now() WHERE id = ANY($1::uuid[])", [ids]);
     const { rows: bare } = await db.query<{ id: string }>(
       `SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.id = ANY($1::uuid[])
           AND NOT EXISTS (SELECT 1 FROM leagues l WHERE l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text)`,

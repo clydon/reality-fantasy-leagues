@@ -5,7 +5,7 @@ import { EpisodeGames } from "./game-week";
 import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 import { kindOf } from "@/lib/game/spans";
-import { epName, type GameLabel } from "@/lib/game/show-words";
+import { epName, isOneNight, type GameLabel, epTitle } from "@/lib/game/show-words";
 import { nightRowOf, type NightChange, type NightLine } from "@/lib/game/night-rows";
 import { nightKind, type Square } from "@/lib/game/game-plays";
 import { useCouchGames, useCouchOthers, useEpisodeBingo, useSeasonArchive, useSeasonGame, useTrivia, type ArchivedGame, type GameView, type JoinGame, type TableRow } from "../data";
@@ -745,7 +745,7 @@ export function EpisodeExtras({ show, n, part }: { show: ShowData; n: number; pa
         <div data-episode-extras-body className="mb-3 rounded-[4px] bg-card px-3 py-3 [&>section+section]:mt-3 [&>section+section]:border-t [&>section+section]:border-border [&>section+section]:pt-3">
           {cards.length > 0 && (
             <section data-episode-bingo-hits>
-              {label(`Bingo · ${epName(show.words, n, "tag")}`)}
+              {label(`Bingo · ${epTitle(show.words, n, "tag")}`)}
               {hit.length ? (
                 <ul className="flex flex-wrap gap-1.5" aria-label="Moments that hit">
                   {hit.map((h) => (
@@ -912,7 +912,7 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
       <div data-your-night={n} className="flex flex-col">
         {short && (
           <div data-night-group="one-episode">
-            {ordered.length > 0 && <GroupLabel>One-episode games</GroupLabel>}
+            {ordered.length > 0 && <GroupLabel>{isOneNight(show.words) ? "On the night" : "One-episode games"}</GroupLabel>}
             <QuickResults quick={quick} show={show} n={n} open={open} />
           </div>
         )}
@@ -1029,7 +1029,7 @@ export function JoinRows({ show, ep }: { show: ShowData; ep: number }) {
             data={{ "data-join-row": g.leagueId }}
             dot={quickOne ? undefined : gameColour(g.gameName)}
             name={quickOne ? quickName(g.name) : ownName(g)}
-            length={quickOne ? null : g.span ? `${show.words.ep}s ${g.span.from}–${g.span.to}` : "Season"}
+            length={quickOne ? null : g.span ? `${show.words.ep}s ${g.span.from}–${g.span.to}` : isOneNight(show.words) ? null : "Season"}
             href={paths.gamePage(seasonId, g.leagueId)}
             second={
               <>

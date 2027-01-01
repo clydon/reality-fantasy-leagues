@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, Eye, KeyRound } from "lucide-react";
 import { couches, gameAdmin, useAfterCouch, useJoinOptions, type CatchUpReveal, type Door, type GameView, type JoinGame } from "../data";
 import { kindOf, spanName } from "@/lib/game/spans";
-import { epName } from "@/lib/game/show-words";
+import { epName, showWords } from "@/lib/game/show-words";
 import { gameColour, ownName } from "../games";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -23,6 +23,7 @@ import { faceIn, first, openMoves } from "../show/moves";
 import { playsNextLine, RevealAsk } from "../show/reveal-ask";
 import { placeChips, type RulerChip } from "../show/ruler-chips";
 import { BookDoor, BookTag } from "../show/story/book-tag";
+import { sayIn, useSay, type Say } from "../show/say";
 
 // Joining a game on the couch (docs/PLAN-new-design.md step 9; the mock's round2.js joinRoute, catchupSheet, catchupStrip
 // and catchupStep): each game says who may join it (anyone on the couch, ask first, or nobody new), a game underway asks
@@ -30,16 +31,19 @@ import { BookDoor, BookTag } from "../show/story/book-tag";
 // pick your team, and someone catching up plays one episode at a time from Tonight's strip: make the move, watch it,
 // reveal it.
 
+/** Where the show's word for an episode isn't to hand. */
+const PLAIN = sayIn(showWords(null));
+
 /** The game's one line on the join page or Commercial break: who may join, in plain words; a game over a span says which first. */
-export function joinLine(g: JoinGame): string {
-  const line = whoJoins(g);
+export function joinLine(g: JoinGame, say: Say = PLAIN): string {
+  const line = whoJoins(g, say);
   if (!g.span || g.you?.playing) return line;
   // A sport's game is a game, not an episode (BACKLOG 309): one game says so, a run says how many.
   if (g.sport) return `${g.span.from === g.span.to ? "One game" : `${g.span.to - g.span.from + 1} games`} only. ${line}`;
-  return `${spanName(g.span.from, g.span.to, { singular: "episode", plural: "episodes" })} only. ${line}`;
+  return `${spanName(g.span.from, g.span.to, { singular: say.words.episode, plural: say.words.episodes })} only. ${line}`;
 }
 
-function whoJoins(g: JoinGame): string {
+function whoJoins(g: JoinGame, say: Say): string {
   const runner = g.runners[0] ?? "whoever runs it";
   if (g.you?.playing) return "You're in it.";
   if (g.mode === "locked" && g.lockedDown) return `Frozen for the season${g.runners[0] ? ` by ${g.runners[0]}` : ""}: nobody new joins.`;
@@ -54,9 +58,9 @@ function whoJoins(g: JoinGame): string {
     return g.shared ? `${runner} lets new players in.` : `Everyone keeps their own team, so ${runner} lets new players in.`;
   }
   // A sport's game is a game, not an episode (BACKLOG 309; the live test found the invite page saying "one episode at a time").
-  if (g.ownPace) return g.sport ? "Anyone on the couch can join, from wherever they are, at their own pace." : "Anyone on the couch can join, from wherever they are: one episode at a time, at their own pace.";
+  if (g.ownPace) return g.sport ? "Anyone on the couch can join, from wherever they are, at their own pace." : say.one ? "Anyone on the couch can join, and watch it when they like." : "Anyone on the couch can join, from wherever they are: one episode at a time, at their own pace.";
   if (!g.underway) return g.teamSize ? "Anyone on the couch can join. You'll draft with everyone." : "Anyone on the couch can join.";
-  return g.shared ? `Anyone can join. Catch up on what you missed, or start from Episode ${g.latest + 1}.` : `Anyone can join from Episode ${g.latest + 1}.`;
+  return g.shared ? `Anyone can join. Catch up on what you missed, or start from ${say.ep(g.latest + 1)}.` : `Anyone can join from ${say.ep(g.latest + 1)}.`;
 }
 
 /** Whether there's anything to do about joining a game from a list: join it, ask to, or see your request waiting (a game nobody new
@@ -109,6 +113,7 @@ export function JoinButton({ couchId, g, onJoin }: { couchId: string; g: JoinGam
  * Asked, Locked, or Open once you're in). `strong`: Join is the one yellow.
  */
 export function JoinGameRow({ couchId, g, strong, said, onJoin }: { couchId: string; g: JoinGame; strong?: boolean; said?: boolean; onJoin: (g: JoinGame) => void }) {
+  const say = useSay(g.seasonId);
   const after = useAfterCouch();
   const [busy, setBusy] = useState(false);
   const runner = g.runners[0] ?? "whoever runs it";
@@ -134,7 +139,7 @@ export function JoinGameRow({ couchId, g, strong, said, onJoin }: { couchId: str
       </div>
       {g.does && <p className="mt-1.5 type-sub">{g.does}</p>}
       {g.book && <BookTag small className="mt-1.5" />}
-      {!said && <p className="mt-1 type-small text-muted-foreground">{joinLine(g)}</p>}
+      {!said && <p className="mt-1 type-small text-muted-foreground">{joinLine(g, say)}</p>}
       <div className="mt-2.5 flex items-center gap-3">
         {g.you?.playing ? (
           g.seasonId && (
@@ -178,9 +183,9 @@ export function JoinGameRow({ couchId, g, strong, said, onJoin }: { couchId: str
 const joinName = (g: JoinGame) => (g.span && g.span.from === g.span.to ? kindOf(g.name).replace(/[\s·]*\b(ep|episode)\s*\d+$/i, "") : ownName(g));
 
 /** "Ep 6", or a sport's "game 6" (BACKLOG 254 o: a sport speaks of games, not episodes). */
-const epShort = (g: JoinGame, n: number) => (g.sport ? `game ${n}` : `Ep ${n}`);
+const epShort = (say: Say, g: JoinGame, n: number) => (g.sport ? `game ${n}` : say.ep(n, "short"));
 /** Episodes as a run: "Ep 5", "Ep 3–5". */
-const epRun = (g: JoinGame, a: number, b: number) => (a === b ? epShort(g, a) : `${epShort(g, a)}–${b}`);
+const epRun = (say: Say, g: JoinGame, a: number, b: number) => (a === b ? epShort(say, g, a) : `${epShort(say, g, a)}–${b}`);
 
 /** What a game that takes nobody new says, short (the game's rule, or whoever closed it). */
 function closedWords(g: JoinGame): string {
@@ -333,6 +338,7 @@ function StartButton({ data, label, under, must, tag, disabled, onClick, held = 
  * which a live join leaves you on. `door`: the couch it's on, or the game's own link, by which how far each of them is waits till you're in.
  */
 export function JoinStart({ door, game, inPlace, onJoined, noPlaying = false, lateFrom = null }: { door: Door; game: JoinGame; inPlace?: boolean; onJoined?: () => void; /** Who's playing is said just above (the game page's before-start card): no row of them here. */ noPlaying?: boolean; /** A start from this episode on can't matter (the season's last, in a game ranked over the season: lane 1 part 5, the main session's catch): no live start offered; catching up from the first, if it's there, is the way in. */ lateFrom?: number | null }) {
+  const say = useSay(game.seasonId);
   // The invite page draws this outside the signed-in layout (the live test, 2026-12-20: its Join threw there): you, when it knows you.
   const me = useMeMaybe();
   const [start, setStart] = useState<number | null>(null);
@@ -365,7 +371,7 @@ export function JoinStart({ door, game, inPlace, onJoined, noPlaying = false, la
       setStart(null);
       setTeam([]);
       onJoined?.();
-      const said = r.catchingUp ? `You're in · catching up from ${epShort(game, r.start ?? 1)}` : r.start ? `You're in · from ${epShort(game, r.start)}` : "You're in";
+      const said = r.catchingUp ? `You're in · catching up from ${epShort(say, game, r.start ?? 1)}` : r.start ? `You're in · from ${epShort(say, game, r.start)}` : "You're in";
       toast(said, { undo: r.seasonId ? () => void unjoin(r.seasonId!) : undefined, ms: 10_000 });
       // Catching up runs on the show's Tonight; joined live, your game's page (where you are already, in place).
       if (!r.seasonId) return;
@@ -448,7 +454,7 @@ export function JoinStart({ door, game, inPlace, onJoined, noPlaying = false, la
             Back
           </button>
           <b className="type-head flex-1 text-right">
-            Pick {o.team} <span className="text-muted-foreground">· from {epShort(game, start)}</span>
+            Pick {o.team} <span className="text-muted-foreground">· from {epShort(say, game, start)}</span>
           </b>
         </div>
         {o.start !== start ? (
@@ -531,7 +537,7 @@ export function JoinStart({ door, game, inPlace, onJoined, noPlaying = false, la
         {!o.starts ? (
           <StartButton
             data="join"
-            label={game.span && game.span.from === game.span.to && !game.sport ? `Join for ${epShort(game, game.span.from)}` : "Join"}
+            label={game.span && game.span.from === game.span.to && !game.sport ? `Join for ${epShort(say, game, game.span.from)}` : "Join"}
             must
             disabled={busy}
             held={tapped === "join" ? act : undefined}
@@ -544,10 +550,10 @@ export function JoinStart({ door, game, inPlace, onJoined, noPlaying = false, la
             {!(lateFrom !== null && o.starts.live >= lateFrom) && (
             <StartButton
               data="live"
-              label={game.sport ? "Start with the next game" : `Start at ${epShort(game, o.starts.live)}`}
+              label={game.sport ? "Start with the next game" : `Start at ${epShort(say, game, o.starts.live)}`}
               must={!(behind && o.starts.catchUp !== null)}
               // Behind, a start further on shows who's still in after the latest: it spoils the stretch you haven't watched.
-              tag={behind && !game.ownPace && o.starts.live > mark + 1 ? `Spoils ${epRun(game, mark + 1, latest)}` : null}
+              tag={behind && !game.ownPace && o.starts.live > mark + 1 ? `Spoils ${epRun(say, game, mark + 1, latest)}` : null}
               disabled={busy}
               held={tapped === "live" ? act : undefined}
               onClick={() => (setTapped("live"), choose(o.starts!.live))}
@@ -556,8 +562,8 @@ export function JoinStart({ door, game, inPlace, onJoined, noPlaying = false, la
             {o.starts.catchUp !== null && (
               <StartButton
                 data="catchup"
-                label={game.sport ? "Catch up from the first game" : `Catch up from ${epShort(game, o.starts.catchUp)}`}
-                under={game.sport ? "one at a time" : `${epRun(game, o.starts.catchUp, latest)}, one at a time`}
+                label={game.sport ? "Catch up from the first game" : `Catch up from ${epShort(say, game, o.starts.catchUp)}`}
+                under={game.sport ? "one at a time" : `${epRun(say, game, o.starts.catchUp, latest)}, one at a time`}
                 must={behind || (lateFrom !== null && o.starts.live >= lateFrom)}
                 disabled={busy}
                 held={tapped === "catchup" ? act : undefined}
@@ -588,6 +594,7 @@ const catchUpVerb = (g: GameView) => (g.pick ? "Pick, watch it, then reveal" : g
 /** Tonight's strip for each game you're catching up in: "Catching up · Episode 2 of 4", and how far along you are. A game at your
  *  own pace has its own plate instead (show/pace-plate.tsx). */
 export function CatchUpStrips({ show, onOpen }: { show: ShowData; onOpen: (g: GameView) => void }) {
+  const say = useSay(show.header?.seasonId);
   const games = (show.play ?? []).filter((g) => g.catchUp && !g.ownPace);
   if (!games.length) return null;
   return (
@@ -599,7 +606,7 @@ export function CatchUpStrips({ show, onOpen }: { show: ShowData; onOpen: (g: Ga
             <span className="type-kicker flex-none rounded-[2px] bg-foreground px-2 py-1 text-background">Catching up</span>
             <span className="min-w-0 flex-1">
               <b className="block text-row font-semibold">
-                Episode {c.week} of {c.latest}
+                {say.Ep(c.week)} of {c.latest}
               </b>
               <small className="block text-detail leading-snug text-muted-foreground">
                 {catchUpVerb(g)} · {ownName(g)}
@@ -651,6 +658,7 @@ export function CatchUpResult({ done }: { done: CatchUpReveal }) {
  * it" reveals it in that game alone, and what happened; then the next, until you're caught up and play live.
  */
 export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; game: GameView | null; onOpenChange: (o: boolean) => void }) {
+  const say = useSay(show.header?.seasonId);
   const [busy, setBusy] = useState(false);
   // Its Reveal asks first, as every Reveal does (BACKLOG 524); one write however Yes is tapped.
   const [asking, setAsking] = useState(false);
@@ -670,7 +678,7 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
     <Sheet
       open={!!game}
       onOpenChange={openChange}
-      title={done ? `Episode ${done.episode}` : `Catch up · Episode ${week}`}
+      title={done ? `${say.Ep(done.episode)}` : `Catch up · ${say.Ep(week)}`}
       subtitle={done ? (g ? ownName(g) : undefined) : g?.pick ? "Pick who stays, then reveal when you've watched" : g?.lineup ? "Set your lineup, then reveal when you've watched" : "Reveal when you've watched"}
     >
       {!g ? null : done ? (
@@ -678,7 +686,7 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
           <CatchUpResult done={done} />
           {done.next ? (
             <Btn tone="must" wide className="mt-4" data-catchup-next onClick={() => setDone(null)}>
-              Next: Episode {done.next}
+              Next: {say.ep(done.next)}
             </Btn>
           ) : (
             <>
@@ -703,7 +711,7 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
             >
               <span className="min-w-0 flex-1">
                 <b className="block text-row font-semibold">{moveWord}</b>
-                <small className="block text-detail text-muted-foreground">For Episode {week} · {ownName(g)}</small>
+                <small className="block text-detail text-muted-foreground">For {say.ep(week)} · {ownName(g)}</small>
               </span>
               <span className="text-row font-semibold text-chyron-line">{set ? "Change" : g.pick ? "Pick" : "Set"}</span>
             </button>
@@ -717,7 +725,7 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
             disabled={busy}
             onClick={() => setAsking(true)}
           >
-            {busy ? "Revealing…" : `I've watched it · Reveal Episode ${week}`}
+            {busy ? "Revealing…" : `I've watched it · Reveal ${say.ep(week)}`}
           </Btn>
           <RevealAsk
             open={asking}

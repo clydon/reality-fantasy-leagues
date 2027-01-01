@@ -6,7 +6,7 @@
 
 import { Check, ChevronRight, X } from "lucide-react";
 import { glanceOf } from "@/lib/game/glance";
-import { epName } from "@/lib/game/show-words";
+import { epTitle } from "@/lib/game/show-words";
 import { apartIn, bestFirst, heldAtEnd, heldBy, numberWords, soloPlace, type SoloPlace } from "@/lib/game/show-us";
 import type { GameView } from "../../data";
 import { ordinal } from "../../games";
@@ -65,14 +65,14 @@ export function Solo({ show, games, ep, under }: { show: ShowData; games: { g: G
           {under ? "You and the bots" : firsts && <span data-solo-firsts className="text-detail text-foreground">{firsts}</span>}
           {xs.length > 1 && <span className="mt-0.5 block font-normal">Best first</span>}
         </span>
-        <span className="whitespace-nowrap text-right">{ep ? epName(show.words, ep, "short") : ""}</span>
+        <span className="whitespace-nowrap text-right">{ep ? epTitle(show.words, ep, "short") : ""}</span>
         <span className="text-right">Place</span>
         <span />
       </div>
       {xs.map((x) => {
         // (Its own last episode, where it isn't the column's: a game that hasn't counted it, or ended before it.)
         const night = x.g.through === ep ? x.night : null;
-        const said = [x.name, x.place && (x.place.word === "Level" ? "level with everybody" : `${x.place.word}${x.place.of ? ` of ${x.place.of}` : ""}${x.place.tied ? ", tied" : ""}`), x.says, x.apart, night && ep != null ? `${epName(show.words, ep, "short")}: ${night.say}` : null];
+        const said = [x.name, x.place && (x.place.word === "Level" ? "level with everybody" : `${x.place.word}${x.place.of ? ` of ${x.place.of}` : ""}${x.place.tied ? ", tied" : ""}`), x.says, x.apart, night && ep != null ? `${epTitle(show.words, ep, "short")}: ${night.say}` : null];
         return (
           <NavLink key={x.g.leagueId} href={paths.gamePage(seasonId, x.g.leagueId)} id={`game-${x.g.leagueId}`} data-own-game={x.g.leagueId} aria-label={said.filter(Boolean).join(". ")} className={`nd-press ${GRID} min-h-[62px] border-t border-border px-3.5 py-2.5 ${FOCUS}`}>
             <span className="min-w-0">

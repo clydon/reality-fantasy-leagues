@@ -6,6 +6,8 @@
 // (settings.startEpisode; step A3 of docs/PLAN-start-a-game-gpt.md): any later listed episode, from Start a game's Starts or
 // Game settings until it airs; the choices here then count from there.
 
+import { isOneNight } from "./show-words";
+
 /** One of the season's episodes, as the choices read it. `teams`: its linked game's teams' ids and names, when it has one. */
 export interface SpanEpisode {
   number: number;
@@ -42,7 +44,7 @@ const sameTeams = (a: SpanEpisode["teams"], b: SpanEpisode["teams"]) =>
 /** A game's kind as people name it (Round 3's archive and its chips): its own name without an episode it was named for ("Split the
  *  Pot · Episode 19" is a Split the Pot). The engine's type name won't do: a pot, a majority and a sheet are all "questions". */
 /** The kinds a game is named when nobody names it (game-spec/describe.js titleShort): "<kind> · <what it's on>" is a built name. */
-const BUILT_KINDS = new Set(["Outlast", "Reverse Outlast", "Best Ball", "Weekly Lineup", "A draft", "Fantasy draft", "Survival Pool", "Weekly Picks", "Weekly Bingo", "Squares", "Co-op", "Predictions", "Bracket"]);
+const BUILT_KINDS = new Set(["Outlast", "Reverse Outlast", "Best Ball", "Weekly Lineup", "A draft", "Fantasy draft", "Survival Pool", "Weekly Picks", "Weekly Bingo", "Bingo", "Squares", "Co-op", "Predictions", "Bracket"]);
 const BUILT_BARE = new Set([...BUILT_KINDS].map((k) => k.replace(/^(?:a|an|the)\s+/i, "").toLowerCase()));
 
 export function kindOf(name: string): string {
@@ -67,6 +69,8 @@ export function nameAlone(g: { name: string; from: number | null; to: number | n
 }
 
 export function spanName(from: number, to: number | null, part: PartWord): string {
+  // (An award show has one night, never a "Show 1": show-words.ts.)
+  if (isOneNight({ episode: cap(part.singular) })) return "The show";
   if (to === null) return `${cap(part.singular)} ${from} on`;
   return to === from ? `${cap(part.singular)} ${from}` : `${cap(part.plural)} ${from}–${to}`;
 }

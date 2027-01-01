@@ -884,7 +884,7 @@ async function setUp(user: SessionUser, seasonId: string, couchId: string | null
     await c.query(
       // Its word for an episode (0142): the research's own ("race"), else a sport keeps what its listing said, else Episode.
       `UPDATE shows SET set_up_at = now(), kind = $2, format = $3, castaway_term = $4, tribe_term = $5,
-              episode_term = COALESCE($6, CASE WHEN $2 = 'sport' THEN episode_term ELSE 'Episode' END), updated_at = now()
+              episode_term = COALESCE($6, CASE WHEN $2 IN ('sport', 'awards') THEN episode_term ELSE 'Episode' END), updated_at = now()
         WHERE id = $1`,
       // (An award show stays one: its rulebook is a talk show's.)
       [h.show.id, key === "talk" && h.show.kind === "awards" ? "awards" : key, formatId, data.terms.castaway, data.terms.tribe, episodeWordOf(blocks)]

@@ -10,6 +10,7 @@ import { FitName } from "../../ui/fit-line";
 import { PairTile } from "../pair-tile";
 import { tribesOf, type Lab, type LabCast } from "../tonight/data";
 import { Head, Photo } from "../tonight/parts";
+import { useSay } from "../say";
 
 /** Your team here and the game it's in: the first of yours scored by what people do (a lineup, best ball), whose team the night's cards mark; else
  *  the first with a team. */
@@ -23,6 +24,7 @@ export function teamOf(show: Pick<ShowData, "play">): { game: string; names: Set
 }
 
 export function StillIn({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
+  const say = useSay();
   if (!lab.stillIn.length) return null;
   const team = lab.watcher ? null : teamOf(show);
   const yours = (c: LabCast) => !!team?.names.has(c.name);
@@ -34,7 +36,7 @@ export function StillIn({ show, lab, open }: { show: ShowData; lab: Lab; open: (
   const left = lab.cast.length > lab.stillIn.length;
   return (
     <section data-still-in={lab.stillIn.length} className="px-4 pt-9">
-      <Head aside={lab.mark ? `${lab.phase && !lab.phase.first ? `${lab.phase.name} · after` : "After"} Ep ${lab.mark}` : undefined}>{left ? `${lab.stillIn.length} still in` : `${lab.stillIn.length} ${word}`}</Head>
+      <Head aside={lab.mark ? `${lab.phase && !lab.phase.first ? `${lab.phase.name} · after` : "After"} ${say.ep(lab.mark, "short")}` : undefined}>{left ? `${lab.stillIn.length} still in` : `${lab.stillIn.length} ${word}`}</Head>
       {had > 0 && (
         <p data-still-yours className="type-row mt-1 font-normal text-muted-foreground">
           <b className="font-bold text-foreground">{had} yours</b> in {team!.game}

@@ -281,7 +281,7 @@ async function readGames(viewerId: string, filter: { mine?: boolean; couchIds?: 
     // A sport's game goes by its own name ("Squares", "Pick'em"): the classic type it plays on ("Outlast") isn't what it is.
     // A sport's game goes by its kind or the name someone gave it ("Pick'em", "Squares": BACKLOG 305), with what it's on (`on`); the
     // classic type it plays on ("Outlast") isn't what it is, and its built name's game ("· Cowboys at Eagles, Week 12") is `on`'s.
-    gameName: r.show_kind === "sport" ? kindOf(r.name as string) : gameName(r.type_id),
+    gameName: r.show_kind === "sport" ? kindOf(r.name as string) : gameName(r.type_id, r.show_kind === "awards"),
     couchId: r.couch_id,
     seasonId: r.season_id,
     groupId: r.group_id,

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { firstName, glanceOf, num, playsOf, plural, recordWords, signed, versusOf } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
 import type { ShowData } from "../screens/show-space";
@@ -114,7 +114,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
           </p>
           {me && th && (me.played || th.played) && (
             <>
-              <p className="mb-1.5 mt-4 type-label text-muted-foreground">{epName(show.words, ep, "short")}, side by side</p>
+              <p className="mb-1.5 mt-4 type-label text-muted-foreground">{epTitle(show.words, ep, "short")}, side by side</p>
               <div className="grid grid-cols-2 gap-3">
                 {[
                   { r: me, who: "You" },

@@ -205,6 +205,8 @@ export interface CouchSeason {
   wideUrl: string | null;
   /** The next episode to air, and the last that has. */
   next: number | null;
+  /** An award show: one night, so there's no episode that's next. */
+  oneNight?: true;
   aired: number;
   games: JoinGame[];
   /** A sport's season: its league ("football/nfl"). Nobody's asked how far they are in one: a sport is live. Absent for a show. */
@@ -568,6 +570,7 @@ async function bySeason(list: JoinGame[]): Promise<CouchSeason[]> {
       artUrl: h.show.artUrl,
       wideUrl: h.show.backdropUrl,
       next: next?.number ?? null,
+      ...(h.show.kind === "awards" ? { oneNight: true as const } : {}),
       aired: latestAired(sched),
       games: list.filter((g) => g.seasonId === id),
       ...(h.sportsLeague ? { sportsLeague: h.sportsLeague } : {}),

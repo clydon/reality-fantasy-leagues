@@ -8,6 +8,7 @@ import { Avatar } from "../../ui/bars";
 import { BusyBits, type useAction } from "../../ui/busy";
 import { useWakeLock } from "../../ui/keep-awake";
 import { ShowArt } from "../../ui/show-bar";
+import { useSay } from "../say";
 
 // The pieces of an episode's questions' page (page.tsx): one question full screen, before you watch and when the couch is asked; who's who; and what's on its way.
 
@@ -27,6 +28,7 @@ const Steps = ({ at, n }: { at: number; n: number }) => (
 );
 /** One question, full screen, over the show's own picture; or over whoever's in it, on one from before questions named nobody. */
 export function Card({ item, art, at, n, title, ep, onClose, children }: { item: StoryPageItem; art: string | null; at: number; n: number; title: string; ep: number; onClose: () => void; children: ReactNode }) {
+  const say = useSay();
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => top.current?.focus({ preventScroll: true }), [item.id]);
   // (On the page's body: inside the page it's opened from, it would sit wherever that's been scrolled to.)
@@ -45,7 +47,7 @@ export function Card({ item, art, at, n, title, ep, onClose, children }: { item:
         {n > 1 && <Steps at={at} n={n} />}
         <div ref={top} tabIndex={-1} className="mt-1 flex items-center justify-between outline-none">
           <span className="text-row font-bold">
-            {title} <span className="font-normal text-white/75">Ep {ep}</span>
+            {title} <span className="font-normal text-white/75">{say.Ep(ep, "short")}</span>
           </span>
           <button type="button" data-story-close onClick={onClose} aria-label="Close" className="nd-press -mr-2.5 grid size-11 place-items-center">
             <X className="size-6" aria-hidden />

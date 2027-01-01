@@ -187,8 +187,9 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   if (show.notFound) {
     return <EmptyState icon={Tv} title="Show not found" line="It may have been removed." />;
   }
-  // (An award show's nominees are nobody's cast: they get a place of their own, docs/PLAN-award-shows.md, section 8. Till then there's no empty one.)
-  const tabs = SHOW_TABS.filter((t) => !(t === "chat" && show.solo) && !(t === "cast" && show.header?.show.kind === "awards"));
+  // (An award show's nominees are nobody's cast: they get a place of their own, docs/PLAN-award-shows.md, section 8. Till then there's no empty one. And it's one night, so there's
+  // no list of them either: how it went, its GIFs and your mark are on Tonight, a tap from its own page.)
+  const tabs = SHOW_TABS.filter((t) => !(t === "chat" && show.solo) && !((t === "cast" || t === "episodes") && show.header?.show.kind === "awards"));
   // The Chat tab is the couch's one Chat, on this show (docs/PLAN-talk.md slice 4): it has its own top, the posters, and keeps its own room for its box.
   // Somebody on no couch has the show's bar over what it says to them (couch/chat-alone.tsx).
   const chat = tab === "chat" && !ro && !(show.home && !show.couch);

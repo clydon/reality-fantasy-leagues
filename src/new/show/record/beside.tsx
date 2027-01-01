@@ -12,6 +12,7 @@ import { hasEpisode, readBeside } from "../../data";
 import { drawnIn, heading, movedTo, nextUp, opened, toAsk, undrawn } from "../../ui/page-turn";
 import type { Over, PagesHandle } from "../../ui/swipe-pages";
 import { whenQuiet } from "./ahead";
+import { useSay } from "../say";
 
 // ---------- the phone's quiet moments ----------
 
@@ -122,12 +123,13 @@ export const turning: RefObject<PagesHandle | null> = { current: null };
 
 /** At the foot of an episode, the ones either side by name: the way on for someone who'd never think to swipe, and how anyone knows there's more. */
 export function Neighbours({ n, last }: { n: number; last: number }) {
+  const say = useSay();
   if (last < 2) return null;
   const cell = (to: number, ahead: boolean) =>
     to >= 1 && to <= last ? (
       <button type="button" data-beside-ep={to} onClick={() => turning.current?.go(to - 1)} className={`nd-press type-row flex min-h-14 items-center gap-2 rounded-[4px] bg-card px-3.5 ${ahead ? "justify-end" : ""}`}>
         {!ahead && <ChevronLeft className="size-5 flex-none text-muted-foreground" aria-hidden />}
-        Episode {to}
+        {say.ep(to)}
         {ahead && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
       </button>
     ) : (
