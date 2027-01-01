@@ -180,6 +180,9 @@ What the user sends from December 28 on, in their words, written down and not lo
 - **1198** **Your clock, thought through as real evenings: commercials, falling asleep, pausing, and no fear of spoilers.** The user, December 31, 9:20 PM, with a picture of today's Your clock sheet: "We need to make sure all episode timing controls feel natural and intuitive. Like maybe there's a skip commercial button. A disclaimer about how timing is estimated so people aren't worried about spoilers. Pausing should be easy, resuming should be easy. There's times where I tried to watch a show but I fall asleep, my app could be reached the end but I personally haven't. So I'll have to rewind or something. We should just think thru natural usage of the app and the feature so it can be extremely valuable and fun." And: "(to my previous message, this includes all sports)".
   
   With 1131 (Your clock), 1141 (Paused), 1146 (one watch along): it goes into that drawing (branch `watch-draw`), walked as evenings: live on TV, a recording with the ads skipped, streaming with and without ads, a phone call, asleep on the couch, the rest tomorrow, two phones on one couch, a TV that runs behind everybody else's. [M - design, then build with 1146] (Pictures, on this PC only: 1198-1.jpg.)
+- **1199** **Reddit's comments: starting part way or coming back, the ones from just before should be there.** The user, December 31, 9:30 PM: "Btw, reddit comments should load previous comments if you start at a midpoint or resume. Too often I join and think 'is it working?'"
+  
+  So the talk never opens empty: whatever was said just before where you are is there at once, and the newest is at the bottom as if you'd been watching. Nothing later than where you are. Shows and sports. [S to M - watch along]
 <!-- thursday: new ones go above this line -->
 
 ---
