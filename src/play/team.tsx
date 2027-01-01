@@ -14,7 +14,7 @@ import type { Card } from "./board";
 import { faced } from "../lib/team-look/named";
 import { LEAGUE } from "./sports";
 
-/** `field`: it lies on its own team's half, at that step, and needs no square of its own. `tonight`: in the score, where a couch's picture goes on the color the team has in this game. */
+/** `field`: it lies on its own team's half, at that step, and needs no square of its own. `tonight`: in the score, where a picture somebody put up themselves has an edge of the color the team has in this game. */
 export const Team = ({ side, size, field, tonight }: { side: Pick<Side, "id" | "abbr" | "color" | "alt">; size?: "xs" | "sm" | "md"; field?: "lit" | "rest" | "lost"; tonight?: boolean }) => <TeamMark tonight={tonight} abbr={side.abbr} color={side.color} alt={side.alt} size={size} team={teamKeyOf(LEAGUE, side.id)} on={field ? stepped(teamLook(side).main, field) : null} />;
 
 /** Its letters in a line of words. The picture lies over them and takes no room of its own, so a line's the same length either way: it begins where

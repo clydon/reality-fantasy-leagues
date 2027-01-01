@@ -22,7 +22,7 @@ import { teamField } from "./team-field";
 import { FitLine } from "../ui/fit-line";
 
 /** A team's mark: its letters on its colour, in our own block lettering (src/lib/team-look). */
-export function TeamMark(props: { abbr: string | null | undefined; color: string | null | undefined; /** Its second colour, where the read has it (team-look/colours.ts knows what to do without). */ alt?: string | null; size?: "xs" | "sm" | "md" | "lg"; className?: string; team?: string | null; /** In the score of a game: your couch's picture of it goes on the colour the team has tonight (the one in `color`). */ tonight?: boolean; /** It lies on this field, its own team's: its letters straight on it and larger, with no square of the same colour round them. (A picture's the square it always is.) */ on?: string | null }) {
+export function TeamMark(props: { abbr: string | null | undefined; color: string | null | undefined; /** Its second colour, where the read has it (team-look/colours.ts knows what to do without). */ alt?: string | null; size?: "xs" | "sm" | "md" | "lg"; className?: string; team?: string | null; /** In a game's score: a picture somebody on your couch put up themselves has an edge of the colour the team has tonight. */ tonight?: boolean; /** It lies on this field, its own team's: its letters straight on it and larger, with no square of the same colour round them. (A picture's the square it always is.) */ on?: string | null }) {
   // With its key (team-badge.ts teamKeyOf), your couch's picture for the team shows in its place when there is one
   // (docs/PLAN-team-logos.md; src/new/ui/team-pictures.tsx). Only then does it ask, so a mark without a key stays as plain as before.
   return props.team ? <TeamMarkOrPicture {...props} team={props.team} /> : <OwnMark {...props} />;
@@ -34,10 +34,10 @@ const PICTURE_SIZE = { xs: "size-[26px] rounded-[3px]", sm: "size-[30px] rounded
 const drawn = new Set<string>();
 
 function TeamMarkOrPicture({ team, tonight = false, size = "md", className = "", ...rest }: Parameters<typeof TeamMark>[0] & { team: string }) {
-  // In a game's score, the colour its letters would stand on, which the field's end zone and its flag have too: the team's other one on a night the two would look alike.
+  // The colour its letters would stand on, and its couch's logo does: in a game the one the field's end zone and its flag have too, the team's other one on a night the two would look alike.
   const field = fieldOf(teamLook(rest));
   const whole = useTeamPicture(team);
-  const logo = useTeamLogo(tonight ? team : null, field);
+  const logo = useTeamLogo(rest.color ? team : null, field);
   const picture = logo ?? whole;
   const [came, setCame] = useState<string | null>(null);
   if (!picture) return <OwnMark {...rest} size={size} className={className} />;
@@ -45,8 +45,8 @@ function TeamMarkOrPicture({ team, tonight = false, size = "md", className = "",
   const land = () => (drawn.add(picture), setCame(picture));
   // The couch's finished square (the logo on the team's colour, its corner cut): no clip, it carries its own. The letters stand in its place till it's in: a
   // tick sat on an empty square, and a wrong pick, greyed and with no tick, looked like no pick at all (BACKLOG 926).
-  // The logo by itself is laid on tonight's colour; a picture somebody put up themselves stays as it is, with a border of it.
-  const on = tonight && here ? (picture === logo ? { background: field } : { boxShadow: `0 0 0 2px ${field}` }) : undefined;
+  // The logo by itself is laid on that colour; a picture somebody put up themselves stays as it is. (Its edge is football's alone: the other sports' squares have no logos by themselves yet.)
+  const on = !here ? undefined : picture === logo ? { background: field } : tonight && team.startsWith("team:football/") ? { boxShadow: `0 0 0 2px ${field}` } : undefined;
   return (
     <span aria-hidden data-team-mark={here ? "picture" : "letters"} data-tonight={on ? (picture === logo ? "logo" : "border") : undefined} style={on} className={`relative block flex-none ${PICTURE_SIZE[size]} ${on && picture === logo ? SQUARE : ""} ${className}`}>
       {!here && <OwnMark {...rest} size={size} className="!absolute !inset-0 !size-full" />}
