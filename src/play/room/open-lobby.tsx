@@ -167,7 +167,6 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
                 z={z!}
                 small={short}
                 colours={teams.map((t) => t[1])}
-                bots={bots.length > 0}
                 onNext={() => link.send({ k: "next", n: z!.k })}
                 onPick={(a) => {
                   setMineQ({ n: z!.k, a });

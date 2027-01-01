@@ -100,6 +100,10 @@ export interface TableProps {
 
 /** Past this many they're piles by size and a count: a face each is a wall. */
 const CROWD = 12;
+/** And past this many on one side where there's a player's picture on it: no more fit before his face. */
+const BESIDE = 4;
+/** Who a count counts, said with it wherever there's one on an answer: a number by itself reads as points. */
+export const whoIn = (all: number, bots = 0) => (!bots ? "of you" : bots < all ? "with bots" : all === 1 ? "bot" : "bots");
 const SOON_MS = 4_000;
 const CUT = ["polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)", "polygon(12px 0,100% 0,100% 100%,0 100%)"];
 const FOOT = "polygon(0 0,100% 0,100% calc(100% - 12px),0 100%)";
@@ -157,10 +161,12 @@ const useOnce = () => {
 
 /** Where the k-th of `of` stands on a side: up to four large; more, smaller and in two rows, the first of them in front; never past its end, and never on the words over them. `four`: beside the answer,
  *  from the far end. Yours is the first, and stands lowest: it's the one that grows (RISE). `most`: how many the fullest side has, so a
- *  chip's the same size on every side (a chip's size reads as how much was bet on it). */
-function placed(k: number, of: number, most: number, four: boolean, tight: boolean, bare: boolean): { s: number; style: CSSProperties } {
+ *  chip's the same size on every side (a chip's size reads as how much was bet on it). `face`: there's a player's picture at the end of it, which the row stops short of: yours whole and in front, the rest
+ *  tucked behind it one after another. */
+function placed(k: number, of: number, most: number, four: boolean, tight: boolean, bare: boolean, face: boolean): { s: number; style: CSSProperties } {
   const put = (s: number, k: number, of: number, step: number, bottom: number): { s: number; style: CSSProperties } => ({ s, style: { width: s, height: s, bottom, [four ? "right" : "left"]: of < 2 ? 0 : `min(${k * step}px, calc((100% - ${s}px) * ${(k / (of - 1)).toFixed(4)}))` } });
   // (With no numbers there's only the name over it, and a long one has its whole line.)
+  if (face && !four) return ((x) => ({ s: x.s, style: { ...x.style, zIndex: 19 - k } }))(put(tight || most > 2 ? 36 : 44, k, of, tight ? 33 : 40, k % 2 ? 3 : 0));
   if (four) return bare ? put(28, k, of, 23, 0) : put(tight ? 28 : 32, k, of, 25, (k % 2) * 4);
   if (most <= 4) return put(tight ? 36 : 44, k, of, tight ? 33 : 40, k % 2 ? (tight ? 2 : 4) : 0);
   const [small, step] = tight ? [24, 27] : [29, 32];
@@ -188,7 +194,7 @@ function Laid(p: TableProps) {
   const was = useRef<Was | null>(null);
   const four = answers.length > 2;
   const open = phase === "ask" || phase === "mine";
-  const crowd = on.length > CROWD;
+  const crowd = on.length > CROWD || (!four && answers.some((a) => a.photo && on.filter((x) => x.answer === a.value).length > BESIDE));
   const you = on.find((x) => x.you) ?? null;
   const points = bet != null;
   const right = told?.right ?? null;
@@ -308,7 +314,7 @@ function Laid(p: TableProps) {
               )}
               {p.words && <span className="type-small min-w-0 flex-1 px-1.5 leading-tight text-plate-muted">{p.words}</span>}
               <span className="ml-auto flex flex-none items-center gap-1" data-chip-from>
-                {crowd || free.length > CROWD
+                {on.length > CROWD || free.length > CROWD
                   ? free.length > 0 && <span className="type-small px-1 font-semibold text-plate-muted">{free.length} in</span>
                   : free.slice(0, p.words ? 3 : 4).map((w) => (
                       <span key={w.who} className="tb-in block">
@@ -423,10 +429,13 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
   const wrong = !!t && right != null && !good;
   const flip = i % 2 === 1;
   const most = Math.max(...p.answers.map((x) => p.on.filter((y) => y.answer === x.value).length));
+  /** Where the chips end: short of his picture, where there is one (as wide as it is, and as far in). */
+  const before = a.photo ? (tight ? (flip ? "right-[52px]" : "right-[60px]") : flip ? "right-[68px]" : "right-[76px]") : flip ? "right-2" : four ? "right-4" : "right-5";
   /** The last of an odd number has the row to itself. */
   const alone = four && !flip && i === p.answers.length - 1;
   const bet = p.bet ?? 0;
   const wins = a.pc != null && bet ? winOf(bet, a.pc) : null;
+  const bots = here.filter((x) => x.bot).length;
   const names = here.map((x) => (x.you ? "You" : `${x.name}${x.bet ? ` ${x.bet}` : ""}`)).join(", ");
   // What you've won is said where the other side's chips were, once it's clear: there's room, and that's where it came from.
   const beside = win > 0 && !good && p.answers.findIndex((x) => x.value === right) === (flip ? i - 1 : i + 1);
@@ -441,7 +450,7 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
       aria-pressed={mine}
       disabled={!open || !p.onAnswer}
       onClick={() => p.onAnswer?.(a.value)}
-      aria-label={`${a.label}${a.pc != null ? `, ${a.pc}% likely` : ""}${wins ? `, ${bet} wins ${wins}` : ""}${here.length ? `. ${crowd ? `${here.length} of you` : names}` : ""}${good ? ". Right" : ""}`}
+      aria-label={`${a.label}${a.pc != null ? `, ${a.pc}% likely` : ""}${wins ? `, ${bet} wins ${wins}` : ""}${here.length ? `. ${crowd ? `${here.length} ${whoIn(here.length, bots)}` : names}` : ""}${good ? ". Right" : ""}`}
       className="nd-press group/answer absolute inset-0 block size-full text-left focus-visible:outline-none"
     >
       {/* Its ground, cut on the slant; what's on it isn't cut. */}
@@ -485,18 +494,18 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
           {a.n}
         </b>
       )}
-      {p.bet == null && !open && !four && !crowd && !(t && a.n != null) && (
-        <b aria-hidden data-side-count={here.length} className={`type-num tb-in absolute top-2 text-num-lead leading-none ${flip ? "right-3" : "right-5"}`}>
-          {here.length}
-        </b>
+      {p.bet == null && !open && !four && !crowd && !a.photo && !(t && a.n != null) && (
+        <span aria-hidden className={`tb-in absolute top-2 ${flip ? "right-3" : "right-5"}`}>
+          <Count n={here.length} bots={bots} small={tight} end />
+        </span>
       )}
     </button>
-      <span data-side={a.value} className={`pointer-events-none absolute block ${four ? `bottom-1.5 left-[46%] top-0 ${flip ? "right-2" : "right-4"}` : `bottom-1 ${flip ? "left-5 right-2" : "left-3 right-5"} ${tight ? "h-[46px]" : "h-[58px]"}`}`}>
+      <span data-side={a.value} className={`pointer-events-none absolute block ${before} ${four ? "bottom-1.5 left-[46%] top-0" : `bottom-1 ${flip ? "left-5" : "left-3"} ${tight ? "h-[46px]" : "h-[58px]"}`}`}>
         {crowd ? (
-          <Piles here={here} tight={tight || four} told={!!t} clear={!!a.photo} own={(x, s, tall) => <Mine x={x} pile={pile} s={s} to={a.value} tall={tall} told={!!t} paid={good ? win : 0} onBack={onBack} />} />
+          <Piles here={here} bots={bots} tight={tight || four} told={!!t} clear={!!a.photo} own={(x, s, tall) => <Mine x={x} pile={pile} s={s} to={a.value} tall={tall} told={!!t} paid={good ? win : 0} onBack={onBack} />} />
         ) : (
           here.map((x, k) => {
-            const at = placed(k, here.length, most, four, tight, p.bet == null);
+            const at = placed(k, here.length, most, four, tight, p.bet == null, !!a.photo);
             if (x.you)
               return (
                 <span key={x.who} className="absolute block" style={{ ...at.style, zIndex: 20 }}>
@@ -560,44 +569,58 @@ function Portrait({ src, shirt, bare, className }: { src: string; shirt: Shirt |
   ) : null;
 }
 
+/** How many are on an answer, and of whom. */
+const Count = ({ n, bots, small = false, end = false }: { n: number; bots: number; small?: boolean; end?: boolean }) => (
+  <span className={`flex flex-col ${end ? "items-end" : ""}`}>
+    <b data-side-count={n} className={`type-num leading-none ${small ? "text-num" : "text-num-lead"}`}>
+      {n}
+    </b>
+    <small data-side-who className={`text-detail font-semibold leading-none text-foreground/80 ${bots ? "" : "whitespace-nowrap"}`}>
+      {whoIn(n, bots)}
+    </small>
+  </span>
+);
+
 /** A crowd: how many, yours as it always is, and everybody else's in three piles by how much, each as tall as how many there are: under the words over them, however many that is. With no points in it, the
  *  count and a few of the faces. `clear`: there's a player's picture there, which nothing goes over: how many, and yours. */
-function Piles({ here, tight, told, clear = false, own }: { here: OnTable[]; tight: boolean; told: boolean; clear?: boolean; own: (x: OnTable, s: number, tall: number) => ReactNode }) {
+function Piles({ here, bots, tight, told, clear = false, own }: { here: OnTable[]; bots: number; tight: boolean; told: boolean; clear?: boolean; own: (x: OnTable, s: number, tall: number) => ReactNode }) {
   const three = useContext(SizesContext);
   const you = here.find((x) => x.you);
-  const [s, room, yours] = tight ? [20, 14, 30] : [24, 20, 40];
+  const [s, room, yours] = tight ? [20, 14, 30] : [24, 20, clear ? 36 : 40];
   const sizes = [0, 1, 2].map((k) => here.filter((x) => !x.you && x.bet && kindIn(three, x.bet) === k).length);
   const most = Math.max(12, ...sizes);
   return (
     <span data-side-pile className="absolute inset-0 flex items-end gap-2">
-      <b data-side-count={here.length} className="type-num min-w-7 flex-none pb-1 text-headline-card leading-none">
-        {here.length}
-      </b>
+      <span className={`pb-1 ${clear ? "min-w-0" : "flex-none"}`}>
+        <Count n={here.length} bots={bots} small={tight} />
+      </span>
       {you && (you.bet != null || clear) && (
         <span className="relative mb-1 block flex-none" style={{ width: yours, height: yours }}>
           {own(you, yours, tight ? RISE.tight : RISE.roomy)}
         </span>
       )}
-      <span className="relative flex h-full min-w-0 flex-1 items-end overflow-hidden">
-        {clear ? null : sizes.every((n) => !n) && you?.bet == null
-          ? here.slice(0, 3).map((x) => (
-              <span key={x.who} className="-mr-2 block pb-1">
-                <Theirs x={x} s={s} />
-              </span>
-            ))
-          : sizes.map((n, k) => (
-                <span key={k} className={`relative block h-full flex-none ${n ? "" : "hidden"}`} style={{ width: s - 5 }}>
-                  {n > 0 && (
-                    <span className="tb-move absolute left-0 block" style={{ width: s, height: s, bottom: 4, transform: `translateY(${-Math.round((n / most) * room)}px)` }}>
-                      <i className="absolute left-0 block" style={{ width: s, top: s / 2, height: s / 2 + room, background: `repeating-linear-gradient(180deg, color-mix(in oklab, ${COLOUR[k]} 58%, black) 0 2.4px, color-mix(in oklab, ${COLOUR[k]} 88%, white) 2.4px 3.4px)` }} />
-                      <span className={`relative block ${told ? "tb-jump" : ""}`} style={told ? delay(TOLD.tag + 190) : undefined}>
-                        <Disc size={s} kind={k as ChipKind} />
-                      </span>
-                    </span>
-                  )}
+      {!clear && (
+        <span className="relative flex h-full min-w-0 flex-1 items-end overflow-hidden">
+          {sizes.every((n) => !n) && you?.bet == null
+            ? here.slice(0, 3).map((x) => (
+                <span key={x.who} className="-mr-2 block pb-1">
+                  <Theirs x={x} s={s} />
                 </span>
-            ))}
-      </span>
+              ))
+            : sizes.map((n, k) => (
+                  <span key={k} className={`relative block h-full flex-none ${n ? "" : "hidden"}`} style={{ width: s - 5 }}>
+                    {n > 0 && (
+                      <span className="tb-move absolute left-0 block" style={{ width: s, height: s, bottom: 4, transform: `translateY(${-Math.round((n / most) * room)}px)` }}>
+                        <i className="absolute left-0 block" style={{ width: s, top: s / 2, height: s / 2 + room, background: `repeating-linear-gradient(180deg, color-mix(in oklab, ${COLOUR[k]} 58%, black) 0 2.4px, color-mix(in oklab, ${COLOUR[k]} 88%, white) 2.4px 3.4px)` }} />
+                        <span className={`relative block ${told ? "tb-jump" : ""}`} style={told ? delay(TOLD.tag + 190) : undefined}>
+                          <Disc size={s} kind={k as ChipKind} />
+                        </span>
+                      </span>
+                    )}
+                  </span>
+              ))}
+        </span>
+      )}
     </span>
   );
 }

@@ -112,6 +112,10 @@ Whoever runs out is somebody who puts 40 on everything, and mostly has it riding
 - **The time** is the app's own (`play-words.ts whenOf`): "Q3 7:14", "P3 12:08", "Bot 3". **The picture** is today's, unchanged: the court, the rink, the diamond (`live-strip.tsx`).
 - **A pair of players** in a question's mark is two faces, one over the other (`screen.tsx Whose`): the only new part.
 - **Two players as the two answers** lie on their teams' colors without the badge, which would cover their shirts: no `team` on the answer (as the app has it), and its color as `tint` (`table.tsx`).
+- **Nobody's chip stands on a player's picture**, or on his number where there's no picture, in any sport (the coordinator, January 1). Up to four on a side, the row stops short of it: yours whole and in front, the rest
+  tucked behind it one after another. Past four there's no more room, so both sides say how many, with your own chip beside it, as any question does past twelve.
+- **A count says who it counts:** "50 of you". By itself under "44% · wins 51" it reads as points. A table with computers at it says "5 with bots", or "3 bots". The lobby's trivia says it the same way (`table.tsx whoIn`).
+  `table-kinds.js --sides=` draws any of it at any width and says what's over a picture.
 - **In a play's line** a basket is who and what ("Hardaway hits a three", "Jokic from 8 feet"), said from the play, not ESPN's sentence cut down ("makes 26-foot running jump shot").
 - **A public room** says how many: "18 of you asked", "You and 5 others", "18 want this one", "1 wants this one". Nobody's named on the card, in the menu or in the line above it. **People you know:** "Rose asks", "Ask it with Theo".
 - **Questions for you:** "Every break" (about 13, 13, 17), "The big ones" (about 4), "None".
@@ -128,7 +132,7 @@ Whoever runs out is somebody who puts 40 on everything, and mostly has it riding
   "3:32 left"), `began` (an answer that came too late isn't "After the snap"), `far` 9 for the end.
 - **A sport's own file says, for this:** `text` (the question whole, by itself), `ahead` (another break, halftime's own, the 2nd half's, no more), `fact`, `reads` (which of a player's averages), `begins`, and `words.began`.
 - **Hockey has two intermissions,** so what's next says which (`part`, `NextCall.part`): "Call after 1st", then "Call in 2nd". A sport with one long rest leaves it out and has the words there were.
-- **A question about two players** has both their faces (`CallView.and`, `parts.tsx Mark`), and where they're the two answers, each is on his side's colour (`tint`), and with a crowd on it nothing stands over his picture: how many, and yours (`clear`). What it's called in a row says neither name, which don't fit: "Either gets a shot".
+- **A question about two players** has both their faces (`CallView.and`, `parts.tsx Mark`), and where they're the two answers, each is on his side's colour (`tint`). What it's called in a row says neither name, which don't fit: "Either gets a shot".
 - **What each player makes a game** comes with the game's own read (`PickMatchup.averages`), from the league's list our server has already, read every three hours for everybody. Till it's there nothing's asked, so two phones never
   ask two things; where there's none to be had, it's the questions about the teams. (The NHL's on January 1: 926 people, 157 of them with two shots a game or more, somebody on every team.) **Who's likelier to win** is the book's money, from before the start (`edge`).
 - **A challenge that's won** is about one game in five. ESPN puts the play right a few seconds after the timeout, and the question it was asked at goes with it: shut, or called off, with everybody's chips back.

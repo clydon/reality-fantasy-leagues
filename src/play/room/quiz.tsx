@@ -5,9 +5,10 @@
 // run, each as long after as they took to tap, and the last goes alone: nobody has to be told who that was (the user, 2026-12-23: "We don't need to
 // label the time"). Then the wrong half drops open, and the two open into how they compare (compare.tsx), till everybody's tapped Next or the room's gone on.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Check, Users } from "lucide-react";
+import { Check } from "lucide-react";
 import { QUIZ, RUN, type Who } from "../../../rooms/src/protocol";
 import { headshotOf, Shot } from "../../new/sports/midgame/parts";
+import { whoIn } from "../../new/sports/midgame/table";
 import { Compare, fitOf, heightOfCompare, type NextUp } from "./compare";
 import type { Told } from "./link";
 import { Fit, textScale } from "../parts";
@@ -42,6 +43,8 @@ export interface Quizzing {
   /** Who went, first to last, for whoever can't see them run. */
   told: string | null;
   counts: [number, number];
+  /** How many of those are a lobby's computers. */
+  ofBots: [number, number];
   table: Scored[];
   crowns: string[];
   /** Nobody's playing: it waits to be asked. */
@@ -126,6 +129,7 @@ export function useQuiz(o: { told: Told; pool: Pool | null; at: () => number; wh
     falls: back ? again : falls,
     told: over && names.length > 1 ? `${names.slice(0, -1).join(", ")}, then ${names.at(-1)}` : null,
     counts: [0, 1].map((a) => [...side.values()].filter((x) => x === a).length) as [number, number],
+    ofBots: [0, 1].map((a) => robots.filter((x) => side.get(x[0]) === a).length) as [number, number],
     table: scored.table,
     crowns: scored.crowns,
     rest: !!quiz.rest && over && t >= until,
@@ -143,7 +147,7 @@ const Tick = ({ className }: { className: string }) => (
 const STAND = 44;
 const LINES = 5;
 /** The question on its answers, its time along its own top edge. Nothing in it moves till the time's up. */
-export function Trivia({ z, small, colours, bots = false, onPick, onNext }: { z: Quizzing; small: boolean; /** The two teams'. */ colours: (string | null | undefined)[]; /** Not everybody who runs is one of you. */ bots?: boolean; onPick: (a: 0 | 1) => void; onNext: () => void }) {
+export function Trivia({ z, small, colours, onPick, onNext }: { z: Quizzing; small: boolean; /** The two teams'. */ colours: (string | null | undefined)[]; onPick: (a: 0 | 1) => void; onNext: () => void }) {
   const q = z.q;
   // How many lines there's room for: what the people over it can give up, and the question with it where they can't give up enough (what was asked is the first line).
   const box = useRef<HTMLElement>(null);
@@ -179,9 +183,8 @@ export function Trivia({ z, small, colours, bots = false, onPick, onNext }: { z:
         </b>
         {over && (
           <span className={`gl-roll mt-1.5 flex items-baseline gap-2 whitespace-nowrap leading-none ${i ? "justify-end" : ""}`}>
-            <span className="text-detail font-semibold text-white/85">
-              <Users className={`mr-1 size-3 align-[-1px] ${bots ? "inline" : "hidden max-[374px]:inline"}`} strokeWidth={3} aria-hidden />
-              {z.counts[i]} {!bots && <span className="max-[374px]:sr-only">of you</span>}
+            <span data-side-count={z.counts[i]} className="text-detail font-semibold text-white/85">
+              {z.counts[i]} {whoIn(z.counts[i], z.ofBots[i])}
             </span>
           </span>
         )}
