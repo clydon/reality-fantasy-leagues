@@ -24,6 +24,7 @@
 //   reddit.url (the x-gys-reddit header's value), reddit.asked (each path asked), reddit.read (each comment id asked for by
 //   /api/morechildren), await reddit.close()
 //   A thread's `comments` says how many it has on the listings (its own count when left out). reddit.comments[id].push(...) grows one.
+//   reddit.slow = ms: every answer takes this long (Reddit's own take half a second to a second and a half).
 //   reddit.fail = (path) => status: answer that instead (0: as usual). reddit.left = n: what Reddit says is left of its allowance.
 const http = require("http");
 
@@ -45,7 +46,7 @@ function heaped(list, before) {
 async function start(opts = {}) {
   // maxLimit: at most this many comments a read (Reddit's is 500 for a thread, 100 newest), the rest of the top level listed in a
   // "more" stub, as Reddit does, for /api/morechildren.
-  const r = { url: null, asked: [], read: [], threads: opts.threads || [], comments: opts.comments || {}, upTo: opts.upTo || (() => Infinity), maxLimit: opts.maxLimit || 500, fail: () => 0, left: 900 };
+  const r = { url: null, asked: [], read: [], threads: opts.threads || [], comments: opts.comments || {}, upTo: opts.upTo || (() => Infinity), maxLimit: opts.maxLimit || 500, fail: () => 0, left: 900, slow: opts.slow || 0 };
   const timed = new WeakSet();
   const commentsOf = (id) => {
     const list = r.comments[id] || [];
@@ -60,7 +61,9 @@ async function start(opts = {}) {
   const comment = (t, c) => ({ kind: "t1", data: { id: c.id, body: c.body, created_utc: c.at / 1000, score: c.score, permalink: `/r/${t.sub}/comments/${t.id}/zt/${c.id}/`, subreddit: t.sub, author: c.author || "zt_fan", parent_id: `t3_${t.id}`, edited: c.edited ? c.edited / 1000 : false } });
   const json = (res, code, body) => {
     res.writeHead(code, { "Content-Type": "application/json", "x-ratelimit-remaining": String(r.left), "x-ratelimit-reset": "300", "x-ratelimit-used": String(1000 - r.left) });
-    res.end(JSON.stringify(body));
+    const say = () => res.end(JSON.stringify(body));
+    if (r.slow) setTimeout(say, r.slow);
+    else say();
   };
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, "http://x");

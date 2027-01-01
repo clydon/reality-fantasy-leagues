@@ -103,7 +103,7 @@ const inSight = (d) => d.rows.filter((r) => r.foot > d.box[0] + 4 && r.at < d.bo
     const enter = async () => {
       await p.goto(`${BASE}/show/${w.season}/tonight?page=watch&ep=${EP}`, { waitUntil: "load", timeout: 180_000 });
       // (The second time, it's where you left it.)
-      const start = p.locator("[data-start=set]").or(p.getByRole("button", { name: /^Carry on/ })).first();
+      const start = p.locator("[data-start=stream]").or(p.getByRole("button", { name: /^Carry on/ })).first();
       await start.or(p.locator("[data-watch-say]")).first().waitFor({ timeout: 90_000 });
       if (await start.count()) await start.click();
       await setTo("55:20");

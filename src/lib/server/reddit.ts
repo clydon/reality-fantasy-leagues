@@ -10,7 +10,7 @@
 // request's x-gys-reddit header (redditFor).
 
 import { seenFrom } from "@/lib/game/day-only";
-import { gameThread, liveThreads, threadQueries, type ThreadGame } from "@/lib/sports/game-threads";
+import { gameThread, liveThreads, pregameThread, threadQueries, UNFIT, type ThreadGame } from "@/lib/sports/game-threads";
 import type { PoolClient } from "pg";
 import { isUsable } from "../reddit-added";
 import { pool } from "./db";
@@ -26,6 +26,8 @@ const THREAD_MS = 10 * 60_000;
 /** How long "none found" is kept: Reddit's search lags a new post by minutes, so a thread posted at airtime is looked for again soon
  *  (the user, 2026-12-09: Survivor's E12 thread, up at 7:45, still "None for this episode yet" at 8:17). */
 const NONE_MS = 2 * 60_000;
+/** How long "Reddit didn't answer" is: no more asks from here till then, and then another try. */
+const AWAY_MS = 30_000;
 const TIMEOUT_MS = 10_000;
 
 export interface RedditThread {
@@ -104,7 +106,33 @@ type Listing<D> = { data?: { children?: { kind?: string; data?: D }[] } };
 type Post = { id?: string; title?: string; created_utc?: number; permalink?: string; subreddit?: string; num_comments?: number };
 type Comment = { id?: string; body?: string; created_utc?: number; /** When it was last changed, in seconds; false where it never was. */ edited?: number | boolean; score?: number; permalink?: string; subreddit?: string; author?: string };
 
-const threads = new Map<string, { thread: RedditThread | null; until: number }>();
+/** What a look for a place's live thread came to. `away`: Reddit didn't answer, so whether there's one isn't known. */
+type Look = { thread: RedditThread | null; away?: true; /** Its thread for the hours before (note 1200), seen on the same look. */ before?: RedditThread | null };
+/** ...and what it's told to whoever asks for more than the thread. */
+export type Heard = { away?: boolean; before?: RedditThread[] };
+const threads = new Map<string, Look & { until: number; looking?: Promise<Look> }>();
+/** A thread due another look is still the one to open on for this long: whoever comes in has its comments, not the second a look takes (note 1199). */
+const STANDS_MS = 6 * 3_600_000;
+
+/** A place's thread as it was last found, looked for by `look` when that's due: one look at a time however many ask. Where one was found before, they have
+ *  that one meanwhile, and the next to ask has what the look came to. */
+async function lookedFor(key: string, heard: Heard | undefined, look: (had: RedditThread | null) => Promise<Look & { until: number }>): Promise<RedditThread | null> {
+  const had = threads.get(key);
+  const say = (x: Look) => {
+    if (heard && x.away) heard.away = true;
+    if (heard && x.before) (heard.before ??= []).push(x.before);
+    return x.thread;
+  };
+  if (had && had.until > Date.now()) return say(had);
+  let looking = had?.looking;
+  if (!looking) {
+    looking = look(had?.thread ?? null).then((x) => (threads.set(key, x), x));
+    const was = { thread: had?.thread ?? null, before: had?.before, until: had?.until ?? 0 };
+    threads.set(key, { ...was, looking });
+    looking.catch(() => threads.set(key, was));
+  }
+  return had?.thread && Date.now() < had.until + STANDS_MS ? say(had) : say(await looking);
+}
 
 /** A subreddit's front page (hot, its pinned posts first): a live or game thread is pinned while it runs, and the front page has it the
  *  moment it's posted, where search can lag it by minutes. Read alongside the search. */
@@ -139,10 +167,10 @@ const asThread = (p: Post, sub: string): RedditThread => ({
  * one of two that could be it, NONE_MS (a thread posted later, or the one people move to, is found on a later look); a game over a day
  * ago, hours. When one of its asks fails, a thread it had stays.
  */
-export async function findThread(sub: string, game: ThreadGame, base?: string): Promise<RedditThread | null> {
-  const key = `${base ?? ""}${sub}:${Math.round(game.startsAt / 60_000)}:${game.teams.join(",")}`;
-  const had = threads.get(key);
-  if (had && had.until > Date.now()) return had.thread;
+export function findThread(sub: string, game: ThreadGame, base?: string, heard?: Heard): Promise<RedditThread | null> {
+  return lookedFor(`${base ?? ""}${sub}:${Math.round(game.startsAt / 60_000)}:${game.teams.join(",")}`, heard, (had) => lookForThread(sub, game, had, base));
+}
+async function lookForThread(sub: string, game: ThreadGame, had: RedditThread | null, base?: string): Promise<Look & { until: number }> {
   const ago = Date.now() - game.startsAt;
   const search = (q: string) => ask<Listing<Post>>(`/r/${encodeURIComponent(sub)}/search?${new URLSearchParams({ q, restrict_sr: "1", sort: "new", t: timeFilter(ago), limit: "25", raw_json: "1" })}`, base).catch(() => null);
   const [words, both] = threadQueries(game);
@@ -152,9 +180,10 @@ export async function findThread(sub: string, game: ThreadGame, base?: string): 
     got = [...got, await search(both)];
     found = gameThread(postsOf(got), game);
   }
-  const thread = found ? asThread(found.post.post, sub) : got.every(Boolean) ? null : (had?.thread ?? null);
-  threads.set(key, { thread, until: Date.now() + (!found?.sure ? NONE_MS : ago > 86_400_000 ? 6 * 3_600_000 : THREAD_MS) });
-  return thread;
+  const thread = found ? asThread(found.post.post, sub) : got.every(Boolean) ? null : had;
+  const away = !thread && !got[0];
+  const before = pregameThread(postsOf(got), game);
+  return { thread, ...(away && { away }), before: before && asThread(before.post, sub), until: Date.now() + (away ? AWAY_MS : !found?.sure ? NONE_MS : ago > 86_400_000 ? 6 * 3_600_000 : THREAD_MS) };
 }
 
 /** A thread offered to someone adding one by hand: when it was posted, and its comments. */
@@ -192,7 +221,7 @@ export async function offeredThreads(subs: string[], { q, at, show }: { q: strin
   return Array.from({ length: Math.max(...lists.map((l) => l.length)) }, (_, i) => lists.flatMap((l) => l[i] ?? [])).flat();
 }
 
-const comments = new Map<string, { at: number; list: RedditComment[]; asking: Promise<RedditComment[]> | null }>();
+const comments = new Map<string, { at: number; list: RedditComment[]; asking: Promise<RedditComment[]> | null; /** Reddit didn't answer the last time. */ away?: boolean }>();
 
 /** One changed later than this after it was posted isn't shown: it stands at the moment it was posted, and what it says now ("EDIT: so glad it was her") can be from after the end. A slip of the thumb's put
  *  right at once. */
@@ -243,13 +272,14 @@ export async function newestComments(t: RedditThread, base?: string): Promise<Re
   const key = `${base ?? ""}${t.id}`;
   const had = comments.get(key);
   if (had && (Date.now() - had.at < FLOOR_MS || had.asking)) return standing(await (had.asking ?? had.list));
+  const failed = { away: false };
   const asking = ask<[Listing<Post>, Listing<Comment>]>(`/comments/${encodeURIComponent(t.id)}?sort=new&limit=100&depth=1&raw_json=1`, base)
     .then(([, list]) => trimmed(t, list))
     .then(async (list) => (await keep(t, list), list))
-    .catch(() => had?.list ?? []);
+    .catch(() => ((failed.away = true), had?.list ?? []));
   comments.set(key, { at: Date.now(), list: had?.list ?? [], asking });
   const list = await asking;
-  comments.set(key, { at: Date.now(), list, asking: null });
+  comments.set(key, { at: Date.now(), list, asking: null, ...(failed.away && { away: true }) });
   return standing(list);
 }
 
@@ -396,11 +426,12 @@ const READ_BACKOFF_MS = 60_000;
 const readFailedLately = (t: RedditThread) => (readFailed.get(t.id) ?? 0) > Date.now() - READ_BACKOFF_MS;
 
 const topRead = new Map<string, number>();
-/** A thread's 500 most upvoted comments, kept: one ask a thread every six hours. A long thread opened late has its best at once, and
+const TOP_MS = 6 * 3_600_000;
+/** A thread's 500 most upvoted comments, kept: one ask a thread every six hours (`every`). A long thread opened late has its best at once, and
  *  the rest as it's read (readFor). */
-async function readTop(t: RedditThread, base?: string): Promise<void> {
+async function readTop(t: RedditThread, base?: string, every = TOP_MS): Promise<void> {
   const key = `${base ?? ""}${t.id}`;
-  if ((topRead.get(key) ?? 0) > Date.now() - 6 * 3_600_000) return;
+  if ((topRead.get(key) ?? 0) > Date.now() - every) return;
   topRead.set(key, Date.now());
   const top = await ask<[Listing<Post>, Listing<Comment>]>(`/comments/${encodeURIComponent(t.id)}?sort=top&limit=500&depth=1&raw_json=1`, base).catch(() => null);
   if (top) await keep(t, trimmed(t, top[1]));
@@ -420,6 +451,9 @@ const WINDOW_MOST = 400;
  */
 export async function windowComments(t: RedditThread, from: number, to: number, base?: string, before = 0): Promise<RedditComment[]> {
   await readFor(t, from, to, base);
+  return keptBetween(t, from, to, before);
+}
+async function keptBetween(t: RedditThread, from: number, to: number, before = 0): Promise<RedditComment[]> {
   const { rows } = await pool.query(
     `SELECT * FROM (SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url FROM reddit_comments
         WHERE thread_id = $1 AND at BETWEEN to_timestamp($2 / 1000.0) AND to_timestamp($3 / 1000.0) ORDER BY at DESC LIMIT $4) newest
@@ -456,7 +490,10 @@ const COUNTS_BACK_MS = 8 * 3_600_000;
 export async function historyComments(t: RedditThread, upto: number, pace: "all" | number, base?: string): Promise<{ list: RedditComment[]; filling: boolean; counts: RedditCounts }> {
   await readTop(t, base);
   const filling = await readFor(t, 0, upto, base, HISTORY_PIECES);
-  const [{ rows }, { rows: by }] = await Promise.all([
+  return { ...(await keptUpTo(t, upto, pace)), filling };
+}
+async function keptUpTo(t: RedditThread, upto: number, pace: "all" | number): Promise<{ list: RedditComment[]; counts: RedditCounts }> {
+  const [{ rows }, { rows: by }, { rows: left }] = await Promise.all([
     pool.query(
       `SELECT id, at, score, body, url FROM (
          SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url,
@@ -471,11 +508,90 @@ export async function historyComments(t: RedditThread, upto: number, pace: "all"
          FROM reddit_comments WHERE thread_id = $1 AND at < to_timestamp($2::float8 / 1000.0) AND score > -3 GROUP BY 1 ORDER BY 1`,
       [t.id, upto, COUNTS_EVERY_MS]
     ),
+    // (Those Reddit's told us of and we've yet to read are counted too, by the time in their ids: a game's thread is never read whole for this.)
+    pool.query(`SELECT x AS id FROM reddit_threads, unnest(more_ids) x WHERE reddit_threads.id = $1 AND x COLLATE "C" < $2`, [t.id, idAt(upto)]),
   ]);
+  const since = Math.floor((upto - COUNTS_BACK_MS) / COUNTS_EVERY_MS);
+  for (const x of left) {
+    const at = idTime(x.id as string);
+    if (at != null) by.push({ b: Math.max(since, Math.floor(at / COUNTS_EVERY_MS)), n: 1 });
+  }
+  by.sort((a, b) => a.b - b.b);
   const list = await standing(rows.reverse().map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string })));
   const n = by.length ? new Array<number>(by[by.length - 1].b - by[0].b + 1).fill(0) : [];
-  for (const x of by) n[x.b - by[0].b] = x.n;
-  return { list, filling, counts: { sub: t.sub, from: (by[0]?.b ?? 0) * COUNTS_EVERY_MS, every: COUNTS_EVERY_MS, n } };
+  for (const x of by) n[x.b - by[0].b] += x.n;
+  return { list, counts: { sub: t.sub, from: (by[0]?.b ?? 0) * COUNTS_EVERY_MS, every: COUNTS_EVERY_MS, n } };
+}
+
+/** A game's most upvoted are asked for again this often, while people keep coming into it. */
+const TOP_GAME_MS = 15 * 60_000;
+/** Whether everything in a thread up to `upto` is kept already. */
+async function isRead(t: RedditThread, upto: number): Promise<boolean> {
+  const { rows } = await pool.query(
+    `SELECT 1 FROM reddit_threads WHERE id = $1 AND more_ids IS NOT NULL AND read_to >= to_timestamp($3::float8 / 1000.0) AND NOT EXISTS (SELECT 1 FROM unnest(more_ids) x WHERE x COLLATE "C" < $2)`,
+    [t.id, idAt(upto), upto]
+  );
+  return rows.length > 0;
+}
+
+/** A thread as somebody has it who's just come in. `history` and `counts`: up to `upto` (keptUpTo). `comments`: those around their moment, as a window or the
+ *  newest has them. `next`: when the first is said after that, where none has been since `begins`. `filling`: asked again soon, there's more of it. `away`:
+ *  Reddit didn't answer, and there's nothing of it here. */
+export type Opened = { history: RedditComment[]; counts: RedditCounts; comments: RedditComment[]; filling: boolean; next: number | null; away: boolean };
+
+/**
+ * Coming into a watch along, in one ask (note 1199; it was three, one after another): all there is up to `upto` (ms; the last whole minute that has reached
+ * them, or the next), and what's around it. What's asked of Reddit is asked at once, and only what the first look needs: a show's whole thread is read on as it's
+ * asked for `again`. `whole`: a show's. A game's thread, thousands long, is never read whole for this: its most upvoted, and behind live the ten minutes before.
+ */
+export async function openComments(t: RedditThread, { upto, begins, pace, whole, again }: { upto: number; begins: number; pace: "all" | number; whole: boolean; again: boolean }, base?: string): Promise<Opened> {
+  const [from, to] = [upto - 5 * 60_000, upto + 2 * 60_000];
+  const live = to >= Date.now() - 2 * 60_000;
+  const had = await isRead(t, Math.min(upto, Date.now() - LOOK_MS));
+  const [newest, filling] = await Promise.all([
+    live ? newestComments(t, base) : null,
+    whole ? readFor(t, 0, Math.min(to, Date.now()), base, again ? HISTORY_PIECES : 2) : live ? false : readFor(t, from - 5 * 60_000, to, base),
+    had ? null : readTop(t, base, whole ? TOP_MS : TOP_GAME_MS),
+  ]);
+  const [{ list, counts }, comments] = await Promise.all([keptUpTo(t, upto, pace), newest ?? keptBetween(t, from, to)]);
+  const quiet = !list.some((c) => c.at >= begins);
+  const away = !list.length && !comments.length && (readFailedLately(t) || !!newestAway(t, base));
+  return { history: list, counts, comments, filling, next: quiet && !filling && !away ? await firstAfter(t, Math.max(upto, begins), base) : null, away };
+}
+/** What people said in the hours before it, in the thread a subreddit puts up for them (note 1200): as it stood at `cut` (ms), before anybody could have seen any of it. */
+export async function beforeComments(t: RedditThread, cut: number, base?: string): Promise<{ history: RedditComment[]; counts: RedditCounts }> {
+  const from = cut - 6 * 3_600_000;
+  await readFor(t, from, cut, base, 2);
+  const history = (await keptBetween(t, from, cut - 1)).slice(-BEFORE_MOST);
+  // (Those that are here are what's counted: the thread's hundreds from the afternoon aren't this.)
+  const start = Math.floor((history[0]?.at ?? cut) / COUNTS_EVERY_MS);
+  const n: number[] = Array.from({ length: history.length ? Math.floor(history[history.length - 1].at / COUNTS_EVERY_MS) - start + 1 : 0 }, () => 0);
+  for (const c of history) n[Math.floor(c.at / COUNTS_EVERY_MS) - start]++;
+  return { history, counts: { sub: t.sub, from: start * COUNTS_EVERY_MS, every: COUNTS_EVERY_MS, n } };
+}
+const BEFORE_MOST = 60;
+/** A thread of its own with this many from before it began has the talk from then already. */
+export const BEFORE_ENOUGH = 20;
+
+const newestAway = (t: RedditThread, base?: string) => comments.get(`${base ?? ""}${t.id}`)?.away;
+
+/** When the first comment from `after` on was posted, or null: none yet. One Reddit's only told us the id of is read first (it may be a bot's, or gone). */
+async function firstAfter(t: RedditThread, after: number, base?: string): Promise<number | null> {
+  const look = async () => {
+    const { rows } = await pool.query(
+      `SELECT (SELECT json_agg(c) FROM (SELECT id, extract(epoch FROM at) * 1000 AS at FROM reddit_comments WHERE thread_id = $1 AND at >= to_timestamp($2 / 1000.0) AND score > -3 ORDER BY at LIMIT 5) c) AS kept,
+              (SELECT min(x COLLATE "C") FROM reddit_threads, unnest(more_ids) x WHERE reddit_threads.id = $1 AND x COLLATE "C" >= $3) AS unread`,
+      [t.id, after, idAt(after)]
+    );
+    const at = (await standing((rows[0]?.kept ?? []) as { id: string; at: number }[]))[0]?.at ?? null;
+    return { at: at == null ? null : Math.round(Number(at)), unread: rows[0]?.unread ? idTime(rows[0].unread as string) : null };
+  };
+  let x = await look();
+  if (x.unread != null && (x.at == null || x.unread < x.at)) {
+    await readFor(t, x.unread, x.unread + 60_000, base, 1);
+    x = await look();
+  }
+  return x.at;
 }
 
 /**
@@ -608,11 +724,15 @@ const namesDate = (title: string, dates: { month: number; day: number }[]) =>
 /** A discussion or live thread, not one about the episode after it (or a survey, an exit interview, a season's hub). */
 const isDiscussion = (title: string) =>
   /\b(discussion|live|thread|chat)\b/i.test(title) &&
-  !/\b(post[- ]?(episode|show|game)|day after|survey|megathread|preview|predictions?|rankings?|exit interviews?|hub|recap|voting)\b/i.test(title);
+  !/\b((post|pre)[- ]?(episode|show|game)|day after|survey|megathread|preview|predictions?|rankings?|exit interviews?|hub|recap|voting)\b/i.test(title);
 
 /** Whether `title` is episode `ask.n`'s thread for this show: 0 no, 1 yes, 2 yes and it names our edition. */
 export function episodeFit(title: string, ask: EpisodeAsk): 0 | 1 | 2 {
-  if (!isDiscussion(title)) return 0;
+  return isDiscussion(title) ? namesIt(title, ask) : 0;
+}
+/** ...and its thread for the hours before (note 1200): a discussion, never of leaks, guesses or who goes. */
+export const beforeFit = (title: string, ask: EpisodeAsk): 0 | 1 | 2 => (/\bpre[- ]?(episode|show|air|premiere)\b/i.test(title) && /\b(discussion|thread|chat|talk)\b/i.test(title) && !UNFIT.test(title) ? namesIt(title, ask) : 0);
+function namesIt(title: string, ask: EpisodeAsk): 0 | 1 | 2 {
   // Its number, its "Premiere" or "Finale", or (a show whose threads go by the day: "Big Brother 28 - Episode Discussion - September
   // 27, 2026") an episode thread's date.
   if (!namesEpisode(title, ask.n, ask.finale) && !(/\bepisode\b/i.test(title) && ask.airAt && namesDate(title, airDates(ask.airAt, ask.tz)))) return 0;
@@ -660,12 +780,13 @@ export function episodeForms(n: number, season?: number | null, finale = false):
  *  three hours before airtime to one after; else a title sure of its episode (its season and number) up to 12 hours either side, for
  *  a schedule whose airtime is off (a streaming drop at 3 AM kept as noon). `at`: when it was posted (the route times comments from
  *  there when it's far from the airtime: never earlier than they were said). */
-export async function findEpisodeThread(sub: string, asked: EpisodeAsk | number, n?: number, base?: string): Promise<(RedditThread & { at: number }) | null> {
+export async function findEpisodeThread(sub: string, asked: EpisodeAsk | number, n?: number, base?: string, heard?: Heard): Promise<(RedditThread & { at: number }) | null> {
   const a: EpisodeAsk = typeof asked === "number" ? { airAt: asked, n: n! } : asked;
+  const key = `${base ?? ""}${sub}:ep${a.n}:${a.season ?? ""}:${a.country ?? ""}:${a.finale ? "f" : ""}:${Math.round(a.airAt / 60_000)}`;
+  return (await lookedFor(key, heard, () => lookForEpisode(sub, a, base))) as (RedditThread & { at: number }) | null;
+}
+async function lookForEpisode(sub: string, a: EpisodeAsk, base?: string): Promise<Look & { until: number }> {
   const { airAt } = a;
-  const key = `${base ?? ""}${sub}:ep${a.n}:${a.season ?? ""}:${a.country ?? ""}:${a.finale ? "f" : ""}:${Math.round(airAt / 60_000)}`;
-  const had = threads.get(key);
-  if (had && had.until > Date.now()) return had.thread as (RedditThread & { at: number }) | null;
   const ago = Date.now() - airAt;
   const search = (query: string) =>
     ask<Listing<Found>>(`/r/${encodeURIComponent(sub)}/search?${new URLSearchParams({ q: query, restrict_sr: "1", sort: "new", t: timeFilter(ago), limit: "100", raw_json: "1" })}`, base).catch(() => null);
@@ -693,13 +814,20 @@ export async function findEpisodeThread(sub: string, asked: EpisodeAsk | number,
   };
   // The front page has a live thread the moment it's posted, where search lags it by minutes; an episode days old isn't there.
   const near = ago < 2 * 86_400_000;
-  let best = pick(await Promise.all([search(`title:(${episodeForms(a.n, a.season, a.finale).join(" OR ")})`), search(`title:"Episode ${a.n}"`), near ? frontPage(sub, base) : null]));
+  const first = await Promise.all([search(`title:(${episodeForms(a.n, a.season, a.finale).join(" OR ")})`), search(`title:"Episode ${a.n}"`), near ? frontPage(sub, base) : null]);
+  const away = first.every((x) => !x);
+  let best = pick(first);
   // A show whose threads go by the day: its airtime's date, asked only when nothing else was found.
-  if (!best) best = pick([await search(airDates(airAt, a.tz).map((d) => `title:"${MONTHS[d.month]} ${d.day}"`).join(" OR "))]);
+  if (!best && !away) best = pick([await search(airDates(airAt, a.tz).map((d) => `title:"${MONTHS[d.month]} ${d.day}"`).join(" OR "))]);
   const thread = best ? { ...asThread(best.p, sub), at: best.at } : null;
   const old = ago > 86_400_000;
-  threads.set(key, { thread, until: Date.now() + (thread ? (old ? 6 * 3_600_000 : THREAD_MS) : old ? 30 * 60_000 : NONE_MS) });
-  return thread;
+  // (Put up in the week before it, never since.)
+  const before = postsOf(first)
+    .filter((x) => x.at < airAt && x.at > airAt - 7 * 86_400_000)
+    .map((x) => ({ ...x, fit: beforeFit(x.title, a) }))
+    .filter((x) => x.fit > 0)
+    .sort((x, y) => y.fit - x.fit || y.comments - x.comments)[0];
+  return { thread, ...(away && { away }), before: before ? asThread(before.post, sub) : null, until: Date.now() + (away ? AWAY_MS : thread ? (old ? 6 * 3_600_000 : THREAD_MS) : old ? 30 * 60_000 : NONE_MS) };
 }
 
 /** The subreddits a show's desk names, one or more ("TheTraitors, TheTraitorsAustralia"), three at most. */
