@@ -27,7 +27,7 @@ import { openSheet } from "./questions";
 import { oneGame } from "./this-week";
 import { kindOf, spanName } from "@/lib/game/spans";
 import { yourMove, type YourMove } from "./your-move";
-import { epName, type GameLabel, type ShowWords } from "@/lib/game/show-words";
+import { epName, isOneNight, type GameLabel, type ShowWords, epTitle } from "@/lib/game/show-words";
 import { someNamed } from "@/lib/game/people-named";
 import { nobodyScored } from "@/lib/game/whos-won";
 import { catsTally } from "@/lib/sports/game-glance";
@@ -284,7 +284,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
   const extrasFold = (
     <div data-night-extras={extras ? "open" : "closed"} className="border-t border-border">
       <button type="button" aria-expanded={extras} onClick={() => setExtras(!extras)} className="flex min-h-12 w-full items-center gap-1.5 text-left text-body-small font-semibold text-muted-foreground">
-        {`Also each ${show.words.episode.toLowerCase()}: bingo, trivia, calls and polls`}
+        {isOneNight(show.words) ? "Also on the night: bingo and polls" : `Also each ${show.words.episode.toLowerCase()}: bingo, trivia, calls and polls`}
         <ChevronDown className={`size-4 transition-transform duration-200 ${extras ? "rotate-180" : ""}`} aria-hidden />
       </button>
       {extras && oneNight}
@@ -377,7 +377,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
                 name={joinName(g)}
                 // Its page opens for someone not in it (slice 3, BACKLOG 319): look before joining.
                 href={paths.gamePage(seasonId, g.leagueId)}
-                length={g.span ? spanName(g.span.from, g.span.to, { singular: E, plural: `${E}s` }) : "Season"}
+                length={g.span ? spanName(g.span.from, g.span.to, { singular: E, plural: `${E}s` }) : isOneNight(show.words) ? undefined : "Season"}
                 second={
                   <>
                     <People faces={g.faces.map((f) => ({ id: f.userId, name: f.name }))} />
@@ -529,7 +529,7 @@ function QuickRow({ show, g, move, length }: { show: ShowData; g: GameView; move
     action = move.due || set ? move.action : null;
     go = () => ("tab" in move.go ? openMoves(move.go.tab, g.leagueId) : "pick" in move.go ? openPick({ leagueId: g.leagueId }) : nav.push(move.go.href));
   } else if (ep <= show.latestAired) state = mineIn ? "Answered" : "Not answered";
-  else state = mineIn ? "Answered" : "Opens before the episode";
+  else state = mineIn ? "Answered" : isOneNight(show.words) ? "Opens before the show" : "Opens before the episode";
   const seats = [...g.table].sort((a, b) => Number(b.you) - Number(a.you));
   return (
     <LaunchRow
@@ -629,7 +629,7 @@ export function TonightNights({ show, under = true, part = "all" }: { show: Show
     <div data-tonight-nights className={`flex flex-col gap-4 ${under ? "mt-2 border-t border-border pt-3" : ""}`}>
       {last.length > 0 && (
         <div>
-          <p className="type-caption pb-1 text-row tracking-[0.04em] text-muted-foreground">{`${epName(show.words, newest!, "tag")}'s results`}</p>
+          <p className="type-caption pb-1 text-row tracking-[0.04em] text-muted-foreground">{`${epTitle(show.words, newest!, "tag")}'s results`}</p>
           {last.map((a) => (
             <ResultRow key={a.leagueId} a={a} seasonId={seasonId} />
           ))}

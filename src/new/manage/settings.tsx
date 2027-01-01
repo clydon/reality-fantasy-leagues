@@ -17,6 +17,7 @@ import { DidntLoad } from "../couch/people-table";
 import { couches, gameAdmin, useAfterCouch, useHome, type GameBoard, type Need } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
+import { useSay } from "../show/say";
 import { ActionRow, RowBox, Rows, ValueRow } from "../settings/rows";
 import { Avatar } from "../ui/bars";
 import { Btn } from "../ui/parts";
@@ -79,7 +80,7 @@ export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, sh
   const people = { seasonId, couchId, g, after, onClose: () => setWho(null) };
   const person = g.people.find((x) => x.id === who) ?? null;
   const part = at && at !== "week" && at !== "twists" ? at : null;
-  const facts = { ...points.facts!, strict: g.run.pace === "strict" };
+  const facts = { ...points.facts!, strict: g.run.pace === "strict", own: g.run.pace === "own" };
   // From when what's changed here counts: the next one, but for a scoring, which counts every one there's been again.
   const from = !part || g.is !== "on" || !canChange(part, g.open, g.spec) ? null : part === "points" ? countsAgain(g.season.part) : g.from && FROM_NEXT.includes(part) ? `From ${g.from}` : null;
   return (
@@ -189,6 +190,7 @@ function StageRows({ g }: { g: GameBoard }) {
 /** What isn't what the game is: what's been changed in it, its season's rules, and away with it. Only whoever runs it has most of these. */
 function Quiet({ seasonId, couchId, g, called, board, onTwists }: { seasonId: string; couchId: string; g: GameBoard; called: string; board: BoardOf; onTwists: () => void }) {
   const me = useHome().data?.user.id;
+  const say = useSay(seasonId);
   const page = useGameSettingsPage();
   const runs = g.you === "runs";
   const leave = useLeave({ seasonId, couchId, leagueId: g.id, name: called, picks: g.spec.get?.by !== "draft", after: board.after });
@@ -201,7 +203,7 @@ function Quiet({ seasonId, couchId, g, called, board, onTwists }: { seasonId: st
       <Rows data="about">
         {g.stageOf && <RowBox data-stage-of={g.stageOf.leagueId}><ValueRow icon={Layers} title="A stage of" value={g.stageOf.name} onClick={() => page.showWith({ game: g.stageOf!.leagueId, from: "stage" })} /></RowBox>}
         <RowBox><ValueRow data="changes" icon={History} title="Recent changes" value={said} href={paths.backstage(seasonId, "history")} /></RowBox>
-        {g.you && !g.facts.sport && <RowBox><ValueRow data="rulebook" icon={BookOpen} title="This season’s rules" href={paths.backstage(seasonId, "rules")} /></RowBox>}
+        {g.you && !g.facts.sport && <RowBox><ValueRow data="rulebook" icon={BookOpen} title={say.one ? "This show’s rules" : "This season’s rules"} href={paths.backstage(seasonId, "rules")} /></RowBox>}
         {g.moments && <RowBox><ValueRow data="twists" icon={Sparkles} title="New twists" value={pending ? "You’re voting" : { start: "From the start", next: "From then on", vote: "You all vote" }[g.moments.rule]} onClick={onTwists} /></RowBox>}
       </Rows>
       {runs && <AwayRows seasonId={seasonId} couchId={couchId} g={{ leagueId: g.id, name: g.name, archived: g.archived }} after={board.after} />}

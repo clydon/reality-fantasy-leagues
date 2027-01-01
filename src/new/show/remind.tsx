@@ -1,6 +1,7 @@
 "use client";
 
 import { dayOnly, dayPoint } from "@/lib/game/day-only";
+import { epTitle } from "@/lib/game/show-words";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { BellRing, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -16,6 +17,7 @@ import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { IconBox } from "./parts";
+import { useSay } from "./say";
 
 // The reminder ask (the 2026-10-26 archetype critique's P0, option B of .impeccable/mocks/reminders/index.html): reminders are
 // web push only and the way in never asks, so the person who most needs one (the Fan Who Forgets) never gets one. Once, right
@@ -258,11 +260,12 @@ function slippedBy(show: ShowData, seasonId: string) {
   const missed = e?.lines?.filter((l) => l.missed) ?? [];
   if (!e || !missed.length) return null;
   const what = missed.every((l) => l.gameType === "pickem") ? "pick" : missed.every((l) => l.gameType === "active-roster") ? "lineup" : "moves";
-  return { key: `${seasonId}:${e.number}`, title: `Episode ${e.number}'s ${what} slipped by` };
+  return { key: `${seasonId}:${e.number}`, title: `${epTitle(show.words, e.number)}'s ${what} slipped by` };
 }
 
 /** Under Tonight's heading: after Not now, until it's closed; or once after a move slipped by. */
 export function RemindRow({ seasonId, show }: { seasonId: string; show: ShowData }) {
+  const say = useSay();
   const me = useMe();
   useVersion();
   const m = read(me.id);
@@ -286,7 +289,7 @@ export function RemindRow({ seasonId, show }: { seasonId: string; show: ShowData
       <span className="min-w-0 flex-1">
         <b className="block text-row font-bold leading-tight">{freshSlip ? freshSlip.title : "Get a nudge before it locks?"}</b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
-          {freshSlip ? `Want a nudge before Episode ${up!.number} locks?` : "The day before, and 2 hours before."}
+          {freshSlip ? `Want a nudge before ${say.ep(up!.number)} locks?` : "The day before, and 2 hours before."}
         </small>
       </span>
       <Btn className="h-10 flex-none px-3.5 leading-[calc(1.25/0.875)]" data-remind-row-on onClick={on}>

@@ -426,6 +426,15 @@ function liveLineup({ results3 = false, preset = "weekly-lineup" } = {}) {
 }
 const ids = (s, k) => k.map((i) => s.castaways[i].id);
 
+test("who wins each award: shut as the show starts, whatever the setting says; at their own pace, it's theirs", () => {
+  const s = liveLineup();
+  s.settings.game = { ...S.gameOf(s), ask: [{ id: "see", asked: "episode", answer: "see", awards: true }] };
+  assert.equal(GhostLogic.pace(s), "strict");
+  assert.equal(GhostLogic.lateWindow(s, "ann", 2, NOW), null, "nobody picks once it's started, however far behind they are");
+  s.settings.ownPace = true;
+  assert.equal(GhostLogic.pace(s), "own");
+});
+
 test("the game's pace: live by default, the aired episode stays open for everyone until they've watched it or the next airs; strict locks at airtime", () => {
   const s = liveLineup();
   assert.equal(GhostLogic.pace(s), "live", "nothing stored: every live game made before the setting plays this way");

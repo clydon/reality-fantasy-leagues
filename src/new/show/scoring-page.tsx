@@ -7,7 +7,7 @@ import type { GameView } from "@/lib/game/game-view";
 import type { Receipt, ReceiptGroup, ReceiptLine, ReceiptPerson, ScoringMoment, ScoringRead } from "@/lib/game/scoring-page";
 import { differ, folded, moreWords, noteWords, ordered, pts, whyWords } from "@/lib/game/scoring-words";
 import { seasonTail } from "@/lib/game/season-name.js";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { useGameScoring } from "../data";
 import { CountsLine } from "../sports/counts";
 import { NavLink } from "../nav";
@@ -142,7 +142,7 @@ function Board({ show, g, d, ep }: { show: ShowData; g: GameView; d: ScoringRead
       bar?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
     });
   };
-  const yours = at === null ? null : { when: epName(show.words, at, "long"), of: (m: Placed) => (m.did.find(([n]) => n === at)?.[1] ?? []).filter((id) => d.yours[at]?.includes(id)) };
+  const yours = at === null ? null : { when: epTitle(show.words, at, "long"), of: (m: Placed) => (m.did.find(([n]) => n === at)?.[1] ?? []).filter((id) => d.yours[at]?.includes(id)) };
   const face = (id: string) => <Who g={g} id={id} size={26} yours />;
   const opened = (p: Placed) => {
     const m = d.moments.find((x) => x.id === p.id) ?? p;
@@ -262,7 +262,7 @@ function WhyRow({ show, d, at, onAt, open, onOpen }: { show: ShowData; d: Scorin
       {steps && step(before, ChevronLeft, `The ${show.words.episode.toLowerCase()} before`)}
       <span className={`min-w-0 ${steps ? "" : "flex-1"}`}>
         <span className="type-head block">
-          {epName(show.words, at, "long")}
+          {epTitle(show.words, at, "long")}
           {steps ? "" : " gave you"}
         </span>
         {(steps || out) && <small className="type-small block text-muted-foreground">{out ? "You were out after it" : "gave you"}</small>}
@@ -272,7 +272,7 @@ function WhyRow({ show, d, at, onAt, open, onOpen }: { show: ShowData; d: Scorin
         {pts(r.total, false)}
       </b>
       <span className="sr-only" aria-live="polite">
-        {open ? `${epName(show.words, at, "long")} gave you ${pts(r.total, false)}` : ""}
+        {open ? `${epTitle(show.words, at, "long")} gave you ${pts(r.total, false)}` : ""}
       </span>
       <button type="button" data-see-why onClick={() => onOpen(!open)} className="scp-small nd-press">
         {open ? (

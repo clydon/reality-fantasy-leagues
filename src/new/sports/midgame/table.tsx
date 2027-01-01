@@ -11,15 +11,21 @@
 //
 // Speed (a cheap phone, a dozen in a room): everything that moves is a transform or an opacity handed to the browser once (CSS here, table.css; element.animate in moves.ts), so nothing's
 // drawn again while it plays, and it's drawn once as it's told however much happens after.
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Check, Minus } from "lucide-react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Check } from "lucide-react";
 import { pileOf, SIZES, sumOf, winOf } from "@/lib/sports/call-points";
 import { Avatar } from "../../ui/bars";
-import { Chip, type ChipKind } from "../../ui/chip";
+import type { ChipKind } from "../../ui/chip";
+import { Disc, TakeBack, useNoSlip } from "../../ui/chip-tray";
 import { TeamMark } from "../parts";
 import { flyHome, sweep, tossed, type Was } from "./moves";
 import { TOLD } from "./told";
 
+/** What a player's known by where there's no picture of him: his number, on his team's color. */
+export interface Shirt {
+  number: string | null;
+  color: string | null;
+}
 export interface TableAnswer {
   value: string;
   label: string;
@@ -28,10 +34,9 @@ export interface TableAnswer {
   team?: { id: string; abbr?: string | null; color?: string | null; alt?: string | null } | null;
   /** Its side's own colour, where it isn't a team's: a tribe's. */
   tint?: string | null;
-  /** A player's picture. */
+  /** A player's picture, and what's in its place where there isn't one. */
   photo?: string | null;
-  /** Nothing over his picture: in a crowd it's how many and yours, with no piles. */
-  clear?: boolean;
+  shirt?: Shirt | null;
   /** Told, his number. */
   n?: string;
 }
@@ -107,32 +112,6 @@ export const kindIn = (sizes: readonly number[], bet: number): ChipKind => (bet 
 export const ground = (c: string | null | undefined) => `color-mix(in oklab, ${c && c !== "000000" ? `#${c}` : "#3d4452"} 58%, #0a0d14)`;
 const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
 
-/** A chip you could pick up: the app's own (ui/chip.tsx) with the edge it stands on. `face`: whose it is, in place of its number; with no `kind`, a face to put down and nothing on it. */
-export function Disc({ size, kind, n, face }: { size: number; kind: ChipKind | null; n?: number; face?: ReactNode }) {
-  const inset = size * (kind == null ? 0.07 : 0.155);
-  return (
-    <span className="relative block" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 32 32" width={size} height={size} className="absolute inset-0 block overflow-visible" aria-hidden>
-        <circle cx={16} cy={18.8} r={16} fill={kind == null ? "#5d6880" : `color-mix(in oklab, ${COLOUR[kind]} 52%, black)`} />
-        {kind == null ? (
-          <circle cx={16} cy={16} r={16} fill="#dfe5ef" />
-        ) : (
-          <path d="M10.500 31.200L12 34A16 16 0 0 0 20 34L21.500 31.200ZM1.500 23.800L2.600 27.300 6 31.300 5 26.800ZM30.500 23.800L29.400 27.300 26 31.300 27 26.800Z" fill="#fff" fillOpacity=".55" />
-        )}
-      </svg>
-      {kind != null && (
-        <span className="absolute inset-0">
-          <Chip size={size} kind={kind} n={face ? undefined : n} />
-        </span>
-      )}
-      {face && (
-        <span className="absolute overflow-hidden rounded-full" style={{ inset }}>
-          {face}
-        </span>
-      )}
-    </span>
-  );
-}
 type Person = { who: string; name: string; bot?: boolean };
 /** Somebody's, face up. */
 export const Theirs = ({ x, s, bet = null }: { x: Person; s: number; bet?: number | null }) => {
@@ -140,17 +119,6 @@ export const Theirs = ({ x, s, bet = null }: { x: Person; s: number; bet?: numbe
   const kind = bet ? kindIn(three, bet) : null;
   return <Disc size={s} kind={kind} face={<Avatar id={x.who} name={x.name} size={Math.ceil(s * (kind == null ? 0.86 : 0.69))} bot={x.bot} />} />;
 };
-/** Two taps nearer than this are a slip of one thumb: two 20s take longer than that to mean. */
-const SLIP_MS = 120;
-const useOnce = () => {
-  const last = useRef(0);
-  return useCallback((f: () => void) => {
-    const [now, was] = [Date.now(), last.current];
-    last.current = now;
-    if (now - was >= SLIP_MS) f();
-  }, []);
-};
-
 /** Where the k-th of `of` stands on a side: up to four large; more, smaller and in two rows, the first of them in front; never past its end, and never on the words over them. `four`: beside the answer,
  *  from the far end. Yours is the first, and stands lowest: it's the one that grows (RISE). `most`: how many the fullest side has, so a
  *  chip's the same size on every side (a chip's size reads as how much was bet on it). */
@@ -217,7 +185,7 @@ function Laid(p: TableProps) {
   const room = Math.min(left, p.most ?? three[2]) - down;
   const sizes = points && open && left > 0 ? three : [];
   const free = (p.waiting ?? []).filter((w) => !on.some((x) => x.who === w.who));
-  const once = useOnce();
+  const once = useNoSlip();
   const back = open && p.onBack ? () => once(p.onBack!) : undefined;
   const mine = you && answers.find((a) => a.value === you.answer);
   const would = mine?.pc != null && bet ? winOf(bet, mine.pc) : null;
@@ -282,7 +250,7 @@ function Laid(p: TableProps) {
               {!you && pile.length > 0 && (
                 <button type="button" data-in-hand={down} data-pile-back onClick={back} aria-label={`${down} in your hand. Take ${pile[pile.length - 1]} back`} className="nd-press flex h-12 flex-none items-center gap-1.5 px-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
                   <b className="type-num text-num-lead leading-none">{down}</b>
-                  <Back />
+                  <TakeBack />
                 </button>
               )}
               {!p.words && you && points && left > 0 && p.onChip && (
@@ -324,13 +292,6 @@ function Laid(p: TableProps) {
     </div>
   );
 }
-
-/** That a tap takes one back. */
-const Back = ({ className = "", style }: { className?: string; style?: CSSProperties }) => (
-  <span aria-hidden style={style} className={`grid size-4 place-items-center rounded-full bg-foreground text-background ${className}`}>
-    <Minus className="size-3" strokeWidth={3.5} />
-  </span>
-);
 
 /** A chip in the tray: a tap puts it on what's tapped already, or in your hand for what's tapped next; a flick up throws it, at whichever side it was thrown. `usual`: what one tap on an answer puts
  *  there. `full`: there's no room for it. */
@@ -406,7 +367,7 @@ function Mine({ x, pile, s, to, tall, told, paid, onBack }: { x: OnTable; pile: 
       <i aria-hidden className="absolute -inset-x-1.5 -bottom-1.5 block" style={{ top: -6 - top * lift }} />
       {body}
       {/* Under what it wins, never on it. */}
-      <Back className="absolute -right-1.5 z-10" style={{ top: 5 - top * lift }} />
+      <TakeBack className="absolute -right-1.5 z-10" style={{ top: 5 - top * lift }} />
     </button>
   );
 }
@@ -445,8 +406,7 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
         {mine && <i className={`absolute inset-0 bg-foreground/10 ${t ? "tb-out" : ""}`} style={t ? delay(TOLD.tag) : undefined} />}
         {good && <i className={`tb-lit absolute inset-0 ${a.team || a.tint ? "bg-foreground/15" : "bg-good/20"}`} style={delay(TOLD.tag + 160)} />}
         {(mine || good) && <i className={`tb-rule absolute inset-x-0 top-0 h-[3px] ${flip ? "origin-right" : "origin-left"} ${good ? "bg-good" : "bg-foreground"}`} style={good ? delay(TOLD.tag + 160) : undefined} />}
-        {/* eslint-disable-next-line @next/next/no-img-element -- ESPN's own picture of a player; one it hasn't got leaves his name */}
-        {a.photo && <img src={a.photo} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} className={`absolute bottom-0 block max-w-none object-cover ${tight ? "size-[52px]" : "size-[68px]"} ${flip ? "right-0" : "right-2"}`} />}
+        {a.photo && <Portrait key={a.photo} src={a.photo} shirt={a.shirt ?? null} bare={!!a.team || !!a.tint} className={`absolute bottom-0 ${tight ? "size-[52px]" : "size-[68px]"} ${flip ? "right-0" : "right-2"}`} />}
         <i className="absolute inset-0 hidden border-[3px] border-foreground group-focus-visible/answer:block" />
       </span>
       <span className={`absolute inset-x-0 top-0 block ${flip ? "pl-[22px] pr-2" : "pl-3.5 pr-4"} ${tight ? "pt-2" : four ? "pt-2.5" : "pt-3"} ${wrong ? "tb-dim" : ""}`} style={wrong ? delay(TOLD.sweep + 200) : undefined}>
@@ -490,7 +450,7 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
     </button>
       <span data-side={a.value} className={`pointer-events-none absolute block ${four ? `bottom-1.5 left-[46%] top-0 ${flip ? "right-2" : "right-4"}` : `bottom-1 ${flip ? "left-5 right-2" : "left-3 right-5"} ${tight ? "h-[46px]" : "h-[58px]"}`}`}>
         {crowd ? (
-          <Piles here={here} tight={tight || four} told={!!t} clear={!!a.photo && a.clear} own={(x, s, tall) => <Mine x={x} pile={pile} s={s} to={a.value} tall={tall} told={!!t} paid={good ? win : 0} onBack={onBack} />} />
+          <Piles here={here} tight={tight || four} told={!!t} clear={!!a.photo} own={(x, s, tall) => <Mine x={x} pile={pile} s={s} to={a.value} tall={tall} told={!!t} paid={good ? win : 0} onBack={onBack} />} />
         ) : (
           here.map((x, k) => {
             const at = placed(k, here.length, most, four, tight, p.bet == null);
@@ -542,8 +502,23 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
   );
 }
 
+/** A player on his own side of it: his picture, or his number as large, on his team's color. `bare`: his side is that color already, and lighter once it's yours or right. With neither there's his name
+ *  over it, and nothing else. */
+function Portrait({ src, shirt, bare, className }: { src: string; shirt: Shirt | null; bare: boolean; className: string }) {
+  const [gone, setGone] = useState(false);
+  // eslint-disable-next-line @next/next/no-img-element -- ESPN's own picture of a player
+  if (!gone) return <img src={src} alt="" onError={() => setGone(true)} className={`block max-w-none object-cover ${className}`} />;
+  return shirt?.number ? (
+    <span data-shirt={shirt.number} className={`grid place-items-center [container-type:size] ${className}`} style={bare ? undefined : { background: ground(shirt.color) }}>
+      <span className="type-num not-italic leading-none text-foreground" style={{ fontSize: "66cqmin" }}>
+        {shirt.number}
+      </span>
+    </span>
+  ) : null;
+}
+
 /** A crowd: how many, yours as it always is, and everybody else's in three piles by how much, each as tall as how many there are: under the words over them, however many that is. With no points in it, the
- *  count and a few of the faces. */
+ *  count and a few of the faces. `clear`: there's a player's picture there, which nothing goes over: how many, and yours. */
 function Piles({ here, tight, told, clear = false, own }: { here: OnTable[]; tight: boolean; told: boolean; clear?: boolean; own: (x: OnTable, s: number, tall: number) => ReactNode }) {
   const three = useContext(SizesContext);
   const you = here.find((x) => x.you);
@@ -555,7 +530,7 @@ function Piles({ here, tight, told, clear = false, own }: { here: OnTable[]; tig
       <b data-side-count={here.length} className="type-num min-w-7 flex-none pb-1 text-headline-card leading-none">
         {here.length}
       </b>
-      {you?.bet != null && (
+      {you && (you.bet != null || clear) && (
         <span className="relative mb-1 block flex-none" style={{ width: yours, height: yours }}>
           {own(you, yours, tight ? RISE.tight : RISE.roomy)}
         </span>

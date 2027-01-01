@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { someNamed } from "@/lib/game/people-named";
 import { ChevronRight } from "lucide-react";
 import { cameLate } from "@/lib/late-words";
@@ -16,7 +16,7 @@ import { backWords, factOf, whyWords } from "./fact";
 import { surname } from "@/lib/sports/matchup-game";
 import { Fewer, RideRow } from "./night-parts";
 import { paceWords } from "@/lib/sports/ask-pace";
-import { Climb, headshotOf, Mark, NightTable, Plate, TimeLeft, toChange, Wins } from "./parts";
+import { answersOn, Climb, Mark, NightTable, Plate, ShirtsContext, TimeLeft, toChange, Wins } from "./parts";
 import { ground, kindIn, SizesContext, Table, Theirs, type OnTable } from "./table";
 import { HOME_MS } from "./told";
 import { netOf, nightOf, pointOf, UP_MS, type MidItem, type MidStand, type Midgame, type Phase } from "./use-midgame";
@@ -95,6 +95,7 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
   const { land, bet } = mid;
   const told = phase === "result";
   const s = mid.standing;
+  const shirts = useContext(ShirtsContext);
   // Your bank has what it did once its chips are home, or gone (use-midgame.ts bank).
   useEffect(() => {
     if (!told) return;
@@ -104,7 +105,7 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
   const others = mid.said.filter((x) => !x.you);
   const on: OnTable[] = [...(mine ? [{ who: mid.meId, name: "You", you: true, answer: mine, bet: told ? (mid.paid?.bet ?? null) : bet }] : []), ...others.map((x) => ({ who: x.userId ?? x.who, name: x.name, you: false, bot: x.bot, answer: x.answer, bet: x.bet ?? null }))];
   const was = told && item.make ? resultOf(v, item.make, s, sides, mine) : null;
-  const why = whyWords(s.why, { who: s.who ? surname(mid.nameOf(s.who) ?? "") || null : null, team: sides.find((x) => x.id === v.team)?.short });
+  const why = whyWords(s.why, { who: s.who ? surname(mid.nameOf(s.who) ?? "") || null : null, team: sides.find((x) => x.id === v.team)?.short, snap: !paceWords(league).began });
   const r = was && why ? { ...was, what: why } : was;
   const had = told ? others.filter((x) => x.answer === s.answer) : [];
   const off = told && s.answer === "off";
@@ -126,7 +127,7 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
         mark={<span ref={face} className="block">{by ? <Avatar id={by.id} name={by.name} size={40} /> : <Mark v={v} sides={sides} league={league} />}</span>}
         middle={told && (v.track || s.both) ? <Climb v={v} s={s} league={league} mine={mine} tall /> : undefined}
         league={league}
-        answers={v.answers.map((a) => ({ value: a.value, label: a.label, pc: item.odds?.[a.value] ?? null, team: a.team && !a.person ? (sides.find((x) => x.id === a.team) ?? null) : null, tint: a.team && a.person ? sides.find((x) => x.id === a.team)?.color : null, photo: a.person ? headshotOf(league, a.person) : null, clear: !!a.team && !!a.person }))}
+        answers={answersOn(v, { odds: item.odds, sides, league, shirts })}
         phase={told ? "told" : phase === "ask" || phase === "mine" ? phase : "closed"}
         bet={told ? (mid.points && item.play ? (mid.paid?.bet ?? 0) : null) : bet}
         left={mid.left}
@@ -421,7 +422,8 @@ function RowWatches({ w, sides, league, more, onDoor }: { w: MidStand; sides: Si
       </span>
       {/* Your other calls are behind it: the one still climbing leads. */}
       <button type="button" data-wa-door="calls" aria-label={`Open your calls${more ? `, ${more} more` : ""}`} onClick={onDoor} className="nd-press flex h-full flex-none items-center gap-0.5 pl-1 pr-3 text-muted-foreground">
-        {more > 0 && <small className="type-small tabular-nums">{more} more</small>}
+        {/* (Narrower than that, what was asked has the room: the arrow's enough.) */}
+        {more > 0 && <small className="type-small tabular-nums max-[389px]:hidden">{more} more</small>}
         <ChevronRight className="size-4" aria-hidden />
       </button>
     </>

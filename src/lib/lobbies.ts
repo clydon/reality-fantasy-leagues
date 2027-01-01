@@ -3,7 +3,7 @@
 
 import { dayWord } from "./day-word";
 import { seasonTail } from "./game/season-name.js";
-import { epShort } from "./game/show-words";
+import { epShort, isOneNight } from "./game/show-words";
 import type { StatsTable } from "./stats/table";
 
 export interface LobbyFace {
@@ -152,7 +152,7 @@ export interface LobbyForm {
 /** "Survivor 51"; "Harry Potter" where there's only the one season of it. */
 export const seasonLine = (s: Pick<LobbySeason, "name" | "number" | "called" | "only">) => `${s.name}${seasonTail({ seasonNumber: s.only ? null : s.number, seasonCalled: s.called })}`;
 /** "Ep 3". */
-export const epSaid = (t: Pick<FrontTile, "season" | "episode">) => `${epShort(t.season.words.episode)} ${t.episode}`;
+export const epSaid = (t: Pick<FrontTile, "season" | "episode">) => (isOneNight(t.season.words) ? "the show" : `${epShort(t.season.words.episode)} ${t.episode}`);
 /** With which episode, in as few words: "Below Deck 13, tonight" where it's about to air, else "Harry Potter, Ep 3". `zone`: whose days those are, where it isn't the phone saying it. */
 export const episodeLine = (t: Pick<FrontTile, "season" | "episode" | "airs">, now: number, zone?: string) => `${seasonLine(t.season)}, ${dayWord(t.airs, now, zone) ?? epSaid(t)}`;
 export const matchLine = (m: Pick<LobbyMatch, "away" | "home">) => `${m.away.name} at ${m.home.name}`;

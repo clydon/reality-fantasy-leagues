@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { epName, showWords } from "@/lib/game/show-words";
+import { showWords, epTitle } from "@/lib/game/show-words";
 import { splitFrame, UNFRAMED } from "@/lib/art-frame";
 import { airTime } from "./clock";
 import { useCouchForSeason, useHome, useSeasonEpisodes, useSeasonGames, useSpace, type CouchShow, type HomeShow } from "./data";
@@ -250,7 +250,7 @@ export function TuneIn() {
   const name = show ? show.show.name.replace(/^The /, "") : "";
   const words = showWords(show?.show.terms, show?.gameNames);
   const line = show
-    ? [show.seasonNumber ? seasonWord(show) : show.seasonName, show.upNext ? epName(words, show.upNext.number, "tag") : null, show.upNext?.airAt ? airTime(Date.parse(show.upNext.airAt)) : null]
+    ? [show.seasonNumber ? seasonWord(show) : show.seasonName, show.upNext ? epTitle(words, show.upNext.number, "tag") : null, show.upNext?.airAt ? airTime(Date.parse(show.upNext.airAt)) : null]
         .filter(Boolean)
         .join(" · ")
     : "";

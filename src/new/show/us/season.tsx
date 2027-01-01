@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { epName } from "@/lib/game/show-words";
+import { epTitle } from "@/lib/game/show-words";
 import { seasonOf, wonNights } from "@/lib/game/show-season";
 import { columns, inOrder, ours, usIn } from "@/lib/game/show-us";
 import { AddedUp, WonEach } from "../../couch/us/season";
@@ -51,7 +51,7 @@ function Body({ show, games, me, nameOf, nameFor, onPerson, onEpisode }: SeasonI
   const people = inOrder(playersIn(all, me, nameFor), all);
   const nameIn = (id: string) => people.find((p) => p.id === id)?.name ?? "";
   const s = seasonOf(g);
-  const turn = (n: number) => ({ key: String(n), label: epName(show.words, n, "long"), short: String(n) });
+  const turn = (n: number) => ({ key: String(n), label: epTitle(show.words, n, "long"), short: String(n) });
   const byPlace = [...usIn(g)].sort((a, b) => a.place - b.place).map((r) => r.userId!);
   const faces = new Set(byPlace.length > FACES ? [...byPlace.slice(0, 3), me] : byPlace);
   const nights = wonNights(g).map(({ n, who }) => ({ ...turn(n), who: who.map((id) => ({ id, name: nameIn(id) })) }));
@@ -78,7 +78,7 @@ function Body({ show, games, me, nameOf, nameFor, onPerson, onEpisode }: SeasonI
         {s ? (
           <AddedUp
             title={s.what}
-            turns={s.episodes.map((n) => ({ ...turn(n), label: epName(show.words, n, "short") }))}
+            turns={s.episodes.map((n) => ({ ...turn(n), label: epTitle(show.words, n, "short") }))}
             start={s.start}
             lines={s.lines.map((l) => ({ id: l.id, name: nameIn(l.id), you: l.id === me, at: l.at, from: 0, quiet: !faces.has(l.id) }))}
             more={<>{won}{way}</>}

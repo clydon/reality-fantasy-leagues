@@ -3,6 +3,7 @@
 import type { Night } from "@/lib/game/alone";
 import { epName } from "@/lib/game/show-words";
 import type { ShowData } from "../screens/show-space";
+import { useSay } from "./say";
 
 const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US", { maximumFractionDigits: 1 });
 
@@ -13,7 +14,8 @@ const num = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US", { m
  * night is the news (the slide), so it keeps its number too. `onNight`: a night opens.
  */
 export function NightBars({ words, nights, height = 72, most = null, $ = "", lit = false, onNight }: { words?: ShowData["words"]; nights: Night[]; height?: number; most?: Map<number, number> | null; $?: string; lit?: boolean; onNight?: (n: number) => void }) {
-  const name = (n: number) => (words ? epName(words, n, "short") : `Ep ${n}`);
+  const say = useSay();
+  const name = (n: number) => (words ? epName(words, n, "short") : `${say.Ep(n, "short")}`);
   // The best night in green, and a few level on it (up to a third of them: more is no best); nothing over nothing.
   const hiest = Math.max(0, ...nights.map((x) => x.points));
   const level = nights.filter((x) => hiest > 0 && x.points === hiest).length;

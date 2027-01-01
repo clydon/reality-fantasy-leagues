@@ -5,7 +5,7 @@
 // your own mark. With one game in common there's room beside the place for what the last episode gave each of us.
 
 import type { ReactNode } from "react";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { glanceOf } from "@/lib/game/glance";
 import { asSeat, botsSay, columns, inOrder, nightAt, ours, usIn, type Night } from "@/lib/game/show-us";
 import { HowWereDoing, type DoingCell, type DoingColumn, type DoingDoor } from "../../couch/us/how-were-doing";
@@ -81,7 +81,7 @@ export function OurTable({ show, games, me, nameOf, nameFor, seenOf, ep, over, a
     if (!x) return { n: null };
     return x.mark ? { n: x.say, mark: x.mark, onOpen: () => onGame(g) } : { n: x.text, lit: best === null || nightNum(x) === best, onOpen: () => onGame(g) };
   };
-  const columns_: DoingColumn[] = [...(one ? [{ key: "night", label: epName(show.words, ep!, "short"), night: true }] : []), ...cols.map((g) => ({ key: g.leagueId, label: nameOf(g), named: true }))];
+  const columns_: DoingColumn[] = [...(one ? [{ key: "night", label: epTitle(show.words, ep!, "short"), night: true }] : []), ...cols.map((g) => ({ key: g.leagueId, label: nameOf(g), named: true }))];
   const bots = cols.flatMap((g) => botsSay(g, nameOf(g), ordinal, (r) => (r.userId ? nameFor(r.userId, r.name) : r.name)) ?? []);
   return (
     <HowWereDoing

@@ -7,14 +7,14 @@ import { recaps, useRecaps, type AskedEpisode, type ResearchNow, type SeasonEpis
 import { airedAt, dayDiff, justAired } from "../clock";
 import type { ShowData } from "../screens/show-space";
 import { notInYet } from "@/lib/game/not-in-yet";
-import { epList, epName } from "@/lib/game/show-words";
+import { epList, epTitle } from "@/lib/game/show-words";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
 import { useOnScreen } from "../ui/swipe-pages";
 import { useNow } from "../ui/bars";
-import { ReadyCard } from "./coming";
+import { looksUp, ReadyCard } from "./coming";
 import { Slate } from "./slate";
 
 // Fill in what happened (episode-recaps.ts, db/migrations/0143) on a show's Episodes tab: when episodes you've seen only say when
@@ -30,9 +30,9 @@ import { Slate } from "./slate";
 
 /** `or`: what stands here when there's nothing of the season's to get (an episode's own results on their way). */
 export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: string; show: ShowData; eps: SeasonEpisodes | null; or?: ReactNode }) {
-  const blank = eps ? eps.episodes.filter((e) => e.status === "aired" && e.watched && !e.summary).map((e) => e.number) : [];
+  const blank = eps && looksUp(show) ? eps.episodes.filter((e) => e.status === "aired" && e.watched && !e.summary).map((e) => e.number) : [];
   // A show made a game (not a sport) may have results to look up; the server says whether it's ours to (nobody plays it).
-  const game = show.ready && show.header?.show.kind !== "sport";
+  const game = show.ready && show.header?.show.kind !== "sport" && looksUp(show);
   // On an episode's page drawn beside the one on screen it only looks as it does there: that one's asks, and says when it's done.
   const here = useOnScreen();
   const now = useNow(false);
@@ -148,7 +148,7 @@ export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: strin
                 </ol>
                 {spoken && (
                   <p data-results-now data-queued={nowOn ? undefined : ""} className="type-small mt-2 text-muted-foreground" aria-live="polite">
-                    <b className="font-semibold text-foreground">{`${epName(w, (nowOn ?? going[0]).episode, "short")} · ${spoken.title}`}</b>
+                    <b className="font-semibold text-foreground">{`${epTitle(w, (nowOn ?? going[0]).episode, "short")} · ${spoken.title}`}</b>
                     {again && <span data-results-again={again}>{` · ${AGAIN_WORDS[again]}`}</span>}
                   </p>
                 )}
@@ -188,11 +188,11 @@ function Tile({ a, words: w, next, share }: { a: AskedEpisode; words: ShowData["
     <li
       data-result-ep={a.episode}
       data-status={a.status}
-      aria-label={`${epName(w, a.episode, "long")}${a.again ? ` (${AGAIN_WORDS[a.again].toLowerCase()})` : ""}: ${STATUS_WORDS[a.status]}`}
+      aria-label={`${epTitle(w, a.episode, "long")}${a.again ? ` (${AGAIN_WORDS[a.again].toLowerCase()})` : ""}: ${STATUS_WORDS[a.status]}`}
       className={`grid h-[26px] min-w-[26px] place-items-center rounded-[2px] px-1 text-badge font-bold tabular-nums ${share != null ? "text-foreground outline-1 -outline-offset-1 outline-[var(--show)]" : look}`}
       style={share != null ? { background: `linear-gradient(0deg, var(--show) 0 ${Math.round(share * 100)}%, color-mix(in srgb, var(--show) 22%, var(--card)) ${Math.round(share * 100)}%)` } : undefined}
     >
-      {w.names ? epName(w, a.episode, "col") : a.episode}
+      {w.names ? epTitle(w, a.episode, "col") : a.episode}
     </li>
   );
 }

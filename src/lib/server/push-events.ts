@@ -21,7 +21,7 @@ import { finalAtOf, seasonSchedules } from "./schedule";
 import { finalWhen } from "@/lib/game/final-results.js";
 import { after } from "next/server";
 import { resultsLine, sendWindow, type WindowSnapshot } from "./waiver-pushes";
-import { epName, showWords } from "@/lib/game/show-words";
+import { epName, inShowWords, showWords } from "@/lib/game/show-words";
 import type { GameLabel } from "@/lib/game/show-words";
 import { sportsGameNames } from "./sports/game-names";
 import { waitsFor } from "./sports/places";
@@ -110,7 +110,7 @@ export async function seasonInfo(seasonId: string): Promise<{ label: string; air
   return rows[0] ? { label: seasonLabel(rows[0]), airTz: rows[0].air_tz || DEFAULT_TZ, showId: rows[0].show_id, sport: rows[0].kind === "sport" } : null;
 }
 
-/** A team's season's game names (sports/game-names.ts), and an award show's night by its own name; null for any other show. */
+/** A team's season's game names (sports/game-names.ts), and an award show's one night; null for any other show. */
 async function gameNames(seasonId: string | null | undefined): Promise<Record<number, GameLabel> | null> {
   return seasonId ? ((await sportsGameNames([seasonId])).get(seasonId) ?? null) : null;
 }
@@ -724,7 +724,7 @@ async function gameNightRow(userId: string, leagueId: string, seen: number): Pro
   const at = await nightPart({ id: userId } as Parameters<typeof nightPart>[0], ls.seasonId, leagueId, seen);
   const night = at && bellNight(at.part, at.view, at.playerId, seen);
   if (!night) return null;
-  const say = (x: string) => (sport ? x.replace(/\bEp (\d+)\b/g, (_, k: string) => epName(showWords({ episode: r.term && r.term !== "Game" ? r.term : "Week" }), Number(k))) : x);
+  const say = (x: string) => (r.kind === "awards" ? inShowWords(x, showWords({ episode: r.term })) : sport ? x.replace(/\bEp (\d+)\b/g, (_, k: string) => epName(showWords({ episode: r.term && r.term !== "Game" ? r.term : "Week" }), Number(k))) : x);
   const { weight, same, alt, first, last } = night;
   const [head, body] = [say(night.head), say(night.body)];
   return {
@@ -1796,7 +1796,8 @@ export function notifyOpinion(o: { id: string; seasonId: string; episode: number
     const info = await seasonInfo(o.seasonId);
     if (!info || (await markOf(o.to, o.seasonId, null)) < o.episode) return null;
     const names = await o.names();
-    const base = { from: o.from, ep: pushEp(await gameNames(o.seasonId), o.episode, "tag"), show: info.label, who: names.call(o.about.name), what: whatOf(o.about.type, names) };
+    const nights = await gameNames(o.seasonId);
+    const base = { from: o.from, ep: pushEp(nights, o.episode, "tag"), show: info.label, who: names.call(o.about.name), what: whatOf(o.about.type, names) };
     return {
       userIds: [o.to],
       seasonId: o.seasonId,
@@ -1808,7 +1809,7 @@ export function notifyOpinion(o: { id: string; seasonId: string; episode: number
         fold: true,
         seasonId: o.seasonId,
         spoils: o.episode,
-        safe: { title: `${o.from} asked about an episode`, body: `${info.label} · See it once you’ve watched.` },
+        safe: { title: `${o.from} asked about ${nights?.[o.episode]?.of ? "the show" : "an episode"}`, body: `${info.label} · See it once you’ve watched.` },
         // Whoever turned the couch's polls off hasn't asked for these either.
         anyOf: ["poll"],
       },

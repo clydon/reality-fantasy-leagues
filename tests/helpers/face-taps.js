@@ -1,5 +1,5 @@
 // Every face somebody can tap, and what the tap does, read from the source (one-face.test.js). A face here is one drawn from a season's cast or a
-// league's players (Face with a `src`, Pic, Two, CastFace, UnitPic), inside a button or a link. For each: does the tap open their card, is there an i
+// league's players (Face with a `src`, Pic, Two, CastFace, UnitPic, Shot with a `who`), inside a button or a link. For each: does the tap open their card, is there an i
 // beside it that does, or neither? It follows a handler through the props it's passed by, a local function, and the state a card is drawn from, so
 // calling a door "onFace" isn't enough: every screen that passes it has to end at the card.
 const ts = require("typescript");
@@ -32,7 +32,7 @@ const owner = (n) => {
 /** One of a show's people or a league's players: not a person of the couch (their Face takes `p`), nor a game's picture (its Pic has a caption). */
 const isFace = (n) => {
   const o = el(n), t = tagOf(n);
-  return (t === "Face" && !!attrOf(o, "src")) || (t === "Pic" && !attrOf(o, "cap")) || (t === "Two" && !!attrOf(o, "photos")) || t === "CastFace" || t === "UnitPic";
+  return (t === "Face" && !!attrOf(o, "src")) || (t === "Pic" && !attrOf(o, "cap")) || (t === "Two" && !!attrOf(o, "photos")) || t === "CastFace" || t === "UnitPic" || (t === "Shot" && !!attrOf(o, "who"));
 };
 
 /** `files`: [{ f: "src/new/…", src }]. Each tap: { f, line, in, how: "card" | "i" | null, why }. */

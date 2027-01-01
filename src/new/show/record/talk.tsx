@@ -20,6 +20,7 @@ import { GifTile, openGif, showLabel, type GifTarget } from "../react";
 import type { Moment } from "./moments";
 import { Line, type Ctx } from "./pieces";
 import { spoken, type SpokenLine } from "./spoken";
+import { useSay } from "../say";
 
 type SaidHere = Said<SpokenLine>;
 export type ToldTalk = Told<SpokenLine>;
@@ -262,10 +263,11 @@ export function WhoItReaches({ show, n, mark, className = "pb-2" }: { show: Show
 /** Say something about the episode: over the tab bar, on every one you've seen. Where a friend may read it who hasn't seen what you have, it
  *  says so first; and where nobody hears it, or nobody yet, that. */
 export function EpisodeBox({ show, n, mark, say, onHeight }: { show: ShowData; n: number; mark: number; say: (text: string) => Promise<unknown>; onHeight: (px: number) => void }) {
+  const named = useSay();
   return (
     <Composer
       // What it says lands under "How was it?"; and it fits beside GIF and Send on the smallest phone.
-      placeholder={`How was Episode ${n}?`}
+      placeholder={`How was ${named.ep(n)}?`}
       onSend={async (text) => void (await say(text))}
       onGif={() => openGif(gifTarget(show, n))}
       keep={`${show.couch?.id ?? ""}:${show.header!.seasonId}:${n}`}
@@ -281,12 +283,13 @@ export function EpisodeBox({ show, n, mark, say, onHeight }: { show: ShowData; n
 
 /** Whose words wait on it, and nothing else: never how many, when, or that more has been said since. */
 export function HeldTalk({ held, n }: { held: string; n: number }) {
+  const named = useSay();
   return (
     <div data-held-talk={n} className="mx-4 mt-6 flex min-h-[60px] items-center gap-3 rounded-[4px] bg-card px-3.5 py-2">
       <MessageCircle className="size-5 flex-none text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="type-row block text-balance">
-          {held} talked about Episode {n}
+          {held} talked about {named.ep(n)}
         </span>
         <span className="type-small block text-muted-foreground">It&rsquo;s here when you&rsquo;ve seen it</span>
       </span>

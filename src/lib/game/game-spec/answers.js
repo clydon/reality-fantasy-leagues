@@ -101,6 +101,7 @@ const Bracket = require('../sequence/bracket.js');
 const Wallet = require('../wallet/index.js');
 const Likely = require('../likely.js');
 const { statLine } = require('../sequence/stats.js');
+const { withLeft } = require('../awards/ballot.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const WAITING = Object.freeze({ state: 'waiting' });
@@ -437,7 +438,8 @@ function seeVerdict(episode, facts) {
   if (!key.length) return facts.episodes.has(episode) ? off("There was nothing asked about it: it doesn't count either way") : WAITING;
   const each = {};
   // (Each by its own choices, more than one of them right where two did it; and worth what it was dealt at: story-shapes.ts pointsFor. An award's choices are each worth their own: awards/ballot.js.)
-  for (const t of key) if (Array.isArray(t.right)) each[t.id] = { ...known(t.right), worth: isNum(t.points) ? t.points : 1, ...(isObj(t.worth) ? { worths: t.worth } : {}) };
+  // (One somebody left is filled in for them: `award`, the question itself, for awards/ballot.js withLeft.)
+  for (const t of key) if (Array.isArray(t.right)) each[t.id] = { ...known(t.right), worth: isNum(t.points) ? t.points : 1, ...(isObj(t.worth) ? { worths: t.worth } : {}), ...(t.left ? { award: { id: t.id, options: t.options, left: t.left, fill: t.fill, draw: t.draw } } : {}) };
   if (Object.keys(each).length) return { state: 'known', right: [], each };
   return facts.over ? off("Nobody settled them: they don't count either way") : WAITING;
 }
@@ -932,8 +934,8 @@ function onTimeline(q, v, fg, facts) {
 /** Whether an answer is void (A6 on F3): a group answer whose every pick is a group that didn't play the episode as offered. A13:
  *  a trivia answer naming none of the key's questions (the batch was written again after it was answered, or every one it named
  *  was pulled). An episode's questions, one naming none that are settled yet. */
-function voided(q, v, a) {
-  if (isRound(q)) return !!v && isObj(v.each) && !triviaNamed(v, a).length;
+function voided(q, v, a, who) {
+  if (isRound(q)) return !!v && isObj(v.each) && !triviaNamed(v, a, who).length;
   if (q.answer !== 'group' || !v || !Array.isArray(v.held)) return false;
   const mine = picks(q, a);
   return mine.length > 0 && mine.every((x) => !v.held.includes(x));
@@ -1075,14 +1077,20 @@ function eachVerdict(q, episode, facts) {
 }
 
 /** A13: the key's questions a trivia answer ({ id: option }) named, by id; an episode's questions the same. */
-const triviaNamed = (v, a) => (isObj(a) ? Object.keys(v.each).filter((id) => Object.prototype.hasOwnProperty.call(a, id)) : []);
+const triviaNamed = (v, a, who) => (isObj(a) ? Object.keys(v.each).filter((id) => hadIn(v, a, id, who) !== undefined) : []);
+/** What somebody has for one of them: their own, or what was filled in where they left an award and picked others (awards/ballot.js withLeft). `who`: their seat. */
+function hadIn(v, a, id, who) {
+  const t = v.each[id];
+  if (t.award) return withLeft([t.award], a, who).had[id];
+  return Object.prototype.hasOwnProperty.call(a, id) ? a[id] : undefined;
+}
 /** A13: which of a trivia answer's questions are right (one of the key's options; an episode's question can have more than one), and what they come to. */
-const roundRight = (v, a) => triviaNamed(v, a).filter((id) => v.each[id].right.includes(a[id]));
-const triviaRight = (v, a) => roundRight(v, a).length;
-const roundWorth = (v, a) =>
-  roundRight(v, a).reduce((n, id) => {
+const roundRight = (v, a, who) => triviaNamed(v, a, who).filter((id) => v.each[id].right.includes(hadIn(v, a, id, who)));
+const triviaRight = (v, a, who) => roundRight(v, a, who).length;
+const roundWorth = (v, a, who) =>
+  roundRight(v, a, who).reduce((n, id) => {
     const t = v.each[id];
-    const own = isObj(t.worths) ? t.worths[a[id]] : undefined;
+    const own = isObj(t.worths) ? t.worths[hadIn(v, a, id, who)] : undefined;
     return n + (isNum(own) ? own : isNum(t.worth) ? t.worth : 1);
   }, 0);
 
@@ -1153,7 +1161,14 @@ const stakeOf = (q, a) => {
   return Number.isInteger(q.wager) ? Math.min(stake, q.wager) : stake;
 };
 /** A wagered answer (A8), as { answer, stake }. */
-const betOf = (q, a) => (isObj(a) && 'answer' in a ? { answer: a.answer, stake: stakeOf(q, a) } : null);
+const betOf = (q, a) => (isObj(a) && 'answer' in a ? { answer: a.answer, stake: stakeOf(q, a), ...(Array.isArray(a.each) ? { each: a.each } : {}) } : null);
+/** What's on each name of a split bet, in its picks' order: the chips put on each (`each`, the two piles as they were made), or an even
+ *  share of the stake for a bet made before there were any. Never a share that doesn't add up to the stake. */
+const sharesOf = (bet) => {
+  const n = bet.answer.length;
+  const own = Array.isArray(bet.each) && bet.each.length === n && bet.each.every((x) => Number.isInteger(x) && x > 0) && bet.each.reduce((t, x) => t + x, 0) === bet.stake;
+  return own ? bet.each : bet.answer.map(() => bet.stake / n);
+};
 /** C6 part 2: a ticket's answer, as { legs, stake } with its stake held to what the question allows (as a wager's: betOf), or null. */
 const ticketBet = (q, a) => (isObj(a) && Array.isArray(a.legs) ? { legs: a.legs.filter((id) => typeof id === 'string'), stake: stakeOf(q, a) } : null);
 /**
@@ -1247,7 +1262,7 @@ function pointsFor(q, v, answers, facts) {
     if (!isObj(v.each)) return out;
     const pts = isNum(q.points) ? q.points : 0;
     for (const a of answers) {
-      const n = roundWorth(v, a.answer);
+      const n = roundWorth(v, a.answer, a.playerId);
       if (n) out.set(a.playerId, (out.get(a.playerId) || 0) + n * pts);
     }
     return out;
@@ -1343,9 +1358,9 @@ function isRight(q, v, mine, answers, facts) {
     return o ? o.right : null;
   }
   // A void answer (A6 on F3: a group that didn't play the episode as it was offered) is neither right nor wrong.
-  if (voided(q, v, q.wager ? (betOf(q, mine.answer) || {}).answer : mine.answer)) return null;
+  if (voided(q, v, q.wager ? (betOf(q, mine.answer) || {}).answer : mine.answer, mine.playerId)) return null;
   // A13: trivia is right when any of its questions are (a life rides on getting one).
-  if (isRound(q)) return isObj(v.each) && triviaRight(v, mine.answer) > 0;
+  if (isRound(q)) return isObj(v.each) && triviaRight(v, mine.answer, mine.playerId) > 0;
   if (q.each || q.answer === 'pairs') {
     if (!isObj(v.each) || !isObj(mine.answer)) return false;
     const base = baseOf(q);
@@ -1448,13 +1463,13 @@ function stakeLines(q, v, answers, facts) {
   for (const a of answers) {
     const bet = betOf(q, a.answer);
     if (!bet || !(bet.stake > 0)) continue;
-    // A split bet (splitBet): the stake shared evenly between its picks, each share a bet of its own at the split's payout (a void pick's
-    // share neither won nor lost).
+    // A split bet (splitBet): what's on each of its picks (sharesOf) a bet of its own at the split's payout (a void pick's share neither
+    // won nor lost).
     if (sp && Array.isArray(bet.answer)) {
-      const each = bet.stake / bet.answer.length;
-      for (const pick of bet.answer) {
+      const each = sharesOf(bet);
+      for (const [i, pick] of bet.answer.entries()) {
         if (voided(base, v, pick)) continue;
-        shares.push({ playerId: a.playerId, stake: each, right: !!isRight(base, v, { playerId: a.playerId, answer: pick }, [], facts), ...pays(pick) });
+        shares.push({ playerId: a.playerId, stake: each[i], right: !!isRight(base, v, { playerId: a.playerId, answer: pick }, [], facts), ...pays(pick) });
       }
       continue;
     }
@@ -1474,10 +1489,10 @@ function splitLost(q, v, answers, facts) {
   for (const a of answers) {
     const bet = betOf(q, a.answer);
     if (!bet || !(bet.stake > 0) || !Array.isArray(bet.answer)) continue;
-    const each = bet.stake / bet.answer.length;
-    for (const pick of bet.answer) {
+    const each = sharesOf(bet);
+    for (const [i, pick] of bet.answer.entries()) {
       if (voided(base, v, pick) || isRight(base, v, { playerId: a.playerId, answer: pick }, [], facts)) continue;
-      out.set(a.playerId, Seq.round((out.get(a.playerId) || 0) + each));
+      out.set(a.playerId, Seq.round((out.get(a.playerId) || 0) + each[i]));
     }
   }
   return out;
@@ -1605,7 +1620,7 @@ function eachGameProblem(q, value, faces) {
  */
 function stakeLimitWords(p) {
   const head = p.most > 0 ? `Stake 0 to ${p.most}` : 'Stake 0';
-  const bonus = p.bonus > 0 ? `${p.bonus} bonus ${p.bonus === 1 ? 'bet' : 'bets'}` : p.terms && p.terms.bonus ? 'no bonus bets left' : null;
+  const bonus = p.bonus > 0 ? `${p.bonus} free` : p.terms && p.terms.bonus ? 'none of your free chips left' : null;
   const bank = p.by === 'limit'
     ? p.bank > 0 ? `up to ${p.bank} from your bank this episode` : 'no more from your bank this episode'
     : p.bank > 0 ? `the ${p.bank} left in your bank` : 'nothing left in your bank';
@@ -1633,12 +1648,16 @@ function answerProblem(q, value, faces, o) {
     // beside a bank, a stake of up to the wager is held to what's left of the bank too (o.most). Round e3b: `o` may be stakeParts'
     // whole answer (its most, and what of it is bonus bets and what the bank's), so a stake over it is told which limit it hit.
     if (!isObj(value) || !('answer' in value)) return 'Your answer and your stake: { answer, stake }';
-    // A split bet: two (up to its most) different picks, the stake shared evenly, each share at least its least, in its steps.
+    // A split bet: two (up to its most) different picks. With what's on each (`each`: the chips), they add up to the stake; without, the
+    // stake's shared evenly, each share at least its least, in its steps.
     const sp = splitBet(q);
     if (Array.isArray(value.answer) && value.answer.length !== 1) {
       if (!sp) return 'Bet on one';
       if (value.answer.length < 2 || value.answer.length > sp.most) return sp.most === 2 ? 'Split between two' : `Split between 2 to ${sp.most}`;
-      if (Number.isInteger(value.stake) && value.stake > 0) {
+      if (value.each !== undefined) {
+        if (!Array.isArray(value.each) || value.each.length !== value.answer.length || value.each.some((x) => !(Number.isInteger(x) && x > 0))) return 'Put a chip or more on each';
+        if (value.each.reduce((t, x) => t + x, 0) !== value.stake) return "What's on each has to add up to the bet";
+      } else if (Number.isInteger(value.stake) && value.stake > 0) {
         const n = value.answer.length;
         if (value.stake < n * sp.least) return `A split needs at least ${sp.least} on each: ${n * sp.least} or more`;
         if (value.stake % (n * sp.step) !== 0) return `A split shares its stake evenly: a stake in ${n * sp.step}s`;

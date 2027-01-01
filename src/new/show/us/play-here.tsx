@@ -10,12 +10,15 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { BASES } from "@/lib/game/start-gallery/index.js";
 import { wayName } from "@/lib/game/start-gallery/menu.js";
-import { epName } from "@/lib/game/show-words";
+import { epTitle } from "@/lib/game/show-words";
 import { openStartGame, type StartAlso } from "../../couch/start-game";
-import { useCouchHub, useStoryAhead } from "../../data";
+import { useCouchHub, useSeasonStats, useStoryAhead } from "../../data";
+import type { CastStats } from "@/lib/game/cast-stats";
 import { Wall } from "../../play/new-game";
 import { canDeal, Surprise } from "../../play/surprise";
 import { Avatar } from "../../ui/bars";
+import { Cast } from "../ballot/cast";
+import { FitLine } from "../ballot/parts";
 import { Choices, worth } from "../story/choices";
 import { MustPlate } from "../../ui/must-plate";
 import { couchPeople, type ShowData } from "../use-show";
@@ -24,22 +27,25 @@ import { LeadGround, LEAD_H, PlayHereWaiting } from "./play-here-waiting";
 /** The kind that question is of, and what it's called everywhere. */
 const SEE = "see";
 const SEE_NAME = wayName(SEE) ?? BASES.find((b) => b.id === SEE)?.name ?? "";
+/** An award show's: who's up for what is out, and everybody picks who wins (docs/PLAN-award-shows.md). */
+const BALLOT = "winners";
+const BALLOT_NAME = BASES.find((b) => b.id === BALLOT)?.name ?? "";
 
 /** Everybody else on the couch who watches it: who there is to play with. */
 const others = (show: ShowData) => ((me) => (couchPeople(show, me) ?? []).filter((p) => p.userId !== me && p.watching))(show.home?.user.id ?? "");
 
 /** Who it's with, by their faces; on your own, that. */
-function With({ show, size = 26 }: { show: ShowData; size?: number }) {
-  const xs = others(show);
+function With({ show, size = 26, short }: { show: ShowData; size?: number; /** beside more words: the faces say it */ short?: boolean }) {
+  const xs = others(show), few = short ? 2 : 4;
   if (!xs.length) return <span className="text-row font-bold">On your own</span>;
   return (
     <span data-play-with={xs.length} className="flex items-center gap-1.5 text-row font-bold">
-      with
+      <span className={short ? "sr-only" : ""}>with</span>
       <span className="sr-only">{xs.map((p) => p.name).join(", ")}</span>
-      {xs.slice(0, 4).map((p) => (
+      {xs.slice(0, few).map((p) => (
         <Avatar key={p.userId} id={p.userId} name={p.name} size={size} />
       ))}
-      {xs.length > 4 && <span className="type-num text-num-row">+{xs.length - 4}</span>}
+      {xs.length > few && <span className="type-num text-num-row">+{xs.length - few}</span>}
     </span>
   );
 }
@@ -59,6 +65,29 @@ function Lead({ show, name, aside, title, under, children }: { show: ShowData; /
         {under && <p className="mt-1 text-row font-semibold text-white/80">{under}</p>}
       </div>
       {children}
+    </section>
+  );
+}
+
+/** An award show's ballot, over its nominees' faces. */
+function BallotLead({ show, onStart }: { show: ShowData; onStart: () => void }) {
+  const stats = useSeasonStats(show.header?.seasonId ?? "", show.couch?.id ?? null).data as CastStats | undefined;
+  const faces = stats?.nominees ?? [], awards = show.header?.awards ?? 0;
+  return (
+    <section data-play-lead={BALLOT} aria-label={BALLOT_NAME} className="relative isolate flex flex-col overflow-hidden px-4" style={{ minHeight: LEAD_H }}>
+      {faces.length > 1 ? (
+        <>
+          <span className="absolute inset-x-0 top-0 -z-10 h-[76.5%]"><Cast faces={faces} /></span>
+          <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[76.7%] bg-[linear-gradient(180deg,rgba(8,10,16,.3)_0%,rgba(8,10,16,.05)_30%,rgba(8,10,16,.35)_56%,var(--background)_98%)]" />
+        </>
+      ) : (
+        <LeadGround show={show} />
+      )}
+      <div className="mt-auto pb-3 pt-24">
+        <h2 className="type-title"><FitLine two="first" sizes={[56, 50, 44]} leading={0.86}>{BALLOT_NAME}</FitLine></h2>
+        <p className="type-body mt-2 font-semibold">Who wins each of the {awards} awards?</p>
+      </div>
+      <MustPlate title="Make your picks" data-play-start end={<With show={show} short />} className="mt-1.5" onClick={onStart} />
     </section>
   );
 }
@@ -86,12 +115,15 @@ export function PlayHere({ show, also, under }: { show: ShowData; also?: StartAl
     played.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   }, []);
   if (ahead.isLoading || !show.home) return <PlayHereWaiting show={show} />;
-  const q = ahead.data ?? null;
+  const ballot = show.header?.show.kind === "awards" && (show.header.awards ?? 0) > 0 && !show.latestAired;
+  const q = ballot ? null : (ahead.data ?? null);
   const start = (says?: string) => openStartGame({ seasonId, couchId, ready: SEE, ...(says && q ? { said: { episode: q.episode, question: q.question, options: q.options, says } } : {}) });
   return (
-    <div data-play-here={q ? "question" : "wall"}>
-      {q ? (
-        <Lead show={show} name={SEE_NAME} aside={epName(show.words, q.episode, "long")} title={q.question} under={worth(q.points)}>
+    <div data-play-here={ballot ? "ballot" : q ? "question" : "wall"}>
+      {ballot ? (
+        <BallotLead show={show} onStart={() => openStartGame({ seasonId, couchId, ready: BALLOT })} />
+      ) : q ? (
+        <Lead show={show} name={SEE_NAME} aside={epTitle(show.words, q.episode, "long")} title={q.question} under={worth(q.points)}>
           <div className="mt-4" data-lead-choices={q.options.length}>
             <Choices big seasonId={seasonId} item={{ id: "ahead", question: q.question, shape: null, choices: q.options }} on={[]} me={null} onPick={start} />
           </div>
@@ -100,20 +132,21 @@ export function PlayHere({ show, also, under }: { show: ShowData; also?: StartAl
       ) : null}
       {under}
       {here && couchId && canDeal(here) && (
-        <div ref={played} className={`scroll-mt-2 ${q ? "pt-7" : ""}`}>
+        <div ref={played} className={`scroll-mt-2 ${q || ballot ? "pt-7" : ""}`}>
           <Surprise show={here} couchId={couchId} couch={show.couch?.members.length ?? 1} mine={mine} hear={hear} door={null} tight />
         </div>
       )}
       {/* (Finding one brings the pictures up under it, clear of the keyboard.) */}
-      <section ref={wall} aria-label={q ? "More games" : "Every game"} className="scroll-mt-2 px-4 pt-7" onFocusCapture={(e) => (e.target as Element).matches("[data-find]") && wall.current?.scrollIntoView({ block: "start" })}>
+      <section ref={wall} aria-label={q || ballot ? "More games" : "Every game"} className="scroll-mt-2 px-4 pt-7" onFocusCapture={(e) => (e.target as Element).matches("[data-find]") && wall.current?.scrollIntoView({ block: "start" })}>
         <div className="mb-3 flex min-h-[26px] items-center justify-between gap-3">
-          <h2 className="type-section">{q ? "More games" : "Every game"}</h2>
-          {!q && others(show).length > 0 && <With show={show} />}
+          <h2 className="type-section">{q || ballot ? "More games" : "Every game"}</h2>
+          {!q && !ballot && others(show).length > 0 && <With show={show} />}
         </div>
-        <Wall seasonId={seasonId} couchId={couchId} on={q ? LED : OVER} also={also} door={null} shuffle={deals ? shuffle : undefined} />
+        <Wall seasonId={seasonId} couchId={couchId} on={ballot ? LED_BALLOT : q ? LED : OVER} also={also} door={null} shuffle={deals ? shuffle : undefined} />
       </section>
     </div>
   );
 }
 const OVER = { findOver: true };
 const LED = { findOver: true, led: SEE };
+const LED_BALLOT = { findOver: true, led: BALLOT };

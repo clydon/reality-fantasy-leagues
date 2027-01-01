@@ -17,6 +17,7 @@ import { IconBox } from "./parts";
 import { SwitchRow } from "../settings/controls";
 import { FitLine } from "../ui/fit-line";
 import { tells } from "@/lib/who-hears";
+import { useSay } from "./say";
 
 // Bingo (docs/PLAN-new-design.md step 12 part 3; the mock's index.html bingoSheet, show.js's bingo job and during-the-episode row,
 // episode.js "sam got a line first"), opened from anywhere signed in with openBingo: your card for an episode, three by three, the
@@ -133,6 +134,7 @@ const lineLabels = (b: EpisodeBingo, line: number) => LINES[line].filter((i) => 
 // ---------- the sheet ----------
 
 function BingoSheet({ target, onOpenChange }: { target: BingoTarget | null; onOpenChange: (open: boolean) => void }) {
+  const say = useSay();
   const open = !!target;
   const q = useEpisodeBingo(target?.seasonId ?? null, target?.couchId ?? null, target?.episode ?? null, open, target?.of?.userId ?? null);
   const b = q.data;
@@ -149,7 +151,7 @@ function BingoSheet({ target, onOpenChange }: { target: BingoTarget | null; onOp
           ? `${target.label} · tap a square when it happens`
           : `${target.label} · ticks open at airtime`;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={theirs ? `${theirs}'s Episode ${target?.episode ?? ""} bingo` : `Episode ${target?.episode ?? ""} Bingo`} subtitle={subtitle}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={theirs ? `${theirs}'s ${say.one ? "" : `${say.ep(target?.episode)} `}bingo` : say.one ? "Bingo" : `${say.Ep(target?.episode)} Bingo`} subtitle={subtitle}>
       {q.isPending && open ? (
         <div aria-busy className="aspect-square w-full animate-pulse rounded-[4px] bg-secondary" />
       ) : !b || !target ? (
@@ -157,7 +159,7 @@ function BingoSheet({ target, onOpenChange }: { target: BingoTarget | null; onOp
       ) : theirs ? (
         <TheirCard key={`${b.episode}:${b.of?.userId}`} target={target} b={b} name={theirs} />
       ) : b.status === "none" ? (
-        <p className="py-4 type-body ">No card for this episode yet: its squares {b.airAt && Date.parse(b.airAt) <= now ? "aren't written" : "are written before it airs"}.</p>
+        <p className="py-4 type-body ">No card for {say.one ? "the show" : "this episode"} yet: its squares {b.airAt && Date.parse(b.airAt) <= now ? "aren't written" : "are written before it airs"}.</p>
       ) : (
         <Card key={`${b.episode}`} target={target} b={b} />
       )}
@@ -167,6 +169,7 @@ function BingoSheet({ target, onOpenChange }: { target: BingoTarget | null; onOp
 
 /** The card: the squares, a tick each (from airtime), a line to call (or on an older card, the banner); then how it went. */
 function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
+  const say = useSay();
   const me = useMe();
   const after = useAfterBingo();
   // Ticks show at once; the server's answer replaces them.
@@ -254,7 +257,7 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
   const tell = async () => {
     if (!target.couchId) return;
     try {
-      await postToCouch(target.seasonId, target.couchId, `Bingo! ${lineWord(lines)} on ${target.label} Episode ${b.episode}`);
+      await postToCouch(target.seasonId, target.couchId, `Bingo! ${lineWord(lines)} on ${target.label} ${say.ep(b.episode)}`);
       toast("Told the couch · in its chat");
     } catch (e) {
       toast.quiet((e as Error).message);
@@ -268,7 +271,7 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
   const matesOn = (key: string) => mates.filter((m) => m.keys.includes(key));
   return (
     <div data-bingo-sheet={b.episode} data-bingo-status={b.truth ? "seen" : b.status}>
-      <div className="relative grid grid-cols-3 gap-1.5" role="group" aria-label={`Episode ${b.episode} bingo card`} data-bingo-card>
+      <div className="relative grid grid-cols-3 gap-1.5" role="group" aria-label={say.one ? "Your bingo card" : `${say.Ep(b.episode)} bingo card`} data-bingo-card>
         {b.squares.map((s, i) => (
           <Square
             key={i}
@@ -461,6 +464,7 @@ const countedOf = (b: Pick<EpisodeBingo, "squares" | "ticked" | "calls" | "calle
  * once, then `last` (the last episode's line). No explaining sentence.
  */
 export function MyCard({ target, last }: { target: BingoTarget; last?: React.ReactNode }) {
+  const say = useSay();
   const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
   const b = q.data;
   const now = useNow(false);
@@ -474,10 +478,10 @@ export function MyCard({ target, last }: { target: BingoTarget; last?: React.Rea
     );
   return (
     <div data-my-card={target.episode}>
-      <b className="type-head block">Ep {target.episode} · your card</b>
+      <b className="type-head block">{say.one ? "Your card" : `${say.Ep(target.episode, "short")} · your card`}</b>
       <small className="type-small block text-muted-foreground">{b?.status === "open" ? "Tick it on the watch along as it plays" : `Plays on the watch along${b?.airAt && !aired ? ` · ${airTime(Date.parse(b.airAt))}` : ""}`}</small>
       {b && b.squares.length > 0 ? (
-        <div className="mt-2.5 grid grid-cols-3 gap-1" role="group" aria-label={`Your Episode ${b.episode} card`} data-bingo-card>
+        <div className="mt-2.5 grid grid-cols-3 gap-1" role="group" aria-label={say.one ? "Your card" : `Your ${say.ep(b.episode)} card`} data-bingo-card>
           {b.squares.map((sq, i) => (
             <Square key={i} i={i} label={sq.label} free={sq.key === "free"} on={b.ticked.includes(i)} called={false} truth={null} seen={false} pop={false} live={false} mates={[]} onTap={() => {}} />
           ))}
@@ -492,6 +496,7 @@ export function MyCard({ target, last }: { target: BingoTarget; last?: React.Rea
 
 /** The last episode's card under My card (C23): "Ep 5: no line · 3 squares" with its mini; a row that opens Cards at it. */
 export function CardResultLine({ target, onOpen }: { target: BingoTarget; onOpen: () => void }) {
+  const say = useSay();
   const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
   const b = q.data;
   if (!b || !b.truth || !b.squares.length) return null;
@@ -500,7 +505,7 @@ export function CardResultLine({ target, onOpen }: { target: BingoTarget; onOpen
     <button type="button" data-card-result-line={b.episode} onClick={onOpen} className="nd-press mt-3 flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2.5 text-left">
       <CardMini squares={b.squares} ticked={b.ticked} counted={countedOf(b)} cell={14} />
       <span className="min-w-0 flex-1">
-        <b className="type-row block">{`Ep ${b.episode}: ${n ? lineWord(n) : "no line"} · ${b.ticked.length} ${b.ticked.length === 1 ? "square" : "squares"}`}</b>
+        <b className="type-row block">{`${say.Ep(b.episode, "short")}: ${n ? lineWord(n) : "no line"} · ${b.ticked.length} ${b.ticked.length === 1 ? "square" : "squares"}`}</b>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
@@ -509,10 +514,11 @@ export function CardResultLine({ target, onOpen }: { target: BingoTarget; onOpen
 
 /** Tonight's card's picture for a game of bingo cards (lane 5, C36): the episode's card as a mini, and its lines. */
 export function CardNight({ target, bare = false }: { target: BingoTarget; /** The row under it says how many lines: the card alone, and nothing for no card. */ bare?: boolean }) {
+  const say = useSay();
   const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
   const b = q.data;
   if (!b) return <span aria-hidden className="block h-11" />;
-  if (b.status === "none" || !b.squares.length) return bare ? null : <small className="type-small text-muted-foreground">No card on Ep {target.episode}</small>;
+  if (b.status === "none" || !b.squares.length) return bare ? null : <small className="type-small text-muted-foreground">No card on {say.ep(target.episode, "short")}</small>;
   const n = b.lines.standing;
   return (
     <span data-card-night={b.episode} className="flex items-center gap-2.5">
@@ -573,10 +579,11 @@ function PersonCard({ target, userId, name, you, onOpen }: { target: BingoTarget
 
 /** The watch along's door for a game of bingo cards (lane 5, C21): the card itself, ticked where you watch (bingo lives there). */
 export function BingoDoor({ target }: { target: BingoTarget }) {
+  const say = useSay();
   const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
   const b = q.data;
   if (q.isPending) return <div aria-busy className="aspect-[3/2] w-full rounded-[4px] bg-secondary" />;
-  if (!b || b.status === "none" || !b.squares.length) return <p className="type-row text-muted-foreground">No card for Ep {target.episode} yet</p>;
+  if (!b || b.status === "none" || !b.squares.length) return <p className="type-row text-muted-foreground">No card for {say.ep(target.episode, "short")} yet</p>;
   return (
     <div data-bingo-door={b.episode}>
       <Card key={b.episode} target={target} b={b} />
@@ -586,6 +593,7 @@ export function BingoDoor({ target }: { target: BingoTarget }) {
 
 /** New card: a fresh deal before your first tick, asked first (the card you had is gone for good). Two a card, never yellow: optional. */
 function NewCard({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
+  const say = useSay();
   const after = useAfterBingo();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -611,7 +619,7 @@ function NewCard({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
     <div data-bingo-sure className="mt-3 rounded-[4px] border border-border p-3">
       <p className="text-row font-semibold">Sure? You can&apos;t get this card back</p>
       <small className="mt-0.5 block text-detail text-muted-foreground">
-        {left > 1 ? `${left} new cards left for this episode, until your first tick` : "It's your last new card for this episode"}
+        {left > 1 ? `${left} new cards left${say.one ? "" : " for this episode"}, until your first tick` : say.one ? "It's your last new card" : "It's your last new card for this episode"}
       </small>
       <div className="mt-3 flex gap-2">
         <Btn className="flex-1" onClick={() => setAsking(false)} disabled={busy} data-bingo-keep>
@@ -868,17 +876,18 @@ function HowItWent({ target, b, me }: { target: BingoTarget; b: EpisodeBingo; me
  * (and aren't watching it together with them), the server sends no squares: only the episode to catch up on.
  */
 function TheirCard({ target, b, name }: { target: BingoTarget; b: EpisodeBingo; name: string }) {
+  const say = useSay();
   if (!b.squares.length) {
     return (
       <p data-bingo-theirs="behind" className="py-4 type-body ">
-        See {name}&apos;s card once you&apos;ve caught up on Episode {b.episode}: their ticks say what happened.
+        See {name}&apos;s card once you&apos;ve caught up on {say.ep(b.episode)}: their ticks say what happened.
       </p>
     );
   }
   const inCalled = new Set(b.called.flatMap((c) => LINES[c.line]));
   return (
     <div data-bingo-theirs={b.of?.userId} data-bingo-status={b.truth ? "seen" : "together"}>
-      <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={`${name}'s Episode ${b.episode} bingo card`} data-bingo-card>
+      <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={`${name}'s ${say.one ? "" : `${say.ep(b.episode)} `}bingo card`} data-bingo-card>
         {b.squares.map((s, i) => (
           <Square
             key={i}
@@ -934,6 +943,7 @@ export function bingoEpisode(show: ShowData): number | null {
  * once you've ticked something (Tonight's look back at an episode you've seen).
  */
 export function BingoRow({ target, icon, need = "any", title }: { target: BingoTarget; icon?: boolean; need?: "mine" | "any"; title?: string }) {
+  const say = useSay();
   const me = useMe();
   const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
   const b = q.data;
@@ -947,23 +957,23 @@ export function BingoRow({ target, icon, need = "any", title }: { target: BingoT
       <div data-bingo-empty className="flex items-center gap-3 py-1">
         <IconBox icon={Grid3x3} />
         <span className="min-w-0 text-detail leading-snug text-muted-foreground">
-          <b className="block text-row text-foreground">Ep {b.episode} bingo card</b>
+          <b className="block text-row text-foreground">{say.one ? "Bingo" : `${say.Ep(b.episode, "short")} bingo card`}</b>
           {b.airAt && dayDiff(Date.parse(b.airAt), now) === 0 ? (dayOnly(Date.parse(b.airAt)) ? "Comes before it’s out today" : "Comes before it airs tonight") : b.airAt ? `Comes before it airs, ${new Date(Date.parse(b.airAt)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : "Comes before it airs"}
         </span>
       </div>
     );
   if (!b || b.status === "none" || (need === "mine" && !b.ticked.length)) return null;
   const t = b.airAt ? Date.parse(b.airAt) : null;
-  let head = `Episode ${b.episode} bingo`;
+  let head = say.one ? "Bingo" : `${say.Ep(b.episode)} bingo`;
   let line: string;
   let state = "";
   if (b.truth) {
     const n = b.lines.standing + b.lines.waiting;
-    if (n) head = `Episode ${b.episode} bingo: ${lineWord(b.lines.standing)}${b.lines.waiting ? `, ${b.lines.waiting} ${b.calls ? "waiting" : "settling"}` : ""}`;
+    if (n) head = `${head}: ${lineWord(b.lines.standing)}${b.lines.waiting ? `, ${b.lines.waiting} ${b.calls ? "waiting" : "settling"}` : ""}`;
     // The couch's called squares waiting on your say come first: they're what brings you back (step 3's "Did it?").
-    const say = b.didIt.filter((x) => !x.mine).length;
-    line = say
-      ? `Did it happen? ${say} ${say === 1 ? "square" : "squares"} to say about`
+    const asks = b.didIt.filter((x) => !x.mine).length;
+    line = asks
+      ? `Did it happen? ${asks} ${asks === 1 ? "square" : "squares"} to say about`
       : (firstWords(b, me.id) ?? (b.people.length > 1 ? "See the couch's cards" : b.ticked.length ? "How your squares went" : "See how it went"));
   } else if (b.status === "open") {
     const lines = b.calls ? b.lines.called : b.lines.ticked;
@@ -971,7 +981,7 @@ export function BingoRow({ target, icon, need = "any", title }: { target: BingoT
     state = "Open";
   } else {
     if (title) head = title;
-    line = `${title ? `Ready for ${t == null ? "the next episode" : dayDiff(t, now) === 0 ? (dayOnly(t) ? "today" : "tonight") : dayOf(t, true)} · ticks open ${t != null && dayOnly(t) ? "when it’s out" : "at airtime"}` : `Opens ${t != null ? airTime(t) : "at airtime"} · tap squares as it happens`}`;
+    line = `${title ? `Ready for ${t == null ? say.as("the next episode") : dayDiff(t, now) === 0 ? (dayOnly(t) ? "today" : "tonight") : dayOf(t, true)} · ticks open ${t != null && dayOnly(t) ? "when it’s out" : "at airtime"}` : `Opens ${t != null ? airTime(t) : "at airtime"} · tap squares as it happens`}`;
     state = "Ready";
   }
   return (
@@ -1012,12 +1022,13 @@ export function BingoResults({ target }: { target: BingoTarget }) {
  * episode: only what to catch up on (the route sends no truth).
  */
 export function BingoNight({ target, nameOf = (_, n) => n, cards = false }: { target: BingoTarget; nameOf?: (userId: string, name: string) => string; cards?: boolean }) {
+  const say = useSay();
   const me = useMe().id;
   const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
   const b = q.data;
   if (q.isPending) return <div aria-busy className="h-48 animate-pulse rounded-[6px] bg-secondary/60" />;
   if (!b || !b.truth)
-    return <p data-bingo-night="behind" className="text-[14.5px] text-muted-foreground">How Episode {target.episode}&apos;s cards went shows once you&apos;ve watched it.</p>;
+    return <p data-bingo-night="behind" className="text-[14.5px] text-muted-foreground">How {say.ep(target.episode)}&apos;s cards went shows once you&apos;ve watched it.</p>;
   const first = firstWords(b, me);
   const others = b.people.filter((p) => p.userId !== me);
   const top = Math.max(b.lines.standing, ...others.map((p) => p.lines));
@@ -1051,14 +1062,14 @@ export function BingoNight({ target, nameOf = (_, n) => n, cards = false }: { ta
             {b.lines.waiting ? ` · ${b.lines.waiting} waiting` : ""}
             {b.lines.off ? ` · ${b.lines.off} came off` : ""}
           </p>
-          <div className="mt-2 grid grid-cols-3 gap-1.5" role="group" aria-label={`Your Episode ${b.episode} bingo card`} data-bingo-card>
+          <div className="mt-2 grid grid-cols-3 gap-1.5" role="group" aria-label={say.one ? "Your bingo card" : `Your ${say.ep(b.episode)} bingo card`} data-bingo-card>
             {b.squares.map((sq, i) => (
               <Square key={i} i={i} label={sq.label} free={sq.key === "free"} on={b.ticked.includes(i)} called={b.calls && inCalled.has(i)} truth={b.truth?.[i] ?? null} seen pop={false} live={false} mates={[]} onTap={() => {}} />
             ))}
           </div>
         </>
       )}
-      {!b.squares.length && <p className="mt-2 text-detail text-muted-foreground">You didn&apos;t play a card this episode.</p>}
+      {!b.squares.length && <p className="mt-2 text-detail text-muted-foreground">You didn&apos;t play a card{say.one ? "" : " this episode"}.</p>}
       {others.length > 0 && (
         <div className="mt-3" data-bingo-people>
           {[...others].sort((x, y) => y.lines - x.lines || y.ticked - x.ticked).map((p) => (

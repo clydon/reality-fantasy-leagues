@@ -224,25 +224,45 @@ The app keeps one number: how many episodes you've seen (`guard.ts`, seenThrough
 
 ## 6. The games
 
-From `games.md` beside this file: about 30 kinds of game run over 19 real ceremonies with made-up people, and two nights played by hand. What it found, in one line: the favorite wins four times in five, so on a plain ballot whoever's read the odds wins 98 times in 100. Two things fix most of that: **a long shot is worth more, and everybody's shown who the favorite is.**
+From `games.md` beside this file: about 30 kinds of game run over 19 real ceremonies with made-up people, and two nights played by hand. What it found, in one line: the favorite wins four times in five, so on a plain ballot whoever's read the odds wins 98 times in 100. Two things fix most of that: **a long shot is worth more, and everybody's shown who the favorite is.** The user weighed that against what people expect of a ballot, and it's the choice, not the rule.
 
 One seam does most of the work in the app. `serverFacts` (`answer-points.ts:369`) is where a game's grade gets its questions' answers. Give it a twin of `storyKeyFor` that reads awards, and storing picks, grading, standings and bots work as they do now.
 
 ### January's: Pick the winners
 
-"Pick who wins each award. Long shots are worth more."
+"Pick who wins each award. Most right wins." The user's yes, January 1: most right wins, with "Long shots pay more" a choice for whoever starts it, and the favorite said only at the results. The screens: [award-shows-spec.md](design-round/award-shows-spec.md), built in `src/new/show/ballot/`; starting one, `src/new/start/winners.tsx`.
+
+| | Most right wins (unless somebody says) | Long shots pay more |
+|---|---|---|
+| Worth | a point each | 1 divided by the chance, rounded, from 1 to 10. Shown as points, never as a percentage. Being off by 15 hardly changes who wins |
+| Before the show, about who's likely | nothing: no number, no Favorite, and it isn't sent to a phone | the points on each, and Favorite on the likeliest where they're at 40 in 100 or more |
+| Offered | always | only where somebody's said how likely its nominees are |
+
+In both:
 
 | | |
 |---|---|
-| Worth | 1 divided by the chance, rounded, from 1 to 10. Shown as points ("4 points"), never as a percentage. Being off by 15 hardly changes who wins |
-| Favorite | the likeliest one, where they're at 40 in 100 or more. Nobody at 40: nobody's called that. Its small print: what most critics we read expect |
-| No chances for an award | a point each, and no favorite |
-| A missed one | a zero. Any number of picks is fine, and it says so |
+| One you leave | **we guess it for you,** if you've picked any. The whole rule is under this table |
+| At the results | each winner, as it's uncovered: "The favorite", or "An upset" and who was. At the end, under the table: how many of the favorites won, and who beat them. Nothing where nobody was at 40, or nobody's chances are known |
 | Order | the awards people have heard of first |
-| The big ones | nothing extra |
 | A tie at the award | both are right, and each pays whole |
 | Level at the end | the last award that told them apart settles it, and it says so: "Best Picture settled it". The same picks all the way share the win. **No tie question** |
-| Closes | whole, at the start of the show |
+| Closes | whole, at the start of the show. Played live it's always strict, whatever its setting says (`GhostLogic.pace`), so nothing of it stays open "until you watch", and the start is the schedule's as it is now |
+
+**An award you leave is guessed by how likely each nominee is** (the coordinator, January 1; it replaces "goes to the favorite", which replaced "a missed one is a zero"). One person and one award at a time, by the draw the bots pick with, so two people who leave the same one needn't get the same guess. With no chances known any of them is as likely.
+
+**It's drawn more loosely than the chances** (the coordinator, January 1): each to the power 0.6 (`LOOSELY` in `awards/ballot.js`), so stopping at five never wins more than its share against people who pick all of it by names. Measured with the app's own draw, 24,000 nights a size over four real ceremonies and made-up people: stopping at five gets 11.4 of 24 right, picking all of them by names 12.9. Among six it wins 10 nights in 100 (7 to 13 by ceremony; even is 17), among twelve 5 (4 to 7; even is 8). Being within half a point as well can't be had: that takes about 0.75, where it wins more than its share. A bot's picks are the same draw, so a bot is a little worse than somebody who goes by names.
+- It's there from your first pick, marked as ours, and yours to change till picks close.
+- Picked nothing: you aren't playing that ballot. No guesses, no points and no place.
+- Who's level goes by what each had, guesses included. "The same as yours", where two part, who's with you, and who had an upset go by what each of you picked.
+- Nothing guessed is written down: `withLeft` (`awards/ballot.js`) works it out as it's read. The page has `pick`, `guess` and `left` apart, and who left an award (`leftOn`), which is only said once picks have closed.
+- **Beside the shows' games' guess (0570, `StateLogic.GuessLogic`, `server/guesses.ts`):** the same words ("We guessed", "our guess"), and never both on one game: a ballot's question isn't one of theirs (`Spec.guessable`, tested). Their column marks a whole answer as ours, and a ballot's answer is one row with every award in it, most of them part yours and part ours, so the column can't say which. Its guess is worked out the same way each time instead.
+- At your own pace, after the night, an award closes as you're told it.
+- The rules also have `left: "favorite"`, which no screen offers.
+
+How each place reads it: the count by a name (`picked`) is their own picks, with `left` beside it; "N of M right" counts the guesses, as the points do; What's due is done at one pick; a bot picks every award, so it leaves none; the app's general table, which has everybody in the game, keeps somebody with no picks last at 0, and the ballot's own pages leave them off.
+
+**Who was likely never reaches a phone early.** The server says `favorite` only inside an award's `won`, and `favorites` only once it's over for whoever's asking. `tests/award-page.test.js` turns the chances upside down and asks for the same page; `scripts/dev-test/ballot-pages.js` reads everything a browser is sent.
 
 **A nominee's worth is fixed when the show starts.** Until then a better answer can move it. After that nothing does, or a pick would be worth something else than what it said.
 
@@ -262,10 +282,27 @@ One seam does most of the work in the app. `serverFacts` (`answer-points.ts:369`
 | | | **Bingo, Take a sip** | an award night's cards | H |
 
 1, 2 and 3 are one game once the show starts, so they're never offered side by side.
+
+**Out of a hat: the rules are built, and it's offered nowhere** (`awards/hat.js`; `scripts/dev-test/award-hat.js` measures it). Two to thirty people. A film is in the hat once, with every award it or anybody in it is up for, and a win is a point to everybody who holds it. Every film up for a big award is somebody's. Up to eight films each, five at least. The deal tries thousands of swaps against 500 made-up nights until everybody's chance of coming first is as near to even as it gets, and nobody's left with only long shots where that can be helped. The night's biggest film is shared: one of 2 people has it, 3 of 6, 6 of 12.
+
+How even, over 19 real ceremonies, dealt 12 times each and each night played 1,500 times. In 100 nights:
+
+| People | The best hand wins | The worst | Even is | Ends with nothing |
+|---|---|---|---|---|
+| 2 | 55 | 45 | 50 | 0 to 1 |
+| 6 | 23 | 11 | 17 | 0 to 1 (Grammys 5) |
+| 12 | 15 | 4 | 8 | 0 to 1 (Grammys 5) |
+| 30 | 8 | 1 | 3 | 0 to 1 (Grammys 5) |
+
+Dealt by plain chance, the best hand wins 82, 67 and 59 at two, six and twelve. With nobody's chances known it's 66, 36 and 27, so it's better not offered without them. These nights are made with the same numbers the deal is, so real ones will be a little less even.
+
+To live as a game it needs: the deal made by the server when the host says or at the start, and kept with the game; `picksOf` handed to the grader, so points, level and told work as the ballot's do; `known` (how well known each award is) passed in, since nobody marks a list's big ones; somebody late dealt in by `dealLate`, and the films of somebody who leaves let go.
+
 Where the app already has the game, its name stays, with a line of its own for the night.
 
 **Dropped:** the short ballot, as they come, ranking them all, three misses, longest run, head to head, the season's one table as a game, nominations morning. In place of the season's table, it says "you've won two of three" somewhere.
 "Will win, should win" isn't a game either: the poll "Who deserves it?" is the should. What's missing is one page at the end, who your couch gave its awards to beside who got them.
+**As built (January 1; its pages are `src/new/show/ballot/`, the guest's door `src/new/welcome/ballot-door.tsx`):** the ballot's page gives each award's `deserved` and the couch's own list (`couchAwards`); `do: "deserved"` on `/api/seasons/<id>/ballot` says it; `?with=<seat>` is you and one friend, and where you part. Nobody's choice is told to somebody who hasn't been told that winner or hasn't said their own; until then it's only how many have said. It's asked only after the winner's been opened, and it never moves a point. An award is the couch's when two of you have said (one, if you're the only one with an account).
 
 **An award that stays open until it's given out** comes with piece F. Friends need nothing more. **In a public room a pick counts only if it was in ten minutes before the app heard the winner:** the app hears late, and somebody could have heard first. A pick already carries when it was made.
 
@@ -349,7 +386,7 @@ People look for a printable Oscar ballot every year. Ours is a page that opens s
 | **The people playing** | "9 of you picked her", once picks are closed | True, and free |
 | **Nothing** | a point each. Still plays, but whoever follows it all wins | |
 
-Bots pick at random now (`bot-logic.js`, the `see` block). On a ballot they'd get one in six. They pick by the chances instead: the favorite about as often as it's likely.
+Bots pick at random now (`bot-logic.js`, the `see` block). On a ballot they'd get one in six. They pick by the chances instead: the favorite a little less often than it's likely, as a guess for somebody is.
 
 ## 8. Screens
 
@@ -418,6 +455,13 @@ UPDATE season_fills SET step = 'episodes', tries = 0, asking_at = NULL, updated_
 ```
 
 Nothing else is changed back: a show stays the kind 'awards', which 5.74 carries without minding. (Going forward to 5.75 again after that wasn't tried.)
+
+### The ballot's release (5.77): its way back to 5.76
+
+- **Looks like:** a Prediction Sheet. Every award is a question with its nominees to tap, your picks there and changeable till the show starts. *Ran* on 5.75's screens; 5.76 has the same ballot code, which was read and not run.
+- **Breaks:** every ballot is scored as if long shots paid more, while the screen says "1 point", so who's ahead can change; an award you left is a zero; after the show "I've seen it" is refused and Home asks to "Fill in Episode 1's results".
+- **The one thing to run:** `UPDATE leagues SET deleted_at = '2099-01-01' WHERE settings->'game'->'ask' @> '[{"awards": true}]' AND deleted_at IS NULL;` It hides the ballots and nothing else. (That date, so the 30-day cleanup never takes them.)
+- **Forward again:** `UPDATE leagues SET deleted_at = NULL WHERE deleted_at = '2099-01-01';` Both *ran* on a copy: the picks were untouched. 0575 and 0576 can stay.
 
 ## 11. Settled, and still to settle
 
