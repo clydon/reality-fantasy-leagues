@@ -4388,7 +4388,7 @@ export function useMidCalls(couchId: string | null, league: string, event: strin
       const m = at?.() ?? null;
       return get<{ calls: MidCall[] }>(`/api/sports/midgame?couch=${couchId}&league=${encodeURIComponent(league)}&event=${encodeURIComponent(event)}${m != null ? `&at=${Math.round(m)}` : ""}&v=2`);
     },
-    enabled: !!couchId && league.startsWith("football/") && o.on !== false,
+    enabled: !!couchId && o.on !== false,
     staleTime: 10_000,
     refetchInterval: o.every ?? false,
   });
