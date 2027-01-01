@@ -143,7 +143,8 @@ export interface LiveGameFace {
  */
 export type LiveGamePicture =
   | { kind: "lineup"; players: { playerId: string; total: number; faces: LiveGameFace[]; bench: LiveGameFace[] }[] }
-  | { kind: "team"; players: { playerId: string; in: number; team: (LiveGameFace & { outEp: number | null; counts?: boolean })[]; best?: { of: number; tonight: number } }[] }
+  /** `best.all`: everybody on the team counts, and whoever goes home is replaced (three people for $100): who's theirs tonight, and what each has made. */
+  | { kind: "team"; players: { playerId: string; in: number; team: (LiveGameFace & { outEp: number | null; counts?: boolean })[]; best?: { of: number; tonight: number; all?: boolean } }[] }
   /** `sealed`: someone else's pick for an episode whose lock hasn't passed by the real clock (l4-shape.md A4: one gate on every view,
    *  as Picks' "Picked"): picked, but not who. */
   | { kind: "picks"; livesOf?: number | null; /** Fresh picks scored by their moments (lane 4, A21): each pick's points tonight, never a
@@ -320,6 +321,7 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[], over = false
   }
   if (pieces.hasRoster) {
     const scores = StateLogic.computeScores(draft);
+    const paid = StateLogic.PaidLogic.on(draft);
     const best = pieces.hasBestBall ? ((StateLogic.gameOf(draft).count as { best?: number } | undefined)?.best ?? null) : null;
     return {
       kind: "team",
@@ -328,15 +330,17 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[], over = false
         // In the order they were drafted, whoever's out where they stood (the card never moves a face), with the episode they went.
         // Your team is who you hold and who went home while you held them (lane 3, l3-shape.md §D): one let go in a trade or an
         // add/drop isn't, so the count matches My team ("2 of 3 still in").
-        const team = [...(row?.roster ?? []), ...(row?.formerRoster ?? []).filter((c) => (c as { departedVia?: string | null }).departedVia !== "trade")];
+        const had = [...(row?.roster ?? []), ...(row?.formerRoster ?? []).filter((c) => (c as { departedVia?: string | null }).departedVia !== "trade")];
         const epOf = (id: string | undefined) => (id ? ((draft.episodes ?? []).find((e) => e.id === id)?.number ?? null) : null);
+        // (Whoever went before tonight has been replaced, and the money's back: three people for $100 is the three it is tonight.)
+        const team = paid ? (row?.roster ?? []).filter((c) => c.status === "active" || (epOf(c.exitEpisodeId) ?? 0) >= n) : had;
         const face = (c: (typeof team)[number]) => {
           const t = groupTag(draft, c);
           return { name: c.name, points: castawayPoints(draft, c), sub: groupOf(c.id), outEp: c.status === "active" ? null : (epOf(c.exitEpisodeId) ?? 0), ...(t ? { slot: { word: t.word, colour: t.colour ?? null } } : {}) };
         };
         // Best ball (the catalog's `best-ball`, l3-shape.md A13): tonight's points a face, and who counts so far (your best n that
         // scored), never the season's total; the team's tonight is the engine's.
-        if (best && over) {
+        if (best && over && !paid) {
           // Over: how often each one counted (l8-p3-wa-shape.md A8), of the episodes they were there for.
           const n_ = new Map<string, { n: number; of: number }>();
           for (const e of draft.episodes.filter((x) => StateLogic.inPlay(draft, x.number) && StateLogic.episodeHasResults(x))) {
@@ -356,7 +360,7 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[], over = false
             playerId: r.playerId,
             in: team.filter((c) => c.status === "active").length,
             team: team.map((c) => ({ ...face(c), points: tonight.get(c.id) ?? 0, counts: counts.has(c.id) })),
-            best: { of: best!, tonight: of.lineup },
+            best: { of: best!, tonight: of.lineup, ...(paid ? { all: true } : {}) },
           };
         }
         return { playerId: r.playerId, in: team.filter((c) => c.status === "active").length, team: team.map(face) };
@@ -775,7 +779,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     const weekly = StateLogic.gameOf(view).rank.by === "weeks" && !over;
     // (A head to head with a lineup still sealed has nobody's win in it yet.)
     const standing = weekly || (sealed.size && StateLogic.MatchupLogic.on(view)) ? began : season;
-    const stuck = new Set(shaped?.kind === "team" ? shaped.players.filter((p) => !p.in).map((p) => p.playerId) : []);
+    const stuck = new Set(shaped?.kind === "team" ? shaped.players.filter((p) => !p.in && !p.best?.all).map((p) => p.playerId) : []);
     const { lead, life, door: { row: extras, ...door } } = leadOfLive(drafted, view, standing, n, coop ? { lives: coop.lives, result: coop.result } : null, out?.kind === "calls", stageNow(l.id)?.name ?? null, seasonLast, began, shaped?.kind === "picks" && !shaped.scored ? shaped.picks : null, stuck, boundsOf(drafted, answersOf(l.id), n, l.player_id, (serverKnows.get(l.id) as { trivia?: Map<number, unknown[]> } | undefined)?.trivia?.get(n)?.length ?? 0), sealed);
     // What the game's own rule does (lane 8 part 3): for the row's line and cells, and the door's parts.
     const me = l.player_id;

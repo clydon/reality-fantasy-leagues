@@ -1206,9 +1206,10 @@ function marketOf(view: LeagueState): GameView["market"] {
   return { through, price };
 }
 
-/** What the people on teams under a salary cap cost, as the cap itself counts them (BudgetLogic, PriceLogic). */
+/** What the people on teams under a salary cap cost, as the cap itself counts them (BudgetLogic, PriceLogic). None where what you paid is what they
+ *  cost (PaidLogic): today's price on somebody you already have would be a second number that means nothing. It's in `cap`, where you're choosing. */
 function costsOf(view: LeagueState): GameView["costs"] {
-  const cap = StateLogic.MarketLogic.on(view) ? null : StateLogic.BudgetLogic.cap(view);
+  const cap = StateLogic.MarketLogic.on(view) || StateLogic.PaidLogic.on(view) ? null : StateLogic.BudgetLogic.cap(view);
   if (cap === null) return null;
   const prices = StateLogic.PriceLogic.prices(view);
   const held = listed(view).filter((c) => (c.ownerIds ?? []).length > 0 && c.status !== "eliminated");

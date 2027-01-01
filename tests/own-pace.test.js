@@ -108,8 +108,8 @@ test("the words: where the others are, all here, and the gap in the reveal butto
   assert.equal(aheadWords(3, [{ name: "riley", week: 3 }]), null);
   assert.equal(aheadWords(4, [{ name: "riley", week: 3 }]), "you'll be 2 ahead of riley");
   assert.equal(aheadWords(5, [{ name: "riley", week: 3 }]), "you'll be 3 ahead of riley");
-  // Two at the same gap, named together; the furthest behind decides the number.
-  assert.equal(aheadWords(6, [{ name: "riley", week: 3 }, { name: "casey", week: 3 }, { name: "jo", week: 5 }]), "you'll be 4 ahead of riley and casey");
+  // Two at the same gap, counted; the furthest behind decides the number.
+  assert.equal(aheadWords(6, [{ name: "riley", week: 3 }, { name: "casey", week: 3 }, { name: "jo", week: 5 }]), "you'll be 4 ahead of 2 people");
 });
 
 // ---- part 3a: shared teams (Outlast, Weekly Lineup) ----

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
-// Dev-only: a salary cap game on a finished season, with made-up people and drawn faces (docs/design-round/salary-cap-spec.md), played by the app's own
-// routes in this process (in-process.js: no server). One person and five computer players, by Start a game's own "On a budget".
+// Dev-only: a game on a budget as they were till 2027-01-01 (four people whose prices move, two play; nobody can start one any more, and the one that's going keeps its page), on a finished season, with made-up people and drawn faces (docs/design-round/salary-cap-spec.md), played by the app's own
+// routes in this process (in-process.js: no server). One person and five computer players.
+// Salary cap's own is cap-game.js.
 //
 //   node scripts/dev-test/cap-world.js up --db=restore_<name> [--season=survivor:51] [--through=6]
 //        leaves it up with Jo that far along: what today's screens show (cap-today.js takes their pictures). Ids and Jo's cookie: .ui-atlas/money-lab/up.json
@@ -26,7 +27,7 @@ if (!["localhost", "127.0.0.1"].includes(url.hostname) || !/^restore_\w+$/.test(
 url.pathname = `/${arg("db")}`;
 process.env.AUTH_DATABASE_URL = url.toString();
 const S = require("../../src/lib/game/state-logic.js");
-const C = require("../../src/lib/game/start-gallery/index.js");
+const Spec = require("../../src/lib/game/game-spec/index.js");
 /** Seasons somebody here is partway through: not even their counts. */
 const NEVER = new Set(["the-traitors-2:3", "the-challenge:42", "below-deck:13"]);
 const PEOPLE = { Zoe: ["Rose", "#e86f9a"], Ivy: ["Dev", "#f2804b"], Ada: ["Kim", "#a76bb0"], Rex: ["Mo", "#8db85e"] };
@@ -72,9 +73,16 @@ async function person(season) {
 }
 async function play(season, upTo) {
   const me = await person(season);
-  const spec = structuredClone(C.BASES.find((b) => b.id === "cap").spec);
-  const made = await me.ask("POST", `/api/seasons/${season.id}/start?couch=${me.couch}`, { spec, name: "Salary cap", bots: 5, level: "normal", tell: false, pace: "own" });
+  // Started as the same lineup without prices, and given them as it's stored (start-gallery/no-screen.js: no new game has them).
+  const lineup = { preset: "weekly-lineup", get: { by: "draft", each: 4, order: "blind", own: "shared" }, count: { start: 2 } };
+  const spec = { ...lineup, get: { ...lineup.get, budget: { total: 100 } } };
+  const made = await me.ask("POST", `/api/seasons/${season.id}/start?couch=${me.couch}`, { spec: lineup, name: "On a budget", bots: 5, level: "normal", tell: false, pace: "own" });
   const league = made.leagueId;
+  {
+    const s = (await q("SELECT state FROM leagues WHERE id = $1", [league]))[0].state;
+    s.settings = { ...s.settings, ...Spec.withSpec({}, { ...S.gameOf(s), ...spec }) };
+    await q("UPDATE leagues SET state = $2 WHERE id = $1", [league, s]);
+  }
   const view = async () => (await me.ask("GET", `/api/seasons/${season.id}/games?only=${league}&couch=${me.couch}`)).games[0];
   for (let n = 1; n <= upTo; n++) {
     const g = await view();

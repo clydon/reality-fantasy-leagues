@@ -115,6 +115,18 @@ test("a night always adds up to what the game says it came to", () => {
   assert.match(c.counts[0].nights[2].moments[0].label, /own rules$/);
 });
 
+test("a game that started partway: what somebody did before it is marked as before it, and what's left adds up to the total", () => {
+  const did = { "Ann Moss": [[1, "won", 2, 1], [2, "won", 2, 1], [3, "idol", 1, 1]] };
+  const late = game([1, 0, 0, 0], { castWeeks: { episodes: [3], points: { c0: [1] }, moments: { labels: ["Found an idol"], keys: ["idol"], of: { c0: [[[0, 1, 1]]] } } } });
+  const c = card({ did }, "Ann Moss", { games: [late] });
+  const { nights } = c.counts[0];
+  assert.deepEqual(nights.map((n) => [!!n.before, n.top, n.total]), [[true, null, null], [true, null, null], [false, "1", 1]]);
+  assert.match(nights[0].counted, /^Before this game started/);
+  assert.equal(nights.reduce((t, n) => t + (n.total ?? 0), 0), c.games[0].points);
+  // One from the first night marks nothing, and nor does a season only watched.
+  assert.ok(card({ did }, "Ann Moss", { games: [game([3.5, 1, 1, 0])] }).counts[0].nights.every((n) => !n.before));
+  assert.ok(card({ did }, "Ann Moss").counts[0].nights.every((n) => !n.before));
+});
 // Survivor's last night (1171): nine jury votes are nine results, and each was a line with all nine votes' points on it.
 test("a moment that happened many times in a night is one line, with that night's points once", () => {
   const s = season({ did: { "Ann Moss": [[1, "won", 2, 1], [1, "won", 2, 1], ...Array.from({ length: 9 }, () => [3, "jury", 2, 1])], "Cy Kim": [[3, "jury", 2, 1]] } });

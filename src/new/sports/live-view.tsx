@@ -72,10 +72,8 @@ import { AskedLine, CouchAsk } from "./midgame/couch-ask";
 import { ShirtsContext, shirtsOf } from "./midgame/parts";
 import { midAnswers, nightOf, pointOf, useMidgame, type Midgame } from "./midgame/use-midgame";
 import { openMakeGame } from "./make-open";
-import { SipFoot } from "../sip/foot";
-import { SipEnd } from "../sip/end";
 import { openSip } from "../sip/host";
-import { heardSip, sipApi, type SipPlace } from "../sip/table";
+import { heardSip, type SipPlace } from "../sip/table";
 import { gameDay } from "../sip/when";
 import { periodOf } from "@/lib/sports/period";
 import { noteSeen, showScore, useHeldKnown, useHideSportsKnown, useScoreWaits, useShownScores } from "./scores";
@@ -879,9 +877,6 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
       name,
       when: gameDay(game.startsAt ? new Date(game.startsAt).toISOString() : null),
       on: { league },
-      couch: (couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })),
-      at: () => ((c) => (!c || c.mode === "live" ? Date.now() : momentOf(c, Date.now())))(latest.current),
-      onWatch: () => {},
     });
   };
   /** A call somebody's made that you aren't in yet: the first thing under your games, while it's open. */
@@ -1355,15 +1350,10 @@ function LiveChat(p: {
   // Half a line typed is still there when the phone closes the app and it's opened again (in-hand.ts).
   const [draft, setDraft] = useInHand("draft", "", (x) => typeof x === "string");
   const [typing, setTyping] = useState(false);
-  // Take a sip on it (src/new/sip): the couch's comes with its talk; by yourself, it's asked for once.
+  // Take a sip on it (src/new/sip): the couch's comes with its talk.
   const sipPlace = useMemo<SipPlace>(() => ({ league: p.league, event: p.event, couchId: p.couchId }), [p.league, p.event, p.couchId]);
-  const sips = !p.onLeave && !p.ended && (p.just || !!p.couchId || !p.room);
   const sipSaid = roomRead.data?.sip;
-  useEffect(() => {
-    if (sipPlace.couchId) heardSip(sipPlace, sipSaid === "same" ? undefined : sipSaid);
-    else void sipApi.read(sipPlace, null).catch(() => {});
-  }, [sipPlace, sipSaid]);
-  const sipAt = p.live || !Number.isFinite(p.moment) ? ("live" as const) : p.moment;
+  useEffect(() => void (sipPlace.couchId && heardSip(sipPlace, sipSaid === "same" ? undefined : sipSaid)), [sipPlace, sipSaid]);
   const { all: unsent, waiting } = useOutbox();
   const yourTeam = follows?.teams.find((x) => p.sides.some((s) => s.id === x.id));
   const outside = useGameOutside({ reading: p.outside, league: p.league, sides: p.sides, names: p.names, live: p.live, paused: p.paused, moment: p.moment, momentAt: p.momentAt, startsAt: p.startsAt, eventAt: p.eventAt, yourTeam: yourTeam?.id ?? null });
@@ -1544,8 +1534,6 @@ function LiveChat(p: {
       {p.gone}
       {p.byPoints ? <CallTally label="Tonight:" rows={topOf(p.tally).map((r) => ({ ...r, points: r.bank ?? 0 }))} /> : <CallTally rows={p.tally.map((r) => ({ ...r, points: r.right }))} />}
 
-      {sips && <SipFoot place={sipPlace} at={sipAt} hidden={typing || p.paused || p.over} />}
-      {sips && <SipEnd place={sipPlace} over={p.over} name={p.name} on={{ league: p.league }} game />}
       {/* What you say (its emoji and GIFs in the box's end, till there's something to send). Nothing once you aren't in it. */}
       <form
         hidden={!!p.ended}
@@ -1554,7 +1542,7 @@ function LiveChat(p: {
           e.preventDefault();
           void send();
         }}
-        className={`relative z-20 flex-none items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-sip-foot]+&]:border-t-0 ${p.ended ? "hidden" : "flex"}`}
+        className={`relative z-20 flex-none items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 ${p.ended ? "hidden" : "flex"}`}
       >
         {/* Send is in the box, as it is on a show and in a room. */}
         <span className="flex h-12 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 has-[input:focus]:outline-1 has-[input:focus]:outline-foreground">

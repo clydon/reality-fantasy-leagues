@@ -742,7 +742,7 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
             key={r.playerId}
             data-row={r.name}
             data-you={r.you ? "1" : undefined}
-            aria-label={`${r.rank}, ${r.you ? "you" : r.name}, ${fmt(r.total)} points, ${t.in} of ${t.team.length} still in`}
+            aria-label={`${r.rank}, ${r.you ? "you" : r.name}, ${fmt(r.total)} points${t.best?.all ? "" : `, ${t.in} of ${t.team.length} still in`}`}
             className={`rounded-[8px] px-2 pb-2 pt-1.5 ${r.you ? "chosen" : "bg-secondary/60"}`}
           >
             <div className="grid grid-cols-[26px_24px_1fr_auto] items-center gap-2">
@@ -770,7 +770,7 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
                       data-out={out ? (tonight ? "tonight" : "1") : undefined}
                       disabled={!onFace}
                       onClick={onFace ? () => onFace(f.name) : undefined}
-                      aria-label={`${f.name}, ${whose}, ${tonight ? "out tonight" : out ? `out in episode ${f.outEp}` : "still in"}${f.counted ? `, counted ${f.counted.n} of ${f.counted.of} episodes` : best && !out ? `, ${signed(f.points)} tonight${f.counts ? ", counting" : ""}` : tag ? `, ${tag} tonight` : ""}`}
+                      aria-label={`${f.name}, ${whose}, ${tonight ? "out tonight" : out ? `out in episode ${f.outEp}` : "still in"}${f.counted ? `, counted ${f.counted.n} of ${f.counted.of} episodes` : best && !out ? `, ${signed(f.points)} tonight${f.counts && !t.best?.all ? ", counting" : ""}` : tag ? `, ${tag} tonight` : ""}`}
                       className="nd-press flex w-full min-w-0 flex-col items-center gap-0.5 rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
                     >
                       {/* Out: grey under a scrim of the row's own ground (the plate's ink on yours), so it never tints. */}
@@ -922,7 +922,9 @@ export function gameLine(g: Game, sc: ScoreIt | null, n: number): FoldLineProps 
   const fact = lineup
     ? `Your ${lineup.faces.length} starter${lineup.faces.length === 1 ? "" : "s"} · Ep ${n}`
     : team
-      ? team.in
+      ? team.best?.all
+        ? `Your team of ${team.team.length} · Ep ${n}`
+        : team.in
         ? `${team.in} of ${team.team.length} still in`
         : `All ${team.team.length} out`
       : pick

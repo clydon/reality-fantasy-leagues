@@ -169,6 +169,8 @@ export interface PickToMake {
  *  has filled it, to change while you still can. (Read from the games as they stand after it.) */
 export const picksAfter = (here: GameHere[], n: number): PickToMake[] =>
   here.flatMap((h) => {
+    // (Three people for $100: that's its own page, with what everybody costs, and the reveal's last button opens it.)
+    if (StateLogic.PaidLogic.on(h.state)) return [];
     const turn = pickTurn(h.state, h.playerId, h.mark, { userOf: h.userOf });
     return turn?.open && turn.after === n && turn.places.some((p) => !p.now || p.how === "app") ? [{ leagueId: h.game.leagueId, game: h.game.name, turn }] : [];
   });

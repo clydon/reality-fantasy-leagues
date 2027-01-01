@@ -1572,18 +1572,22 @@ const needsOf = (s) => (s.get && s.get.by === 'draft' && Array.isArray(s.get.nee
 /** "1 Interior and 1 Deck", "2 men and 2 women": the show's values, a gender's in its plural for more than one. */
 const PLURAL = { Man: 'men', Woman: 'women', Nonbinary: 'nonbinary' };
 const needsPhrase = (s) => listOf(needsOf(s).map((n) => (n.of === 'gender' ? `${n.n} ${n.n > 1 ? PLURAL[n.value] || n.value : String(n.value).toLowerCase()}` : `${n.n} ${n.value ?? n.label ?? (n.values || []).join('/')}`)));
-/** A budget that holds what was paid: how many of theirs each can change after an episode. */
-const changesOf = (s) => (isObj(s.extras.waivers) && isObj(s.extras.waivers.windows) && isInt(s.extras.waivers.windows.swaps, 0) ? Math.min(s.extras.waivers.windows.swaps, s.get.each) : 0);
+/** A budget that holds what was paid: how many of theirs each can change after an episode. None in a game of one: there's no episode after it. */
+const changesOf = (s) => (isObj(s.span) && spanStart(s.span) !== null && spanStart(s.span) === spanEnd(s.span) ? 0 : isObj(s.extras.waivers) && isObj(s.extras.waivers.windows) && isInt(s.extras.waivers.windows.swaps, 0) ? Math.min(s.extras.waivers.windows.swaps, s.get.each) : 0);
 const manyOf = (s) => (changesOf(s) >= s.get.each ? 'as many as you like' : say(changesOf(s)));
 /** How one works, a rule a line: what's so before it starts, then each episode's (`.at`). */
 function paidRules(s, w) {
   const b = budgetParts(s), middle = Math.round((b.floor + b.ceiling) / 2), n = changesOf(s);
+  const one = isObj(s.span) && spanStart(s.span) !== null && spanStart(s.span) === spanEnd(s.span);
   const first = [
     `Pick ${say(s.get.each)} ${w.castaways} for $${b.total}. Two of you can have the same one, and nobody sees who you have till the ${w.part} starts.`,
     `Everybody costs $${b.floor} to $${b.ceiling} by the points they've made so far: whoever's made the most costs the most. Before anybody has any, they're $${middle} each.`,
-    "What you paid is what they cost you for as long as they're yours, however dear they get for somebody new.",
+    ...(one ? [] : ["What you paid is what they cost you for as long as they're yours, however dear they get for somebody new."]),
   ];
-  const each = [
+  const each = one ? [
+    `Leave a place empty and it's filled as the ${w.part} starts: whoever costs the most of those you can pay for.`,
+    'Money is never points.',
+  ] : [
     n ? `After each ${w.part} you can change ${manyOf(s)}, and never have to. What you paid comes back to you, and anybody new costs what they cost today.` : `Nobody's changed: who you have is yours till they go home.`,
     `When somebody of yours goes home, what you paid comes back and you pick somebody new, however many go at once${n ? '. Your change is besides' : ''}.`,
     `Leave a place empty and it's filled as the ${w.part} starts: whoever costs the most of those you can pay for.`,

@@ -81,7 +81,7 @@ export const byEpisode = (line: string, ep: string) =>
   line.replace(/\ba week\b/g, `${/^[aeiou]/i.test(ep) ? "an" : "a"} ${ep}`).replace(/\b(each|every) week\b/g, `$1 ${ep}`).replace(/\bweek's/g, `${ep}'s`);
 
 /** The kinds that need a few episodes to be a game at all: somebody out each time, a price that moves, a run of matchups. */
-export const LONG_KINDS = new Set(["guillotine", "market", "h2h", "coop", "hat", "fantasy", "cap", "draft", "teams", "race", "auction", "bestball", "twist", "reverse", "onemoment", "bounty", "objectives"]);
+export const LONG_KINDS = new Set(["guillotine", "h2h", "coop", "hat", "fantasy", "cap", "draft", "teams", "race", "auction", "bestball", "twist", "reverse", "onemoment", "bounty", "objectives"]);
 
 export interface Ready {
   base: Base;
@@ -128,9 +128,8 @@ const WHY: Record<string, string> = {
   sheet: "A few quick guesses",
   confidence: "How sure are you?",
   host: "You ask the questions",
-  cap: "A team on a budget",
+  cap: "Three people for $100",
   calls: "Two calls an episode",
-  market: "Trade as you watch",
   h2h: "You against one of your people each episode",
   draft: "Everybody gets different people",
   teams: "Half of you against the other half",

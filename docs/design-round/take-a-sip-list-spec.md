@@ -1,12 +1,12 @@
 # Take a sip: one list on the table, drawn
 
-**A drawing for a yes or no. Nothing in the app changed.** Note 1130: "Sips is a drinking game, but it strays from the ultra casual 'here's a
+**Yes, 2027-01-01, and built as drawn on `sip-build`** (docs/PLAN-show-calls.md, "Take a sip"). What follows is the drawing as it was shown. Note 1130: "Sips is a drinking game, but it strays from the ultra casual 'here's a
 list of things, drink when it occurs if you remember'." Drawn 2026-12-31 on `games-draw`: Intent, then Perception-First Design, then Impeccable, once each, one
 check, one batch of fixes.
 
 - The drawing: `src/new/dev/sip-lab/` (`node scripts/dev-test/lab-static.js sip-lab`). Its pictures: `scripts/dev-test/games-shots-lab.js sip-lab`.
 - Its lists come from the app's own bank. Survivor 51 Episode 8's is kept in `bank.json` (`cap-world.js list`); football and a drama are read from `src/lib/game/sip/lists.ts`.
-- How a list's made: `src/new/dev/sip-lab/model.ts`, tested in `tests/sip-lab.test.js` over a hundred lists of each.
+- How a list's made: `src/lib/game/sip/list.ts`, tested in `tests/sip.test.js` over a hundred lists of each.
 
 ## 1. The idea
 

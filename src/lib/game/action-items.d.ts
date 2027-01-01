@@ -18,6 +18,8 @@ export interface ActionItem {
   drop?: string;
   drops?: string[];
   watch?: boolean;
+  /** "pickup": a first team still to pick, so nobody left and there's no `drop` (PaidLogic: three people for $100). */
+  first?: boolean;
   /** "pickup": the deadline (ISO), shown in the viewer's own time ("by Tue 8 PM"); null when there's none. */
   by?: string | null;
   /** When it's due (ISO): a lineup or pick locks at air time, a claim at its deadline, a guess before the

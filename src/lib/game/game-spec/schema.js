@@ -3947,7 +3947,7 @@ function holdsProblems(b, s) {
     if (middle * each > b.total) out.push(['.ceiling', `Before anyone's scored everyone costs ${middle}, so a team of ${each} would cost ${middle * each}, more than the ${b.total} everyone has: a highest price of at most ${ceilingFor(b.total, each, b.floor)} fits`]);
   }
   const w = isObj(s.extras) && isObj(s.extras.waivers) ? s.extras.waivers : null;
-  if (w && (w.replace !== 'always' || w.from !== undefined)) out.push(['.holds', "Where what you paid holds, whoever goes home is always replaced, from the start: waivers' replace 'always'"]);
+  if (w && (w.replace !== 'always' || w.from !== undefined)) out.push(['.holds', "Where what you paid holds, whoever goes home is always replaced, from the start"]);
   return out;
 }
 

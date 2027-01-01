@@ -145,6 +145,8 @@ export function needOf(g: LiveGame, called: (name: string) => string): string[] 
     if (pic.kind === "lineup") return ((x) => (x.length ? scored(x) : ["Nobody starting"]))(pic.players.find((p) => p.playerId === me)?.faces ?? []);
     if (pic.kind === "team") {
       const mine = pic.players.find((p) => p.playerId === me), team = mine?.team ?? [], left = team.filter((f) => f.outEp === null);
+      // (Three people for $100: each of them counts, so it's what they've made.)
+      if (mine?.best?.all && team.length) return scored(team);
       if (mine?.best) return [`Your best ${mine.best.of} count`];
       if (!team.length) return [g.lead.fact];
       if (!left.length) return [team.length === 1 ? "Yours is out" : `All ${team.length} out`];

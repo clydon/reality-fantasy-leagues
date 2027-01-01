@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { requireAuth } from "@/lib/server/auth-helpers";
-import { sipAct, sipAt, sipBank, sipRead, sportNight } from "@/lib/server/sip";
+import { sipAct, sipBank, sipRead, sportNight } from "@/lib/server/sip";
 
-// Take a sip on a real game (src/lib/server/sip.ts): ?league=football/nfl&event=<id>&couch=<id; none: yours alone>. As an episode's
-// (/api/seasons/[seasonId]/watch/[n]/sip), `at` the game's own time (ms since 1970).
+// Take a sip on a real game (src/lib/server/sip.ts): ?league=football/nfl&event=<id>&couch=<id; none: yours alone>. As an episode's (/api/seasons/[seasonId]/watch/[n]/sip).
 export const GET = apiRoute(async (req) => {
   const user = await requireAuth(req);
   const q = new URL(req.url).searchParams;
   const night = await sportNight(user, q.get("league"), q.get("event"), q.get("couch"));
-  return NextResponse.json(q.has("bank") ? await sipBank(user, night) : { sip: (await sipRead(user, night, sipAt(q.get("at")))).sip });
+  return NextResponse.json(q.has("bank") ? await sipBank(night) : { sip: await sipRead(user, night) });
 });
 
 export const POST = apiRoute(async (req) => {

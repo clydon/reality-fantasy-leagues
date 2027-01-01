@@ -14,13 +14,13 @@ const SEASON_ORDER = ['winners', 'fantasy', 'outlast', 'draft', 'see', 'picks', 
  *  page still takes it down to one. [how long it takes you before it starts, a line of its own where the season's wouldn't be so] */
 const NIGHT = {
   quick: { winners: ['2 min', 'Who wins each award'], see: ['1 min', 'Five guesses'], out: ['10 sec', 'Pick one'], sheet: ['1 min', 'About tonight'], sip: ['10 sec', 'See it, sip'], own: ['1 min', 'Ask anything'], overunder: ['10 sec', 'Higher or lower?'], pool: ['10 sec', 'Pick 1 who stays'], most: ['10 sec', 'Name one person'], confidence: ['1 min', 'Name five'], pot: ['10 sec', 'Right ones share'], calls: ['1 min', 'Who goes, who’s safe'], beatbot: ['10 sec', 'Outguess it'], solo: ['10 sec', 'Just you'], bingo: ['1 min', 'Tick what happens'] },
-  team: { draft: ['5 min', '3 people each'], few: ['1 min', 'Fantasy points'], cap: ['3 min', '$100 for a team'], picks: ['10 sec', 'Get their points'], onemoment: ['1 min', 'One thing scores'], bestball: ['1 min', 'Your best 3 count'], objectives: ['1 min', 'Hit the goals'], reverse: ['1 min', 'First out scores'], auction: ['5 min', 'Bid for people'] },
+  team: { draft: ['5 min', '3 people each'], few: ['1 min', 'Fantasy points'], cap: ['1 min', '3 people for $100'], picks: ['10 sec', 'Get their points'], onemoment: ['1 min', 'One thing scores'], bestball: ['1 min', 'Your best 3 count'], objectives: ['1 min', 'Hit the goals'], reverse: ['1 min', 'First out scores'], auction: ['5 min', 'Bid for people'] },
   bets: { bank: ['2 min', 'Bet on guesses'], parlay: ['1 min', 'Both right: ×3'], props: ['2 min', 'A few bets'], double: ['10 sec', 'Risk your points'] },
   twist: { majority: ['1 min', 'Say what they’ll say'], coop: ['1 min', 'You vs the show'], host: ['3 min', 'You ask'], teams: ['5 min', 'Split into sides'], h2hpicks: ['10 sec', 'Pick vs pick'], bounty: ['5 min', 'Vote theirs out'] },
 };
 const NIGHT_GROUPS = [['quick', 'Quick'], ['team', 'Pick people'], ['bets', 'Bets'], ['twist', 'Twists']];
 /** Room for a word or two more than under a small picture (menu.js KIND_LINES). */
-const LINES = { calls: 'Who goes, who’s safe', split: 'How the jury votes', majority: 'Say what they’ll say', bank: 'Bet on anything', few: 'Fantasy points', own: 'Ask anything' };
+const LINES = { calls: 'Who goes, who’s safe', split: 'How the jury votes', majority: 'Say what they’ll say', bank: 'Bet on anything', few: 'Fantasy points', own: 'Ask anything', cap: '3 people for $100' };
 /** A story's: what somebody can say of an episode nobody's written up yet, then whatever goes by the things somebody's added to count on it. (Trivia is on Tonight for every other show; here it's a game too, with so
  *  much of the rest about who goes home or what they did.) */
 const STORY_ORDER = ['see', 'majority', 'trivia', 'sip', 'own'];

@@ -260,7 +260,9 @@ test("no game comes with one: it's switched on, and then it's never the same one
   const page = C.pageFacts(PAGE, { show: "Survivor", line: { next: 1, total: 13, rest: 0 } });
   const base = (id) => C.baseSpec(C.baseById(id), { from: 1, to: null }, page), captain = (s) => G.fullSpec(s).score?.captain;
   for (const b of C.BASES) if (b.spec) for (const g of ((s) => (s.stages ? s.stages.map((x) => x.game).filter(Boolean) : [s]))(base(b.id))) assert.equal(captain(g), undefined, b.id);
-  for (const id of ["fantasy", "h2h", "few", "bestball", "cap"]) {
+  // (Salary cap has none: its page is three people and what they cost, no-screen.js.)
+  assert.ok(!C.canPut(base("cap"), "captain", page));
+  for (const id of ["fantasy", "h2h", "few", "bestball"]) {
     assert.ok(C.canPut(base(id), "captain", page), id);
     const on = C.applyChange(base(id), "captain", page);
     assert.deepEqual(captain(on), { rest: true, times: 2 }, id);

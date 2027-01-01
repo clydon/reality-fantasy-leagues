@@ -714,13 +714,15 @@ function RevealedSheet({ show, done, from = null, onClose: shut }: { show: ShowD
     const gap = ahead ? `${Math.round((ahead.total - y.total) * 10) / 10} behind ${ahead.name.split(" ")[0]}` : behind ? `${Math.round((y.total - behind.total) * 10) / 10} ahead of ${behind.name.split(" ")[0]}` : null;
     return `${moved} of ${x.players}${gap ? ` · ${gap}` : ""}.`;
   };
+  // (Your place and the gap are the last line of the game's card, right over this: said again they'd take the room its picture needs.)
+  const onCard = (x: GameView) => !!done?.night?.cards?.length && !x.over && x.table.length > 1 && !poolSeatsOf(x) && !waitingWords(show.words, x);
   const end =
     r && g ? (
       <div data-pace-revealed={r.episode} className="flex flex-col gap-2.5">
         {/* Where it leaves you, with one game (several said it on Your night, a line each: ten games were ten lines of small print here). */}
         {games.map((x, i) =>
           x.you && games.length === 1 ? (
-            <p key={x.leagueId} data-pace-where className={`text-center leading-snug ${x.over ? "type-caption text-[26px]" : "text-row font-semibold"}`}>
+            <p key={x.leagueId} data-pace-where className={onCard(x) ? "sr-only" : `text-center leading-snug ${x.over ? "type-caption text-[26px]" : "text-row font-semibold"}`}>
               {games.length > 1 ? `${x.name} · ` : ""}
               {where(x)}
               <span className="sr-only"> Through {epOf(show.words.names, done!.reveals[i]?.episode ?? r.episode)}.</span>

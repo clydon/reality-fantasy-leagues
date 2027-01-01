@@ -61,6 +61,13 @@ test("what a line says you need: the fullest first, and what came tonight", () =
   assert.equal(S.needOf(team(3), called)[0], "All 3 out");
 });
 
+test("three people for $100: each one counts, and tonight's theirs together", () => {
+  const cap = (best) => league("cap", 3, 1, { picture: { kind: "team", players: [{ playerId: "me", team: [{ name: "Jelly", points: 6, outEp: null }, { name: "Dina", points: 0, outEp: null }, { name: "Savu", points: 2, outEp: 5 }], best }] } });
+  assert.deepEqual(S.needOf(cap({ of: 3, tonight: 8, all: true }), called), ["Jelly +6 · Dina 0 · Savu +2", "Jelly +6 · Savu +2 · 1 to come", "2 of 3 have scored"]);
+  assert.equal(S.tonightIn(cap({ of: 3, tonight: 8, all: true })), 8);
+  assert.deepEqual(S.needOf(cap({ of: 2, tonight: 8 }), called), ["Your best 2 count"]);
+});
+
 test("the most riding on tonight first, and what's over last", () => {
   const order = S.inOrder([league("over", 1, 2, { life: { state: "end", line: "", chip: "" } }), league("pick", 1, 2, { picture: { kind: "picks", picks: [{ playerId: "me", castaway: "Jelly" }] } }), league("line", 1, 2, { picture: lineup([{ name: "Jelly", points: 0 }]) })]);
   assert.deepEqual(order.map((g) => g.leagueId), ["line", "pick", "over"]);
