@@ -464,7 +464,7 @@ export function inviteNeed(l: Run): Need[] {
   const type = StateLogic.getLeagueType(l.state);
   if (l.game.yourRole !== "commissioner" || !type.hasRoster || StateLogic.isDraftStarted(l.state)) return [];
   const n = l.state.players.filter((p) => !p.disabled).length;
-  return n < 2 ? [{ id: "invite", episode: 0, title: `Invite people to ${l.game.gameName}`, detail: n === 1 ? "You're the only one in it so far" : "Nobody's in it yet", leagueId: l.game.leagueId }] : [];
+  return n < 2 ? [{ id: "invite", episode: 0, title: `Invite people to ${l.game.name || l.game.gameName}`, detail: n === 1 ? "You're the only one in it so far" : "Nobody's in it yet", leagueId: l.game.leagueId }] : [];
 }
 /** Somebody asking to join a game you run. */
 export const requestNeed = (r: Awaited<ReturnType<typeof requestsFor>>[number]): Need => ({
