@@ -571,6 +571,10 @@ On one question:
   usually is at once (`usual`), at least 1.5; a team out of two or three, a little under how many there are. A yes or no: by how often
   it's happened on the show (`usual`, the share of its last five seasons' episodes). A ticket: its parts multiplied, no `pays` of its
   own. Nothing under 1.1 or over 10. Start a game fills `usual` in from the show's own seasons (`show-often.ts`).
+  `record: true` (2027-01-01, on every new game's "who does it" bet; one going before it pays as it did): less once somebody keeps
+  doing it. How often the likeliest person still in has done it, out of the season's episodes so far it happened in, less what luck
+  could come to, and half an episode's lean on the even share (`likely.js` `likeliest`). Never more than `usual` alone would pay, and
+  one number a question, whoever you name. Who goes home, a team and a yes or no never go by it.
 - `teams: { moment, ask, points? }` (note 1221): while the cast plays in teams nobody can win the question's moment alone, so it's asked
   of the teams instead ("Which tribe wins immunity?"), settled by the whole team's own moment, for its own points.
 - `beat: { by: "bot", none }`: played against the bot's own call (see "The players' own mechanics").

@@ -20,8 +20,8 @@ export function captainAmong(ids: readonly string[], cap: Pick<CaptainRule, "ord
 }
 
 /** The most a team could have made of an episode: its best `slots`, and the best of those its captain, in a game with one. (Points come as they counted: whoever was captain, multiplied already.) */
-export function mostOf(w: Pick<LineupWeek, "started" | "bench" | "captain">, slots: number): number {
+export function mostOf(w: Pick<LineupWeek, "started" | "bench" | "captain" | "plays">, slots: number): number {
   const cap = w.captain ?? null;
-  const own = [...w.started, ...w.bench].map((x) => Math.max(0, cap?.id === x.id ? x.points / cap.times : x.points)).sort((a, b) => b - a).slice(0, slots);
+  const own = [...w.started, ...w.bench].map((x) => Math.max(0, cap?.id === x.id ? x.points / cap.times : x.points)).sort((a, b) => b - a).slice(0, w.plays ?? slots);
   return Math.round((own.reduce((t, p) => t + p, 0) + (cap ? (own[0] ?? 0) * (cap.times - 1) : 0)) * 100) / 100;
 }

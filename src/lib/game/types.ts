@@ -448,6 +448,8 @@ export interface LeagueSettings {
   /** Step 2.4 (docs/PLAN-sports-ready.md): injured reserve, as the spec says it (get.ir). */
   draftIr?: import("./game-spec/index.js").DraftIr;
   /** Cast properties (chunk 5): a lineup's or best ball's slots, as the spec says them (count.slots). */
+  /** Never more start than half of who's left going into an episode (the spec's count.upTo). */
+  startUpTo?: "half";
   lineupSlots?: import("./game-spec/index.js").LineupSlot[];
   /** Step A10 part 3b, each absent unless a game says it: an auction (get.order 'auction'), and a draft's prices (get.budget: an
    *  auction's budget, or a salary cap). */

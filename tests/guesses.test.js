@@ -102,6 +102,19 @@ test("questions: one in for each left, a real answer, never over one of theirs",
   }
 });
 
+test("a ranking comes filled in with the very guess that goes in if it's left, and only where there's one to come", () => {
+  const q = { id: "rank", ask: "Who goes home?", answer: "confidence", points: 1, asked: "each", pick: 5, settle: { by: "results", take: "out" } };
+  const s = league(ask(q), { aired: false });
+  const [on] = S.AnswerLogic.questions(s), ahead = ["ann", "bo", "cy"].map((p) => Bots.guessAhead(s, on, 4, p));
+  assert.ok(ahead.every((a) => a.length === 5 && new Set(a).size === 5));
+  assert.notDeepEqual(ahead[0], ahead[1], "each person's own");
+  s.episodes.find((e) => e.number === 4).airsAt = new Date(Date.now() - 60e3).toISOString();
+  out(s, 4, 8);
+  const made = Bots.guesses(s, []).answers.filter((a) => a.episode === 4);
+  assert.deepEqual(["ann", "bo", "cy"].map((p) => made.find((a) => a.playerId === p).answer), ahead);
+  assert.equal(Bots.guessAhead(league({ ...ask(q), extras: {} }, { aired: false }), on, 4, "ann"), null);
+});
+
 test("never an empty seat, a computer player, or somebody who's out", () => {
   const s = league(PICK, { done: 0 });
   s.players.find((p) => p.id === "cy").automated = true;

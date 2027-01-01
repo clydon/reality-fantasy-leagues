@@ -63,7 +63,7 @@ import { RulePics, rulePicsOf, WhoIsIn } from "./first-look";
 import { BeforeLine, EndCard, FinaleCard, WhoIsInTab } from "./life-cards";
 import { glanceLead, glanceLife } from "@/lib/game/modules";
 import { nameAlone } from "@/lib/game/spans";
-import { headLine, reachedAt } from "@/lib/game/page-parts";
+import { fewerWords, headLine, reachedAt } from "@/lib/game/page-parts";
 import { ScrubStep, ThenRows } from "./scrub";
 import { GroupTag } from "./night-parts";
 import { ChangedPart, CutsPart, EpisodesWonPart, GoalsNight, GoalsSeason, MarketHoldings, MarketNight, RaceTrack, SlotsPart, stageLinesOf, StagesPart, stageStepsOf, TeamCards, TogetherPart, WhoHolds, WorthChart } from "./own-part";
@@ -344,7 +344,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
   // game's short line, which the header no longer shows, best ball lost "Best 2 count" (its short line said "best 2 count").
   // A game in stages' own line, never the stage's ("a cut every 2" of a game whose second half cuts nobody: lane 8 part 4).
   const staged = g.plays.kind === "staged";
-  const line = wg.cap ? ruleWords(wg.cap, yourTeam(show.words) === "teams") : headLine(staged ? g : wg, show.words.episode, staged ? null : (wg.lineup?.slots ?? null), { people: show.words.people.toLowerCase(), group: (show.header?.show.terms?.tribe ?? "group").toLowerCase() });
+  const line = wg.cap ? ruleWords(wg.cap, yourTeam(show.words) === "teams") : headLine(staged ? g : wg, show.words.episode, staged ? null : (wg.lineup?.fewer?.usual ?? wg.lineup?.slots ?? null), { people: show.words.people.toLowerCase(), group: (show.header?.show.terms?.tribe ?? "group").toLowerCase() });
   // Once it's over nothing is still to count double.
   const chips = staged || wg.cap ? [] : chipsOf(wg.page, line, p.final ? { ...wg.twists, times: null } : wg.twists, show.words.episode).filter(scores).filter((c) => !/^(The cut|Best )/.test(c) && !(p.final && / counts? (double|triple|×)/.test(c)));
   return (
@@ -1335,7 +1335,8 @@ function LineupEntry(p: LeagueProps) {
           </span>
         )}
       </p>}
-      {/* (No sentence on who scores: the header's line says "Start 3 each episode", piece 6's critique.) */}
+      {/* (No sentence on who scores: the header's line says "Start 3 each episode", piece 6's critique. Fewer than that, with few left: said.) */}
+      {!missed && !wg.done && !L.locked && fewerWords(L, L.carried) && <p data-lineup-fewer className="mb-1.5 text-pretty text-body-small text-foreground">{fewerWords(L, L.carried)}</p>}
       {inPlace && (
         <p aria-live="polite" data-lineup-said className="sr-only">
           {said}

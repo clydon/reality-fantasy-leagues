@@ -89,6 +89,9 @@ const { copyJson } = require('./copy-state.js');
 // Somebody who leaves and comes back: their nights read into stints (StintLogic).
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as group-colour.js above
 const { isReturn, stintsOf } = require('./stints.js');
+// What a bet paying by how likely it is goes by.
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as above
+const Likely = require('./likely.js');
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as above
 const { toldAt, untoldMoments } = require('./formats/told.js');
 // A sport's auction by position (AuctionLogic): what each player's worth, who fills a place, a whole sheet.
@@ -5517,9 +5520,20 @@ class ActiveRosterLogic {
     return score.by === 'moments' && score.hits !== undefined ? score.hits : null;
   }
   // A lineup's starters (the spec's count.start) and its bench (the rest of the team); none outside a Weekly Lineup.
-  static activeSlots(state){
+  // `number`: in that episode, where no more than half of who's left ever start (count.upTo 'half'; the user's yes, 2026-12-31): with five or four going into it, two; with three,
+  // one. From the episodes before it alone, so it's the same before it airs and after. Said by nothing: the number a lineup's made for.
+  static activeSlots(state, number){
     const g = gameOf(state);
-    return g.get.by === 'draft' && g.count && g.count.start ? g.count.start : 0;
+    const start = g.get.by === 'draft' && g.count && g.count.start ? g.count.start : 0;
+    return start && g.count.upTo === 'half' && Number.isInteger(number) ? Math.min(start, Math.max(1, Math.floor(AnswerLogic.goingInto(state, number).of / 2))) : start;
+  }
+  /** A lineup as it plays in an episode fewer start in: its first ones still in. (Kept as it was set: who's gone may not be known to whoever set it, and it can be put right.) */
+  static firstOf(state, ep, playerId, ids){
+    const slots = ActiveRosterLogic.activeSlots(state, ep.number);
+    if(ids.length <= slots || slots === ActiveRosterLogic.activeSlots(state)) return ids;
+    const held = ActiveRosterLogic.heldFor(state, playerId, ep.number);
+    const can = ids.filter(id => ActiveRosterLogic.carriesInto(state, id, playerId, ep.number, held));
+    return (can.length ? can : ids).slice(0, slots);
   }
   static benchSlots(state){
     const g = gameOf(state);
@@ -5684,10 +5698,10 @@ class ActiveRosterLogic {
     if(ep.lineups && Object.prototype.hasOwnProperty.call(ep.lineups, playerId)){
       const set = ep.lineups[playerId] || [];
       const bk = ep.lineupBackups && ep.lineupBackups[playerId];
-      if(!bk && (!set.length || (!((state.midSeason && state.midSeason.log) || []).length && !IrLogic.moves(state).length))) return set;
+      if(!bk && (!set.length || (!((state.midSeason && state.midSeason.log) || []).length && !IrLogic.moves(state).length))) return ActiveRosterLogic.firstOf(state, ep, playerId, set);
       const gone = ActiveRosterLogic.letGoBefore(state, playerId, ep.number);
       const kept0 = gone.size && set.some(id => gone.has(id)) ? ActiveRosterLogic.inPlace(state, ep, playerId, set, -Infinity).filter(id => !gone.has(id)) : set;
-      return bk ? ActiveRosterLogic.withBackups(state, ep, playerId, kept0, bk) : kept0;
+      return bk ? ActiveRosterLogic.withBackups(state, ep, playerId, kept0, bk) : ActiveRosterLogic.firstOf(state, ep, playerId, kept0);
     }
     return ActiveRosterLogic.carriedLineup(state, ep, playerId);
   }
@@ -5699,9 +5713,9 @@ class ActiveRosterLogic {
   static withBackups(state, ep, playerId, set, bk){
     const held = ActiveRosterLogic.heldFor(state, playerId, ep.number);
     const kept = set.filter(cid => ActiveRosterLogic.carriesInto(state, cid, playerId, ep.number, held));
-    const slots = ActiveRosterLogic.activeSlots(state) || Infinity;
+    const slots = ActiveRosterLogic.activeSlots(state, ep.number) || Infinity;
     const room = Math.min(Number.isInteger(bk.size) ? bk.size : set.length, slots) - kept.length;
-    if(!(room > 0)) return kept;
+    if(!(room > 0)) return ActiveRosterLogic.firstOf(state, ep, playerId, kept);
     const order = Array.isArray(bk.order) ? bk.order : [];
     return kept.concat(order.filter(cid => !kept.includes(cid) && ActiveRosterLogic.carriesInto(state, cid, playerId, ep.number, held)).slice(0, room));
   }
@@ -5731,11 +5745,12 @@ class ActiveRosterLogic {
       .sort((a,b) => b.number - a.number)[0];
     if(!earlier) return [];
     const held = ActiveRosterLogic.heldFor(state, playerId, ep.number);
-    const slots = ActiveRosterLogic.activeSlots(state) || undefined;
+    const slots = ActiveRosterLogic.activeSlots(state, ep.number) || undefined;
     const was = earlier.lineups[playerId] || [], now = ActiveRosterLogic.inPlace(state, ep, playerId, was, earlier.number, held);
     const kept = now.filter(cid => ActiveRosterLogic.carriesInto(state, cid, playerId, ep.number, held)).slice(0, slots);
     // (One that had been short, with too few of them left in, is full again once somebody's come in as you go: inPlace hands back its own list where nobody has.)
-    return kept.concat(ActiveRosterLogic.benchFill(state, ep, playerId, held, kept, Math.min(now === was ? was.length : Infinity, slots === undefined ? Infinity : slots) - kept.length));
+    // (Fewer may have started than can now, where no more than half of who's left do and somebody's back in: it fills to what starts.)
+    return kept.concat(ActiveRosterLogic.benchFill(state, ep, playerId, held, kept, Math.min(now === was && gameOf(state).count.upTo !== 'half' ? was.length : Infinity, slots === undefined ? Infinity : slots) - kept.length));
   }
   // Till 2026-12-26 the next episode of a game was made with a copy of everybody's last lineup in it, gap and all: "set", for nobody who'd set it (carryForwardLineups). Those of
   // the one still to be played that are no more than that copy are let go, so they carry in as they're read, always full. Once, as a game goes over to replacing as you go.
@@ -11513,6 +11528,8 @@ class AnswerLogic {
       groupNames: new Map((state.tribes || []).map(t => [t.id, t.name])),
       phases, windows, seen,
       startIn: AnswerLogic.startIn(state),
+      // A bet paying by who keeps doing it (ask[].record): the likeliest person's chance going into an episode, from the episodes before it.
+      likeliest: (q, at) => AnswerLogic.likeliest(state, q, at),
       // C7 part 2: a card the bot chooses, each episode's choice (none for any other game); A14 part 6, or a host writes.
       ...(Spec.chosenCard(Spec.cardOf(gameOf(state))) ? { cardChoices: AnswerLogic.cardChoices(state) } : {}),
       // The finalists' jury votes (A8: the split), once the season is over.
@@ -11636,14 +11653,33 @@ class AnswerLogic {
     const stints = StintLogic.at(state);
     const late = ComeInLogic.later(state, episode - 1);
     const live = (state.castaways || []).filter(c => !stints.goneBefore(c, episode) && !late.has(c.id));
-    return { of: live.length, teams: new Set(live.map(c => on.get(c.id)).filter(Boolean)).size };
+    return { of: live.length, teams: new Set(live.map(c => on.get(c.id)).filter(Boolean)).size, ids: live.map(c => c.id) };
+  }
+  // How likely the likeliest person is to do what a question's about again, going into an episode (likely.js likeliest): from the whole season's episodes before it with their full results,
+  // the game's own or not, each person still in counted once an episode. 0 before it's happened, or for a question settled any other way.
+  static likeliest(state, q, episode){
+    const type = q.settle && q.settle.by === 'moment' ? q.settle.moment : null;
+    if(!type) return 0;
+    const instead = new Map(formatOf(state).events.filter(d => d.instead).map(d => [d.id, d.instead]));
+    const went = AnswerLogic.goingInto(state, episode);
+    const times = new Map(went.ids.map(id => [id, 0]));
+    let seen = 0;
+    (state.episodes || []).forEach(ep => {
+      if(ep.number >= episode || EpisodeLogic.resultsStage(ep) !== 'final') return;
+      const who = new Set(ActiveRosterLogic.episodeEvents(state, ep).filter(ev => ev.castawayId && (ev.type === type || instead.get(ev.type) === type)).map(ev => ev.castawayId));
+      if(!who.size) return;
+      seen++;
+      who.forEach(id => { if(times.has(id)) times.set(id, times.get(id) + 1); });
+    });
+    return Likely.likeliest({ times: [...times.values()], seen, of: went.of, usual: q.usual });
   }
   // What a bet paying by how likely it is goes by for an episode still to come (Spec.timesOf's `could`; once it's in, the grader's says the same). `finale`: the season's last, from its schedule.
   static couldBe(state, q, episode, finale){
     const first = startEpisode(state);
     const at = q.asked === 'once' ? (first === null ? 1 : first) : episode;
     const g = AnswerLogic.goingInto(state, at);
-    return { of: q.answer === 'group' ? g.teams : g.of, last: at === finale };
+    const best = q.record ? AnswerLogic.likeliest(state, q, at) : 0;
+    return { of: q.answer === 'group' ? g.teams : g.of, last: at === finale, ...(best ? { best } : {}) };
   }
   // Whether a question's window opens at `episode` (its answers' key), and the one an episode is in (the latest that opens at or
   // before it), or null.

@@ -2,6 +2,7 @@ import { calledOf } from "@/lib/game/cast-name.js";
 import { askNow, askThen } from "@/lib/game/does-what.js";
 import { momentName } from "@/lib/game/moment-names";
 import { finishOf, placeOf } from "@/lib/game/selectors";
+import Bots from "@/lib/game/bot-logic.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import { seatDone, type SeatDone } from "@/lib/game/seat-done.js";
 import { ownKindOf } from "@/lib/sports/own-calls";
@@ -178,6 +179,8 @@ export interface QuestionView {
   /** Leave it, and a guess goes in for you once it's closed (extras.forgot): the page says so before, and `guessed` marks one put in for you after. */
   guesses?: true;
   guessed?: true;
+  /** A ranking nobody's touched comes filled in, and with this: the guess that goes in if they leave it (bot-logic.js guessAhead). */
+  filled?: string[];
   id: string;
   /** A question of a trivia round that's been graded: the round it's of (lane 7 part 17). */
   round?: string;
@@ -985,6 +988,9 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     // Step A14 part 6: a host who sits their own card out: its lines aren't theirs to answer (not a move, refused if sent).
     const card0 = cardView(view, q, ep, r.facts);
     const line = card0 && StateLogic.HostLogic.sitsOut(h.state, ep, h.playerId) ? { ...card0, sitOut: true as const } : card0;
+    // (From what's been seen, so never before the one before it has been: whoever's gone from it would say so.)
+    const ahead = q.answer === "confidence" && mine === null && !closed && !behind && later === null && me && mark >= ep - 1 ? Bots.guessAhead(h.state, q, ep, me) : null;
+    const filled = Array.isArray(ahead) && ahead.length ? (ahead as string[]) : null;
     const view1: QuestionView = {
       id: q.id,
       // A trivia round by the episode it's about ("Trivia on Ep 5"), never "the episode before".
@@ -1045,6 +1051,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       mine,
       answered: new Set(theirs.filter((a) => !("guessed" in a && a.guessed)).map((a) => a.playerId)).size,
       ...(StateLogic.GuessLogic.on(h.state) && Spec.guessable(q) ? { guesses: true as const } : {}),
+      ...(filled ? { filled } : {}),
       ...(mineRow && "guessed" in mineRow && mineRow.guessed ? { guessed: true as const } : {}),
       verdict: null,
       settledAt: closed ? (facts.games?.get(ep)?.callAt ?? null) : null,

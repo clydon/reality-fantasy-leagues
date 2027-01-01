@@ -91,7 +91,7 @@ export type SpecGet =
   | { by: "squares"; grid?: 10 | 5; take?: "pick" | "deal"; each?: number };
 
 export type SpecCount =
-  | { start: number; slots?: LineupSlot[] }
+  | { start: number; slots?: LineupSlot[]; /** Never more than half of who's left going into an episode (and never fewer than one). */ upTo?: "half" }
   | { all: true }
   | { pick: true }
   /** A9 part 2: best ball, your best n each episode (no lineups); shows and sports. */
@@ -319,6 +319,8 @@ export interface SpecQuestion {
   odds?: "even" | "pool" | "likely" | number;
   /** Paying by how likely it is: what it goes by. A yes or no's share of episodes (0 to 1), a name's how many it usually is at once. */
   usual?: number;
+  /** Paying by how likely it is, somebody by name for a moment: it pays less once somebody keeps doing it, by this season's episodes so far. */
+  record?: true;
   /** In an episode they go into in teams, it's asked of the teams instead: these words, settled by this moment (schema.js `teams`). */
   teams?: { moment: string; ask: string; points?: number };
   /** As askOf makes one of those: which episodes it's asked in. */

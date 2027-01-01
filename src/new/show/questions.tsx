@@ -1684,7 +1684,7 @@ export function rankingOf(d: GameQuestions | null | undefined): QuestionView | n
   return live.length === 1 && live[0].answer === "confidence" ? live[0] : null;
 }
 
-/** The likely order (the main session's choice 2): the faces by the number that leads the question over the season so far (who's in
+/** The likely order, where nothing's guessed for whoever leaves it (a game that guesses fills in its guess: `filled`) (the main session's choice 2): the faces by the number that leads the question over the season so far (who's in
  *  danger for who goes home: the server's lead.ts), most first; empty until a stat says anything. */
 function useLikelyOrder(q: QuestionView | null): { order: string[]; /** The numbers it's put in order by are still on their way. */ coming: boolean } {
   const s = useSeasonStats(q?.seasonId ?? "", null, null, !!q?.seasonId && !!q?.lead);
@@ -1709,13 +1709,13 @@ function useLikelyOrder(q: QuestionView | null): { order: string[]; /** The numb
 export function RankingRows({ target, d, lock, onPlayer, last }: { target: SheetTarget; d: GameQuestions; lock: string; onPlayer?: (id: string, name: string) => void; last?: ReactNode }) {
   const after = useAfterAnswers();
   const q = rankingOf(d)!;
-  const { order: all, coming } = useLikelyOrder(q);
+  const { order: all, coming } = useLikelyOrder(q.filled ? null : q);
   const [draft, setDraft] = useState<string[] | null>(null);
   const mine = idsOf(q.mine);
   const faces = q.faces ?? [];
   // (As many as it takes, and no more: a whole cast filled in where it's "name five" couldn't be saved.)
   const top = Math.min(faces.length, typeof q.pick === "number" && q.pick > 0 ? q.pick : faces.length);
-  const likely = all.slice(0, top);
+  const likely = (q.filled ?? all).slice(0, top);
   const value = draft ?? (mine.length ? mine : likely);
   const prefilled = !draft && !mine.length && likely.length > 0;
   // (Nothing's counted till we know whether any come filled in: "0 of 5 ranked" stood there for a moment first.)
@@ -1747,7 +1747,7 @@ export function RankingRows({ target, d, lock, onPlayer, last }: { target: Sheet
       <small data-ranking-pays className="type-small mt-1 block text-muted-foreground">
         {paysDown(top, pts)}
       </small>
-      {open && q.guesses && !mine.length && <small data-forget className="type-small mt-1 block text-muted-foreground">Save it, or we’ll guess for you.</small>}
+      {open && q.guesses && !q.filled && !mine.length && <small data-forget className="type-small mt-1 block text-muted-foreground">{FORGET}</small>}
       {open && (
         <div className="mt-3">
           <Answer q={q} value={value} plain others={d.questions} onPlayer={onPlayer} onValue={(v) => setDraft(idsOf(v))} />

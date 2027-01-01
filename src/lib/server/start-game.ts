@@ -566,7 +566,8 @@ function againParts(kept: Readonly<GameSpec>, mine: GameSpec): Partial<GameSpec>
       const start = Math.min((kept.count as { start: number }).start, MAX_STARTERS);
       const bench = Math.min(Math.max(0, kept.get.each - (kept.count as { start: number }).start), MAX_BENCH);
       out.get = { ...kept.get, each: start + bench };
-      out.count = { start };
+      // (Whether fewer start late on goes with it, as it was: nothing in one made before.)
+      out.count = { start, ...((kept.count as { upTo?: "half" }).upTo ? { upTo: "half" as const } : {}) };
     } else out.get = { ...kept.get, each: Math.min(kept.get.each, MAX_TEAM) };
   }
   if (kept.score.by === "survive" && mine.score.by === "survive") out.score = { ...mine.score, points: kept.score.points };
