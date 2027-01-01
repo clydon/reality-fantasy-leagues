@@ -142,12 +142,15 @@ export type SpecFactor =
   | { on: "joined"; joined: SpecJoined["joined"]; times: number | number[]; per?: "team" | "slot"; then?: "repeat" | "ratio" }
   | { on: "legs"; of: string[]; times: number };
 
+/** A team's captain: what their points are times. `rest`: nobody captain two episodes in a row; `from`: the first episode with one, in a game it was put in partway (BACKLOG 1186). */
+export interface SpecCaptain { times: number; rest?: true; from?: number }
+
 export type SpecScore =
   /** points: moment id -> points over the rulebook's own; null = its own. A9 part 2: a lineup's captain, one of your starters you
    *  name each episode, whose points multiply by `times`; and when the points multiply (`times`). C3: how a holding joined. */
   /** C5: only (only these moments count) and hits (each moment an objective hit, worth 1: every hit, each objective once per
    *  holding, or once for you; points never weight a hit, they only say which moments count). */
-  | { by: "moments"; points: Record<string, number> | null; captain?: { times: number }; times?: SpecWhen[]; multiply?: SpecJoined[]; only?: string[] | "card"; hits?: "every" | "pick" | "objective"; bounty?: SpecBounty; roles?: SpecRoles; twist?: SpecTwist }
+  | { by: "moments"; points: Record<string, number> | null; captain?: SpecCaptain; times?: SpecWhen[]; multiply?: SpecJoined[]; only?: string[] | "card"; hits?: "every" | "pick" | "objective"; bounty?: SpecBounty; roles?: SpecRoles; twist?: SpecTwist }
   /** A9 part 2's reverse: the earlier they go home the more (1, plus 1 for everyone who outlasts them). C3: how a holding joined
    *  (never in reverse), its lines then what each one earns while it's yours. */
   | { by: "place"; reverse?: true; multiply?: SpecJoined[]; bounty?: SpecBounty; roles?: SpecRoles }
@@ -168,7 +171,7 @@ export type SpecScore =
   /** L1 part 4a: by a sport's stats (statScoreProblems): points each, and its table's points by position group, by place (a
    *  place or a range, "4-10") and by a bout's format (its rounds or sets, "5"). L4 part 1b: `categories` instead of points, the
    *  sport's stat keys whose totals are compared (head to head or roto: categoryProblems, sequence/categories.js). */
-  | { by: "stats"; points?: Record<string, number>; byPosition?: Record<string, Record<string, number>>; byPlace?: Record<string, Record<string, number>>; byFormat?: Record<string, Record<string, number>>; categories?: string[] }
+  | { by: "stats"; points?: Record<string, number>; byPosition?: Record<string, Record<string, number>>; byPlace?: Record<string, Record<string, number>>; byFormat?: Record<string, Record<string, number>>; categories?: string[]; captain?: SpecCaptain }
   /** L4 part 2: squares', each pay's points to whoever holds the square of the two scores' last digits then; a square nobody holds
    *  pays nobody or rolls on; a period whose end was never read pays on the final, or nobody. */
   | { by: "squares"; pays: SquaresPayAt[]; empty?: "void" | "next"; unread?: "final" | "void" };
@@ -1385,6 +1388,12 @@ export function budgetParts(spec: GameSpec | SpecInput | null | undefined): Budg
 /** A10 part 4: keepers' defaults, and keepers read from a whole spec (null: none). */
 export const KEEP: { each: number; fallback: "best" | "none" };
 export function keepParts(spec: GameSpec | SpecInput | null | undefined): { each: number; from: string | null; cost: "place" | "round" | "price"; fallback: "best" | "none" } | null;
+/** A captain (BACKLOG 1186): whether one can go on this game; the game with its multiplier set (0: none; switched on, nobody's captain twice in a row); and a game as it's changed, less one it can't
+ *  have any more. */
+export function canCaptain(spec: unknown): boolean;
+export function withCaptain<T>(spec: T, times: number): T;
+export function captainFits<T>(spec: T): T;
+export const CAPTAIN_TIMES: number;
 /** Whether a pool covers every pick of an exclusive draft: people x each <= pool. */
 export function covers(o: { pool: number; people: number; each: number }): boolean;
 /** A10 part 4b: a shared seat's default people, the most one seat holds, and how many a whole spec's seat holds (1 unless shared). */

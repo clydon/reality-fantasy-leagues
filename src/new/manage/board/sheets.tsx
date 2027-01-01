@@ -383,7 +383,7 @@ export function Long({ b, pg, open, tap, se, facts }: Part & { se: BoardSeason; 
     if (!isOpen(open, "span.to")) return [];
     const held = heldTo(open, "span.to")?.only as Edge[] | undefined;
     // (One that can still be made into anything is only offered an end it could have: a game with playoffs has to know its last ahead.)
-    const could = (v: Edge) => C.check({ ...s, span: { ...s.span, to: v } }, pg).ok;
+    const could = (v: Edge) => C.check({ ...s, span: { ...s.span, to: v } }, { ...pg, had: s }).ok;
     if (held) return open["*"] ? held.filter((v) => same(v, s.span?.to ?? null) || could(v)) : held;
     const all: Edge[] = [...Array.from({ length: Math.max(0, se.total - first) }, (_, i) => first + i), ...(pg.later ?? []).slice(0, 1).map((x) => ({ phase: x.id })), null];
     return all.filter(could);

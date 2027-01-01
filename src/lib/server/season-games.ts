@@ -842,7 +842,7 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
     view.pace = {
       others: othersIn(h.state, h.playerId, h.marks),
       last: Math.max(0, ...h.state.episodes.map((e) => e.number)),
-      team: pool ? { need: Math.min(G.teamSize(h.state), pool.length), pool, ...teamBudget(h.state, start as number, pool) } : null,
+      team: pool ? { need: Math.min(G.teamSize(h.state), pool.length), pool, captain: StateLogic.ActiveRosterLogic.captainTimes(h.state) || null, ...teamBudget(h.state, start as number, pool) } : null,
       draft,
       ...(draft ? { by: kind === "draw" ? "hat" : kind === "auction" ? "bids" : "turns" } : {}),
       ...(kind === "auction" ? { yours: StateLogic.AuctionLogic.hasLocked(h.state, h.playerId) } : {}),

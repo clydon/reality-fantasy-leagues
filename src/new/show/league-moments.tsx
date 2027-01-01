@@ -15,6 +15,7 @@ import { lockTime } from "../clock";
 import { draftAct, setGroupSlot, useGameQuestions, type LeagueRoles, type LeagueTwist } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
+import { captainFirst, CaptainTag, scoresSay } from "../ui/captain";
 import { FitName } from "../ui/fit-line";
 import { BtnLink } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
@@ -1276,14 +1277,23 @@ export function BlindDraftTab({ show, wg, d, prev = null }: { show: ShowData; wg
         <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(5, d.size)}, minmax(0,1fr))` }}>
           {Array.from({ length: d.size }, (_, i) => {
             const f = now[i] ? face(now[i]) : null;
+            // The first is your captain (1186); a tap on another makes them it.
+            const makes = !!f && !!d.captain && !locked && i > 0;
+            const Slot = makes ? "button" : "span";
             return (
-              <span key={i} className="flex min-w-0 flex-col items-center text-center">
-                {f ? <Face src={f.photo} name={f.name} className="aspect-square w-full rounded-[10px]" /> : <span className="grid aspect-square w-full place-items-center rounded-[10px] border-2 border-dashed border-edge text-muted-foreground"><Plus className="size-5" aria-hidden /></span>}
+              <Slot key={i} {...(makes ? { type: "button" as const, "data-makes-captain": f.id, "aria-label": `Make ${firstName(f.name)} your captain`, onClick: () => setPicked(captainFirst(now, f.id)) } : {})} className="flex min-w-0 flex-col items-center text-center">
+                {f ? <span className="relative block w-full overflow-hidden rounded-[10px]"><Face src={f.photo} name={f.name} className="aspect-square w-full" />{!!d.captain && i === 0 && <CaptainTag times={d.captain} />}</span> : <span className="grid aspect-square w-full place-items-center rounded-[10px] border-2 border-dashed border-edge text-muted-foreground"><Plus className="size-5" aria-hidden /></span>}
                 <b className={`mt-1 max-w-full text-body-small ${f ? "" : "text-muted-foreground"}`}>{f ? <FitName px={14}>{firstName(f.name)}</FitName> : "Open"}</b>
-              </span>
+              </Slot>
             );
           })}
         </div>
+        {!!d.captain && d.size > 1 && (
+          <p data-captain-says className="mt-2.5 text-row font-semibold">
+            {!now.length ? `Your first pick ${scoresSay(d.captain)}` : `${firstName(face(now[0])?.name)} is your captain and ${scoresSay(d.captain)}`}
+            {now.length > 1 && !locked && <span className="block text-detail font-normal text-muted-foreground">Tap another of your team to change captain</span>}
+          </p>
+        )}
         <p className="mt-3.5 border-t border-border pt-2.5 text-row">
           {inn.length ? <b>{names(inn)} {inn.length === 1 ? "is" : "are"} in</b> : <b>Nobody&apos;s in yet</b>}
           {out.length ? <span className="text-muted-foreground"> · waiting on {names(out)}</span> : null}

@@ -14,9 +14,10 @@
  */
 export const PAGE_READS: Readonly<Record<string, number>> = {
   space: 1,
-  games: 3,
-  game: 3,
-  "games-others": 3,
+  // 4: your captain, whoever it comes to (who you chose, who it can be, the order you picked in), in place of a captain that could be nobody (game-twists.ts).
+  games: 4,
+  game: 4,
+  "games-others": 4,
   episodes: 1,
   // 2: who's won each of a season's games, by the one rule (whos-won.ts), in place of your record and the kinds.
   archive: 2,

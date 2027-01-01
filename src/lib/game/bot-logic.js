@@ -372,24 +372,26 @@ function lineupFor(state, ep, pid, slots) {
   const sits = order.filter((id) => sitsOut(state, ep, id));
   const best = StateLogic.SlotLogic.best(state, sits.length ? [...order.filter((id) => !sits.includes(id)), ...sits] : order, slots);
   const current = ActiveRosterLogic.lineupFor(state, ep.id, pid);
-  // A game with a captain (A9 part 2): the best of them wears it.
-  const captainOk = !ActiveRosterLogic.captainTimes(state) || ActiveRosterLogic.captainFor(state, ep.id, pid) === best[0];
+  // A game with a captain (A9 part 2): the best of them wears it, or the next best where nobody does twice in a row and it was theirs last time (1186).
+  const may = ActiveRosterLogic.captainTimes(state) && ActiveRosterLogic.captainIn(state, ep.number) ? new Set(ActiveRosterLogic.captainChoices(state, ep, pid, best).filter((x) => !x.rests).map((x) => x.castawayId)) : null;
+  const captain = may ? best.find((id) => may.has(id)) : null;
+  const captainOk = !captain || ActiveRosterLogic.captainFor(state, ep.id, pid) === captain;
   if (!ActiveRosterLogic.lineupIsCarried(state, ep.id, pid) && sameSet(best, current) && captainOk) return 0;
   let set = ActiveRosterLogic.setLineup(state, ep.id, pid, best);
-  if (ActiveRosterLogic.captainTimes(state) && ActiveRosterLogic.setCaptain(state, ep.id, pid, best[0])) set = true;
+  if (captain && ActiveRosterLogic.setCaptain(state, ep.id, pid, captain)) set = true;
   return set ? 1 : 0;
 }
 
 // BACKLOG 469 (h), the user 2026-12-12 ("your rec"): the first lineup filled from the draft, as the fantasy apps fill it, so someone
 // who drafts and doesn't come back before the first week doesn't score nothing in it. A person's seat that has never set a lineup
 // gets the game's first episode's from its own team once the draft is over: the best at each slot by the order it drafted them (its
-// first pick first), anyone out injured or without a game that week last (sitsOut, as a computer player's). Marked (ep.draftFilled)
+// first pick first, in a private draft the order they tapped them: 1186), anyone out injured or without a game that week last (sitsOut, as a computer player's). Marked (ep.draftFilled)
 // until the seat sets one itself (setLineup clears it); while it's marked and none of the episode's games has started it's filled
 // again, so an injury or a trade before the season moves it. A computer player sets its own (lineupFor). Called after the bots'
 // moves on every write (db.ts withLeagueLock), so the draft's last pick, a person's or a bot's, fills it. Returns how many it set.
 function draftFill(state, now) {
   const t = now || Date.now();
-  if (!piecesOf(state).hasActiveRoster || !(state.draftLog || []).length) return 0;
+  if (!piecesOf(state).hasActiveRoster) return 0;
   const slots = ActiveRosterLogic.activeSlots(state);
   const turn = DraftLogic.currentTurn(state);
   if (!slots || !turn || !turn.isComplete) return 0;
@@ -398,14 +400,15 @@ function draftFill(state, now) {
   if (!ep || ActiveRosterLogic.isLineupLocked(state, ep.id, t)) return 0;
   const begun = Object.values(ep.gameStarts || {}).some((g) => g && Date.parse(g.at) <= t);
   const outs = KnockoutLogic.outs(state);
-  const order = new Map();
-  (state.draftLog || []).forEach((e, i) => { if (!order.has(e.castawayId)) order.set(e.castawayId, i); });
   let made = 0;
   state.players.forEach((p) => {
     if (p.automated || p.disabled || p.active === false || p.ghost || outs.has(p.id)) return;
     const marked = !!(ep.draftFilled && ep.draftFilled[p.id]);
     const ever = state.episodes.some((e) => e.lineups && Object.prototype.hasOwnProperty.call(e.lineups, p.id));
     if (ever && (!marked || begun)) return;
+    const order = new Map(StateLogic.PickOrder.drafted(state, p.id).map((id, i) => [id, i]));
+    // (A team nothing kept the order of was made before it was kept: it's left to its own person, as it always was.)
+    if (!order.size && !(state.draftLog || []).length) return;
     const ir = IrLogic.onFor(state, p.id, ep.number);
     const mine = state.castaways
       .filter((c) => c.status === "active" && (c.ownerIds || []).includes(p.id) && !ir.has(c.id))

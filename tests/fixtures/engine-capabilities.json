@@ -3595,7 +3595,8 @@
           "by": "moments",
           "points": null,
           "captain": {
-            "times": 2
+            "times": 2,
+            "rest": true
           }
         }
       }

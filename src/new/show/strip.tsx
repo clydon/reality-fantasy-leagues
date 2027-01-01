@@ -20,6 +20,7 @@ import type { GameView } from "../data";
 import { Face } from "./parts";
 import { Btn } from "../ui/parts";
 import { BusyBits, useAction } from "../ui/busy";
+import { CaptainTag } from "../ui/captain";
 import { Sheet } from "../ui/sheet";
 import { openSheet } from "./questions";
 import { openMovesList } from "./moves-list";
@@ -181,7 +182,6 @@ export function lineupStrip(show: ShowData, g: GameView): StripState | null {
     const empty = can - L.starters.length;
     return { tone: "due", tag, title: `${L.starters.length} of ${L.slots} starting`, act: `Fill your ${epName(show.words, L.episode, "short")} lineup · ${empty} ${empty === 1 ? "spot" : "spots"} empty`, line: until, open: lineup };
   }
-  if (L.captainless) return { tone: "due", tag, title: "Pick a captain", line: until.replace(/^Change it until/, "Until"), open: lineup };
   // Done is said one way everywhere ("All set for Ep 6"); who starts is the quiet line, where this lineup is all there is to set.
   const alone = (show.play ?? []).filter((x) => x.yourRole && !x.over && !x.done && (x.lineup || x.pick || x.sheet || x.call)).length === 1;
   const set = { tone: "set" as const, tag, open: lineup };
@@ -655,7 +655,10 @@ function NightGroupTiles({ g, plate, max = Infinity, locks = true, dot = true }:
         </span>
       )}
       {faces.map((f) => (
-        <Face key={f.id} src={f.photo} name={f.name} className={`${TILE} text-detail ${g.locked && g.frozen ? "opacity-70 grayscale" : ""}`} />
+        <span key={f.id} className={`relative block overflow-hidden ${TILE}`}>
+          <Face src={f.photo} name={f.name} className={`size-full text-detail ${g.locked && g.frozen ? "opacity-70 grayscale" : ""}`} />
+          {f.captain && <CaptainTag times={f.captain} size="small" />}
+        </span>
       ))}
       {Array.from({ length: gaps }, (_, i) => (
         <span
@@ -708,7 +711,7 @@ const missedIn = (g: NightGroup) => (g.kind === "pick" || g.kind === "lineup") &
 
 /** What's still to set, in words, for Lock in's ask: "Pool Party · no pick", "Lineup League · 1 open slot". */
 const unsetWords = (g: NightGroup) =>
-  `${g.name} · ${g.kind === "ask" ? (g.note ?? "").replace(/^./, (c) => c.toLowerCase()) : g.kind === "replace" ? `nobody in for ${g.left ?? "who left"}` : g.kind === "pick" ? "no pick" : g.open ? `${g.open} open ${g.open === 1 ? "slot" : "slots"}` : g.captainless ? "no captain" : "not set for this episode"}`;
+  `${g.name} · ${g.kind === "ask" ? (g.note ?? "").replace(/^./, (c) => c.toLowerCase()) : g.kind === "replace" ? `nobody in for ${g.left ?? "who left"}` : g.kind === "pick" ? "no pick" : g.open ? `${g.open} open ${g.open === 1 ? "slot" : "slots"}` : "not set for this episode"}`;
 
 /** The plate's line: how many are left, else what's true of them. A game that asks nothing (an Outlast team) isn't "All set", and a pick that
  *  never went in isn't either; with nothing you could still change, there's nothing to do, and it says that (never "Locked"). */
@@ -754,7 +757,7 @@ function NightRow({ g, stand, plate, all, onGo }: { g: NightGroup; /** Its first
               : null;
   // Your people in words beside their photos: three by name, more (a best ball's five, a sport's nine) as a count.
   const people = !who.length ? null : who.length > 3 ? `${who.length} ${g.kind === "none" ? "on your team" : "starting"}` : `${names(who)}${g.still ? " still in" : ""}`;
-  const short = g.kind === "lineup" && g.open ? `${g.open} open` : g.captainless ? "no captain" : null;
+  const short = g.kind === "lineup" && g.open ? `${g.open} open` : null;
   const lead = move ?? stand?.fact ?? people ?? "";
   // A later one already in is what's yours to know here: it's their names' place.
   const under = (move ? [stand?.fact] : [g.ahead?.words ?? (lead === people ? null : people), short]).filter(Boolean).join(" · ");

@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { onNow, nextOn, playedBack, soonOf, weeksOf, gameDay, startWords } = jiti("../src/play/board.ts");
+const { onNow, nextOn, playable, playedBack, soonOf, tonightOf, weeksOf, gameDay, startWords } = jiti("../src/play/board.ts");
 const { averagesOf, linesOf } = jiti("../src/play/espn.ts");
 const { COMPUTERS, answerOf } = jiti("../src/play/computers.ts");
 const { Alone, fresh, placed, wonWords, YOU } = jiti("../src/play/alone.ts");
@@ -29,7 +29,7 @@ const event = (id, o) => ({
   ],
 });
 
-test("the door: what's on, the easiest to be watching first, never one with nothing left to ask", () => {
+test("the door: what's on, the easiest to be watching first, never one with nothing left to ask to play alone, and every one of them for a room", () => {
   const b = {
     events: [
       event("1", { at: NOW - HOUR, state: "in", period: 2, on: "NFL Net", score: [21, 3] }),
@@ -40,10 +40,15 @@ test("the door: what's on, the easiest to be watching first, never one with noth
       event("6", { at: NOW - HOUR, state: "in", period: 2, name: "STATUS_HALFTIME" }),
     ],
   };
-  const cards = onNow(b);
+  const cards = playable(onNow(b));
   assert.deepEqual(cards.map((c) => c.event), ["6", "2", "1"]);
   assert.deepEqual(cards.map((c) => c.when), ["Halftime on CBS", "3rd quarter on FOX", "2nd quarter on NFL Net"]);
   assert.deepEqual(Object.keys(cards[0]).sort(), ["event", "mode", "starts", "teams", "when"], "no score leaves with a card");
+  // Level with a minute and a half left, and one in overtime: both are on to whoever's come for a room, last of them, and nothing says it's gone to overtime.
+  const all = onNow(b);
+  assert.deepEqual(all.map((c) => c.event), ["6", "2", "1", "3", "4"]);
+  assert.deepEqual(all.slice(3).map((c) => [c.when, c.late]), [["4th quarter on CBS", true], ["On CBS", true]]);
+  assert.deepEqual(tonightOf({ live: all, next: [] }, null, NOW).map((c) => c.event), ["6", "2", "1", "3", "4"]);
 });
 
 test("the door: a finished game's worth playing back when it was close, newest first; with none, the closest", () => {

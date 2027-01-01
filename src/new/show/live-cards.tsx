@@ -6,6 +6,7 @@ import { Avatar } from "../ui/bars";
 import { Hearts } from "../ui/hearts";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldItem, type FoldLineProps } from "../ui/fold";
+import { CaptainTag } from "../ui/captain";
 import { FitLine, FitName } from "../ui/fit-line";
 import { Goals, GroupTag, MovedLine, StageTrack } from "./night-parts";
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
@@ -390,7 +391,8 @@ const reasonOf = (sc: ScoreIt, f: LineupFace) => {
   const words = reasonsOf(f).map((m) => (m.points > 0 && m.type && segmentOfEvent(sc, m.type)) || m.label);
   // A mixed night leads with its split, as the row says it ("+1 −0.5 · Immunity · Sat out a challenge"; the check: one face, one notation).
   const split = splitWords(f, signed);
-  return [f.captain ? `Captain ×${f.captain}` : null, split, ...words].filter(Boolean).join(" · ") || "Nothing yet";
+  // (The ×2 is on their face.)
+  return [f.captain ? "Captain" : null, split, ...words].filter(Boolean).join(" · ") || "Nothing yet";
 };
 
 /** Your lineup's night with nobody to compare it with (lane 7 part 19): each starter, why, and what; then the bench. */
@@ -408,7 +410,7 @@ function YourNight({ pic, me, before, sc, onFace }: { pic: Extract<Picture, { ki
         {mine.faces.map((f) => (
           <li key={f.name} className="border-t border-border">
             <button type="button" disabled={!onFace} onClick={() => onFace?.(f.name)} className="nd-press grid min-h-12 w-full grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-2.5 py-1.5 text-left">
-              <CastFace name={f.name} sc={sc} size={32} />
+              <CastFace name={f.name} sc={sc} size={32} mark={f.captain ? <CaptainTag times={f.captain} size="small" /> : undefined} />
               <span className="min-w-0">
                 <b className="type-row block leading-tight">
                   <FitName px={15}>{firstOf(sc, f.name)}</FitName>
@@ -503,7 +505,7 @@ function Compare({ pic, me, vs, sc, onFace, rows, everyone = rows, lead = false,
         className={`nd-press flex h-full w-full min-w-0 flex-col justify-start gap-1 bg-secondary p-2 ${opened ? "rounded-t-[4px]" : "rounded-[4px]"} ${right ? "items-end text-right" : "items-start text-left"}`}
       >
         <span className={`flex w-full items-center gap-2 ${right ? "flex-row-reverse" : ""}`}>
-          <CastFace name={f.name} sc={sc} size={28} />
+          <CastFace name={f.name} sc={sc} size={28} mark={f.captain ? <CaptainTag times={f.captain} size="small" /> : undefined} />
           <b className="type-row min-w-0 flex-1">
             <FitLine two sizes={[15, 13.5, 12, 11]}>{firstOf(sc, f.name)}</FitLine>
           </b>
@@ -544,7 +546,7 @@ function Compare({ pic, me, vs, sc, onFace, rows, everyone = rows, lead = false,
                 <CastFace name={f.name} sc={sc} size={20} />
                 <span className="text-detail font-semibold">
                   {firstOf(sc, f.name)}
-                  {f.captain && <span data-wa-captain className="font-normal text-muted-foreground"> ×{f.captain}</span>}
+                  {f.captain && <span className="font-normal text-muted-foreground"> · captain ×{f.captain}</span>}
                 </span>
                 <span className={`type-num text-detail ${f.points > 0 ? "" : "text-muted-foreground"}`}>{signed(f.points)}</span>
               </button>

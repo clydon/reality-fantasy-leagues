@@ -2,6 +2,7 @@ import { BEAT_WRITE_MS, COUNTDOWN_MS, GONE_MS, MAX_RUNTIME_MS, PRESENT_MS, type 
 import type { Been } from "@/lib/sports/late";
 import { pool } from "./db";
 import { sharesSql } from "./guard";
+import type { Kept } from "./whose-copy";
 
 // Who's on now (docs/PLAN-new-design.md step 13 part 2; migration 0132 watch_sessions and watch_session_people): each open watch
 // along keeps its clock here, written when it starts, pauses, moves or ends, with a heartbeat while it's open and in front (the
@@ -34,6 +35,8 @@ export interface SessionClock {
   mode: WatchMode;
   running: boolean;
   ad: boolean;
+  /** What's known of their copy (whose-copy.ts). */
+  kept?: Kept;
 }
 
 /** Start or move your own watch along's clock (and you're in it, watching now). Returns the session's id and version. */
@@ -41,18 +44,18 @@ export async function writeOwnSession(userId: string, seasonId: string, episode:
   const at = Math.max(0, Math.min(MAX_RUNTIME_MS, Math.floor(clock.at)));
   const { rows } = await pool.query(
     `WITH s AS (
-       INSERT INTO watch_sessions (season_id, episode, couch_id, started_by, mode, clock_ms, running_since, ad)
-       VALUES ($2, $3, $4, $1, $5, $6, CASE WHEN $7 THEN now() END, $8)
+       INSERT INTO watch_sessions (season_id, episode, couch_id, started_by, mode, clock_ms, running_since, ad, copy_ms, aired_ms)
+       VALUES ($2, $3, $4, $1, $5, $6, CASE WHEN $7 THEN now() END, $8, $9, $10)
        ON CONFLICT (started_by, season_id, episode, (COALESCE(couch_id, '00000000-0000-0000-0000-000000000000'::uuid))) WHERE NOT together
        DO UPDATE SET mode = EXCLUDED.mode, clock_ms = EXCLUDED.clock_ms, running_since = EXCLUDED.running_since, ad = EXCLUDED.ad,
-                     version = watch_sessions.version + 1, updated_at = now()
+                     copy_ms = EXCLUDED.copy_ms, aired_ms = EXCLUDED.aired_ms, version = watch_sessions.version + 1, updated_at = now()
        RETURNING id, version
      ), p AS (
        INSERT INTO watch_session_people (session_id, user_id, far_ms, far_at) SELECT id, $1, $6::int, now() FROM s
        ON CONFLICT (session_id, user_id) DO UPDATE SET seen_at = now(), left_at = NULL, ${farTo("EXCLUDED.far_ms", "watch_session_people")}
      )
      SELECT id, version FROM s`,
-    [userId, seasonId, episode, couchId, clock.mode, at, clock.running && !clock.ad, clock.ad && !clock.running]
+    [userId, seasonId, episode, couchId, clock.mode, at, clock.running && !clock.ad, clock.ad && !clock.running, clock.kept?.copy ?? null, clock.kept?.aired ?? null]
   );
   return { id: rows[0].id as string, version: rows[0].version as number };
 }
@@ -129,7 +132,9 @@ async function watchersSince(within: number, viewerId: string, couchId: string, 
   if (where.episode) and.push(`s.episode = $${params.push(where.episode)}`);
   const { rows } = await pool.query(
     `SELECT DISTINCT ON (p.user_id) p.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, s.season_id, s.episode, s.mode, s.ad,
-            s.running_since IS NOT NULL AS running, (EXTRACT(EPOCH FROM (now() - p.seen_at)) * 1000)::int AS ago,
+            s.running_since IS NOT NULL AS running, (EXTRACT(EPOCH FROM (now() - p.seen_at)) * 1000)::int AS ago, s.copy_ms,
+            -- The airing runs on through the ad breaks their clock stands still in.
+            (s.aired_ms + CASE WHEN s.running_since IS NULL AND NOT s.ad THEN 0 ELSE EXTRACT(EPOCH FROM (now() - s.updated_at)) * 1000 END)::float8 AS aired,
             LEAST(${MAX_RUNTIME_MS}, s.clock_ms + CASE WHEN s.running_since IS NULL THEN 0
                   ELSE (EXTRACT(EPOCH FROM (now() - s.running_since)) * 1000)::int END) AS at
        FROM watch_session_people p
@@ -156,13 +161,15 @@ async function watchersSince(within: number, viewerId: string, couchId: string, 
       at: Number(r.at),
       running: !!r.running,
       ad: !!r.ad,
+      ...(r.copy_ms != null ? { copy: Number(r.copy_ms) } : {}),
+      ...(r.aired != null ? { aired: Math.round(Number(r.aired)) } : {}),
       agoMs: Number(r.ago),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** A watcher as the screen gets it (the season is the one asked about). */
-export const asWatcher = (r: WatcherRow): Watcher => ({ userId: r.userId, name: r.name, episode: r.episode, mode: r.mode, at: r.at, running: r.running, ad: r.ad });
+export const asWatcher = (r: WatcherRow): Watcher => ({ userId: r.userId, name: r.name, episode: r.episode, mode: r.mode, at: r.at, running: r.running, ad: r.ad, ...(r.copy != null ? { copy: r.copy } : {}), ...(r.aired != null ? { aired: r.aired } : {}) });
 
 // ---------- together sessions (step 13 part 3) ----------
 

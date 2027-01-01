@@ -224,7 +224,7 @@ test("a person's lines add up to their number, a way out's with them", () => {
   // Ann was your captain: the moment is worth 1, and brought you 2.
   assert.equal(M.worthOf(idol, night, facts), 1);
   assert.equal(M.paidOf(idol, night, facts), 2);
-  assert.deepEqual(M.broughtBy(night, "Ann"), { points: 2, yours: true, times: 2 });
+  assert.deepEqual(M.broughtBy(night, "Ann"), { points: 2, yours: true, times: 2, captain: true });
   assert.deepEqual(M.broughtBy(night, "Di"), { points: -2, yours: false, times: 1 });
   assert.equal(M.worthOf(idol, null, facts), null);
 });

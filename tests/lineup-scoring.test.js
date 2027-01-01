@@ -39,12 +39,13 @@ test("A9 part 2's parts: their shape, and where each goes", () => {
     assert.deepEqual(at(spec), [], JSON.stringify(spec.score));
     assert.deepEqual(G.specWaitsFor(spec), [], "it plays now");
   }
-  // A captain: more than 1, up to 10, on a lineup only.
+  // A captain: more than 1, up to 10, on a team that scores by what they do (a lineup; best ball: 1186).
   assert.deepEqual(at({ ...CAPTAIN, score: { ...CAPTAIN.score, captain: { times: 1 } } }), ["score.captain"]);
   assert.deepEqual(at({ ...CAPTAIN, score: { ...CAPTAIN.score, captain: { times: 11 } } }), ["score.captain"]);
   assert.deepEqual(at({ ...CAPTAIN, score: { ...CAPTAIN.score, captain: 2 } }), ["score.captain"]);
   assert.deepEqual(at({ ...CAPTAIN, score: { ...CAPTAIN.score, captain: { times: 2, vice: true } } }), ["score.captain.vice"]);
-  assert.deepEqual(at({ ...BEST, score: { ...BEST.score, captain: { times: 2 } } }), ["score.captain"], "best ball has no starters to name");
+  assert.deepEqual(at({ ...BEST, score: { ...BEST.score, captain: { times: 2, rest: true } } }), [], "one of best ball's team");
+  assert.deepEqual(at({ ...CAPTAIN, score: { ...CAPTAIN.score, captain: { times: 2, rest: false, from: 0 } } }), ["score.captain.rest", "score.captain.from"]);
   assert.deepEqual(at({ ...P.outlast, score: { by: "place", captain: { times: 2 } } }), ["score.captain"], "Outlast scores places, not moments");
   // Best ball: 1 to 8 of the team.
   assert.deepEqual(at({ ...BEST, count: { best: 5 } }), ["count.best"]);
@@ -85,7 +86,7 @@ test("A9 part 2's parts: their shape, and where each goes", () => {
 
 test("the settings both ways: each part in its own field, none of them written for a game without it", () => {
   const base = S.defaultState().settings;
-  for (const spec of [CAPTAIN, BEST, REVERSE, timed([{ finale: true, times: 2 }, { phase: "merged", times: 3 }]), { ...BEST, get: { ...BEST.get, own: "shared", order: "blind" } }]) {
+  for (const spec of [CAPTAIN, { ...BEST, score: { ...BEST.score, captain: { times: 3, rest: true, from: 4 } } }, BEST, REVERSE, timed([{ finale: true, times: 2 }, { phase: "merged", times: 3 }]), { ...BEST, get: { ...BEST.get, own: "shared", order: "blind" } }]) {
     const back = G.specOf(G.withSpec(base, spec));
     assert.deepEqual(back, G.fullSpec(spec), JSON.stringify(spec.score));
   }
@@ -99,7 +100,7 @@ test("the settings both ways: each part in its own field, none of them written f
   // Today's games carry none of them, and a spec read back from their settings says none (no stored spec drifts).
   for (const p of Object.values(P)) {
     const st = fields(p);
-    for (const k of ["bestBall", "captainTimes", "pointsTimes", "reverseOrder"]) assert.equal(k in st, false, `${p.preset}: ${k}`);
+    for (const k of ["bestBall", "captainTimes", "captainRest", "captainFrom", "pointsTimes", "reverseOrder"]) assert.equal(k in st, false, `${p.preset}: ${k}`);
     assert.deepEqual(G.specOf(st), p);
   }
   // Back from best ball to a lineup, from reverse to Outlast: the field goes.
@@ -135,7 +136,7 @@ function results(s, n, events, gone) {
   if (gone !== undefined) S.addElimination(s, ep(s, n).id, cid(s, gone), "Voted Out");
 }
 
-test("a captain: named each episode among the starters, carried while they start, double their points, locked with the lineup", () => {
+test("a captain: one of the starters, carried while they start, double their points, locked with the lineup", () => {
   const s = league(CAPTAIN);
   const A = S.ActiveRosterLogic;
   const e1 = ep(s, 1).id;
@@ -146,28 +147,28 @@ test("a captain: named each episode among the starters, carried while they start
   assert.equal(A.validateCaptain(s, e1, "ann", cid(s, 4)), "Your captain is one of your starters");
   assert.ok(A.setCaptain(s, e1, "ann", cid(s, 0)));
   assert.ok(A.setLineup(s, e1, "bo", [cid(s, 4), cid(s, 5)]));
-  // Episode 1: ann's captain wins immunity (3 x 2) and her other starter finds an idol (2); bo's captain-less 3 and -0.5.
+  // Episode 1: ann's captain wins immunity (3 x 2) and her other starter finds an idol (2); bo named nobody, so the first of his (no order kept) is captain: 3 x 2 and -0.5.
   results(s, 1, [[0, "individualImmunity"], [1, "idolFound"], [4, "individualImmunity"], [5, "satOut"]]);
   assert.equal(score(s, "ann"), 16);
-  assert.equal(score(s, "bo"), 5);
+  assert.equal(score(s, "bo"), 11);
   assert.equal(A.setCaptain(s, e1, "ann", cid(s, 1)), false, "locked once it has results");
   // Episode 2: nobody names anyone; ann's captain carries (she still starts), and a negative doubles too.
   results(s, 2, [[0, "satOut"], [1, "individualImmunity"]]);
   assert.equal(A.captainFor(s, ep(s, 2).id, "ann"), cid(s, 0));
   assert.equal(score(s, "ann"), 16 - 2 + 6);
-  // Episode 3: ann benches her captain; the armband comes off with it (nobody counts double), and stays off.
+  // Episode 3: ann benches her captain; the next of hers who's starting is captain (1186), and the one she named is kept for when they start again.
   const e3 = ep(s, 3).id;
   assert.ok(A.setCaptain(s, e3, "ann", cid(s, 0)));
   assert.ok(A.setLineup(s, e3, "ann", [cid(s, 1), cid(s, 2)]));
-  assert.equal(s.episodes.find((e) => e.id === e3).captains.ann, null);
-  assert.equal(A.captainFor(s, e3, "ann"), null);
+  assert.equal(s.episodes.find((e) => e.id === e3).captains.ann, cid(s, 0));
+  assert.equal(A.captainFor(s, e3, "ann"), cid(s, 1));
   results(s, 3, [[1, "individualImmunity"]]);
-  assert.equal(score(s, "ann"), 20 + 6);
-  // Episode 4: bo names his (null clears it again; a game with no captain refuses one).
+  assert.equal(score(s, "ann"), 20 + 12);
+  // Episode 4: bo names his (null is back to the first of his; a game with no captain refuses one).
   const e4 = ep(s, 4).id;
   assert.ok(A.setCaptain(s, e4, "bo", cid(s, 5)));
   assert.ok(A.setCaptain(s, e4, "bo", null));
-  assert.equal(A.captainFor(s, e4, "bo"), null);
+  assert.equal(A.captainFor(s, e4, "bo"), cid(s, 4));
   assert.ok(A.setCaptain(s, e4, "bo", cid(s, 4)));
   const line = A.episodeScore(s, ep(s, 4), "bo");
   assert.deepEqual(line.lines.map((l) => [l.castawayId, l.captain, l.counted]), [[cid(s, 4), true, true], [cid(s, 5), false, true]]);
@@ -304,7 +305,7 @@ test("How it works says each one", () => {
   const ctx = { show: "Survivor 51", castaway: "castaway", phases: [{ id: "merged", name: "Merged" }] };
   const d = (spec) => G.describeSpec(spec, ctx);
   assert.match(d(CAPTAIN).sentence, /one of them a captain who scores double/);
-  assert.ok(d(CAPTAIN).rules.some((r) => /Name one of your starters captain each episode: their points count double\./.test(r)));
+  assert.ok(d(CAPTAIN).rules.some((r) => /Your captain scores double\. It's your first pick who's starting, until you choose somebody else\./.test(r)));
   assert.match(d(BEST).sentence, /their best 2 count each episode/);
   assert.ok(d(BEST).rules.some((r) => /your best two count, whoever they are: no lineups to set/.test(r)));
   assert.equal(d(REVERSE).name, null, "reverse isn't Outlast");

@@ -23,8 +23,9 @@ export type WatchMode = "stream" | "live";
 /** One person's adding or confirming of a result. */
 export interface LiveTap {
   userId: string;
-  /** Where their clock was, ms into the episode. */
+  /** Where their clock was, ms into the episode; read for somebody on another kind of copy, where that is on theirs (two-copies.ts), and `minute` is its own. */
   at: number;
+  minute?: number;
   mode: WatchMode;
   /** When they did it (ms since 1970): the latest confirmation counts in a split. */
   confirmedAt: number;

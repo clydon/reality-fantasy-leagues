@@ -272,7 +272,7 @@ function heroOf(g: GameView, page: GamePage, main: MainBlock, phase: Phase, ctx:
         const out = !!c?.knocked;
         const line = out ? `Out ${epShort(E)} ${c?.out ?? ""}`.trim() : g.lineup && !g.lineup.locked ? (starters.has(id) ? "Starting" : "Bench") : c?.points != null ? `${c.points} pts` : null;
         const captain = g.twists?.captain?.castawayId === id;
-        return castFace(c, id, { line: captain && !out ? `Captain ×${g.twists!.captain!.times}` : line, out, on: !!g.lineup && !g.lineup.locked && starters.has(id), badge: out ? { text: "Out", tone: "live" } : captain ? { text: "C", tone: "you" } : null });
+        return castFace(c, id, { line: captain && !out ? `Captain ×${g.twists!.captain!.times}` : line, out, on: !!g.lineup && !g.lineup.locked && starters.has(id), badge: out ? { text: "Out", tone: "live" } : captain ? { text: `×${g.twists!.captain!.times}`, tone: "you" } : null });
       });
       return { ...blank, n: String(you.total), label: main === "worth" ? "Worth" : g.early != null ? "So far" : "Points", sub, faces: team };
     }

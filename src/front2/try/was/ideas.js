@@ -13,7 +13,6 @@ export const IDEAS = [
   { show: "survivor", kind: "draft", words: "Draft three. Lose one and take anybody you like, but they only score half", name: "Half-price help", how: "Draft three · replacements score half" },
   { show: "survivor", kind: "draft", words: "Reverse draft. The sooner yours go home, the more you score", name: "Worst team wins", how: "Draft three · first one out pays most" },
   { show: "survivor", kind: "draft", any: "all", words: "No minus points. My mom’s playing", name: "Mom rules", how: "Draft five · nothing costs points" },
-  { show: "traitors", kind: "secret", words: "Two of us are secretly traitors, and want everybody else’s people gone", name: "Secret traitors", how: "Draft three · two of you are lying" },
   { show: "traitors", kind: "together", words: "We’ve got five lives between us. Every banishing nobody saw coming costs one", name: "Five lives", how: "All of you together · keep one to win" },
   { show: "traitors", kind: "together", words: "One league across Survivor and The Traitors", name: "Both shows", how: "Two shows · the points add up" },
   { show: "belowdeck", kind: "guess", words: "Every week, does somebody cry?", name: "Tears", how: "Yes or no · a point when you’re right" },

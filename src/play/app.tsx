@@ -5,7 +5,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { startWord } from "../lib/sports/make-game";
-import { gameDay, gameOf, hourOf, nextOn, onNow, playedBack, soonOf, tonightOf, weeksOf, type Board, type Card } from "./board";
+import { gameDay, gameOf, hourOf, nextOn, onNow, playable, playedBack, soonOf, tonightOf, weeksOf, type Board, type Card } from "./board";
 import { useCode } from "./code";
 import type { Offer } from "./door";
 import { DoorPage } from "./landing/landing";
@@ -91,7 +91,7 @@ async function readList(now: number): Promise<List> {
   };
   await Promise.all([before(), after()]);
   list.back.sort((x, y) => y.starts - x.starts);
-  return { ...list, soon: list.live.length ? null : soonOf(list.next, now) };
+  return { ...list, soon: playable(list.live).length ? null : soonOf(list.next, now) };
 }
 
 function useList(on: boolean, /** Asked for again, by a tap. */ again: number): List | null {
@@ -286,7 +286,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
   }, []);
   const offer = useMemo<Offer | null>(() => {
     if (!list || event || where.at !== "door" || (rooms && !lobbies)) return null;
-    const live = [...list.live];
+    const live = playable(list.live);
     const back = toPlay(list);
     // One you're in the middle of leads, if it can still be played.
     const saved = lastGame();

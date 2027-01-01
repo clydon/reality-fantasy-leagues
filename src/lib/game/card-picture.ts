@@ -177,8 +177,9 @@ function familyOf(g: GameView): Picture | null {
 
   // A lineup, a team whose best count, or a night's picks: its people an episode. A whole team that always counts has nobody to leave out.
   const how: Weekly["how"] = g.plays.blocks.includes("picks") ? "pick" : facts.start != null ? "start" : "best";
-  // Slots, a captain and a group's points have rules of their own about who could have played, so only a plain bench is priced.
-  const plain = how === "start" && facts.captainTimes == null && !g.slotPlan && facts.closes !== "game";
+  // Slots and a group's points have rules of their own about who could have played, so only a plain bench is priced. (A captain's points are in as they counted: whoever sat
+  // against the lowest who played, as a person's page and the season's "Left on the bench" say it.)
+  const plain = how === "start" && !g.slotPlan && facts.closes !== "game";
   const weekly: Weekly = {
     how,
     weeks: each((r) => at(r.weeks).map((w) => w && weekOf(w, plain ? facts.start : null))),

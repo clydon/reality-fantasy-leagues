@@ -1,11 +1,11 @@
 "use client";
 
-import { Peek } from "@/new/face/peek";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { waitingWords } from "./waiting-words";
 import { BellRing, Bot as BotIcon, Check, ChevronLeft, ChevronRight, Plus, Shuffle, X } from "lucide-react";
 import { OptionsButton } from "../ui/options";
 import { Hearts } from "../ui/hearts";
+import { CaptainDoor, CaptainTag } from "../ui/captain";
 import { FitLine, FitName } from "../ui/fit-line";
 import { epName, yourTeam } from "@/lib/game/show-words";
 import { missedMove } from "@/lib/game/due-words.js";
@@ -1067,7 +1067,7 @@ function lockWords(p: LeagueProps): string {
 
 /** My team for a lineup game (ESPN's My Team): who's starting for the upcoming episode, the empty spot and why, the bench, who went home
  *  and is still on the team after them; each with their season, last episode and a spark of the last five. Swap, Start and Edit lineup open the lineup sheet
- *  (Your moves): there's no in-place swap. The captain under it. */
+ *  (Your moves): there's no in-place swap. Your captain under it. */
 function LineupEntry(p: LeagueProps) {
   const { show, wg, drill } = p;
   const L = wg.lineup!;
@@ -1097,8 +1097,8 @@ function LineupEntry(p: LeagueProps) {
   const editable = !L.locked && !started && !wg.revealFirst;
   const edit = () => openMove("lineup", wg.leagueId);
   // Swap and Start in place (piece 6, games-intent.md §4 "Its controls"): the first tap lifts a row, the second on the other side saves,
-  // and the toast's Undo puts the lineup back. A captain, blind backups or group slots keep the sheet (its button below).
-  const inPlace = editable && !wg.twists?.captain && !L.blind && !wg.twists?.slots?.length && !wg.twists?.offered;
+  // and the toast's Undo puts the lineup back. Blind backups or group slots keep the sheet (its button below). (A captain benched is the next pick who starts, and is captain again back in: the server's rule.)
+  const inPlace = editable && !L.blind && !wg.twists?.slots?.length && !wg.twists?.offered;
   const [lift, setLift] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // What a lift means, for a screen reader (the row's button says the trade; this polite line says what's next).
@@ -1117,19 +1117,6 @@ function LineupEntry(p: LeagueProps) {
       toast(words, same ? {} : { label: back ?? "Put it back", undo: () => void write.lineup(wg.leagueId, L.epId, wg.playerId, was).then(after, (e) => toast.quiet(`Not undone: ${(e as Error).message}`)) });
       setSaid("");
       if (focusId) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-lineup-row="${focusId}"] [data-lineup-act]`)?.focus());
-    } catch (e) {
-      toast.quiet(`Not saved: ${(e as Error).message}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-  // The captain, one tap on a starter (lane 7 part 17), the lineup as it is; Undo leaves nobody, and the ask is back.
-  const pickCaptain = async (id: string) => {
-    setBusy(true);
-    try {
-      await write.lineup(wg.leagueId, L.epId, wg.playerId, L.starters, id);
-      await after();
-      toast(`${nameOf(id)} is your captain`, { undo: () => void write.lineup(wg.leagueId, L.epId, wg.playerId, L.starters, null).then(after, (e) => toast.quiet(`Not undone: ${(e as Error).message}`)) });
     } catch (e) {
       toast.quiet(`Not saved: ${(e as Error).message}`);
     } finally {
@@ -1183,8 +1170,7 @@ function LineupEntry(p: LeagueProps) {
           <span className="relative block">
             <Face src={c.photo} name={c.name} className={`size-11 rounded-[2px] text-body ${c.left ? "grayscale" : ""}`} />
             {c.tribe?.colour && !c.left && <i aria-hidden data-tribe-edge className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: c.tribe.colour }} />}
-            {/* The captain (lane 2, l2-shape.md §G; BACKLOG 575.3): a quiet "×2" tag on the face's corner, never a white block. */}
-            {wg.twists?.captain?.castawayId === c.id && <b data-capt className="type-num absolute -right-1 -top-1 rounded-[2px] bg-quiet-tag px-1 text-badge leading-[16px] text-foreground">×{wg.twists.captain.times ?? 2}</b>}
+            {wg.twists?.captain?.castawayId === c.id && !c.left && !wg.done && <CaptainTag times={wg.twists.captain.times} />}
           </span>
         </button>
         <span className="min-w-0">
@@ -1195,7 +1181,7 @@ function LineupEntry(p: LeagueProps) {
             {/* The season's points only: the last episode is the spark's last bar and Your season's (PFD 3: My team over its 80 words). */}
           {/* Two lines at most, never an ellipsis over the episode's split (the captain's "Captain · 7.5 points · +2 Ep 5" at 390). */}
           <small className="line-clamp-2 block text-detail text-muted-foreground">
-            {wg.twists?.captain?.castawayId === c.id && !c.left && <span className="font-semibold text-foreground">Captain · </span>}
+            {wg.twists?.captain?.castawayId === c.id && !c.left && !wg.done && <span className="font-semibold text-foreground">Captain · </span>}
             {c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : wg.market?.price[c.id] ? marketWords(wg.market.price[c.id], epName(show.words, wg.market.through, "short")) : !scored ? `Plays ${epName(show.words, L.episode, "short")}` : <SplitLine total={c.points ?? 0} weeks={scoringWeeks(cw, c.id)} words={show.words} />}
             {!c.left && hasTooWords(wg, c.id) ? ` · ${hasTooWords(wg, c.id)}` : ""}
           </small>
@@ -1259,9 +1245,6 @@ function LineupEntry(p: LeagueProps) {
           <br />
           {twistWhy(tw.twist, tw.next!.episode - 1, chooser, tw.next!.tied)}{tw.next!.tied ? "," : ""} and chooses for everyone{tw.next!.closesAt ? ` · no choice by ${lockTime(Date.parse(tw.next!.closesAt))}, no twist` : ""}
         </p>
-      )}
-      {L.captainless && editable && cap && show.header?.seasonId && (
-        <CaptainAsk seasonId={show.header.seasonId} game={wg.leagueId} was={L.captainWas ? `${nameOf(L.captainWas.id)}${L.captainWas.out ? " went home" : "'s on your bench"}` : null} times={cap.times} busy={busy} also={times > 1 ? `×${num(cap.times * times)} in ${epName(show.words, L.episode, "short")}` : null} of={starters.map((c) => ({ id: c.id, name: firstName(c.name), full: c.name, photo: c.photo, line: plural(c.points ?? 0, "point") }))} onPick={(id) => void pickCaptain(id)} />
       )}
       {!missed && <p className="mb-1.5 mt-1.5 flex items-baseline gap-2 type-label text-muted-foreground">
         <span className="min-w-0 flex-1">
@@ -1333,6 +1316,8 @@ function LineupEntry(p: LeagueProps) {
             </div>
           );
         })()}
+      {/* Your captain, straight under the people who are playing (only one of them can be it), and what else multiplies what they score this episode (slice 5); Change, one tap (BACKLOG 1186). */}
+      {!wg.done && !missed && <CaptainDoor g={wg} words={show.words} note={cap && times > 1 ? `×${num(cap.times * times)} with ${epName(show.words, L.episode, "short")}'s ×${num(times)}` : null} />}
       {bench.length > 0 && (
         <>
           <p className="mb-1.5 mt-4 type-label text-muted-foreground">{missed ? `Your ${yourTeam(show.words)}` : "Bench"}</p>
@@ -1342,23 +1327,8 @@ function LineupEntry(p: LeagueProps) {
       {/* Your group slots (slice 6): a row each under the lineup, filled or waiting on the slot block above. */}
       <SlotRows wg={wg} group={show.header?.show.terms.tribe ?? null} />
       {gone.length > 0 && <GoneList>{gone.map((c) => row(c, null))}</GoneList>}
-      {/* The captain line, under the lineup: what the captain counts this episode, everything that multiplies it said once (slice 5). */}
-      {cap && !(L.captainless && editable) && (
-        <p data-page-captain className="mt-2.5 text-detail leading-snug text-muted-foreground">
-          {cap.castawayId ? (
-            <>
-              <b className="text-row text-foreground">
-                {firstName(castOf(cap.castawayId)?.name)} counts ×{num(cap.times * times)} in {epName(show.words, L.episode, "short")}
-              </b>
-              {` · captain ×${num(cap.times)}${times > 1 ? ` and the episode's ×${num(times)}` : ""}${tw && tw.next!.choice ? ` · ×${num(cap.times * times * (tw.twist.of.find((o) => o.id === tw.next!.choice)?.times ?? 1))} with your ${tw.twist.of.find((o) => o.id === tw.next!.choice)?.name.toLowerCase() ?? "twist"}` : tw ? ` · ×${num(cap.times * times * Math.max(...tw.twist.of.map((o) => o.times)))} if the twist doubles it` : ""}`}
-            </>
-          ) : (
-            "No captain yet: pick one in your lineup"
-          )}
-        </p>
-      )}
       {/* Due with a full lineup shown, the one yellow says who starts and saves it; set, Best lately's swap while it's better; the
-          sheet stays for what the card can't do in place (a captain, blind backups, group slots) and a lineup that isn't full. */}
+          sheet stays for what the card can't do in place (blind backups, group slots) and a lineup that isn't full. */}
       {editable && inPlace && n.state === "due" && starters.length === L.slots ? (
         // One yellow a screen (piece 6's critique, P1): somebody to replace holds it, so this one is grey then.
         <button type="button" data-edit-lineup="save" disabled={busy} onClick={() => void setStarters(L.starters, `${and(L.starters.map(nameOf))} start`, null)} className={`nd-press mt-3.5 flex min-h-[52px] w-full items-center justify-center rounded-[3px] px-4 text-center text-row font-bold leading-tight ${owesNow ? "bg-secondary text-foreground" : "bg-chyron text-chyron-foreground"}`}>
@@ -1373,39 +1343,12 @@ function LineupEntry(p: LeagueProps) {
         )
       ) : (
         editable && (
-          <button type="button" data-edit-lineup onClick={edit} className={`nd-press mt-3.5 flex h-[50px] w-full items-center justify-center rounded-[3px] text-row font-bold ${n.state === "due" && !L.captainless && (fillable > 0 || !owesNow) ? "bg-chyron text-chyron-foreground" : "bg-secondary text-foreground"}`}>
-            {n.state === "due" && !L.captainless ? "Set your lineup" : "Edit lineup"}
+          <button type="button" data-edit-lineup onClick={edit} className={`nd-press mt-3.5 flex h-[50px] w-full items-center justify-center rounded-[3px] text-row font-bold ${n.state === "due" && (fillable > 0 || !owesNow) ? "bg-chyron text-chyron-foreground" : "bg-secondary text-foreground"}`}>
+            {n.state === "due" ? "Set your lineup" : "Edit lineup"}
           </button>
         )
       )}
     </Panel>
-  );
-}
-
-/** Everyone's in and nobody is the captain: who scores double, asked where the lineup is, a tap on one of them (lane 7 part 17). */
-function CaptainAsk({ seasonId, game, of, times, also, was, busy, onPick }: { /** Why it's asked again: who was, and what became of them. */ was: string | null; /** An episode that counts more itself: what it comes to ("×4 in Ep 6"). */ also: string | null; seasonId: string; game: string; of: { id: string; name: string; full: string; photo: string | null; line: string }[]; times: number; busy: boolean; onPick: (id: string) => void }) {
-  return (
-    <div data-pick-captain className="mb-3 mt-3" role="group" aria-label="Pick a captain">
-      <b className="type-head flex items-center gap-2">
-        <i aria-hidden className="size-2 flex-none rounded-full bg-chyron-line" />
-        Pick a captain
-      </b>
-      <small className="block text-detail text-muted-foreground">{was ? `${was}. ` : ""}{[times === 2 ? "Yours scores double" : times === 3 ? "Yours scores triple" : `Yours scores ×${num(times)}`, also].filter(Boolean).join(", ")}</small>
-      <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-        {of.map((c) => (
-          <div key={c.id} className="relative min-w-0">
-            <button type="button" data-captain-pick={c.id} disabled={busy} onClick={() => onPick(c.id)} className="w-full nd-press flex min-w-0 flex-col items-center gap-1 rounded-[4px] bg-secondary px-1 py-2.5 text-center">
-              <Face src={c.photo} name={c.name} className="size-14 rounded-[3px]" />
-              <b className="type-row block w-full leading-tight">
-                <FitName px={15}>{c.name}</FitName>
-              </b>
-              <small className="block text-detail text-muted-foreground">{c.line}</small>
-            </button>
-            <Peek seasonId={seasonId} who={{ name: c.full, photo: c.photo }} called={c.name} game={game} choose={{ label: `Make ${c.name} captain`, off: busy, onChoose: () => onPick(c.id) }} />
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -1449,16 +1392,22 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   // The finale call, while it isn't yours to make yet (it opens once you've seen the episode before the finale): not open, not made.
   const finaleQ = wg.page.questions.find((q) => q.lock === "finale" && q.section === "once");
   const callBefore = finaleQ && !wg.over && !wg.cast.some((c) => c.won) && !(wg.sheet && wg.sheet.of > 0) && wg.through < episodesOf(show) - 1 ? { ask: finaleQ.ask, points: finaleQ.points ?? 0 } : null;
+  const capt = !wg.over ? (wg.twists?.captain ?? null) : null;
+  const isCap = (id: string) => capt?.castawayId === id;
   const row = (c: (typeof team)[number]) => (
     <div key={c.id} className={`grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 ${!stayed(c) && !c.won ? "text-muted-foreground [&>*:first-child]:opacity-45" : ""}`}>
       <button type="button" aria-label={c.name} onClick={() => drill.open({ kind: "cast", id: c.id })}>
-        <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-body ${!stayed(c) && !c.won ? "grayscale" : ""}`} />
+        <span className="relative block size-11 overflow-hidden rounded-[8px]">
+          <Face src={c.photo} name={c.name} className={`size-11 text-body ${!stayed(c) && !c.won ? "grayscale" : ""}`} />
+          {isCap(c.id) && <CaptainTag times={capt!.times} />}
+        </span>
       </button>
       <span className="min-w-0">
         <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full text-left text-body font-semibold leading-tight">
           {c.name}
         </button>
         <small className="text-detail text-muted-foreground">
+          {isCap(c.id) && <span className="font-semibold text-foreground">Captain · </span>}
           {/* "points", never "pts" (the plan's batch, rule 7; lane 3 on Your team). */}
           {wg.season?.places?.[c.id] && (
             <>
@@ -1501,6 +1450,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
         </p>
       )}
       {inn.map(row)}
+      {!wg.over && <CaptainDoor g={wg} words={show.words} />}
       {gone.length > 0 && <GoneList>{gone.map(row)}</GoneList>}
       {/* The finale call before it opens (round e3o: a seat that couldn't make it yet was never told it existed): one quiet line. */}
       {outlast && callBefore && (
@@ -1879,7 +1829,10 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
                   return (
                     // A 28px face at 2px, its first name under it, the points under that (games-shape §6; faces always with names).
                     <span key={x.id} data-box-face={firstName(c?.name)} className="grid min-w-10 justify-items-center gap-0.5">
-                      <Face src={c?.photo ?? null} name={c?.name} className={`size-7 rounded-[2px] text-[12px] ${c?.left && (c.out ?? 99) <= ep ? "grayscale" : ""}`} />
+                      <span className="relative block">
+                        <Face src={c?.photo ?? null} name={c?.name} className={`size-7 rounded-[2px] text-[12px] ${c?.left && (c.out ?? 99) <= ep ? "grayscale" : ""}`} />
+                        {x.captain && <CaptainTag times={x.captain} size="small" />}
+                      </span>
                       <small className={compact ? "whitespace-nowrap text-badge font-semibold leading-tight text-muted-foreground" : "type-kicker min-w-0 max-w-full text-center text-muted-foreground"}>{compact ? firstName(c?.name) : <FitName px={11}>{firstName(c?.name)}</FitName>}</small>
                       <small className={`type-num text-[12px] ${x.pts > 0 ? "text-good" : "text-muted-foreground"}`}>{x.pts ? signed(x.pts) : "0"}</small>
                     </span>
@@ -2510,7 +2463,10 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
   const slot = (x: (typeof a)[number] | undefined) =>
     x ? (
       <button type="button" onClick={() => drill.open({ kind: "cast", id: x.id, episode: l?.episode })} className="grid min-w-0 grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-x-1.5 text-left">
-        <Face src={castOf(x.id)?.photo ?? null} name={castOf(x.id)?.name} className="size-9 rounded-[8px] text-detail" />
+        <span className="relative block overflow-hidden rounded-[8px]">
+          <Face src={castOf(x.id)?.photo ?? null} name={castOf(x.id)?.name} className="size-9 text-detail" />
+          {x.captain && <CaptainTag times={x.captain} size="small" />}
+        </span>
         <span className="min-w-0">
           <b className="block text-[13.5px]">
             <FitName px={13.5}>{firstName(castOf(x.id)?.name)}</FitName>

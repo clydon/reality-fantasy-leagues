@@ -23,7 +23,6 @@ const IS = {
   "Fourth judge": "p5",
   "The judges’ points": "w046",
   "Half-price help": "p27",
-  "Secret traitors": "s24",
   "Worst team wins": "s07",
   Tears: [{ show: "Below Deck", rulebook: "belowDeck" }, { ...answers, ask: [{ id: "cry", ask: "Does somebody cry?", answer: "yesNo", points: 1, asked: "each", settle: { by: "couch" } }] }],
   "Office pool": [{ sport: "football", league: "nfl", cadence: "week" }, { preset: "survival-pool", get: { by: "pick" }, score: { by: "survive", lives: 1 }, rank: { by: "standing" } }],

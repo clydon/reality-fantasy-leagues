@@ -1369,6 +1369,7 @@ class ScoringLogic {
       return { locked, banked };
     };
     const running = new Map(players.map(p => [p.id, 0]));
+    const captains = new Map();
     const slots = !outlast && GroupSlotLogic.config(state) ? GroupSlotLogic.index(state) : undefined;
     // What only the series reads: the side bets settled in the episodes walked, finale predictions from the finale's episode on, a
     // handicap's points through each episode.
@@ -1411,7 +1412,7 @@ class ScoringLogic {
         // L3 part 2: a game scored by a sport's stats, its episode's stat lines (ActiveRosterLogic.episodeScored).
         const scored = ActiveRosterLogic.episodeScored(state, ep);
         if(scored){
-          const pre = { times: ActiveRosterLogic.timesFor(state, ep.number), slots, scored, joined, stints: stintsOf };
+          const pre = { times: ActiveRosterLogic.timesFor(state, ep.number), slots, scored, joined, stints: stintsOf, captains };
           players.forEach(p => running.set(p.id, Seq.add(running.get(p.id), ActiveRosterLogic.episodeScore(state, ep, p.id, pre).total)));
         }
       }
@@ -3166,6 +3167,7 @@ class BlindDraftLogic {
   // blind_draft_picks by the caller inside the same transaction that holds the league row lock.
   // Uses addOwner (not setOwner) because shared mode is the whole point -- several players can and
   // will land on the same castaway.
+  // Each seat's picks land in the order they made them (1186: PickOrder), which the sheet sends them in.
   static reveal(state, picksByPlayer, revealedAt){
     if(BlindDraftLogic.isRevealed(state)) return false;
     // A10 part 4: keepers lock before the reveal (the server's writes lock them as the draft opens); keepers that filled every
@@ -3186,6 +3188,7 @@ class BlindDraftLogic {
         assigned++;
         if(prices) paid[playerId] = roundPoints((paid[playerId] || 0) + (prices.get(castawayId) || 0));
       });
+      PickOrder.keep(state, playerId, picksByPlayer[playerId]);
     });
     if(!state.blindDraft) state.blindDraft = { lockedPlayerIds: [], revealedAt: null };
     state.blindDraft.revealedAt = revealedAt || new Date().toISOString();
@@ -5067,6 +5070,29 @@ class SquaresScoringStrategy {
     return rows.sort((a, b) => b.total - a.total);
   }
 }
+// ---------- PickOrder: the order a seat picked its team in (BACKLOG 1186) ----------
+// What a team's captain goes by until somebody's named, and a first lineup and a bench as they fill. A draft by turns, a draw and an auction have it in
+// their log (state.draftLog). A team made any other way had none: a private draft's sheet, a team of its own at its own pace, a late joiner's, one it was
+// given; each keeps it on the seat as it lands (player.teamOrder). Kept, never worked out again: nothing that happens later changes who was picked first.
+class PickOrder {
+  /** A seat's picks as they land, after any it has already. */
+  static keep(state, playerId, ids){
+    const p = Core.getPlayer(state, playerId);
+    if(!p || !Array.isArray(ids) || !ids.length) return;
+    p.teamOrder = [...new Set([...(Array.isArray(p.teamOrder) ? p.teamOrder : []), ...ids])];
+  }
+  /** Whom it drafted, first pick first: [] where nothing kept it (a team made before this was). */
+  static drafted(state, playerId){
+    const p = Core.getPlayer(state, playerId);
+    const log = (state.draftLog || []).filter(e => e.playerId === playerId).sort((a, b) => a.n - b.n).map(e => e.castawayId);
+    return [...new Set([...log, ...((p && p.teamOrder) || [])])];
+  }
+  /** Everyone it has picked: its keepers, whom it drafted, then whoever has come in since, in the order they came. */
+  static of(state, playerId){
+    const since = ((state.midSeason && state.midSeason.log) || []).filter(tx => tx.playerId === playerId && tx.addedCastawayId).map(tx => tx.addedCastawayId);
+    return [...new Set([...KeeperLogic.keptIds(state, playerId), ...PickOrder.drafted(state, playerId), ...since])];
+  }
+}
 // A game whose lineups score moments: by the show's moments, or by a sport's stats (L3 part 2: its stat lines as its moments).
 const lineupScores = g => g.score.by === 'moments' || g.score.by === 'stats';
 
@@ -5179,19 +5205,21 @@ class ActiveRosterLogic {
     const g = gameOf(state);
     return g.get.by === 'draft' && g.count && g.count.best ? g.count.best : 0;
   }
-  // A lineup's captain (the spec's score.captain): what their points multiply by, else 0 (no captain in this game). BACKLOG 471 (13):
-  // a sport's draft whose whole team counts has one too, anyone on the team (StatsLogic.wholeTeam: DraftKings' Showdown captain).
+  // A team's captain (the spec's score.captain): what their points multiply by, else 0 (no captain in this game). One of a lineup's
+  // starters, or anyone on a team with no lineup: a sport's that all counts (BACKLOG 471, 13: DraftKings' Showdown captain), and best
+  // ball's (1186: doubled first, then the best few count).
   static captainTimes(state){
     const g = gameOf(state);
-    return lineupScores(g) && g.score.captain && ((g.count && g.count.start) || StatsLogic.wholeTeam(state)) ? g.score.captain.times : 0;
+    return lineupScores(g) && g.score.captain && ((g.count && g.count.start) || ActiveRosterLogic.bestOf(state) || StatsLogic.wholeTeam(state)) ? g.score.captain.times : 0;
   }
   // Whether the game's lineups score any way but plainly (a captain, best ball, points that multiply by when, group slots: A10
   // part 1): compute's own path. A plain lineup keeps the arithmetic it always had.
-  static combines(state){
+  // `but` 'captain': by anything besides one.
+  static combines(state, but){
     const g = gameOf(state);
     // L3 part 2: a sport's stats always (their lines are no moments of the show's to list).
     if(g.score.by === 'stats') return true;
-    return g.score.by === 'moments' && (!!ActiveRosterLogic.bestOf(state) || !!ActiveRosterLogic.captainTimes(state) || Array.isArray(g.score.times) || !!GroupSlotLogic.config(state) || !!joinedFactors(state) || !!TwistLogic.of(state));
+    return g.score.by === 'moments' && (!!ActiveRosterLogic.bestOf(state) || (but !== 'captain' && !!ActiveRosterLogic.captainTimes(state)) || Array.isArray(g.score.times) || !!GroupSlotLogic.config(state) || !!joinedFactors(state) || !!TwistLogic.of(state));
   }
   // What an episode's points multiply by (the spec's score.times): each window it's in, together -- an episode, a run of them,
   // a phase of the season, the finale -- else 1. A phase counts from where data says it starts (state.phaseStarts, the desk's:
@@ -5263,7 +5291,8 @@ class ActiveRosterLogic {
   // captain, times, slots }. A lineup's starters, a captain's points times its multiplier; best ball's whole team, its best n
   // counted; a game's group slots (A10 part 1: GroupSlotLogic.episodeLines, each slot's group's points); and the episode's own
   // multiplier (timesFor) on all of it. `pre`: what the caller has worked out already for the episode (compute, every player):
-  // its multiplier, its moments at the game's points (`scored`: scoredEvents; else its `events`, scored here), group slots' index.
+  // its multiplier, its moments at the game's points (`scored`: scoredEvents; else its `events`, scored here), group slots' index,
+  // and the captains it has worked out so far (`captains`, a Map: captainFor).
   // The scoring sequence's steps 1 to 4 for one seat and one episode (C2 part 1): what counts (the starters, or best ball's whole
   // team), each holding's moments, times its captain's and the episode's multiplier (C3: and the factor for how it joined, where the
   // game has one: `pre.joined`, `pre.stints` the walk's), then best ball's best n with the group slots' lines beside them.
@@ -5278,8 +5307,7 @@ class ActiveRosterLogic {
     const each = !team && gameOf(state).get.by !== 'pick' && ep.statGames && typeof ep.statGames === 'object' ? ActiveRosterLogic.gameHeld(state, ep, playerId) : null;
     const held = gameOf(state).get.by === 'pick' ? PickEmLogic.picked(PickEmLogic.pickFor(state, ep.id, playerId)) : team ? ActiveRosterLogic.teamFor(state, ep, playerId) : each ? [...each.values()].flatMap(s => [...s]) : ActiveRosterLogic.lineupFor(state, ep.id, playerId);
     const ids = [...new Set(held)];
-    // A whole team's captain (BACKLOG 471, 13) as a lineup's: best ball has none (captainTimes 0).
-    const captain = ActiveRosterLogic.captainFor(state, ep.id, playerId);
+    const captain = ActiveRosterLogic.captainFor(state, ep.id, playerId, pre && pre.captains);
     const times = pre && pre.times !== undefined ? pre.times : ActiveRosterLogic.timesFor(state, ep.number);
     const scored = each ? StatsLogic.scoredByGame(state, ep).flatMap(([event, moments]) => moments.filter(m => each.get(event).has(m.castawayId)))
       : (pre && pre.scored) || ActiveRosterLogic.episodeScored(state, ep, pre && pre.events) || [];
@@ -5424,8 +5452,7 @@ class ActiveRosterLogic {
   static benchFill(state, ep, playerId, held, kept, vacated){
     const from = state.settings && state.settings.benchFill;
     if(!Number.isInteger(from) || ep.number < from || !(vacated > 0)) return [];
-    const order = new Map();
-    (state.draftLog || []).forEach((e, i) => { if(e.playerId === playerId && !order.has(e.castawayId)) order.set(e.castawayId, i); });
+    const order = new Map(PickOrder.drafted(state, playerId).map((id, i) => [id, i]));
     const bench = [...held]
       .filter(cid => !kept.includes(cid) && ActiveRosterLogic.carriesInto(state, cid, playerId, ep.number, held))
       .sort((a, b) => (order.has(a) ? order.get(a) : Infinity) - (order.has(b) ? order.get(b) : Infinity));
@@ -5598,61 +5625,85 @@ class ActiveRosterLogic {
     ep.lineups[playerId] = [...castawayIds];
     // BACKLOG 469 (h): set by the seat now, no longer the one its draft filled (bot-logic.js draftFill marks that one after this).
     if(ep.draftFilled && ep.draftFilled[playerId]) delete ep.draftFilled[playerId];
-    // A captain named for this episode is one of its starters: benching them takes the armband off.
-    if(ep.captains && ep.captains[playerId] && !castawayIds.includes(ep.captains[playerId])) ep.captains[playerId] = null;
     return true;
   }
 
-  // ---- a lineup's captain (A9 part 2: the spec's score.captain) ----
-  // Stored per episode like the lineup it's one of (`episode.captains[playerId] = castawayId`, null for none), and locked with
-  // it. Nobody named for an episode: the last one they named before it carries, as a lineup does (the Fan Who Forgets), and either
-  // way only while they're in that episode's lineup (a captain benched or gone counts as none).
-  static captainFor(state, epId, playerId){
+  // ---- a team's captain (A9 part 2: the spec's score.captain; BACKLOG 1186: one rule for every kind of game) ----
+  // There's always one, and nobody has to do anything: until a seat names somebody it's the first it picked who's playing that episode
+  // (PickOrder: the order it picked in, never points so far, which would give everybody the same captain and could change who it was
+  // when a result's put right). Whoever it names stays captain until it names another; an episode they've gone home before, or sit out
+  // of its lineup, is its next pick's who's playing.
+  //
+  // Named per episode, like the lineup (`episode.captains[playerId] = castawayId`; null: back to its first pick), and locked with it.
+  //
+  // score.captain.rest (on with a captain switched on, until it's taken off): nobody is a seat's captain two episodes in a row, named or not, unless
+  // they're the only one it has playing. score.captain.from: the first episode there's a captain in, in a game it was put in partway,
+  // so nothing already played is scored again.
+  //
+  // `memo` (a Map): the captains worked out so far, for a walk over the episodes (each asks who the one before it was).
+  static captainFor(state, epId, playerId, memo){
     if(!ActiveRosterLogic.captainTimes(state)) return null;
     const ep = state.episodes.find(e => e.id === epId);
-    if(!ep) return null;
+    if(!ep || !ActiveRosterLogic.captainIn(state, ep.number)) return null;
+    const key = `${playerId}|${ep.number}`;
+    if(memo && memo.has(key)) return memo.get(key);
+    const could = ActiveRosterLogic.captainChoices(state, ep, playerId, undefined, memo).filter(x => !x.rests).map(x => x.castawayId);
     const named = e => !!e.captains && Object.prototype.hasOwnProperty.call(e.captains, playerId);
     const from = named(ep) ? ep : state.episodes.filter(e => e.number < ep.number && named(e)).sort((a,b) => b.number - a.number)[0];
-    const id = from ? from.captains[playerId] : null;
-    // BACKLOG 471 (13): a whole team that counts (a sport's draft) always has its captain: the one named while they're on the team
-    // that episode, else the first they drafted still on it (draftLog's order; then the cast's), so nobody misses it and a computer
-    // player needs no move.
-    if(StatsLogic.wholeTeam(state)){
-      const team = ActiveRosterLogic.teamFor(state, ep, playerId);
-      if(id && team.includes(id)) return id;
-      const drafted = (state.draftLog || []).filter(e => e.playerId === playerId).sort((a,b) => a.n - b.n).map(e => e.castawayId);
-      return drafted.find(c => team.includes(c)) || team[0] || null;
-    }
-    return id && ActiveRosterLogic.lineupFor(state, epId, playerId).includes(id) ? id : null;
+    const chosen = from ? from.captains[playerId] : null;
+    const id = chosen && could.includes(chosen) ? chosen : PickOrder.of(state, playerId).find(c => could.includes(c)) || could[0] || null;
+    if(memo) memo.set(key, id);
+    return id;
   }
-  // Whether a seat's lineup for the episode has nobody as captain while it could (lane 7 part 17): a move of its own once everyone's in.
-  // Never a whole team's, which always has one (captainFor).
-  static captainNeeded(state, epId, playerId){
-    if(!ActiveRosterLogic.captainTimes(state) || StatsLogic.wholeTeam(state)) return false;
-    return ActiveRosterLogic.lineupFor(state, epId, playerId).length > 0 && !ActiveRosterLogic.captainFor(state, epId, playerId);
+  // Whether an episode has a captain: from the one the game's started in (score.captain.from), or every one.
+  static captainIn(state, number){
+    const c = gameOf(state).score.captain;
+    return !!c && !(Number.isInteger(c.from) && number < c.from);
   }
-  // Null when naming `castawayId` captain for the episode is fine (null: no captain), else why not -- as validateLineup says
-  // it (the episode, its lock, the game's span, the player), against `lineup` (the one being set with it) or the one they have.
+  // Who a seat's captain can be for an episode, in the order it picked them: [{ castawayId, rests }], `rests` whoever was last episode's in a game where
+  // nobody is twice in a row (score.captain.rest), while there's anybody else. One of its lineup (`lineup`: the one being set), or of a team with none.
+  static captainChoices(state, ep, playerId, lineup, memo){
+    const team = !ActiveRosterLogic.activeSlots(state);
+    const playing = StintLogic.at(state);
+    const ids = team ? ActiveRosterLogic.teamFor(state, ep, playerId)
+      : (Array.isArray(lineup) ? lineup : ActiveRosterLogic.lineupFor(state, ep.id, playerId)).filter(id => playing.playedIn(Core.getCastaway(state, id), ep.number));
+    const order = PickOrder.of(state, playerId), at = id => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
+    const last = ids.length > 1 ? ActiveRosterLogic.captainBefore(state, ep, playerId, memo) : null;
+    return [...new Set(ids)].map((castawayId, i) => ({ castawayId, i, rests: castawayId === last })).sort((a, b) => at(a.castawayId) - at(b.castawayId) || a.i - b.i)
+      .map(({ castawayId, rests }) => ({ castawayId, rests }));
+  }
+  // Whose turn it isn't: a seat's captain in the game's episode before this one, where nobody's captain twice in a row; null where anybody can be, in the first
+  // episode with a captain, and in a seat's own first.
+  static captainBefore(state, ep, playerId, memo){
+    const c = gameOf(state).score.captain;
+    if(!c || c.rest !== true) return null;
+    const start = GhostLogic.startFor(state, playerId);
+    const before = state.episodes.filter(e => e.number < ep.number && inPlay(state, e.number) && (start === null || e.number >= start)).sort((a,b) => b.number - a.number)[0];
+    return before ? ActiveRosterLogic.captainFor(state, before.id, playerId, memo) : null;
+  }
+  // Null when naming `castawayId` captain for the episode is fine (null: back to its first pick), else why not. A lineup's with the lineup
+  // (as validateLineup says it, against `lineup`, the one being set with it, or the one they have); a team's with none until the episode locks.
   static validateCaptain(state, epId, playerId, castawayId, lineup, now){
     if(!ActiveRosterLogic.captainTimes(state)) return 'This game has no captain';
-    // BACKLOG 471 (13): a whole team's captain, anyone on it, named until the episode locks (its game's start), as a lineup is.
-    if(StatsLogic.wholeTeam(state)){
-      const ep = state.episodes.find(e => e.id === epId);
-      if(!ep) return 'No such episode';
-      if(ActiveRosterLogic.isLineupLocked(state, epId, now)) return 'This game has started -- your captain is locked';
+    const ep = state.episodes.find(e => e.id === epId);
+    if(!ep) return 'No such episode';
+    const team = !ActiveRosterLogic.activeSlots(state);
+    const ids = team ? ActiveRosterLogic.teamFor(state, ep, playerId) : Array.isArray(lineup) ? lineup : ActiveRosterLogic.lineupFor(state, epId, playerId);
+    if(team){
+      if(ActiveRosterLogic.isLineupLocked(state, epId, now)) return StatsLogic.on(state) ? 'This game has started -- your captain is locked' : 'This episode has started -- your captain is locked';
       if(!inPlay(state, ep.number)) return 'This game doesn\'t play that episode';
       if(!Core.getPlayer(state, playerId)) return 'No such player';
       const over = KnockoutLogic.moveProblem(state, playerId, ep.number);
       if(over) return over;
-      if(castawayId === null || castawayId === undefined) return null;
-      return ActiveRosterLogic.teamFor(state, ep, playerId).includes(castawayId) ? null : 'Your captain is one of your team';
+    } else {
+      const problem = ActiveRosterLogic.validateLineup(state, epId, playerId, ids, now);
+      if(problem) return problem;
     }
-    const ids = Array.isArray(lineup) ? lineup : ActiveRosterLogic.lineupFor(state, epId, playerId);
-    const problem = ActiveRosterLogic.validateLineup(state, epId, playerId, ids, now);
-    if(problem) return problem;
     if(castawayId === null || castawayId === undefined) return null;
-    if(!ids.includes(castawayId)) return 'Your captain is one of your starters';
-    return null;
+    if(!ActiveRosterLogic.captainIn(state, ep.number)) return 'This one has no captain yet';
+    if(!ids.includes(castawayId)) return team ? 'Your captain is one of your team' : 'Your captain is one of your starters';
+    const one = ActiveRosterLogic.captainChoices(state, ep, playerId, ids).find(x => x.castawayId === castawayId);
+    return one && one.rests ? `${Core.getCastaway(state, castawayId).name} was your captain last time. Pick somebody else this time` : null;
   }
   static setCaptain(state, epId, playerId, castawayId, now){
     if(ActiveRosterLogic.validateCaptain(state, epId, playerId, castawayId, undefined, now)) return false;
@@ -5704,7 +5755,7 @@ class ActiveRosterLogic {
     let wrote = false;
     for(const p of state.players || []){
       if(ep.lineups && Object.prototype.hasOwnProperty.call(ep.lineups, p.id)) continue;
-      const drafted = (state.draftLog || []).filter(e => e.playerId === p.id).sort((a, b) => a.n - b.n).map(e => e.castawayId);
+      const drafted = PickOrder.drafted(state, p.id);
       const held = Core.ownedCastawayIds(state, p.id);
       const byDraft = [...drafted.filter(id => held.includes(id)), ...held.filter(id => !drafted.includes(id))];
       const order = byDraft.some(id => projOf(id) !== null) ? [...byDraft].sort((a, b) => (projOf(b) ?? -1) - (projOf(a) ?? -1)) : byDraft;
@@ -7674,6 +7725,7 @@ class RosterLogic {
       if(c && leagueOwnersOf(state, c).length===0 && inPool(c)){ Core.setOwner(state, cid, playerId); c.acquiredVia = 'draft'; given.push(cid); }
     });
     if(prices && given.length) p.joinPaid = roundPoints((p.joinPaid || 0) + BudgetLogic.cost(given, prices));
+    PickOrder.keep(state, playerId, given);
     p.active = true;
     if(!state.draftOrder.includes(playerId)) state.draftOrder.push(playerId);
     return p;
@@ -11997,6 +12049,7 @@ class SpoilerLogic {
     (s.castaways || []).forEach(c => { c.ownerIds = []; c.acquiredVia = null; delete c.formerOwnerId; delete c.departedVia; c.replenishClaimed = false; });
     s.draftPicksMade = 0;
     s.draftLog = [];
+    (s.players || []).forEach(p => { delete p.teamOrder; });
     delete s.draftForceStarted;
     delete s.draw;
     delete s.auction;
@@ -12276,6 +12329,7 @@ class GhostLogic {
   static takeTeam(state, p, team){
     if(team.paid !== null) p.joinPaid = roundPoints((p.joinPaid || 0) + team.paid);
     team.ids.forEach(id => Core.addOwner(state, id, p.id));
+    PickOrder.keep(state, p.id, team.ids);
   }
   // Their mark reached the latest results (or they jumped there): from now on they play live.
   // The user, 2026-12-13 (BACKLOG 471): at your own pace, showing a game's score while it's played locks you in, "since the score is
@@ -12710,6 +12764,7 @@ class GhostLogic {
     if(catchingUp){
       const later = new Set((s.players || []).filter(p => p.id !== viewerId && p.lateJoin && Number.isInteger(p.lateJoin.startEpisode) && p.lateJoin.startEpisode > seenThrough + 1).map(p => p.id));
       if(later.size) s.castaways.forEach(c => { if(ownerListOf(c).some(id => later.has(id))) c.ownerIds = ownerListOf(c).filter(id => !later.has(id)); });
+      (s.players || []).forEach(p => { if(later.has(p.id)) delete p.teamOrder; });
     }
     return s;
   }
@@ -12724,7 +12779,7 @@ class GhostLogic {
       if(c.formerOwnerId && !keep(c.formerOwnerId)) c.formerOwnerId = null;
     });
     s.episodes.forEach(ep => {
-      ids.forEach(id => { if(ep.lineups) delete ep.lineups[id]; });
+      ids.forEach(id => { if(ep.lineups) delete ep.lineups[id]; if(ep.captains) delete ep.captains[id]; });
       ep.picks = (ep.picks || []).filter(pk => keep(pk.playerId));
       (ep.bets || []).forEach(b => { b.predictions = (b.predictions || []).filter(pr => keep(pr.playerId)); });
     });
@@ -13242,7 +13297,7 @@ return {
   // the top of this file); SnakeDraftStrategy/BlindDraftStrategy/NoDraftStrategy and
   // EliminationOrderScoringStrategy/PickEmScoringStrategy are those pieces,
   // exported directly for code that wants to bypass the dispatch.
-  Core, ScoringLogic, DraftLogic, RosterLogic, WaiverLogic, AsYouGoLogic, EpisodeLogic, BetLogic, FinaleLogic, AnswerLogic, PickEmLogic, BlindDraftLogic, ActiveRosterLogic, StatsLogic, RotoLogic, SquaresLogic, SquaresScoringStrategy, GroupSlotLogic, SetupLogic, RevealLogic, SpoilerLogic, GhostLogic, Migrations,
+  Core, ScoringLogic, DraftLogic, RosterLogic, WaiverLogic, AsYouGoLogic, EpisodeLogic, BetLogic, FinaleLogic, AnswerLogic, PickEmLogic, BlindDraftLogic, PickOrder, ActiveRosterLogic, StatsLogic, RotoLogic, SquaresLogic, SquaresScoringStrategy, GroupSlotLogic, SetupLogic, RevealLogic, SpoilerLogic, GhostLogic, Migrations,
   ComeInLogic, PoolLogic, SpreadLogic, CastPropLogic, CompositionLogic, SlotLogic, IrLogic, DrawLogic, PriceLogic, BudgetLogic, MarketLogic, AuctionLogic, KeeperLogic, KnockoutLogic, MatchupLogic, WeekLogic, TeamLogic, HandicapLogic, StageLogic, BountyLogic, SecretRoleLogic, TwistLogic, HostLogic, draftFits, draftFitsFor, rankKey,
   SnakeDraftStrategy, StagesScoringStrategy, StintLogic, EliminationOrderScoringStrategy, NoDraftStrategy, PickEmScoringStrategy, BlindDraftStrategy, ActiveRosterEventScoringStrategy, DrawDraftStrategy, AuctionDraftStrategy
 };
