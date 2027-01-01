@@ -288,6 +288,39 @@ for (const [lobby, event, lag] of [[false, "401873031", 40_000], [true, "4018729
     assert.equal(mo.game.tooLate(n.now).length > 0, true, "and it's said on his own screen");
   });
 
+test("whoever only ever answered after the play was run has no place, on their own phone as on everybody's", () => {
+  const f = feedOf(LIVE);
+  const LAG = 75_000;
+  const kick = Date.parse(f.plays[0].at);
+  const n = night({ mode: "live", starts: kick, now: kick - 60_000 });
+  const all = ["Sam", "Mo", "Jo"].map((x) => n.phone(x));
+  const [sam, mo] = all;
+  for (const p of all) n.play(p, { ...f.whole, plays: [] }, f.averages);
+  sam.send({ k: "start" });
+  let asked = 0;
+  let late = 0;
+  let since = 0;
+  n.run(2 * 3_600_000, () => {
+    if (n.now - asked >= 10_000) {
+      asked = n.now;
+      const facts = f.at(n.now - LAG);
+      for (const p of all) p.game.take(facts, { over: false, off: false, now: n.now });
+    }
+    const c = sam.s.calls.at(-1);
+    const ran = c && !c.shut && changesAt({ ...c.body, opened: c.t }, f.plays);
+    for (const p of all) {
+      if (p.game.up?.phase !== "ask" || p.game.up.key !== c?.id) continue;
+      // Mo's first, a second after the ball's snapped; then he puts it down.
+      if (p === mo ? !late && ran > c.t && n.now > ran + 1_000 : n.now > c.t + 4_000) put(p.game, 10, n.now), p.game.choose(Object.keys(c.body.odds)[0], n.now), p === mo && (late++, (since = sam.s.calls.length));
+    }
+    return !late || sam.s.calls.filter((x) => x.shut && !x.off).length < since + 3;
+  }, 1_000);
+  assert.equal(late, 1, "he answered one, too late");
+  assert.deepEqual(table(mo, n), table(sam, n), "the same table on both");
+  assert.equal(mo.game.table(n.now).find((r) => r.you).place, null);
+  assert.deepEqual(all.map((p) => p.game.playing(n.now)), [2, 2, 2]);
+});
+
 test("a public lobby: five at least; whoever comes takes the place of the bot that's doing worst, and every phone has the same table all night", () => {
   const f = feedOf(LIVE);
   const kick = Date.parse(f.plays[0].at);

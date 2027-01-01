@@ -909,9 +909,9 @@ export class Together extends Alone {
   }
   /** How far behind somebody is now, where the room didn't say what they were as they answered (one from before 2026-12-27). */
   private behindOf = (id: string) => Math.min(BEHIND_MAX, this.link.s.who.find((w) => w.id === id)?.behind ?? 0);
-  /** You've let every one go by: you're watching, on your own phone as on everybody else's. */
+  /** You've let every one go by, or only ever answered once the play had been run: you're watching, on your own phone as on everybody else's. */
   private get watching(): boolean {
-    return !this.saved.asked.some((a) => a.mine) && this.missedBy(this.link.s.me ?? "") >= 2;
+    return !this.saved.asked.some((a) => a.mine && !a.late) && this.missedBy(this.link.s.me ?? "") >= 2;
   }
   /** How many are playing. */
   playing(now: number): number {
