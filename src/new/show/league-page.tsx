@@ -81,6 +81,7 @@ import { CapFoot, CapHome, type CapPageProps } from "./cap/home";
 import { whoOf } from "./cap/parts";
 import { CapPrices } from "./cap/prices";
 import { ruleWords } from "@/lib/game/cap/page";
+import { rightIds } from "@/lib/game/right-ids";
 import { isDuel, MatchupHome, onPaperNow, SeasonTab, type Locks } from "./matchup/page";
 import { WatchOrSeen } from "./next-watch";
 import { teamFrom, TeamSheet } from "./pace-plate";
@@ -2245,10 +2246,7 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
         const many = (x.pick ?? 1) > 1 || !!x.each || x.people.some((pp) => typeof answerOf(pp.answer) === "object");
         const trio = many && !x.each && (x.answer === "person" || x.answer === "group");
         // The right answer, even when nobody said it ("nobody"), first.
-        const answerIds = (() => {
-          const r = (x.verdict as { right?: unknown } | null)?.right;
-          return Array.isArray(r) ? r.filter((y): y is string => typeof y === "string") : typeof r === "string" ? [r] : [];
-        })();
+        const answerIds = rightIds(x, x.verdict);
         if (!many) for (const id of answerIds) if (!groups.has(id)) list.unshift({ key: id, said: id, right: true, people: [] });
         // Lane 5, C32: a ranking, where each put the boot: a row a person, a 1-to-N scale with a dot at the boot's place, the points.
         if (x.answer === "confidence" && answerIds.length) {
@@ -2374,7 +2372,7 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
                 {vsBot}
               </p>
             )}
-            <Awards list={[{ tag: x.ask, tone: state !== "known" ? "" : right.length ? "good" : "bad", text: story }]} />
+            <Awards list={[{ tag: x.ask, tone: state !== "known" ? "" : calledIt.length ? "good" : "bad", text: story }]} />
             {tally && tally.length > 0 && (
               <div data-said-tally className="mb-1 mt-1">
                 <b className="type-label text-muted-foreground">The couch said</b>

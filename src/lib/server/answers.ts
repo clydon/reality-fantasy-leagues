@@ -46,6 +46,7 @@ import type { Asked } from "@/lib/game/story-shapes";
 import { leadContext, questionLead } from "./pick-lead";
 import type { LeadContext } from "@/lib/stats/lead";
 import type { TableCol } from "@/lib/stats/table";
+import { rightIds } from "@/lib/game/right-ids";
 import { groupRecords, type GroupRecord } from "@/lib/stats/groups";
 
 /** Each game's lead context, read once a request (its rulebook), by its state. */
@@ -1787,7 +1788,7 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
     const payoff = off ? `${offSaid} · no points` : mark === "open" ? "Still to settle" : stake ? (mark === "right" ? `+${n0(me.earned)}` : `−${n0(stake)}`) : me.earned ? `+${n0(me.earned)}` : "No points";
     // Who else had it right, and what was right when yours wasn't.
     const alsoRight = others.filter((p) => p.right === true).map((p) => p.name.split(" ")[0]);
-    const rights = v?.state === "known" ? v.right : [];
+    const rights = rightIds(q, v);
     const was = q.answer === "yesNo" ? (rights[0] === "yes" ? "It happened" : "It didn't happen") : rights.length ? `${q.settle?.by === "players" ? "Most of you said" : "It was"} ${and(rights.map((id) => firstOf(id) || id))}` : null;
     const pot = q.points + (q.jackpot ?? 0);
     const rule = [me.guessed ? WE_GUESSED : null, off

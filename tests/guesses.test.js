@@ -79,6 +79,18 @@ test("a guess counts as a pick does, and is called one everywhere it's read", ()
   assert.notEqual(picksAt(s, 2).find((p) => p.playerId === "ann").castawayId, picksAt(s, 1).find((p) => p.playerId === "ann").castawayId);
 });
 
+test("a pick that scores points says whose were guesses too, an episode at a time", () => {
+  const jiti = require("jiti")(__filename, { alias: { "@": require("path").join(__dirname, "..", "src") } });
+  const { gameView } = jiti("../src/lib/game/game-view.ts"), { guessedAt } = jiti("../src/lib/game/glance.ts");
+  const s = league({ get: { by: "pick", repeat: "never" }, score: { by: "moments" }, rank: { by: "total" }, extras: { forgot: "guess" } }, { done: 0 });
+  S.setPickEmPick(s, s.episodes[0].id, "bo", cid(s, 4), BEFORE);
+  put(s);
+  out(s, 1, 11);
+  const g = gameView({ leagueId: "l", name: "One and done", gameType: "questions", gameName: "One and done", yourRole: "member" }, S.migrateLeagueState(s), "ann", 1, (p) => p);
+  assert.deepEqual(["ann", "bo", "cy"].map((p) => guessedAt(g, p, 1)), [true, false, true]);
+  assert.equal(guessedAt(g, null, 1), false);
+});
+
 test("questions: one in for each left, a real answer, never over one of theirs", () => {
   for (const q of [BOOT, { ...BOOT, pick: 3 }, { ...BOOT, answer: "confidence", pick: 5 }, { id: "imm", ask: "Does somebody win immunity?", answer: "yesNo", points: 1, asked: "each", settle: { by: "moment", moment: "individualImmunity", take: "happened" } }]) {
     const s = league(ask(q), { done: 0 });

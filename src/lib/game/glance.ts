@@ -893,4 +893,4 @@ export function boardState(gl: GlanceM, ep: (n: number) => string = (n) => `Ep $
 
 /** A seat's pick for an episode was left, and it's the guess put in for them (extras.forgot). */
 export const guessedAt = (wg: GameView, playerId: string | null | undefined, ep: number): boolean =>
-  !!playerId && (!!wg.plays.rows[playerId]?.find((x) => x.episode === ep)?.pick?.guessed || !!wg.table.find((r) => r.playerId === playerId)?.picks.some((k) => k.episode === ep && k.guessed));
+  !!playerId && !!wg.plays.rows[playerId]?.find((x) => x.episode === ep)?.guessed;

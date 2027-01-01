@@ -495,11 +495,11 @@ function CoopPeople({ list, ask }: { list: NonNullable<NonNullable<NonNullable<R
       {list.map((x, i) => (
         <li key={x.id} className={`flex items-center gap-2.5 rounded-[3px] px-2.5 py-1.5 ${x.you ? "bg-secondary" : ""}`}>
           <Avatar id={x.id} name={x.name} size={24} colour={look.colour(x.id)} />
-          <span className="flex-1">
+          <span className="flex-none">
             <b className="block text-row font-semibold">{x.you ? "You" : first(x.name)}</b>
-            {x.guessed && <small className="type-small block leading-tight text-muted-foreground">our guess</small>}
+            {x.guessed && <small className="type-small block whitespace-nowrap leading-tight text-muted-foreground">our guess</small>}
           </span>
-          <small className="type-small min-w-0 text-right leading-tight text-muted-foreground">{x.said}</small>
+          <small className="type-small min-w-0 flex-1 text-right leading-tight text-muted-foreground">{x.said}</small>
           <Tile {...saidTile(x)} mark={x.right ? "right" : "wrong"} at={i} />
           <span className="sr-only">{x.right ? "Right" : "Wrong"}</span>
         </li>
