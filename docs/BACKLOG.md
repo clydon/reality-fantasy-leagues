@@ -1435,7 +1435,7 @@ on a game page logs `/api/seasons/<id>/watch/3|4|5/calls` 409 (Conflict) several
 fills, and checks that count page errors have to filter it (check-reveal-first-link.js does). Ask only an episode you can open, or
 answer it quietly. Noticed by 66's check, 2026-12-04; for the calls lane. [S · calls]
 
-**388. Manage this game's Invite card names the preset, not the game.** A game started from the gallery's Salary cap (named "ZT Salary
+**388. Manage this game's Invite card names the preset, not the game.** _Live in 5.71: it says the game's own name._ A game started from the gallery's Salary cap (named "ZT Salary
 Cap") says "Invite people to Weekly Lineup" (its preset's name) on Manage this game (check-recommended.js's cap-settings shot). Name
 the game as its header does. Through impeccable (clarify). Noticed by 234's check, 2026-12-04. [S · UI]
 
