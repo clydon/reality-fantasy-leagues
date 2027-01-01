@@ -187,6 +187,8 @@ What the user sends from December 28 on, in their words, written down and not lo
   Found: what's said in an episode's own thread before the airtime already comes, when the thread was posted early; a separate pre-episode thread is never looked for, and could even be taken for the
   live one; a game shows nothing from before its start to somebody behind, though its thread is often open for hours by then. Rules: only what was written before anybody could have seen it, by each
   comment's own time; a plain line where it starts; no more asking of Reddit than now. With the agent on 1199, as its second part.
+- **1201** **Head to head: two plain columns, no "both have" and "only has".** The user, December 31, 9:46 PM, of the redrawn page: "The "both have" "only has" is a bit over designed. It's okay to have two columns with a repeating cast member. Also before the game starts, sure we can show who we are starting and who's benched, but our opponent we should see their full team IMO".
+  Taken as: a column is that person's team, and somebody you both have is simply in both. Before it locks, yours says who's starting and who's on the bench, and theirs is their whole team in one list; who they start shows when it locks. After, somebody you both started is a row like any other. That settles the page's first question. With the agent that drew it, then it's built. (Pictures, on this PC only: 1201-1.jpg, 1201-2.jpg, 1201-3.jpg.)
 <!-- thursday: new ones go above this line -->
 
 ---
