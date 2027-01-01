@@ -33,6 +33,7 @@ const made = (id, pg, span = { from: 1, to: null }) => {
 test("Out of a hat deals everybody out, as many each as there are; one show nobody's voted out of, for what they do", () => {
   for (const [couch, each] of [[2, 9], [3, 6], [6, 3], [12, 1]]) assert.equal(made("hat", page({ couch })).get.each, each, `${couch} of you`);
   assert.equal(made("hat", page({ couch: 1, bots: 1 })).get.each, 9, "a computer player is dealt in");
+  assert.equal(made("hat", page({ couch: 2, cast: 24 })).get.each, 10, "two of you and a big cast: as many as a team holds");
   const stays = made("hat", page({ blocks: Samples.belowDeck, couch: 3, cast: 10 }));
   assert.deepEqual([stays.get.each, stays.count, stays.score.by, stays.get.own], [3, { best: 3 }, "moments", "exclusive"]);
 });

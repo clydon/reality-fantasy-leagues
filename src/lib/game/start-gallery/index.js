@@ -497,7 +497,7 @@ function dealOut(s, pg) {
   const people = Math.max(2, (isInt(pg.couch, 1) ? pg.couch : 1) + (isInt(pg.bots, 1) ? pg.bots : 0));
   if (!isInt(pg.pool, 1) || pg.pool < people) return;
   const best = isObj(s.count) && s.count.best !== undefined;
-  const each = Math.min(best ? S.MAX_STARTERS : S.MAX_LINEUP_TEAM, Math.floor(pg.pool / people));
+  const each = Math.min(best ? S.MAX_STARTERS : S.MAX_TEAM, Math.floor(pg.pool / people));
   s.get = { ...s.get, each };
   if (best) s.count = { best: each };
 }
