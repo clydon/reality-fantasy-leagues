@@ -76,7 +76,7 @@ export function PlayLive({ home }: { home: Home }) {
   );
 }
 
-const TILE = "h-[222px] w-[150px] flex-none snap-start rounded-[4px]";
+const TILE = "h-[230px] w-[150px] flex-none snap-start rounded-[4px]";
 /** Its picture, with when it's on where that's now or tonight; the game; what it's on; and what a tap does, with how many. */
 function Tile({ t }: { t: TopTile }) {
   const { lobby, match: m, season: s } = t;

@@ -3226,7 +3226,7 @@ function BenchSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glanc
                 <PersonTile id={x.userId ?? x.playerId} name={x.name} size={32} you={x.you} bot={x.bot} />
                 <span className="min-w-0">
                   <b className="block truncate text-row">{x.you ? "You" : x.first}</b>
-                  <small className="block truncate text-detail text-muted-foreground">{left > 0 ? `Could have had ${plural(left, "point")} more` : `Started ${x.you ? "your" : "their"} best every episode`}</small>
+                  <small className="block truncate text-detail text-muted-foreground">{left > 0 ? "Could have had more" : `Started ${x.you ? "your" : "their"} best every episode`}</small>
                 </span>
                 <b className={`type-num text-num ${left > 0 ? "" : "text-muted-foreground"}`}>{left > 0 ? signed(left) : "0"}</b>
                 {weeks.length ? <ChevronRight className={`size-4 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none ${isOpen ? "rotate-90" : ""}`} aria-hidden /> : <span />}
