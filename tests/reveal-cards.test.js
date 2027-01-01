@@ -120,9 +120,22 @@ test("a season's last night: whoever won it is never said to be lost, nor drawn 
   assert.deepEqual([has.line, has.about.gone, has.news], ["8 points, Ada won", false, true]);
   assert.equal(mine(["c3", 8], ["c4", 0]).line, "8 points, Cleo finished 3rd");
   assert.equal(mine(["c2", 8]).line, "8 points, lost Ben");
-  const draft = say(night({ kind: "grid", lasts: true, news: "crowned", cast: last, asks: [{ id: "night", ask: "", was: ["c2"] }], people: [somebody("ann", { you: true, team: ["c1", "c2"] }), somebody("bo", { place: 2, was: 2, team: ["c3", "c4"] })] }));
+  const draft = say(night({ kind: "grid", lasts: true, crown: ["c1"], cast: last, asks: [{ id: "night", ask: "", was: ["c2"] }], people: [somebody("ann", { you: true, team: ["c1", "c2"] }), somebody("bo", { place: 2, was: 2, team: ["c3", "c4"] })] }));
   assert.deepEqual([draft.headline, draft.about.gone], ["Ada won it all", false]);
   assert.deepEqual(draft.cols.map((c) => c.cells.map((x) => [x.name, x.tag, x.state])), [[["Ada", "Won", undefined], ["Ben", "Out", "gone"]], [["Cleo", "3rd", "gone"], ["Dov", "Ep 3", "gone"]]]);
+  // (Gone that very night isn't "before the finale".)
+  const team = (...ids) => say(night({ kind: "grid", lasts: true, crown: ["c1"], cast: last, asks: [{ id: "night", ask: "", was: ["c2"] }], people: [somebody("ann", { you: true, team: ids }), somebody("bo", { place: 2, was: 2, team: ["c1"] })] })).headline;
+  assert.deepEqual([team("c2", "c4"), team("c4"), team("c3", "c2")], ["Ben went home", "Yours went before the finale", "Cleo finished 3rd"]);
+  // (Nor does "Four went home" say who stayed.)
+  const streak = say(night({ kind: "weeks", unit: "streak", lasts: true, crown: ["c1"], cast: last, asks: [{ id: "night", ask: "Who stays?", was: ["c2", "c3"] }], people: [somebody("ann", { you: true, total: 1, run: 1, weeks: [{ episode: 6, ids: ["c1"], stayed: true }] })] }));
+  assert.equal(streak.ask.was, "Ada won");
+});
+
+test("a pick that stayed in is news, as one that went home is; one still to come isn't", () => {
+  const on = (stayed, run) => say(night({ kind: "weeks", unit: "streak", lasts: true, asks: [{ id: "night", ask: "Who stays?", was: ["c2"] }], people: [somebody("ann", { you: true, total: 3, before: 2, run, weeks: [{ episode: 5, ids: ["c3"], stayed: true }, { episode: 6, ids: [stayed === false ? "c2" : "c1"], stayed }] }), somebody("bo", { total: 1, place: 2, was: 2, weeks: [null, null] })] }));
+  assert.deepEqual([on(true, 3).news, on(true, 3).line, on(true, 3).headline], [true, "Ada: 3 in a row", "Ada stayed: 3 in a row"]);
+  assert.deepEqual([on(false, 0).news, on(false, 0).line], [true, "Ben went home"]);
+  assert.equal(on(null, 2).news, false);
 });
 
 const asked = (more = {}) => night({

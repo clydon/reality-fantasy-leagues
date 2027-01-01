@@ -137,6 +137,8 @@ export interface RevealFacts {
   waits?: number;
   /** The night's news in the game's own words, where the card's picture can't say it. */
   news?: string;
+  /** Who won the season in this episode. Nobody in it "went home" by winning, and who stayed is them. */
+  crown?: string[];
   /** It asks who goes home, stays or lasts; the finale's crowned somebody. */
   lasts?: true;
 }
@@ -241,7 +243,8 @@ export function factsIn(o: {
   const base = { leagueId: part.leagueId, name: part.name ?? table.gameName, episode: n, people, cast, ...(part.stage === "early" ? { soFar: true as const } : {}), ...(table.won?.length ? { won: table.won.filter((id) => here.has(id)) } : {}) };
   const unit: RevealFacts["unit"] = byWeeks ? "episodes" : table.unit === "lines" || table.unit === "calls" || table.unit === "bank" || table.unit === "worth" ? table.unit : "points";
   const teams = table.teams && !late.size ? table.teams.map((t) => ({ name: t.name, you: !!t.you, ids: t.members.map((m) => m.id), mean: !!t.mean, before: t.before.total, after: t.after.total, place: t.after.place, was: t.before.place })) : null;
-  const as = (kind: FactKind, more: Partial<RevealFacts> = {}): RevealFacts => ({ ...base, unit, kind, ...(teams ? { teams } : {}), ...more });
+  const crown = view.castaways.filter((c) => StateLogic.isWinnerExit(view, c.exitMethod) && goneAt(c) === n).map((c) => face(c));
+  const as = (kind: FactKind, more: Partial<RevealFacts> = {}): RevealFacts => ({ ...base, unit, kind, ...(teams ? { teams } : {}), ...(crown.length ? { crown } : {}), ...more });
 
   // Everybody together: a row of what each of them said, and the hearts.
   const coop = part.game?.coop;
@@ -360,9 +363,8 @@ export function factsIn(o: {
   }
 
   if (pieces.hasRoster) {
-    const crowned = view.castaways.some((c) => StateLogic.isWinnerExit(view, c.exitMethod) && goneAt(c) === n);
     each((p) => ({ team: view.castaways.filter((c) => c.ownerIds.includes(p.id)).map((c) => face(c)) }));
-    return as("grid", { lasts: true, ...((g.score as { reverse?: boolean } | undefined)?.reverse ? { reverse: true as const } : {}), ...(crowned ? { news: "crowned" } : {}), asks: [{ id: "night", ask: "", was: outsAt(view, n).map((c) => face(c)) }] });
+    return as("grid", { lasts: true, ...((g.score as { reverse?: boolean } | undefined)?.reverse ? { reverse: true as const } : {}), asks: [{ id: "night", ask: "", was: outsAt(view, n).map((c) => face(c)) }] });
   }
   // Nothing of it to picture but what everybody made.
   return as("stack", part.night?.head ? { news: part.night.head } : {});

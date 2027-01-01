@@ -154,7 +154,9 @@ export function cardOf(f: RevealFacts, o: { colour?: string; episode: string; sh
   const wonIt = (x: string) => person(x).place === 1;
   const tonightOnly = (ids: string[]) => ids.filter((x, i, l) => person(x).out === f.episode && l.indexOf(x) === i);
   const lost = (ids: string[]) => tonightOnly(ids).filter((x) => !wonIt(x));
-  const went = (x: string) => (person(x).place ? `${person(x).name} finished ${th(person(x).place!)}` : `lost ${person(x).name}`);
+  /** In a line with room for two names: more of them are how many they were. */
+  const some = (ids: string[]) => (ids.length > 2 || names(ids).length > 24 ? `${word(ids.length)} of yours` : names(ids));
+  const went = (ids: string[]) => { const last = ids.filter((x) => person(x).place).sort((a, b) => person(a).place! - person(b).place!)[0]; return last ? `${person(last).name} finished ${th(person(last).place!)}` : `lost ${some(ids)}`; };
 
   // An episode with a winner of its own: who, and by how much.
   const won = (): { headline: string; line: string } | null => {
@@ -184,7 +186,7 @@ export function cardOf(f: RevealFacts, o: { colour?: string; episode: string; sh
     return {
       ...base, kind: "stack", ...(spend ? { secret: [base.secret, spend].filter(Boolean).join(" ") } : {}), news: moved || gone.length > 0 || champs.length > 0 || cut.length > 0 || !!f.won?.includes(me.id),
       headline: w?.headline ?? out ?? (before ? `You went out in ${short(me.cut!)}` : none ? "No lineup this time" : nil ? nobody : `${made}${how}`),
-      line: w?.line ?? out ?? (before ? `You went out in ${short(me.cut!)}` : nil && !none && !gone.length && !champs.length ? nobody : champs.length ? `${made}, ${champs.length > 2 ? `${word(champs.length)} of yours` : names(champs)} won` : gone.length ? `${made}, ${went(gone[0])}` : none ? "No lineup this time" : `${made}${how.replace(", the most", ", most").replace(/^, nobody ha.*/, `, most ${tonight}`)}`),
+      line: w?.line ?? out ?? (before ? `You went out in ${short(me.cut!)}` : nil && !none && !gone.length && !champs.length ? nobody : champs.length ? `${made}, ${some(champs)} won` : gone.length ? `${made}, ${went(gone)}` : none ? "No lineup this time" : `${made}${how.replace(", the most", ", most").replace(/^, nobody ha.*/, `, most ${tonight}`)}`),
       about: best ? { ...face(best.id), ...(best.group ? { name: best.group } : {}), gone: person(best.id).out === f.episode && !wonIt(best.id) } : null,
       cols: cols((p) => {
         const all = (p.scored ?? []).filter((s) => !s.bench), extra = p.more ?? [];
@@ -291,8 +293,9 @@ export function cardOf(f: RevealFacts, o: { colour?: string; episode: string; sh
     const went = mine?.ids.filter((x) => person(x).out === f.episode) ?? [];
     const head = !mine ? `No pick this time${left}` : mine.stayed === null ? "Still to come" : safe ? "Your pick is safe" : mine.stayed ? `${name} stayed${run > 1 ? `: ${num(run)} in a row` : ""}` : `${names(went.length ? went : mine.ids)} went home${left || (before > 1 ? ` after ${num(before)} in a row` : "")}`;
     const count = (p: FactPerson) => (p.weeks ?? []).filter((w) => w?.stayed).length;
+    // (A pick that stayed in is a run that grew, as a right guess is anywhere else: never "No change".)
     return {
-      ...base, kind: "weeks", ask: { ask: asks[0]?.ask || "Who stays?", was: out.length ? few(out, " went home") : "Nobody went home" }, news: moved || (!!mine && mine.stayed === false) || (!!hearts && !mine), headline: head, line: mine ? (mine.stayed ? (safe ? head : `${name}${run > 1 ? `: ${num(run)} in a row` : " stayed"}`) : mine.stayed === null ? head : `${names(went.length ? went : mine.ids)} went home`) : "No pick this time",
+      ...base, kind: "weeks", ask: { ask: asks[0]?.ask || "Who stays?", was: f.crown?.length ? few(f.crown, " won") : out.length ? few(out, " went home") : "Nobody went home" }, news: moved || (!!mine && mine.stayed !== null) || (!!hearts && !mine), headline: head, line: mine ? (mine.stayed ? (safe ? head : `${name}${run > 1 ? `: ${num(run)} in a row` : " stayed"}`) : mine.stayed === null ? head : `${names(went.length ? went : mine.ids)} went home`) : "No pick this time",
       about: mine ? { ...face(mine.ids[0]), gone: mine.stayed === false } : null, rows,
       cols: cols((p) => ({
         cells: (p.weeks ?? []).map((w): Cell | null => w && { ...face(w.ids[0]), ...(w.ids[1] ? { name: names(w.ids).replace(" and ", " & "), also: person(w.ids[1]).photo } : {}), state: w.stayed === null ? undefined : w.stayed ? "right" : "wrong" }).reverse(),
@@ -323,10 +326,10 @@ export function cardOf(f: RevealFacts, o: { colour?: string; episode: string; sh
   }
   if (f.lasts) {
     // Everybody's own people, and who's still in.
-    const team = [...(me.team ?? [])], left = team.filter((x) => person(x).out === undefined), lostNow = lost(team), crowned = f.news === "crowned";
+    const team = [...(me.team ?? [])], left = team.filter((x) => person(x).out === undefined), lostNow = lost(team), crowned = !!f.crown?.length;
     const placed = team.filter((x) => person(x).out === f.episode && person(x).place).sort((a, b) => person(a).place! - person(b).place!)[0];
     const head = crowned
-      ? placed ? `${person(placed).name} ${person(placed).place === 1 ? "won it all" : `finished ${th(person(placed).place!)}`}` : "Yours went before the finale"
+      ? placed ? `${person(placed).name} ${person(placed).place === 1 ? "won it all" : `finished ${th(person(placed).place!)}`}` : lostNow.length ? `${names(lostNow)} went home` : team.length ? "Yours went before the finale" : "Nobody on your team"
       : f.reverse && !lostNow.length && left.length ? "None of yours went home"
       : lostNow.length ? `${names(lostNow)} went home: ${left.length ? `${word(left.length)} of yours left` : "that’s everybody"}`
       : !team.length ? "Nobody on your team" : !left.length ? "Yours have all gone" : left.length === team.length ? "All your people are safe" : left.length === 1 ? "The one you have left is safe" : `The ${word(left.length)} you have left are safe`;
@@ -334,7 +337,7 @@ export function cardOf(f: RevealFacts, o: { colour?: string; episode: string; sh
     const size = Math.max(1, ...people.map((p) => p.team?.length ?? 0));
     const order = (l: string[]) => [...l].sort((a, b) => (crowned ? (person(a).place ?? 99) - (person(b).place ?? 99) : 0) || (person(a).out ?? 99) - (person(b).out ?? 99));
     return {
-      ...base, kind: "grid", news: moved || lostNow.length > 0 || (crowned && !!placed), headline: head, line: crowned || !lostNow.length ? head.replace(/^(The|All) .* safe$/, "Your people are safe") : `${f.reverse ? `${person(lostNow[0]).name} went home` : `Lost ${person(lostNow[0]).name}`}: ${left.length ? `${word(left.length)} left` : "that’s everybody"}`,
+      ...base, kind: "grid", news: moved || lostNow.length > 0 || (crowned && !!placed), headline: head, line: crowned || !lostNow.length ? head.replace(/^(The|All) .* safe$/, "Your people are safe") : `${f.reverse ? `${person(lostNow[0]).name} went home` : `Lost ${some(lostNow)}`}: ${left.length ? `${word(left.length)} left` : "that’s everybody"}`,
       about: about ? { ...face(about), gone: person(about).out === f.episode && !wonIt(about) } : null, rows: Array.from({ length: size }, () => ({ ask: "" })), ask: { ask: f.reverse ? "Who goes home first?" : "Who lasts longest?" },
       cols: cols((p) => ({ cells: Array.from({ length: size }, (_, i) => { const x = order(p.team ?? [])[i]; return x ? gone(x) : null; }), says: `${(p.team ?? []).filter((x) => person(x).out === undefined).length} left` })),
     };
