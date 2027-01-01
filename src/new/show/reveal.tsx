@@ -6,7 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
 import { gifGoes } from "@/lib/game/told-night";
 import { useGameDrill } from "./game-sheets";
-import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, type CatchUpReveal, type PaceNight, type PickToMake, type SeasonReveal } from "../data";
+import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, useSpaceKept, type CatchUpReveal, type PaceNight, type PickToMake, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
 import type { GameView } from "@/lib/game/game-view";
@@ -270,7 +270,9 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
   // Nothing to play: back to the show under it, never a black screen with no way out. (Not on the server's own draw, which can't know what was
   // asked for: a page loaded again closed on that.)
   const mounted = useSyncExternalStore(noop, () => true, () => false);
-  const lost = mounted && page.open && (n == null || (keptAsk && whereKnown && !past));
+  // (What this phone kept of the show may be from just before you opened this: it closes on the server's word only.)
+  const keptYet = useSpaceKept(keptAsk ? seasonId : null);
+  const lost = mounted && page.open && (n == null || (keptAsk && whereKnown && !past && !keptYet));
   useEffect(() => {
     if (lost) page.close();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `page` is made anew each time it's drawn
