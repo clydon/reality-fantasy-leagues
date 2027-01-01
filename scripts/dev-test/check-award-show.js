@@ -197,17 +197,21 @@ async function main() {
   bot.asked.length = 0;
   bot.answer = (text) => {
     if (/out of 100/.test(text)) return `Checked it.\n${copied(text)}&a=${coded(text).map(([c], i) => `${c}${[70, 30][i] ?? 0}`).join(",")}`;
-    const [aw, rest] = text.split(/^THE FILMS/m);
+    const [front, rest] = text.split(/^THE FILMS/m);
+    const [aw, songs] = front.split(/^THE SONGS/m);
     const [works, people] = (rest ?? "").split(/^THE PEOPLE/m);
-    return [...coded(text, aw).map(([c], i) => `${c} | Long ${i} | Short ${i} | What it is for | ${4 - (i % 4)}`), ...coded(text, works).map(([c]) => `${c} | Somebody takes a boat.`), ...coded(text, people ?? "").map(([c]) => `${c} | Low Tide`)].join("\n");
+    return [...coded(text, aw).map(([c], i) => `${c} | Long ${i} | Short ${i} | What it is for | ${4 - (i % 4)}`), ...coded(text, songs ?? "").map(([c]) => `${c} | Ira Stone`), ...coded(text, works).map(([c]) => `${c} | Somebody takes a boat.`), ...coded(text, people ?? "").map(([c]) => `${c} | Low Tide`)].join("\n");
   };
   const had = await likely("Best Picture");
   check((await W.awardAskDue())?.ask === "chances", "how likely: asked by itself, for the award that has none", await W.awardAskDue());
   await fills.runDueFill(o);
   check(bot.asked.length === 1 && !/Best Picture/.test(bot.asked[0].prompt) && (await likely(song.name)).join() === "70,30" && (await likely("Best Picture")).join() === had.join(), "how likely: it's in, and the others are as they were", await likely(song.name));
   await fills.runDueFill(o);
+  const again = () => q("SELECT facts_at FROM award_nominees WHERE season_id = $1 AND award_key = $2 AND for_what <> ''", [lan, song.key]);
   const words = await W.awardWords(lan);
   check(words.awards.size === 4 && words.awards.get(list[0].key).known === 4 && words.works.get("long ferry") === "Somebody takes a boat." && words.people.get("edie frost") === "Low Tide", "the short words: an award's, a film's, a person's", [[...words.awards], [...words.works], [...words.people]]);
+  const sung = await again();
+  check(words.songs.size > 0 && [...words.songs.values()].every((x) => x === "Ira Stone") && sung.length > 0 && sung.every((x) => x.facts_at == null), "who sings a film's song: told, and its picture is looked up again by them", [[...words.songs], sung]);
   const was = (await q("SELECT air_at, runtime_min, title FROM season_episodes WHERE season_id = $1", [lan]))[0];
   await q("UPDATE season_episodes SET air_at = now() + interval '2 days' WHERE season_id = $1", [lan]);
   const due0 = await W.awardAskDue();

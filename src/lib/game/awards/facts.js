@@ -169,17 +169,23 @@ function personIn(x, name) {
   return w ? { id: w.id, part: null } : null;
 }
 
+/** Somebody's altered copy of a song, or a cover of it: never the one that's nominated. */
+const ALTERED = /\b(?:sped[ -]?up|slowed|reverb|nightcore|karaoke|instrumental|tribute|remix|8[ -]?bit|lullaby|ringtone|music box|cover version|in the style of|made famous|originally performed)\b/i;
 /**
  * A song or an album from Apple's search. Its terms: thirty seconds played and never kept, a link to its store beside it, "provided courtesy of iTunes". Both its name and its artist have to be the
  * ones asked for: a cover band's is worse than none. `who` empty (a song from a film): its name alone, and the film's in the album's.
  */
 function musicFrom(results, { name, who = '', from = '', album = false }) {
   const first = (s) => plain(s).split(/ (?:and|featuring|feat|ft|with|x) /)[0];
-  const r = list(results).find((x) => {
+  const hits = list(results).filter((x) => {
     const title = album ? x.collectionName : x.trackName;
+    if (ALTERED.test(`${title} ${x.collectionName || ''} ${x.artistName || ''}`) && !ALTERED.test(name)) return false;
     if (!title || !sameTitle(String(title).replace(/\s*[([](?:feat|ft|with|from|deluxe|explicit|single|original)\b.*$/i, '').replace(/ - (?:single|ep)$/i, ''), name)) return false;
     return who ? plain(who).includes(first(x.artistName)) || plain(x.artistName).includes(first(who)) : !!from && plain(x.collectionName).includes(plain(from));
   });
+  // Nobody's said who sings it, and two people have: which is nominated isn't ours to guess.
+  if (!who && new Set(hits.map((x) => first(x.artistName))).size > 1) return null;
+  const r = hits[0];
   if (!r) return null;
   const at = (u) => (typeof u === 'string' && /^https:\/\/[\w.-]+\.(?:apple|mzstatic)\.com\//.test(u) ? u : null);
   return { is: album ? 'album' : 'song', apple: album ? r.collectionId : r.trackId, name: album ? r.collectionName : r.trackName, artist: r.artistName || null, picture: at(String(r.artworkUrl100 || '').replace('100x100', '600x600')), play: at(r.previewUrl), link: at(album ? r.collectionViewUrl : r.trackViewUrl), courtesy: 'iTunes' };

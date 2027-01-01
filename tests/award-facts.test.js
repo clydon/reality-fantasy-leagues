@@ -56,6 +56,11 @@ test("a song from Apple: that song by that artist, and never a cover", () => {
   assert.equal(F.musicFrom([s('Row Me Over', 'The Karaoke Crew')], { name: 'Row Me Over', who: 'Ira Stone' }), null);
   assert.equal(F.musicFrom([s('Row Me Over', 'Anybody', { collectionName: 'The Long Ferry (Soundtrack)' })], { name: 'Row Me Over', from: 'The Long Ferry' }).is, 'song');
   assert.equal(F.musicFrom([s('Row Me Over', 'Ira Stone', { previewUrl: 'https://evil.test/x' })], { name: 'Row Me Over', who: 'Ira Stone' }).play, null);
+  // A sped-up copy, and two singers with nobody saying which: no picture rather than somebody else's.
+  const film = { collectionName: 'The Long Ferry (Soundtrack)' };
+  assert.equal(F.musicFrom([s('Row Me Over (From "The Long Ferry") [Sped-Up Version]', 'Quick Kid', { collectionName: 'Row Me Over (From "The Long Ferry") - Single' })], { name: 'Row Me Over', from: 'The Long Ferry' }), null);
+  assert.equal(F.musicFrom([s('Row Me Over', 'Anybody', film), s('Row Me Over', 'Ira Stone', film)], { name: 'Row Me Over', from: 'The Long Ferry' }), null);
+  assert.equal(F.musicFrom([s('Row Me Over', 'Anybody', film), s('Row Me Over', 'Ira Stone', film)], { name: 'Row Me Over', who: 'Ira Stone', from: 'The Long Ferry' }).artist, 'Ira Stone');
 });
 
 test("a show of a name two have: the one that was on lately with them in it, and nothing where that isn't sure", () => {

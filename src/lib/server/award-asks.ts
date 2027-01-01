@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import { chancesQuestion, makeWinners, makeWords, readChances, readWords, startsQuestion, wordsQuestion, wordsWanted } from "@/lib/game/awards/ask.js";
 import { readAirHour } from "@/lib/game/formats/air-hour.js";
 import { settleChances } from "@/lib/game/awards/ballot.js";
+import { plain } from "@/lib/game/awards/names.js";
 import { askBot } from "./ask-bot";
 import { askableAwards, awardsOf, begun, nightOf, picked, saidStart, seasonOf, startOf, type Award } from "./awards";
 import { pool, tx } from "./db";
@@ -83,6 +84,7 @@ export async function askAwards(ask: Ask, seasonId: string, o: { bot?: string; b
     got = r;
     n = book.of.length - r.missing;
     await putWords(seasonId, r);
+    await songsAgain(seasonId, list, Object.keys(r.songs));
   }
   if (got.problems.length) console.log(`[awards] ${ask}:`, seasonId, got.problems.slice(0, 8).join("; "));
   await pool.query("UPDATE award_reads SET awards = $3, message = $4, worked_at = CASE WHEN $3 > 0 THEN now() ELSE worked_at END WHERE season_id = $1 AND source = $2", [seasonId, ask, n, n ? null : "Nothing in the answer could be used"]);
@@ -132,6 +134,11 @@ export async function awardWords(seasonId: string, db: Pool | PoolClient = pool)
 async function wordless(seasonId: string, list: Award[]) {
   const have = await awardWords(seasonId);
   return wordsWanted(list, { awards: [...have.awards.keys()], works: [...have.works.keys()], people: [...have.people.keys()], songs: [...have.songs.keys()] });
+}
+/** Songs we've just been told the singer of: their picture and their thirty seconds are looked up again, going by who sings it (never one somebody's taken off by hand). */
+async function songsAgain(seasonId: string, list: Award[], sung: string[]): Promise<void> {
+  const at = list.flatMap((a) => (a.kind === "song" ? a.nominees.filter((n) => sung.includes(plain(n.name))).map((n) => ({ award: a.key, key: n.key })) : []));
+  if (at.length) await pool.query("UPDATE award_nominees n SET facts_at = NULL FROM jsonb_to_recordset($2::jsonb) AS x(award text, key text) WHERE n.season_id = $1 AND n.award_key = x.award AND n.key = x.key AND n.facts_at IS DISTINCT FROM 'infinity'", [seasonId, JSON.stringify(at)]);
 }
 async function putWords(seasonId: string, r: { awards: Record<string, { called: string; short: string; about: string; known: number | null }>; works: Record<string, string>; people: Record<string, string>; songs: Record<string, string> }): Promise<void> {
   const rows = [
