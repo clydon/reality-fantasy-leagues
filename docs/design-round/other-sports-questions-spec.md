@@ -188,6 +188,24 @@ with its television half a minute behind), pretend ones for the rest, and with `
 
 - **ESPN's live hockey scoreboard names the last play**, with its id (asked January 1, 2:13 PM, in the 1st at Nashville), and its clock there is time left: the whole game is fetched only when there's a play more.
 
+**On a couch, nobody asks each other for one in basketball or hockey yet** (`rooms` in `ask-pace.ts` PaceAsks): theirs goes straight up.
+
+**A game as it was really told.** The kept games know a play the moment it's run, and ESPN doesn't. Florida at Nashville (January 1) was recorded while it was on, every 15 seconds (`record-espn-live.js`), and goes through a room, a
+phone alone and a couch's own page as it came: `room-game.js --tape=`, `check-play-alone.js tape`, `check-sport-questions.js --only=tape`, and `asks-recorded.js` for each question's times.
+
+- **ESPN has a play about 55 seconds after it's run**, and up to 2 minutes 20 for nine in ten. Questions came up 35 to 98 seconds after the whistle, and there was still a minute or more before the puck was dropped, all but once.
+- **That once** ("Is there another goal before the 3rd ends?") it came up 20 seconds after the next face-off had been won and half a minute before ESPN said so. Anybody who'd answered by then has it back, and is told.
+- **ESPN writes plays in late**, before ones it's already given, and takes some away or moves them. A room's phone that's behind lost what it had on the screen when one came in; now what it's seen stays (`together.ts`).
+  Eleven plays at Nashville came over five minutes late and eleven were taken out again, and no answer turned.
+- **That once, we had taken the wrong stop for the ad break**: play was on again 29 seconds later and the real break was the next stop. Our phone had the whistle half a minute before it had the face-off, so nothing it knew then could
+  say so. One in thirteen, left as it is.
+- **How one came out is told one to two minutes after its play**, as soon as ESPN has it, and never on top of a question. Somebody who's just come back to the page isn't told of a play more than 90 seconds
+  old: it's in their Calls.
+- **A phone picked up again in an intermission has its question to answer** (`liveMoment` in `call-fair.ts`). A couch's page took the period's last play for one that had only just come in, put its moment
+  thirteen minutes back and asked nothing till play began. A play over four minutes old as it arrives is as old as it is. A room and a phone alone had that right already.
+- **One somebody asked for names who it's about** (`askNamed` in `ask-words.ts`). Who asked takes the line over the question, where his name was, and "Does he get a shot on goal before the 3rd ends?" was anybody.
+  When a couch has Ask for these sports its graphic needs the same (`midgame.tsx`), and so do baseball's "Is he back out for the 7th?" and a batter's first pitch.
+
 **Every phone works the questions out for itself**, so they have to come out the same: `scripts/dev-test/check-rooms-agree.js`, over 40 kept games of each, with numbers the same, slightly different, half there and not there at all.
 
 **Played back is the one that wants thinking about.** A night is a football game's 180 plays in about sixteen minutes, and no play is up for less than 3.8 seconds. Basketball has 485 plays, hockey 318 and baseball 467 (each
