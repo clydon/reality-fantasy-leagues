@@ -31,7 +31,7 @@ import { CallTally } from "./call-card";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import type { Side } from "./live-strip";
 import { OftenPick } from "./midgame/night-parts";
-import { NightTable } from "./midgame/parts";
+import { NightTable, Shot } from "./midgame/parts";
 import { setOften } from "./midgame/switches";
 import type { Midgame } from "./midgame/use-midgame";
 import { TeamMark } from "./parts";
@@ -407,7 +407,7 @@ function PicksHere({ ask, worth, answers }: { ask: string; worth: number; answer
       <ul className="mt-1">
         {answers.map((a) => (
           <li key={a.key} data-pick-here={a.key} data-pick-state={a.state ?? undefined} className={`flex items-center gap-2.5 py-1.5 ${a.state === "wrong" ? "opacity-55" : ""}`}>
-            {a.mark && "photo" in a.mark && <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-8 flex-none rounded-full bg-secondary text-detail" />}
+            {a.mark && "photo" in a.mark && <Shot src={a.mark.photo} who={a.mark.who} name={a.mark.name} aria-hidden alt="" className="size-8 flex-none rounded-full bg-secondary text-detail" />}
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
               <span className="flex min-w-0 items-center gap-1 text-row font-semibold">
                 <span className="truncate">{a.person?.name ?? a.label}</span>
@@ -481,7 +481,7 @@ function CallsList({ answers, league }: { answers: Answer[]; league: string }) {
           {a.mark && "team" in a.mark ? (
             <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} alt={a.mark.team.alt} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-8" />
           ) : a.mark ? (
-            <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-8 flex-none rounded-full bg-secondary text-detail" />
+            <Shot src={a.mark.photo} who={a.mark.who} name={a.mark.name} aria-hidden alt="" className="size-8 flex-none rounded-full bg-secondary text-detail" />
           ) : (
             <span aria-hidden className="grid size-8 flex-none place-items-center rounded-[4px] bg-secondary text-detail font-bold">
               {a.glyph ?? "O/U"}
