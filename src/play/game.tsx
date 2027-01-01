@@ -10,6 +10,7 @@ import { surname as surnameOf } from "../lib/sports/matchup-game";
 import { ordinal, Sheet, Fields, Fit, textScale } from "./parts";
 import { CatchingUp, OLD, STEP } from "../new/sports/catching-up";
 import { SpotStrip, type FieldState, type Side } from "../new/sports/live-strip";
+import { downOf, MarkWithBall, ScoreClock } from "../new/sports/score-clock";
 import { Climb, headshotOf, Mark } from "../new/sports/midgame/parts";
 import { backWords, factOf, whyWords } from "../new/sports/midgame/fact";
 import { Table, type OnTable, type TableProps } from "../new/sports/midgame/table";
@@ -125,6 +126,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
   const old = g.old(now);
   const ahead = g.ahead(now);
   const aheadQ = ahead && (ahead.period > 4 ? "OT" : `Q${ahead.period}`);
+  const clock = ahead ? (ahead.between === "half" ? "Halftime" : ahead.between ? `End of ${aheadQ}` : `${aheadQ} ${ahead.clock}`) : old ? <CatchingUp signal={trouble === "signal"} /> : g.ended ? "Final" : last?.kind === "end-of-half" && last.period === 2 ? "Halftime" : between ? `End of ${where}` : last ? `${where} ${last.clock ?? ""}` : where;
   return (
     <div data-watch-along data-play={up?.phase ?? "watch"} data-mode={g.mode} data-question={asked} data-reached={plays.length} className="dark absolute inset-0 flex flex-col overflow-hidden bg-[#0b0a10] text-foreground">
       {room?.top && <div className="peer flex-none empty:hidden">{room.top}</div>}
@@ -132,21 +134,30 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
         <button type="button" data-leave aria-label="Leave the game" onClick={onLeave} className="nd-press grid size-11 place-items-center rounded-full bg-card focus-visible:outline-2 focus-visible:outline-foreground">
           <X className="size-5" aria-hidden />
         </button>
-        <button type="button" disabled={!room?.onScore} onClick={room?.onScore} className={`nd-press flex min-h-11 items-center gap-1.5 justify-self-start ${STEP} ${old ? OLD : ""} focus-visible:outline-2 focus-visible:outline-foreground`} aria-label={`${away.short} ${a}, ${home.short} ${h}${room?.onScore ? ". The two teams side by side" : ""}`} data-score={`${a}-${h}`}>
-          <Team side={away} size="sm" />
-          <b className={`type-num gl-30 w-8 text-center leading-none ${a >= h ? "" : "text-muted-foreground"}`}>{a}</b>
-          <b className={`type-num gl-30 w-8 text-center leading-none ${h >= a ? "" : "text-muted-foreground"}`}>{h}</b>
-          <Team side={home} size="sm" />
+        <button type="button" disabled={!room?.onScore} onClick={room?.onScore} className={`nd-press flex min-h-11 items-center gap-1.5 justify-self-start max-[379px]:gap-1 ${STEP} ${old ? OLD : ""} focus-visible:outline-2 focus-visible:outline-foreground`} aria-label={`${away.short} ${a}, ${home.short} ${h}${room?.onScore ? ". The two teams side by side" : ""}`} data-score={`${a}-${h}`}>
+          <MarkWithBall id={away.id} field={field}>
+            <Team side={away} size="sm" tonight />
+          </MarkWithBall>
+          <b className={`type-num gl-30 w-8 text-center leading-none max-[379px]:w-7 ${a >= h ? "" : "text-muted-foreground"}`}>{a}</b>
+          <b className={`type-num gl-30 w-8 text-center leading-none max-[379px]:w-7 ${h >= a ? "" : "text-muted-foreground"}`}>{h}</b>
+          <MarkWithBall id={home.id} field={field}>
+            <Team side={home} size="sm" tonight />
+          </MarkWithBall>
         </button>
-        <span className="text-right">
-          <b className="type-caption gl-17 block leading-tight tabular-nums">{ahead ? (ahead.between === "half" ? "Halftime" : ahead.between ? `End of ${aheadQ}` : `${aheadQ} ${ahead.clock}`) : old ? <CatchingUp signal={trouble === "signal"} /> : g.ended ? "Final" : last?.kind === "end-of-half" && last.period === 2 ? "Halftime" : between ? `End of ${where}` : last ? `${where} ${last.clock ?? ""}` : where}</b>
-          <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground" data-signal={live || (room && trouble) ? (trouble ?? "live") : "back"}>
-            {live && !g.ended && !old && <i aria-hidden className={`size-2 rounded-full ${trouble ? "bg-edge" : "bg-live"}`} />}
-            {/* Old, it isn't live, and the clock's place has said what's up. How far behind your television is stays: it's yours to change. */}
-            {old ? (room && g.behind ? room.behind : "\u00a0") : trouble === "signal" && (live || room) && !g.ended ? "No signal" : !live ? "Replay" : g.ended ? "" : trouble ? "Waiting for plays" : (room?.behind ?? "Live")}
-            {room?.code}
-          </small>
-        </span>
+        <ScoreClock
+          down={old || g.ended ? null : downOf(field, sides)}
+          old={old && !ahead}
+          beside={room?.code}
+          where={clock}
+          tag={{ "data-signal": live || (room && trouble) ? (trouble ?? "live") : "back" }}
+          state={
+            <>
+              {live && !g.ended && !old && <i aria-hidden className={`size-2 flex-none rounded-full ${trouble ? "bg-edge" : "bg-live"}`} />}
+              {/* Old, it isn't live, and the down's place has said what's up. How far behind your television is stays: it's yours to change. */}
+              {old ? (room && g.behind ? room.behind : "\u00a0") : trouble === "signal" && (live || room) && !g.ended ? "No signal" : !live ? "Replay" : g.ended ? "" : trouble ? "Waiting" : (room?.behind ?? "Live")}
+            </>
+          }
+        />
       </header>
 
       {room?.bar}
@@ -160,7 +171,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
       {/* Read out in its turn: the question, then its answers (the pair's own labels), then the chips. */}
       <div className="flex min-h-0 flex-1 flex-col">
         <div data-old={old || undefined} className={`mt-1.5 flex-none [&>section]:mt-0 ${STEP} ${old ? OLD : ""}`}>
-          <SpotStrip league={LEAGUE} sides={sides} plays={plays} lines={{}} people={g.facts.people} onField={setField} rest={{ sport: "football", words: START }} />
+          <SpotStrip sides={sides} plays={plays} lines={{}} people={g.facts.people} onField={setField} rest={{ sport: "football", words: START }} />
         </div>
         <div className="relative mt-1 flex min-h-0 flex-1 flex-col border-t border-border">
           <div data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10">

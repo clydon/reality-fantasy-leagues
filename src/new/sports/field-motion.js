@@ -1,15 +1,17 @@
 // The live view's football field, play by play (the user, 2026-12-02: "implement this"; the design: docs/design-round/
 // field-plays-spec.md, its mock .impeccable/mocks/field-top): the field from above as the sports apps draw it, the ball only,
 // each play drawn as it happens (a throw an arc, a run a straight line forward, a kick tumbling end over end, a flag turning the
-// yards walked off yellow), then settled into the facts: the yards, the next down, who did it. Who has the ball is a tag in
-// their colour on the line of scrimmage, its arrow the way they're going.
+// yards walked off yellow), one word for it painted on the grass (field-words.js), then settled into the facts: the yards, who did
+// it. Who has the ball is a tag in their colour on the line of scrimmage, its arrow the way they're going; the down goes by the
+// clock in the score over it, which is told it (onState).
 //
 // A play is read from its words and its spots (the one before it and its own), as ESPN gives them: compile() turns it into a
 // timeline (the ball's legs, the marks, the captions), scene() reads that at any moment and the player draws it. Plain DOM and
 // SVG on a timeline, so a frame never waits on React; live-strip.tsx's FieldPlay lays out the strip and hands it the plays.
 
-import { teamLook as kitOf } from "../../lib/team-look/colours";
+import { fieldOf, teamLook as kitOf } from "../../lib/team-look/colours";
 import { lettersInside, wideOf } from "../../lib/team-look/draw";
+import { grassAt, inTurn, wordsDone } from "./field-words";
 
 const W = 358, H = 96, YD = W / 120;
 const X = (yl) => (10 + (100 - yl)) * YD;
@@ -27,22 +29,21 @@ const E = {
 };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-/* ---- Colours: a team's on the dark field (a near-black lifted), its tag's ink ---- */
+/* ---- Colours: a team's on the dark field (a near-black lifted) ---- */
 const rgb = (c) => [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16));
-const lum = (c) => { const [r, g, b] = rgb(c); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const lift = (c) => {
   // A team colour bright enough to read on the dark turf: mixed toward white until it reaches a floor, its hue kept.
   let v = rgb(c), k = 0;
   while (0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] < 118 && k < 0.8) { k += 0.05; v = rgb(c).map((x) => Math.round(x + (255 - x) * k)); }
   return `rgb(${v.join(",")})`;
 };
-const inkOn = (c) => (lum(c) > 150 ? "#121018" : "#fff");
 function teamLook(game) {
   const [away, home] = [game.sides.find((s) => !s.home), game.sides.find((s) => s.home)];
   const close = Math.hypot(...rgb(away.color).map((v, i) => v - rgb(home.color)[i])) < 90;
   const out = {};
   // Its letters are our own lettering (lib/team-look), drawn once in the field's defs: a tag that moves with the ball is parsed again every frame, so it only points at them.
-  for (const s of [away, home]) out[s.id] = { kit: kitOf(s), fill: `#${s.color}`, ink: inkOn(s.color), mark: s === home && close ? "#f4f2f8" : lift(s.color) };
+  // What it's filled with is the one colour everything of this game is (team-look `fieldOf`: its square in the score, the down by the clock, a fan's mark), which white can always be read on.
+  for (const s of [away, home]) out[s.id] = { kit: kitOf(s), fill: fieldOf(kitOf(s)), ink: "#fff", mark: s === home && close ? "#f4f2f8" : lift(s.color) };
   return out;
 }
 
@@ -51,6 +52,26 @@ const lettersOf = (look, id, h) => `<svg class="fp-letters" aria-hidden="true" v
 /* ---- Reading a play's words: spots, names, the kind ---- */
 const NM = "[A-Z][a-z]{0,2}\\.[A-Z][A-Za-z'-]+(?:\\.? [A-Z][a-z][A-Za-z'-]*)?";
 const SPOT = "(?:[A-Z]{2,4} -?\\d+|50)";
+/** What the sport's reader calls a play, for one whose words say it some way of their own. */
+const READ = { rush: "run", catch: "pass", pass: "pass", incomplete: "incomplete", sack: "sack", spike: "spike", kneel: "kneel", safety: "safety", punt: "punt", "field-goal": "fg", kickoff: "kickoff", interception: "interception", "no-play": "flag", "aborted-snap": "badsnap" };
+function kindOf(text, type) {
+  if (/^Timeout|Official Timeout|Two-minute|End (Quarter|Period|of)/i.test(type)) return "break";
+  if (/^(?:\([^)]*\) )*(?:[A-Z]\.\w+ reported in as eligible\.\s+)?PENALTY on/.test(text)) return "flag";
+  if (/PENALTY on .*No Play/i.test(text)) return "flag-wiped";
+  if (/SAFETY/.test(text)) return "safety";
+  if (/ sacked /.test(text)) return "sack";
+  if (/INTERCEPTED/.test(text)) return "interception";
+  if (/ punts |punt is BLOCKED/.test(text)) return "punt";
+  if (/ kicks (?:onside )?\d+ yards?/.test(text)) return "kickoff";
+  if (/field goal is/.test(text)) return "fg";
+  if (/pass incomplete/.test(text)) return "incomplete";
+  if (/ pass (?:short|deep)/.test(text)) return "pass";
+  if (/ kneels/.test(text)) return "kneel";
+  if (/ spiked the ball/.test(text)) return "spike";
+  if (/Aborted/.test(text)) return "badsnap";
+  if (/(left|right) (end|tackle|guard|side)|up the middle|scrambles|[A-Z]\.\S+ runs /.test(text)) return "run";
+  return READ[type] ?? (/TOUCHDOWN/.test(text) ? "score" : "other");
+}
 const shown = (n) => (n ? n.replace(/^([A-Z][a-z]{0,2})\.(?=\S)/, "$1. ") : "");
 const last = (n) => (n ? n.replace(/^[A-Z][a-z]{0,2}\.\s?/, "") : "");
 function teamOfCode(game, code) {
@@ -79,6 +100,8 @@ class Clip {
   at(ms) { this.t = ms; return this; }
   wait(ms) { this.t += ms; return this; }
   leg(dur, path, o = {}) {
+    // (Whoever has the ball goes straight: his trail's a line up the field.)
+    if (o.trail?.kind === "solid") { const a = path(0), b = path(1); path = line(a, { yl: b.yl, f: a.f }); }
     const l = { t0: this.t, t1: this.t + dur, path, h: o.h ?? (() => 0), ease: o.ease ?? E.lin, trail: o.trail ?? null, spin: o.spin ?? "none", carrier: o.carrier ?? null, color: o.color ?? null };
     this.legs.push(l);
     this.t += dur;
@@ -138,16 +161,19 @@ export function compile(p, game) {
   const td = /TOUCHDOWN/.test(text) && !/NULLIFIED/.test(text);
   const into = (side) => (side.home ? 103.5 : -3.5); // a spot in the end zone a side attacks
   const startDD = ddOf(p.start);
+  const kind = (ctx.kind = kindOf(text, p.type ?? ""));
   // Scores: whose they are is what the play before it had (`p.before`), since a throw picked off, a fumble or a kick run back all the way is the other side's: taken off the side with the ball,
   // a pick six had its seven up before it was caught, and seven gone from the side that threw it. Without that, by its words.
   const was = p.before;
   const more = was ? [away, home].find((s) => (s === away ? (p.awayScore ?? 0) : (p.homeScore ?? 0)) > (was[s.id] ?? 0)) : null;
   const scorer = more ?? (/SAFETY/.test(text) || (td && /INTERCEPTED|kicks|punts/.test(text)) ? def : off);
-  const scored = td || /field goal is GOOD|SAFETY/.test(text);
+  // (Points in a play we've no words for are points all the same.)
+  const gained = kind === "other" && more ? (more === away ? p.awayScore : p.homeScore) - (was[more.id] ?? 0) : 0;
+  const scored = td || /field goal is GOOD|SAFETY/.test(text) || gained > 0;
   const nextState = (() => {
     // After any score there's a kick, whatever down it was made on.
     if (scored) return { team: scorer.id, dd: "Kickoff", at: "", yl: scorer.home ? 35 : 65, dist: null, down: null, kick: true };
-    if (p.end && p.end.down >= 1 && p.end.down <= 4 && !td && !/SAFETY/.test(text)) return { team: p.end.team, ...ddOf(p.end), yl: p.end.yardLine, dist: p.end.distance, down: p.end.down };
+    if (p.end && p.end.down >= 1 && p.end.down <= 4) return { team: p.end.team, ...ddOf(p.end), yl: p.end.yardLine, dist: p.end.distance, down: p.end.down };
     const n = p.next?.start;
     if (n && n.down >= 1) return { team: n.team, ...ddOf(n), yl: n.yardLine, dist: n.distance, down: n.down };
     return { team: n?.team ?? def.id, dd: "Kickoff", at: "", yl: n?.yardLine ?? null, dist: null, down: null, kick: true };
@@ -155,44 +181,134 @@ export function compile(p, game) {
   ctx.before = startDD ? { team: off.id, ...startDD, yl: los, dist: p.start?.distance, down: p.start?.down } : { team: off.id, dd: "Kickoff", at: "", yl: los, dist: null, down: null, kick: true };
   ctx.after = nextState;
   // ESPN's score is after the play; the points this play scored come off for the score before it.
-  const pts = td ? 6 + (/extra point is GOOD/.test(text) ? 1 : 0) + (/ATTEMPT SUCCEEDS/.test(text) ? 2 : 0) : /field goal is GOOD/.test(text) ? 3 : /SAFETY/.test(text) ? 2 : 0;
+  const pts = td ? 6 + (/extra point is GOOD/.test(text) ? 1 : 0) + (/ATTEMPT SUCCEEDS/.test(text) ? 2 : 0) : /field goal is GOOD/.test(text) ? 3 : /SAFETY/.test(text) ? 2 : gained;
   const scoreAfter = { [away.id]: p.awayScore ?? 0, [home.id]: p.homeScore ?? 0 };
   const scoreBefore = more ? { [away.id]: was[away.id] ?? 0, [home.id]: was[home.id] ?? 0 } : { ...scoreAfter, [scorer.id]: scoreAfter[scorer.id] - pts };
   Object.assign(ctx, { scoreBefore, scoreAfter, scorer, pts });
 
-  let kind = "other";
-  if (/^Timeout|Official Timeout|Two-minute|End (Quarter|Period|of)/i.test(p.type ?? "")) kind = "break";
-  else if (/^(\([^)]*\) )?(?:[A-Z]\.\w+ reported in as eligible\.\s+)?PENALTY on/.test(text)) kind = "flag";
-  else if (/PENALTY on .*No Play/.test(text)) kind = "flag-wiped";
-  else if (/ sacked /.test(text)) kind = /SAFETY/.test(text) ? "safety" : "sack";
-  else if (/INTERCEPTED/.test(text)) kind = "interception";
-  else if (/FUMBLES/.test(text) && /RECOVERED by/.test(text)) kind = "fumble";
-  else if (/ punts /.test(text)) kind = "punt";
-  else if (/ kicks .* from /.test(text)) kind = "kickoff";
-  else if (/field goal is/.test(text)) kind = "fg";
-  else if (/pass incomplete/.test(text)) kind = "incomplete";
-  else if (/ pass (short|deep)/.test(text)) kind = "pass";
-  else if (/ kneels/.test(text)) kind = "kneel";
-  else if (/(left|right) (end|tackle|guard)|up the middle|scrambles/.test(text)) kind = "run";
-  ctx.kind = kind;
-
   const GAP = { "left end": 0.22, "left tackle": 0.37, "left guard": 0.44, "up the middle": 0.5, "right guard": 0.56, "right tackle": 0.63, "right end": 0.78 };
   const SIDE = { left: 0.24, middle: 0.5, right: 0.76 };
   const oob = (side) => /pushed ob|ran ob|out of bounds/.test(text) ? (side < 0.5 ? 0.03 : 0.97) : null;
-  // (A name the words didn't give leaves nothing where it would have been.)
+  // What it came to, said whole for anybody listening to the page. (A name the words didn't give leaves nothing where it would have been.)
   const R = (l1, l2, tag) => (ctx.result = { l1, l2: l2.replace(/^ · /, ""), tag });
+  // The line over the field: who did it, and nothing the grass, the yards beside the ball or the score have. `short` where the whole of it is longer than the field's wide.
+  const who = (long, short = long) => (ctx.line = [long, short].map((x) => x.replace(/^(?:, | → )+/, "").replace(/(?: → |, )+(?=,|$)/g, "").trim()));
+  // The word on the grass: what's happening, as it happens.
+  const words = [];
+  const say = (text, t, tier = "play", soon = false) => words.push({ text, t, tier, soon });
   const snapAt = 220;
+  const land = (t, yl) => { ctx.land = t; ctx.landYl = yl; };
+  const yds = (n) => `${n} yard${n === 1 ? "" : "s"}`;
+  const sideOf = (s) => (s === home ? away : home);
+  const plus = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "No gain");
+  // A spot as it's said: "ARI 18", "the 50".
+  const spotSaid = (yl) => (yl === 50 ? "the 50" : `${(yl < 50 ? home : away).abbr} ${yl < 50 ? yl : 100 - yl}`);
+
+  // A score's own caption has the field as it crosses; once that's gone its word is painted there till the next snap, for anybody who looks up late.
+  function scores(text, side) {
+    say(null, ctx.land);
+    c.e("flood", { t: ctx.land, team: side.id });
+    c.e("caption", { t: ctx.land + 120, hold: 1700, text, team: side.id });
+    say(text, ctx.land + 120 + 1700 + 200, "big");
+  }
+  // The try after a touchdown, where it's news: one that's missed, or that went for two.
+  const tried = /ATTEMPT SUCCEEDS/.test(text) ? ", two points" : /TWO-POINT CONVERSION ATTEMPT/.test(text) ? ", two-point try fails" : /extra point is (?:No Good|Blocked)/i.test(text) ? ", extra point missed" : "";
+
+  // Where the words say whoever had it was stopped, before a fumble or a flag moved it.
+  const stopped = ylOf(game, new RegExp(`(?:to|at) (${SPOT}) for (?:-?\\d+ |no gain)`).exec(text)?.[1]);
+  // A flag on a play that counts: its yards are walked off from its own spot, once the play's over.
+  const tacked = td || /^(?:break|flag|flag-wiped|safety)$/.test(kind) ? null : flagIn(text);
+  // The ball loose (a fumble, a catch muffed, a punt blocked): who knocked it out, who has it, and where he got to with it.
+  const loose = /FUMBLES|MUFFS|punt is BLOCKED/.test(text) && !/^(?:flag|flag-wiped|incomplete|break|safety)$/.test(kind) ? looseIn(text) : null;
+  const moved = loose || tacked;
+
+  function looseIn(t) {
+    const r = [...t.matchAll(new RegExp(`(?:RECOVERED|recovered) by ([A-Z]{2,4})-(${NM})(?: at (${SPOT}))?|(and recovers) at (${SPOT})|(ball out of bounds) at (${SPOT})`, "g"))].at(-1);
+    const rest = r ? t.slice(r.index + r[0].length) : "";
+    const on = new RegExp(`^\\W*(?:[A-Z]{2,4}-)?(${NM}) (?:(?:to|pushed ob at|ran ob at) (${SPOT})|for (\\d+) yards?, TOUCHDOWN)`).exec(rest);
+    return {
+      by: new RegExp(`(?:FUMBLES|punt is BLOCKED by) \\(?(${NM})`).exec(t)?.[1],
+      side: r?.[1] ? teamOfCode(game, r[1]) : null,
+      who: r?.[2] ?? null,
+      own: !!r?.[4],
+      out: !!r?.[6],
+      at: ylOf(game, r?.[3] ?? r?.[5] ?? r?.[7]),
+      on: on ? { to: on[2] ? ylOf(game, on[2]) : null } : null,
+    };
+  }
+  /** From here the ball's loose: `side`'s `name` (the `id` on the field) had it. Its word goes up as it comes out; the tag turns over as the other side has it. */
+  function comesLoose({ from, side, name, id, word = "Fumble", first = `${shown(name)} fumbles`, brief = `${last(name)} fumbles` }) {
+    const other = sideOf(side), has = loose.side ?? side, to = loose.at ?? from.yl, ahead = side.home ? 1 : -1;
+    const start = c.t;
+    if (loose.by) {
+      c.actor("ff", other.id, last(loose.by), { yl: from.yl + ahead * 1.2, f: from.f + 0.08 }, start - 200);
+      if (/BLOCKED/.test(text)) c.focus("ff", start);
+    }
+    c.e("ring", { t: start, p: from, team: other.id }).e("shake", { t: start, ms: 160 });
+    say(word, start, "big", true);
+    c.wait(160);
+    const rest = { yl: to, f: from.f - 0.05 };
+    const l = c.leg(760, spline([from, { yl: lerp(from.yl, to, 0.5) + ahead * 0.6, f: from.f - 0.12 }, rest]), { ease: E.out, h: bounce(7), spin: "wobble" });
+    if (id && c.actors[id]) c.fadeActor(id, l.t0 + 200, 0.4);
+    const rec = loose.who ?? (loose.own ? name : null), own = rec === name && has === side && !/^Bad snap/.test(first);
+    if (rec) {
+      c.actor("rec", has.id, last(rec), { yl: to + ahead * 0.8, f: rest.f + 0.03 }, l.t0 + 380);
+      c.move("rec", l.t0 + 420, l.t1, rest, E.out);
+      c.e("ring", { t: l.t1, p: rest, team: has.id });
+    }
+    const lost = has !== side;
+    if (lost) c.e("flip", { t: l.t1, team: has.id }).e("shake", { t: l.t1, ms: 200 });
+    R(`${word} · ${lost ? "lost" : "kept"}`, rec ? `${shown(rec)} recovers` : "out of bounds", has.id);
+    who(
+      [first, rec ? (own ? "and gets it back" : `${shown(rec)} has it`) : "out of bounds"].join(own ? " " : ", "),
+      [brief, rec ? (own ? "and gets it back" : `${last(rec)} has it`) : "out of bounds"].join(own ? " " : ", "),
+    );
+    ctx.lost = lost && side === off;
+    // And on with it, if he was.
+    const goal = td ? into(has) : loose.on?.to;
+    if (goal != null && Math.abs(goal - to) >= 1) {
+      const far = Math.abs(goal - to);
+      const r = c.leg(clamp(260 + far * 30, 320, 1500), line(rest, { yl: goal, f: rest.f }), { ease: E.outQ, trail: { kind: "solid", team: has.id }, carrier: rec ? "rec" : null });
+      if (td) {
+        land(lerp(r.t0, r.t1, 0.9), has.home ? 100 : 0);
+        scores("Touchdown", has);
+        R("Touchdown", `${shown(rec)} · ${Math.round(Math.abs((has.home ? 100 : 0) - to))}-yd return`, has.id);
+        who(`${shown(rec)} takes the fumble in, ${yds(Math.round(Math.abs((has.home ? 100 : 0) - to)))}${tried}`);
+      } else land(r.t1, goal);
+      return { lost, has, yl: goal, ran: (goal - to) * (has.home ? 1 : -1), t: r.t0 };
+    }
+    land(l.t1, to);
+    return { lost, has, yl: to, ran: 0 };
+  }
+  /** A flag in from the near sideline to its spot, then the yards walked off it. The word's up as it lands. */
+  function throwFlag(t0, { flagged, yards, from, to, ball }) {
+    c.e("flag", { t0, t1: t0 + 560, from: { yl: from - fwd * 3, f: -0.15 }, to: { yl: from, f: 0.18 } });
+    say("Flag", t0 + 600, "big");
+    const t1 = t0 + 900, dur = 380 + Math.abs(to - from) * 45;
+    if (yards) c.e("walk", { t0: t1, t1: t1 + dur, from, to });
+    c.e("ballTo", { t: t1, p: { yl: to, f: 0.5 }, dur, fromP: { yl: from, f: 0.5 } });
+    c.at(t1 + dur);
+    Object.assign(ctx, { flagged, flagYds: yards, flagFor: flagged !== ball });
+    land(c.t, to);
+  }
+  function flagIn(t) {
+    const m = new RegExp(`PENALTY on ([A-Z]{2,4})(?:-(${NM}))?, ([^,]+), (?:(\\d+) yards?, enforced at (${SPOT})|placed at (${SPOT}))`).exec(t);
+    return m && { side: teamOfCode(game, m[1]), name: m[2], foul: m[3], yards: +(m[4] ?? 0), from: ylOf(game, m[5]), placed: ylOf(game, m[6]) };
+  }
+  function flagSaid(flagged, name, foul, yards) {
+    const less = foul.replace(/^Defensive /, "Def. ").replace(/^Offensive /, "Off. ");
+    who([foul, name ? shown(name) : (flagged.short ?? flagged.abbr), yards ? yds(yards) : ""].filter(Boolean).join(", "), [less, name ? last(name) : (flagged.short ?? flagged.abbr), yards ? yds(yards) : ""].filter(Boolean).join(", "));
+  }
 
   // A run of the ball: handoff, the burst through its gap, on to where it ended.
   function run({ carrier, endAt }) {
     const hand = at(0, 0.5);
     c.at(snapAt).leg(220, line(at(0), hand), { ease: E.out });
     c.actor("rb", off.id, last(carrier), hand, snapAt + 120);
+    say("Run", c.t);
     const yards = (endAt - los) * fwd;
-    const way = [hand, { yl: endAt, f: 0.5 }];
     const dur = clamp(520 + Math.abs(yards) * 26, 640, 1700);
-    const l = c.leg(dur, spline(way), { ease: E.burst, trail: { kind: "solid", team: off.id }, carrier: "rb" });
-    return l;
+    return c.leg(dur, line(hand, { yl: endAt, f: 0.5 }), { ease: E.burst, trail: { kind: "solid", team: off.id }, carrier: "rb" });
   }
   // A throw: the dropback, a beat, the ball in the air to where it's caught (or not).
   function throwTo({ name, to, deep }) {
@@ -207,52 +323,55 @@ export function compile(p, game) {
     c.fadeActor("qb", l.t1, 0.45);
     return l;
   }
-  const land = (t, yl) => { ctx.land = t; ctx.landYl = yl; };
 
   if (kind === "run") {
-    const m = new RegExp(`(${NM}) (?:scrambles )?(left end|left tackle|left guard|up the middle|right guard|right tackle|right end)`).exec(text);
-    const carrier = m?.[1], gap = m?.[2] ?? "up the middle";
-    const yards = p.statYardage ?? 0;
-    const endAt = td ? into(off) : endYl(p.end) ?? los + fwd * yards;
-    if (yards < 0) {
+    const m = new RegExp(`(${NM}) (?:scrambles )?(left end|left tackle|left guard|up the middle|right guard|right tackle|right end|left side|right side)`).exec(text);
+    const carrier = m?.[1] ?? new RegExp(`(${NM})`).exec(text)?.[1], gap = m?.[2] ?? "";
+    const yards = p.statYardage ?? 0, ran = /scrambles/.test(text) ? " scrambles" : "";
+    const endAt = td && !loose ? into(off) : (moved ? stopped : endYl(p.end)) ?? los + fwd * yards;
+    who(`${shown(carrier)}${ran}${gap && `, ${gap}`}`, `${last(carrier)}${ran}${gap && `, ${gap}`}`);
+    if (yards < 0 && !td) {
       // Met at the line and driven back.
       const g = GAP[gap] ?? 0.5;
       const hand = at(0);
       c.at(snapAt).leg(220, line(at(0), hand), { ease: E.out });
       c.actor("rb", off.id, last(carrier), hand, snapAt + 120);
+      say("Run", c.t);
       const hit = at(0.6);
       const tk = new RegExp(`\\((${NM})`).exec(text)?.[1];
       c.actor("tk", def.id, last(tk), at(2.4, lane(g) + (lane(g) > 0.5 ? -0.12 : 0.12)), c.t - 200);
       c.actors.tk.noFocus = true;
-      c.leg(380, spline([hand, hit]), { ease: E.burst, trail: { kind: "solid", team: off.id }, carrier: "rb" });
+      c.leg(380, line(hand, hit), { ease: E.burst, trail: { kind: "solid", team: off.id }, carrier: "rb" });
       c.move("tk", c.t - 380, c.t, { yl: hit.yl + fwd * 0.9, f: hit.f }, E.out);
       c.e("ring", { t: c.t, p: hit }).e("shake", { t: c.t, ms: 150 });
       c.wait(140);
       c.leg(360, line(hit, { yl: endAt, f: hit.f }), { ease: E.out, trail: { kind: "solid", team: off.id }, carrier: "rb" });
       c.move("tk", c.t - 360, c.t, { yl: endAt + fwd * 0.9, f: hit.f }, E.out);
       land(c.t, endAt);
-      c.e("yards", { t: c.t, text: `−${Math.abs(yards)}` });
-      R(`Run −${Math.abs(yards)}`, `${shown(carrier)} · ${gap}`);
+      if (!loose) c.e("yards", { t: c.t, text: plus(yards) });
+      R(`Run −${Math.abs(yards)}`, `${shown(carrier)}${gap && ` · ${gap}`}`);
     } else {
-      const l = run({ carrier, gap, endAt });
-      if (td) {
+      const l = run({ carrier, endAt });
+      if (td && !loose) {
         // The moment it crosses the goal line, not when the runner stops.
         const crossU = Math.abs(atkGoal - los) / Math.abs(endAt - los);
         land(lerp(l.t0, l.t1, clamp(crossU * 0.9, 0, 1)), atkGoal);
-        c.e("flood", { t: ctx.land, team: off.id, side: off.home ? "home-attacks" : "away-attacks" });
-        c.e("caption", { t: ctx.land + 120, hold: 1700, text: "Touchdown", team: off.id });
+        scores("Touchdown", off);
         R("Touchdown", `${shown(carrier)} · ${yards}-yd run`);
+        who(`${shown(carrier)}, ${yards}-yard run${tried}`);
       } else {
         land(l.t1, endAt);
-        c.e("yards", { t: l.t1, text: yards === 0 ? "No gain" : `+${yards}` });
-        R(yards === 0 ? "Run · no gain" : `Run +${yards}`, `${shown(carrier)} · ${gap}`);
+        if (!loose) c.e("yards", { t: l.t1, text: plus(yards) });
+        R(yards === 0 ? "Run · no gain" : `Run +${yards}`, `${shown(carrier)}${gap && ` · ${gap}`}`);
       }
     }
+    if (loose) comesLoose({ from: { yl: endAt, f: 0.5 }, side: off, name: carrier, id: "rb" });
   }
 
   if (kind === "pass" || kind === "incomplete" || kind === "interception") {
-    const m = new RegExp(`(${NM}) pass (?:incomplete )?(short|deep) (left|middle|right)(?: (?:to|intended for) (${NM}))?`).exec(text);
+    const m = new RegExp(`(${NM}) pass (?:incomplete ?)?(?:(short|deep) (left|middle|right))?(?: ?(?:to|intended for) (${NM}))?`).exec(text);
     const name = m?.[1], deep = m?.[2] === "deep", side = m?.[3] ?? "middle", target = m?.[4];
+    const way = m?.[2] ? `, ${m[2]} ${side}` : "";
     const f = lane(SIDE[side]);
     // Caught, and thrown back to somebody else who ran on with it ("... to SF 20 for 2 yards. Lateral to D.Samuel for 80 yards, TOUCHDOWN."): each has his own yards in ESPN's words, and the play's are all
     // of them. (It said 2 yards, and drew an 82-yard throw.)
@@ -264,45 +383,50 @@ export function compile(p, game) {
       const l = throwTo({ name, to: caught, deep });
       c.actor("wr", off.id, last(target), caught, lerp(l.t0, l.t1, 0.55));
       c.e("ring", { t: l.t1, p: caught, soft: true }).wait(120);
+      say("Catch", l.t1);
       const toss = c.leg(300, line(caught, back), { h: arc(5), trail: { kind: "dashed" } });
       c.actor("lat", off.id, last(runner), back, lerp(toss.t0, toss.t1, 0.4));
       const far = Math.abs(endAt - back.yl);
-      const r = c.leg(clamp(300 + far * 17, 400, 1700), spline([back, { yl: lerp(back.yl, endAt, 0.5), f: 0.32 }, { yl: endAt, f: 0.4 }]), { ease: E.lin, trail: { kind: "solid", team: off.id }, carrier: "lat" });
+      const r = c.leg(clamp(300 + far * 17, 400, 1700), line(back, { yl: endAt, f: back.f }), { ease: E.lin, trail: { kind: "solid", team: off.id }, carrier: "lat" });
+      say("Run", r.t0);
       // (Three of them: by surname, so the line's whole on a narrow phone.)
-      const by = [name, target, runner].map((x) => last(x)).join(" \u2192 ");
+      const by = [name, target, runner].map((x) => last(x)).join(" → ");
       if (td) {
         land(lerp(r.t0, r.t1, clamp(Math.abs(atkGoal - back.yl) / (far || 1), 0, 1)), atkGoal);
-        c.e("flood", { t: ctx.land, team: off.id });
-        c.e("caption", { t: ctx.land + 120, hold: 1700, text: "Touchdown", team: off.id });
-        R("Touchdown", `${by} \u00b7 ${yards} yds`);
+        scores("Touchdown", off);
+        R("Touchdown", `${by} · ${yards} yds`);
+        who(`${by}, ${yds(yards)}${tried}`);
       } else {
         land(r.t1, endAt);
-        c.e("yards", { t: r.t1, text: yards > 0 ? `+${yards}` : yards < 0 ? `\u2212${-yards}` : "No gain" });
-        R(yards > 0 ? `Pass +${yards}` : yards < 0 ? `Pass \u2212${-yards}` : "Pass \u00b7 no gain", by);
+        c.e("yards", { t: r.t1, text: plus(yards) });
+        R(yards > 0 ? `Pass +${yards}` : yards < 0 ? `Pass −${-yards}` : "Pass · no gain", by);
+        who(by);
       }
     } else if (kind === "pass") {
       const yards = p.statYardage ?? 0;
-      const endAt = td ? into(off) : endYl(p.end) ?? los + fwd * yards;
+      const endAt = td && !loose ? into(off) : (moved ? stopped : endYl(p.end)) ?? los + fwd * yards;
       const yac = p.yardsAfterCatch ?? (deep ? 4 : 3);
-      const catchYl = td && yac < 3 ? atkGoal + fwd * 2 : endAt - fwd * Math.min(yac, Math.abs(endAt - los));
+      const catchYl = td && !loose && yac < 3 ? atkGoal + fwd * 2 : endAt - fwd * Math.min(yac, Math.abs(endAt - los));
       const fEnd = oob(SIDE[side]) ?? lerp(f, 0.5, 0.2);
       const l = throwTo({ name, to: { yl: catchYl, f }, deep });
       c.actor("wr", off.id, last(target), { yl: catchYl, f }, lerp(l.t0, l.t1, 0.55));
       c.e("ring", { t: l.t1, p: { yl: catchYl, f }, soft: true });
+      say("Catch", l.t1);
       const yacYds = Math.abs(endAt - catchYl);
-      const r = c.leg(clamp(220 + yacYds * 38, 260, 1100), spline([{ yl: catchYl, f }, { yl: endAt, f: fEnd }]), { ease: E.outQ, trail: { kind: "solid", team: off.id }, carrier: "wr" });
-      if (td) {
+      const r = c.leg(clamp(220 + yacYds * 38, 260, 1100), line({ yl: catchYl, f }, { yl: endAt, f: fEnd }), { ease: E.outQ, trail: { kind: "solid", team: off.id }, carrier: "wr" });
+      if (td && !loose) {
         const crossT = yacYds > 0.5 ? lerp(r.t0, r.t1, clamp(Math.abs(atkGoal - catchYl) / yacYds, 0, 1)) : l.t1;
         land(Math.max(l.t1, crossT), atkGoal);
-        c.e("flood", { t: ctx.land, team: off.id });
-        c.e("caption", { t: ctx.land + 120, hold: 1700, text: "Touchdown", team: off.id });
+        scores("Touchdown", off);
         R("Touchdown", `${shown(name)} → ${shown(target)} · ${yards} yd${yards === 1 ? "" : "s"}`);
+        who(`${shown(name)} → ${shown(target)}, ${yds(yards)}${tried}`, `${last(name)} → ${last(target)}, ${yds(yards)}${tried}`);
       } else {
         land(r.t1, endAt);
-        c.e("yards", { t: r.t1, text: yards > 0 ? `+${yards}` : yards < 0 ? `−${-yards}` : "No gain" });
-        if (yards >= 25) c.e("caption", { t: r.t1 + 160, hold: 1100, text: `${yards}-yard catch`, team: off.id, small: true });
+        if (!loose) c.e("yards", { t: r.t1, text: plus(yards) });
         R(yards > 0 ? `Pass +${yards}` : yards < 0 ? `Pass −${-yards}` : "Pass · no gain", `${shown(name)} → ${shown(target)}`);
+        who(`${shown(name)} → ${shown(target)}${way}`, `${last(name)} → ${last(target)}${way}`);
       }
+      if (loose) comesLoose({ from: { yl: endAt, f }, side: off, name: target, id: "wr" });
     } else if (kind === "incomplete") {
       const tYl = los + fwd * (deep ? 24 : 8);
       const l = throwTo({ name, to: { yl: tYl, f }, deep });
@@ -312,114 +436,111 @@ export function compile(p, game) {
       land(l.t1, los);
       c.e("xmark", { t: l.t1 + 80, p: { yl: tYl, f } });
       c.e("ballTo", { t: c.t + 500, p: at(0) });
+      say("Incomplete", l.t1 + 60, "big");
       R("Incomplete", `${shown(name)} → ${target ? shown(target) + ", " : ""}${deep ? "deep" : "short"} ${side}`);
+      who(`${shown(name)} → ${shown(target)}${way}`, `${last(name)} → ${last(target)}${way}`);
     } else {
       const im = new RegExp(`INTERCEPTED by (${NM})(?: \\[[^\\]]*\\])?(?: \\([^)]*\\))? at (${SPOT})`).exec(text);
-      const picker = im?.[1], pickYl = ylOf(game, im?.[2]) ?? los + fwd * 20;
+      const picker = im?.[1] ?? new RegExp(`INTERCEPTED by (${NM})`).exec(text)?.[1], pickYl = ylOf(game, im?.[2]) ?? los + fwd * 20;
       // Run back all the way: into the end zone they were attacking.
-      const retEnd = td ? into(def) : (endYl(p.end) ?? pickYl);
+      const backTo = ylOf(game, new RegExp(`INTERCEPTED.*?\\. (?:${NM}) (?:to|pushed ob at|ran ob at) (${SPOT}) for`).exec(text)?.[1]);
+      const retEnd = td && !loose ? into(def) : ((moved ? backTo : null) ?? (loose ? pickYl : endYl(p.end)) ?? pickYl);
       const l = throwTo({ name, to: { yl: pickYl, f }, deep });
       c.actor("wr", off.id, last(target), { yl: pickYl + fwd * 2.5, f: f + (f > 0.5 ? -0.07 : 0.07) }, lerp(l.t0, l.t1, 0.5));
       c.actor("db", def.id, last(picker), { yl: pickYl, f }, lerp(l.t0, l.t1, 0.8));
-      c.e("shake", { t: l.t1, ms: 200 }).e("ring", { t: l.t1, p: { yl: pickYl, f }, team: def.id }).e("flip", { t: l.t1 });
+      c.e("shake", { t: l.t1, ms: 200 }).e("ring", { t: l.t1, p: { yl: pickYl, f }, team: def.id }).e("flip", { t: l.t1, team: def.id });
+      say("Interception", l.t1, "big");
       c.wait(200);
-      const ret = td ? Math.abs((def.home ? 100 : 0) - pickYl) : Math.abs(retEnd - pickYl);
-      const r = c.leg(clamp(260 + ret * 40, 320, 1400), spline([{ yl: pickYl, f }, { yl: retEnd, f: lerp(f, 0.5, 0.3) }]), { ease: E.outQ, trail: { kind: "solid", team: def.id }, carrier: "db" });
+      const ret = Math.round(td && !loose ? Math.abs((def.home ? 100 : 0) - pickYl) : (retEnd - pickYl) * -fwd);
+      const r = c.leg(clamp(260 + Math.abs(ret) * 40, 320, 1400), line({ yl: pickYl, f }, { yl: retEnd, f }), { ease: E.outQ, trail: { kind: "solid", team: def.id }, carrier: "db" });
       land(r.t1, retEnd);
-      if (td) {
-        c.e("flood", { t: ctx.land, team: def.id });
-        c.e("caption", { t: ctx.land + 120, hold: 1700, text: "Touchdown", team: def.id });
+      who(`${shown(picker)} picks off ${shown(name)}`, `${last(picker)} picks off ${last(name)}`);
+      if (loose) comesLoose({ from: { yl: retEnd, f }, side: def, name: picker, id: "db", first: `${shown(picker)} picks it off and fumbles`, brief: `${last(picker)} picks it, fumbles` });
+      else if (td) {
+        scores("Touchdown", def);
         R("Touchdown", `${shown(picker)} · ${ret}-yd interception`, def.id);
+        who(`${shown(picker)} picks off ${shown(name)}, ${yds(ret)}${tried}`, `${last(picker)} picks off ${last(name)}, ${yds(ret)}${tried}`);
       } else {
-        c.e("caption", { t: l.t1 + 120, hold: 1500, text: "Intercepted", team: def.id });
+        // (A touchback: caught in the end zone and down there.)
+        if (/Touchback/.test(text)) c.e("ballTo", { t: c.t + 300, p: { yl: endYl(p.end) ?? retEnd, f: 0.5 } });
+        else if (ret) c.e("yards", { t: r.t1, text: `${ret < 0 ? `−${-ret}` : ret}-yd return`, team: def.id });
         R("Intercepted", `${shown(picker)} · ${ret ? `${ret}-yd return` : "no return"}`, def.id);
       }
     }
   }
 
-  if (kind === "sack" || kind === "safety") {
-    const m = new RegExp(`(${NM}) sacked (?:at (${SPOT})|in End Zone) for (-?\\d+) yards?(?:,? SAFETY)? \\((${NM})`).exec(text);
-    const name = m?.[1], rusher = m?.[4], yards = Math.abs(p.statYardage ?? +(m?.[3] ?? -6));
-    const spot = kind === "safety" ? (off.home ? -2.5 : 102.5) : endYl(p.end) ?? los - fwd * yards;
+  if (kind === "sack" || (kind === "safety" && / sacked /.test(text))) {
+    const m = new RegExp(`(${NM}) sacked (?:(?:ob )?at (${SPOT})|in End Zone) for (-?\\d+) yards?(?:,? SAFETY)?(?: \\((${NM})(?:(;) (${NM}))?)?`).exec(text);
+    const name = m?.[1] ?? new RegExp(`(${NM}) sacked`).exec(text)?.[1], yards = Math.abs(p.statYardage ?? +(m?.[3] ?? -6));
+    const by = [m?.[4], m?.[6]].filter(Boolean), rusher = by[0];
+    const spot = kind === "safety" ? (off.home ? -2.5 : 102.5) : (moved ? stopped : endYl(p.end)) ?? los - fwd * yards;
     c.actor("qb", off.id, last(name), at(0), 0);
     c.at(snapAt).leg(560, line(at(0), { yl: spot + fwd * 0.6, f: 0.5 }), { ease: E.out, carrier: "qb" });
     const from = { yl: los + fwd * 1.5, f: 0.22 };
-    c.actor("rush", def.id, last(rusher), from, snapAt);
-    c.move("rush", snapAt + 140, c.t + 160, { yl: spot + fwd * 1.4, f: 0.47 }, E.inOut);
+    if (rusher) {
+      c.actor("rush", def.id, last(rusher), from, snapAt);
+      c.move("rush", snapAt + 140, c.t + 160, { yl: spot + fwd * 1.4, f: 0.47 }, E.inOut);
+    }
     c.wait(160);
     c.leg(220, line({ yl: spot + fwd * 0.6, f: 0.5 }, { yl: spot, f: 0.52 }), { ease: E.out, carrier: "qb" });
     c.e("ring", { t: c.t - 220, p: { yl: spot, f: 0.5 }, team: def.id }).e("shake", { t: c.t - 220, ms: 180 });
-    c.focus("rush", c.t);
+    if (rusher) c.focus("rush", c.t);
     land(c.t, spot);
+    // ("(D.Harmon; K.White)": half each.)
+    const sack = by.length > 1 ? "sack" : "sacks";
+    who(rusher ? `${by.map(shown).join(" and ")} ${sack} ${shown(name) || "the quarterback"}` : `${shown(name)}, sacked`, rusher ? `${by.map(last).join(" and ")} ${sack} ${last(name) || "the quarterback"}` : `${last(name)}, sacked`);
     if (kind === "safety") {
-      c.e("flood", { t: c.t, team: def.id });
-      c.e("caption", { t: c.t + 120, hold: 1700, text: "Safety", team: def.id });
+      scores("Safety", def);
       R("Safety", `${shown(rusher)} sacks ${shown(name)}`, def.id);
     } else {
-      c.e("yards", { t: c.t, text: `−${yards}` });
-      R(`Sack −${yards}`, shown(rusher), def.id);
+      say("Sack", c.t, "big");
+      if (!loose) c.e("yards", { t: c.t, text: plus(-yards) });
+      R(yards ? `Sack −${yards}` : "Sack", by.map(shown).join(" and "), def.id);
+      if (loose) comesLoose({ from: { yl: spot, f: 0.52 }, side: off, name, id: "qb", ...(rusher && { first: ctx.line[0], brief: ctx.line[1] }) });
     }
+  } else if (kind === "safety") {
+    // Any other way: the ball back into the end zone it came from.
+    const name = new RegExp(`(${NM})`).exec(text)?.[1];
+    c.actor("by", def.id, "", at(0), 0);
+    c.at(snapAt).leg(900, line(at(0), { yl: off.home ? -2.5 : 102.5, f: 0.5 }), { ease: E.out });
+    land(c.t, off.home ? -2.5 : 102.5);
+    scores("Safety", def);
+    R("Safety", shown(name), def.id);
+    who(shown(name));
   }
 
-  if (kind === "fumble") {
-    // The play first (a catch or a run), then the ball loose, then who has it.
-    const pm = new RegExp(`(${NM}) pass (short|deep) (left|middle|right) to (${NM}) to (${SPOT})`).exec(text);
-    const fm = new RegExp(`FUMBLES \\((${NM})\\), RECOVERED by ([A-Z]{2,4})-(${NM}) at (${SPOT})`).exec(text);
-    const fumbleYl = ylOf(game, pm?.[5]) ?? los + fwd * 3;
-    const recYl = ylOf(game, fm?.[4]) ?? fumbleYl;
-    const recTeam = fm ? teamOfCode(game, fm[2]) : def;
-    let carrierId = "wr";
-    if (pm) {
-      const f = lane(SIDE[pm[3]]);
-      const catchYl = fumbleYl - fwd * Math.min(p.yardsAfterCatch ?? 2, 2);
-      const l = throwTo({ name: pm[1], to: { yl: catchYl, f }, deep: pm[2] === "deep" });
-      c.actor("wr", off.id, last(pm[4]), { yl: catchYl, f }, lerp(l.t0, l.t1, 0.55));
-      c.leg(300, line({ yl: catchYl, f }, { yl: fumbleYl, f: lerp(f, 0.5, 0.3) }), { ease: E.outQ, trail: { kind: "solid", team: off.id }, carrier: "wr" });
-    } else {
-      run({ carrier: new RegExp(`(${NM})`).exec(text)?.[1], gap: "up the middle", endAt: fumbleYl });
-      carrierId = "rb";
+  if (kind === "badsnap") {
+    // The snap itself got away: back to where it was dropped, and loose there.
+    const m = new RegExp(`(${NM}) (?:Aborted\\. (?:(${NM}) )?)?FUMBLES(?: \\(Aborted\\))? at (${SPOT})`).exec(text);
+    const name = m?.[1], drop = ylOf(game, m?.[3]) ?? los - fwd * 5;
+    c.actor("qb", off.id, last(name), { yl: drop, f: 0.5 }, 0);
+    c.at(snapAt).leg(360, line(at(0), { yl: drop, f: 0.5 }), { ease: E.out, h: arc(2) });
+    if (loose) comesLoose({ from: { yl: drop, f: 0.5 }, side: off, name, id: "qb", first: "Bad snap", brief: "Bad snap" });
+    else {
+      say("Fumble", c.t, "big");
+      land(c.t, drop);
+      R("Fumble · kept", shown(name), off.id);
+      who(`Bad snap, ${shown(name)}`);
     }
-    const fAt = c.legs[c.legs.length - 1].path(1);
-    c.actor("ff", def.id, last(fm?.[1]), { yl: fAt.yl + fwd * 1.2, f: fAt.f + 0.08 }, c.t - 200);
-    c.e("ring", { t: c.t, p: fAt, team: def.id }).e("shake", { t: c.t, ms: 160 });
-    c.wait(160);
-    const loose = c.leg(760, spline([fAt, { yl: lerp(fAt.yl, recYl, 0.5) + fwd * 0.6, f: fAt.f - 0.12 }, { yl: recYl, f: fAt.f - 0.05 }]), { ease: E.out, h: bounce(7), spin: "wobble" });
-    c.fadeActor(carrierId, loose.t0 + 200, 0.4);
-    c.actor("rec", recTeam.id, last(fm?.[3]), { yl: recYl + fwd * 0.8, f: fAt.f - 0.02 }, loose.t0 + 380);
-    c.move("rec", loose.t0 + 420, loose.t1, { yl: recYl, f: fAt.f - 0.05 }, E.out);
-    const lost = recTeam.id !== off.id;
-    c.e("ring", { t: loose.t1, p: { yl: recYl, f: fAt.f - 0.05 }, team: recTeam.id });
-    if (lost) c.e("flip", { t: loose.t1 }).e("shake", { t: loose.t1, ms: 200 });
-    land(loose.t1, recYl);
-    c.e("caption", { t: loose.t1 + 100, hold: 1500, text: lost ? "Fumble · lost" : "Fumble · kept", team: recTeam.id });
-    R(lost ? "Fumble · lost" : "Fumble · kept", `${shown(fm?.[3])} recovers`, recTeam.id);
   }
 
   if (kind === "punt" || kind === "kickoff") {
-    const recv = def;
-    let kickFrom, landAt, retEnd, returner = null, fair = false, touchback = false, kicker, yds;
-    if (kind === "punt") {
-      const m = new RegExp(`(${NM}) punts (\\d+) yards? to (${SPOT}|end zone)`).exec(text);
-      kicker = m?.[1];
-      yds = +(m?.[2] ?? 40);
-      kickFrom = los - fwd * 14;
-      landAt = m?.[3] === "end zone" ? into(off) : ylOf(game, m?.[3]) ?? los + fwd * yds;
-    } else {
-      const m = new RegExp(`(${NM}) kicks (\\d+) yards? from (${SPOT}) to (${SPOT}|end zone)`).exec(text);
-      kicker = m?.[1];
-      yds = +(m?.[2] ?? 60);
-      kickFrom = ylOf(game, m?.[3]) ?? los;
-      landAt = m?.[4] === "end zone" ? into(off) + fwd * 2 : ylOf(game, m?.[4]) ?? kickFrom + fwd * yds;
-    }
-    fair = /fair catch by/.test(text);
-    touchback = /Touchback/.test(text);
-    const rm = new RegExp(`\\. (${NM}) (?:to|pushed ob at|ran ob at) (${SPOT}) for (-?\\d+) yards?`).exec(text);
+    const recv = def, punt = kind === "punt", onside = / kicks onside /.test(text), blocked = /punt is BLOCKED/.test(text);
+    const m = new RegExp(punt ? `(${NM}) punts (\\d+) yards? to ()(${SPOT}|end zone)` : `(${NM}) kicks (?:onside )?(\\d+) yards?(?: from (${SPOT}))? to (?:landing zone to )?(${SPOT}|end zone)`).exec(text);
+    const kicker = m?.[1] ?? new RegExp(`(${NM})`).exec(text)?.[1];
+    const yards = +(m?.[2] ?? (punt ? 40 : 60));
+    const kickFrom = punt ? los - fwd * 14 : (ylOf(game, m?.[3]) ?? los);
+    const landAt = m?.[4] === "end zone" ? into(off) + (punt ? 0 : fwd * 2) : (ylOf(game, m?.[4]) ?? (punt ? los : kickFrom) + fwd * yards);
+    const fair = /fair catch by/.test(text), touchback = /Touchback/.test(text), muffed = /MUFFS/.test(text);
+    const short = /short of landing zone/.test(text), downed = new RegExp(`downed by (?:[A-Z]{2,4}-)?(${NM})`).exec(text);
+    const away2 = !muffed && !short && /, out of bounds/.test(text);
+    const rm = new RegExp(`\\. (${NM})(?: \\([^)]*\\))? (?:to|pushed ob at|ran ob at) (${SPOT}) for (-?\\d+|no gain)`).exec(text);
+    let returner = rm?.[1] ?? null;
+    if (muffed) returner = new RegExp(`(${NM}) MUFFS`).exec(text)?.[1] ?? returner;
     if (fair) returner = new RegExp(`fair catch by (${NM})`).exec(text)?.[1];
-    if (rm) returner = rm[1];
-    if (td) returner = new RegExp(`(${NM}) for \\d+ yards?, TOUCHDOWN`).exec(text)?.[1] ?? returner;
-    retEnd = td ? into(recv) : rm ? ylOf(game, rm[2]) : touchback ? (p.end?.yardLine ?? p.next?.start?.yardLine ?? null) : landAt;
-    const fLand = 0.5 + (kind === "punt" ? 0.06 : -0.05);
-    if (kind === "punt") {
+    if (td && !loose) returner = new RegExp(`(${NM}) for \\d+ yards?, TOUCHDOWN`).exec(text)?.[1] ?? returner;
+    const fLand = 0.5 + (punt ? 0.06 : -0.05);
+    if (punt) {
       c.at(snapAt).leg(260, line(at(0), { yl: kickFrom, f: 0.5 }), { ease: E.lin, h: arc(1.5) });
       c.actor("k", off.id, last(kicker), { yl: kickFrom, f: 0.5 }, snapAt - 120);
       c.wait(240);
@@ -428,61 +549,135 @@ export function compile(p, game) {
       c.move("k", snapAt - 40, snapAt + 300, { yl: kickFrom - fwd * 0.4, f: 0.5 }, E.inOut);
       c.at(snapAt + 300);
     }
-    const hang = kind === "punt" ? 1500 : 1650;
-    const kick = c.leg(hang, line({ yl: kickFrom, f: 0.5 }, { yl: landAt, f: fLand }), { ease: E.lin, h: arc(kind === "punt" ? 34 : 30), trail: { kind: "dotted" }, spin: "tumble" });
-    c.fadeActor("k", kick.t0 + 400, 0.4);
-    c.e("flip", { t: kick.t1 });
-    let line2;
-    if (touchback) {
-      c.leg(520, line({ yl: landAt, f: fLand }, { yl: landAt + fwd * 3, f: fLand + 0.03 }), { ease: E.out, h: bounce(4), spin: "roll" });
-      c.e("plate", { t: kick.t1 + 200, p: { yl: landAt, f: 0.8 }, text: "Touchback", hold: 1400 });
-      if (retEnd != null) c.e("ballTo", { t: c.t + 450, p: { yl: retEnd, f: 0.5 } });
-      land(kick.t1 + 200, retEnd);
-      line2 = `Touchback · ${recv.abbr} ${recv.home ? retEnd : 100 - retEnd}`;
-    } else if (fair) {
-      c.actor("pr", recv.id, last(returner), { yl: landAt, f: fLand }, kick.t1 - 380);
-      c.e("plate", { t: kick.t1 + 80, p: { yl: landAt, f: fLand + 0.3 }, text: "Fair catch", hold: 1500 });
-      c.e("ring", { t: kick.t1, p: { yl: landAt, f: fLand }, soft: true });
-      land(kick.t1, landAt);
-      line2 = `Fair catch · ${shown(returner)}`;
+    say(punt ? "Punt" : onside ? "Onside kick" : "Kickoff", c.t);
+    // Who it went from and to, and how far; where it ended is beside the ball.
+    const went = (far) => who(`${shown(kicker)}${returner ? ` → ${shown(returner)}` : ""}, ${far}`, `${last(kicker)}${returner ? ` → ${last(returner)}` : ""}, ${far}`);
+    if (blocked) {
+      c.fadeActor("k", c.t + 200, 0.4);
+      comesLoose({ from: { yl: kickFrom + fwd, f: 0.5 }, side: off, name: kicker, word: "Blocked", first: loose.by ? `${shown(loose.by)} blocks it` : "Blocked", brief: loose.by ? `${last(loose.by)} blocks it` : "Blocked" });
+      // (On 4th down it's the other side's whoever falls on it.)
+      if (!loose.side || loose.side === off) c.e("flip", { t: c.t + 200, team: ctx.after.team });
+      R("Punt · blocked", ctx.result.l2, ctx.after.team);
     } else {
-      c.actor("pr", recv.id, last(returner), { yl: landAt, f: fLand }, kick.t1 - 380);
-      c.e("ring", { t: kick.t1, p: { yl: landAt, f: fLand }, soft: true });
-      const ret = td ? Math.abs((recv.home ? 100 : 0) - landAt) : Math.abs(retEnd - landAt);
-      const r = c.leg(clamp(300 + ret * 34, 420, 1500), spline([{ yl: landAt, f: fLand }, { yl: lerp(landAt, retEnd, 0.5), f: fLand + 0.16 }, { yl: retEnd, f: 0.62 }]), { ease: E.outQ, trail: { kind: "solid", team: recv.id }, carrier: "pr" });
-      land(r.t1, retEnd);
-      if (td) c.e("flood", { t: ctx.land, team: recv.id }).e("caption", { t: ctx.land + 120, hold: 1700, text: "Touchdown", team: recv.id });
-      else c.e("yards", { t: r.t1, text: `${ret}-yd return`, team: recv.id });
-      line2 = `${shown(returner)} · ${ret}-yd return`;
+      const hang = onside ? 800 : punt ? 1500 : 1650;
+      const kick = c.leg(hang, line({ yl: kickFrom, f: 0.5 }, { yl: landAt, f: fLand }), { ease: E.lin, h: onside ? bounce(9) : arc(punt ? 34 : 30), trail: { kind: "dotted" }, spin: "tumble" });
+      c.fadeActor("k", kick.t0 + 400, 0.4);
+      const kept = onside && /RECOVERED by/.test(text) && ctx.after.team === off.id;
+      if (!kept) c.e("flip", { t: kick.t1, team: recv.id });
+      let line2;
+      // One that's nobody's to run back: where it came down, said beside it.
+      const dead = (word, t = kick.t1) => {
+        land(t, landAt);
+        c.e("yards", { t, text: `${word} ${spotSaid(landAt)}`, at: { yl: landAt, f: fLand } });
+        line2 = `${word} ${spotSaid(landAt)}`;
+        went(yds(yards));
+      };
+      const placed = endYl(p.end) ?? p.next?.start?.yardLine ?? null;
+      if (touchback) {
+        c.leg(520, line({ yl: landAt, f: fLand }, { yl: landAt + fwd * 3, f: fLand + 0.03 }), { ease: E.out, h: bounce(4), spin: "roll" });
+        say("Touchback", kick.t1 + 200);
+        const to = tacked?.from ?? placed;
+        if (to != null) c.e("ballTo", { t: c.t + 450, p: { yl: to, f: 0.5 } });
+        land(kick.t1 + 200, to);
+        line2 = `Touchback · ${to == null ? recv.abbr : spotSaid(to)}`;
+        went(`${yds(yards)}`);
+      } else if (fair) {
+        c.actor("pr", recv.id, last(returner), { yl: landAt, f: fLand }, kick.t1 - 380);
+        c.e("ring", { t: kick.t1, p: { yl: landAt, f: fLand }, soft: true });
+        say("Fair catch", kick.t1);
+        land(kick.t1, landAt);
+        line2 = `Fair catch · ${shown(returner)}`;
+        went(yds(yards));
+      } else if (away2 || short) {
+        c.leg(420, line({ yl: landAt, f: fLand }, { yl: landAt + fwd * 2, f: short ? fLand + 0.05 : 0.97 }), { ease: E.out, h: bounce(3), spin: "roll" });
+        say(short ? "Too short" : "Out of bounds", kick.t1);
+        dead(short ? "Short at" : "Out at", kick.t1);
+        // (A kickoff that does either is theirs at the 40.)
+        if (!punt && placed != null) c.e("ballTo", { t: c.t + 700, p: { yl: placed, f: 0.5 } });
+      } else if (muffed) {
+        c.actor("pr", recv.id, last(returner), { yl: landAt, f: fLand }, kick.t1 - 380);
+        const got = comesLoose({ from: { yl: landAt, f: fLand }, side: recv, name: returner, id: "pr", first: `${shown(returner)} drops it`, brief: `${last(returner)} drops it` });
+        if (got.ran >= 1 && !td) {
+          say("Return", got.t);
+          c.e("yards", { t: ctx.land, text: `${Math.round(got.ran)}-yd return`, team: got.has.id });
+        }
+        line2 = ctx.result.l2;
+      } else if (returner && (rm || td)) {
+        const retEnd = td ? into(recv) : ylOf(game, rm[2]), ret = td ? Math.round(Math.abs((recv.home ? 100 : 0) - landAt)) : rm[3] === "no gain" ? 0 : +rm[3];
+        c.actor("pr", recv.id, last(returner), { yl: landAt, f: fLand }, kick.t1 - 380);
+        c.e("ring", { t: kick.t1, p: { yl: landAt, f: fLand }, soft: true });
+        const r = c.leg(clamp(300 + Math.abs(ret) * 34, 420, 1500), line({ yl: landAt, f: fLand }, { yl: retEnd, f: fLand }), { ease: E.outQ, trail: { kind: "solid", team: recv.id }, carrier: "pr" });
+        land(r.t1, retEnd);
+        if (ret || td) say("Return", r.t0);
+        line2 = `${shown(returner)} · ${ret ? `${ret < 0 ? `−${-ret}` : ret}-yd return` : "no return"}`;
+        went(yds(yards));
+        if (td) {
+          scores("Touchdown", recv);
+          who(`${shown(returner)}, ${ret}-yard return${tried}`);
+        } else if (loose) {
+          comesLoose({ from: { yl: retEnd, f: fLand }, side: recv, name: returner, id: "pr" });
+          line2 = ctx.result.l2;
+        } else c.e("yards", { t: r.t1, text: ret ? `${ret < 0 ? `−${-ret}` : ret}-yd return` : "No return", team: recv.id });
+      } else if (kept) {
+        const by = new RegExp(`RECOVERED by (?:[A-Z]{2,4}-)?(${NM})`).exec(text)?.[1];
+        land(kick.t1, landAt);
+        line2 = `${shown(by)} recovers`;
+        who(`${shown(kicker)}, and ${shown(by)} gets it back`, `${last(kicker)}, and ${last(by)} gets it back`);
+      } else {
+        // Downed, or nothing said of anybody running with it.
+        c.leg(360, line({ yl: landAt - fwd, f: fLand }, { yl: landAt, f: fLand }), { ease: E.out, h: bounce(3), spin: "roll" });
+        dead("Down at");
+        if (downed) line2 += `, ${shown(downed[1])}`;
+      }
+      R(td ? "Touchdown" : touchback && !punt ? "Kickoff" : `${punt ? "Punt" : onside ? "Onside kick" : "Kickoff"} ${yards} yds`, line2, touchback ? null : (ctx.after.team ?? recv.id));
     }
-    R(td ? "Touchdown" : kind === "punt" ? `Punt ${yds} yds` : touchback ? "Kickoff" : `Kickoff ${yds} yds`, line2, touchback ? null : recv.id);
   }
 
   if (kind === "fg") {
-    const m = new RegExp(`(${NM}) (\\d+) yard field goal is (GOOD|No Good)(?:, (Wide Right|Wide Left|Short|Blocked))?`).exec(text);
-    const kicker = m?.[1], yds = +(m?.[2] ?? 40), good = m?.[3] === "GOOD", miss = (m?.[4] ?? "").toLowerCase();
+    const m = new RegExp(`(${NM}) (\\d+) yard field goal is (GOOD|No Good|BLOCKED)(?: \\((${NM})\\))?(?:, (Wide Right|Wide Left|Short|Blocked|Hit [A-Za-z ]+?)(?=[,.]|$))?`).exec(text);
+    const kicker = m?.[1], yards = +(m?.[2] ?? 40), good = /field goal is GOOD/.test(text), blocked = m?.[3] === "BLOCKED" || m?.[5] === "Blocked", miss = blocked ? "blocked" : (m?.[5] ?? "").toLowerCase();
     const hold = at(-7);
     const endLine = off.home ? 110 : -10;
     const half = 3.08 / 53.3;
-    const fEnd = good ? 0.5 : miss === "wide left" ? lane(0.5 - half - 0.05) : miss === "wide right" ? lane(0.5 + half + 0.05) : 0.5;
+    const off2 = /right/.test(miss) ? 1 : /left/.test(miss) ? -1 : 0;
+    const fEnd = good || !off2 ? 0.5 : lane(0.5 + off2 * (half + (/hit/.test(miss) ? 0 : 0.05)));
     c.at(snapAt).leg(200, line(at(0), hold), { ease: E.lin, h: arc(1) });
     c.actor("k", off.id, last(kicker), { yl: hold.yl - fwd * 2, f: 0.5 }, 0);
     c.wait(160);
-    const toYl = miss === "short" ? endLine - fwd * 4 : endLine + fwd * 1.5;
-    const k = c.leg(1150, line(hold, { yl: toYl, f: fEnd }), { ease: E.out, h: arc(26), trail: { kind: "dotted" }, spin: "tumble" });
-    const crossT = lerp(k.t0, k.t1, 0.82);
-    c.e("posts", { t: crossT, good, side: off.home ? "left" : "right", missF: fEnd });
-    land(crossT, null);
-    c.e("caption", { t: crossT + 80, hold: 1400, text: good ? "It's good" : "No good", team: good ? off.id : null, quiet: !good });
-    if (!good) c.e("flip", { t: crossT + 300 });
-    R(good ? "Field goal · good" : "Field goal · no good", `${shown(kicker)} · ${yds} yds${miss ? `, ${miss}` : ""}`);
+    say("Field goal", c.t, "big");
+    const how = good ? "" : blocked ? (m?.[4] ? `, blocked by ${shown(m[4])}` : ", blocked") : miss ? `, ${miss.replace(/^hit /, "off the ").replace("upright", "post").replace("crossbar", "bar")}` : "";
+    who(`${shown(kicker)} from ${yards} yards${how}`, `${last(kicker)} from ${yards}${how}`);
+    if (blocked) {
+      const hit = { yl: los + fwd * 0.5, f: 0.5 };
+      c.leg(260, line(hold, hit), { ease: E.lin, h: arc(3), trail: { kind: "dotted" }, spin: "tumble" });
+      if (m?.[4]) c.actor("ff", def.id, last(m[4]), { yl: los + fwd * 1.4, f: 0.44 }, c.t - 160);
+      c.e("ring", { t: c.t, p: hit, team: def.id }).e("shake", { t: c.t, ms: 180 });
+      say("Blocked", c.t, "big", true);
+      land(c.t, null);
+      c.leg(700, line(hit, { yl: los - fwd * 4, f: 0.62 }), { ease: E.out, h: bounce(6), spin: "wobble" });
+      c.e("flip", { t: c.t, team: def.id });
+    } else {
+      const toYl = miss === "short" ? endLine - fwd * 4 : endLine + fwd * 1.5;
+      const k = c.leg(1150, line(hold, { yl: toYl, f: fEnd }), { ease: E.out, h: arc(26), trail: { kind: "dotted" }, spin: "tumble" });
+      const crossT = lerp(k.t0, k.t1, 0.82);
+      c.e("posts", { t: crossT, good, side: off.home ? "left" : "right", missF: fEnd });
+      land(crossT, null);
+      if (good) c.e("caption", { t: crossT + 80, hold: 1400, text: "It's good", team: off.id });
+      else {
+        say("No good", crossT + 60, "big");
+        c.e("flip", { t: crossT + 300, team: def.id });
+      }
+    }
+    R(good ? "Field goal · good" : blocked ? "Field goal · blocked" : "Field goal · no good", `${shown(kicker)} · ${yards} yds${miss && !blocked ? `, ${miss}` : ""}`);
   }
 
   if (kind === "flag" || kind === "flag-wiped") {
-    const fm = new RegExp(`PENALTY on ([A-Z]{2,4})(?:-(${NM}))?, ([^,]+), (\\d+) yards?, enforced at (${SPOT})`).exec(text);
-    const flagged = fm ? teamOfCode(game, fm[1]) : off;
-    const who = fm?.[2], foul = fm?.[3] ?? "Penalty", yds = +(fm?.[4] ?? 5), fromYl = ylOf(game, fm?.[5]) ?? los;
-    const toYl = p.end?.yardLine ?? fromYl + (flagged.id === off.id ? -fwd : fwd) * yds;
+    const fm = flagIn(text);
+    // Both sides' fouls: nobody's walked anywhere, and the down's played again.
+    const both = /offsetting/i.test(text) && !fm;
+    const named = fm ?? (() => { const m = new RegExp(`PENALTY on ([A-Z]{2,4})(?:-(${NM}))?, ([^,]+)`).exec(text); return m && { side: teamOfCode(game, m[1]), name: m[2], foul: m[3] }; })();
+    const flagged = named?.side ?? off, foul = named?.foul ?? "Penalty", yards = both ? 0 : (fm?.yards ?? 5), from = fm?.from ?? los;
+    const to = both ? los : (p.end?.yardLine ?? from + (flagged === off ? -fwd : fwd) * yards);
     let t0 = snapAt;
     if (kind === "flag-wiped") {
       // The play that didn't count, as a ghost.
@@ -502,62 +697,90 @@ export function compile(p, game) {
         t0 = c.t + 60;
       }
     }
-    // The flag, tossed in from the near sideline, lands on its spot; then the walk-off.
-    const flagTo = { yl: fromYl, f: 0.18 };
-    c.e("flag", { t0, t1: t0 + 560, from: { yl: fromYl - fwd * 3, f: -0.15 }, to: flagTo });
-    c.e("plate", { t: t0 + 600, p: { yl: fromYl, f: 0.84 }, text: kind === "flag-wiped" ? "No play" : "Flag", hold: 1300, flag: true });
-    const walkT = t0 + 900;
-    const walkDur = 380 + yds * 45;
-    c.e("walk", { t0: walkT, t1: walkT + walkDur, from: fromYl, to: toYl });
-    c.e("ballTo", { t: walkT, p: { yl: toYl, f: 0.5 }, dur: walkDur, fromP: { yl: fromYl, f: 0.5 } });
-    c.at(walkT + walkDur);
-    land(c.t, toYl);
-    ctx.flagged = flagged; ctx.flagYds = yds;
-    const extra = p.end?.down === 1 && p.start?.down !== 1 && flagged.id !== off.id ? ", 1st down" : "";
-    R(`⚑ ${foul.length > 18 ? foul.replace(/^Defensive /, "Def. ").replace(/^Offensive /, "Off. ") : foul}`, `${who ? shown(who) : flagged.short ?? flagged.abbr} · ${yds} yds${extra}`, flagged.id);
+    throwFlag(t0, { flagged, yards, from, to, ball: off });
+    const extra = p.end?.down === 1 && p.start?.down !== 1 && flagged !== off ? ", 1st down" : "";
+    R(`⚑ ${foul.length > 18 ? foul.replace(/^Defensive /, "Def. ").replace(/^Offensive /, "Off. ") : foul}`, both ? "both sides, the down's played again" : `${named?.name ? shown(named.name) : flagged.short ?? flagged.abbr} · ${yards} yds${extra}`, flagged.id);
+    if (both) who("Fouls on both sides, played again");
+    else flagSaid(flagged, named?.name, foul, yards);
   }
 
-  if (kind === "kneel") {
-    const m = new RegExp(`(${NM}) kneels`).exec(text);
-    c.actor("qb", off.id, last(m?.[1]), at(0), 0);
+  if (kind === "kneel" || kind === "spike") {
+    const kneel = kind === "kneel", name = new RegExp(`(${NM}) (?:kneels|spiked)`).exec(text)?.[1] ?? new RegExp(`(${NM})`).exec(text)?.[1];
+    c.actor("qb", off.id, last(name), at(0), 0);
     c.at(snapAt).leg(360, line(at(0), at(-1)), { ease: E.out, carrier: "qb" });
-    c.e("kneel", { t: c.t - 160 });
-    land(c.t, los - fwd);
-    R("Kneel", `${shown(m?.[1])} · the clock runs`);
+    say(kneel ? "Kneel" : "Spike", c.t - 160);
+    if (kneel) c.e("kneel", { t: c.t - 160 });
+    else {
+      c.leg(160, line(at(-1), at(0.4)), { ease: E.lin });
+      c.e("ring", { t: c.t, p: at(0.4), soft: true });
+      c.e("ballTo", { t: c.t + 500, p: at(0) });
+    }
+    land(c.t, kneel ? los - fwd : los);
+    R(kneel ? "Kneel" : "Spike", `${shown(name)} · ${kneel ? "the clock runs" : "the clock stops"}`);
+    who(`${shown(name)}, ${kneel ? "to run the clock" : "to stop the clock"}`);
   }
 
   if (kind === "break") {
     const m = /Timeout #(\d) by ([A-Z]{2,4})/.exec(text);
-    const team = m ? teamOfCode(game, m[2]) : null;
-    c.e("dim", { t: 120, text: m ? "Timeout" : (p.say ?? p.type) });
+    const team = m ? teamOfCode(game, m[2]) : null, by = /^Timeout ([A-Z][^,#]*),/.exec(text)?.[1], said = m ? "Timeout" : (p.say ?? p.type);
     land(200, null);
-    // (At the half the down it ended on is nobody's any more.)
-    ctx.after = p.say === "Halftime" ? { ...ctx.before, dd: "2nd half next", at: "", dist: null, down: null, none: true } : ctx.before;
-    R(m ? "Timeout" : (p.say ?? p.type), m ? `${3 - +m[1]} left` : "", team?.id ?? null);
+    say(/^Two-minute/i.test(said) ? "Two minute warning" : /^End of the/.test(said) ? "End of quarter" : said.replace(/^End period$/i, "End of quarter"), 60, "stop");
+    // (At the half the down it ended on is nobody's any more, nor is it once the game's over, or stops to be played on.)
+    const over = p.say === "Halftime" ? "2nd half next" : p.say === "Final" ? "Final" : p.say === "Overtime" ? "Overtime next" : null;
+    ctx.after = over ? { ...ctx.before, dd: over, at: "", dist: null, down: null, none: true } : ctx.before;
+    R(said, m ? `${3 - +m[1]} left` : "", team?.id ?? null);
+    who(team ? `${team.short ?? team.abbr}, ${3 - +m[1]} left` : (by ?? ""));
   }
 
-  for (const l of c.legs) if (l.trail?.kind === "solid") { const a = l.path(0), b = l.path(1); l.path = line(a, { yl: b.yl, f: a.f }); }
-  // The landing: the yards first, then the new spots and the next down, then the result line (R5).
+  if (kind === "score" || kind === "other") {
+    // Words we've no reading for: the ball goes where the play left it, and if there are points in it they're said.
+    const name = new RegExp(`(${NM})`).exec(text)?.[1], by = kind === "score" ? new RegExp(`(${NM}) for (\\d+) yards?, TOUCHDOWN`).exec(text) : null;
+    const end = ctx.pts >= 6 ? into(scorer) : endYl(p.end);
+    if (end != null && Math.abs(end - los) > 0.5) c.at(snapAt).leg(clamp(420 + Math.abs(end - los) * 22, 500, 1700), line(at(0), { yl: end, f: 0.5 }), { ease: E.outQ, trail: { kind: "solid", team: ctx.pts ? scorer.id : off.id } });
+    else c.at(snapAt + 300);
+    land(c.t, ctx.pts >= 6 ? (scorer.home ? 100 : 0) : end);
+    if (ctx.pts >= 6) scores("Touchdown", scorer);
+    else if (ctx.pts) say(ctx.pts === 3 ? "Field goal" : ctx.pts === 2 ? "Two points" : "Extra point", c.t, "big");
+    if (ctx.pts) R(ctx.pts >= 6 ? "Touchdown" : ctx.pts === 3 ? "Field goal · good" : ctx.pts === 2 ? "Two points" : "Extra point", by ? `${shown(by[1])} · ${by[2]} yds` : shown(name), scorer.id);
+    who(by ? `${shown(by[1])}, ${yds(+by[2])}${tried}` : ctx.pts ? shown(name) : "");
+  }
+
+  // A flag on a play that counts: thrown once it's over, the yards walked from its spot.
+  if (tacked && tacked.from != null && tacked.yards && ctx.after.yl != null) {
+    const t0 = Math.max(c.t, ctx.land) + 260, ball = ctx.after.team === home.id ? home : away;
+    for (const e of c.ev) if (e.type === "yards") e.until = t0;
+    for (const e of c.ev) if (e.type === "yards" && !e.at) e.at = { yl: ctx.landYl, f: c.legs.at(-1)?.path(1).f ?? 0.5 };
+    throwFlag(t0, { flagged: tacked.side, yards: tacked.yards, from: tacked.from, to: ctx.after.yl, ball });
+    flagSaid(tacked.side, tacked.name, tacked.foul, tacked.yards);
+  }
+
+  // The landing: the yards first, then the new spots and the next down, then who did it (R5).
   const L = ctx.land ?? c.t;
   ctx.losFrom = los;
   ctx.losTo = ctx.after.yl ?? los;
   ctx.ltgFrom = ltgOf(ctx.before, game);
   ctx.ltgTo = ltgOf(ctx.after, game);
-  ctx.firstDown = ctx.after.down === 1 && ctx.after.team === ctx.before.team && kind !== "break" && !/kick/i.test(ctx.after.dd ?? "") && (kind === "run" || kind === "pass" || /flag/.test(kind));
   ctx.tLine = L + 150;
   ctx.tHead = L + 320;
   ctx.tResult = L + 440;
   ctx.tScore = ctx.pts ? L : null;
-  if (ctx.firstDown) c.e("plate", { t: ctx.tLine + 120, p: { yl: ctx.ltgTo ?? ctx.losTo, f: 0.9 }, text: "1st down", hold: 1500, line: true });
-  c.dur = Math.max(c.t, ...c.ev.map((e) => (e.t ?? e.t1 ?? 0) + (e.hold ?? 0) + 400), ctx.tResult + 300) + 200;
+  // A new set of downs: 1st after a later one, or the line reached on 1st itself, or a flag that gives one. (A false start's 1st & 15 isn't; nor is the same down played again.)
+  const same = ctx.after.team === ctx.before.team && !ctx.pts && !/^(?:break|punt|kickoff)$/.test(kind), went = same ? (ctx.after.yl - los) * fwd : 0;
+  ctx.firstDown = same && !ctx.lost && ctx.after.down === 1 && ctx.before.down >= 1 && (ctx.before.down > 1 || went >= (ctx.before.dist ?? 99) || (!!ctx.flagged && ctx.flagged !== off && went > 0 && ctx.after.dist >= 10));
+  // Stopped on 4th: the ball's the other side's with nobody having taken it.
+  const over = ctx.before.down === 4 && !ctx.pts && !ctx.lost && ctx.after.team !== ctx.before.team && /^(?:run|pass|incomplete|sack|kneel|badsnap)$/.test(kind);
+  if (ctx.firstDown || over) say(ctx.firstDown ? "First down" : "Turnover", L + (kind === "incomplete" || kind === "sack" ? 1100 : 150), "big");
+  ctx.words = inTurn(words.sort((a, b) => a.t - b.t));
+  ctx.line ??= ["", ""];
+  c.dur = Math.max(c.t, ...c.ev.map((e) => (e.t ?? e.t1 ?? 0) + (e.hold ?? 0) + 400), ctx.tResult + 300, wordsDone(ctx.words)) + 200;
   return c;
 }
-/** Who has the ball at t, and when that last changed (a turnover's moment, or the next snap's side once the ball's down). */
+/** Who has the ball at t, and when that last changed (each moment it changed hands, or the next snap's side once the ball's down). */
 function possAt(c, t) {
   const { ctx } = c;
-  const flip = c.ev.find((e) => e.type === "flip");
-  const mid = flip && t >= flip.t ? ctx.def.id : ctx.before.team;
-  const midSince = flip && t >= flip.t ? flip.t : -1;
+  const flip = c.ev.filter((e) => e.type === "flip" && t >= e.t).sort((a, b) => a.t - b.t).at(-1);
+  const mid = flip?.team ?? ctx.before.team;
+  const midSince = flip ? flip.t : -1;
   if (t < ctx.tHead) return { team: mid, since: midSince };
   const team = ctx.after.team ?? mid;
   return { team, since: team === mid ? midSince : ctx.tHead };
@@ -663,7 +886,7 @@ function turf(svg, game, look) {
     const cx = x0 + 5 * YD;
     // Its name painted down the end zone, as wide as the field's own numbers leave it room.
     const kit = look[s.id].kit, wide = wideOf(kit.abbr), high = Math.min(19, (H - 26) / wide);
-    el("g", { id: `fp-letters-${s.id}` }, defs).innerHTML = lettersInside(kit, `#${s.color}`.toLowerCase(), true);
+    el("g", { id: `fp-letters-${s.id}` }, defs).innerHTML = lettersInside(kit, look[s.id].fill, true);
     el("use", { href: `#fp-letters-${s.id}`, "data-ezt": s.home ? "right" : "left", "data-ezt-team": s.abbr, transform: `rotate(${s.home ? 90 : -90} ${cx} ${H / 2}) translate(${cx - (wide * high) / 2} ${H / 2 - high / 2}) scale(${high / 1000})` }, svg);
     // The uprights, from above: the crossbar at the end line.
     const px = s.home ? W - 1.6 : 1.6;
@@ -672,7 +895,9 @@ function turf(svg, game, look) {
   }
   el("line", { x1: X(0), x2: X(0), y1: 0, y2: H, stroke: "#fff", "stroke-opacity": 0.55 }, svg);
   el("line", { x1: X(100), x2: X(100), y1: 0, y2: H, stroke: "#fff", "stroke-opacity": 0.55 }, svg);
+  const paint = el("g", {}, svg); // on the grass, under every mark of the play
   return {
+    paint,
     flood: el("rect", { x: 0, y: 0, width: 10 * YD, height: H, fill: "#fff", opacity: 0 }, svg),
     shineR: el("rect", { x: 0, y: 0, width: 16, height: H, fill: "url(#shine)", opacity: 0 }, svg),
     redzone: el("rect", { x: 0, y: 0, width: 20 * YD, height: H, fill: "#f2545b", opacity: 0 }, svg),
@@ -687,7 +912,6 @@ function turf(svg, game, look) {
     flag: el("g", { opacity: 0 }, svg),
     shadow: el("ellipse", { rx: 7.5, ry: 3.3, fill: "#000", opacity: 0.45 }, svg),
     ball: el("g", {}, svg),
-    dim: el("rect", { width: W, height: H, fill: "#0b0a10", opacity: 0 }, svg),
   };
 }
 function ballShape(g) {
@@ -704,17 +928,15 @@ function flagShape(g) {
 }
 
 /* ---- The player: one play on the live view's field, read at t ---- */
-const FLAG_SVG =
-  '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1v10" stroke="#ffc531" stroke-width="1.4"/><path d="M2 1.4c2-.8 3.6.6 5.6 0 .9-.3 1.7-.4 2.4-.3v5.2c-.7-.1-1.5 0-2.4.3-2 .6-3.6-.8-5.6 0z" fill="#ffc531"/></svg>';
-
 /**
- * The field's player, drawing into a strip the page has laid out (FieldPlay in live-strip.tsx): its header's [data-fp-snap] and
- * [data-fp-result] ([data-fp-l1], [data-fp-l2]), the field's [data-fp-field] with its <svg data-fp-svg> and [data-fp-ov], the
- * replay mark [data-fp-replay] and the spoken line [data-fp-live]. What the score bar shows comes out through onState: who has
- * the ball, the side a flag is on, and the score to hold until the ball lands (null once it has).
+ * The field's player, drawing into a strip the page has laid out (FieldPlay in live-strip.tsx): the line over it [data-fp-line],
+ * the field's [data-fp-field] with its <svg data-fp-svg> and [data-fp-ov], the replay mark [data-fp-replay] and the spoken line
+ * [data-fp-live]. What the score bar shows comes out through onState: who has the ball, the side a flag is on, the score to hold
+ * until the ball lands (null once it has), and the down with the side whose it is (score-clock.tsx), which changes once the
+ * ball's down.
  */
 export function createFieldPlayer(root, opts = {}) {
-  let c = null, game = null, look = null, parts = null, raf = 0, still = true, gameKey = "", said = "";
+  let c = null, game = null, look = null, parts = null, raf = 0, still = true, gameKey = "", said = "", was = null;
   const $ = (s) => root.querySelector(s);
   function load(p, g) {
     const key = g.sides.map((s) => `${s.id}:${s.color}:${s.abbr}:${s.home}`).join("|");
@@ -726,37 +948,35 @@ export function createFieldPlayer(root, opts = {}) {
       ballShape(parts.ball);
       flagShape(parts.flag);
     }
+    // What the grass said when this play began: it goes as the ball's snapped.
+    const word = c?.ctx.words.at(-1);
+    was = word?.text ? { ...word, busy: c.ctx.busy } : null;
     c = compile(p, game);
+    // What's across the grass as it's played: from where it began to where it ended and where it's next snapped, and the yards beside it.
+    const { ctx } = c, xs = [ctx.los, ctx.losTo, ctx.landYl ?? ctx.losTo].map(X);
+    ctx.busy = ctx.after.none ? null : [Math.min(...xs) - 30, Math.max(...xs) + 30];
     return c;
   }
   function draw(t) {
     const ctx = c.ctx;
     const S = scene(c, t);
     const after = t >= ctx.tHead;
-    // Header: the snap until the ball's down, then the next snap.
+    // The down it was run on until the ball's down, then the next one.
     const st = after ? ctx.after : ctx.before;
-    const side = game.sides.find((s) => s.id === st.team) ?? ctx.off;
-    const snap = $("[data-fp-snap]");
-    const key = `${st.none ? "" : side.id}|${st.dd}|${st.at}`;
-    if (snap.dataset.k !== key) {
-      snap.dataset.k = key;
-      const down = /^(1st|2nd|3rd|4th) & (\d+|Goal)$/.test(st.dd ?? "");
-      snap.innerHTML = `${st.none ? "" : `<span class="fp-mark" style="background:${look[side.id].fill};color:${look[side.id].ink}">${lettersOf(look, side.id, 11)}<i class="fp-pic" style="background-image:var(--fp-pic-${esc(side.id)},none)"></i></span>`}<b class="fp-dd"${down ? " data-sport-down" : ""}>${esc(st.dd)}</b>${st.at ? `<span class="fp-at">at ${esc(st.at)}</span>` : ""}`;
+    // The line over the field: who did it, whole, or by surnames where the field's too narrow for that.
+    const ln = $("[data-fp-line]"), done = t >= ctx.tResult;
+    ln.classList.toggle("off", !done);
+    if (done && ln.dataset.k !== ctx.line[0]) {
+      ln.dataset.k = ln.textContent = ctx.line[0];
+      if (ln.scrollWidth > ln.clientWidth) ln.textContent = ctx.line[1];
     }
-    const res = $("[data-fp-result]");
-    const showRes = t >= ctx.tResult && !!ctx.result;
-    res.classList.toggle("off", !showRes);
-    if (showRes && res.dataset.k !== ctx.result.l1 + ctx.result.l2) {
-      res.dataset.k = ctx.result.l1 + ctx.result.l2;
-      const tagTeam = ctx.result.tag ? game.sides.find((s) => s.id === ctx.result.tag) : null;
-      $("[data-fp-l1]").innerHTML = ctx.result.l1.startsWith("⚑") ? `${FLAG_SVG}${esc(ctx.result.l1.slice(2))}` : esc(ctx.result.l1);
-      $("[data-fp-l2]").innerHTML = `${tagTeam ? `<span class="fp-tag" style="background:${look[tagTeam.id].fill};color:${look[tagTeam.id].ink}">${lettersOf(look, tagTeam.id, 10)}</span>` : ""}<span class="fp-l2t">${esc(ctx.result.l2)}</span>`;
-    }
-    if (!showRes) res.dataset.k = "";
-    if (showRes && ctx.result) {
+    if (done && ctx.result) {
       const line = `${ctx.result.l1.replace("⚑ ", "Flag: ")}. ${ctx.result.l2}.`;
       if (line !== said) { said = line; $("[data-fp-live]").textContent = line; }
     }
+    parts.paint.innerHTML = grassAt(ctx.words, t, { dir: ctx.off.home ? -1 : 1, busy: ctx.busy, was, still });
+    // At the half and once it's over there's no ball, no line and nobody's down: only the word.
+    for (const k of ["los", "ltg", "ball", "shadow", "redzone"]) parts[k].style.visibility = st.none ? "hidden" : "";
     // Lines: scrimmage and to gain slide to the next snap's once the ball's down.
     const u = E.out(clamp((t - ctx.tLine) / 450, 0, 1));
     const losYl = lerp(ctx.losFrom, ctx.losTo, u);
@@ -783,9 +1003,9 @@ export function createFieldPlayer(root, opts = {}) {
       if (tr.ghost) a.opacity = tr.faded ? 0.18 : 0.5;
       el("path", a, parts.trails);
     }
-    // Marks: rings, the incomplete's cross, the uprights, the walk-off, the flood, the dim.
+    // Marks: rings, the incomplete's cross, the uprights, the walk-off, the flood.
     parts.marks.innerHTML = "";
-    let shake = 0, flood = 0, floodTeam = null, dim = 0, postsGood = null, postsU = 0, walk = null, flagE = null;
+    let shake = 0, flood = 0, floodTeam = null, postsGood = null, postsU = 0, walk = null, flagE = null;
     const ovItems = [];
     for (const e of c.ev) {
       const dt = t - (e.t ?? e.t0 ?? 0);
@@ -793,12 +1013,11 @@ export function createFieldPlayer(root, opts = {}) {
       if (e.type === "shake" && dt >= 0 && dt < e.ms) shake = Math.sin(dt / 16) * 2.2 * (1 - dt / e.ms);
       if (e.type === "xmark" && dt >= 0) { const k = clamp(dt / 160, 0, 1); const x = X(e.p.yl), y = Yf(e.p.f), s = 3.6 * k; el("path", { d: `M${x - s},${y - s}L${x + s},${y + s}M${x + s},${y - s}L${x - s},${y + s}`, stroke: "#f4f2f8", "stroke-width": 1.8, "stroke-linecap": "round", opacity: 0.85 }, parts.marks); }
       if (e.type === "flood" && dt >= 0) { flood = dt < 260 ? dt / 260 : dt < 1600 ? 1 : Math.max(0.35, 1 - (dt - 1600) / 900); floodTeam = e.team; e._dt = dt; }
-      if (e.type === "dim" && dt >= 0) { dim = clamp(dt / 300, 0, 1) * 0.42; ovItems.push({ cls: "fp-plate", text: e.text, x: W / 2, y: H / 2 - 8, o: clamp(dt / 200, 0, 1), rise: 0 }); }
       if (e.type === "posts" && dt >= 0) { postsGood = e.good; postsU = dt; }
       if (e.type === "walk" && t >= e.t0) walk = { ...e, u: E.inOut(clamp((t - e.t0) / (e.t1 - e.t0), 0, 1)) };
       if (e.type === "flag" && t >= e.t0) flagE = e;
-      if (e.type === "yards" && dt >= 0) {
-        // Beside the ball, on the side it was going (clear of the 1st down plate at the foot of the field).
+      if (e.type === "yards" && dt >= 0 && t < (e.until ?? Infinity)) {
+        // Beside the ball, on the side it was going.
         const q = e.at ?? { yl: ctx.landYl ?? S.ball.yl, f: S.ball.f };
         const bx0 = X(q.yl), dx = bx0 - X(ctx.los);
         let dir = dx ? Math.sign(dx) : bx0 < W / 2 ? 1 : -1;
@@ -806,16 +1025,6 @@ export function createFieldPlayer(root, opts = {}) {
         const room = Math.max(60, 27 + 6.8 * e.text.length);
         if (bx0 + dir * room < 0 || bx0 + dir * room > W) dir = -dir;
         ovItems.push({ cls: "fp-yds", text: e.text, x: bx0 + dir * 15, anchor: dir > 0 ? "left" : "right", y: Math.min(Yf(q.f) - 11, 44), o: clamp(dt / 140, 0, 1), slide: (1 - clamp(dt / 180, 0, 1)) * -dir * 6 });
-      }
-      if (e.type === "plate" && dt >= 0 && dt < e.hold + 300) {
-        const o = dt < 140 ? dt / 140 : dt > e.hold ? 1 - (dt - e.hold) / 300 : 1;
-        if (e.line) {
-          // The 1st down plate beside its line, on the side away from the ball.
-          const lx = X(e.p.yl);
-          let side2 = Math.sign(lx - X(S.ball.yl)) || 1;
-          if (lx + side2 * 70 < 0 || lx + side2 * 70 > W) side2 = -side2;
-          ovItems.push({ cls: "fp-plate", text: e.text, x: lx + side2 * 3, anchor: side2 > 0 ? "left" : "right", y: H - 24, o, slide: (1 - clamp(dt / 180, 0, 1)) * -side2 * 5 });
-        } else ovItems.push({ cls: "fp-plate", text: e.text, x: X(e.p.yl), y: Yf(e.p.f) - 7, o, rise: (1 - clamp(dt / 180, 0, 1)) * 4 });
       }
       if (e.type === "caption" && dt >= 0 && dt < e.hold + 320) ovItems.push({ caption: e, dt });
       if (e.type === "kneel" && dt >= 0) ctx._kneel = clamp(dt / 160, 0, 1);
@@ -829,7 +1038,6 @@ export function createFieldPlayer(root, opts = {}) {
       const sweep = clamp(((c.ev.find((e) => e.type === "flood")._dt ?? 0) - 100) / 700, 0, 1);
       parts.shineR.setAttribute("x", x0 - 16 + sweep * (10 * YD + 16)); parts.shineR.setAttribute("opacity", sweep > 0 && sweep < 1 ? 0.9 : 0);
     } else { parts.flood.setAttribute("opacity", 0); parts.shineR.setAttribute("opacity", 0); }
-    parts.dim.setAttribute("opacity", dim);
     const pe = c.ev.find((e) => e.type === "posts");
     root.querySelectorAll("[data-posts]").forEach((pEl) => {
       const hit = postsGood != null && pEl.dataset.posts === pe?.side;
@@ -846,7 +1054,7 @@ export function createFieldPlayer(root, opts = {}) {
       parts.walk.setAttribute("x", Math.min(x1, x2)); parts.walk.setAttribute("width", Math.abs(x2 - x1)); parts.walk.setAttribute("opacity", 0.42);
       parts.losGhost.setAttribute("x1", x1); parts.losGhost.setAttribute("x2", x1); parts.losGhost.setAttribute("opacity", 0.75);
       if (t < walk.t1) { parts.los.setAttribute("x1", x2); parts.los.setAttribute("x2", x2); walkX = x2; }
-      if (Math.abs(x2 - x1) > 3) ovItems.push({ walkTag: true, text: `${ctx.flagged && ctx.flagged.id !== ctx.off.id ? "+" : "−"}${ctx.flagYds ?? Math.round(Math.abs(walk.to - walk.from))} yds`, x: (x1 + x2) / 2, y: H / 2 - 9, o: clamp((t - walk.t0) / 200, 0, 1) });
+      if (Math.abs(x2 - x1) > 3) ovItems.push({ walkTag: true, text: `${ctx.flagFor ? "+" : "−"}${ctx.flagYds ?? Math.round(Math.abs(walk.to - walk.from))} yds`, x: (x1 + x2) / 2, y: H / 2 - 9, o: clamp((t - walk.t0) / 200, 0, 1) });
     } else { parts.walk.setAttribute("opacity", 0); parts.losGhost.setAttribute("opacity", 0); }
     if (flagE) {
       const k = clamp((t - flagE.t0) / (flagE.t1 - flagE.t0), 0, 1), ke = E.out(k);
@@ -888,15 +1096,15 @@ export function createFieldPlayer(root, opts = {}) {
     // Who has the ball: the tag on the line, and the score bar's football (onState).
     const poss = possAt(c, t);
     const possSide = game.sides.find((s2) => s2.id === poss.team);
-    if (possSide) {
+    if (possSide && !st.none) {
       const pop = poss.since >= 0 && t - poss.since < 420 && !still ? 1 - Math.min(1, (t - poss.since) / 420) : 0;
       ovItems.push({ poss: true, side: possSide, left: !!possSide.home, x: walkX ?? X(losYl), pop });
     }
     const fe = c.ev.find((e) => e.type === "flag");
     const flagged = fe && ctx.flagged && t >= fe.t1 ? ctx.flagged.id : null;
     const hold = ctx.tScore != null && t < ctx.tScore ? ctx.scoreBefore : null;
-    report({ poss: possSide?.id ?? null, flagged, hold });
-    // Overlays (HTML): the yards, the plates, the caption, the possession tag.
+    report({ poss: st.none ? null : (possSide?.id ?? null), flagged, hold, down: st.none ? null : (st.dd ?? null), ball: st.team ?? null });
+    // Overlays (HTML): the yards, the caption, the possession tag.
     $("[data-fp-ov]").innerHTML = ovItems
       .map((o) => {
         if (o.caption) {
@@ -905,7 +1113,7 @@ export function createFieldPlayer(root, opts = {}) {
           // On the side away from the ball, so the caption never covers the play it names; it slides in from that edge.
           const right = X(ctx.landYl ?? S.ball.yl) < W / 2;
           const x = (1 - inU + outU) * 280 * (right ? 1 : -1);
-          return `<div class="fp-o ${right ? "fp-cap-r" : ""}" style="transform:translate(${(right ? 0 : 6) + x}px,${H - 34}px);opacity:${1 - outU * 0.6}"><div class="fp-caption ${e.quiet ? "quiet" : ""}">${team ? `<span class="fp-ctag" style="background:${look[team.id].fill};color:${look[team.id].ink}">${lettersOf(look, team.id, 12)}</span>` : ""}<span class="fp-cplate" style="font-size:${e.small ? 17 : 22}px">${esc(e.text)}</span></div></div>`;
+          return `<div class="fp-o ${right ? "fp-cap-r" : ""}" style="transform:translate(${(right ? 0 : 6) + x}px,${H - 34}px);opacity:${1 - outU * 0.6}"><div class="fp-caption">${team ? `<span class="fp-ctag" style="background:${look[team.id].fill};color:${look[team.id].ink}">${lettersOf(look, team.id, 12)}</span>` : ""}<span class="fp-cplate" style="font-size:22px">${esc(e.text)}</span></div></div>`;
         }
         if (o.poss) {
           const arrow = `<svg width="11" height="12" viewBox="0 0 9 10" aria-hidden="true"><path d="${o.left ? "M9 0L0 5l9 5z" : "M0 0l9 5-9 5z"}" fill="currentColor"/></svg>`;
@@ -915,7 +1123,7 @@ export function createFieldPlayer(root, opts = {}) {
         }
         if (o.walkTag) return `<div class="fp-o" style="transform:translate(${clamp(o.x, 30, W - 30)}px,${o.y}px) translate(-50%,-50%);opacity:${o.o}"><span class="fp-wyds" data-fp-walk>${esc(o.text)}</span></div>`;
         if (o.anchor) return `<div class="fp-o" style="transform:translate(${o.x + (o.slide ?? 0)}px,${o.y}px) translate(${o.anchor === "left" ? "0" : "-100%"},0);opacity:${o.o}"><span class="${o.cls}">${esc(o.text)}</span></div>`;
-        return `<div class="fp-o" style="transform:translate(${clamp(o.x, 24, W - 24)}px,${o.y + (o.rise ?? 0)}px) translate(-50%,0);opacity:${o.o}"><span class="${o.cls}">${esc(o.text)}</span></div>`;
+        return "";
       })
       .join("");
     $("[data-fp-replay]").style.opacity = t >= c.dur - 100 ? 1 : 0;

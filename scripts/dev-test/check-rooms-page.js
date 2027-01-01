@@ -949,7 +949,7 @@ RUN.clock = async (T) => {
     const into = (q, c) => q * 900 - ((m) => (m ? m[1] * 60 + Number(m[2]) : 0))(/^(\d+):(\d\d)/.exec(c ?? ""));
     const said = (w) => ((m) => (m ? into(Number(m[1]), m[2]) : /half/i.test(w) ? 1800 : ((e) => (e ? e[1] * 900 : null))(/end of q(\d)/i.exec(w))))(/^q(\d) (\d+:\d\d)/i.exec(w));
     const newest = (till) => ((q) => (q ? into(q.period, q.clock) : 0))(live.plays.filter((q) => Date.parse(q.at) <= till).at(-1));
-    const top = () => p.evaluate(() => ({ t: Date.now(), clock: document.querySelector("[data-signal]").previousElementSibling.textContent.trim(), old: !!document.querySelector("[data-old]"), high: document.querySelector("header").offsetHeight, ask: document.querySelector("[data-play]").dataset.play }));
+    const top = () => p.evaluate(() => ({ t: Date.now(), clock: document.querySelector("[data-sport-where]").textContent.trim(), old: !!document.querySelector("[data-old]"), high: document.querySelector("header").offsetHeight, ask: document.querySelector("[data-play]").dataset.play }));
     const [early, back, idle] = [[], [], []];
     let most = 0;
     const see = async () => {

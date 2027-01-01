@@ -33,13 +33,13 @@
 @media (min-width: 600px) { .fd-side-in { max-width: 260px; margin-inline: auto; } }
 @media (prefers-reduced-motion: reduce) { .fd-card-in { transition: none; } }
 .fd-foot { max-width: 720px; margin-inline: auto; }
-/* The field's own head says a down and a distance: nobody needs it before they've answered. Its place is kept. */
-.fd-strip .fp-head > * { transition: opacity 0.3s ease; }
-.fd-strip[data-quiet] .fp-head > *, .fd-strip[data-quiet] .fp-plate { opacity: 0; }
+/* Who did what, and the word on the grass: nobody needs them before they've answered. Their places are kept. */
+.fd-strip .fp-head > *, .fd-strip [data-fp-word] { transition: opacity 0.3s ease; }
+.fd-strip[data-quiet] .fp-head > *, .fd-strip[data-quiet] [data-fp-word] { opacity: 0; }
 .fd-strip[data-quiet] .fp-field > .fp-inner { filter: brightness(1.5); }
 .fd-strip:not([data-quiet]) .fd-where { opacity: 0; }
 /* The next kickoff is nobody's news once it's settled. */
-[data-football="came"] :is(.fp-snap, .fp-poss) { visibility: hidden; }
+[data-football="came"] .fp-poss { visibility: hidden; }
 @media (max-width: 349px) { .fd-bug { padding-inline: 14px; } .fd-score { font-size: 32px; } }
 .fd-strip .fp-field { min-height: 88px; }
 .fd-strip .fp-replay { display: none; }
