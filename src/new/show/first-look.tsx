@@ -164,7 +164,7 @@ export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
       ? `${people.length + bots.length} playing`
       : `${people.length} of ${people.length + notIn.length} in`;
   const rest = alone
-    ? soloTarget(wg)
+    ? say.as(soloTarget(wg))
     : bots.length && !notIn.length
       ? `${plural(people.length, "person", "people")} and ${plural(bots.length, "bot")}`
       : notIn.length

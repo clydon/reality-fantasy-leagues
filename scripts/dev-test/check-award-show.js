@@ -257,8 +257,8 @@ async function main() {
   const EPISODE = /\b(episode|ep \d|finale|premiere|season|weekly)\b/i;
   const card = { spec: 1, span: { from: 1, to: 1 }, get: { by: "card" }, score: { by: "lines" }, rank: { by: "total" } };
   const night = await lib("lib/server/start-spec.ts").startFromSpec(ann, lan, couch.id, { spec: card, name: "Weekly Bingo", pace: "live", tell: true }).catch((e) => ({ said: e.message }));
-  const P = lib("lib/server/push-events.ts");
-  P.notifyPlanned({ planId: crypto.randomUUID(), userIds: [ann.id], seasonId: lan, host: "Bo", episode: 1, live: true, at: Date.now() + 86_400_000 });
+  const Push = lib("lib/server/push-events.ts");
+  Push.notifyPlanned({ planId: crypto.randomUUID(), userIds: [ann.id], seasonId: lan, host: "Bo", episode: 1, live: true, at: Date.now() + 86_400_000 });
   await settle();
   const stood = night.leagueId ? await lib("lib/server/couch-hub.ts").gameWordsAt(ann.id, night.leagueId, 0) : null;
   const told = (await q("SELECT title, body, safe FROM notifications WHERE season_id = $1", [lan])).flatMap((n) => [n.title, n.body, ...Object.values(n.safe ?? {})].filter((x) => typeof x === "string"));

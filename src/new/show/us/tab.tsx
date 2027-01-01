@@ -178,7 +178,7 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
     <>
       <button type="button" data-extras onClick={() => more.show()} className={LINE}>
         <span className="min-w-0 flex-1 text-pretty">
-          <b className="type-row">Bingo, trivia, calls and polls</b>
+          <b className="type-row">{isOneNight(show.words) ? "Bingo and polls" : "Bingo, trivia, calls and polls"}</b>
           <span className="whitespace-nowrap text-detail text-muted-foreground"> if you like</span>
         </span>
         <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />

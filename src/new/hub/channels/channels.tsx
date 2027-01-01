@@ -49,6 +49,7 @@ import { OnBand, useLobbyDoor, useOnNow, type On } from "../../sports/lobbies";
 import { useSports } from "./sports";
 import { inTwo } from "./shares";
 import { Door, isShort, Lights, Pictures, useNamesAhead } from "./stage";
+import { epTitle } from "@/lib/game/show-words";
 import { AskPill, LockedFace, placeOf, SmallGif, useAsking, type Asking } from "./talk";
 import { SportSays } from "./team";
 import { BandLinks, SportPoster } from "./team-picture";
@@ -1021,7 +1022,7 @@ function JoinNight({ plan, word, join: on = false }: { plan: WatchPlan; word: st
       setPlans((await plansApi.answer(plan.id, "in")).plans);
       const at = Date.parse(plan.startsAt);
       if (at - (plan.how === "live" ? 0 : START_EARLY_MS) <= Date.now()) openTogether(plan);
-      else toast(`You’re in. ${word} ${plan.episode}, ${when(at, Date.now())}`);
+      else toast(`You’re in. ${epTitle({ episode: word }, plan.episode)}, ${when(at, Date.now())}`);
     });
   };
   return (

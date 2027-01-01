@@ -16,9 +16,9 @@ const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `=${
 const has = (k) => process.argv.includes(`--${k}`);
 const [season, user, width, tag, out] = [arg("season"), arg("user"), Number(arg("width", 412)), arg("tag", "walk"), arg("out", "award-words")];
 const BASE = process.env.BASE;
-const WRONG = /\b(episodes?|eps?\.? ?\d+|finales?|premieres?|premiered|seasons?|cast|castaways?|regulars?|made with chatgpt|who went home|went home|eliminat\w+|voted out)\b/i;
+const WRONG = /\b(shows? \d+|episodes?|eps?\.? ?\d+|finales?|premieres?|premiered|seasons?|cast|castaways?|regulars?|made with chatgpt|who went home|went home|eliminat\w+|voted out)\b/i;
 // What a walk never taps: it would end the walk, or reach somebody outside.
-const NEVER = /^you: |sign out|log out|delete|end (this|the) game|leave|remove|unfollow|stop following|share|copy|download|trailer|imdb|youtube|install/i;
+const NEVER = /^you: |^(about|privacy|help|terms|game your show)\b|\b(nfl|nba|mlb|nhl)\b|sign out|log out|delete|end (this|the) game|leave|remove|unfollow|stop following|share|copy|download|trailer|imdb|youtube|install/i;
 // What changes where they are is tapped last on a page (and only looked into: its own Yes isn't tapped).
 const LAST = /seen it|seen up to|not yet|watched/i;
 

@@ -284,7 +284,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
   const extrasFold = (
     <div data-night-extras={extras ? "open" : "closed"} className="border-t border-border">
       <button type="button" aria-expanded={extras} onClick={() => setExtras(!extras)} className="flex min-h-12 w-full items-center gap-1.5 text-left text-body-small font-semibold text-muted-foreground">
-        {`Also each ${show.words.episode.toLowerCase()}: bingo, trivia, calls and polls`}
+        {isOneNight(show.words) ? "Also on the night: bingo and polls" : `Also each ${show.words.episode.toLowerCase()}: bingo, trivia, calls and polls`}
         <ChevronDown className={`size-4 transition-transform duration-200 ${extras ? "rotate-180" : ""}`} aria-hidden />
       </button>
       {extras && oneNight}
