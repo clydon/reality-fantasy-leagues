@@ -9,7 +9,6 @@ import { teamInk } from "@/lib/sports/team-badge";
 import type { StatsTable, TableChip, TableRow } from "@/lib/stats/table";
 import { useLeaguePlayers } from "../data";
 import { CastShell, type CastSide } from "../ui/cast-card";
-import { type FoldChange } from "../ui/fold";
 import { CalmChoices, CalmTop } from "../stats/stat-table";
 import { AthleteFace, playerOf } from "../face/face";
 import { SpanFilling, SpanPanel, spanLabel } from "../stats/span-range";
@@ -19,15 +18,11 @@ import { lineAt } from "./watch-yours";
 import type { Side } from "./live-strip";
 import { whenOf } from "./play-words";
 
-// A sport's Players card in the live view (docs/PLAN-watch-along-split.md W3; the mock's ph19, ph20, ph26, ph27, ph30), pinned first
-// in the top's fold stack: forty-odd faces don't fit a rail, so folded it's one line saying who's hurt ("ARI 23 · SF 23 active", a Q
-// chip in the chyron's line, an OUT chip in red). Opened (the shared shell, src/new/ui/cast-card.tsx): Status · Stats, counted to
-// your moment ("At your Q2 2:19"). Status first: who's questionable or out and why (the game's injury report, then the plays' notes as
-// they reach you: src/lib/sports/live-status.ts), then each team's players who've played. A change pops its chip and says itself on
-// the line ("Purdy questionable to return"); with nothing waiting on you the card opens itself a while (src/new/ui/fold.tsx). Stats:
-// the sport's chips and abbreviations (the league table's: stats-table.tsx), then Who (both teams or one) and When (the Players tab's
-// range with This game first, the default while it's on, counted to your moment). Any row opens the player's page. Your players
-// aren't marked, the same as the show's card.
+// A sport's Players card in the watch along, behind its row in Your games, which says who's just been hurt or who's having the night. Status · Stats, counted to
+// your moment ("At your Q2 2:19"). Status first: who's questionable or out and why (the game's injury report, then the plays' notes as they reach you:
+// src/lib/sports/live-status.ts), then each team's players who've played. Stats: the sport's chips and abbreviations (the league table's: stats-table.tsx), then
+// Who (both teams or one) and When (the Players tab's range with This game first, the default while it's on, counted to your moment). Any row opens the player's
+// page. Your players aren't marked, the same as the show's card.
 
 /** The card's statuses and who's played, on your clock: `plays` the ones that have reached you, `lines` each person's counts so far. */
 export function playersAt({ people, injuries, teams }: Pick<LiveGame, "people" | "injuries" | "teams">, plays: Play[], lines: Record<string, Stats>, sides: Side[]) {
@@ -39,8 +34,9 @@ export function playersAt({ people, injuries, teams }: Pick<LiveGame, "people" |
   const played = lined.filter((id) => !id.includes(":"));
   const per = sides.map((s) => ({ side: s, n: played.filter((id) => people[id].team === s.id && !out.has(id)).length }));
   const fact = played.length ? per.map((x) => `${x.side.abbr ?? x.side.short} ${x.n}`).join(" · ") + " active" : plays.length ? "Nobody's touched the ball yet" : "Before the start";
-  const change: FoldChange | null = latest ? { key: latest.key, line: noteWords(latest.name, latest.kind) } : null;
-  return { list, status, played, lined, counts: countsOf(list), fact, change };
+  // Who's just been hurt, or is back: news for about a drive.
+  const news = latest && plays.slice(-12).some((p) => latest.key.startsWith(`${p.id}:`)) ? noteWords(latest.name, latest.kind) : null;
+  return { list, status, played, lined, counts: countsOf(list), fact, news };
 }
 export type PlayersNow = ReturnType<typeof playersAt>;
 
@@ -109,10 +105,10 @@ const byNight = (league: string, now: PlayersNow, lines: Record<string, Stats>) 
     .map((id) => ({ id, line: lineAt(id, lines, league, 3) }))
     .filter((x): x is { id: string; line: string } => !!x.line)
     .sort((a, b) => sizeOf(b.line) - sizeOf(a.line));
-/** Who's having the night, in a line ("Cousins, 176 pass yds"); before anybody is, how many have played. */
+/** Who's just been hurt ("Halton ruled out"); else who's having the night ("Cousins, 176 pass yds"); before anybody is, how many have played. */
 export function playersSaid(league: string, game: LiveGame, now: PlayersNow, lines: Record<string, Stats>): string {
   const best = byNight(league, now, lines)[0];
-  return best ? `${surname(game.people[best.id].name)}, ${best.line.split(" · ")[0]}` : now.fact;
+  return now.news ?? (best ? `${surname(game.people[best.id].name)}, ${best.line.split(" · ")[0]}` : now.fact);
 }
 
 export function PlayersCard({
