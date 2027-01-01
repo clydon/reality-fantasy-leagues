@@ -278,7 +278,8 @@ function side() {
       const st = standingOf(q.body.make, whole.plays, over);
       if (q.off || st.answer === "off") off++;
       if (over && !st.answer && !q.off) bad("a question nobody ever settles", q.body.text);
-      if (q.t - last < 3 * MIN && !q.first) bad("two questions in three minutes", `${q.body.text}, ${Math.round((q.t - last) / 1000)} s after the last`);
+      // (By the game's moments it's three minutes; by when they were sent, a few seconds either way.)
+      if (q.t - last < 3 * MIN - 15_000 && !q.first) bad("two questions in three minutes", `${q.body.text}, ${Math.round((q.t - last) / 1000)} s after the last`);
       last = q.t;
     }
     // The points: everybody's answers on what the plays say.
