@@ -373,11 +373,12 @@ const Q = {
   imm: { say: (c, i, e) => by(rate(c, i, "do", e, inAt(c.s, e), about(c.s, "imm")))[0], right: (s, e) => moment(s, e, about(s, "imm")) },
   idol: { say: (c, i, e) => (yesNo(c, i, e, about(c.s, "idol")) ? "yes" : "no"), right: (s, e) => [moment(s, e, about(s, "idol")).length ? "yes" : "no"] },
 };
-/** Questions each episode that pay when they're right. o: ask [[id, points]], share, rollover, parlay, beat, herd, coop (lives for all), name (how many each names). */
+/** Questions each episode that pay when they're right. o: ask [[id, points]], share, rollover, parlay, beat, herd, coop (lives for all; `length`: that many for each episode there is; `third`: a third of you have to be right), name (how many each names). */
 function ask(o) {
   return (c) => {
     const s = c.s, R = open(c), tot = c.who.map(() => 0);
-    let pot = 0, lives = o.coop || 0, over = false;
+    let pot = 0, lives = o.length ? Math.max(1, Math.min(10, Math.round((s.last - c.from + 1) * o.length))) : o.coop || 0, over = false;
+    const enough = (n, said) => (o.third ? n > 0 && n * 3 >= said : n > 0);
     R.hit = {};
     for (let e = c.from; e <= s.last; e++) {
       if (!over) {
@@ -396,7 +397,7 @@ function ask(o) {
           const worth = pts + (o.rollover ? pot : 0);
           yes.forEach((y, i) => { if (y) got[i] += o.share ? worth / n : worth; });
           if (o.rollover) pot = n ? 0 : pot + pts;
-          if (o.coop && !n && --lives <= 0) { over = true; R.lost = e; }
+          if (lives && !enough(n, said.filter((a) => a !== null).length) && --lives <= 0) { over = true; R.lost = e; }
         }
         if (o.parlay) ok.forEach((x, i) => { if (o.parlay.every((id) => x[id])) got[i] *= 3; });
         got.forEach((g, i) => (tot[i] += g));
@@ -569,18 +570,18 @@ const G = {
   "race+200": { does: "first to 200", play: team({ ...WEEK, race: 200 }) },
   h2h: { does: "Fantasy league, somebody to beat each episode; the top two play the finale", play: team({ ...WEEK, h2h: {} }), tricks: [...TR, "copy"] },
   "h2h+nofinal": { does: "no final: most wins", play: team({ ...WEEK, h2h: { final: false } }) },
-  draft: { does: "Take turns picking 3; what they do scores", play: team({ each: 3, order: "snake" }) },
-  "draft+refill": { does: "somebody new when one goes", play: team({ each: 3, order: "snake", refill: true }) },
+  draft: { does: "Take turns picking 3; what they do scores; somebody new when one goes", play: team({ each: 3, order: "snake", refill: true }) },
+  "draft+before": { does: "nobody new", play: team({ each: 3, order: "snake" }) },
   few: { does: "Pick any 3 in private; what they do scores", play: team({ each: 3, order: "blind" }) },
   "few+refill": { does: "somebody new when one goes", play: team({ each: 3, order: "blind", refill: true }) },
   onemoment: { does: "Pick any 3; one thing scores (here immunity)", play: team({ each: 3, order: "blind", only: (s) => asked(s)[0] }) },
   bestball: { does: "Pick any 5; your best 3 count by themselves", play: team({ each: 5, order: "blind", best: 3 }) },
   "bestball+refill": { does: "somebody new when one goes", play: team({ each: 5, order: "blind", best: 3, refill: true }) },
-  outlast: { does: "Take turns picking 3; the longer they last, the more", play: place({}) },
-  "outlast+refill": { does: "back up to three at the merge", play: place({ refill: true }) },
-  hat: { does: "Dealt one person; whoever's lasts longest wins", play: place({ each: 1, order: "draw" }), tricks: [] },
+  outlast: { does: "Take turns picking 3; the longer they last, the more; back up to three at a merge", play: place({ refill: true }) },
+  "outlast+before": { does: "nobody new", play: place({}) },
+  hat: { does: "Everybody on the show dealt out evenly; the longer they last, the more", play: place({ each: 99, order: "draw" }), tricks: [] },
+  "hat+one": { does: "dealt one", play: place({ each: 1, order: "draw" }), tricks: [] },
   "hat+three": { does: "dealt three", play: place({ each: 3, order: "draw" }), tricks: [] },
-  "hat+all": { does: "everybody on the show dealt out evenly", play: place({ each: 99, order: "draw" }), tricks: [] },
   "hat+points": { does: "dealt out evenly; what they do scores (where nobody leaves)", play: team({ each: 99, order: "draw" }), tricks: [] },
   reverse: { does: "Pick 3 to go home first", play: place({ low: true }) },
   spread: { does: "Outlast, one from each tribe", play: place({ spread: true }) },
@@ -601,8 +602,9 @@ const G = {
   norepeat: { does: "Pick 1 who stays, never twice; one miss and you're out", play: pick({ repeat: "never", lives: 1, oneLeft: true, allOut: "share" }) },
   "norepeat+2": { does: "never twice, two lives", play: pick({ repeat: "never", lives: 2, oneLeft: true }) },
   "norepeat+points": { does: "never twice, nobody out; their points are yours", play: pick({ repeat: "never", score: "points" }) },
-  picks: { does: "Pick 1; their points that episode are yours", play: pick({ repeat: "any", score: "points" }), tricks: [...TR, "copy"] },
-  "picks+auto": { does: "the obvious one picked for whoever forgets", play: auto(pick({ repeat: "any", score: "points" })) },
+  picks: { does: "One and done: pick 1, nobody twice till everybody's been; their points that episode are yours", play: pick({ repeat: "cycle", score: "points" }), tricks: [...TR, "copy"] },
+  "picks+any": { does: "anybody, as often as you like", play: pick({ repeat: "any", score: "points" }), tricks: [...TR, "copy"] },
+  "picks+auto": { does: "the obvious one picked for whoever forgets", play: auto(pick({ repeat: "cycle", score: "points" })) },
   objectives: { does: "Pick 3 to hit five goals; most episodes won", play: pick({ repeat: "any", score: "goals", each: 3, of: GOALS(OBJ) }) },
   h2hpicks: { does: "Pick 1 who stays against one of the others", play: pick({ repeat: "cycle", h2h: true }) },
   sheet: { does: "Who goes home (2), who wins immunity (2), is an idol found (1)", play: ask({ ask: [["boot", 2], ["imm", 2], ["idol", 1]] }) },
@@ -614,17 +616,17 @@ const G = {
   parlay: { does: "Who goes home and who wins immunity: both, and it's triple", play: ask({ ask: [["boot", 2], ["imm", 2]], parlay: ["boot", "imm"] }) },
   pot: { does: "Who goes home: everybody right shares 10", play: ask({ ask: [["boot", 10]], share: true }) },
   jackpot: { does: "Who goes home, 3 points; nobody right and it rolls over", play: ask({ ask: [["boot", 3]], rollover: true }) },
-  coop: { does: "All of you: who goes home, three misses and you lose", play: ask({ ask: [["boot", 2]], coop: 3 }), together: true },
+  coop: { does: "All of you: three names each for who goes home; a miss unless a third of you had one; lives by how long it is", play: ask({ ask: [["boot", 2]], length: 0.31, third: true, name: 3 }), together: true },
+  "coop+before": { does: "one name each, one of you right; three misses and you lose", play: ask({ ask: [["boot", 2]], coop: 3 }), together: true },
   "coop+5": { does: "five misses", play: ask({ ask: [["boot", 2]], coop: 5 }), together: true },
   "coop+name2": { does: "each of you names two", play: ask({ ask: [["boot", 2]], coop: 3, name: 2 }), together: true },
   "coop+name3": { does: "each of you names three", play: ask({ ask: [["boot", 2]], coop: 3, name: 3 }), together: true },
   "coop+name3+4": { does: "each of you names three, four misses", play: ask({ ask: [["boot", 2]], coop: 4, name: 3 }), together: true },
   "coop+name3+5": { does: "each of you names three, five misses", play: ask({ ask: [["boot", 2]], coop: 5, name: 3 }), together: true },
-  confidence: { does: "Rank who goes home; higher pays more (18 down)", play: confidence({}) },
+  confidence: { does: "Name five who might go home, surest first: 5, 4, 3, 2, 1", play: confidence({ name: 5 }) },
+  "confidence+before": { does: "rank everybody (18 down)", play: confidence({}) },
   "confidence+left": { does: "the top pays how many are left", play: confidence({ left: true }) },
-  "confidence+auto": { does: "the obvious order for whoever forgets", play: auto(confidence({})) },
-  "confidence+5": { does: "name five: 5, 4, 3, 2, 1", play: confidence({ name: 5 }) },
-  "confidence+5+auto": { does: "name five, and the obvious five for whoever forgets", play: auto(confidence({ name: 5 })) },
+  "confidence+auto": { does: "the obvious five for whoever forgets", play: auto(confidence({ name: 5 })) },
   "confidence+3": { does: "name three: 3, 2, 1", play: confidence({ name: 3 }) },
   bank: { does: "Bet points on three guesses or a ticket; 500 and 100 free an episode", play: bank({}), tricks: ["yesonly", "yesall", "names", "ticket", "nobet"] },
   "bank+fair": { does: "a name pays by how many are left", play: bank({ fair: true }), tricks: ["yesonly", "yesall", "names", "nobet"] },
@@ -820,7 +822,8 @@ function check(S, only) {
       happened(s, L);
       return totals(L.st, N);
     },
-    owned: (g, base) => (s, r, N) => { const L = league(s, span(bases.get(base)), N); teamOf(L, r.log.teams); happened(s, L); return totals(L.st, N); },
+    // (Somebody new is an extra of the engine's own, checked with its games: here the team's as it was picked.)
+    owned: (g, base) => (s, r, N) => { const spec = span({ ...bases.get(base) }); delete spec.extras; const L = league(s, spec, N); teamOf(L, r.log.teams); happened(s, L); return totals(L.st, N); },
     picks: (g, base, key = "total") => (s, r, N) => { const L = league(s, span(bases.get(base)), N); for (let e = 1; e <= s.last; e++) { for (const x of r.log.picks) if (x.e === e) E.setPickEmPick(L.st, L.ep[e].id, `s${x.i}`, L.id.get(x.p)); happened(s, L, e); } return totals(L.st, N, key); },
     answers: (g, base, ids = {}) => (s, r, N) => {
       const L = league(s, span(bases.get(base)), N), to = (a) => (Array.isArray(a) ? a.map(to) : a && typeof a === "object" ? { ...a, ...(a.answer !== undefined ? { answer: to(a.answer) } : { legs: Object.keys(a.legs) }) } : L.id.get(a) ?? a);
@@ -832,11 +835,11 @@ function check(S, only) {
     },
     once: (g, base, answers) => (s, r, N) => { const L = league(s, span(bases.get(base)), N); happened(s, L); return graded(L, N, r.said.flatMap((a, i) => answers(a, L).map(([question, answer]) => ({ playerId: `s${i}`, question, episode: 0, answer })))); },
   };
-  const P = { fantasy: kinds.lineup("fantasy", "fantasy"), draft: kinds.owned("draft", "draft"), few: kinds.owned("few", "few"), bestball: kinds.owned("bestball", "bestball"), outlast: kinds.owned("outlast", "outlast"), reverse: kinds.owned("reverse", "reverse"), hat: kinds.owned("hat", "hat"), bounty: kinds.owned("bounty", "bounty") };
+  const P = { fantasy: kinds.lineup("fantasy", "fantasy"), "draft+before": kinds.owned("draft", "draft"), few: kinds.owned("few", "few"), bestball: kinds.owned("bestball", "bestball"), "outlast+before": kinds.owned("outlast", "outlast"), reverse: kinds.owned("reverse", "reverse"), hat: kinds.owned("hat", "hat"), bounty: kinds.owned("bounty", "bounty") };
   Object.assign(P, { pool: kinds.picks("pool", "pool", "longestStreak"), lives: kinds.picks("lives", "lives"), norepeat: kinds.picks("norepeat", "norepeat"), picks: kinds.picks("picks", "picks"), sheet: kinds.answers("sheet", "sheet"), beatbot: kinds.answers("beatbot", "beatbot"), majority: kinds.answers("majority", "majority", { boot: "herd" }), parlay: kinds.answers("parlay", "parlay", { boot: "out" }), pot: kinds.answers("pot", "pot"), jackpot: kinds.answers("jackpot", "jackpot") });
   Object.assign(P, { confidence: kinds.answers("confidence", "confidence"), bank: kinds.answers("bank", "bank"), double: kinds.answers("double", "double"), seasonpred: kinds.once("seasonpred", "seasonpred", (a, L) => [["winner", L.id.get(a.w)], ["top3", a.top.map((p) => L.id.get(p))]]), bootorder: kinds.once("bootorder", "bootorder", (a, L) => [["bootOrder", a.map((p) => L.id.get(p))]]) });
   // All of them together: the episode their lives ran out (0: they never did), the same for each.
-  P.coop = (s, r, N) => { const L = league(s, span(bases.get("coop")), N); happened(s, L); const w = E.AnswerLogic.walk(L.st, r.log.answers.map((x) => ({ playerId: `s${x.i}`, question: x.q, episode: x.e, answer: L.id.get(x.a) })), E.AnswerLogic.facts(L.st)); return Array(N).fill(w.coop?.lives === 0 ? w.coop.lost.at(-1).episode : 0); };
+  P.coop = (s, r, N) => { const spec = bases.get("coop"), L = league(s, span({ ...spec, score: { ...spec.score, lives: Math.round((s.last - 1) * 0.31) } }), N), to = (a) => (Array.isArray(a) ? a.map((p) => L.id.get(p)) : L.id.get(a)); happened(s, L); const w = E.AnswerLogic.walk(L.st, r.log.answers.map((x) => ({ playerId: `s${x.i}`, question: x.q, episode: x.e, answer: to(x.a) })), E.AnswerLogic.facts(L.st)); return Array(N).fill(w.coop?.lives === 0 ? w.coop.lost.at(-1).episode : 0); };
   // Plain seasons: nobody left and came back, so a rule about returns isn't what's being asked.
   const plain = S.filter((s) => s.order.every((p) => s.exits[p].length === 1)), split = [];
   for (const g of Object.keys(P).filter((k) => !only || k === only)) {

@@ -51,7 +51,7 @@ test("All together: three names each, a third of you, and misses by how long it 
   const at = (total, span) => made("coop", page({ total }), span);
   const s = at(14);
   assert.deepEqual([s.ask[0].pick, s.score.saves, s.score.lives], [3, "third", 4]);
-  assert.deepEqual([10, 12, 16, 24].map((n) => at(n).score.lives), [3, 3, 5, 7]);
+  assert.deepEqual([10, 12, 16, 24].map((n) => at(n).score.lives), [3, 4, 5, 7]);
   assert.equal(at(14, { from: 1, to: 1 }).score.lives, 1, "one night's can be lost");
   assert.equal(made("coop", page({ total: null })).score.lives, 4, "its length not known");
   // (said, right): one of two or three, two of six, four of twelve.

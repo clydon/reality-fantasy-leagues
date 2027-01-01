@@ -501,8 +501,8 @@ function dealOut(s, pg) {
   s.get = { ...s.get, each };
   if (best) s.count = { best: each };
 }
-/** Three or four misses in a dozen episodes, and as many for a longer season: what makes playing together close to even (measured: scripts/dev-test/plays-well.js, coop). */
-const missesIn = (nights) => (nights === null ? 4 : Math.max(1, Math.min(S.MAX_COOP_LIVES, Math.round(nights * 0.29))));
+/** Four misses in a dozen episodes, and as many to the episode in a longer or a shorter season: what makes playing together close to even (measured: scripts/dev-test/plays-well.js, coop). */
+const missesIn = (nights) => (nights === null ? 4 : Math.max(1, Math.min(S.MAX_COOP_LIVES, Math.round(nights * 0.31))));
 /** The stage a season's merge is (everybody on their own from it on, and a jury from then), still to come. */
 const mergeAhead = (pg) => (pg && pg.results && !pg.sport && Array.isArray(pg.later) ? pg.later.find((p) => p.merge) || null : null);
 
