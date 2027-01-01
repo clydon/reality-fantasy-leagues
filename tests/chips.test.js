@@ -27,6 +27,15 @@ function table(mine = {}, purse = PURSE, asks = ASKS) {
 }
 const rest = () => new Promise((r) => setImmediate(r));
 
+test("what's left is the bank as it's shown, and what's free, less what's down", () => {
+  const free = { free: 100, one: 50, bank: 2186, up: 1 }; // (Bank 2,187: 2,186.5 of it)
+  assert.deepEqual(C.leftIn(free, [50, 20]), { left: 2187 + 100 - 70, free: 30 });
+  assert.deepEqual(C.leftIn({ free: 0, one: null, bank: 400.5 }, [100]), { left: 401 - 100, free: 0 });
+  assert.deepEqual(C.leftIn({ free: 0, one: null, bank: 400.4 }, [100]), { left: 400 - 100, free: 0 });
+  // (All of it down: half a chip can't be bet, so nothing's left.)
+  assert.deepEqual(C.leftIn({ free: 0, one: null, bank: 400.5 }, [400]), { left: 0, free: 0 });
+});
+
 test("one tap is a bet of 10, and every chip after it adds", () => {
   const { t } = table();
   assert.deepEqual(t.tap("boot", "mike"), { on: "mike", short: null });
