@@ -567,12 +567,13 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab 
   // What's known of one still to air: that it's the last, how long until it's on, and who's set for it.
   const last = !!show.header?.episodeCount && n === show.header.episodeCount;
   const ahead = [last && n > 1 ? "The finale" : null, at != null && at > now ? soon(at, now) : null, progressLine(show)].filter(Boolean).join(" · ");
+  const onceSeen = looksUp(show) ? "What happened shows here once you have" : "Who won waits till you have";
   // Not watched yet, however far its results are: the next one to watch, and I've seen it beside it (partway-spec.md), never a yellow Reveal.
   const s: { icon: typeof Eye; big: string; small: string | null; act?: { label: string; yellow?: boolean; run: () => void }; watch?: { n: number; seen: () => void } } | null = hidden
     ? {
         icon: Eye,
         big: "You haven’t seen this one",
-        small: n > first ? `${say.Ep(first)} comes first` : row?.stage === "early" && final ? `What happened shows here once you have · ${midLine(final)}` : "What happened shows here once you have",
+        small: n > first ? `${say.Ep(first)} comes first` : row?.stage === "early" && final ? `What happened shows here once you have · ${midLine(final)}` : onceSeen,
         ...(ro ? { act: { label: `Reveal ${say.ep(first)}`, run: reveal } } : { watch: { n: first, seen: reveal } }),
       }
     : row?.status === "waiting"
@@ -583,7 +584,7 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab 
           ? {
               icon: Eye,
               big: "You haven’t seen this one",
-              small: n === mark + 1 ? "What happened shows here once you have" : `${say.Ep(mark + 1)} comes first`,
+              small: n === mark + 1 ? onceSeen : `${say.Ep(mark + 1)} comes first`,
               watch: ro || !(show.following || show.plays) ? undefined : { n: mark + 1, seen: () => setAsking({ n: mark + 1, play: false }) },
             }
           : { icon: Clock, big: at != null ? `${show.streaming ? "Drops" : "Airs"} ${lockTime(at, now)}` : "Date to come", small: ahead || null };
