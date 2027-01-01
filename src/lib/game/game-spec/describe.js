@@ -367,7 +367,7 @@ const captainOf = (s) => (isObj(s.score) && isObj(s.score.captain) && isNum(s.sc
 function captainRule(s, w) {
   const c = captainOf(s), word = timesWord(c.times);
   // (Put in with the game on, it counts from the next one played: `from`.)
-  return `${isInt(c.from, 1) ? `From ${cap(w.part)} ${c.from}, your` : 'Your'} captain scores ${/times$/.test(word) ? `${word} as much` : word}. It's your first pick${countKind(s.count) === 'start' ? " who's starting" : ''}, until you choose somebody else.${c.rest === true ? ` Nobody is your captain two ${w.parts} in a row.` : ''}`;
+  return `${isInt(c.from, 1) ? `From ${cap(w.part)} ${c.from}, your` : 'Your'} captain scores ${/times$/.test(word) ? `${word} as much` : word}. It's your first pick${countKind(s.count) === 'start' ? " who's starting" : ''}, until you choose somebody else.${c.rest === true && !(s.span && s.span.from === s.span.to) ? ` Nobody is your captain two ${w.parts} in a row.` : ''}`;
 }
 /** When a draft's points multiply (A9 part 2: score.times), as a phrase: "in the finale", "in Episode 7", "in Episodes 1–3",
  *  "from Episode 10 on", "in Merged". */
@@ -2193,11 +2193,7 @@ function twistShorts(s, w) {
   const g = s.get || {};
   const rank = s.rank || {};
   const asks = Array.isArray(s.ask) ? s.ask.filter(isObj) : [];
-  // (Everybody's team two can share has a captain who scores double: what else is different is said first.)
-  const usual = isObj(sc.captain) && sc.captain.times === 2 && g.own === 'shared';
-  const captain = isObj(sc.captain) && isNum(sc.captain.times) ? `Captain scores ${timesShort(sc.captain.times)}` : null;
-  if (captain && !usual) out.push(captain);
-  if (isObj(sc.captain) && sc.captain.rest === true) out.push('No captain twice in a row');
+  if (isObj(sc.captain) && isNum(sc.captain.times)) out.push(`Captain scores ${timesShort(sc.captain.times)}`);
   for (const t of Array.isArray(sc.times) ? sc.times.filter(isObj) : []) out.push(t.finale ? `Finale counts ${timesShort(t.times)}` : isNum(t.episode) ? `${w.Part} ${t.episode} counts ${timesShort(t.times)}` : `Some ${w.parts} count ${timesShort(t.times)}`);
   if (sc.reverse && !(g.by === 'draft' && sc.by === 'place')) out.push('First out scores most');
   if (isObj(sc.bounty)) out.push('Bounties');
@@ -2242,7 +2238,7 @@ function twistShorts(s, w) {
   }
   const teams = isObj(rank.teams) && isNum(rank.teams.of) ? rank.teams.of : null;
   if (teams) out.push(`In ${teams} teams`);
-  return [...winShorts(s, w), ...out, ...(captain && usual ? [captain] : [])];
+  return [...winShorts(s, w), ...out];
 }
 
 /** How a game is won, as chips, when it isn't the game's own: first among what makes it different (it's a main rule). */

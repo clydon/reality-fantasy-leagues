@@ -5471,7 +5471,7 @@ class ActiveRosterLogic {
   //
   // Named per episode, like the lineup (`episode.captains[playerId] = castawayId`; null: back to its first pick), and locked with it.
   //
-  // score.captain.rest (off unless somebody turns it on): nobody is a seat's captain two episodes in a row, named or not, unless
+  // score.captain.rest (on with a captain switched on, until it's taken off): nobody is a seat's captain two episodes in a row, named or not, unless
   // they're the only one it has playing. score.captain.from: the first episode there's a captain in, in a game it was put in partway,
   // so nothing already played is scored again.
   //
@@ -8049,8 +8049,7 @@ class RosterLogic {
     if(!teams || Spec.covers({ pool, people: teams, each })) return null;
     const next = { ...g, get: { ...g.get, own: 'shared', order: g.get.order === 'draw' ? 'draw' : 'blind' } };
     if(!Spec.waiversFit(next)) next.extras = { ...g.extras, waivers: null };
-    // Shared now, so each of you has a captain (1186).
-    if(RosterLogic.setGame(state, Spec.captainToo(next, g)).length) return null;
+    if(RosterLogic.setGame(state, next).length) return null;
     return { was: g.get.order, pool, teams, each };
   }
   // A game that asks by phase (A7, AnswerLogic.byPhase) records what it needs of the season's phases, as a start at a phase

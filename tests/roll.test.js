@@ -189,8 +189,6 @@ test("every base, way to win and twist comes up somewhere", () => {
       seen.bases.add(r.base);
       seen.wins.add(r.win);
       r.twists.forEach((t) => seen.twists.add(t));
-      // (A captain isn't rolled: it comes with a team two can share, BACKLOG 1186.)
-      if (r.spec?.score?.captain) seen.twists.add("captain");
     }
   }
   for (const b of R.ROLL.bases) assert.ok(seen.bases.has(b.id), b.id);

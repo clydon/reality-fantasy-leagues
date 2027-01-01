@@ -111,8 +111,7 @@ function readOf(verdict) {
 /** "Like X, plus Y": rows are { id, name, state, short, spec }. */
 function likeOf(row, rows) {
   if (!row || !row.short || !row.short.line) return null;
-  // (Nor the captain a team two can share comes with: every one of them has it.)
-  const parts = (r) => r.short.line.split(' · ').filter((p) => !/^(From |Game \d|Week \d|Captain scores double$)/.test(p));
+  const parts = (r) => r.short.line.split(' · ').filter((p) => !/^(From |Game \d|Week \d)/.test(p));
   const asks = (r) => (Array.isArray(r.spec && r.spec.ask) ? r.spec.ask.map((q) => q && q.id).sort().join() : '');
   const mine = parts(row);
   let best = null;

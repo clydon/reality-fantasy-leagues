@@ -14,7 +14,7 @@ const Bars = ({ hs, lit = -1 }: { hs: number[]; lit?: number }) => <span classNa
 /** Each drawn. Whoever's in it is you, somebody still in, or a blank where it would say something of them that isn't so. */
 const PICS: Record<string, (b: Board) => ReactNode> = {
   book: () => <span className="grid h-[42px] w-[34px] place-items-center rounded-[3px] bg-[#f4b860] text-[#201303]"><BookOpen className="size-5" strokeWidth={2.5} aria-hidden /></span>,
-  captain: () => <CaptainArt times={2} />,
+  captain: () => <CaptainArt times={2} small />,
   times: () => <Bars hs={[14, 14, 14, 30]} lit={3} />,
   bounty: () => <span className="flex items-center gap-2"><Theirs w={32} h={38} who={18} /><Num size={26}>+2</Num></span>,
   traitors: () => <span className="grid size-10 place-items-center rounded-[3px] bg-foreground/[.1]"><Num size={26}>?</Num></span>,
@@ -44,7 +44,8 @@ const PICS: Record<string, (b: Board) => ReactNode> = {
   joined: () => <span className="flex items-center gap-1.5"><Cast face={null} w={26} h={32} /><Num size={26}>×½</Num></span>,
   waivers: () => <OutArt to="swap" small />,
 };
-const NAMES = Object.fromEntries(EXTRAS);
+/** What's under one: its name, or what it does, where the name alone wouldn't say. */
+const NAMES: Record<string, string> = { ...Object.fromEntries(EXTRAS), captain: "Captain counts twice" };
 
 export function Extras({ ids, onAdd }: { ids: string[]; /** What it answers is waited for (a bot takes its seat); nothing, and it's in as it's tapped. */ onAdd: (id: string) => unknown }) {
   if (!ids.length) return null;

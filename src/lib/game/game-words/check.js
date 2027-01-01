@@ -578,8 +578,8 @@ function quoted(wordsPlain, quote) {
   return true;
 }
 
-/** Their words for a game with no captain in it. */
-const NO_CAPTAIN = /\b(no|without(?: an?| any)?|skip the|drop the|leave out the) captains?\b/i;
+/** Their words for a captain who can be the same one every time. */
+const SAME_CAPTAIN = /(?<!never |not |n't )\bkeep (?:the same|your|their|one) captain\b|\bcan (?:have|pick|keep|be) the same captain\b|\bcaptain (?:all|for the whole) (?:season|game|way)\b/i;
 
 /**
  * The draft to a game. `ctx`: what the page's show can settle (game-spec SpecContext); `pack`: the context pack the bot was given
@@ -751,14 +751,8 @@ function checkDraft(draft, { ctx = null, pack = null, words = '', kind, carry = 
     const none = noScreen(spec);
     if (none) fix.problems.push({ at: none.at, problem: none.why });
   }
-  // Where two of you can have the same castaway, each of you has a captain (BACKLOG 1186), unless their words say there's none.
-  if (!fix.problems.length && !result.waits.length && !NO_CAPTAIN.test(words)) {
-    const captained = schema.captainToo(spec);
-    if (captained !== spec && !specProblems(captained, ctx).length) {
-      spec = captained;
-      result.assumed.push({ part: 'score.captain', value: null, why: 'two of them can have the same one, so each team has a captain', by: 'check' });
-    }
-  }
+  // A captain their words put in is never the same one twice running, unless they say it can be (BACKLOG 1186: game-spec withCaptain). One in a game they're changing is as they have it.
+  if (!carry && isObj(spec.score) && isObj(spec.score.captain) && spec.score.captain.rest === undefined && !SAME_CAPTAIN.test(words)) spec = { ...spec, score: { ...spec.score, captain: { ...spec.score.captain, rest: true } } };
   result.problems = fix.problems;
   result.spec = spec;
 

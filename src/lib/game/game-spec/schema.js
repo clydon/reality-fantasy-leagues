@@ -4585,7 +4585,7 @@ function bountyOf(spec) {
   if (!(sc.by === 'moments' || sc.by === 'place') || !isObj(sc.bounty) || !isNum(sc.bounty.points)) return null;
   return { ...BOUNTY, ...sc.bounty };
 }
-// ---- a captain wherever two of you can have the same person (the user, 2026-12-31, BACKLOG 1186) ----
+// ---- a captain: one of yours counts twice (the user, 2026-12-31, BACKLOG 1186) ----
 /** Whether what a game holds has a captain in it: a drafted team scored by points (a lineup, best ball's best few, a sport's team that all counts). */
 function captainHolds(s) {
   const score = isObj(s.score) ? s.score : {}, count = countKind(s.count);
@@ -4598,41 +4598,26 @@ function canCaptain(s) {
   const by = isObj(s) && isObj(s.rank) ? s.rank.by : null;
   return isObj(s) && captainHolds(s) && s.closes !== 'game' && s.score.hits !== 'objective' && !Array.isArray(s.score.categories) && !['worth', 'categories', 'roto'].includes(by);
 }
-/** What a captain's points are times when a game comes with one. */
+/** What a captain's points are times when one's switched on. */
 const CAPTAIN_TIMES = 2;
 /**
- * The one rule: where two of you can have the same castaway, each of you has a captain, since without one two people with the same team tie. Whether this game comes with one: teams anyone can
- * share, with more than one of them counting (a captain who's the only one would double everybody).
+ * A game with its captain's multiplier set, or (0) with none. No game comes with one: it's something to switch on (the user, 2026-12-31). Switched on, nobody's captain twice in a row (`rest`) until
+ * that's taken off: without it the same one is the obvious captain most nights, and it hardly matters who it is. One that's on keeps what else it had.
  */
-function wantsCaptain(s) {
-  return canCaptain(s) && s.get.own === 'shared' && s.get.each > 1 && !(s.count.start === 1);
-}
-/** A game with its captain's multiplier set, or (0) with none. What else its captain had (nobody twice in a row) stays. */
 function withCaptain(s, times) {
   const { captain, ...score } = isObj(s.score) ? s.score : {};
-  return { ...s, score: times ? { ...score, captain: { ...(isObj(captain) ? captain : {}), times } } : score };
+  return { ...s, score: times ? { ...score, captain: { ...(isObj(captain) ? captain : { rest: true }), times } } : score };
 }
-/**
- * A game as it's made or changed, its captain coming with sharing and going with it: `was`, the game before the change (left out: one being made). Somebody who took it off, or put it on
- * where nobody shares, keeps what they chose until whether teams are shared changes. A game in stages, each of its own.
- */
-function captainToo(s, was) {
+/** A game as it's changed, less a captain it can't have any more. A game in stages, each of its own. */
+function captainFits(s) {
   if (isObj(s) && Array.isArray(s.stages)) {
-    const had = was && Array.isArray(was.stages) ? was.stages : [];
-    const stages = s.stages.map((x, i) => {
-      const old = had.find((y) => isObj(y) && y.id === (x && x.id)) || had[i];
-      const game = isObj(x) && isObj(x.game) ? captainToo(x.game, old && old.game) : null;
+    const stages = s.stages.map((x) => {
+      const game = isObj(x) && isObj(x.game) ? captainFits(x.game) : null;
       return game && game !== x.game ? { ...x, game } : x;
     });
     return stages.some((x, i) => x !== s.stages[i]) ? { ...s, stages } : s;
   }
-  if (!isObj(s)) return s;
-  // (What a spec leaves to its preset, read whole.)
-  const full = fullSpec(s), has = isObj(full.score) && full.score.captain !== undefined;
-  if (has && !canCaptain(full)) return withCaptain(s, 0);
-  const now = wantsCaptain(full), before = isObj(was) ? wantsCaptain(fullSpec(was)) : false;
-  if (now && !before && !has) return withCaptain(isObj(s.score) ? s : { ...s, score: full.score }, CAPTAIN_TIMES);
-  return has && before && !now ? withCaptain(s, 0) : s;
+  return isObj(s) && isObj(s.score) && s.score.captain !== undefined && !canCaptain(fullSpec(s)) ? withCaptain(s, 0) : s;
 }
 
 /**
@@ -5298,7 +5283,7 @@ function stagedWaits(s) {
 }
 
 module.exports = {
-  canCaptain, wantsCaptain, withCaptain, captainToo, CAPTAIN_TIMES,
+  canCaptain, withCaptain, captainFits, CAPTAIN_TIMES,
   KEYS, SPEC_VERSION, VOCAB, SPORT_WAITS, TAKES, SETTLES_FOR, SEASON_TAKES, EACH_SETTLES_FOR, NAMES, NUMBERS, MAX_WINDOW, LATE_HOURS, windowed,
   RANKS, MAX_ORDER, MAX_WITHIN, MAX_CHIPS, MAX_PAIRS, WAGERS, WAGER_TOTAL, ODDS, oddsTimes, MAX_SPLIT, SPLIT_LEAST, SPLIT_STEP, splitBet, MAX_BANK, BANK, MAX_BONUS, BONUS_LINE, bankOf, drawsOnBank, isTicket, ticketOf, MAX_TICKET_LEGS, MAX_PAYS, TICKET, SHARES, SHRINK_PER, LEGS, MAX_LEGS, MAX_TIMES, MAX_WHEN, WHEN, MAX_JOINED, JOINED, multipliersOf, MAX_BOUNTY, BOUNTY, bountyOf, MAX_ROLE_SEATS, MAX_ROLE_POINTS, MAX_ROLE_NAME, ROLES, rolesOf, MAX_TWISTS, MAX_TWIST_NAME, MAX_TWIST_HOURS, TWIST, twistOf, PRESETS, PRESET_TYPES, TYPE_PRESETS, PRESET_LABELS, NO_WAIVERS, DRAFT_ROOM,
   MAX_GROUP_SLOTS, GROUP_SLOTS, MAX_IR, covers, poolFilter, needsPeople, poolCount, inFilter, MAX_LIVES, MAX_BUYBACKS, MAX_MULLIGANS, MAX_BUYBACK_COST, BUYBACK, SECOND_PICK, NEVER, poolParts, poolWays,

@@ -1386,12 +1386,11 @@ export function budgetParts(spec: GameSpec | SpecInput | null | undefined): Budg
 /** A10 part 4: keepers' defaults, and keepers read from a whole spec (null: none). */
 export const KEEP: { each: number; fallback: "best" | "none" };
 export function keepParts(spec: GameSpec | SpecInput | null | undefined): { each: number; from: string | null; cost: "place" | "round" | "price"; fallback: "best" | "none" } | null;
-/** A captain (BACKLOG 1186): whether one can go on this game; whether it comes with one (teams anyone can share, won on points); the game with its multiplier set (0: none); and a game as
- *  it's made or changed (`was`, before the change), its captain coming with sharing and going with it. */
+/** A captain (BACKLOG 1186): whether one can go on this game; the game with its multiplier set (0: none; switched on, nobody's captain twice in a row); and a game as it's changed, less one it can't
+ *  have any more. */
 export function canCaptain(spec: unknown): boolean;
-export function wantsCaptain(spec: unknown): boolean;
 export function withCaptain<T>(spec: T, times: number): T;
-export function captainToo<T>(spec: T, was?: unknown): T;
+export function captainFits<T>(spec: T): T;
 export const CAPTAIN_TIMES: number;
 /** Whether a pool covers every pick of an exclusive draft: people x each <= pool. */
 export function covers(o: { pool: number; people: number; each: number }): boolean;

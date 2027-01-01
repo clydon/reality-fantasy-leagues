@@ -24,7 +24,7 @@ const schema = require('./schema.js');
 const { describeSpec, shortSpec, lowerFirst } = require('./describe.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-const { PRESETS, fullSpec, specProblems, specWaitsFor, typeOf, covers, finaleQuestions, canCaptain, wantsCaptain, withCaptain, captainToo, CAPTAIN_TIMES } = schema;
+const { PRESETS, fullSpec, specProblems, specWaitsFor, typeOf, covers, finaleQuestions, canCaptain, withCaptain } = schema;
 /* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
 const { botsWhy } = require('./answers.js');
 /* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, like the rest here */
@@ -566,8 +566,6 @@ function kept(spec, keep) {
   return out;
 }
 
-/** A game less the captain it comes with (a team two can share has one that scores double). */
-const unsaidCaptain = (g) => (wantsCaptain(g) && isObj(g.score) && isObj(g.score.captain) && g.score.captain.times === CAPTAIN_TIMES ? withCaptain(g, 0) : g);
 /** The verdict our check gives a spec on the page: what's wrong, what waits, and whether it plays; and, once it plays, whether its
  *  short form shows every piece (taste: a roll is easy to read at a glance, so one whose line leaves a piece out is
  *  rolled again, though it's nearer than one that doesn't play). */
@@ -575,8 +573,7 @@ function verdictOf(spec, ctx) {
   const problems = specProblems(spec, ctx);
   const waits = problems.length ? [] : specWaitsFor(spec);
   const plays = !problems.length && !waits.length && !!typeOf(spec);
-  // (The captain a team two can share comes with is in every one of them: no reason to roll again.)
-  const busy = plays && shortSpec(Array.isArray(spec.stages) ? { ...spec, stages: spec.stages.map((x) => (isObj(x) && isObj(x.game) ? { ...x, game: unsaidCaptain(x.game) } : x)) } : unsaidCaptain(spec), ctx).more > 0;
+  const busy = plays && shortSpec(spec, ctx).more > 0;
   return { problems, waits, plays, busy, misses: plays ? (busy ? 0.5 : 0) : problems.length + waits.length + (problems.length || waits.length ? 0 : 1) };
 }
 
@@ -643,8 +640,7 @@ function tryRoll(pg, locks, seed, weights, most = 2) {
     const want = Math.min(most, d.weighed([1, 2], (k) => (k === 1 ? 3 : 2)));
     while (chosen.length < want) {
       const families = chosen.map((id) => TWISTS.find((x) => x.id === id).family).filter(Boolean);
-      // (A game whose teams are shared has its captain anyway, below: one isn't a twist there.)
-      const open = TWISTS.filter((t) => !chosen.includes(t.id) && !(t.id === 'captain' && wantsCaptain(spec)) && !(t.family && families.includes(t.family)) && t.cost <= budget && t.fits(spec, pg) && !(t.wraps && chosen.some((id) => TWISTS.find((x) => x.id === id).stage === false)));
+      const open = TWISTS.filter((t) => !chosen.includes(t.id) && !(t.family && families.includes(t.family)) && t.cost <= budget && t.fits(spec, pg) && !(t.wraps && chosen.some((id) => TWISTS.find((x) => x.id === id).stage === false)));
       const t = d.weighed(open, (x) => x.weight * tasteTimes((w.twists || {})[x.id]));
       if (!t) break;
       add(t);
@@ -652,8 +648,6 @@ function tryRoll(pg, locks, seed, weights, most = 2) {
     }
   }
   for (const t of (locked || []).filter((x) => x.wraps)) add(t);
-  // Where two of you can have the same castaway, each of you has a captain (BACKLOG 1186), unless somebody said otherwise (`keep`).
-  if (!chosen.includes('captain')) spec = captainToo(spec);
   // Everything above is written in steps; a show's game scored by its moments pays in points (beside.js). What somebody said is as they said it.
   spec = kept(beside(spec, !!pg.sport), locks.keep);
   return { spec, base: base.id, win: win.id, twists: chosen, length };

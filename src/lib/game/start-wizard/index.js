@@ -76,7 +76,7 @@ tw('before', 'Your team', [
   ['spread', 'Spread your picks', 'Nobody holds too many of the same group'],
 ]);
 tw('each', 'Each episode', [
-  ['captain', 'A captain', 'One of yours scores double'],
+  ['captain', 'A captain', 'One of yours counts twice'],
   ['boot-call', 'Call the boot too', 'Also say who goes home'],
   ['first-double', 'First episode counts double', ''],
   ['finale-double', 'Finale counts double', ''],

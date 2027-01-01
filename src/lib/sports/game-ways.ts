@@ -52,10 +52,10 @@ export function captainTimes(s: Spec): number | null {
   if (s.closes === "game" || obj(s.get).by !== "draft" || score.by !== "stats" || Array.isArray(score.categories) || !(count.all === true || typeof count.start === "number" || typeof count.best === "number")) return null;
   return Number(obj(score.captain).times) || 0;
 }
-/** At this many times, or none; nobody twice in a row, where that's on, stays. */
+/** At this many times, or none, as game-spec's own does it: switched on, nobody's captain twice in a row; one that's on keeps what else it had. */
 export function withCaptain(s: Spec, times: number): Spec {
   const { captain, ...score } = obj(s.score);
-  return { ...s, score: times ? { ...score, captain: { ...obj(captain), times } } : score } as Spec;
+  return { ...s, score: times ? { ...score, captain: { ...(captain === undefined ? { rest: true } : obj(captain)), times } } : score } as Spec;
 }
 
 /** With no place for a position that can't score this way (a defense, in most touchdowns): who's drafted is what's left of them, and the bench as it was. */

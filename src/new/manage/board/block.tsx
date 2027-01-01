@@ -498,15 +498,15 @@ export const Owned = ({ shared, size = 44 }: { shared: boolean; size?: number })
 const Arrow = ({ small = false }: { small?: boolean }) => <ArrowRight className={small ? "size-3.5" : "size-4"} aria-hidden />;
 
 /** A captain: the ×2 on one face of your team, as it's worn everywhere else (BACKLOG 1186). */
-export function CaptainArt({ times }: { times: number }) {
+export function CaptainArt({ times, small = false }: { times: number; /** In an Extras tile, whose + is over its corner: the others lower and smaller. */ small?: boolean }) {
   const board = useBoard();
   const { p } = board;
   const who = p.captain ?? firstOf(board) ?? someOf(board, 0);
   const rest = [...p.team.filter((f) => !!f && !f.out), ...p.others].filter((f) => f && f.id !== who?.id).slice(0, 2);
   return (
-    <span className="flex items-center gap-1">
+    <span className={`flex gap-1 ${small ? "items-end" : "items-center"}`}>
       <Cast face={who} w={40} h={46}><CaptainTag times={times} /></Cast>
-      {[0, 1].map((i) => <Cast key={i} face={rest[i]} w={28} h={34} dim />)}
+      {[0, 1].map((i) => <Cast key={i} face={rest[i]} w={small ? 24 : 28} h={small ? 28 : 34} dim />)}
     </span>
   );
 }

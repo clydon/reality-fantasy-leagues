@@ -3,11 +3,12 @@
 // (the first tap is the captain, another made it), the lineup, the game's page, an episode's reveal, the captain going home, and nobody twice in a row. A picture of each, and what each has
 // to say. What the rule is, case by case, is tests/captain.test.js's.
 //
-//   node scripts/dev-test/check-captain.js --db=restore_<name> --port=<port> --shots=<dir> [--season=survivor:48] [--only=fantasy,few,rest,h2h,many] [--width=412] [--height=760] [--was]
+//   node scripts/dev-test/check-captain.js --db=restore_<name> --port=<port> --shots=<dir> [--season=survivor:48] [--only=fantasy,plain,few,rest,h2h,many] [--width=412] [--height=760] [--was]
 //
 //   fantasy   a Fantasy league: its page, the team, the lineup sheet, the game's page, the friend's team, two episodes' reveals with the captain going home in the second, How to play, Scoring
 //   few       Pick a few: the same team for the season, its captain the one who goes home first
-//   rest      a Fantasy league with "A new captain each time" on
+//   plain     a Fantasy league with no captain in it, as every game comes: nothing of it anywhere
+//   rest      a Fantasy league whose captain's as it comes when it's put in: a new one each time (the others have that taken off, so one can stay)
 //   h2h       Head to head against a bot: the matchup after Episode 1
 //   many      teams too big for the phone's width (--sizes=6,8,9,14), at 360, 390 and 412: the captain's row stays one line, is cut by the edge, swipes without picking, and comes back to the captain
 //   sport     (only when asked) a sport's shared team on its private draft's page, its row held to the same: --sport=nfl:3 --sport-kind=sp-bestball --sport-size=0 [--sport-long=season|slate|game]
@@ -32,7 +33,7 @@ const { open, BASE, finger } = require("./browser");
 const Start = require("./start-page");
 const [W, H] = [Number(arg("width", "412")), Number(arg("height", "760"))];
 const OUT = path.resolve(arg("shots", ".ui-atlas/captain"));
-const ONLY = arg("only", "fantasy,few,rest,h2h,many").split(",");
+const ONLY = arg("only", "fantasy,plain,few,rest,h2h,many").split(",");
 const WAS = has("was");
 const [slug, number] = arg("season", "survivor:48").split(":");
 
@@ -117,7 +118,7 @@ const top = '[role="dialog"]:not([aria-hidden="true"])';
   const page = async (ph, id, q2 = "") => (await ph.p.goto(`${BASE}/show/${season.id}/game/${id}${q2}`, { waitUntil: "load" }), await settle(ph, 1500));
 
   /** A game of theirs started by taps, from its own page. */
-  async function start(ph, kind, { rest = false, size = null, bots = 0, at = season.id } = {}) {
+  async function start(ph, kind, { captain = true, rest = false, size = null, bots = 0, at = season.id } = {}) {
     const before = new Set((await q("SELECT id FROM leagues WHERE couch_id = $1", [couch.id])).map((r) => r.id));
     await Start.open(ph.p, at, { base: BASE });
     await Start.pick(ph.p, kind, at === season.id ? {} : { long: arg("sport-long", "season") });
@@ -128,7 +129,7 @@ const top = '[role="dialog"]:not([aria-hidden="true"])';
       // (Past the biggest bench a lineup can have, more of them play.)
       const count = Number.isInteger(game.spec.count?.start) && size - game.spec.count.start > 6 ? { ...game.spec.count, start: size - 6 } : game.spec.count;
       // (A sport's locks by the week here: one that locks a game at a time has no captain.)
-      await Start.put(ph.p, { ...game.spec, count, get: { ...game.spec.get, ...(size ? { each: size } : {}), ...(at === season.id ? {} : { own: "shared", order: "blind" }) }, ...(at === season.id ? {} : { closes: "weekly", score: { ...game.spec.score, captain: { times: 2 } } }) });
+      await Start.put(ph.p, { ...game.spec, count, score: { ...game.spec.score, captain: { times: 2, rest: true } }, get: { ...game.spec.get, ...(size ? { each: size } : {}), ...(at === season.id ? {} : { own: "shared", order: "blind" }) }, ...(at === season.id ? {} : { closes: "weekly" }) });
       game = await Start.game(ph.p);
       console.log(`      ${JSON.stringify({ pace: game.pace, each: game.spec.get.each, count: game.spec.count.start ?? game.spec.count.best ?? "all", captain: game.spec.score.captain })}`);
       await Start.begin(ph.p);
@@ -136,9 +137,19 @@ const top = '[role="dialog"]:not([aria-hidden="true"])';
       return (await q("SELECT id FROM leagues WHERE couch_id = $1", [couch.id])).find((r) => !before.has(r.id)).id;
     }
     await shot(ph, "start-page");
-    ok(game.spec.score?.captain?.times === 2, `${kind}: two of you can have the same, so it has a captain from the start`, game.spec.score);
-    const cell = ph.p.locator('[data-one-page] [data-cell="captain"]').last();
-    if (await cell.count()) {
+    ok(!game.spec.score?.captain && !(await ph.p.locator('[data-one-page] [data-cell="captain"], [data-one-page] [data-captain-tag]:not([data-extra] *)').count()), `${kind}: no captain in it until somebody puts one in`, game.spec.score);
+    const extra = ph.p.locator('[data-one-page] [data-extra="captain"]').last();
+    const offered = (await extra.count()) > 0;
+    if (offered) {
+      await extra.evaluate((e) => e.scrollIntoView({ block: "center" }));
+      await shot(ph, "start-extras");
+    }
+    ok(offered && /captain counts twice/i.test(await extra.innerText()), `${kind}: it's one of the things to add, and says what it does`, offered ? await extra.innerText() : "not there");
+    if (captain && offered) {
+      await extra.click();
+      await ph.p.waitForTimeout(600);
+      ok(((c) => c?.times === 2 && c.rest === true)((await Start.game(ph.p)).spec.score.captain), `${kind}: one tap and it's in, never the same one twice in a row`, (await Start.game(ph.p)).spec.score);
+      const cell = ph.p.locator('[data-one-page] [data-cell="captain"]').last();
       await cell.evaluate((e) => e.scrollIntoView({ block: "center" }));
       await shot(ph, "start-captain");
       await cell.click();
@@ -146,15 +157,15 @@ const top = '[role="dialog"]:not([aria-hidden="true"])';
       await ph.p.waitForTimeout(500);
       await shot(ph, "start-captain-sheet");
       await whole(ph, "the captain's part");
-      if (rest) {
-        await ph.p.locator('[data-board-sheet] [data-lever$="rest"]').last().click();
+      if (!rest) {
+        await ph.p.locator('[data-board-sheet] [data-lever$="rest"]').last().click({ timeout: WAS ? 1500 : 25000 }).catch((e) => { if (!WAS) throw e; });
         await ph.p.waitForTimeout(400);
-        await shot(ph, "start-captain-each-time");
-        ok((await Start.game(ph.p)).spec.score.captain.rest === true, "a new captain each time goes on by a tap");
+        await shot(ph, "start-captain-any-time");
+        ok((await Start.game(ph.p)).spec.score.captain.rest === undefined, "and the same one can stay, by a tap");
       }
       await ph.p.keyboard.press("Escape");
       await ph.p.waitForTimeout(500);
-    } else ok(false, `${kind}: the captain's a part of its page`);
+    }
     await Start.begin(ph.p);
     await settle(ph, 1800);
     await shot(ph, "started");
@@ -276,7 +287,11 @@ const top = '[role="dialog"]:not([aria-hidden="true"])';
   try {
     const pat = await person("pat", "Pat");
     const joan = await person("joan", "Joan");
-    const again = () => q("UPDATE show_follows SET seen_through = 0 WHERE user_id LIKE 'zt\\_cap\\_%'");
+    // (Each scene on its own: the last one's game is gone, and nobody has watched anything.)
+    const again = async () => {
+      await q("DELETE FROM leagues WHERE couch_id = $1", [couch.id]);
+      await q("UPDATE show_follows SET seen_through = 0 WHERE user_id LIKE 'zt\\_cap\\_%'");
+    };
 
     if (ONLY.includes("fantasy")) {
       scene = "fantasy"; n = 0;
@@ -418,6 +433,56 @@ const top = '[role="dialog"]:not([aria-hidden="true"])';
         await ph.p.goto(`${BASE}/show/${season.id}/games`, { waitUntil: "load" });
         await settle(ph, 1500);
         await shot(ph, "games-tab", { whole: true });
+      });
+      noErrors(ph);
+      await ph.close();
+    }
+
+    // One without: nothing of it on any page.
+    if (ONLY.includes("plain")) {
+      scene = "plain"; n = 0;
+      await again();
+      const ph = await phone(pat);
+      const none = async (what) => {
+        const x = await ph.p.evaluate(() => [[...document.querySelectorAll("[data-captain-tag], [data-captain-tray], [data-captain-door], [data-captain-row], [data-captain-says], [data-captain-pick], [data-scoring-captain]")].length, /.{0,40}captain.{0,40}/i.exec(document.body.innerText)?.[0] ?? null]);
+        ok(!x[0] && !x[1], `without one, ${what} says nothing of it`, x);
+      };
+      await step(ph, "a league without one", async () => {
+        const id = await start(ph, "fantasy", { captain: false });
+        await page(ph, id);
+        await none("its page");
+        await ph.p.locator("[data-team-open], [data-pace-team-open]").first().click();
+        await ph.p.locator(WALL).waitFor();
+        await ph.p.waitForTimeout(600);
+        const need = (await gameOf(ph, id))?.pace?.team?.need ?? 5;
+        const faces = ph.p.locator(WALL).locator("[data-castaway]");
+        for (let i = 0; i < need; i++) (await faces.nth(i).click(), await ph.p.waitForTimeout(120));
+        await shot(ph, "team-picked");
+        await none("picking a team");
+        await save(ph);
+        await page(ph, id);
+        await shot(ph, "game", { whole: true });
+        await none("your team");
+        await ph.p.locator("[data-week-made] button, [data-edit-lineup]").first().click();
+        await ph.p.locator(top).last().waitFor();
+        await ph.p.waitForTimeout(900);
+        await shot(ph, "lineup-sheet");
+        await none("the lineup");
+        const said = await watch(ph, "ep1");
+        ok(!said.some((x) => /captain/i.test(x)), "nor does an episode's reveal", said.find((x) => /captain/i.test(x)));
+        await page(ph, id);
+        await ph.p.locator('[data-league-tab-button="scores"]').first().click();
+        await settle(ph, 900);
+        await shot(ph, "scores", { whole: true });
+        await none("Scores");
+        await ph.p.locator("[data-game-rules]").first().click();
+        await ph.p.locator(top).last().waitFor();
+        await ph.p.waitForTimeout(900);
+        await none("How to play");
+        await ph.p.locator("[data-to-scoring]").first().click();
+        await settle(ph, 1200);
+        await shot(ph, "scoring");
+        await none("Scoring");
       });
       noErrors(ph);
       await ph.close();

@@ -31,7 +31,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ../game-spec/schema.js */
 const DATA = require('./sports.json');
 const { PLAYOFFS } = require('../sequence/bracket.js');
-const { captainToo } = require('../game-spec/schema.js');
 const DEFAULTS = {
   baseball: require('../../sports/defaults/baseball.json'),
   basketball: require('../../sports/defaults/basketball.json'),
@@ -162,8 +161,7 @@ function sportSpec(base, league, span) {
     spec = over(std.spec, b.spec.with);
   } else spec = clone(b.spec);
   if (span) spec.span = { from: span.from, to: span.to === undefined ? null : span.to };
-  // (A team two of you can have the same of: each of you has a captain. BACKLOG 1186.)
-  return captainToo(spec);
+  return spec;
 }
 
 /** The page's words: "a league's season". */

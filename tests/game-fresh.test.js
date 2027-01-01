@@ -86,7 +86,6 @@ test("one after another, as a sheet sends them: each on what the last one made",
   const does = (t) => assert.ok(putFresh(s, t, pg, page.ctx), JSON.stringify(t));
   does({ set: ["size", "each", 6] });
   does({ set: ["size", "n", 4] });
-  does({ take: ["captain"] });
   does({ put: "captain" });
   does({ put: "matchups" });
   does({ set: ["times", "on", [10, "finale"]] });

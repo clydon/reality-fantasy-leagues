@@ -239,13 +239,12 @@ test("its questions: one changed, one more, one taken out, and which of them it 
 });
 
 test("what a game could still have is only what it can take", () => {
-  // (It comes with a captain, two of them being able to have the same one: taken out, it's one of those it could have.)
-  const league = base("h2h", { take: ["captain"] }).spec;
+  const league = base("h2h").spec;
   const could = extrasOf(C, league, pg);
   assert.ok(could.includes("captain") && could.includes("bot"));
-  assert.ok(!extrasOf(C, base("h2h").spec, pg).includes("captain"));
-  // The block's own picture of the team has the ×2 on one of them, and none once it's out.
-  assert.deepEqual([base("h2h").spec, league].map((s) => cellsOf(s, SHOW, facts)[0].draw.captain), [2, undefined]);
+  assert.ok(!extrasOf(C, base("h2h", { put: "captain" }).spec, pg).includes("captain"));
+  // The block's own picture of the team has the ×2 on one of them once it's in, and none without.
+  assert.deepEqual([base("h2h", { put: "captain" }).spec, league].map((s) => cellsOf(s, SHOW, facts)[0].draw.captain), [2, undefined]);
   for (const id of could) if (id !== "bot") assert.ok(C.check(tapped(C, { spec: league, run, offered: [] }, { put: id }, pg).spec, pg).ok, id);
   assert.deepEqual(extrasOf(C, base("halves").spec, pg), []);
 });
