@@ -326,7 +326,6 @@ async function drafted(pool, w, d, jordan) {
       const back = await screens(b, "3-live-again");
       const now2 = scoreAt(world.replay.at());
       check(saysAny(back.channel, since(from2)) && saysAny(back.card, since(from2)), `live again: back at once (${now2.join(" to ")})`, [back.channel, back.card.slice(0, 120)]);
-      console.log("ZZ2", await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /couch|sports|hub/.test(k)))));
       check(b.errors.length === 0, "behind: no page errors", b.errors.slice(0, 3));
       await b.close();
       // A first time in, straight onto his own clock: he shows scores, but live never told him the game, so nothing's closed to him.
@@ -471,9 +470,9 @@ async function drafted(pool, w, d, jordan) {
       check(await until(() => shownBy(samId)), "holder: live again, shown to his account again");
       const back = await screens(b, "8-holder-live-again");
       const now2 = scoreAt(world.replay.at());
-      // (Home asks for the day's scores once a minute, so the last it heard can be the one before.)
+      // (Home asks for the day's scores once a minute, and our server keeps a day's three while a game's on: the last it heard can be that old.)
       await goHome(b);
-      const heard = await until(async () => says(await onHome(b), scoreAt(world.replay.at())), 170_000);
+      const heard = await until(async () => says(await onHome(b), scoreAt(world.replay.at())), 260_000);
       check(heard && says(back.card, now2), `holder: and back on the cards (${now2.join(" to ")})`, [await onHome(b), back.card.slice(0, 120)]);
       check(b.errors.filter((e) => !/409|400/.test(e)).length === 0, "holder: no page errors", b.errors.slice(0, 3));
       await other.close();
