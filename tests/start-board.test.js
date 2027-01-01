@@ -120,8 +120,8 @@ test("how it runs goes with what it is, till somebody's said", () => {
   // One that starts when a stage does can't wait for each of you.
   assert.equal(paceOf(on, { ...shared.spec, span: { from: { phase: "merged" }, to: null } }), "live");
   assert.deepEqual(openOf(on, { ...shared.spec, span: { from: { phase: "merged" }, to: null } }).pace.only, ["live", "strict"]);
-  // Playing alone, a sport's waits for you.
-  assert.equal(paceOf({ people: on.people.slice(0, 1), runs: { choices: ["own", "live"], recommended: "live", exclusive: "live", alone: "own" } }, shared.spec), "own");
+  // Playing alone, a sport's is live like any other (941).
+  assert.equal(paceOf({ people: on.people.slice(0, 1), runs: { choices: ["own", "live"], recommended: "live", exclusive: "live", alone: null } }, shared.spec), "live");
 });
 
 test("what Start it sends: the game, how it runs, and who plays beside you", () => {
