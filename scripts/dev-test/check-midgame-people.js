@@ -66,7 +66,13 @@ async function watch(b, w, clock = null) {
   await db.query("DELETE FROM sports_places WHERE league = $1", [w.league]);
   await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
   await p.evaluate(([k, c]) => (c ? localStorage.setItem(k, JSON.stringify(c)) : localStorage.removeItem(k)), [`gys-sport-clock:${w.league}:${w.event}`, clock]);
-  await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`, { waitUntil: "load" });
+  const to = `${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`;
+  // (A dev server that's still making the page drops the first ask for it.)
+  await p.goto(to, { waitUntil: "load", timeout: 90000 }).catch(async (e) => {
+    if (!/ERR_ABORTED/.test(e.message)) throw e;
+    await p.waitForTimeout(5000);
+    await p.goto(to, { waitUntil: "load", timeout: 90000 });
+  });
   const ready = p.locator("[data-sport-chat-input]");
   const pick = p.locator('[data-watch-other="live"]');
   await ready.or(pick).first().waitFor({ timeout: 90000 });
@@ -334,7 +340,8 @@ async function later() {
     for (const x of [plan[0], plan[3]]) {
       await watch(b, w, { mode: "synced", at: x.at - 6000, wall: Date.now(), running: true });
       ok(await there(p, `${ASK}[data-mid-phase="ask"]`, 45000), "asked at its break", await text(p, ASK));
-      await p.waitForTimeout(400);
+      // (His clock's his account's once the game's been read, which a busy dev server takes its time over; till then an answer's taken as one from live, and that closed hours ago.)
+      for (let i = 0; i < 40 && !(await db.query("SELECT 1 FROM sports_places WHERE league = $1", [w.league])).rowCount; i++) await p.waitForTimeout(500);
       await shot(p, `later-${x.kind}`);
       await p.locator(`${ASK} [data-mid-answer]`).nth(1).click();
       await there(p, '[data-mid-phase="said"]', 9000);
@@ -582,7 +589,9 @@ async function twelve() {
           const me = everyone.find(([k]) => k === fixture.username("alex"))[1];
           const ahead = everyone.filter(([, n]) => n > me).length;
           const chip = await text(p, '[data-wa-chip="calls"]');
-          ok(Number((/(\d+)(st|nd|rd|th)/.exec(chip) ?? [])[1]) >= ahead + 1 && chip.endsWith(String(me)), "your place and your bank at that moment", `${chip}; ${ahead} ahead of ${me}: ${everyone.map(([k, n]) => `${k.replace("zt_nd_", "")} ${n}`).join(", ")}`);
+          // (Your 200 and your place are two things beside each other: read apart, or 114 and 12th are 11412th.)
+          const [bank, place] = await p.locator("[data-mid-bank]").first().evaluate((b) => [Number(b.dataset.midBank), parseInt(b.nextElementSibling?.textContent ?? "", 10)]).catch(() => []);
+          ok(place >= ahead + 1 && bank === me, "your place and your bank at that moment", `${chip}; ${ahead} ahead of ${me}: ${everyone.map(([k, n]) => `${k.replace("zt_nd_", "")} ${n}`).join(", ")}`);
         }
         await p.locator("[data-mid-answer]").first().click();
         await there(p, '[data-mid-phase="said"]', 9000);
@@ -657,10 +666,14 @@ async function rules() {
     ok(mine(r).bet === 20, "behind, a bet that's already won live is still only held", `${mine(r).bet} left`);
     const read = (await riley.call("GET", `${url}&league=${encodeURIComponent(w.league)}&event=${w.event}&v=2&at=${y.at + 9000}`)).body.calls;
     ok(read.every((k) => k.came == null && k.cameAt == null), "...and the read says nothing of how it went");
-    // Odds nobody's picker says.
-    const fake = { ...d.make, odds: { [v(d)[0]]: 1, [v(d)[1]]: 99 } };
-    r = await say(riley, d, v(d)[0], 20, { make: fake });
-    ok(r.status === 200 && mine(r).bet === null && !r.body.call.make.odds, "made-up odds carry no points", JSON.stringify(r.body.call?.make?.odds ?? null));
+    // Odds nobody's picker says: a longer one has no points on it, and a quick one's nothing without them.
+    const isQuick = (k) => k.make.part?.asks?.kind === "quick";
+    const fake = (k) => say(riley, k, v(k)[0], 20, { make: { ...k.make, odds: { [v(k)[0]]: 1, [v(k)[1]]: 99 } } });
+    const fresh = (quick) => plan.find((k) => isQuick(k) === quick && v(k).length === 2 && ![a, b, c, x, y].includes(k));
+    r = await fake(fresh(false));
+    ok(r.status === 200 && mine(r).bet === null && !r.body.call.make.odds, "made-up odds carry no points", `${r.status} ${JSON.stringify(r.body.call?.make?.odds ?? r.body)}`);
+    r = await fake(fresh(true));
+    ok(r.status === 400, "...and on a quick one they aren't a call at all", `${r.status} ${JSON.stringify(r.body).slice(0, 120)}`);
     // A result put right: kept wrong, the next read has it as the plays do.
     const z = plan.find((k) => settles(k).answer !== "off");
     await db.query("DELETE FROM midgame_calls WHERE couch_id = $1", [w.couchId]);
