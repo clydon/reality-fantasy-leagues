@@ -166,6 +166,11 @@ async function fill(id, { couch, season, nth }) {
   await user(`INSERT INTO story_questions (season_id, episode_number, position, question, source, made_by) SELECT ss.id, 1, ${nth + 1}, 'zt: who laughed first?', 'list', $1 ${on}`);
   await user(`INSERT INTO story_says (question_id, user_id, says) SELECT id, $1, 'Castaway 0' FROM story_questions WHERE made_by = $1`);
   await user(`INSERT INTO ai_asks (run, kind, season_id, episode_number, user_id, book, brief_code, expires_at) SELECT 'zt-run-${nth}', 'zt', ss.id, 1, $1, '{}', 'zt', now() + interval '1 day' ${on}`);
+  // An award show's: a list they typed in, who they said won (for the couch, and for their own screen as a guest), and an award they've been told.
+  await q("INSERT INTO season_awards (season_id, key, position, name) VALUES ($1, $2, $3, 'zt: Best Ferry') ON CONFLICT DO NOTHING", [season, `zt-award-${nth}`, nth + 1]);
+  await q("INSERT INTO award_reads (season_id, source, by_user) VALUES ($1, $2, $3) ON CONFLICT (season_id, source) DO UPDATE SET by_user = $3", [season, nth ? "hand" : "paste", id]);
+  await q("INSERT INTO award_voices (season_id, award_key, source, couch_id, by_user, keys, since, last) VALUES ($1, $2, 'couch', $4, $3, '{zt}', now(), now()), ($1, $2, 'self', NULL, $3, '{zt}', now(), now())", [season, `zt-award-${nth}`, id, couch]);
+  await q("INSERT INTO award_told (user_id, season_id, award_key) VALUES ($1, $2, $3), ($4, $2, $3)", [id, season, `zt-award-${nth}`, MO]);
   await q("INSERT INTO episode_notes (couch_id, season_id, from_user, to_user, episode, text) VALUES ($1, $2, $3, $4, $5, 'zt: a note'), ($1, $2, $4, $3, $5, 'zt: another')", [couch, season, id, MO, 8 + nth]);
 }
 
