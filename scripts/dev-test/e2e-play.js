@@ -4672,7 +4672,7 @@ const EXTRAS = [
   { key: "call", at: "game", what: "the finale call (\"Who wins?\") from the game page: asked, made, or how it went", sheet: true, open: (p) => tapName(p, /who wins/i) },
   { key: "recap", at: "game", what: "the Final tab's recap link, opened (where the season's last episode is told)", open: (p) => tapSel(p, "[data-recap]") },
   { key: "see-final", at: "tonight", what: "Tonight's finished card: See the final, opened", full: true, open: (p) => tapName(p, /^See the final$/) },
-  { key: "share", at: "reveal", what: "Share your night, from the last beat of the seat's latest reveal", sheet: true, open: (p) => tapName(p, /Share your night/) },
+  { key: "share", at: "reveal", what: "Share your night, from the last beat of the seat's latest reveal", sheet: true, open: (p) => tapName(p, /^Share$/) },
   { key: "hub", at: "home", what: "the hub (home): this couch's shows and games", full: true, open: async () => true },
   { key: "inbox", at: "home", what: "the bell's inbox: the notifications as the seat reads them", sheet: true, open: (p) => tapSel(p, "[data-bell]") },
 ];
