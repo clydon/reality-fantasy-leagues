@@ -42,6 +42,8 @@ const LINES = ["nobody here has slept", "he is being so nice. suspicious", "I ca
 const pool = new Pool({ connectionString: DB });
 const one = async (sql, p) => (await pool.query(sql, p)).rows[0];
 async function down() {
+  // (A game a check started on it, check-who-hears.js's.)
+  await pool.query(`DELETE FROM leagues WHERE couch_id IN (SELECT id FROM couches WHERE name = 'ZT night polls')`);
   await pool.query(`DELETE FROM shows WHERE slug LIKE 'zt-np-%'`);
   await pool.query(`DELETE FROM couches WHERE name = 'ZT night polls'`);
   await pool.query(`DELETE FROM "user" WHERE username LIKE 'zt\\_np\\_%'`);
@@ -529,7 +531,10 @@ async function full() {
   }
 }
 
-(async () => {
+// (check-talk-list.js makes its night with these too.)
+module.exports = { pool, up, down, says, PASS };
+
+if (require.main === module) (async () => {
   try {
     if (PARTS.includes("vote")) await vote(5, "vote", true);
     if (PARTS.includes("twelve")) await vote(12, "twelve");

@@ -13,7 +13,7 @@
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Check, ChevronDown, ChevronRight, Mail, MessageCircle } from "lucide-react";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
-import { eps, fullOf, hubOf, isShow, lineOf, nameOf, nightOf, steady, stopsOf, type Act, type Chan, type Channel, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
+import { eps, fullOf, hubOf, isShow, lineOf, nameOf, nightOf, nowOf, rejoinAct, steady, stopsOf, type Act, type Chan, type Channel, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
 import type { Match, Sports } from "@/lib/hub/sports";
 import { cutAt, when } from "@/lib/hub/words";
 import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
@@ -24,6 +24,7 @@ import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
 import { loadingHome, useMe } from "../../session";
 import { useOpenTogether } from "../../show/watch-open";
+import { useGoing } from "../../show/watch-return";
 import { useOpenSportLive } from "../../sports/live-open";
 import { useBack, useRejoin } from "../../sports/rejoin";
 import { KEPT_PLACE } from "@/lib/rejoin";
@@ -626,7 +627,9 @@ const Do = memo(function Do({ c, seen: onSeen, couchId, leave }: { c: Chan; seen
   // The lobby or room I was just in for this game (sports/rejoin.ts) is what its button is, straight back in.
   const back = useBack(c.kind === "team" && c.act?.kind === "join" ? c.match?.id : undefined);
   const rejoin = useRejoin();
-  const a: Act | null = back && c.act?.kind === "join" ? { ...c.act, due: true, title: back.title, line: KEPT_PLACE, faces: [] } : c.act;
+  // So is a show's, while its watch along is going.
+  const going = useGoing(c.id, isShow(c) ? nowOf(c.w) : null);
+  const a: Act | null = going && isShow(c) ? rejoinAct(c, nowOf(c.w)!, going.word).act : back && c.act?.kind === "join" ? { ...c.act, due: true, title: back.title, line: KEPT_PLACE, faces: [] } : c.act;
   // A sport's own standing is on the fifth line: the bar here is its game's.
   if (!a)
     return c.standing && isShow(c) ? (
@@ -653,7 +656,11 @@ const Do = memo(function Do({ c, seen: onSeen, couchId, leave }: { c: Chan; seen
           {doneWords(gone)}
         </span>
       )}
-      {a.kind === "note" && isShow(c) ? (
+      {going ? (
+        <button type="button" data-act={a.kind} data-watch-rejoin={isShow(c) ? nowOf(c.w)! : undefined} aria-label={`${a.title}. ${a.line}`} onClick={going.rejoin} className={bar}>
+          <Bar a={a} seen={seen} />
+        </button>
+      ) : a.kind === "note" && isShow(c) ? (
         <button type="button" data-act="note" aria-label={`${a.title}. ${a.line}`} onClick={() => leave({ p: a.to, w: c.w, n: c.w.who.find((x) => x.p.id === a.to.id)?.n ?? 0 })} className={bar}>
           <Bar a={a} seen={false} />
         </button>
@@ -743,7 +750,7 @@ function Bar({ a, seen }: { a: Act; /** It shares the line with I've seen it. */
         </b>
         <span className={`mt-1 flex items-center gap-1.5 text-body-small font-semibold ${a.due || GOOD.has(a.kind) ? "opacity-80" : "text-white/85"}`}>
           {a.kind === "move" && a.soon && <i aria-hidden className="ch-blink size-2 flex-none rounded-full bg-current" />}
-          <span className="truncate">{a.line}</span>
+          <span className="truncate tabular-nums">{a.line}</span>
         </span>
       </span>
       {!seen && <ChevronRight className="mr-3 size-7 flex-none" strokeWidth={2.75} aria-hidden />}
@@ -761,7 +768,11 @@ const PILL = "nd-press relative z-10 flex h-11 flex-none items-center gap-1.5 ro
 
 /** The newest thing anyone did, always in the same place, with one way to answer it (lib/hub/channels.ts lineOf says which). */
 const Living = memo(function Living({ h, c, go, asking, opening, onNight, read, couchId }: { h: Hub; c: Chan; go: (id: string) => void; asking: Asking; /** The channel the page opened on: whatever's new is still on its way to it. */ opening: boolean; onNight: (x: Night) => void; read: (x: Note) => void; couchId: string | null }) {
-  const x = lineOf(h, c);
+  // (What the bar would have asked, while it's the way back into a watch along.)
+  const going = useGoing(c.id, isShow(c) ? nowOf(c.w) : null);
+  const aside = going && isShow(c) ? rejoinAct(c, nowOf(c.w)!, going.word).aside : null;
+  const line0 = lineOf(h, c);
+  const x = aside && isShow(c) ? { kind: "due" as const, w: c.w, title: aside.title, under: aside.line, href: aside.href } : going && line0?.kind === "watch" ? null : line0;
   const ep = nightOf(h, c);
   const night = useNight(isShow(c) ? c.id : null, ep, useOnScreen());
   // Its room is what it was as the channel was put up: held while something may still come to it, closed on one with nothing to say. A line
@@ -873,7 +884,9 @@ const Living = memo(function Living({ h, c, go, asking, opening, onNight, read, 
     case "now":
       return line(
         <Faces who={x.who} size={38} max={3} live />,
-        x.w ? (
+        x.plan ? (
+          <JoinNight plan={x.plan} word={x.w!.word} join />
+        ) : x.w ? (
           <NavLink href={paths.watch(x.w.id, x.n)} data-join className={PILL}>
             Join
           </NavLink>
@@ -996,8 +1009,8 @@ const SmallPoster = ({ w, children }: { w: Watch; children: ReactNode }) => (
   </span>
 );
 
-/** A planned night: in with one tap (and, once it's due, into its watch along); in already, open it. */
-function JoinNight({ plan, word }: { plan: WatchPlan; word: string }) {
+/** A planned night: in with one tap (and, once it's due, into its watch along); in already, open it. `join`: they're in it now. */
+function JoinNight({ plan, word, join: on = false }: { plan: WatchPlan; word: string; join?: boolean }) {
   const setPlans = useSetPlans();
   const openTogether = useOpenTogether();
   const { state, run, id } = useAction();
@@ -1013,7 +1026,7 @@ function JoinNight({ plan, word }: { plan: WatchPlan; word: string }) {
   };
   return (
     <button type="button" data-plan={plan.id} data-busy={state === "busy" || undefined} onClick={join} className={`${PILL} overflow-hidden`}>
-      {inIt ? "Open" : "I’m in"}
+      {on ? "Join" : inIt ? "Open" : "I’m in"}
       <BusyBits state={state} id={id} />
     </button>
   );

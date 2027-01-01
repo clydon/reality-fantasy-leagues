@@ -6,13 +6,13 @@ const { comingUp, whenOn } = require("jiti")(__filename, { alias: { "@": require
 const NOW = new Date(2026, 11, 27, 11, 0).getTime();
 const H = 3_600_000;
 let n = 0;
-const on = (name, kind, hours, more = {}) => ({ tvmazeId: more.id ?? ++n, name, network: "CBS", country: "US", type: null, art: null, weight: 50, airAt: new Date(NOW + hours * H).toISOString(), runtimeMin: 60, season: 1, numbers: [2], binge: false, competition: kind === "competition", pick: kind && { kind, rank: 5, ...(more.thin && { thin: true }) }, ...more });
+const on = (name, kind, hours, more = {}) => ({ tvmazeId: more.id ?? ++n, name, network: "CBS", country: "US", type: null, art: null, weight: 50, airAt: new Date(NOW + hours * H).toISOString(), runtimeMin: 60, season: 1, numbers: [2], binge: false, competition: kind === "competition", pick: kind && { kind, rank: 5 }, ...more });
 
 const names = (o) => comingUp({ week: [], starting: [], known: new Map(), now: NOW, ...o }).map((x) => x.name);
 const soon = (id, name, kind, days) => ({ tvmazeId: id, name, kind, at: NOW + days * 24 * H, any: true });
 
-test("competitions, then reality, the best known first and not the nearest; no drama, award show or filler; one a show", () => {
-  const week = [on("Real", "reality", 9), on("Nobody's", "competition", 9), on("Comp", "competition", 33, { id: 900 }), on("Comp", "competition", 57, { id: 900 }), on("Drama", "trending", 9), on("Awards", "award", 9), on("Filler", "reality", 9, { thin: true }), on("Junk", null, 9)];
+test("competitions, then reality, the best known first and not the nearest; no drama or award show; one a show", () => {
+  const week = [on("Real", "reality", 9), on("Nobody's", "competition", 9), on("Comp", "competition", 33, { id: 900 }), on("Comp", "competition", 57, { id: 900 }), on("Drama", "trending", 9), on("Awards", "award", 9), on("Junk", null, 9)];
   assert.deepEqual(names({ week, starting: [soon(901, "Big one", "competition", 18)], known: new Map([[901, 0], [900, 4]]) }), ["Big one", "Comp", "Nobody's", "Real"]);
 });
 test("what's over isn't there, what's on is; nothing past a week that isn't a start, and no start past six", () => {

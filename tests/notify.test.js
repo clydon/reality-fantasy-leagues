@@ -84,6 +84,39 @@ function withFakeWebPush(fn) {
   });
 }
 
+test("a phone signed up with a key we no longer have is let go; any other refusal keeps it", () =>
+  withFakeWebPush(async () => {
+    const say = {
+      google: [403, "the VAPID credentials in the authorization header do not correspond to the credentials used to create the subscriptions."],
+      apple: [403, '{"reason":"VapidPkHashMismatch"}'],
+      mozilla: [403, '{"code":403,"errno":109,"message":"VAPID public key mismatch"}'],
+      gone: [410, ""],
+      token: [403, '{"reason":"BadJwtToken"}'],
+      audience: [403, "audience mismatch"],
+      silent: [403, undefined],
+      down: [500, "mismatch"],
+    };
+    core._setWebPushForTests({
+      setVapidDetails() {},
+      async sendNotification(sub) {
+        const [statusCode, body] = say[sub.endpoint.split("/").pop()];
+        throw Object.assign(new Error("Received unexpected response code"), { statusCode, body });
+      },
+    });
+    const people = Object.keys(say).map((user_id) => ({ user_id, tz: null, disabled: {}, chat: null, show_off: null }));
+    const pool = fakePool(people);
+    const { query } = pool;
+    const let_go = [];
+    pool.query = async (sql, params) => (sql.startsWith("DELETE FROM push_subscriptions") ? (let_go.push(params[0]), { rows: [] }) : query(sql, params));
+    const { warn } = console;
+    const logged = [];
+    console.warn = (...a) => void logged.push(a.join(" "));
+    const r = await core.sendPush(pool, Object.keys(say), "episodeResults", { title: "t", body: "b" }, { seasonId: "S" }).finally(() => (console.warn = warn));
+    assert.deepEqual(let_go.sort(), ["s-apple", "s-gone", "s-google", "s-mozilla"]);
+    assert.deepEqual([r.sent, r.removed], [0, 4]);
+    assert.ok(logged.some((l) => l.includes("BadJwtToken")), "why it was refused is in the log");
+  }));
+
 const readers = [
   { user_id: "alex", tz: "America/Los_Angeles", disabled: {}, chat: null, show_off: null },
   { user_id: "riley", tz: null, disabled: {}, chat: "all", show_off: null },

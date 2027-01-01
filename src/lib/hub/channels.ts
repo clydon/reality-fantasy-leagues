@@ -8,7 +8,7 @@ import { dayOnly, dayPoint } from "@/lib/game/day-only";
 import { frameWindow, splitFrame } from "@/lib/art-frame";
 import { SETTLED_MS } from "@/lib/game/chat-fold";
 import { allOutWords, epCount, showWords } from "@/lib/game/show-words";
-import type { Gif } from "@/lib/game/watch-along";
+import { nightDue, type Gif } from "@/lib/game/watch-along";
 import { dayDiff, hourOf } from "@/new/clock";
 import { plainName } from "@/new/couch/where";
 import type { Couch, CouchHub, GameRef, Home, HomeShow, Move, PlayingGame, WatchPlan } from "@/new/data";
@@ -644,6 +644,19 @@ function actOf(w: Watch, x: Ctx): Act | null {
   return could ? { kind: "game", due: false, title: "Make it a game", line: others.length > 2 ? `${others.length + 1} of you watch it` : `${names([{ name: "You" }, ...others.map((y) => y.p)])} watch it`, href: `${paths.show(w.id, "games")}?page=make` } : null;
 }
 
+/** The one I'd be watching now: the first I haven't seen, else the next to come (it opens at its airtime). Null on a show that isn't mine. */
+export const nowOf = (w: Watch): number | null => (!w.yours || w.mine == null ? null : w.left > 0 ? firstOf(w) : (w.next?.n ?? null));
+
+/** The bar while that one's watch along is going (the user, 1147: what the show's own page says): back into it, whatever else the bar would have asked; a move or a reveal
+ *  that's due is said on the line under it instead (`aside`). I've seen it stays beside it where it was the one to watch. */
+export function rejoinAct(c: Channel, n: number, word: string): { act: Act; aside: Act | null } {
+  const was = c.act?.kind === "watch" ? c.act : c.also?.n === n ? c.also : null;
+  // (Who's in it, where the bar was saying so: nothing else here does.)
+  const on = c.act?.kind === "join" && c.act.faces.length ? c.act : null;
+  const back = { title: `Rejoin ${c.w.word} ${n}`, line: on ? `${word}, ${on.line}` : word, due: true, href: paths.watch(c.w.id, n), faces: on?.faces ?? [] };
+  return { act: was ? { ...was, ...back } : { kind: "join", ...back }, aside: c.act?.due && c.act.kind !== "join" ? c.act : null };
+}
+
 /** The first one I haven't seen: to watch, or to say I have. `then`: what's asked of me after its results. */
 function watchOne(w: Watch, now: number, then = ""): WatchAct {
   const n = firstOf(w);
@@ -818,7 +831,8 @@ export type Line = { title: string; under: string } & (
   // A game of mine in this league; and who else has picked in its week (`href`: theirs and mine), or follows it.
   | { kind: "game"; href: string }
   | { kind: "fans"; who: Person[]; href?: string }
-  | { kind: "now"; who: Person[]; w: Watch | null; n: number | null }
+  // `plan`: the planned night they're in, so joining them is joining that, on its one clock.
+  | { kind: "now"; who: Person[]; w: Watch | null; n: number | null; plan: WatchPlan | null }
   | { kind: "plan"; plan: WatchPlan }
   | { kind: "news"; news: News; other: boolean }
   | { kind: "said"; said: Said }
@@ -852,7 +866,8 @@ export function lineOf(h: Hub, c: Chan): Line | null {
   if (here.length) {
     const x = here.find(inThis) ?? here[0];
     const who = here.filter((y) => y.what === x.what).map((y) => y.p);
-    return { kind: "now", who, w: x.w, n: x.n, title: `${names(who)} ${who.length > 1 ? "are" : "is"} ${x.w ? "in" : "watching"}`, under: x.w ? x.what : cap(x.what) };
+    const plan = h.plans.find((p) => p.seasonId === x.w?.id && p.episode === x.n && nightDue(p, h.now) && p.people.some((y) => y.answer === "in" && who.some((z) => z.id === y.userId))) ?? null;
+    return { kind: "now", who, w: x.w, n: x.n, plan, title: `${names(who)} ${who.length > 1 ? "are" : "is"} ${x.w ? "in" : "watching"}`, under: x.w ? x.what : cap(x.what) };
   }
   // One I've reached and not read yet wherever it is, on the first; a day and a half more on its own show's.
   const found = h.notes.find((x) => !x.mine && !x.opened && (x.w.id === c.id || (first && !c.live))) ?? h.notes.find((x) => !x.mine && x.w.id === c.id && x.openedAt != null && h.now - x.openedAt < WARM);

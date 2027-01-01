@@ -16,6 +16,7 @@ import type { ShowData } from "../screens/show-space";
 import { IconBox } from "./parts";
 import { SwitchRow } from "../settings/controls";
 import { FitLine } from "../ui/fit-line";
+import { tells } from "@/lib/who-hears";
 
 // Bingo (docs/PLAN-new-design.md step 12 part 3; the mock's index.html bingoSheet, show.js's bingo job and during-the-episode row,
 // episode.js "sam got a line first"), opened from anywhere signed in with openBingo: your card for an episode, three by three, the
@@ -234,7 +235,8 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
         return toast("Called. Goes to the couch when you’re back");
       }
       if (got.body.squares) after(got.body, target.couchId);
-      toast(`Called · ${lineWord(b.called.length + 1)}${target.couchId && !target.solo && !b.alone ? " · the couch hears once they've seen it" : ""}`);
+      const who = tells((got.body as { tells?: string[] }).tells ?? []);
+      toast(`Called: ${lineWord(b.called.length + 1)}${who ? `. ${who}` : ""}`);
     } catch (e) {
       toast.quiet((e as Error).message);
     } finally {

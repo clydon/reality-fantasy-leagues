@@ -652,6 +652,8 @@ declare const StateLogic: {
     moveTo(state: LeagueState, playerId: string, to: number): void;
     /** A game at your own pace (docs/PLAN-own-pace-games.md): settings.ownPace, every seat a late joiner from the start. */
     ownPace(state: LeagueState): boolean;
+    /** The furthest episode anybody in the game has seen, or started watching. */
+    seenByAnyone(state: LeagueState): number;
     /** Anyone (a computer player too) still catching up: a game on a finished season isn't over for them. */
     anyCatchingUp(state: LeagueState): boolean;
     /** Every seat starts catching up at `from` (the results in already), their mark the episode before; sets settings.ownPace. */
@@ -1457,6 +1459,8 @@ declare const StateLogic: {
     byRight(state: LeagueState): boolean;
     settle(state: LeagueState): boolean;
     settleSeats(state: LeagueState): boolean;
+    /** Whether a seat leaving stays in the table even while it's catching up: at your own pace, once somebody has seen a game since it joined. */
+    holdsSeat(state: LeagueState, playerId: string): boolean;
     settlePlayoffs(state: LeagueState): boolean;
   };
   /** Step A11 part 5: teams of players (rank.teams): the couch split into teams that score together, each of you playing your own

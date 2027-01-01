@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { hubOf, gamesOf, nightOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence, outWords } = jiti("../src/lib/hub/channels.ts");
+const { hubOf, gamesOf, nowOf, rejoinAct, nightOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence, outWords } = jiti("../src/lib/hub/channels.ts");
 const { matchOf, shortState, clockWords, scoredWords, runsFor } = jiti("../src/lib/hub/sports.ts");
 const { agoOf, byWords, when, startsIn, cutAt } = jiti("../src/lib/hub/words.ts");
 const { isReadyQuestion, readyQuestions } = jiti("../src/lib/hub/questions.ts");
@@ -771,4 +771,30 @@ test("playing alone: the game's own number, never a place (lane 7 part 19)", () 
   const waits = { ...done, of: 3, waiting: true, chip: "2nd", winners: [{ userId: "sam", name: "Sam" }], fact: "Sam leads · Riley still has to watch", line: "Sam leads · Riley still has to watch" };
   const y = the(make({ shows: [s], hub: { games: [waits] } }), "a");
   assert.deepEqual([y.head, y.act.line], ["You finished it", "Riley still has to watch"]);
+});
+
+test("while a watch along is going the bar is the way back in, and a move that's due is said under it", () => {
+  const w = (o) => the(make({ shows: [show("s", { seenThrough: 7, latestAired: 8, games: [game()], ...o })] }), "s");
+  const c = w({});
+  assert.equal(nowOf(c.w), 8);
+  const back = rejoinAct(c, 8, "Paused at 23:25");
+  assert.deepEqual([back.act.title, back.act.line, back.act.due, back.act.kind, back.aside], ["Rejoin Episode 8", "Paused at 23:25", true, "watch", null]);
+  assert.equal(back.act.seen, c.act.seen, "I've seen it stays beside it, as it was");
+  const move = { title: "Pick who stays", line: "Pool Party, by Monday", due: true, href: "/x", kind: "move", soon: false, at: null };
+  const both = rejoinAct({ ...c, act: move, also: c.act }, 8, "23:10");
+  assert.deepEqual([both.act.title, both.act.line, both.act.kind, both.aside], ["Rejoin Episode 8", "23:10", "watch", move]);
+  const casey = { id: "casey", name: "Casey", you: false };
+  const live = rejoinAct({ ...c, act: { kind: "join", due: true, title: "Watch along", line: "Casey is in", href: "/x", faces: [casey] }, also: null }, 8, "23:10").act;
+  assert.deepEqual([live.line, live.faces], ["23:10, Casey is in", [casey]], "who's in it is still said");
+  // On air, the one that's on; on a show nobody follows here, none.
+  assert.equal(nowOf(w({ seenThrough: 8, upNext: { number: 9, airAt: at(0, 19), runtimeMin: 90, live: true } }).w), 9);
+  assert.equal(nowOf(the(make({ couchShows: [show("s")], people: [member("casey", { s: 7 })] }), "s").w), null);
+});
+
+test("whoever's in a planned night that's open is joined in that night, on its one clock", () => {
+  const night = (o = {}) => ({ id: "p", couchId: "c", seasonId: "s", episode: 8, how: "start", startsAt: new Date(NOW + 5 * 60_000).toISOString(), people: [{ userId: "casey", name: "Casey", answer: "in" }], you: "invited", ...o });
+  const line = (plans) => ((h) => lineOf(h, h.row[0]))(make({ shows: [show("s", { seenThrough: 7 })], people: [member("casey", { s: 7 })], hub: { games: [], watching: [{ userId: "casey", name: "Casey", what: "s · Ep 8", seasonId: "s" }] }, plans }));
+  assert.deepEqual([line([night()]).kind, line([night()]).title, line([night()]).plan?.id], ["now", "Casey is in", "p"]);
+  // Not open yet, another episode's, or one they haven't said yes to: they're on it by themselves.
+  for (const o of [{ startsAt: new Date(NOW + 3 * 3_600_000).toISOString() }, { episode: 7 }, { people: [{ userId: "casey", name: "Casey", answer: "invited" }] }]) assert.equal(line([night(o)]).plan, null);
 });

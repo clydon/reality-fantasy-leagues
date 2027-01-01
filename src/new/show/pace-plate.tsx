@@ -126,7 +126,7 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
   const one = noun === "lineup" || noun === "pick";
   const move = (
     <Btn
-      tone={sport ? "ink" : "optional"}
+      tone={sport ? "lift" : "optional"}
       wide
       className={sport ? "mt-2" : ""}
       data-pace-move
@@ -162,7 +162,7 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
             {error}
           </p>
         )}
-        <BusyYes tone={sport ? "optional" : "ink"} className={sport ? "" : "mt-2"} data={{ "data-pace-reveal-anyway": true }} busy={busy} onClick={onReveal} label={busy ? (sport ? "Showing…" : "Revealing…") : error ? "Try again" : sport ? `Yes · Show ${name}'s results` : "Yes, show me"} />
+        <BusyYes tone={sport ? "optional" : "lift"} className={sport ? "" : "mt-2"} data={{ "data-pace-reveal-anyway": true }} busy={busy} onClick={onReveal} label={busy ? (sport ? "Showing…" : "Revealing…") : error ? "Try again" : sport ? `Yes · Show ${name}'s results` : "Yes, show me"} />
         {!sport && move}
       </div>
     </Sheet>

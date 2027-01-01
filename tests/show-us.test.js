@@ -199,6 +199,8 @@ test("beside a game two of us are in: how far apart, whatever it counts, and nev
   assert.equal(U.apartOf("points", field(["Max", 1, 9, { bot: true }], ["You", 2, 6], ["Riley", 3, 5])), "3 behind Max, a bot");
   assert.equal(U.apartOf("points", field(["Max", 1, 9, { bot: true }], ["Riley", 1, 9], ["You", 3, 6])), "3 behind Riley", "one of us before a bot at the same place");
   assert.equal(U.apartOf("points", field(["You", 1, 3], ["Riley", 1, 3])), "All level");
+  assert.equal(U.apartOf("weeks", field(["Riley", 1, 2], ["You", 2, 2])), "Behind Riley on points", "as many episodes won: what split them");
+  assert.equal(U.apartOf("weeks", field(["You", 1, 2], ["Riley", 2, 2])), "Ahead of Riley on points");
   assert.equal(U.apartOf("streak", field(["Riley", 1, 5], ["You", 2, 4, { out: true }])), null, "out says so itself");
   assert.equal(U.apartOf("record", field(["Riley", 1, 5], ["You", 2, 4])), null, "head to head: its record, and who's next");
   const lives = (name, place, n) => [name, place, 0, { lives: n }];
@@ -216,7 +218,7 @@ test("beside a game two of us are in: how far apart, whatever it counts, and nev
     const line = U.apartFrom(gameLine(showOf([g]), g, false).fact, g.table) ?? U.apartOf(gl.design.value, gl.field);
     if (process.env.LINES) console.log(`${id.padEnd(16)} ${gl.design.value.padEnd(8)} ${me.place}: ${line} | ${gameLine(showOf([g]), g, false).fact}`);
     const level = g.table.filter((r) => r.place === me.place).length > 1;
-    assert.match(line ?? "", level ? /^(Level with|All level)|behind/ : me.place === 1 ? / ahead of / : / behind |^Level with/, `${id}: ${line}`);
+    assert.match(line ?? "", level ? /^(Level with|All level)|behind/ : me.place === 1 ? / ahead of |^Ahead of/ : / behind |^Level with|^Behind/, `${id}: ${line}`);
   }
 });
 

@@ -20,7 +20,7 @@ export function WatchButton({ show, n, yellow, side, round = "rounded-[4px]", da
   const going = useGoing(show.header?.seasonId ?? "", n);
   const main = yellow || !!going;
   useRejoinHere(!!going);
-  const word = going ? (going.paused ? `Paused at ${going.at}` : going.at) : side;
+  const word = going?.word ?? side;
   return (
     <button type="button" data-watch-next={n} data-watch-rejoin={going ? n : undefined} {...data} data-start-yellow={main || undefined} onClick={going?.rejoin ?? onClick} className={`nd-press ${round} flex h-14 w-full items-center gap-2.5 px-4 ${main ? "bg-chyron text-chyron-foreground" : "bg-card outline-1 -outline-offset-1 outline-input"}`}>
       {/* A TV: it's watched there. Nothing plays here, so nothing looks as if it does (the hub's rule). */}
@@ -83,7 +83,7 @@ export function WatchOrSeen({ show, n, yellow, onSeen, seen, busy = false, class
         {going ? (
           <span className="leading-tight">
             Rejoin {epName(show.words, n)}
-            <small className="block text-detail font-semibold tabular-nums">{going.paused ? `Paused at ${going.at}` : going.at}</small>
+            <small className="block text-detail font-semibold tabular-nums">{going.word}</small>
           </span>
         ) : (
           <>Watch {epName(show.words, n)}</>

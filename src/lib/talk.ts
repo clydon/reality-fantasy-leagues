@@ -1,8 +1,9 @@
 import type { RedditComment } from "./server/reddit";
 
-// The watch along's talk as rows (docs/PLAN-watch-along-talk.md, "The rules"): one conversation, and people always win. What people say
-// keeps its place; Reddit between two people is one row, and what it's saying now is the list's last. Pure, for a show's watch along and
-// a game's alike (src/new/ui/talk.tsx draws them): a place is where a line sits in the list, in ms (the episode's clock, or a game's).
+// The watch along's talk as rows (docs/PLAN-watch-along-talk.md, "The rules"): one conversation in order of time, and people always win. What
+// people say keeps its place; Reddit between two of them is one row, and so is what there's no room for since the last of them. The rest of
+// it is plain lines, and with nobody there every one is. Pure, for a show's watch along and a game's alike (src/new/ui/talk.tsx draws them): a
+// place is where a line sits in the list, in ms (the episode's clock, or a game's).
 
 /** One of Reddit's, at its place in the list. */
 export type Placed = RedditComment & { place: number };
@@ -10,7 +11,10 @@ export type Placed = RedditComment & { place: number };
 export type Line = { key: string; place: number; person?: boolean };
 /** A run of Reddit's comments: from a place, up to another. `cs`: the ones there are words for (the count is counter's). */
 export type Stretch = { key: string; from: number; to: number; cs: Placed[] };
-export type Row<L extends Line> = { key: string; line: L; tight: boolean; stretch?: undefined } | { key: string; stretch: Stretch; line?: undefined };
+export type Row<L extends Line> =
+  | { key: string; line: L; tight: boolean; stretch?: undefined; said?: undefined }
+  | { key: string; stretch: Stretch; line?: undefined; said?: undefined }
+  | { key: string; said: Placed; line?: undefined; stretch?: undefined };
 
 /** People this close together are one burst: Reddit doesn't come between them (its comments wait for the next stretch)... */
 export const BURST_MS = 20_000;
@@ -18,30 +22,68 @@ export const BURST_MS = 20_000;
 export const TIGHT_MS = 6_000;
 /** Nobody's spoken for this long: Reddit has most of the room. */
 export const QUIET_MS = 90_000;
-/** Reddit's last row while people talk: two lines of a comment. */
+/** Reddit's newest while people talk: two lines of a comment. */
 export const TWO_LINES = 44;
 /** Under this much chat, friends and Reddit's row don't both fit: Reddit's is what goes. */
 const BOTH_FIT = 190;
 
-/** The talk as rows, both lists in order: `now` is what Reddit has said since the last line, the list's last row. */
-export function foldTalk<L extends Line>(lines: L[], said: Placed[]): { rows: Row<L>[]; now: Stretch } {
+/**
+ * The talk as rows, both lists in order. `plainFrom`: Reddit's from there on are lines of their own, and before it they're folded into the
+ * stretch they're in (nothing plain when it's left out; everything at -Infinity). `picked`: which of those are said, at A few.
+ */
+export function foldTalk<L extends Line>(lines: L[], said: Placed[], plainFrom = Infinity, picked: (c: Placed) => boolean = () => true): Row<L>[] {
   const rows: Row<L>[] = [];
   let from = -Infinity;
+  let after = "";
   let i = 0;
   let last = -Infinity;
+  const reddit = (upTo: number) => {
+    let j = i;
+    while (j < said.length && said[j].place < upTo && said[j].place < plainFrom) j++;
+    // (Its key is what it comes after, so one you've opened stays open as somebody speaks.)
+    if (j > i) rows.push({ key: `s:${after}`, stretch: { key: `s:${after}`, from, to: Math.min(upTo, plainFrom), cs: said.slice(i, j) } });
+    for (; j < said.length && said[j].place < upTo; j++) if (picked(said[j])) rows.push({ key: `r:${said[j].id}`, said: said[j] });
+    i = j;
+  };
   for (const line of lines) {
     const gap = line.person ? line.place - last : Infinity;
     if (gap > BURST_MS) {
-      let j = i;
-      while (j < said.length && said[j].place < line.place) j++;
-      if (j > i) rows.push({ key: `s:${line.key}`, stretch: { key: `s:${line.key}`, from, to: line.place, cs: said.slice(i, j) } });
-      i = j;
+      reddit(line.place);
       from = line.place;
+      after = line.key;
     }
     rows.push({ key: line.key, line, tight: gap < TIGHT_MS });
     if (line.person) last = line.place;
   }
-  return { rows, now: { key: "now", from, to: Infinity, cs: said.slice(i) } };
+  reddit(Infinity);
+  return rows;
+}
+
+/**
+ * Where the plain lines start, so nobody's words are moved off by them: with nobody there, at the start of it all; else the newest of what's come
+ * since the last person's burst began, as many as fit in `room` px (one at least), by how tall each is. Infinity: none of it is.
+ */
+export function plainSince(lines: Line[], said: Placed[], room: number, tall: (c: Placed) => number, picked: (c: Placed) => boolean = () => true): number {
+  const people = lines.filter((l) => l.person);
+  if (!people.length) return -Infinity;
+  if (room <= 0) return Infinity;
+  let k = people.length - 1;
+  while (k > 0 && people[k].place - people[k - 1].place <= BURST_MS) k--;
+  let from = Infinity;
+  for (let i = said.length - 1; i >= 0 && said[i].place >= people[k].place; i--) {
+    if (!picked(said[i])) continue;
+    room -= tall(said[i]);
+    if (room < 0 && from < Infinity) break;
+    from = said[i].place;
+  }
+  return from;
+}
+
+/** About how tall a comment is, in a talk `width` px wide: its lines at 14 px, and a GIF's own height. Near enough to choose how many fit. */
+export function tallOf(c: RedditComment, width: number): number {
+  const across = Math.max(20, (width - 48 - (c.score >= 5 ? 44 : 0)) / 6.9);
+  const lines = c.body.split(/\n+/).reduce((n, t) => n + Math.max(1, Math.ceil(t.length / across)), 0);
+  return lines * 19.6 + 10 + (/!\[/.test(c.body) ? 110 : 0);
 }
 
 // ---- how many ----
@@ -127,17 +169,32 @@ const NOW_MS = 30_000;
 /** How long one's held: long enough to read. */
 export const heldFor = (c: RedditComment) => (c.body.length > 90 ? 9_000 : 6_000);
 
-/** What Reddit's row says next, of what's come since someone last spoke: the last few at once on a chat just opened, then one at a time.
- *  `seen` has everything it has passed over or said: the choice is always from what's new. Null while there's nothing new. */
-export function nextNow<C extends RedditComment>(cs: C[], seen: Set<string>, mine: string | null, atOnce: number): { show: C[]; wait: number } | null {
+/** The best of a minute, at A few: as many as a history keeps of one. */
+const A_MINUTE = 5;
+
+/**
+ * What's said next at A few: what's there already (a chat just opened, a moment gone to) the best of each minute of it at once, then one at a time from
+ * what's new, held long enough to read. `seen` has everything it has passed over or said, `chosen` what it said: once said it's there to be read
+ * back to. `hold`: nothing new just now. Null while there's nothing to add.
+ */
+export function nextNow<C extends RedditComment>(cs: C[], seen: Set<string>, chosen: ReadonlySet<string>, mine: string | null, hold = false): { show: C[]; wait: number } | null {
   const since = (cs[cs.length - 1]?.at ?? 0) - NOW_MS;
-  const fresh = cs.filter((c) => !seen.has(c.id) && c.at >= since);
-  if (!fresh.length) return null;
-  const first = !seen.size;
-  for (const c of fresh) seen.add(c.id);
-  if (first) return { show: fresh.slice(-atOnce), wait: 1_200 };
-  const one = standsFor(fresh, mine)!;
-  return { show: [one], wait: heldFor(one) };
+  const unseen = cs.filter((c) => !seen.has(c.id));
+  const old = unseen.filter((c) => c.at < since);
+  const filling = !seen.size || old.length > 0;
+  const take = hold && !filling ? [] : unseen;
+  if (!take.length) return null;
+  for (const c of take) seen.add(c.id);
+  if (!filling) {
+    const one = standsFor(take, mine)!;
+    return { show: [one], wait: heldFor(one) };
+  }
+  const minuteOf = (c: C) => Math.floor(c.at / 60_000);
+  const had = new Map<number, number>();
+  for (const c of cs) if (chosen.has(c.id)) had.set(minuteOf(c), (had.get(minuteOf(c)) ?? 0) + 1);
+  const by = new Map<number, C[]>();
+  for (const c of take) by.set(minuteOf(c), [...(by.get(minuteOf(c)) ?? []), c]);
+  return { show: [...by].flatMap(([m, of]) => topOf(of, Math.max(0, A_MINUTE - (had.get(m) ?? 0)), mine)), wait: 1_200 };
 }
 
 // ---- how much room ----
@@ -145,7 +202,7 @@ export function nextNow<C extends RedditComment>(cs: C[], seen: Set<string>, min
 export type RedditAmount = "off" | "few" | "all";
 
 /**
- * How tall Reddit's row at the list's foot is, in a chat `room` px tall: two lines while people talk (a third of the chat at All), most of
+ * How much of a chat `room` px tall Reddit's plain lines may take at its foot: two lines while people talk (a third of the chat at All), most of
  * it once they've been quiet, all of it with nobody; only its two lines till Reddit's said something since the last of them (`since`); none where a small phone hasn't room for both, or there's nothing to say.
  */
 export function footFor({ room, amount, alone, quiet, any, since = true }: { room: number; amount: RedditAmount; alone: boolean; quiet: boolean; any: boolean; since?: boolean }): number {

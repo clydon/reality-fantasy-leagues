@@ -16,6 +16,7 @@ import { useFinalLine } from "../final-words";
 import { usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
+import { useSheetHistory } from "../ui/sheet-history";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { first } from "./moves";
@@ -45,6 +46,7 @@ import { endsOf, exitTag, finishedAs, wasA, whoWon } from "@/lib/game/finished";
 import { arePairs } from "@/lib/game/pairs";
 import { PairTile } from "./pair-tile";
 import { alike } from "./crowd";
+import { onTeamWords } from "@/lib/game/out-words";
 import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { nightsHead } from "@/lib/game/night-words";
 import { nightLines, runLines } from "@/lib/game/your-night";
@@ -587,6 +589,8 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
   );
 }
 
+const stay = () => {};
+
 /** A tap this far across the slide from its left goes back one; anywhere else goes on (the stories people know). */
 const BACK_ZONE = 0.28;
 
@@ -799,6 +803,8 @@ function Beats({
     } else if (at > 0) setK(at - 1);
     else onPrev?.();
   };
+  // The phone's Back is this one, a card at a time, until there's none before it: then it leaves.
+  useSheetHistory(at > 0 || !!onPrev, stay, back);
   const on = () => {
     // (Nothing to go on to until it's here: taps while it loaded used to skip the slides they never saw.)
     if (!r) return;
@@ -1474,7 +1480,17 @@ function BackCards({ r }: { r: SeasonReveal }) {
   );
 }
 
+/** Whose team they were on, under their name: your bench's cost you nothing, and with several games, which. */
+function OnTeam({ c, many, className }: { c: SeasonReveal["out"][number]; many: boolean; className: string }) {
+  return onTeamWords(c.on, many).map((x) => (
+    <small key={x} data-out-mine className={className}>
+      {x}
+    </small>
+  ));
+}
+
 function VoteCards({ r }: { r: SeasonReveal }) {
+  const many = gamesIn(r).length > 1;
   if (!r.out.length) {
     return (
       <div>
@@ -1575,7 +1591,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
           {shown.map((c) => (
             <li key={c.id} data-out={c.name} className={`min-w-0 text-body-small leading-snug ${c.mine ? "font-extrabold" : "text-foreground/85"}`}>
               {c.name}
-              {c.mine && <small className="block text-detail font-semibold text-muted-foreground">On your team</small>}
+              {c.mine && <OnTeam c={c} many={many} className="block text-detail font-semibold text-muted-foreground" />}
             </li>
           ))}
         </ul>
@@ -1601,7 +1617,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
         >
           {wasA(c.role, c.method) && <small data-was={c.role} className="mt-1 block text-sm font-semibold">{upper(wasA(c.role, c.method)!)}</small>}
           {c.place && <small className="mt-1 block text-sm text-plate-muted">Finished {ordinal(c.place)}</small>}
-          {c.mine && <small data-out-mine className="mt-1 block text-sm font-semibold">On your team</small>}
+          {c.mine && <OnTeam c={c} many={many} className="mt-1 block text-sm font-semibold leading-snug" />}
         </NightPlate>
       ))}
     </div>

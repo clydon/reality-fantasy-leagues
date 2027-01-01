@@ -149,9 +149,9 @@ test("who hears it, where that isn't the couch as it stands", () => {
   assert.equal(on({}), null);
   const said = [on({ watchingPrivately: true }), on({ following: false }), on({ following: false, watchingPrivately: true, solo: true }), on({ solo: true }), on({ couch: null, solo: true })];
   assert.deepEqual(said.map((x) => x.split(":")[0]), ["Watching privately", "Not on your shows", "Not on your shows", "Just you on this couch so far", "Just you here"]);
-  // The watch along says it in a few words of its own, on the couch's row under who's here (src/new/ui/here.tsx).
+  // In the watch along either is the switch off, in its own words ("Watching alone": src/new/ui/couch-door.ts), and what you say goes to nobody.
   const along = require("node:fs").readFileSync(path.join(__dirname, "..", "src", "new", "show", "watch-along.tsx"), "utf8");
-  for (const x of ["Can’t see this show", "Not on your shows"]) assert.ok(along.includes(`toOptions("${x}")`), x);
+  for (const x of ["kept: show.watchingPrivately || !show.following", "toYourself = !couchId || show.watchingPrivately || !show.following"]) assert.ok(along.includes(x), x);
 });
 
 test("who spoke, in the order they did; and a minute that can't be read as the time", () => {

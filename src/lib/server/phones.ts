@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { pool, HttpError } from "./db";
 import { isImpersonating, type Session } from "./auth-helpers";
 import { deviceName } from "@/lib/device-name";
@@ -61,11 +62,37 @@ function mayChange(session: Session) {
   if (isImpersonating(session)) throw new HttpError(403, "You're viewing as someone. Their phones are theirs to change.");
 }
 
+// A phone turned off from another one can't be reached to be told, so its browser still has its sign-up; that it was turned off is kept
+// here (app_settings, a mark each, of the address and nobody's name), so the phone never quietly signs itself up again.
+const offKey = (endpoint: string) => `phone_off:${createHash("sha256").update(endpoint).digest("hex")}`;
+
+async function turnedOff(endpoints: string[]) {
+  if (endpoints.length)
+    await pool.query("INSERT INTO app_settings (key, value) SELECT k, 'true'::jsonb FROM unnest($1::text[]) k ON CONFLICT (key) DO NOTHING", [endpoints.map(offKey)]);
+}
+
+/** Turned on again, from the phone itself. */
+export async function turnedOn(endpoints: (string | null)[]) {
+  await pool.query("DELETE FROM app_settings WHERE key = ANY($1::text[])", [endpoints.filter((e): e is string => !!e).map(offKey)]);
+}
+
+/** Whether a phone may sign itself up again as it opens, in place of `from`: not one turned off from another phone, nor one that was
+ *  somebody else's. (One no longer here is fine: a send that found it dead forgets it.) */
+export async function mayRenew(userId: string, from: string | null): Promise<boolean> {
+  if (!from) return false;
+  const { rows } = await pool.query(
+    "SELECT EXISTS (SELECT 1 FROM app_settings WHERE key = $1) OR EXISTS (SELECT 1 FROM push_subscriptions WHERE endpoint = $2 AND user_id <> $3) AS no",
+    [offKey(from), from, userId]
+  );
+  return !rows[0].no;
+}
+
 /** Turns one phone's notifications off (DELETE /api/me/phones { id }): only your own. */
 export async function turnOffPhone(session: Session, id: unknown): Promise<void> {
   mayChange(session);
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400, "Which phone?");
-  await pool.query("DELETE FROM push_subscriptions WHERE id = $1 AND user_id = $2", [id, session.user.id]);
+  const { rows } = await pool.query("DELETE FROM push_subscriptions WHERE id = $1 AND user_id = $2 RETURNING endpoint", [id, session.user.id]);
+  await turnedOff(rows.map((r) => r.endpoint));
 }
 
 /**
@@ -76,6 +103,7 @@ export async function signOutOthers(session: Session, here: unknown): Promise<nu
   mayChange(session);
   const userId = session.user.id;
   const { rowCount } = await pool.query(`DELETE FROM session WHERE "userId" = $1 AND id <> $2 AND "impersonatedBy" IS NULL`, [userId, session.session.id]);
-  await pool.query("DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint IS DISTINCT FROM $2", [userId, typeof here === "string" ? here : null]);
+  const { rows } = await pool.query("DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint IS DISTINCT FROM $2 RETURNING endpoint", [userId, typeof here === "string" ? here : null]);
+  await turnedOff(rows.map((r) => r.endpoint));
   return rowCount ?? 0;
 }

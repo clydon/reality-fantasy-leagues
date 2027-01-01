@@ -5,6 +5,7 @@ import { locksByGame } from "@/lib/game/spans";
 import { wayName } from "@/lib/game/start-gallery/menu.js";
 import type { WizardOptions } from "../data";
 import { sharedDraft } from "../couch/ready/ready";
+import { tells } from "@/lib/who-hears";
 import { askedRun, earlyFits, epOf, howLongOf, lockOf, lockWords, regularTo, say, withSpan, type Input, type Pace, type Span } from "../couch/gallery-bold/model";
 import type { SportView } from "../couch/gallery-bold/sport";
 import { scoped, tooSmall, whoseOf, whosePossessive } from "../couch/gallery-bold/whose";
@@ -104,8 +105,7 @@ export function whenSaid({ input, o }: On, s: Spec): string {
   const name = epOf(input, from, "long");
   return isOne(s) ? name : `From ${name}`;
 }
-/** Who's told, once it's started: "Tells Riley and 3 more"; nobody, nothing. */
-export const tells = (names: string[]): string | null => (!names.length ? null : `Tells ${names.length > 2 ? `${names[0]} and ${names.length - 1} more` : names.join(" and ")}`);
+/** Who's told, once it's started (lib/who-hears.ts): "Tells Riley and 3 more"; nobody, nothing. */
 export function hears(on: On, s: Spec): string | null {
   if ((s.extras as { join?: string } | undefined)?.join === "locked") return null;
   return tells(boardOf(on.o).people.filter((p) => p.asked).map((p) => p.name));

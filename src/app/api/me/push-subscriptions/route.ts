@@ -3,10 +3,15 @@ import { apiRoute } from "@/lib/server/api-route";
 import { isImpersonating, requireAuthSession } from "@/lib/server/auth-helpers";
 import { pool, HttpError } from "@/lib/server/db";
 import { loopback } from "@/lib/server/push-core";
+import { mayRenew, turnedOn } from "@/lib/server/phones";
 
 interface SubscriptionBody {
   endpoint?: string;
   keys?: { p256dh?: string; auth?: string };
+  /** The sign-up this one takes the place of (made with a key we no longer have): forgotten. */
+  replaces?: unknown;
+  /** The phone's own doing as it opened, nobody's tap: one turned off from another phone stays off. */
+  quiet?: unknown;
 }
 
 // Register THIS device for pushes. Body is the browser's PushSubscription.toJSON().
@@ -31,6 +36,8 @@ export const POST = apiRoute(async (req) => {
   if (!endpoint || !p256dh || !auth || !(/^https:\/\//.test(endpoint) || loopback(endpoint))) {
     throw new HttpError(400, "Invalid push subscription");
   }
+  const replaces = typeof body.replaces === "string" && body.replaces !== endpoint ? body.replaces : null;
+  if (body.quiet === true && !(await mayRenew(user.id, replaces))) return NextResponse.json({ ok: true, off: true });
   await pool.query(
     `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent)
      VALUES ($1,$2,$3,$4,$5)
@@ -38,6 +45,8 @@ export const POST = apiRoute(async (req) => {
      DO UPDATE SET user_id=EXCLUDED.user_id, p256dh=EXCLUDED.p256dh, auth=EXCLUDED.auth, user_agent=EXCLUDED.user_agent`,
     [user.id, endpoint, p256dh, auth, (req.headers.get("user-agent") || "").slice(0, 300)]
   );
+  if (replaces) await pool.query("DELETE FROM push_subscriptions WHERE endpoint=$1 AND user_id=$2", [replaces, user.id]);
+  await turnedOn([endpoint, replaces]);
   return NextResponse.json({ ok: true });
 });
 

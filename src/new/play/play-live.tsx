@@ -6,6 +6,7 @@
 import { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { tileArt } from "@/lib/game/adding";
 import { howMany, lobbyPaths, nameSaid, others } from "@/lib/lobbies";
 import { hourSaid, topTiles, type Follows, type MineTile, type OpenTile, type TopTile } from "@/lib/play-live-top";
 import { Versus } from "@/lib/team-look/view";
@@ -17,6 +18,7 @@ import { useRejoin } from "../sports/rejoin";
 import { FitLine } from "../ui/fit-line";
 import { RejoinGame, useBacks } from "../ui/rejoin";
 import { ShowArt } from "../ui/show-bar";
+import { WhenStrip } from "../ui/when-strip";
 
 const ask = async <T,>(url: string): Promise<T> => {
   const r = await fetch(url);
@@ -86,14 +88,13 @@ function Tile({ t }: { t: TopTile }) {
     <NavLink data-lobby={lobby.kind} data-on={t.on} href={t.href} className={`nd-press relative flex flex-col overflow-hidden bg-[#1b2233] text-left ${TILE} ${FOCUS}`}>
       <span className="relative block w-full flex-none">
         <span className="relative block h-[92px] overflow-hidden">
-          {m ? <Versus g={{ league: m.league, away: m.away, home: m.home }} w={150} h={92} letters={30} mark={28} lay="corners" pad={9} className="!size-full" /> : <ShowArt seasonId={`lobby-${s!.id}`} artUrl={s!.artUrl} name={s!.name} bare className="absolute inset-0 size-full" position="50% 30%" />}
+          {m ? <Versus g={{ league: m.league, away: m.away, home: m.home }} w={150} h={92} letters={30} mark={28} lay="corners" pad={9} className="!size-full" /> : <ShowArt seasonId={`lobby-${s!.id}`} artUrl={tileArt({ wide: s!.backdropUrl, poster: s!.artUrl })} name={s!.name} bare className="absolute inset-0 size-full" position="50% 30%" />}
         </span>
         {/* (A show's name runs right across its picture, so when it's on goes under that and never over it; two teams' letters keep to their corners.) */}
         {plate && (
-          <span data-plate={t.when} className={`flex items-center gap-1.5 text-detail font-extrabold leading-none ${m ? "absolute right-0 top-1.5 py-1 pl-3.5 pr-2 [clip-path:polygon(7px_0,100%_0,100%_100%,0_100%)]" : "h-5 px-2"} ${t.when === "live" ? "bg-live text-live-foreground" : "bg-[rgba(8,10,16,.86)] text-white"}`}>
-            {t.when === "live" && <i aria-hidden className="size-[7px] rounded-full bg-current" />}
+          <WhenStrip live={t.when === "live"} corner={!!m}>
             {plate}
-          </span>
+          </WhenStrip>
         )}
       </span>
       <span className="block min-w-0 flex-1 px-2 pt-2">

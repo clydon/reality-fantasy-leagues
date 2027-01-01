@@ -225,8 +225,11 @@ export function apartOf(value: string, field: { name: string; place: number; val
   const names = who.length > 2 ? `${who.length} others` : who.map((f) => `${f.name.split(" ")[0]}${f.bot ? ", a bot" : ""}`).join(" and ");
   if (next === me.place) return `Level with ${names}`;
   const far = gapWords(value, me, there[0]);
-  return far && `${far.replace(/ points?$/, "")} ${me.place === 1 ? "ahead of" : "behind"} ${names}`;
+  // The same number and still placed apart: the season's points split them (level-split.ts splitOf), in its words for it.
+  if (!far) return SPLIT_ON_POINTS.has(value) ? `${me.place === 1 ? "Ahead of" : "Behind"} ${names} on points` : null;
+  return `${far.replace(/ points?$/, "")} ${me.place === 1 ? "ahead of" : "behind"} ${names}`;
 }
+const SPLIT_ON_POINTS = new Set(["weeks", "streak", "worth"]);
 
 /** Your place in a game, as a line of your own list says it. */
 export interface SoloPlace {

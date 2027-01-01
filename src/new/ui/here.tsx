@@ -5,6 +5,7 @@ import { ChevronRight, DoorClosed, LogOut, Users } from "lucide-react";
 import { useMe } from "../session";
 import { Avatar } from "./bars";
 import { ComeInChip, ComeInSheet, CouchRow, WhoCan, type LettersOn } from "./come-in";
+import { ALONE, JOIN } from "./couch-door";
 import { useSheetHistory } from "./sheet-history";
 import { Signal, useSignalLine } from "./signal";
 
@@ -27,9 +28,8 @@ export type InIt = {
   guest?: { by: string; mark: ReactNode; onOut: (() => void) | null };
 };
 
-/** The couch, as who can come in: a switch and a word on what it does. `turn`: null where this isn't the place it's set (a show you keep to yourself), and
- *  `open` goes there. */
-export type CouchDoor = { name: string; who: { id: string; name: string }[]; on: boolean; line: string; turn: ((on: boolean) => void) | null; open?: () => void };
+/** Your friends, as who can join you: a switch and a word on what it does (couch-door.ts). */
+export type CouchDoor = { name: string; who: { id: string; name: string }[]; on: boolean; line: string; turn: (on: boolean) => void };
 
 const STOPPED: InIt["state"][] = ["paused", "ad", "lost"];
 const byGoing = (a: InIt, b: InIt) => STOPPED.indexOf(a.state) - STOPPED.indexOf(b.state);
@@ -122,10 +122,10 @@ function WhosHere({ here: all, door, coming = null, known, onCatchUp, letters = 
   const shut = !!door && !door.on;
   // Beside the letters, or the way to ask for them: with the couch's switch off there are none to have.
   const chip = letters?.can ? letters : null;
-  const one = n > 1 ? `${n} here` : "Just you";
+  const one = n > 1 ? `${n} here` : shut ? ALONE : "Just you";
   // Who's stopped, and how: one over the other on a phone, beside the letters.
   const stopped = odd ? [odd.name, SAID[odd.state]] : !few && lost ? [chip ? `${lost} ${lost > 1 ? "people" : "person"}` : `${lost}`, "dropped off"] : null;
-  const two = stopped ? stopped.join(" ") : !alone ? null : shut ? "Nobody can see you" : (coming ?? (door ? "The couch can walk\u00a0in" : null));
+  const two = stopped ? stopped.join(" ") : !alone ? null : shut ? null : (coming ?? (door ? JOIN : null));
   const line = useRef<HTMLDivElement>(null);
   const spare = useSpare(line, [chip?.open, chip?.letters, known, one, two].join("|"));
   const going = [...here].sort(byGoing);
@@ -294,7 +294,7 @@ function HereList({ here, door, letters, onCatchUp, onLeave, elsewhere, onAsk, o
             <b className="text-row font-semibold">Leave</b>
           </button>
         ) : (
-          door && <CouchRow door={door} onElsewhere={() => (onClose(), door.open?.())} className={FOOT_AT} />
+          door && <CouchRow door={door} className={FOOT_AT} />
         )}
       </div>
     </>

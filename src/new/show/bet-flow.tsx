@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
+import { amounts } from "@/lib/game/bet-amounts";
 import { called as first } from "@/lib/game/cast-name.js";
 import { answersApi, useAfterAnswers, type GameQuestions, type QuestionFace, type QuestionView } from "../data";
 import { useAction } from "../ui/busy";
@@ -20,12 +21,6 @@ import { lockTime } from "../clock";
 // the moves sheet and on the game's page (questions.tsx QuestionsBody hands its open bets here).
 
 type Draft = { answer: unknown; stake: number | null };
-
-/** The amounts offered: 25, 50, 100 and all it can take, in fives, never more than it can. */
-export function amounts(most: number): number[] {
-  const top = Math.floor(most / 5) * 5;
-  return [...new Set([25, 50, 100].filter((n) => n < top).concat(top > 0 ? [top] : []))];
-}
 
 export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetTarget; d: GameQuestions; onDone: () => void; place: "sheet" | "page"; onPlayer?: (id: string, name: string) => void }) {
   const after = useAfterAnswers();
@@ -49,8 +44,11 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
   const placed = steps.filter(isPlaced);
   const used = b.bonus ? Math.min(b.bonus.each, shareOf(stakesNow(d, picked), b.bonus.one)) : 0;
   const bonusLeft = b.bonus ? Math.max(0, b.bonus.each - used) : 0;
-  // Nothing left to bet with: what's not bet on is listed, never asked with no amount to give it.
-  const spent = !!b.bonus && !bankOn && bonusLeft < 5;
+  // Nothing left to bet with, the bonus bets used or the whole bank in: what's not bet on is listed, never asked with no amount to give it.
+  const roomFor = (q: QuestionView) => Math.floor((withRoom(q, d.questions, { ...picked, [q.id]: null }, d, bankOn).stakeMost ?? 0) / 5) * 5;
+  const unbet = steps.filter((q) => wagered(q) && !isPlaced(q));
+  const spent = unbet.length > 0 && unbet.every((q) => roomFor(q) < 5);
+  const allIn = spent && placed.some(wagered) && (!b.bonus || bankOn || b.room <= 0);
   const cur = steps.find((q) => q.id === asked) ?? steps.find((q) => !isPlaced(q) && !skipped.includes(q.id) && !(spent && wagered(q))) ?? null;
   const left = steps.filter((q) => !isPlaced(q) && q.id !== cur?.id);
   const fromBank = Math.max(0, stakesNow(d, picked).reduce((n, x) => n + x, 0) - used);
@@ -80,8 +78,9 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
   };
 
   // ---- the open one ----
-  const roomy = cur ? withRoom(cur, d.questions, { ...picked, [cur.id]: null }, d, bankOn) : null;
-  const most = Math.floor((roomy?.stakeMost ?? 0) / 5) * 5;
+  const most = cur ? roomFor(cur) : 0;
+  // Asked for with nothing to put on it: it says where it all went, and nothing here waits on an amount.
+  const none = !!cur && wagered(cur) && most <= 0;
   const saved = cur ? (valueOf(cur) as { answer?: unknown; stake?: number } | unknown) : null;
   const savedAnswer = cur ? (wagered(cur) ? ((saved as { answer?: unknown } | null)?.answer ?? null) : saved) : null;
   const draft: Draft = (cur && drafts[cur.id]) || { answer: savedAnswer ?? null, stake: null };
@@ -189,18 +188,18 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
             <>
               <p className="mt-0.5 text-body-small text-muted-foreground">Right {winsWords(cur)}</p>
               {most > 0 ? (
-                <div className="mt-3 flex items-center gap-3">
+                <div className={`mt-3 flex ${options.length > 4 ? "flex-col gap-2" : "items-center gap-3"}`}>
                   <span className="flex-none text-body-small font-semibold">How much?</span>
-                  <span role="radiogroup" aria-label="How much?" className="flex min-w-0 flex-1 overflow-hidden rounded-[3px] bg-secondary">
+                  <span role="radiogroup" aria-label="How much?" className={`flex min-w-0 overflow-hidden rounded-[3px] bg-secondary ${options.length > 4 ? "" : "flex-1"}`}>
                     {options.map((n) => (
-                      <button key={n} type="button" role="radio" aria-checked={stake === n} data-stake={n} onClick={() => set({ stake: n })} className={`nd-press type-num h-11 min-w-0 flex-1 text-num-row ${stake === n ? "chosen text-foreground" : "text-muted-foreground"}`}>
+                      <button key={n} type="button" role="radio" aria-checked={stake === n} data-stake={n} onClick={() => set({ stake: n })} className={`nd-press type-num h-11 min-w-0 flex-auto text-num-row ${stake === n ? "chosen text-foreground" : "text-muted-foreground"}`}>
                         {n === most && options.length > 1 && n > 100 ? `All ${n0(n)}` : n0(n)}
                       </button>
                     ))}
                   </span>
                 </div>
               ) : (
-                <p data-stake-none className="mt-3 text-body-small text-muted-foreground">It&rsquo;s all on your other bets. Change one to bet here.</p>
+                <p data-stake-none className="mt-3 text-body-small text-muted-foreground">It&rsquo;s all on your other bets. Change one above to bet here.</p>
               )}
               {!bankOn && b.room > 0 && (
                 <button type="button" data-bank-add="off" onClick={() => setBankOn(true)} className="nd-press min-h-11 text-left text-detail text-muted-foreground">
@@ -209,7 +208,7 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
               )}
             </>
           )}
-          <div className="mt-3">
+          {!none && <div className="mt-3">
             {folded ? (
               <div data-bet-picked={ids.join(",")} className="flex items-center gap-3 rounded-[4px] bg-secondary p-2.5 shadow-[inset_0_3px_0_var(--foreground)]">
                 <span className="flex flex-none">
@@ -259,10 +258,10 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
               </button>
             )}
             {two && ids.length < 2 && <p data-answer-split-hint className="mt-2 text-detail text-muted-foreground">Pick a second. Either one wins, and each pays less than one alone.</p>}
-          </div>
-          <Btn tone="must" wide className="mt-4" disabled={!value || same(value, valueOf(cur))} data-bet-place action={placeIt} busyLabel="Placing…">
+          </div>}
+          {!none && <Btn tone="must" wide className="mt-4" disabled={!value || same(value, valueOf(cur))} data-bet-place action={placeIt} busyLabel="Placing…">
             {!chosen ? (faces ? "Pick someone first" : "Pick one first") : wagered(cur) ? (value ? `Place this bet: ${n0(stake)} to win ${n0(betWin(cur, value))}` : "Pick an amount") : "Save my answer"}
-          </Btn>
+          </Btn>}
           {isPlaced(cur) && (
             <button type="button" data-bet-remove={cur.id} disabled={removing.state !== "idle"} onClick={() => void removing.run(() => takeOff(cur))} className="nd-press mt-1 min-h-11 w-full text-center text-body-small font-semibold text-muted-foreground">
               Take this bet off
@@ -270,6 +269,8 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
           )}
         </section>
       ) : null}
+
+      {cur === null && allIn && <p data-all-in className="type-caption mt-5 text-num-lead leading-[1.02]">You&rsquo;re all in</p>}
 
       {/* The ones left out, a tap from being bet on. */}
       {left.length > 0 && (cur === null || skipped.length > 0 || spent) && (
@@ -298,7 +299,7 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
           </button>
         )
       )}
-      {place === "sheet" && cur === null && (
+      {place === "sheet" && (cur === null || none) && (
         <Btn tone="must" wide className="mt-5" onClick={onDone} data-sheet-save>
           Done
         </Btn>
@@ -353,9 +354,9 @@ function Ticket({ q, legs, d, picked, cast, onSave, onClose }: { q: QuestionView
           </button>
         );
       })}
-      <div className="mt-3 flex items-center gap-3">
+      <div className={`mt-3 flex ${options.length > 4 ? "flex-col gap-2" : "items-center gap-3"}`}>
         <span className="flex-none text-body-small font-semibold">How much?</span>
-        <span role="radiogroup" aria-label="How much?" className="flex min-w-0 flex-1 overflow-hidden rounded-[3px] bg-secondary">
+        <span role="radiogroup" aria-label="How much?" className={`flex min-w-0 overflow-hidden rounded-[3px] bg-secondary ${options.length > 4 ? "" : "flex-1"}`}>
           {options.map((n) => (
             <button key={n} type="button" role="radio" aria-checked={stake === n} data-stake={n} onClick={() => setStake(n)} className={`nd-press type-num h-11 min-w-0 flex-1 text-num-row ${stake === n ? "chosen text-foreground" : "text-muted-foreground"}`}>
               {n0(n)}

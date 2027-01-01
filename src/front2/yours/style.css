@@ -520,7 +520,7 @@ body:not(.up) .y-part > .pin { content-visibility: hidden; }
 /* Where everybody's got to, along the season: what you've watched is lit. */
 .r-road { position: relative; flex: none; height: 104px; margin: 12px 14px 0; }
 .r-track { position: absolute; inset: 74px 0 auto; display: flex; gap: 4px; }
-.r-track i { flex: 1; height: 13px; background: rgba(255, 255, 255, .19); transform: skewX(-14deg); transition: background .4s; }
+.r-track i { flex: 1; height: 13px; background: rgba(255, 255, 255, .19); transition: background .4s; }
 .r-track .seen { background: #fff; }
 .r-here { position: absolute; left: 0; top: 0; width: 40px; display: grid; justify-items: center; transition: transform .38s var(--out); }
 .r-here .k-face { box-shadow: 0 0 0 3px #0a0d15; }

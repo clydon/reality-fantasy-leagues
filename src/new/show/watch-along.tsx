@@ -84,10 +84,9 @@ import {
   useStoryCounts,
 } from "../data";
 import { paths } from "../routes";
-import { episodeOf, setJustMe, useJustMe } from "../just-me";
+import { episodeOf, useJustMe } from "../just-me";
 import { useMe } from "../session";
 import type { ShowData } from "../screens/show-space";
-import { openShowOptions } from "../settings/show-options";
 import { Avatar, useNow } from "../ui/bars";
 import { Layer } from "../ui/live-layer";
 import { useNameCover, useRedditText } from "../ui/reddit-words";
@@ -97,7 +96,9 @@ import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { TakeDown, Talk, type TalkLine } from "../ui/talk";
 import { useLobbyWatch, type FromLobby } from "../lobbies/watching";
-import { Here, lastHeard, type CouchDoor, type InIt } from "../ui/here";
+import { Here, lastHeard, type InIt } from "../ui/here";
+import { doneAndTells } from "@/lib/who-hears";
+import { useEpisodeSwitch } from "../couch-sees";
 import { couchDoor } from "../ui/couch-door";
 import { JustYou } from "../ui/just-me";
 import { REDDIT_DELAY } from "@/lib/sports/reddit-delay";
@@ -1453,14 +1454,15 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       toast.quiet("No signal. Make it when you're back");
       return false;
     }
-    let made: { id: string } | null = null;
+    let made: { id: string; tells?: string[] } | null = null;
     const ok = await callWrite(async () => {
       made = await showCallsApi.make(seasonId, couchId, n, { ...b, at: placeNow(wallClock()), mode });
     });
     if (ok && made) {
-      const id = (made as { id: string }).id;
+      const { id, tells = [] } = made as { id: string; tells?: string[] };
       // Undo takes it back and opens its setup again, as it was (docs/PLAN-create-a-game.md B4; the journey's path 6).
-      toast(couchId ? "Made · the couch hears in 10 s" : "Made", {
+      toast(doneAndTells("Made", tells, 10_000), {
+        ms: 10_000,
         undo: () =>
           void callWrite(() => showCallsApi.undo(seasonId, couchId, n, id)).then((back) => {
             if (!back) return;
@@ -1661,15 +1663,13 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const paused = phase === "on" && clock.since === null;
   // A "3, 2, 1" counting down: the clock starts for everyone in it at the same moment.
   const counting = phase === "on" && clock.since !== null && clock.since > now;
-  // Who can come in (ui/here.tsx): the couch, by its switch. A show you keep to yourself, or haven't on your shows, is that way by its own options, so
-  // they're where the row goes. On a night of the couch's they're all asked, and there's none.
+  // Who can join you (ui/here.tsx): your friends, by the switch, which also lets them into a show you keep to yourself or haven't on your shows. On a night of the
+  // couch's they're all asked, and there's none.
   const home = useHome().data;
-  const turnedBy = (on: boolean) => setJustMe(episodeOf(seasonId, n), !on);
-  const yours = couchDoor({ couch: show.couch, many: (home?.couches.length ?? 0) > 1, me, told: home?.user.shareWhere !== false, just, of: "episode", turn: turnedBy });
-  const toOptions = (line: string): CouchDoor => ({ ...yours!, on: false, line, turn: null, open: () => openShowOptions(seasonId) });
-  const door = !yours || together ? null : show.watchingPrivately ? toOptions("Can’t see this show") : !show.following ? toOptions("Not on your shows") : yours;
+  const turnDoor = useEpisodeSwitch(seasonId, n, { name: show.header?.show.name ?? "this show", following: show.following, watchingPrivately: show.watchingPrivately });
+  const door = together ? null : couchDoor({ couch: show.couch, many: (home?.couches.length ?? 0) > 1, me, told: home?.user.shareWhere !== false, just, kept: show.watchingPrivately || !show.following, turn: turnDoor });
   /** What you say goes to nobody else here. */
-  const toYourself = !couchId || (!!info && (info.you.private || !info.you.following));
+  const toYourself = !couchId || show.watchingPrivately || !show.following;
   const pct = (ms: number) => `${Math.min(100, (ms / lengthMs) * 100)}%`;
   // Who else is on it, each where their clock has got to since it was read; said on the talk's edge. Together, the people in it
   // are with you (they're on its clock).
@@ -2579,7 +2579,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         (together ? (
           <TogetherStart show={show} episode={n} night={night} tg={tg} me={me} onStart={startTogether} onClose={close} />
         ) : (
-          <StartPanel plain={!!lobby} show={show} episode={n} saved={saved} runtimeMs={lengthMs} onStart={start} onCarry={carryOn} onMistake={!told && !together && !lobby && lockedInEpisode(show) === n ? () => unstart() : null} onClose={close} ads={adsChoice} alone={door?.turn ? { just, choose: () => turnedBy(false) } : null} />
+          <StartPanel plain={!!lobby} show={show} episode={n} saved={saved} runtimeMs={lengthMs} onStart={start} onCarry={carryOn} onMistake={!told && !together && !lobby && lockedInEpisode(show) === n ? () => unstart() : null} onClose={close} ads={adsChoice} alone={door ? { just: !door.on, choose: () => door.turn(false) } : null} />
         ))}
       {/* A game with no team of yours yet: asked for once, before the episode that would go by without one. */}
       {phase === "start" && !lobby && <TeamFirst show={show} n={n} />}

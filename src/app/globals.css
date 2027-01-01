@@ -421,6 +421,11 @@ html body {
   color: var(--foreground);
 }
 
+/* A watch along's open over the page (src/new/ui/live-layer.tsx): the page stays where it was. */
+html[data-watching] {
+  overflow: hidden;
+}
+
 /* Outlast's card in the live view (live-cards.tsx): a castaway out tonight drains to grey where they stand while their
    "Out tonight" tag wipes in from the left like a lower third. Once, on the moment it's revealed. */
 @keyframes out-drain { from { filter: none; } to { filter: grayscale(1); } }

@@ -1,10 +1,11 @@
 // Dev-only: Home's TV guide on a real week of TV, on a local copy of production's backup (docs/design-round/home-below.md, "What's worth it"): what each
 // day shows and what's behind "Everything else on TV", so the choice itself can be judged and not only the code (src/lib/game/tv-picks.ts).
 //
-//   node scripts/dev-test/guide-copy.js --db=<local copy> --week=<dir> --shots=<dir> [--read] [--days=0,1] [--open] [--width=412] [--height=760] [--as=<name for the files>]
+//   node scripts/dev-test/guide-copy.js --db=<local copy> --week=<dir> --shots=<dir> [--read] [--days=0,1] [--open] [--width=412] [--height=760] [--now=<when>] [--as=<name for the files>]
 //
 // --read    first the daily listings job, whole, asking the stand-ins (fake-listings.js, fake-tmdb.js) and never the real services
 // --down    the same with TMDB not answering
+// --now     the phone's own clock, "2027-01-02T20:30": another evening of the week as tonight (the server's stays today's)
 // --days    the days of the week pictured, by how far off they are; --open: each one's sheet too, shut and with everything else open
 //
 // <week> holds TVmaze's and TMDB's own answers, kept once and never committed: <day>-us.json and <day>-web.json (/schedule and /schedule/web of eight
@@ -80,6 +81,7 @@ async function standIns(dir) {
     await q(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '1 hour', now(), now())`, [crypto.randomUUID(), token, me.id]);
     const b = await open({ width, height, motion: "off" });
     const { page } = b;
+    if (arg("now", "")) await page.clock.setFixedTime(new Date(arg("now", "")));
     await page.context().addCookies([
       { name: "better-auth.session_token", value: encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`), url: BASE },
       { name: "gys_tour", value: "off", url: BASE },

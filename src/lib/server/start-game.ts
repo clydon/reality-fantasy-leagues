@@ -25,6 +25,7 @@ import { followLeagueProgress } from "./follows";
 import { refused } from "./game-writes";
 import { ask } from "./ask";
 import { EVERYTHING, seenThrough } from "./guard";
+import { whoHears } from "./who-hears";
 import { once } from "./request-once";
 import { queueSeasonBingo } from "./desk-research";
 import { linkProblem } from "./league-groups";
@@ -36,7 +37,7 @@ import { notifyGameStarted } from "./push-events";
 import { latestAired, seasonSchedules, type SeasonSchedule } from "./schedule";
 import { PLAYED, regularEnd } from "./air-times";
 import { sportsGameNames } from "./sports/game-names";
-import { followsOf, games, seasonHeaders, type Game } from "./show-space";
+import { games, seasonHeaders, type Game } from "./show-space";
 import { seasonTail } from "@/lib/game/season-name.js";
 
 // Start a game that fits (docs/PLAN-new-design.md step 10 part 2b; the mock's rulebook.js newGameW, rbGameLine, RB_FITS and
@@ -180,9 +181,9 @@ export interface StartOptions {
    *  pace (the user, 2026-11-14, BACKLOG 68). At its own pace such a game is drafted together and takes nobody new once its draft
    *  starts (sync point 1; the second, its waivers waiting for everybody to reach the same episode, went for a show on 2026-12-25), so
    *  it's a choice there, not what a sheet starts on.
-   *  `alone`: the one a sheet starts on for a game played alone or only with computer players, over both (null: as the others): a
-   *  sport's is at your own pace (docs/PLAN-sports-ready.md step 2.6, part c: Claude's call, reversible; live for a league of
-   *  people, own one tap away). */
+   *  `alone`: the one a sheet starts on for a game played alone or only with computer players, over both (null: as the others). A
+   *  sport's used to be at your own pace there; it's live like any other (the user, 2026-12-24: "shouldn't they always be live? At
+   *  least with sports right?", BACKLOG 941), and whose scores wait is each person's own switch. */
   runs: { choices: PaceMode[]; recommended: PaceMode; exclusive: PaceMode; alone: PaceMode | null };
   /** The couch it's started on; null for your own (a sport's game on no couch: C4). */
   couch: { id: string | null; name: string; members: number };
@@ -326,19 +327,6 @@ export const eventsOn = (seasonId: string) => ask(pool, "SELECT episode, event_i
 /** The couch's games on a season (not deleted), in its order. */
 export const couchGamesOn = (user: SessionUser, couchId: string, seasonId: string) => games(user.id, { couchIds: [couchId], seasonId });
 
-/** Who else on the couch watches the season openly or plays it there (never how far: the guard): Tell the couch's line, and who
- *  the wizard's Start it tells (U1: only members who watch the show). */
-export async function watchersOf(user: SessionUser, people: { userId: string; name: string }[], seasonId: string, here: Game[]): Promise<{ userId: string; name: string }[]> {
-  const others = people.filter((p) => p.userId !== user.id);
-  const follows = await followsOf(user.id, others.map((p) => p.userId));
-  const players = new Set(
-    here.length
-      ? (await pool.query("SELECT DISTINCT user_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [here.map((g) => g.leagueId)])).rows.map((r) => r.user_id as string)
-      : []
-  );
-  return others.filter((p) => players.has(p.userId) || follows.some((f) => f.userId === p.userId && f.seasonId === seasonId && f.following && !f.private));
-}
-
 /**
  * What startOptions reads of a season and the couch there before it works anything out, asked side by side (2026-12-24: one after another they were
  * thirteen trips to the database, twice over for a start). Shared by everyone in the request who asks: read only.
@@ -357,7 +345,7 @@ async function factsOf(user: SessionUser, seasonId: string, couchId: string | nu
     // Its rules as far as you've got: what the show sprang later isn't offered, nor missed.
     seenThrough(user.id, seasonId).then((seen) => seasonBlocks(seasonId, seen)),
     Promise.all([games.then((here) => copyOf(here.map((g) => g.leagueId))), seenThrough(user.id, seasonId)]).then(([c, seen]) => c && asKnown(c, seen)),
-    Promise.all([members, games]).then(([people, here]) => watchersOf(user, people, seasonId, here)),
+    couchId ? whoHears({ couchId, seasonId, by: user.id }).then((t) => t.named) : Promise.resolve([]),
     eventsOn(seasonId),
     seenThrough(user.id, seasonId),
   ]);
@@ -558,7 +546,7 @@ export async function startOptions(
     ownPace,
     runs: ownPace
       ? { choices: ["own"], recommended: "own", exclusive: "own", alone: "own" }
-      : { choices: ["own", "live", "strict"], recommended: sporting ? "live" : "own", exclusive: "live", alone: sporting ? "own" : null },
+      : { choices: ["own", "live", "strict"], recommended: sporting ? "live" : "own", exclusive: "live", alone: null },
     couch: { id: couchId, name: couchId ? (couchName ?? "Your couch") : "Just you", members: couchId || sportLeague ? people.length : 1 },
     again,
   };
@@ -872,19 +860,20 @@ export async function startGame(
   // At your own pace, bingo needs a bank the season may not have (docs/PLAN-own-pace-games.md): asked of our bot, not waited on.
   if (opts.ownPace) after(() => queueSeasonBingo(user.id, seasonId, origin, now, bot));
 
-  // Tell the couch: one push to everyone else on it, to the show's Games tab (its own moment since step 15 part 2: On the couch).
-  const audience = body.tell === false ? [] : (await couchMembers([couch])).get(couch)?.filter((m) => m.userId !== user.id).map((m) => m.userId) ?? [];
+  // Tell the couch: one push to whoever on it follows the show, to its Games tab (its own moment since step 15 part 2: On the couch).
+  const told = body.tell === false ? { userIds: [], named: [] } : await whoHears({ couchId: couch, seasonId, by: user.id });
   notifyGameStarted({
-    userIds: audience,
+    userIds: told.userIds,
     seasonId,
     leagueId,
     starter,
     gameName: name,
     label: opts.label,
+    episode: phase ? settled : opts.from,
     from: phase ? `when ${phase.name} starts` : `${opts.part.singular === "episode" ? "Episode" : opts.part.singular.replace(/^./, (c) => c.toUpperCase())} ${opts.from}${pace === "own" ? ", at your own pace" : ""}`,
     span,
   });
-  return { leagueId, name, gameName: choice.name, from: phase ? settled : opts.from, phase: phase?.id ?? null, to, linked, told: audience.length };
+  return { leagueId, name, gameName: choice.name, from: phase ? settled : opts.from, phase: phase?.id ?? null, to, linked, told: told.named.length };
 }
 
 /**

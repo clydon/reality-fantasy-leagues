@@ -142,7 +142,7 @@ export function WallFoot({ q, onQ, onEnter, onSurprise }: { q: string; onQ: (q: 
           }}
           enterKeyHint="search"
           maxLength={2000}
-          placeholder="Find or make your own"
+          placeholder="Find or make one"
           aria-label="Find a game, or say your own"
           className="h-full min-w-0 flex-1 bg-transparent text-body font-semibold outline-none placeholder:text-muted-foreground"
         />

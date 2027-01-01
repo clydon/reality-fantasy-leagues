@@ -126,9 +126,9 @@ const goBackIn = (v: WatchingNow, push: (href: string) => void) => {
   push(v.lobby ? lobbyPaths.watch(v.seasonId, v.episode, v.lobby.id, { go: true, only: v.lobby.only }) : paths.watch(v.seasonId, v.episode, v.planId));
 };
 
-/** Whether this episode's watch along is going, and where they are in it: "23:10", its clock moving on, or "Paused at 23:10" (the user, 1147: its button says Rejoin and is
- *  the yellow one). Null when there's none, when it's run past its end, or when they've said since that they've seen it, as the bar has it. */
-export function useGoing(seasonId: string, episode: number | null): { at: string; paused: boolean; rejoin: () => void } | null {
+/** Whether this episode's watch along is going, and `word`, where they are in it: "23:10", its clock moving on, or "Paused at 23:10" (the user, 1147: its button says Rejoin and
+ *  is the yellow one, on the show's pages and on Home alike). Null when there's none, when it's run past its end, or when they've said since that they've seen it, as the bar has it. */
+export function useGoing(seasonId: string, episode: number | null): { word: string; rejoin: () => void } | null {
   const v = useSyncExternalStore(subscribe, read, () => null);
   const nav = useNav();
   const home = useHome();
@@ -142,7 +142,8 @@ export function useGoing(seasonId: string, episode: number | null): { at: string
     return () => clearInterval(t);
   }, [mine]);
   if (!mine || stale(mine, now)) return null;
-  return { at: runtimeText(clockAt(mine.clock, now)), paused: mine.clock.since === null || mine.ad, rejoin: () => goBackIn(mine, nav.push) };
+  const at = runtimeText(clockAt(mine.clock, now));
+  return { word: mine.clock.since === null || mine.ad ? `Paused at ${at}` : at, rejoin: () => goBackIn(mine, nav.push) };
 }
 
 // Tonight's own big button is Rejoin while one's going: the bar under it would be the same thing said twice, over the top of it and of I've seen it, so it isn't there.

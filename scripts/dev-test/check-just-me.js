@@ -270,7 +270,7 @@ const WORDS = Object.values(SAID).join("|");
         },
         /** What the line over the talk says. */
         line: () => p.locator("[data-talk-here]").first().innerText().then((t) => t.replace(/\s+/g, " ").trim(), () => ""),
-        /** Who's here opened, the couch's switch put to `to`, and the list put away. `at`: a picture of it. On a game it's a row on, under Who can come in. */
+        /** Who's here opened, the couch's switch put to `to`, and the list put away. `at`: a picture of it. On a game it's a row on, under Who can join. */
         couch: async (to, at = null) => {
           await p.locator("[data-here-open]").first().click();
           await p.locator("[data-talk-here-list]").waitFor();
@@ -342,13 +342,13 @@ const WORDS = Object.values(SAID).join("|");
       await sam.p.goto(matchup(), { waitUntil: "domcontentloaded" });
       await sam.p.locator('[data-matchup-quiet="watch-pre"]').click();
       await sam.p.locator("[data-talk-here]").first().waitFor();
-      check(/The couch can walk in$/.test(await sam.line()), "in its watch along by himself: the couch can walk in", await sam.line());
+      check(/Friends can join you$/.test(await sam.line()), "in its watch along by himself: his friends can join him", await sam.line());
       await wait(SHOTS ? 1200 : 0);
       await sam.shot("1-before");
       await wait(6000);
       check((await seen()).here === "Sam", "and Riley, in it too, sees him: the search can see what it's looking for", await seen());
       await sam.couch("off");
-      check(/Nobody can see you$/.test(await sam.line()), "the couch off: nobody can", await sam.line());
+      check(/Watching alone$/.test(await sam.line()), "the couch off: nobody can", await sam.line());
       await sam.p.locator("[data-sport-chat-input]").fill(SAID.before);
       await sam.p.locator("[data-sport-chat-send]").click();
       await wait(3000);
@@ -373,7 +373,7 @@ const WORDS = Object.values(SAID).join("|");
         await sam.p.locator("[data-matchup-just-me]").click();
       }
       await sam.toLive();
-      check(/Nobody can see you$/.test(await sam.line()), "in it live, and still nobody can see him", await sam.line());
+      check(/Watching alone$/.test(await sam.line()), "in it live, and still nobody can see him", await sam.line());
       sam.told.length = 0;
       // The game taken from one break to the next, as a phone that's watching gets there, till the app asks him something: which it asks at is its own to say.
       const plate = sam.p.locator("[data-mid-ask]");
@@ -445,7 +445,7 @@ const WORDS = Object.values(SAID).join("|");
       await sam.p.locator("[data-matchup-watch]").click();
       await sam.toLive();
       await wait(6000);
-      check(/Nobody can see you$/.test(await sam.line()), "in again by the big button: still nobody", await sam.line());
+      check(/Watching alone$/.test(await sam.line()), "in again by the big button: still nobody", await sam.line());
       check((await sam.p.locator("[data-chat-mine]").allInnerTexts()).some((t) => t.includes(SAID.game)), "and what he'd said is still there");
       check(!(await listed("sam")).lines.some((t) => /matchup/i.test(t)), "nor has the admin's list which it was, gone and come back");
       await nothing(was, "sam", "in again");
@@ -491,7 +491,7 @@ const WORDS = Object.values(SAID).join("|");
       await jordan.shot("10-page");
       await jordan.p.locator("[data-matchup-just-me]").click();
       await jordan.toLive();
-      check(/Nobody can see you$/.test(await jordan.line()), "Jordan, by Just me on the game's page: nobody can see them", await jordan.line());
+      check(/Watching alone$/.test(await jordan.line()), "Jordan, by Just me on the game's page: nobody can see them", await jordan.line());
       await wait(17_000);
       await nothing(was, "jordan", "in by the door");
       check((await rows("jordan")).marks === 0, "and no mark was ever made", await rows("jordan"));
@@ -511,7 +511,7 @@ const WORDS = Object.values(SAID).join("|");
       check(!/couch|chat/.test(await alex.p.locator("[data-watch-from]").innerText()), "just you: it doesn't promise the couch's", await alex.p.locator("[data-watch-from]").innerText());
       await alex.shot("10-from-just-you");
       await alex.toLive();
-      check(/Nobody can see you$/.test(await alex.line()), "Alex, by Just me there: nobody can see them", await alex.line());
+      check(/Watching alone$/.test(await alex.line()), "Alex, by Just me there: nobody can see them", await alex.line());
       await wait(17_000);
       await nothing(wasA, "alex", "in by Watch from");
       check((await rows("alex")).marks === 0, "and no mark was ever made", await rows("alex"));
@@ -533,7 +533,7 @@ const WORDS = Object.values(SAID).join("|");
       await him.shot("11-episode");
       await him.p.locator("[data-start='just-me']").click();
       await him.p.locator("[data-talk-here]").first().waitFor();
-      check(/Nobody can see you$/.test(await him.line()), "Sam, by Just me at the start of Episode 4: nobody can see him", await him.line());
+      check(/Watching alone$/.test(await him.line()), "Sam, by Just me at the start of Episode 4: nobody can see him", await him.line());
       await him.p.locator("[data-watch-say]").fill(SAID.show);
       await him.p.locator("[data-watch-send]").click();
       await beat();
