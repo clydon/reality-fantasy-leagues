@@ -1690,13 +1690,15 @@ function useLikelyOrder(q: QuestionView | null): string[] {
 export function RankingRows({ target, d, lock, onPlayer, last }: { target: SheetTarget; d: GameQuestions; lock: string; onPlayer?: (id: string, name: string) => void; last?: ReactNode }) {
   const after = useAfterAnswers();
   const q = rankingOf(d)!;
-  const likely = useLikelyOrder(q);
+  const all = useLikelyOrder(q);
   const [draft, setDraft] = useState<string[] | null>(null);
   const mine = idsOf(q.mine);
+  const faces = q.faces ?? [];
+  // (As many as it takes, and no more: a whole cast filled in where it's "name five" couldn't be saved.)
+  const top = Math.min(faces.length, typeof q.pick === "number" && q.pick > 0 ? q.pick : faces.length);
+  const likely = all.slice(0, top);
   const value = draft ?? (mine.length ? mine : likely);
   const prefilled = !draft && !mine.length && likely.length > 0;
-  const faces = q.faces ?? [];
-  const top = typeof q.pick === "number" && q.pick > 0 ? q.pick : faces.length;
   const pts = q.points ?? 1;
   const open = q.status === "open";
   const save = async (v: string[] | null, undo = true) => {
@@ -1718,7 +1720,7 @@ export function RankingRows({ target, d, lock, onPlayer, last }: { target: Sheet
         Rank who goes home · surest first
       </b>
       <p className="mt-1 flex items-center gap-2">
-        <span className="type-small text-muted-foreground">{open ? (mine.length ? `${value.length} of ${faces.length} ranked` : "Filled in · not saved yet") : q.status === "behind" && q.catchUp ? `See Ep ${q.catchUp} first` : "Locked"}</span>
+        <span className="type-small text-muted-foreground">{open ? (mine.length ? `${value.length} of ${top} ranked` : "Filled in · not saved yet") : q.status === "behind" && q.catchUp ? `See Ep ${q.catchUp} first` : "Locked"}</span>
         {lock && <span className="type-small ml-auto whitespace-nowrap font-semibold text-muted-foreground">{lock}</span>}
       </p>
       <small data-ranking-pays className="type-small mt-1 block text-muted-foreground">
