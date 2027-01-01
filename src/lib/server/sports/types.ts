@@ -98,6 +98,8 @@ export interface Odds {
   overUnder: number | null;
   /** The home side's spread (-2.5: the home side gives 2.5). */
   spread: number | null;
+  /** What it pays on each side to win, where it says both (matchup.ts `readOdds`, `edgeOf`). Never shown. */
+  money?: { home: number; away: number };
 }
 
 /** A season's stages, in order. */
