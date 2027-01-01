@@ -25,7 +25,7 @@ import { FromFans, GifsContext, Words, type Sub } from "./foot";
 import { GifSheet } from "./gif-sheet";
 import { joinedOf, type Joined } from "./joined";
 import { faceOf } from "./link";
-import { About, Btn, Code, CodeSheet, Leaving, Letters, Note, Over, Say } from "./kit";
+import { About, Btn, Code, CodeSheet, Leaving, LettersRow, Note, Over, Say } from "./kit";
 import { gameLine, Lobby, WHY_TV } from "./lobby";
 import { NoSeat } from "./join-in";
 import { OpenLobby } from "./open-lobby";
@@ -495,7 +495,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
         )}
         {g && (
           <>
-            <NightSheet elsewhere={elsewhere} along={along} open={tab != null} tab={tab ?? "points"} onTab={setTab} onClose={() => setTab(null)} g={g} now={now} me={seenAs} room={room} host={host} fresh={open ? [] : fresh} onOne={pick} onId={pickId} onOutAll={() => (link.send({ k: "out", who: fresh.map((w) => w.id) }), setTab(null))} onEnd={() => (end(), setTab(null))} onWatching={m.game.mode === "live" && !where.is ? () => (setTab(null), setBehind(true)) : undefined} letters={where.is && its ? <Letters code={its} teams={gameLine(m.game.teams)} /> : null} onStats={where.is ? () => (setTab(null), setSheet2("teams")) : undefined} />
+            <NightSheet elsewhere={elsewhere} along={along} open={tab != null} tab={tab ?? "points"} onTab={setTab} onClose={() => setTab(null)} g={g} now={now} me={seenAs} room={room} host={host} fresh={open ? [] : fresh} onOne={pick} onId={pickId} onOutAll={() => (link.send({ k: "out", who: fresh.map((w) => w.id) }), setTab(null))} onEnd={() => (end(), setTab(null))} onWatching={m.game.mode === "live" && !where.is ? () => (setTab(null), setBehind(true)) : undefined} letters={where.is && its ? <LettersRow code={its} teams={gameLine(m.game.teams)} /> : null} onStats={where.is ? () => (setTab(null), setSheet2("teams")) : undefined} />
             <PlayerSheet id={sheet2 && typeof sheet2 === "object" ? sheet2.man : null} n={numbers} g={g} onClose={() => setSheet2(null)} />
             <TeamsSheet open={sheet2 === "teams"} n={numbers} g={g} box={r.box} behind={g.behind > 0} onClose={() => setSheet2(null)} />
             <YourNight open={sheet2 === "night"} g={g} now={now} colour={mine?.colour ?? "#f2804b"} onClose={() => setSheet2(null)} />

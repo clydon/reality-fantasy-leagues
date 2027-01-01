@@ -3,7 +3,7 @@
 // Where you are in a public room's game (docs/design-round/watch-along-one-spec.md; the drawing: src/new/dev/watch-lab): the couch's watch along, its own parts (new/watch/parts.tsx, sheets.tsx; new/sports/game-where.tsx), over
 // the room's clock. The room counts how far behind live a television is, and everything waits that long (together.ts); so stopped is further behind with every second, and a television put to what its corner says is as far
 // behind as that moment is. Nobody's named in any of it: how many are watching, never who.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { footballLog } from "../../lib/sports/football-log";
 import { atOf, backTo, likelyAt, nextWords, onTo, WIDEST } from "../../lib/sports/tv-game";
 import { span, type Copy } from "../../lib/game/tv-clock";
@@ -45,6 +45,15 @@ export function useWhere({ g, now, on }: { g: Together | null; now: number; /** 
   const [jumps, setJumps] = useState(0);
   /** What they put in hasn't been played yet. */
   const [not, setNot] = useState(false);
+  // What was just done is said for a quarter of a minute, then the line's itself again.
+  useEffect(() => {
+    if (!moves.length && !not) return;
+    const t = setTimeout(() => {
+      setMoves([]);
+      setNot(false);
+    }, 15_000);
+    return () => clearTimeout(t);
+  }, [moves, not]);
   const settled = () => {
     setMoves([]);
     setTv(null);
@@ -124,6 +133,12 @@ export function useWhere({ g, now, on }: { g: Together | null; now: number; /** 
   // Where it'd have got to since: they may have kept up with it. Null once it's over there, which only they can say they saw; and never that it's gone to overtime.
   const ran = g.ran(now);
   const nowWords = ran.over ? null : copy === "live" ? "Go to live" : ((p) => (p && p.period > PARTS && (g.plays.at(-1)?.period ?? 0) <= PARTS ? "I kept watching" : `I’m at ${cornerAt(g, ran.at, mine.put?.to) || "the start"}`))(g.facts.plays.findLast((p) => g.timeHere(p.id) <= ran.at));
+  const pause = () => {
+    const t = Date.now();
+    g.stop(t, t);
+    // (Undo would put back a clock that's had no pause in it.)
+    setMoves([]);
+  };
   const stayed = () => {
     g.go(Date.now(), true);
     settled();
@@ -137,7 +152,7 @@ export function useWhere({ g, now, on }: { g: Together | null; now: number; /** 
   return {
     idle,
     away: g.stand === "away",
-    is: { g, copy, corner, jumps, moved, onWords, nowWords, under, sheet, openTv, back30, skip, undo: moves.length ? undo : null, stayed, pause: () => g.stop(Date.now(), Date.now()), resume: () => g.go(Date.now()), backThere: () => g.backThere(Date.now()) },
+    is: { g, copy, corner, jumps, moved, onWords, nowWords, under, sheet, openTv, back30, skip, undo: moves.length ? undo : null, stayed, pause, resume: () => g.go(Date.now()), backThere: () => g.backThere(Date.now()) },
   };
 }
 export type Where = NonNullable<ReturnType<typeof useWhere>["is"]>;

@@ -113,12 +113,12 @@ export class Together extends Alone {
   upAt = (id: string) => this.ups.get(id) ?? 0;
   toldAt = (id: string) => this.toldWhen.get(id) ?? 0;
   /** When a line reached this screen. */
-  lineAt = (l: Line) => this.came(`l${l.id}`, l.who === this.link.s.me ? l.t + Math.max(0, Math.min(FURTHEST, this.behind) - (l.b ?? 0)) * 1_000 : this.reachedAt(l.t, l.b));
+  lineAt = (l: Line) => this.cameHere(`l${l.id}`, l.who === this.link.s.me ? l.t + Math.max(0, Math.min(FURTHEST, this.behind) - (l.b ?? 0)) * 1_000 : this.reachedAt(l.t, l.b));
   /** Whoever came in, the same. */
-  joinedAt = (key: string, t: number, theirs = 0) => this.came(key, this.reachedAt(t, theirs));
+  joinedAt = (key: string, t: number, theirs = 0) => this.cameHere(key, this.reachedAt(t, theirs));
   /** Here once, it's kept when it came: paused for five minutes, everything said before that would otherwise go under every play there'd been. */
   private readonly cameAt = new Map<string, number>();
-  private came(key: string, t: number): number {
+  private cameHere(key: string, t: number): number {
     const had = this.cameAt.get(key);
     if (had != null) return had;
     if (this.at(this.lookNow) >= t) this.cameAt.set(key, t);
@@ -133,7 +133,7 @@ export class Together extends Alone {
     let i = all.length - 1;
     while (i >= 0 && !(timeOf(all[i]) <= c.at)) i--;
     const up = i < 0 ? 0 : (this.ups.get(all[i].id) ?? Infinity);
-    return { from: Math.max(c.at + Math.max(DRIP_MS, this.behind * 1_000), up), t: this.came(`f${c.sub}/${c.at}/${c.text}`, Math.max(c.at + this.behind * 1_000, up + 1)) };
+    return { from: Math.max(c.at + Math.max(DRIP_MS, this.behind * 1_000), up), t: this.cameHere(`f${c.sub}/${c.at}/${c.text}`, Math.max(c.at + this.behind * 1_000, up + 1)) };
   }
   /** Put away by you before it shut. */
   private passed = new Set<string>();
@@ -220,6 +220,11 @@ export class Together extends Alone {
       this.show(now);
     }
     this.setBehind((now - at) / 1_000, now);
+  }
+  /** How they're watching, put back as it was. */
+  setCopy(copy?: Copy, put?: Put) {
+    this.mine.copy = copy;
+    this.mine.put = put;
   }
   /** When a play got to this phone. */
   timeHere = (id: string) => this.seenAt.get(id) ?? 0;
@@ -434,7 +439,7 @@ export class Together extends Alone {
   private sync(now: number) {
     const s = this.saved;
     this.lookNow = now;
-    if (this.mode === "back") this.go(now);
+    if (this.mode === "back") this.roll(now);
     for (const p of this.plays) if (!this.ups.has(p.id)) this.ups.set(p.id, this.mode === "live" ? this.at((this.seenAt.get(p.id) ?? now) + this.behind * 1_000) : this.at(now));
     for (const c of this.link.s.calls) {
       if (s.asked.some((a) => a.q.id === c.id) || !this.real(c)) continue;
@@ -488,12 +493,12 @@ export class Together extends Alone {
   }
   /** Answers that came late, for the column: whose, to which, and when it was known here. */
   lates(now: number): { id: string; who: string; at: number }[] {
-    return this.link.s.calls.flatMap((c) => (c.said ?? []).flatMap((x) => (x.late && x.who !== this.link.s.me && this.saved.asked.some((a) => a.q.id === c.id) && this.shown(x.late, now) ? [{ id: c.id, who: x.who, at: this.came(`w${c.id}${x.who}`, x.late + this.behind * 1_000) }] : [])));
+    return this.link.s.calls.flatMap((c) => (c.said ?? []).flatMap((x) => (x.late && x.who !== this.link.s.me && this.saved.asked.some((a) => a.q.id === c.id) && this.shown(x.late, now) ? [{ id: c.id, who: x.who, at: this.cameHere(`w${c.id}${x.who}`, x.late + this.behind * 1_000) }] : [])));
   }
   private owed = (a: Asked, now: number) => ((c) => !!c && this.at(now) < this.till(c))(this.callOf(a));
 
   /** Played back: where the room's clock says the plays are. */
-  private go(now: number) {
+  private roll(now: number) {
     const run = this.link.s.meta?.run;
     if (!run?.list) return;
     const sig = `${run.list.length}:${this.averages.length}`;

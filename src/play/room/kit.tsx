@@ -78,7 +78,7 @@ export function CodeSheet({ code, teams, open, onClose, hid, onHide }: { code: s
 }
 
 /** A public room's, over who's in it: sent from there. */
-export function Letters({ code, teams }: { code: string; teams: string }) {
+export function LettersRow({ code, teams }: { code: string; teams: string }) {
   const { sent, send } = useSend(code, teams);
   return (
     <div data-letters={code} className="mb-3 flex items-center gap-3 rounded-[4px] bg-background py-2 pl-3.5 pr-2">
