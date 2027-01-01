@@ -239,10 +239,11 @@ test("its questions: one changed, one more, one taken out, and which of them it 
 });
 
 test("what a game could still have is only what it can take", () => {
-  const league = base("h2h").spec;
+  // (It comes with a captain, two of them being able to have the same one: taken out, it's one of those it could have.)
+  const league = base("h2h", { take: ["captain"] }).spec;
   const could = extrasOf(C, league, pg);
   assert.ok(could.includes("captain") && could.includes("bot"));
-  assert.ok(!extrasOf(C, base("h2h", { put: "captain" }).spec, pg).includes("captain"));
+  assert.ok(!extrasOf(C, base("h2h").spec, pg).includes("captain"));
   for (const id of could) if (id !== "bot") assert.ok(C.check(tapped(C, { spec: league, run, offered: [] }, { put: id }, pg).spec, pg).ok, id);
   assert.deepEqual(extrasOf(C, base("halves").spec, pg), []);
 });

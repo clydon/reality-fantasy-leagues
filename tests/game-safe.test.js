@@ -51,7 +51,7 @@ test("everybody's points and places, episode by episode", async () => {
 });
 
 test("a captain can be put in any time, and counts from the next one on; once one's been played with it, it's what they scored by", async () => {
-  const g = on("fantasy");
+  const g = on("fantasy", { change: (s) => Spec.withCaptain(s, 0) });
   const stood = { played: await playedOf("L", g.s) };
   assert.equal(safeOpen(g.now()).captain, true);
   assert.ok(tap(g, { put: "captain" }));

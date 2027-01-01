@@ -13,6 +13,9 @@ const Bots = require("../src/lib/game/bot-logic.js");
 const { captainAmong } = jiti("../src/lib/game/captain.ts");
 const { twistsOf } = jiti("../src/lib/game/game-twists.ts");
 const { steady } = require("./fixtures/steady-points.js");
+const C = require("../src/lib/game/start-gallery/index.js");
+const W = require("../src/lib/game/game-words/index.js");
+const { pageCtx } = jiti("../src/lib/game/capability-rows.ts");
 const A = S.ActiveRosterLogic;
 
 const CTX = {
@@ -254,6 +257,51 @@ test("where two can have the same person there's a captain, and it goes with sha
   for (const [s, why] of [[{ ...plain, rank: { by: "worth" } }, "by worth"], [{ ...plain, count: { start: 1 } }, "one starter"], [{ ...plain, get: { ...plain.get, each: 1 }, count: { best: 1 } }, "one each"], [{ ...plain, closes: "game" }, "locked a game at a time"], [{ ...plain, score: { ...plain.score, hits: "objective" } }, "each objective once"], [{ get: plain.get, count: { all: true }, score: { by: "place" } }, "how long they last"], [{ get: { by: "none" }, count: null, score: { by: "answers" } }, "questions"]]) assert.equal(G.wantsCaptain(s), false, why);
   assert.equal(times(G.captainToo({ ...on, closes: "game" }, on)), 0, "one that can't have it any more loses it");
   assert.ok(G.wantsCaptain({ get: { by: "draft", each: 3, own: "shared" }, count: { all: true }, score: { by: "stats", points: {} }, rank: { by: "total" } }), "a sport's whole team");
+});
+
+test("every way a game gets made has it on with sharing and off without: Start a game, its dials, Randomize, one typed in words, one short of castaways", () => {
+  const pg = (pool) => C.pageFacts({ ctx: { ...pageCtx({ show: "Survivor", season: 51, rulebook: "survivor" }), couch: 4, pool }, pack: { episodes: { total: 13, aired: 0, next: { number: 1 } } } }, { show: "Survivor", line: { next: 1, total: 13, rest: 0 } });
+  const page = pg(18), base = (id, p = page) => C.baseSpec(C.baseById(id), { from: 1, to: null }, p);
+  const times = (s) => s.score.captain?.times ?? 0;
+  for (const b of C.BASES) {
+    if (!b.spec) continue;
+    const s = C.baseSpec(b, { from: 1, to: null }, page);
+    for (const g of s.stages ? s.stages.map((x) => x.game).filter(Boolean) : [s]) assert.equal(times(G.fullSpec(g)), G.wantsCaptain(g) ? 2 : 0, b.id);
+  }
+  assert.deepEqual(["fantasy", "h2h", "few", "bestball", "cap"].map((id) => times(base(id))), [2, 2, 2, 2, 2]);
+  assert.deepEqual(["outlast", "market", "auction"].map((id) => times(base(id))), [0, 0, 0]);
+  // Its dials: sharing off and on again, off by itself, on by itself, the twist.
+  const own = C.setControl(base("fantasy"), "draft", "own", "exclusive", page);
+  assert.deepEqual([times(own), times(C.setControl(own, "draft", "own", "shared", page))], [0, 2]);
+  const off = C.dropChange(base("fantasy"), "captain", page);
+  assert.deepEqual([times(off), times(C.setControl(off, "size", "each", 4, page))], [0, 0]);
+  assert.equal(times(C.applyChange(own, "captain", page)), 2);
+  const rest = C.setControl(base("fantasy"), "captain", "rest", true, page);
+  assert.deepEqual([rest.score.captain, C.setControl(rest, "captain", "rest", false, page).score.captain], [{ times: 2, rest: true }, { times: 2 }]);
+  // Randomize: 200 of them.
+  let teams = 0;
+  for (let i = 0; i < 200; i++) {
+    const r = G.rollSpec({ ctx: { ...pageCtx({ show: "Survivor", season: 51, rulebook: "survivor" }), couch: 4, pool: 18 }, pack: { episodes: { total: 13, aired: 0, next: { number: 1 } } } }, {}, `captain${i}`);
+    for (const g of r.spec?.stages ? r.spec.stages.map((x) => x.game).filter(Boolean) : r.spec ? [r.spec] : []) {
+      if (!G.wantsCaptain(g)) continue;
+      teams++;
+      assert.ok(times(G.fullSpec(g)) >= 2, `roll ${i}`);
+    }
+  }
+  assert.ok(teams > 5, `${teams} shared teams`);
+});
+
+test("one typed in words has it too, unless the words say there's none", () => {
+  const made = (words) => W.checkDraft({ game: { preset: "weekly-lineup", get: { by: "draft", each: 5, order: "blind", own: "shared" }, count: { start: 3 } }, said: [{ part: "count.start", quote: "start 3" }] }, { ctx: { ...pageCtx({ show: "Survivor", season: 51, rulebook: "survivor" }), couch: 4, pool: 18 }, words }).spec;
+  assert.deepEqual(made("everyone picks 5 in secret, start 3").score.captain, { times: 2 });
+  assert.equal(G.fullSpec(made("everyone picks 5 in secret, start 3, no captain")).score.captain, undefined);
+});
+
+test("a draft the app turns to shared, for there aren't enough to go round, gets its captain with it", () => {
+  const s = league({ preset: "weekly-lineup", get: { by: "draft", each: 5, order: "snake", own: "exclusive" }, count: { start: 2 }, score: { by: "moments", points: null }, extras: { draft: { at: null, timer: 0, away: "wait", opens: "start" } } });
+  assert.equal(G.specOf(s.settings).score.captain, undefined);
+  assert.equal(S.settleDraftShare(s).was, "snake");
+  assert.deepEqual([S.gameOf(s).get.own, G.specOf(s.settings).score.captain], ["shared", { times: 2 }]);
 });
 
 test("what a screen works out before it's saved is what the server says", () => {

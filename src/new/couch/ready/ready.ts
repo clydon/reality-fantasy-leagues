@@ -72,7 +72,7 @@ export function sharedDraft(gm: GM, spec: Spec, base: Base): Spec {
   if (s.get?.by !== "draft" || s.get.own === "shared" || s.get.budget || s.get.across || (s.get.order && s.get.order !== "snake")) return spec;
   // As many each as the game's own way has it: only an exclusive draft had to be cut to the cast.
   const each = base.spec ? (gm.expand(base.spec) as Loose).get?.each : null;
-  return { ...spec, get: { ...(s.get as Record<string, unknown>), own: "shared", order: "blind", ...(each ? { each } : {}) } } as Spec;
+  return gm.captainToo({ ...spec, get: { ...(s.get as Record<string, unknown>), own: "shared", order: "blind", ...(each ? { each } : {}) } } as Spec, spec);
 }
 
 /** A kind's one line on a show watched at your own pace: by the episode, never the week ("Pick who stays, once an episode."). */

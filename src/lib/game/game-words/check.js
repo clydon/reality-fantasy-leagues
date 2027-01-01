@@ -578,6 +578,9 @@ function quoted(wordsPlain, quote) {
   return true;
 }
 
+/** Their words for a game with no captain in it. */
+const NO_CAPTAIN = /\b(no|without(?: an?| any)?|skip the|drop the|leave out the) captains?\b/i;
+
 /**
  * The draft to a game. `ctx`: what the page's show can settle (game-spec SpecContext); `pack`: the context pack the bot was given
  * (pack.js packOf); `words`: what they typed (said quotes are checked against it); `kind`: 'show' or 'sport'.
@@ -747,6 +750,14 @@ function checkDraft(draft, { ctx = null, pack = null, words = '', kind, carry = 
     }
     const none = noScreen(spec);
     if (none) fix.problems.push({ at: none.at, problem: none.why });
+  }
+  // Where two of you can have the same castaway, each of you has a captain (BACKLOG 1186), unless their words say there's none.
+  if (!fix.problems.length && !result.waits.length && !NO_CAPTAIN.test(words)) {
+    const captained = schema.captainToo(spec);
+    if (captained !== spec && !specProblems(captained, ctx).length) {
+      spec = captained;
+      result.assumed.push({ part: 'score.captain', value: null, why: 'two of them can have the same one, so each team has a captain', by: 'check' });
+    }
   }
   result.problems = fix.problems;
   result.spec = spec;

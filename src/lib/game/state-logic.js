@@ -8048,7 +8048,8 @@ class RosterLogic {
     if(!teams || Spec.covers({ pool, people: teams, each })) return null;
     const next = { ...g, get: { ...g.get, own: 'shared', order: g.get.order === 'draw' ? 'draw' : 'blind' } };
     if(!Spec.waiversFit(next)) next.extras = { ...g.extras, waivers: null };
-    if(RosterLogic.setGame(state, next).length) return null;
+    // Shared now, so each of you has a captain (1186).
+    if(RosterLogic.setGame(state, Spec.captainToo(next, g)).length) return null;
     return { was: g.get.order, pool, teams, each };
   }
   // A game that asks by phase (A7, AnswerLogic.byPhase) records what it needs of the season's phases, as a start at a phase

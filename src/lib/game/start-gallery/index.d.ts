@@ -184,6 +184,8 @@ export function check(spec: Spec, pg: PageFacts): Verdict;
 export function baseById(id: string): Base | null;
 /** The moments only the couch can say that the rulebook scores and this game leaves out of its points: said on its Scoring page. */
 export function leftOut(spec: Spec, pg: PageFacts): { id: string; label?: string }[];
+/** A game as it's made or changed (`was`: before the change), its captain coming with sharing and going with it: game-spec captainToo (BACKLOG 1186). For a change made by hand, outside the catalogue's own. */
+export function captainToo(spec: Spec, was?: Spec | null): Spec;
 export function baseSpec(base: Base, span: { from: number | { phase: string }; to: number | { phase: string } | null } | null, pg?: PageFacts, moment?: string): Spec | null;
 /** Whether a game is about who goes home or who's left and nothing else in it moves: of a game as fitted to a season, what happens in it there; of a kind's own, what its words are about. */
 export function aboutLeaving(spec: Spec | undefined | null): boolean;

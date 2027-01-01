@@ -13,7 +13,7 @@ import { kindOf, locksByGame, nextSpan, spanChoices, spanEnds, spanName, type Sp
 
 export { locksByGame };
 import type { LeagueState } from "@/lib/game/types";
-import { MAX_BENCH, MAX_STARTERS, MAX_TEAM, NO_WAIVERS, waiversFit } from "@/lib/game/game-spec/index.js";
+import { captainToo, MAX_BENCH, MAX_STARTERS, MAX_TEAM, NO_WAIVERS, waiversFit } from "@/lib/game/game-spec/index.js";
 import type { GameSpec, Question, SpecContext } from "@/lib/game/game-spec/index.js";
 import { chosenQuestions, questionChoices, type QuestionChoice } from "@/lib/game/question-choices";
 import { contextOf, questionBook } from "./answers";
@@ -801,7 +801,11 @@ export async function startGame(
       const spec: GameSpec = { ...StateLogic.gameOf(s), span: { from: phase ? { phase: phase.id } : opts.from, to } };
       if (opts.kind === "sport") {
         // The draft of athletes: everyone drafts from the whole grid (the blind draft), and a pool pick survives by scoring.
-        if (spec.get.by === "draft") spec.get = { ...spec.get, own: "shared", order: "blind" };
+        if (spec.get.by === "draft") {
+          spec.get = { ...spec.get, own: "shared", order: "blind" };
+          // Everybody can have anybody, so each of you has a captain (BACKLOG 1186).
+          spec.score = captainToo(spec).score;
+        }
         if (spec.score.by === "survive") spec.score = { ...spec.score, means: "scores" };
       }
       // At your own pace each game keeps its ownership (docs/PLAN-own-pace-games.md): Weekly Lineup's shared teams are picked by

@@ -9,6 +9,7 @@ const W = jiti("../src/lib/sports/game-ways.ts");
 const { sportPageContext } = jiti("../src/lib/sports/page.ts");
 const C = require("../src/lib/game/start-gallery/index.js");
 const SP = require("../src/lib/game/start-gallery/sports.js");
+const G = require("../src/lib/game/game-spec/index.js");
 const NFL = "football/nfl";
 sportPageContext(NFL, { part: { singular: "week", plural: "weeks" } });
 const draft = () => SP.sportSpec(SP.sportBase("sp-game-draft"), NFL, { from: 1, to: 1 });
@@ -44,11 +45,27 @@ test("a place nobody can score from goes with what counted for it", () => {
 });
 
 test("a captain, where a team's points add up", () => {
-  const s = draft();
+  const s = W.withCaptain(draft(), 0);
   assert.equal(W.captainTimes(s), 0);
   assert.equal(W.captainTimes(W.withCaptain(s, 1.5)), 1.5);
   assert.deepEqual(W.withCaptain(W.withCaptain(s, 2), 0), s);
+  const twist = { ...s, score: { ...s.score, captain: { times: 2, rest: true } } };
+  assert.deepEqual(W.withCaptain(twist, 3).score.captain, { times: 3, rest: true }, "nobody twice in a row stays on");
   assert.equal(W.captainTimes(SP.sportSpec(SP.sportBase("sp-props"), NFL, { from: 1, to: 1 })), null);
   assert.equal(C.kindOf(s), "draft");
   assert.equal(W.captainTimes(SP.sportSpec(SP.sportBase("sp-league"), NFL, { from: 1, to: null })), null, "a lineup that locks a game at a time can't have one");
+});
+
+test("a captain: this file's rule is the engine's own (it's written out here to keep the engine off the phone)", () => {
+  let n = 0;
+  for (const base of SP.SPORT_BASES) {
+    for (const own of ["shared", "exclusive"]) for (const count of [null, { all: true }, { best: 2 }, { start: 2 }]) for (const closes of ["start", "game"]) {
+      const made = SP.sportSpec(base, NFL, { from: 1, to: 1 });
+      if (!made || made.stages || made.get?.by !== "draft") continue;
+      const s = { ...made, get: { ...made.get, own }, count: count ?? made.count, closes };
+      assert.equal(W.captainTimes(s) !== null, G.canCaptain(s), `${base.id} ${JSON.stringify([own, count, closes])}`);
+      n++;
+    }
+  }
+  assert.ok(n > 30, `${n} games asked`);
 });

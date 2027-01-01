@@ -134,7 +134,7 @@ export function shortOf(on: On, x: Setting): { title: string; line: string; shar
   return {
     title: "Not enough players",
     line: `${small.seats} of you × ${small.each}, and ${whosePossessive(whose!)} ${small.pool}`,
-    share: { ...x, g: { ...x.g, spec: { ...spec, get: { ...get, own: "shared", order: "blind" } } as Spec } },
+    share: { ...x, g: { ...x.g, spec: on.gm.captainToo({ ...spec, get: { ...get, own: "shared", order: "blind" } } as Spec, spec) } },
   };
 }
 /** Somebody behind, who'd miss a move the way it's played now: who, and whether it can wait for them. */

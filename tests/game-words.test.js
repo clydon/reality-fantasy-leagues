@@ -209,7 +209,8 @@ test("our check on the bank's hand-written cases: each mistake a question or a c
     const e = c.expect;
     assert.equal(r.state, e.state, `${c.id} (${c.note}): its state`);
     if (e.state === "unreadable") continue;
-    if (e.spec) assert.deepEqual(r.spec, e.spec, `${c.id}: the spec`);
+    // (With the captain a team two can share comes with, where their words didn't say: BACKLOG 1186.)
+    if (e.spec) assert.deepEqual(r.spec, S.captainToo(e.spec), `${c.id}: the spec`);
     if (e.asks) assert.deepEqual(r.ask.map((a) => a.part).sort(), e.asks.slice().sort(), `${c.id}: what's asked`);
     if (e.fixed) assert.deepEqual(r.fixed.map((f) => f.part), e.fixed, `${c.id}: what our check changed`);
     if (e.dropped) assert.deepEqual(r.dropped.map((d) => d.part), e.dropped, `${c.id}: what was dropped`);
@@ -262,7 +263,7 @@ test("every request the engine plays, drafted ideally, comes back the same game:
     n++;
     const r = W.checkAnswer(JSON.stringify(B.idealDraft(row)), B.checkOpts(row.page, row.words, ctx));
     assert.equal(r.state, "game", `${row.id}: ${JSON.stringify({ ask: r.ask, dropped: r.dropped, fixed: r.fixed })}`);
-    assert.deepEqual(r.spec, row.spec, row.id);
+    assert.deepEqual(r.spec, S.captainToo(row.spec), row.id);
     // The same words make the same game.
     assert.deepEqual(W.checkAnswer(JSON.stringify(B.idealDraft(row)), B.checkOpts(row.page, row.words, ctx)).spec, r.spec);
   }

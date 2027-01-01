@@ -194,7 +194,7 @@ const WORDS = {
   'multiply.on': {
     what: 'what a multiplier is keyed on',
     values: {
-      captain: 'a captain: one starter named each episode (score.captain { times })',
+      captain: 'a captain: one of a team (score.captain { times })',
       when: 'when it happens (score.times)',
       joined: 'how a holding joined your team (score.multiply)',
       legs: "a parlay's legs, all right (score.parlays [{ of, times }])",
@@ -285,7 +285,7 @@ const FIELDS = {
   'count.best': 'your best n each episode, worked out for you',
   'score.points': "moments: { momentId: points } over the rulebook's own (negative takes points away; null is the rulebook's own); lines and a pool: the points a line or a right pick",
   'score.only': "a list of the show's moment ids: only they count",
-  'score.captain': '{ times }: one starter named each episode scores that many times (a lineup)',
+  'score.captain': "{ times }: one of each team scores that many times; shared teams get one (×2) unless told not to; rest: true: never the same one twice running",
   'score.times': '[{ times, episode | from (to) | phase | finale: true }]: when points multiply (half is 0.5)',
   'score.multiply': "[{ joined, times }]: how a holding joined multiplies what it earns while it's yours; times a number (not 1) or, for a pickup, a replacement or a swap, a list for the first, the second and so on ([0.5, 0.25])",
   'score.reverse': 'true: an Outlast in reverse, the earlier they go home the more',

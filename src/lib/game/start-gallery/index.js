@@ -494,6 +494,8 @@ function baseSpec(base, span, pg, moment) {
   // How a draft was fitted to who's left: the screen's note (Your team's line), never part of the game.
   const fitted = pg ? fitCouch(s, pg) : null;
   if (pg) s = fitCouchWord(s, pg);
+  // Where two of you can have the same castaway, each of you has a captain (BACKLOG 1186), the draft just turned to sharing for want of castaways too.
+  s = S.captainToo(s);
   if (fitted) Object.defineProperty(s, '__fitted', { value: fitted, enumerable: false });
   // No new game has side bets (BACKLOG 607), whatever its preset carried.
   noSideBets(s);
@@ -1686,13 +1688,21 @@ const CHANGES = [
     off: (s) => ({ ...s, ask: asks(s).map((q) => { const { book, ...x } = q; void book; return x; }) }),
   },
   {
-    id: 'captain', row: 'scoring', kinds: ['draft'], name: 'A captain', line: 'One of yours scores double each week', icon: 'crown',
+    id: 'captain', row: 'scoring', kinds: ['draft'], name: 'A captain', line: 'One of yours scores double', icon: 'crown',
     homes: { 'multiply.on': ['captain'] },
-    fits: (s) => fitsOr(T.captain.fits(s), 'A captain goes with choosing who plays'),
+    fits: (s) => fitsOr(S.canCaptain(s), 'A captain goes with a team that wins on points'),
     on: (s) => isObj(s.score) && isObj(s.score.captain),
-    apply: (s) => ({ ...s, score: { ...s.score, captain: { times: 2 } } }),
-    off: (s) => ({ ...s, score: Object.fromEntries(Object.entries(s.score).filter(([k]) => k !== 'captain')) }),
-    controls: [chips('times', 'Scores', [[1.5, '×1.5'], [2, '×2'], [3, '×3']], { min: 1.5, max: S.MAX_TIMES, step: 0.5 }, 2, field('score.captain.times', 2))],
+    apply: (s) => S.withCaptain(s, S.CAPTAIN_TIMES),
+    off: (s) => S.withCaptain(s, 0),
+    controls: [
+      chips('times', 'Scores', [[1.5, '×1.5'], [2, '×2'], [3, '×3']], { min: 1.5, max: S.MAX_TIMES, step: 0.5 }, S.CAPTAIN_TIMES, field('score.captain.times', S.CAPTAIN_TIMES)),
+      // The twist (BACKLOG 1186): off unless it's turned on.
+      toggle('rest', 'A new captain each time', false, {
+        when: (s) => !(s.span && s.span.from === s.span.to),
+        read: (s) => isObj(s.score.captain) && s.score.captain.rest === true,
+        write: (s, v) => { const { rest, ...captain } = s.score.captain; void rest; return { ...s, score: { ...s.score, captain: v ? { ...captain, rest: true } : captain } }; },
+      }),
+    ],
   },
   {
     id: 'times', row: 'scoring', kinds: ['draft', 'pick'], name: 'Points multiply', line: 'The finale, an episode or a stage counts more', icon: 'times',
@@ -2797,7 +2807,7 @@ function botsFit(s) {
 function applyChange(spec, id, pg) {
   const c = changeById(id);
   if (!c || !c.apply) return spec;
-  return inSteps(clone(spec), !!(pg && pg.sport), (s) => fitCouchWord(c.apply(s, pg), pg));
+  return S.captainToo(inSteps(clone(spec), !!(pg && pg.sport), (s) => fitCouchWord(c.apply(s, pg), pg)), spec);
 }
 /** Whether a change could be put in: this game hasn't got it, and with it, it's a game that works. */
 function canPut(spec, id, pg) {
@@ -2814,9 +2824,10 @@ function dropChange(spec, id, pg) {
   const c = changeById(id);
   if (!c) return spec;
   const sport = !!(pg && pg.sport);
-  if (c.off) return inSteps(clone(spec), sport, (s) => fitCouchWord(c.off(s, pg), pg));
+  // (A captain comes with sharing and goes with it, whatever was tapped: game-spec captainToo. Taken off, or put on, by itself, it stays so.)
+  if (c.off) return S.captainToo(inSteps(clone(spec), sport, (s) => fitCouchWord(c.off(s, pg), pg)), spec);
   const first = CHANGES.find((x) => x.row === c.row && x.apply);
-  return first ? inSteps(clone(spec), sport, (s) => fitCouchWord(first.apply(s, pg), pg)) : spec;
+  return first ? S.captainToo(inSteps(clone(spec), sport, (s) => fitCouchWord(first.apply(s, pg), pg)), spec) : spec;
 }
 /** One control set on a change that's on. */
 function setControl(spec, id, controlId, value, pg) {
@@ -2825,7 +2836,7 @@ function setControl(spec, id, controlId, value, pg) {
   if (!k || !takesShape(k, value)) return spec;
   // Put where it is already, nothing changes (a way to play written again would have taken what was set beside it back to its start).
   if (c.on && c.on(spec, pg) && k.read && value !== null && typeof value !== 'object' && k.read(spec, pg) === value) return spec;
-  return keptBeside(spec, fitCouchWord(k.write(clone(spec), value, pg), pg), !!(pg && pg.sport));
+  return S.captainToo(keptBeside(spec, fitCouchWord(k.write(clone(spec), value, pg), pg), !!(pg && pg.sport)), spec);
 }
 /** What a row says on the base's screen: its changes that are on, each in its own words. */
 function rowLine(row, spec, pg) {
@@ -2927,5 +2938,6 @@ module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
   kindOf, expand, pageFacts, check, baseById, baseSpec, leftOut, galleryFor, aboutLeaving, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets, everybodyPaired,
   searchKnown, botsFit, couchOf, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
+  captainToo: S.captainToo,
   limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, canPut, ownQuestion, momentFor, addOwnQuestion, OWN_ANSWERS, bankExample,
 };

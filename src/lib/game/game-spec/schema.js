@@ -4626,10 +4626,12 @@ function captainToo(s, was) {
     });
     return stages.some((x, i) => x !== s.stages[i]) ? { ...s, stages } : s;
   }
-  const has = isObj(s) && isObj(s.score) && s.score.captain !== undefined;
-  if (has && !canCaptain(s)) return withCaptain(s, 0);
-  const now = wantsCaptain(s), before = was ? wantsCaptain(was) : false;
-  if (now && !before && !has) return withCaptain(s, CAPTAIN_TIMES);
+  if (!isObj(s)) return s;
+  // (What a spec leaves to its preset, read whole.)
+  const full = fullSpec(s), has = isObj(full.score) && full.score.captain !== undefined;
+  if (has && !canCaptain(full)) return withCaptain(s, 0);
+  const now = wantsCaptain(full), before = isObj(was) ? wantsCaptain(fullSpec(was)) : false;
+  if (now && !before && !has) return withCaptain(isObj(s.score) ? s : { ...s, score: full.score }, CAPTAIN_TIMES);
   return has && before && !now ? withCaptain(s, 0) : s;
 }
 

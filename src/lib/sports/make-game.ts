@@ -534,7 +534,8 @@ export function makeSpec(league: string, ask: MakeAsk): { spec: Record<string, u
     const turns = ask.how === "draft";
     const get = turns ? { by: "draft", each: n, order: "snake", own: "exclusive" } : { by: "draft", each: n, order: "blind", own: "shared" };
     const room = turns ? { extras: { draft: { at: null, timer: 60, away: "queue" } } } : {};
-    return { spec: { spec: 1, pool: { of: "cast", where: c.who === "hitter" ? { positions: ["batters"] } : c.who === "pitcher" ? { positions: ["pitchers"] } : null }, get, count: { all: true }, score: { by: "stats", points: c.points }, rank: { by: "total" }, closes: "start", ...room, ...part } };
+    // (Each of you picking from everybody, two can have the same players: so each has a captain, where there's more than one to have. BACKLOG 1186.)
+    return { spec: { spec: 1, pool: { of: "cast", where: c.who === "hitter" ? { positions: ["batters"] } : c.who === "pitcher" ? { positions: ["pitchers"] } : null }, get, count: { all: true }, score: { by: "stats", points: c.points, ...(turns || n < 2 ? {} : { captain: { times: 2 } }) }, rank: { by: "total" }, closes: "start", ...room, ...part } };
   }
   const w = wordsOk(ask.words);
   if (!w) return { why: "Say when" };
