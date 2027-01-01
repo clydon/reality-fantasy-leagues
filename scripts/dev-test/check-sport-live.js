@@ -279,7 +279,7 @@ const check = (ok, what, detail = "") => {
     check(Math.abs(m3 - m1 - (w3 - w1)) < 2500, `away: reopened, still on your clock, as far on as the time away (${Math.round((m3 - m1) / 1000)} s in ${Math.round((w3 - w1) / 1000)} s)`);
     if (SPORT !== "mlb") {
       // Further in (Q2 2:00): the read goes on, a "more" piece at a time (/api/morechildren), to just past you.
-      await tv.set(p, { part: SECOND, clock: "2:00" });
+      await tv.set(p, { part: 2, clock: "2:00" });
       await p.waitForTimeout(25000);
       const later = await thread();
       check(world.reddit.asked.includes("/api/morechildren") && later.unread < early.unread, `sync: further in, the read goes on (${early.unread - later.unread} more, ${later.unread} unread)`);

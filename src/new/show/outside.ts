@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { broadcastAt, clockAt, copyAt, runtimeText, type Clock } from "@/lib/game/watch-along";
+import { airSaid, broadcastAt, clockAt, copyAt, runtimeText, type AirSaid, type Clock } from "@/lib/game/watch-along";
 import type { RedditComment } from "@/lib/server/reddit";
 import { REDDIT_DELAY } from "@/lib/sports/reddit-delay";
 import { cameIn, firstOf, intoFor, type Stood } from "@/lib/talk";
@@ -82,7 +82,8 @@ export function useOutside(o: {
   const [silenced] = useSilenced();
   const off = amount === "off";
   // Behind live (your own clock), the kept copy around your place (whole minutes, from the airtime the first read gave); live, the newest.
-  const [air, setAir] = useState<number | null>(null);
+  const [airHeard, setAirHeard] = useState<AirSaid | null>(null);
+  const air = airHeard?.at ?? null;
   const win = air != null && !live ? redditWindow(air + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs)) : o.lag > LAG_LIVE ? redditWindow(o.now - o.lag) : null;
   const place = { season: seasonId, n };
   const added = useRedditAdded(place, o.theirs, o.open, o.just);
@@ -92,7 +93,8 @@ export function useOutside(o: {
   const [first] = useState<OpenAt>(() => ({ into: intoFor(broadcastAt(o.firstAt(), runtimeMs, copyMs), REDDIT_DELAY) }));
   const thread = useRedditThread(place, { at: !o.open ? null : on && mark ? mark : first, on: on && !covered, win, every: 20_000, added });
   const read = thread.read;
-  if (read?.airAt != null && read.airAt !== air) setAir(read.airAt);
+  const aired = airSaid(airHeard, read?.airAt, thread.readAt);
+  if (aired !== airHeard) setAirHeard(aired);
 
   const text = useRedditText();
   // Hide names (Settings): the season's cast (everyone it's had, read with the thread) covered in the comments.

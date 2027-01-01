@@ -143,6 +143,11 @@ export const runClock = (c: Clock, now: number): Clock => (c.since === null ? { 
 export const stopClock = (c: Clock, now: number): Clock => ({ ...c, at: clockAt(c, now), since: null });
 /** At another pace from now on. */
 export const paceClock = (c: Clock, now: number, pace: number): Clock => ({ at: clockAt(c, now), since: c.since === null ? null : now, ...(pace !== 1 && { pace }) });
+/** When it went out, as a read of its thread last said, and when that read came in. */
+export type AirSaid = { at: number; of: number };
+/** ...and another read's word on it: the later of the two holds. The reads are kept by the time they were asked around, which is itself worked out from this, so after the time's been corrected two of
+ *  them can each send a phone back to the other; an older one never does. */
+export const airSaid = (was: AirSaid | null, at: number | null | undefined, of: number): AirSaid | null => (at == null || at === was?.at || (was && of <= was.of) ? was : { at, of });
 /** Moved by `byMs` (−10 s, +10 s) or set to `toMs`, running on if it was. */
 export const moveClock = (c: Clock, now: number, to: { byMs: number } | { toMs: number }): Clock => {
   const at = Math.min(MAX_RUNTIME_MS, Math.max(0, "toMs" in to ? to.toMs : clockAt(c, now) + to.byMs));

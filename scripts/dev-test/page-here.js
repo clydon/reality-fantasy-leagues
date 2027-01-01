@@ -194,7 +194,14 @@ const ENTRY = `
   // A fault says which part of the page it was in, and whether React got over it by itself.
   const fault = (how) => (e, info) => {
     const said = e instanceof Error ? e : new Error(String(e));
-    said.stack = how + ": " + said.message + (info?.componentStack ?? "").split("\\n").slice(0, 14).join("\\n").replace(/ \\(http[^)]*\\)/g, "");
+    said.stack = how + ": " + said.message + "\\n    at " + how + (info?.componentStack ?? "").split("\\n").slice(0, 14).join("\\n").replace(/ \\(http[^)]*\\)/g, "");
+    if (/#301|Too many re-renders/.test(said.message) && globalThis.__SET) {
+      const src = new XMLHttpRequest();
+      src.open("GET", "/page.js", false);
+      src.send();
+      const lines = src.responseText.split("\\n");
+      said.stack = said.stack.replace("\\n", "\\n    at set by " + globalThis.__SET.replace(/\\(?http[^ ]*?page\\.js:(\\d+):\\d+\\)?/g, (x, n) => "[" + lines[n - 1].trim().slice(0, 260) + "]") + "\\n");
+    }
     how === "caught" ? console.error(said.stack) : reportError(said);
   };
   createRoot(document.getElementById("root"), { onUncaughtError: fault("the page went down"), onCaughtError: fault("caught"), onRecoverableError: fault("got over") }).render(
@@ -239,7 +246,9 @@ async function build() {
   // (Tailwind looks for the classes in use where it's run: another checkout's have to be named, or what only it has comes out unstyled.)
   const theirs = ROOT === HERE ? "" : `\n@source "${ROOT.replace(/\\/g, "/")}/src/**/*.{ts,tsx}";`;
   const css = require("postcss")([require("@tailwindcss/postcss")({ base: fs.existsSync(path.join(ROOT, "package.json")) ? ROOT : HERE })]).process(`${read(from)}\n${read(path.join(ROOT, "src", "app", "(new)", "new.css"))}\n${[...brought].map(read).join("\n")}${theirs}`, { from, to: path.join(ROOT, "page-here.css") });
-  return { js: js.outputFiles[0].text, css: (await css).css };
+  // Which line set something while its page was being drawn, kept for a fault to say: React says only that there were too many.
+  const text = js.outputFiles[0].text.replace(/function enqueueRenderPhaseUpdate\(\w+, \w+\) \{/, (x) => `${x} globalThis.__SET = new Error().stack.split("\\n").slice(2, 5).map((l) => l.trim()).join(" < ");`);
+  return { js: text, css: (await css).css };
 }
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2" };
