@@ -17,11 +17,11 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.68, 287e6e196, December 31, 2026, 7:11 PM ET)
+## Live (production = release 5.69, ce7b082aa, December 31, 2026, 7:30 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
 - **Results that can't be true wait: live since 5.68, December 31** (`src/lib/game/results-sanity.js`, `-rules.js`; `src/lib/server/results-odd.ts`). The rules are about a contest and a vote, never about a show. What it doesn't do yet is under 1173 in BACKLOG.md.
-- **A show's points are twice as big, and Survivor's finish is chosen by hand: live since 5.67, December 31** (`src/lib/game/formats/scale.js`, migration 0559). One place says how big a show's points are; what's kept says which size it's in (`points_scale`), so nothing's doubled twice. A number a person chose for good is marked (`momentNotes.fixed`) and no pass moves it: how the next known shows get theirs, BACKLOG 1183. An advantage pays for what it did, read from the votes.
+- **A show's points are twice as big, and Survivor's finish is chosen by hand: live since 5.67, December 31** (`src/lib/game/formats/scale.js`, migration 0559). One place says how big a show's points are; what's kept says which size it's in (`points_scale`), so nothing's doubled twice. A number a person chose for good is marked (`momentNotes.fixed`) and no pass moves it. Survivor's are, on every season's list, since 5.69 (`0560_survivor_worked_out.sql`): the next known show is one file like it, BACKLOG 1183. An advantage pays for what it did, read from the votes.
 - **What moments are worth: live since 5.64, December 30** (`src/lib/game/formats/moment-worth.js`, `src/lib/server/follow-prices.ts`, `db/prices.js`). Our own moments have set prices and an AI prices only what it adds; rarity is counted from results; points go by the person's own side where roles are secret; what always comes together is priced as one. The user's rule: every different fact kept, the same fact never twice, then judge the points. What's left: BACKLOG 1168.
 - **Votes that can't be true aren't taken in, and one thing that happens scores once: live since 5.62, December 30** (`src/lib/game/formats/votes.js`, `for-all.js`, `rulebook-research.js`; `scripts/dev-test/vote-checks.js`, `moment-pairs.js`, `season-standings.js`). The Traitors Australia 3 put right by 0556. Score it offers a show's exits by its own names, and asks which where there are several.
   - *One thing that kept everybody safe* (5.63): the episode ask says whether it was one for all or one each, and it's held back as unknown unless each got one. Right on ChatGPT three times out of three.

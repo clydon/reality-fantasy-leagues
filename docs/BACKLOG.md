@@ -145,7 +145,7 @@ What the user sends from December 28 on, in their words, written down and not lo
     **Seen already, at the doubled prices, the winner's last night against the best other night:** The Challenge 1.8 times (41 seasons), its spin-offs 2.8 to 3.3 (8 seasons), Australian Survivor 2.0 (14 seasons; the same finale as Survivor, so its numbers likely carry over). One season each of The Traitors and Dancing with the Stars is too few to say.
     **Order to try:** Australian Survivor, The Challenge, The Traitors, Big Brother, then whatever people start games on (The Amazing Race, The Bachelor, Drag Race, Top Chef, Dancing with the Stars). A number chosen this way is kept by `momentNotes.fixed` (5.67): no automatic pass moves it.
     **How the next one is done:** one short migration like 0560: its numbers by moment id, in points, put in `prices_to_follow.sets` for every season's list of that show; the app marks them chosen and its games follow (a new season of a researched show starts from its last one).
-    If the show has a rulebook in the code (Survivor, The Traitors, The Challenge), the same numbers go there too, marked `fixed`, with a test like "Survivor worked out by hand" (tests/prices.test.js). **Survivor's whole list is done this way** (December 31): Season 51's numbers, on the default and all 51 seasons. With 1168. [M a show · data]
+    If the show has a rulebook in the code (Survivor, The Traitors, The Challenge), the same numbers go there too, marked `fixed`, with a test like "Survivor worked out by hand" (tests/prices.test.js). **Survivor's whole list is done this way** (live in 5.69, December 31): Season 51's numbers, on the default and all 51 seasons. With 1168. [M a show · data]
 <!-- thursday: new ones go above this line -->
 
 ---

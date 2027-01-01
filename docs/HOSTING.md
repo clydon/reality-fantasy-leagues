@@ -1243,6 +1243,13 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 31 7:30 PM ET, on the user's word ("apply the survivor change as the default scoring (include our added scoring moments)"; `ce7b082aa`, branch `survivor-default`, migration 0560; the same Worker): release 5.69, Season 51's numbers are every Survivor season's.** 6,147 tests: 6,142 pass, 5 skipped, none failed.
+  - **One number a moment, chosen by hand, however a game's drafted** (the format in `src/lib/game/formats/survivor.js` and the blocks beside it), and on every list the show has, for the moments that season had. A season's twist of its own is still priced by the app; Australian Survivor and every other show are as they were.
+  - **0560** writes the numbers as data and asks for the show's 51 lists to be gone over once by the app itself, with no notice to anybody. On a copy of what's live: 51 lists in 19 s, none failed, nothing in anybody's notifications. On the live site, by hand straight after: 61 s, 7 s, then nothing left; no trouble in the log.
+  - **Checked against what was live, game by game** (`golden-copy.js --before-db --totals`, then `--views`): nobody's points or place moves, and all 31 sports games read the same on every screen. In the couch's two Survivor 51 games that don't go by points, a person's page says a found idol is 6, as the third does, where it said 5.
+  - **The engine's own tests** count with worths of their own now (`tests/fixtures/steady-points.js`), so a show's numbers can be changed without touching them.
+  - **Way back:** rollback.sh for the app. The lists by Neon's history, to before 7:30 PM ET.
+
 - **December 31 7:11 PM ET, on the standing word (`287e6e196`, branch `small-stats`; no database change, the same Worker): release 5.68, the first batch of the notes from the low-token days: stats, people and results.** 6,146 tests: 6,140 pass, 5 skipped, and one that failed on this PC only, its stand-in server given a port nothing can reach (it passes by itself; those six files take their ports from `scripts/dev-test/listen.js` now).
   - **Results that can't be true wait for a person** (1173, `src/lib/game/results-sanity.js`): two people winning a contest one person wins, somebody first and second in it, more jury votes than jurors. What's only unusual (a night far bigger than that person's others) counts, and sits under Worth a look on the desk. Over the 1,743 nights on a copy of what's live: none impossible, 24 worth a look.
   - **Asking about an episode again saves nothing wrong with one tap** (1172): nothing's ticked for you where the new answer disagrees with what's there, both sides are shown, Tell players starts off.
