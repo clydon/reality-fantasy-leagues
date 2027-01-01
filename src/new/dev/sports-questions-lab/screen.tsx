@@ -192,7 +192,6 @@ function Ask({ g, up, upto, place, onAnswer, onSkip }: { g: Night; up: Up; upto:
         waiting={(up.waiting ?? []).map((who) => ({ who, name: nameOf(who) }))}
         told={right ? { right: right === "off" ? null : right, fact: factOf(g, up.q, upto), points } : null}
         onAnswer={onAnswer ?? (() => {})}
-        onSize={() => {}}
         onSkip={onSkip ?? (() => {})}
       />
     </div>
