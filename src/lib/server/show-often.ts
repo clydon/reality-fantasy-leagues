@@ -35,7 +35,7 @@ async function read(seasonId: string, mark: number): Promise<Often | null> {
   );
   const ids = before.length ? before.map((x) => x.id) : [seasonId];
   const through = before.length ? null : upTo(mark);
-  const [{ rows: books }, { rows: cast }, { rows }] = await Promise.all([
+  const [{ rows: books }, { rows: cast }, { rows }, { rows: aired }] = await Promise.all([
     pool.query<{ id: string; blocks: unknown; aliases: unknown; implied: unknown }>("SELECT b.id, r.blocks, r.aliases, r.compiled->'rules'->'implied' AS implied FROM show_seasons b JOIN rulebooks r ON r.id = b.rulebook_id WHERE b.id = ANY($1) AND r.blocks IS NOT NULL", [ids]),
     pool.query<{ id: string; name: string }>(`SELECT season_id AS id, name FROM season_cast c WHERE season_id = ANY($1) AND ${through === null ? "true" : SHOWN("c", "$2")}`, through === null ? [ids] : [ids, through]),
     pool.query<{ id: string } & Counted["rows"][number]>(
@@ -43,12 +43,14 @@ async function read(seasonId: string, mark: number): Promise<Often | null> {
          FROM season_decisions WHERE season_id = ANY($1) AND status = 'accepted' AND kind IN ('event', 'elimination') AND (units IS NULL OR units > 0) AND ($2::int IS NULL OR episode_number <= $2)`,
       [ids, through]
     ),
+    pool.query<{ id: string; n: number; at: Date }>("SELECT season_id AS id, number AS n, air_at AS at FROM season_episodes WHERE season_id = ANY($1) AND air_at IS NOT NULL AND ($2::int IS NULL OR number <= $2)", [ids, through]),
   ]);
   return oftenFrom(
     books.map((b) => ({
       book: { blocks: b.blocks, aliases: b.aliases, implied: b.implied },
       cast: cast.filter((c) => c.id === b.id).map((c) => c.name),
       rows: rows.filter((r) => r.id === b.id),
+      on: Object.fromEntries(aired.filter((a) => a.id === b.id).map((a) => [a.n, a.at.getTime()])),
       // (Seen as far as its results go, which may be short of the mark: an episode that's aired with nothing said of it yet counts for nothing.)
       ...(through === null ? {} : { through: Math.min(through, Math.max(0, ...rows.map((r) => r.n))) }),
     }))

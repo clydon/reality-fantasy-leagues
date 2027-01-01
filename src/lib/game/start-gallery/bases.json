@@ -165,6 +165,10 @@
    "ref": "dial: head to head with playoffs. It starts with replacements on, as Fantasy league does: a team is always full",
    "spec": {
     "preset": "weekly-lineup",
+    "count": {
+     "start": 3,
+     "upTo": "half"
+    },
     "rank": {
      "by": "matchups",
      "playoffs": {
@@ -1592,6 +1596,7 @@
       "asked": "each",
       "wager": "total",
       "odds": "likely",
+      "record": true,
       "split": {
        "most": 2
       },

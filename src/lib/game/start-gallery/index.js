@@ -23,6 +23,7 @@ const { describeSpec } = require('../game-spec/describe.js');
 const R = require('../game-spec/roll.js');
 const { noScreen } = require('./no-screen.js');
 const { evenLives } = require('./lives.js');
+const { leadsOf } = require('./leads.js');
 const { askOfMoment, askOfWay, asAFriend, doesThat, doesWhat, isSmallPrint } = require('../does-what.js');
 // Round e3b: a bank's arithmetic (bankExample's numbers) is the wallet's.
 const Wallet = require('../wallet/index.js');
@@ -459,8 +460,9 @@ function ofTeams(q, pg) {
 }
 /** A bet paying by how likely it is, with what it goes by: how often a yes or no's been on the show, and how many it usually is at once for somebody by name (ctx.often). Nothing to go by: even money, and one. */
 function byLikely(q, pg) {
-  const { usual, ...x } = q;
+  const { usual, record, ...x } = q;
   void usual;
+  void record;
   if (q.odds !== 'likely' || q.answer === 'ticket') return x;
   const often = pg && pg.ctx && isObj(pg.ctx.often) ? pg.ctx.often : null;
   const st = isObj(q.settle) ? q.settle : {};
@@ -468,7 +470,9 @@ function byLikely(q, pg) {
   const at = often && st.by === 'moment' && isObj(often.moments) ? often.moments[st.moment] || { many: often.leave || 1 } : null;
   const m = st.by === 'moment' && st.take === 'happened' && ((pg && pg.moments) || []).find((x) => x.id === st.moment);
   const n = q.answer === 'yesNo' ? m && shareOf(m, pg) : st.by === 'results' && st.take === 'out' && !st.ways ? often && often.leave : at && at.many;
-  return typeof n === 'number' ? { ...x, usual: q.answer === 'yesNo' ? n : Math.max(1, Math.min(S.MAX_PICK, n)) } : x;
+  // Who something happens to: by who keeps doing it too, as the season goes (who goes home never happens twice).
+  const by = q.answer === 'person' && st.by === 'moment' && st.take === 'who' ? { ...x, record: true } : x;
+  return typeof n === 'number' ? { ...by, usual: q.answer === 'yesNo' ? n : Math.max(1, Math.min(S.MAX_PICK, n)) } : by;
 }
 /** Every question of a new game, each fitted to the show. */
 const fitBets = (s, pg, teams) => ({ ...s, ask: asks(s).map((q) => (teams ? ofTeams(byLikely(q, pg), pg) : byLikely(q, pg))) });
@@ -528,7 +532,7 @@ function fitCouch(s, pg) {
   else s.get = { ...g, own: 'shared', order: g.order === 'auction' ? 'blind' : 'blind', ...(g.order === 'auction' ? { budget: undefined } : {}) };
   if (isObj(s.count)) {
     const n = s.get.each;
-    if (isInt(s.count.start, 1) && s.count.start >= n) s.count = { start: Math.max(1, n - 1) };
+    if (isInt(s.count.start, 1) && s.count.start >= n) s.count = { ...s.count, start: Math.max(1, n - 1) };
     if (isInt(s.count.best, 1) && s.count.best > n) s.count = { best: n };
   }
   if (s.get.budget === undefined) delete s.get.budget;
@@ -635,6 +639,15 @@ const nightsIn = (span, pg) => {
   const from = span && isInt(span.from, 1) ? span.from : pg && pg.from;
   const end = span && isInt(span.to, 1) ? span.to : pg && isInt(pg.left, 1) && isInt(pg.from, 1) ? pg.from + pg.left - 1 : null;
   return isInt(from, 1) && isInt(end, 1) && end >= from ? end - from + 1 : null;
+};
+/** What this show leads with for a game this long, and the order of the rest (leads.js). By its seasons gone by; one with none, by what its rules say of an ordinary episode (ctx.usual). `part`: what an episode's called. */
+const leadsHere = (pg, span, part) => {
+  const ctx = (pg && pg.ctx) || {};
+  // (An award show's one night has its own first: who wins each award.)
+  if (ctx.awards === true) return null;
+  const often = isObj(ctx.often) ? ctx.often : null, usual = isObj(ctx.usual) ? ctx.usual : {};
+  const goes = !pg.results ? 0 : often ? (often.week ?? often.goes ?? 1) : usual.goes === false ? 0 : 1;
+  return leadsOf({ scores: scores(pg), goes, most: often ? often.scoring >= MOST_SCORE : usual.scoring === true, pool: isInt(pg.pool, 1) ? pg.pool : null, people: dealtTo(pg), nights: nightsIn(span, pg), picks: picksHere(pg), ...(part ? { part } : {}) });
 };
 /** How many a deal is between: all of you and the computer's, two at the least. */
 const dealtTo = (pg) => Math.max(2, (isInt(pg.couch, 1) ? pg.couch : 1) + (isInt(pg.bots, 1) ? pg.bots : 0));
@@ -856,6 +869,8 @@ const onAsks = (key, def, which = (q) => q.asked === 'each' || !q.asked) => ({
   },
   write: (s, v) => ({ ...clone(s), ask: asks(s).map((q) => (which(q) ? (v === undefined ? Object.fromEntries(Object.entries(q).filter(([k]) => k !== key)) : { ...q, [key]: v }) : q)) }),
 });
+/** What a bet pays, set on every question at once: what it goes by is put in or taken out with it (byLikely). */
+const likelySet = (rw) => ({ ...rw, write: (s, v, pg) => { const t = rw.write(s, v); return { ...t, ask: asks(t).map((q) => (q.wager !== undefined ? byLikely(q, pg) : q)) }; } });
 const segment = (id, label, vocab, options, def, rw, more) => ({ id, label, kind: 'segment', vocab, options, def, more: !!more, ...rw });
 const chips = (id, label, options, other, def, rw, more) => ({ id, label, kind: 'chips', options, other, def, more: !!more, ...rw });
 /** One set in points, written here in steps: what it offers, how far it goes and how it comes are as many points as this game pays beside its own (game-spec/beside.js). */
@@ -1369,7 +1384,7 @@ const CHANGES = [
     off: offBets,
     controls: [
       chips('most', 'A guess can take', [[3, 'Up to 3'], [5, 'Up to 5'], [10, 'Up to 10']], { min: 1, max: S.MAX_BANK }, 5, onAsks('wager', 5, (q) => isInt(q.wager, 1))),
-      segment('odds', 'A right bet pays', 'ask.odds', [['even', 'Even money', 'You win what you staked'], ['pool', "The couch's odds", 'The wrong stakes go to the right ones'], ['likely', 'By how likely', 'The harder it is, the more it pays']], S.ODDS, onAsks('odds', S.ODDS, (q) => q.wager !== undefined)),
+      segment('odds', 'A right bet pays', 'ask.odds', [['even', 'Even money', 'You win what you staked'], ['pool', "The couch's odds", 'The wrong stakes go to the right ones'], ['likely', 'By how likely', 'The harder it is, the more it pays']], S.ODDS, likelySet(onAsks('odds', S.ODDS, (q) => q.wager !== undefined))),
     ],
   },
   {
@@ -1567,9 +1582,15 @@ const CHANGES = [
       stepper('n', 'How many of them', [1, S.MAX_STARTERS], 3, {
         rangeFor: (pg) => [1, mostOf(pg, 'starters')],
         read: (s) => (isObj(s.count) ? s.count.start || s.count.best || 3 : 3),
-        write: (s, v) => ({ ...s, count: s.count && s.count.best ? { best: v } : { start: v } }),
+        write: (s, v) => ({ ...s, count: s.count && s.count.best ? { best: v } : { ...(isObj(s.count) && s.count.upTo ? { upTo: s.count.upTo } : {}), start: v } }),
         when: (s) => isObj(s.count) && !!(s.count.start || s.count.best) && !allCount(s),
       }),
+      // With three left everybody's three are the same three, and nothing anybody does can change who's ahead.
+      segment('late', 'With few left', null, [['half', 'No more than half of them play'], ['same', 'As many play as ever']], 'same', {
+        when: (s, pg) => isObj(s.count) && !!s.count.start && !s.count.slots && !(pg && pg.sport),
+        read: (s) => (isObj(s.count) && s.count.upTo === 'half' ? 'half' : 'same'),
+        write: (s, v) => { const { upTo, ...count } = s.count; void upTo; return { ...s, count: v === 'half' ? { ...count, upTo: 'half' } : count }; },
+      }, true),
       // A sport's lineup is its places: how many of each. The bench stays as it is, so a place more is somebody more on the team, till the team can't be any bigger: then it's one of the bench.
       counts('places', 'The lineup', (pg, s) => placesOf(s, pg).map((x) => [x.label, x.label]), {
         when: (s) => isObj(s.count) && Array.isArray(s.count.slots) && s.count.slots.length > 0,
@@ -2365,7 +2386,7 @@ function offBets(s) {
   out.ask = asks(out).filter((q) => q.answer !== 'ticket').map((q) => {
     const x = { ...q };
     const was = !!(x.share || x.wager !== undefined);
-    for (const k of ['wager', 'odds', 'usual', 'split', 'share', 'rollover']) delete x[k];
+    for (const k of ['wager', 'odds', 'usual', 'record', 'split', 'share', 'rollover']) delete x[k];
     if (was && (x.points === 0 || x.points >= 10)) x.points = 2;
     return x;
   });
@@ -2608,6 +2629,9 @@ function setQuestion(spec, index, controlId, value, pg) {
   const set = k.write(clone(list[index]), value, pg, unitOf(spec, pg));
   // What it pays, and what it asks while they're in teams, go with what it's about.
   const q = byLikely({ ...set, ask: askWords(set, pg) }, pg);
+  // (One made before bets went by who keeps doing it pays as it did, whatever else about it changes.)
+  const was = list[index];
+  if (was.odds === 'likely' && !was.record && q.record && isObj(was.settle) && was.settle.by === 'moment' && was.settle.take === 'who' && was.answer === 'person') delete q.record;
   return { ...clone(spec), ask: list.map((x, i) => (i === index ? (q.teams ? ofTeams(q, pg) : q) : clone(x))) };
 }
 
@@ -3202,7 +3226,7 @@ function searchKnown(q, bases) {
 
 module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
-  kindOf, expand, pageFacts, check, baseById, baseSpec, refit, fillsUpAt, leftOut, galleryFor, goneHere, baseHere, shareOut, aboutLeaving, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets, everybodyPaired,
+  kindOf, expand, pageFacts, check, baseById, baseSpec, refit, fillsUpAt, leftOut, galleryFor, goneHere, baseHere, leadsHere, shareOut, aboutLeaving, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets, everybodyPaired,
   searchKnown, botsFit, couchOf, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
   limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, canPut, ownQuestion, momentFor, addOwnQuestion, OWN_ANSWERS, bankExample,
 };

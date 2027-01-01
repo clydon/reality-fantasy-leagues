@@ -668,7 +668,8 @@ function Foot({ c }: { c: Choose }) {
 /** Who's this? On a face that a tap chooses: always its top right corner, never the choice itself. A finger's 44 px, drawn at 24; on a
  *  small face it hangs to the right, so it covers neither who they are nor the face above: a thumb on the face still picks. `tiny`: on a face of
  *  30 px, where 24 covered half of whoever it was: drawn at 18, most of it off the corner, and a finger's 44 all the same. `snug`: where taps on the
- *  face come quickly and each one counts (a chip on a bet): drawn where it always is, and the finger's 44 reach outward, so the middle's all theirs. */
+ *  face come quickly and each one counts (a chip on a bet): drawn where it always is, and the finger's 44 reach outward, so the middle's all theirs;
+ *  on a small phone, where a pile of chips is on the same face, drawn at 18. */
 export function WhoMark({ name, onOpen, small = false, tiny = false, snug = false }: { name: string; onOpen: () => void; small?: boolean; tiny?: boolean; snug?: boolean }) {
   return (
     <button
@@ -681,8 +682,8 @@ export function WhoMark({ name, onOpen, small = false, tiny = false, snug = fals
       }}
       className={`nd-press absolute ${tiny ? "-right-7 -top-3 place-items-start pl-[3px] pt-0.5" : small ? "-right-7 -top-3 place-items-start pt-1" : snug ? "-right-3.5 -top-3.5 place-items-start pl-0.5 pt-[18px]" : "-right-1.5 -top-1.5 place-items-center"} z-[1] grid size-11 focus-visible:outline-2 focus-visible:outline-ring`}
     >
-      <span className={`grid place-items-center rounded-full bg-[rgba(8,10,16,.86)] text-white ${tiny ? "size-[18px]" : "size-6"}`}>
-        <Info className={tiny ? "size-3.5" : "size-4"} strokeWidth={2.5} aria-hidden />
+      <span className={`grid place-items-center rounded-full bg-[rgba(8,10,16,.86)] text-white ${tiny ? "size-[18px]" : snug ? "size-6 max-[379px]:ml-1.5 max-[379px]:size-[18px]" : "size-6"}`}>
+        <Info className={tiny ? "size-3.5" : snug ? "size-4 max-[379px]:size-3.5" : "size-4"} strokeWidth={2.5} aria-hidden />
       </span>
     </button>
   );

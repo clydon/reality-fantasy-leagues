@@ -62,7 +62,7 @@ export function picturesOf(view: LeagueState, me: string | null, userOf: (player
     // The next to play, or the last it did once it's over.
     const now = ep && StateLogic.inPlay(view, ep.number) ? ep : [...view.episodes].filter((e) => StateLogic.inPlay(view, e.number)).sort((a, b) => b.number - a.number)[0];
     const line = now && me ? StateLogic.activeRosterLineupFor(view, now.id, me) : [];
-    return [...Array.from({ length: play }, (_, i) => said(byId.get(line[i] ?? ""))), ...rest.filter((c) => !line.includes(c.id)).map((c) => said(c))];
+    return [...Array.from({ length: now ? A.activeSlots(view, now.number) : play }, (_, i) => said(byId.get(line[i] ?? ""))), ...rest.filter((c) => !line.includes(c.id)).map((c) => said(c))];
   };
 
   const someIn = view.castaways.filter((c) => c.status !== "eliminated");

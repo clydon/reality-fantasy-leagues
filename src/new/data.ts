@@ -1,7 +1,7 @@
 "use client";
 
 import { noteCalled } from "@/lib/game/cast-name.js";
-import { hashKey, keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { hashKey, keepPreviousData, notifyManager, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
@@ -641,6 +641,18 @@ export function useSpace(seasonId: string, couchId: string | null, enabled = tru
   });
   noteCalled(q.data?.called);
   return q;
+}
+
+const notAsked = () => () => {};
+/** Where you are on a show is still what this phone kept (kept-reads.tsx), and the server hasn't said since: what it says may be from before the last thing you did. `null` asks nothing. */
+export function useSpaceKept(seasonId: string | null): boolean {
+  const cache = useQueryClient().getQueryCache();
+  return useSyncExternalStore(
+    // (Batched, as the library's own are: the cache speaks while something else is being drawn.)
+    seasonId ? (l) => cache.subscribe(notifyManager.batchCalls(l)) : notAsked,
+    () => !!seasonId && cache.findAll({ queryKey: ["new-design", "space", seasonId] }).some((q) => q.state.isInvalidated && q.state.status === "success" && q.getObserversCount() > 0),
+    () => false
+  );
 }
 
 /** Your games on a show that are on (GET /api/seasons/[id]/games?running=1): moves, tables, rules and cast, as far as you've seen.

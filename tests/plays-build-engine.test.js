@@ -109,6 +109,78 @@ test("its shape: only a bet says how likely, and what's usual is a share for a y
   assert.ok(G.specProblems({ ...bank([BOOT]), ask: [{ ...BOOT, wager: undefined }] }, CTX).length);
 });
 
+// ---------- by who keeps doing it ----------
+const WINS = { id: "imm", ask: "Who wins individual immunity?", answer: "person", points: 0, asked: "each", wager: "total", odds: "likely", settle: { by: "moment", moment: "individualImmunity", take: "who" } };
+test("a bet on who does something pays less once somebody keeps doing it; one in a game made before pays as it did", () => {
+  const run = (record) => {
+    const s = league(bank([{ ...WINS, ...(record ? { record } : {}) }]));
+    const q = () => A.questions(s)[0], pay = (n) => G.timesOf(q(), A.couldBe(s, q(), n, null), "x");
+    const paid = [pay(1)];
+    for (let n = 1; n <= 5; n++) {
+      const could = A.couldBe(s, q(), n, null);
+      night(s, n, { did: { individualImmunity: [1] } });
+      assert.deepEqual(G.verdictOf(q(), n, A.facts(s)).could, could, `Episode ${n}: before it aired and after, the same`);
+      paid.push(pay(n + 1));
+    }
+    return { paid, s };
+  };
+  const was = run(false), now = run(true);
+  assert.deepEqual(was.paid, [5, 5, 5, 5, 5, 5]);
+  assert.deepEqual(now.paid, [5, 5, 3.5, 2.5, 2, 1.9]);
+  // What it pays is what it said: a hundred on Episode 5's, at 2.
+  assert.equal(points(now.s, [bet(now.s, "ann", "imm", 1, 100, 5)]).ann - points(now.s, []).ann, 100);
+  // Whoever keeps doing it has gone: it's anybody's again.
+  night(now.s, 6, { out: [1] });
+  const q = A.questions(now.s)[0];
+  assert.equal(G.timesOf(q, A.couldBe(now.s, q, 7, null), "x"), 4.5);
+});
+test("only a bet on who something happens to goes by who keeps doing it", () => {
+  const ats = (q) => G.specProblems(bank([q]), CTX).map((p) => p.at);
+  assert.deepEqual(ats({ ...WINS, record: true }), []);
+  for (const q of [{ ...BOOT, record: true }, { ...IDOL, record: true }, { ...WINS, odds: 3, record: true }, { ...WINS, record: 2 }]) assert.deepEqual(ats(q), ["ask[0].record"]);
+});
+
+// ---------- a lineup with few left ----------
+const C0 = require("../src/lib/game/start-gallery/index.js");
+const h2h = (count) => ({ spec: 1, get: { by: "draft", each: 5, order: "blind", own: "shared" }, count, score: { by: "moments", points: { individualImmunity: 5 } }, rank: { by: "matchups" } });
+test("no more than half of who's left ever start: three, then two, then one, and whoever's put first stays in", () => {
+  const run = (count) => {
+    const s = league(h2h(count), { type: "active-roster", seats: ["ann", "bo"], people: 9 });
+    for (const c of s.castaways) c.ownerIds = c === s.castaways[8] ? [] : ["ann", "bo"];
+    const AR = S.ActiveRosterLogic, started = [], e1 = S.ensureEpisodeNumber(s, 1, false);
+    AR.setLineup(s, e1.id, "ann", [5, 1, 0].map((i) => cid(s, i)));
+    // Nine, then eight, six, five, four, three and two are left going in.
+    [[8], [7, 6], [4], [3], [2], [1]].forEach((out, i) => night(s, i + 1, { out, did: { individualImmunity: [0, 5] } }));
+    S.ensureEpisodeNumber(s, 7, false);
+    for (let n = 1; n <= 7; n++) started.push(AR.lineupFor(s, s.episodes.find((e) => e.number === n).id, "ann").map((id) => s.castaways.findIndex((c) => c.id === id)));
+    return { s, started, slots: [1, 2, 3, 4, 5, 6, 7].map((n) => AR.activeSlots(s, n)), AR };
+  };
+  const was = run({ start: 3 }), now = run({ start: 3, upTo: "half" });
+  assert.deepEqual(was.slots, [3, 3, 3, 3, 3, 3, 3]);
+  assert.deepEqual(was.started.map((x) => x.length), [3, 3, 3, 3, 3, 3, 2], "a league made before plays as it did");
+  assert.deepEqual(now.slots, [3, 3, 3, 2, 2, 1, 1]);
+  assert.deepEqual(now.started, [[5, 1, 0], [5, 1, 0], [5, 1, 0], [5, 1], [5, 1], [5], [5]]);
+  // Set by somebody who didn't know how few there'd be: kept as it was set, and its first ones play.
+  const last = now.s.episodes.find((e) => e.number === 7);
+  assert.equal(now.AR.setLineup(now.s, last.id, "ann", [0, 5].map((i) => cid(now.s, i))), true);
+  assert.deepEqual(now.AR.lineupFor(now.s, last.id, "ann"), [cid(now.s, 0)]);
+  // It's what scores.
+  const pts = (x) => S.computeScores(x.s).find((r) => r.playerId === "ann").total;
+  assert.ok(pts(was) > pts(now));
+});
+test("a new head to head has it, no other game does, and it goes with a lineup you set and nothing else", () => {
+  const pg = null;
+  for (const b of C0.BASES.filter((x) => x.spec)) {
+    const spec = C0.baseSpec(b, { from: 1, to: null }, pg);
+    assert.equal(!!(spec.count && spec.count.upTo), b.id === "h2h", b.id);
+  }
+  const ats = (count, more) => G.specProblems({ ...h2h(count), ...more }, CTX).map((p) => p.at);
+  assert.deepEqual(ats({ start: 3, upTo: "half" }), []);
+  for (const count of [{ best: 3, upTo: "half" }, { start: 3, upTo: "third" }]) assert.ok(ats(count).includes("count.upTo"), JSON.stringify(count));
+  // How many play can be changed and it stays.
+  assert.deepEqual(C0.setControl(h2h({ start: 3, upTo: "half" }), "size", "n", 2, null).count, { upTo: "half", start: 2 });
+});
+
 // ---------- who wins it, asked by tribe ----------
 const IMM = { id: "imm", ask: "Who wins individual immunity?", answer: "person", points: 2, asked: "each", settle: { by: "moment", moment: "individualImmunity", take: "who" }, teams: { moment: "tribeImmunity", ask: "Which tribe wins immunity?", points: 1 } };
 const sheet = (ask) => ({ spec: 1, get: { by: "none" }, count: null, score: { by: "answers" }, rank: { by: "total" }, ask });

@@ -298,7 +298,7 @@ const FIELDS = {
   'score.mulligans': 'a pool: your first wrong picks forgiven',
   'score.buyback': "a pool: { times, before: { phase } }: back in after you're out",
   'score.parlays': '[{ of: [question ids], times }]: every leg right multiplies their points (a split pot: your share after the split)',
-  'score.bank': '{ start, bonus?, most? }: units everyone starts with, every stake drawn from it; bonus bets each episode',
+  'score.bank': '{ start, bonus?, most? }: units everyone starts with, every stake drawn from it; bonus: free chips each episode, bet first',
   'score.bounty': "{ points }: a draft's bounty when one of yours votes out someone else's",
   'score.roles': '{ count, points, on }: secret roles dealt to some of you',
   'score.twist': "{ of: [{ id, name, times }] }: each episode's top scorer chooses the next episode's twist",

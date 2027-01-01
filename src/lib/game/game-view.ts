@@ -182,6 +182,8 @@ export interface LineupWeek {
   captain?: { id: string; times: number } | null;
   /** Lane 2 (l2-shape.md §G): the episode's own multiplier (double points), every line already multiplied by it; absent at 1. */
   times?: number;
+  /** How many started that episode, where it's fewer than usual: never more than half of who's left. */
+  plays?: number;
   /** Round 5 (B2): each group slot that episode (get.groups): its group's name, its people, how it stood and what it scored (why
    *  nothing, when it didn't). Absent in a game without slots. */
   slots?: { slot: number; status: "held" | "void" | "dropped" | "waiting" | "empty"; group: string | null; members: string[]; points: number; why: string[] }[];
@@ -202,6 +204,8 @@ export interface LineupMove {
   locked: boolean;
   /** How many start. */
   slots: number;
+  /** Fewer start in this one than usual, never more than half of who's left: how many usually do, and how many are left. */
+  fewer?: { usual: number; left: number };
   /** How many make it "set": fewer late in a season, once fewer are left than slots. */
   need: number;
   starters: string[];
@@ -1254,6 +1258,8 @@ export function weeksOf(view: LeagueState, playerId: string): LineupWeek[] {
       };
       if (b.captain && b.started.some((l) => l.c.id === b.captain)) week.captain = { id: b.captain, times: b.captainTimes };
       if (b.times !== 1) week.times = b.times;
+      const plays = StateLogic.ActiveRosterLogic.activeSlots(view, ep.number);
+      if (plays < StateLogic.ActiveRosterLogic.activeSlots(view)) week.plays = plays;
       if (b.slots.length) week.slots = b.slots.map((x) => ({ slot: x.slot, status: x.status, group: x.group, members: x.members.map((c) => c.id), points: x.points, why: x.why }));
       return week;
     });
@@ -1654,6 +1660,7 @@ function lineupOf(view: LeagueState, me: string, now?: number, whole?: LeagueSta
     lockedBy: early ? (closes === "daily" ? "day" : "week") : null,
     eachGame,
     slots: activeSlots,
+    ...(activeSlots < AR.activeSlots(view) ? { fewer: { usual: AR.activeSlots(view), left: StateLogic.AnswerLogic.goingInto(view, ep.number).of } } : {}),
     need,
     starters,
     roster: teamOrder(mine).map((c) => c.id),

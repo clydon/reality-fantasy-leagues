@@ -330,7 +330,7 @@ function readSpec(st, copy) {
       get,
       // L3 part 2: everyone drafted counting (countAll: a sport's game of tonight's few).
       // Cast properties (chunk 5): a lineup's or best ball's slots (lineupSlots, as the spec says them).
-      count: stats && st.countAll === true ? { all: true } : { ...(best ? { best: start } : { start }), ...(Array.isArray(st.lineupSlots) && st.lineupSlots.length ? { slots: copy ? clone(st.lineupSlots) : st.lineupSlots } : {}) },
+      count: stats && st.countAll === true ? { all: true } : { ...(best ? { best: start } : { start }), ...(!best && st.startUpTo === 'half' ? { upTo: 'half' } : {}), ...(Array.isArray(st.lineupSlots) && st.lineupSlots.length ? { slots: copy ? clone(st.lineupSlots) : st.lineupSlots } : {}) },
       score,
       // A10 part 3c: a stock market ranked by worth (draftRank).
       rank: draftRankOf(st, true, copy),
@@ -537,6 +537,8 @@ function settingsOf(spec) {
       Object.assign(out, {
         activeSlots: counts,
         benchSlots: s.get.each - counts,
+        // No more of them start than half of who's left.
+        startUpTo: s.count.upTo === 'half' ? 'half' : undefined,
         eventPoints: stats || s.score.points === null ? undefined : clone(s.score.points),
         // L3 part 2: a sport's stats, their table (the score without `by`, a captain or its windows: their own fields).
         statScoring: stats ? clone(Object.fromEntries(Object.entries(s.score).filter(([k]) => !['by', 'captain', 'times'].includes(k)))) : undefined,
@@ -734,7 +736,7 @@ const PARTS = [
   { fields: ['stages', 'stageOverall'], read: (s) => [s.stages || null, s.overall || null] },
   // A12 part 2: how a game a format change moves takes the change.
   { fields: ['formatChanges'], read: (s) => (Array.isArray(s.stages) && isObj(s.extras) ? s.extras.changes || null : null) },
-  { fields: ['ownershipMode', 'teamSize', 'activeSlots', 'benchSlots', 'bestBall', 'countAll', 'groupSlots', 'poolSecond', 'poolRepeat', 'poolFallback', 'poolEach', 'draftDraw', 'draftAcross', 'draftNeeds', 'draftIr', 'lineupSlots', 'draftAuction', 'draftBudget', 'draftKeep', 'squaresGet'], read: (s) => [s.get, s.count] },
+  { fields: ['ownershipMode', 'teamSize', 'activeSlots', 'benchSlots', 'startUpTo', 'bestBall', 'countAll', 'groupSlots', 'poolSecond', 'poolRepeat', 'poolFallback', 'poolEach', 'draftDraw', 'draftAcross', 'draftNeeds', 'draftIr', 'lineupSlots', 'draftAuction', 'draftBudget', 'draftKeep', 'squaresGet'], read: (s) => [s.get, s.count] },
   { fields: ['eventPoints', 'statScoring', 'pickemCorrectPoints', 'poolSurvive', 'parlays', 'linePoints', 'captainTimes', 'captainRest', 'captainFrom', 'pointsTimes', 'joinedTimes', 'bounty', 'secretRoles', 'twist', 'reverseOrder', 'poolScore', 'scoreOnly', 'scoreHits', 'poolLives', 'poolBuyback', 'poolMulligans', 'poolWays', 'questionsLives', 'questionsLivesOn', 'questionsSaves', 'questionsBank', 'squaresScore'], read: (s) => s.score },
   { fields: ['poolRank', 'draftRank', 'draftRace', 'draftCut', 'rankOneLeft', 'rankAllOut', 'questionsRank', 'questionsRace', 'questionsCut', 'rankMatchups', 'rankTies', 'rankLevel', 'rankTeams', 'rankHandicap'], read: (s) => s.rank },
   { fields: ['allowLateJoiners', 'joinMode'], read: (s) => s.extras.join },
