@@ -2,6 +2,26 @@
 
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 
+// A phone turned on its side and back, or a window pulled wider: everything measured is measured again. Its height alone, as the keyboard comes and goes, is nothing to a line.
+const measured = new Set<() => void>();
+let wide = 0;
+const turned = () => {
+  if (window.innerWidth === wide) return;
+  wide = window.innerWidth;
+  measured.forEach((fit) => fit());
+};
+function onTurn(fit: () => void) {
+  if (!measured.size) {
+    wide = window.innerWidth;
+    window.addEventListener("resize", turned);
+  }
+  measured.add(fit);
+  return () => {
+    measured.delete(fit);
+    if (!measured.size) window.removeEventListener("resize", turned);
+  };
+}
+
 /** One line of words that's never cut: the largest of `sizes` (px, largest first) that fits its box, measured; past the smallest it
  *  runs over its box rather than lose a letter or, with `two`, goes on two lines, broken at its space or its hyphen, at the largest
  *  size its longest word fits. For a name or a mark in a fixed small space (the watch along's cast rail). `two="first"`: it wraps at
@@ -40,8 +60,10 @@ export function FitLine({ sizes, two = false, least, leading = 1.1, lines, tall 
     // On a page that's still hidden (one kept from last time, before it's shown) nothing has a width, so anything fits: measured once it has.
     const shown = el.offsetWidth ? null : new ResizeObserver(() => el.offsetWidth && (shown?.disconnect(), fit()));
     shown?.observe(box);
+    const off = onTurn(fit);
     return () => {
       on = false;
+      off();
       shown?.disconnect();
     };
   }, [children, key, two, least, leading, lines, tall]);
@@ -75,8 +97,10 @@ export function FitFirst({ children }: { children: string[] }) {
     void document.fonts?.ready.then(() => on && fit());
     const shown = el.offsetWidth ? null : new ResizeObserver(() => el.offsetWidth && (shown?.disconnect(), fit()));
     shown?.observe(box);
+    const off = onTurn(fit);
     return () => {
       on = false;
+      off();
       shown?.disconnect();
     };
   }, [key]);
