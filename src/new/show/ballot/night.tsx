@@ -128,7 +128,7 @@ export function Winner({ a }: { a: Award }) {
   return (
     <main data-at="winner" data-award={a.key} className={`bal-page relative mx-auto flex max-w-[480px] flex-col overflow-hidden bg-background ${isNew ? "" : "bal-still"}`}>
       <div className="absolute inset-x-0 top-0 h-[74%] overflow-hidden">
-        <div className="bal-open absolute inset-0">{w.length > 1 ? w.slice(0, 2).map((x, i) => <span key={x.key} className={`absolute inset-y-0 block w-[55%] overflow-hidden ${i ? "right-0 [clip-path:polygon(40px_0,100%_0,100%_100%,0_100%)]" : "left-0 [clip-path:polygon(0_0,100%_0,calc(100%_-_40px)_100%,0_100%)]"}`}>{x.kind === "person" ? <Thumb n={x} size="w342" named={false} className="absolute inset-0" /> : <Art n={x} />}</span>) : <Art n={n} />}</div>
+        <div className="bal-open absolute inset-0">{w.length > 1 ? w.slice(0, 2).map((x, i) => <span key={x.key} className={`absolute inset-y-0 block w-[55%] overflow-hidden ${i ? "right-0 [clip-path:polygon(40px_0,100%_0,100%_100%,0_100%)]" : "left-0 [clip-path:polygon(0_0,100%_0,calc(100%_-_40px)_100%,0_100%)]"}`}>{x.kind === "person" ? <Thumb n={x} size="w342" named={false} className="absolute inset-0" /> : <Art n={x} named={false} />}</span>) : <Art n={n} named={false} />}</div>
         <i aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,9,14,.66),transparent_22%,transparent_38%,rgba(6,9,14,.75)_66%,var(--background)_94%)]" />
       </div>
       <div className="relative z-10 flex min-h-[58px] flex-none items-center justify-between gap-2 pl-4 pr-2">
@@ -137,7 +137,7 @@ export function Winner({ a }: { a: Award }) {
       </div>
       <div className="relative z-10 mt-auto px-4">
         {(w.length > 1 || fav) && <span className="bal-name mb-2.5 flex items-center gap-3">{upset && <span data-upset><Slant big>An upset</Slant></span>}{w.length > 1 && <span className="type-caption text-row">Two winners</span>}{calm && <span data-favorite className="type-sub font-semibold text-[#f3f6fb] [text-shadow:0_0_2px_rgba(6,9,14,.7),0_1px_10px_rgba(6,9,14,.95)]">The favorite</span>}</span>}
-        <div className="bal-name">{w.length > 1 ? <h1 className="type-title"><FitLine two="first" sizes={[38, 34, 30]} least={24} leading={0.92}>{listed(w.map((x) => x.name))}</FitLine></h1> : lettered ? <h1><Lettering n={n} w={320} h={104} left /></h1> : <h1 className="type-title"><FitLine two leading={0.86} sizes={[68, 62, 56, 51, 47, 44]} least={32}>{n.name}</FitLine></h1>}</div>
+        <div className="bal-name">{w.length > 1 ? <h1 className="type-title"><FitLine two="first" sizes={[38, 34, 30]} least={24} leading={0.92}>{listed(w.map((x) => x.name))}</FitLine></h1> : lettered ? <h1><Lettering n={n} w={320} h={104} left /></h1> : <h1 className="type-title"><FitLine two lines={3} leading={0.86} sizes={[68, 62, 56, 51, 47, 44]} least={28}>{n.name}</FitLine></h1>}</div>
         {w.length === 1 && n.kind === "person" && n.for && <p className="bal-name type-body mt-2">{n.as ? <>{n.as} in <b className="font-bold">{n.for}</b></> : <>For <b className="font-bold">{n.for}</b></>}</p>}
         {x && right ? (
           <div data-verdict="right" className="bal-verdict mt-3.5 inline-flex h-[46px] items-center gap-3 bg-good pl-3.5 pr-7 text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)]"><b className="type-num"><FitLine sizes={[32]}>+1</FitLine></b><b className="type-head">{called.length === 1 ? "It’s yours" : called.length < 4 ? `${named(called)} had it` : `${called.length} of you had it`}</b></div>

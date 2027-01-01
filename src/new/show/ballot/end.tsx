@@ -123,7 +123,7 @@ export function CouchAwards() {
   return (
     <main data-at="awards" className="mx-auto min-h-full max-w-[480px] bg-background pb-10">
       <section className="relative h-[600px] overflow-hidden" style={{ background: tint }}>
-        <div className="absolute inset-0"><Art n={top.n} /></div>
+        <div className="absolute inset-0"><Art n={top.n} named={false} /></div>
         <i aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,9,14,.78),rgba(6,9,14,.15)_38%,transparent_48%,rgba(6,9,14,.75)_78%,var(--background))]" />
         <Top back="How it ended" onBack={() => up("end")} />
         <h1 className="type-title relative px-4 pt-1"><FitLine two="first" sizes={awardsOf(couch?.name, alone).length > 18 ? [44, 40, 36] : [62, 56, 50, 44]} least={28} leading={0.86}>{awardsOf(couch?.name, alone)}</FitLine></h1>

@@ -145,6 +145,7 @@ function likelyIn(o, in_ = null, top = o) {
       await page.locator("[data-award-page]").waitFor();
       await page.goBack();
       await page.locator("[data-paper]").waitFor();
+      await still(500);
       await named("Everybody");
       await shot("films-all", { wait: 900 });
       await named("Your", { nth: 0 }).catch(() => {});

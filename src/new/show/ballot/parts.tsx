@@ -36,6 +36,8 @@ export function Lettering({ n, w, h, left, short }: { n: Nominee; w: number; h: 
   return <span className={`type-caption block [text-shadow:0_2px_12px_rgba(0,0,0,.6)] ${left ? "text-left" : "text-center"}`} style={{ width: w, maxWidth: "100%" }}><FitLine two="first" least={13} leading={0.95} sizes={[size, size * 0.86, size * 0.74, size * 0.62, size * 0.5].map(Math.round)}>{title}</FitLine></span>;
 }
 
+/** In a small place, what comes after the colon in a long title, or in brackets, is left off. */
+export const brief = (t: string) => (t.length > 30 ? t.split(/: | \(/)[0] : t);
 /** A small picture of whoever or whatever it is, filling its box: a face, a still, a cover; none at all: its name, set large on its own colour. */
 export function Thumb({ n, still, named, foot = 4, eyes = 12, size = "w342", className = "", style }: { n: Nominee; still?: boolean; named?: boolean; /** how much of its foot has something else written on it (px): its name stays above that */ foot?: number; /** how far down a face the box looks, in hundredths: further where a name covers the foot of it */ eyes?: number; size?: "w185" | "w342"; className?: string; style?: CSSProperties }) {
   const tint = useTint(n);
@@ -44,7 +46,7 @@ export function Thumb({ n, still, named, foot = 4, eyes = 12, size = "w342", cla
   return (
     <span className={`${className.includes("absolute") ? "" : "relative"} block overflow-hidden ${className}`} style={{ background: `linear-gradient(160deg, ${tint}, #10151f)`, ...style }}>
       {src ? <img src={src} alt="" draggable={false} className="absolute inset-0 size-full object-cover" style={{ objectPosition: n.kind === "person" ? `50% ${eyes}%` : "50% 30%" }} /> : back ? <img src={back} alt="" draggable={false} className="absolute inset-0 size-full object-cover opacity-60" /> : null}
-      {!src && named !== false && <span className="type-title absolute inset-x-1.5 top-2" style={{ bottom: foot }}><FitLine two="first" tall least={8} leading={0.9} sizes={[26, 22, 19, 16, 14, 13, 12, 11]}>{n.name}</FitLine></span>}
+      {!src && named !== false && <span className="type-title absolute inset-x-1.5 top-2" style={{ bottom: foot }}><FitLine two="first" tall least={7} leading={0.9} sizes={[26, 22, 19, 16, 14, 13, 12, 11]}>{brief(n.name)}</FitLine></span>}
     </span>
   );
 }

@@ -105,7 +105,7 @@ export const LineUp = memo(function LineUp({ a, pays, onTap, top }: { a: Award; 
 });
 
 /** One of them, filling whatever it's in. */
-export function Art({ n, drift = true, low }: { n: Nominee; drift?: boolean; /** something's in the corner: where its name stands for a picture, it's under that */ low?: boolean }) {
+export function Art({ n, drift = true, low, named = true }: { n: Nominee; drift?: boolean; /** where there's no picture its name stands for one, unless it's said under it */ named?: boolean; /** something's in the corner: where its name stands for a picture, it's under that */ low?: boolean }) {
   const tint = useTint(n), large = useLarge(n), move = drift ? "bal-drift" : "";
   const still = sized(n.still, "w780"), big = bigOf(n);
   if (n.kind === "person" && big && large)
@@ -136,7 +136,7 @@ export function Art({ n, drift = true, low }: { n: Nominee; drift?: boolean; /**
     <span className="absolute inset-0 block overflow-hidden" style={{ background: `linear-gradient(180deg,${tint},color-mix(in srgb,${tint} 40%,#0b0e15) 80%)` }}>
       {still ? (
         <span className="absolute inset-x-0 top-0 block h-[62%] overflow-hidden [mask-image:linear-gradient(180deg,#000_62%,transparent)]"><img src={still} alt="" draggable={false} className={`size-full object-cover ${move}`} style={{ objectPosition: "50% 30%" }} /></span>
-      ) : n.kind === "work" && <b className={`type-title absolute inset-x-4 ${low ? "top-[150px]" : "top-[96px]"}`}><FitLine two="first" least={30} leading={0.86} sizes={[96, 84, 72, 62, 52, 44]}>{n.name}</FitLine></b>}
+      ) : n.kind === "work" && named && <b className={`type-title absolute inset-x-4 bottom-[38%] ${low ? "top-[150px]" : "top-[96px]"}`}><FitLine two="first" tall least={28} leading={0.86} sizes={[96, 84, 72, 62, 52, 44, 38, 33, 30]}>{n.name}</FitLine></b>}
     </span>
   );
 }
