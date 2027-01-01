@@ -4,6 +4,8 @@ import type { AnswerResult, CheckResult, MomentRating, Pack, PackInput } from "@
 import * as Small from "@/lib/game/game-words/order/index.js";
 import type { PageFacts } from "@/lib/game/start-gallery/index.js";
 import * as Capabilities from "@/lib/game/game-spec/capabilities.js";
+import { beside, besideUnit } from "@/lib/game/game-spec/beside";
+import { SCALE, scaledTable } from "@/lib/game/formats/scale";
 import type { SpecContext } from "@/lib/game/game-spec/index.js";
 import tracker from "../../../tests/fixtures/engine-capabilities.json";
 import { askBot, askBotStatus } from "./ask-bot";
@@ -370,9 +372,9 @@ export async function gameWords(user: SessionUser, seasonId: string, body: { wor
     from = typeof change.from === "string" && isUuid(change.from) ? change.from : null;
     changeWords = typeof change.words === "string" ? change.words.trim() : "";
     if (!from || !changeWords) throw new HttpError(400, "A change says which ask it changes and what to change");
-    const { rows } = await pool.query("SELECT words, result FROM game_word_asks WHERE id = $1 AND user_id = $2 AND season_id = $3", [from, user.id, seasonId]);
+    const { rows } = await pool.query("SELECT words, result, points_scale FROM game_word_asks WHERE id = $1 AND user_id = $2 AND season_id = $3", [from, user.id, seasonId]);
     if (!rows[0]) throw new HttpError(404, "That ask isn't yours");
-    const before = rows[0].result as { spec?: unknown; said?: unknown[]; assumed?: unknown[] } | null;
+    const before = inPoints(rows[0].result, rows[0].points_scale) as { spec?: unknown; said?: unknown[]; assumed?: unknown[] } | null;
     spec = before?.spec ?? null;
     if (!spec) throw new HttpError(409, "That ask has no game to change: type it again instead");
     words = rows[0].words as string;
@@ -461,6 +463,14 @@ export async function gameWords(user: SessionUser, seasonId: string, body: { wor
 /** An ask that has neither its game nor an error by now never will: the route stops at 300 s (its maxDuration). */
 const ASK_GIVES_UP_MS = 330_000;
 
+/** What an ask came to, its game's numbers in points: one answered before a show's points were scaled (migration 0559) says them in steps. (A sport's is as it was.) */
+function inPoints<T>(result: T, scale: number): T {
+  const r = result as { spec?: { score?: { points?: Record<string, number> } } } | null;
+  if (scale === SCALE || !r?.spec) return result;
+  const spec = beside(r.spec, false) as typeof r.spec;
+  return { ...r, spec: spec.score?.points && besideUnit(r.spec, false) > 1 ? { ...spec, score: { ...spec.score, points: scaledTable(spec.score.points) } } : spec } as T;
+}
+
 /**
  * An ask by the id the phone gave it (GET /api/seasons/[seasonId]/game-words?ask=): the way back to a game someone was waiting for
  * when the phone's connection dropped (it slept, a network change). On 2026-12-05 two of the user's asks finished on the server
@@ -470,10 +480,10 @@ const ASK_GIVES_UP_MS = 330_000;
  */
 export async function askState(user: SessionUser, seasonId: string, id: string, now = Date.now()): Promise<GameWordsResult | { id: string; asking: true }> {
   if (!isUuid(seasonId) || !isUuid(id)) throw new HttpError(404, "That ask isn't here");
-  const { rows } = await pool.query("SELECT result, seconds, error, created_at FROM game_word_asks WHERE id = $1 AND user_id = $2 AND season_id = $3", [id, user.id, seasonId]);
-  const row = rows[0] as { result: AnswerResult | null; seconds: number | null; error: string | null; created_at: Date } | undefined;
+  const { rows } = await pool.query("SELECT result, seconds, error, created_at, points_scale FROM game_word_asks WHERE id = $1 AND user_id = $2 AND season_id = $3", [id, user.id, seasonId]);
+  const row = rows[0] as { result: AnswerResult | null; seconds: number | null; error: string | null; created_at: Date; points_scale: number } | undefined;
   if (!row) throw new HttpError(404, "That ask isn't here");
-  if (row.result) return { id, result: row.result, seconds: row.seconds ?? 0, left: (await asksToday(user)).left };
+  if (row.result) return { id, result: inPoints(row.result, row.points_scale)!, seconds: row.seconds ?? 0, left: (await asksToday(user)).left };
   if (row.error) throw new HttpError(502, row.error);
   if (now - new Date(row.created_at).getTime() > ASK_GIVES_UP_MS) {
     // The route was stopped mid-ask (nothing saved): kept as an error, so it doesn't count against their day (asksToday).

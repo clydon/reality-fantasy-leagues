@@ -27,27 +27,22 @@ const exitMethods = ['Voted Out','Medically Evacuated','Quit','Lost Fire-Making'
 // point inputs). Adding a type here automatically gives it a settings input and makes it selectable
 // in the event-entry UI; `eventPoints` falls back to the catalog default for any type a league
 // hasn't customised, so adding one never needs a migration.
-// Point values, balanced as a set. The aims:
-//   * Rare, decisive moments (an immunity win, an idol that saves somebody from going home) are worth the most;
-//     things that happen to most of a tribe every week (tribe immunity, voting with the majority) the
-//     least, so they add texture without deciding the league.
-//   * {exclusive, shared}: in an exclusive league one team owns the eventual winner outright, and the
-//     winner is usually the one piling up late-game immunity wins, challenge finishes and a safe vote
-//     at every Tribal. Those categories are lower in exclusive leagues so owning the Sole Survivor is an
-//     edge rather than the whole race. Strategic one-offs (idols, surviving votes) are the same in both:
-//     they're spread across the cast rather than concentrated on the winner.
+// Point values, chosen by a person after research (the user, 2026-12-31): Season 51's, tried over all 51 seasons.
+// Rare, decisive moments (an immunity win, an idol that saves somebody from going home) are worth the most; things
+// that happen to most of a tribe every week the least. One number each, whether two of you can have somebody or not.
+// The blocks say the same (blocks/survivor.blocks.js CHOSEN), and no pricing of ours moves them.
 // Every value is a default: a league's own settings override it, and 0 switches a category off. They're in steps, and a game pays them times SCALE (scale.js).
 // `tags` say what a moment means for someone's place in the game (moment-tags.js), which the computer players and the
 // Safety ranking read: the same as Survivor's blocks compile to (tests/rulebook-golden.test.js).
 const events = [
-  { id: 'individualImmunity', label: 'Individual immunity win', defaultPoints: { exclusive: 3, shared: 4 }, tags: ['threat', 'safety'] },
-  { id: 'challengeRunnerUp', label: 'Individual challenge: 2nd place', defaultPoints: { exclusive: 1.5, shared: 2 } },
-  { id: 'challengeThird', label: 'Individual challenge: 3rd place', defaultPoints: 1 },
+  { id: 'individualImmunity', label: 'Individual immunity win', defaultPoints: 3, tags: ['threat', 'safety'] },
+  { id: 'challengeRunnerUp', label: 'Individual challenge: 2nd place', defaultPoints: 1 },
+  { id: 'challengeThird', label: 'Individual challenge: 3rd place', defaultPoints: 0.5 },
   { id: 'tribeImmunity', label: 'Tribe/team immunity win', defaultPoints: 1 },
-  { id: 'rewardWin', label: 'Reward win', defaultPoints: { exclusive: 1, shared: 1.5 } },
+  { id: 'rewardWin', label: 'Reward win', defaultPoints: 1 },
   // Picked by a reward winner to go along: a read on who the winner trusts or needs.
   { id: 'chosenForReward', label: 'Chosen to join a reward (without winning it)', defaultPoints: 0.5 },
-  { id: 'idolFound', label: 'Idol/advantage found', defaultPoints: 2, tags: ['protectionGained'] },
+  { id: 'idolFound', label: 'Idol/advantage found', defaultPoints: 3, tags: ['protectionGained'] },
   // One play is worth what it did, once (the user, 2026-12-30): it saved somebody who would have gone home, or it cancelled votes that made no difference, or it did nothing. It's recorded as played all the same.
   { id: 'idolPlayed', label: 'Idol/advantage played', defaultPoints: 0, tags: ['protectionUsed'] },
   // Tracked at 0 on purpose: whether research can tell this reliably (it lives in recaps, not tables)
@@ -59,20 +54,19 @@ const events = [
   { id: 'advantagesSavedFromVote', label: 'Played an idol/advantage that saved someone from going home', defaultPoints: 5, tags: ['protectionUsed'], instead: 'votesNegated' },
   { id: 'votesNegated', label: 'Played an idol/advantage that cancelled votes, nobody saved', defaultPoints: 2, tags: ['protectionUsed'] },
   // Picked to go on a journey: a shot at an advantage, often at a risk (a lost vote), so it's worth
-  // something but less than actually finding one (1 vs 2) -- and finding one there scores idolFound too.
-  { id: 'wentOnJourney', label: 'Went on a journey', defaultPoints: 1 },
+  // something but far less than actually finding one (1 vs 6) -- and finding one there scores idolFound too.
+  { id: 'wentOnJourney', label: 'Went on a journey', defaultPoints: 0.5 },
   // Scored from the episode's exile record (impliedEvents), but 0 by default: whether exile helps or
   // hurts is a live question this season (see EpisodeLogic.addExiled). A league can set it either way.
   { id: 'wentToExile', label: 'Sent to Exile', defaultPoints: 0, implied: true },
-  { id: 'votedWithMajority', label: 'Voted with the majority (voted for who went home)', defaultPoints: { exclusive: 0.5, shared: 1 }, tags: ['safe'] },
-  { id: 'zeroVotesSafe', label: 'Safe at Tribal, zero votes against', defaultPoints: { exclusive: 0.5, shared: 1 }, tags: ['safe', 'safety'] },
-  { id: 'survivedVotes', label: 'Received votes at Tribal but survived', defaultPoints: 1.5, tags: ['danger', 'safety'] },
+  { id: 'votedWithMajority', label: 'Voted with the majority (voted for who went home)', defaultPoints: 1, tags: ['safe'] },
+  { id: 'zeroVotesSafe', label: 'Safe at Tribal, zero votes against', defaultPoints: 1, tags: ['safe', 'safety'] },
+  { id: 'survivedVotes', label: 'Received votes at Tribal but survived', defaultPoints: 1, tags: ['danger', 'safety'] },
   // Bad news, so negative: a stolen or blocked vote hurts, and sitting out usually marks a weak challenger.
-  { id: 'advantageTargeted', label: 'Had an advantage used against them', defaultPoints: -0.5 },
+  { id: 'advantageTargeted', label: 'Had an advantage used against them', defaultPoints: -1 },
   { id: 'satOut', label: 'Sat out a challenge', defaultPoints: -0.5 },
-  // Tracked (the mirror of voting with the majority) but worth nothing by default -- a league can
-  // choose to punish being on the wrong side of a vote.
-  { id: 'votedAgainstMajority', label: 'Voted against the majority', defaultPoints: 0 },
+  // The mirror of voting with the majority: on the wrong side of a vote.
+  { id: 'votedAgainstMajority', label: 'Voted against the majority', defaultPoints: -0.5 },
   // Season 51's additions, every new season's since (the user, 2026-12-31), at what they came to there.
   { id: 'playedShotInTheDark', label: 'Played a Shot in the Dark', defaultPoints: -0.5 },
   { id: 'shotInTheDarkSafe', label: 'Was safe with a Shot in the Dark', defaultPoints: 1 },
@@ -83,14 +77,13 @@ const events = [
   // How they left, scored automatically from the elimination itself (impliedEvents) -- the most
   // reliable data there is, and in Active Roster only a fielded castaway's exit counts, which is the
   // point: read the game and bench whoever's going home. A medevac isn't their doing and can't be
-  // seen coming, and losing fire-making still means reaching the final four, so both are 0.
-  { id: 'votedOut', label: 'Voted out', defaultPoints: -3, implied: true },
-  { id: 'quit', label: 'Quit', defaultPoints: -5, implied: true },
+  // seen coming, so it's 0.
+  { id: 'votedOut', label: 'Voted out', defaultPoints: -2, implied: true },
+  { id: 'quit', label: 'Quit', defaultPoints: -3, implied: true },
   { id: 'medevac', label: 'Medically evacuated', defaultPoints: 0, implied: true },
-  // Fire-making: winning is a big moment but not an immunity run (2 vs 3); losing it costs less than
-  // being voted out (-1 vs -3) -- reaching the final four is something -- but it's still a loss.
-  { id: 'wonFireMaking', label: 'Won fire-making', defaultPoints: 2 },
-  { id: 'lostFireMaking', label: 'Lost fire-making', defaultPoints: -1, implied: true },
+  // Fire-making: winning brings the final's points along, so it's a little on top (2); losing it is going home (-4).
+  { id: 'wonFireMaking', label: 'Won fire-making', defaultPoints: 1 },
+  { id: 'lostFireMaking', label: 'Lost fire-making', defaultPoints: -2, implied: true },
   // The finale, one rule for everybody (the user, 2026-12-31): 3 points for reaching the final, 3 more for
   // winning, and a point for each jury vote, whoever gets it. A 7-2-0 vote is 13 / 5 / 3. Whoever held the
   // winner is ahead without the finale deciding the season. The jury count rides on the elimination

@@ -26,6 +26,9 @@ import { syncSeasonLeagues } from "./season-decisions";
 // 0559: a show's points are SCALE times bigger (formats/scale.js). What's still in steps (points_scale 1) becomes points here, once, each with its mark in the same transaction: a list with
 // everything its History could put back; a game with its own points and everything it pays beside its moments (game-spec/beside.js) and the side bets already made; then the games on no list, the
 // formats, the games people saved and the ones made for a season. And past episodes say what a play of an advantage that cancels votes did (savedByPlay).
+//
+// `sets` (0560): what a person chose a show's moments are worth, for good. It goes on each of the show's lists here once the list is in points, marked so nothing that prices moments moves it
+// again (momentNotes.fixed), and the list's games follow. A show is worked out that way by a migration that says its numbers, and by nothing here.
 
 const TEXT = "What some things are worth changed with the show's rules";
 const BIGGER = `Everything's worth ${SCALE === 2 ? "twice" : `${SCALE} times`} as much, for everybody, and what some things are worth changed with the show's rules`;
@@ -185,24 +188,55 @@ async function listInPoints(r: Rulebook, before: RulebookBlocks, blocks: Ruleboo
   });
 }
 
+type Sets = NonNullable<RulebookBlocks["points"]>;
 interface Asked {
   rulebook_id: string;
   drops: string[];
   was: RulebookBlocks["points"] | null;
   outright: boolean;
-  /** What a person chose for good, in points, put on it as it's put in points: { <moment id>: points } (momentNotes.fixed). */
-  sets: Record<string, number> | null;
+  /** What a person chose for good, in points: { <moment id>: points } (momentNotes.fixed). */
+  sets: Sets | null;
 }
 
 /** A list with what a person chose for good on it: nothing that prices moments moves those from then on. */
-function chosenOn(blocks: RulebookBlocks, sets: Record<string, number> | null): RulebookBlocks {
-  const mine = Object.entries(sets ?? {}).filter(([id]) => momentsFor(blocks, { includeOff: true }).some((m) => m.id === id));
-  if (!mine.length) return blocks;
+function chosenOn(blocks: RulebookBlocks, sets: Sets): { blocks: RulebookBlocks; on: Sets; moved: number } {
+  const moments = momentsFor(blocks, { includeOff: true }).filter((m) => sets[m.id] !== undefined);
+  const on: Sets = Object.fromEntries(moments.map((m) => [m.id, sets[m.id]]));
   return {
-    ...blocks,
-    points: { ...blocks.points, ...Object.fromEntries(mine) },
-    momentNotes: { ...blocks.momentNotes, ...Object.fromEntries(mine.map(([id]) => [id, { ...blocks.momentNotes?.[id], fixed: true as const }])) },
+    on,
+    moved: moments.filter((m) => bothOf(m.defaultPoints) !== bothOf(on[m.id])).length,
+    blocks: moments.length ? { ...blocks, points: { ...blocks.points, ...on }, momentNotes: notesOn(blocks.momentNotes, on) } : blocks,
   };
+}
+/** A moment's points for both kinds of league, to hold beside another's. */
+const bothOf = (v: unknown) => (v && typeof v === "object" ? `${(v as { exclusive: number }).exclusive},${(v as { shared: number }).shared}` : `${v},${v}`);
+const notesOn = (notes: RulebookBlocks["momentNotes"], on: Sets): RulebookBlocks["momentNotes"] => ({ ...notes, ...Object.fromEntries(Object.keys(on).map((id) => [id, { ...notes?.[id], fixed: true as const }])) });
+
+/** What a person chose put on a list that's in points, and on what a change from an episode on makes of it, with its line in History; a couch's own copy has it where the couch chose nothing. Null: it has it all. */
+async function choose(r: Rulebook, sets: Sets): Promise<Rulebook | null> {
+  const before = r.blocks as RulebookBlocks;
+  const { blocks, on, moved } = chosenOn(before, sets);
+  const ops = diffBlocks(before, blocks);
+  if (!ops.length) return null;
+  const { rows: behind } = await pool.query("SELECT 1 FROM rulebooks WHERE parent_kind = 'rulebook' AND parent_id = $1 AND owner_kind = 'league' AND status <> 'archived' AND points_scale = 1 LIMIT 1", [String(r.id)]);
+  if (behind.length) throw new Error("a couch's own copy of it isn't in points yet");
+  const saved = await tx(async (db) => {
+    const { rows: edits } = await db.query<{ id: string; ops: { op?: string; block?: string; value?: unknown }[] }>(`SELECT id, ops FROM rulebook_edits WHERE rulebook_id = $1 AND (ops @> '[{"block": "points"}]' OR ops @> '[{"block": "momentNotes"}]')`, [r.id]);
+    for (const e of edits)
+      await db.query("UPDATE rulebook_edits SET ops = $2::jsonb WHERE id = $1", [
+        e.id,
+        JSON.stringify(e.ops.map((o) => (o.block === "points" ? { ...o, value: { ...(o.value as Sets | null), ...on } } : o.block === "momentNotes" ? { ...o, value: notesOn(o.value as RulebookBlocks["momentNotes"], on) } : o))),
+      ]);
+    const s = await saveChain(db, r.id, { blocks });
+    if (!s || "refused" in s) throw new Error(`what was chosen for it doesn't fit it: ${s && "refused" in s ? s.refused[0]?.message : "it's gone"}`);
+    await logDesk(db, {
+      entity: "rulebook", entityId: r.id, action: "fix", text: `What scores: the numbers worked out for this show${moved ? ` · ${moved} ${moved === 1 ? "moment" : "moments"} changed` : ""}`, before: { version: r.version },
+      undo: { type: "rulebookBase", id: r.id, blocks: before }, userId: null,
+    });
+    return s.rulebook;
+  });
+  if (r.ownerKind === "season") await reachCopies(r.id, { kind: "fix", ops, before, after: blocks }, null);
+  return saved;
 }
 
 async function followOne(p: Asked): Promise<string[]> {
@@ -220,19 +254,25 @@ async function followOne(p: Asked): Promise<string[]> {
     const drops = p.drops.filter((id) => momentsFor(before).some((m) => m.id === id));
     const first = history.blocks;
     const start: RulebookBlocks = drops.length ? { ...first, momentNotes: { ...first.momentNotes, ...Object.fromEntries(drops.map((id) => [id, { ...first.momentNotes?.[id], off: true }])) } } : first;
-    const priced = repriced(start, await answersFor(pool, r), await momentCounts(pool, r.seasonId), { steps: true }).blocks;
-    const blocks = chosenOn(priced, p.sets);
+    const blocks = repriced(start, await answersFor(pool, r), await momentCounts(pool, r.seasonId), { steps: true }).blocks;
     const says = (v: unknown) => (typeof v === "object" ? Object.values(v as object).join() : `${v},${v}`);
     const worth = (b: RulebookBlocks, was: boolean) => new Map(momentsFor(b, { asWas: was }).map((m) => [m.id, says(was ? scaled(m.defaultPoints) : m.defaultPoints)]));
     const [had, now] = [worth(before, true), worth(blocks, false)];
     const moved = [...now].filter(([id, v]) => had.has(id) && had.get(id) !== v).length;
     const bits = [`everything's worth ${SCALE === 2 ? "twice" : `${SCALE} times`} as much`, moved ? `${moved} ${moved === 1 ? "moment" : "moments"} priced again` : "", drops.length ? `${drops.length} switched off, the same as another` : ""].filter(Boolean);
     r = await listInPoints(r, before, blocks, `What scores: ${bits.join(" · ")}`);
-    // (A couch's own copy is a list of its own here, put in points itself: only what isn't a number, or about one, reaches it from the season's.)
-    const ops = r.ownerKind === "season" ? diffBlocks({ ...before, points: priced.points }, priced) : [];
-    if (ops.length) await reachCopies(r.id, { kind: "fix", ops, before: { ...before, points: priced.points }, after: priced }, null);
+    // (A couch's own copy is a list of its own here, put in points itself: only what isn't a number reaches it from the season's.)
+    const ops = r.ownerKind === "season" ? diffBlocks({ ...before, points: blocks.points }, blocks) : [];
+    if (ops.length) await reachCopies(r.id, { kind: "fix", ops, before: { ...before, points: blocks.points }, after: blocks }, null);
     steps = { blocks: first, was: [p.was, before.points ?? {}, first.points ?? {}, ...history.gave] };
     then = { blocks, was: [blocks.points ?? {}, ...steps.was.map((t) => scaledTable(t ?? {}))] };
+  }
+  if (p.sets) {
+    const chosen = await choose(r, p.sets);
+    if (chosen) {
+      r = chosen;
+      then = { blocks: r.blocks as RulebookBlocks, was: [then.blocks.points ?? {}, ...then.was] };
+    }
   }
   const votes = r.seasonId ? (await votesBySide(r.seasonId, r.blocks as RulebookBlocks)) + (await savedByPlay(r.seasonId, r)) : 0;
   const using = await leaguesUsing(pool, r.id);
@@ -317,7 +357,7 @@ export async function followPrices(budgetMs = 60_000): Promise<{ done: number; f
       const { rows } = await pool.query<Asked>(
         `SELECT p.rulebook_id, p.drops, p.was, p.outright, p.sets FROM prices_to_follow p JOIN rulebooks r ON r.id = p.rulebook_id LEFT JOIN show_seasons ss ON ss.id = r.season_id LEFT JOIN shows s ON s.id = ss.show_id
           WHERE NOT p.held
-          ORDER BY r.owner_kind = 'library', EXISTS (SELECT 1 FROM leagues l WHERE l.deleted_at IS NULL AND l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text) DESC, p.asked_at, p.rulebook_id`
+          ORDER BY r.owner_kind = 'library', (r.owner_kind = 'league' AND r.points_scale = 1) DESC, EXISTS (SELECT 1 FROM leagues l WHERE l.deleted_at IS NULL AND l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text) DESC, p.asked_at, p.rulebook_id`
       );
       for (const p of rows) {
         if (Date.now() - t0 > budgetMs) break;

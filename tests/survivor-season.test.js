@@ -7,6 +7,7 @@ const S = require("../src/lib/game/sources/survivor-season.js");
 const { tablesFrom, SILENT } = require("../src/lib/game/sources/survivor-wiki-tables.js");
 const { blocks, aliases } = require("../src/lib/game/formats/blocks/survivor.blocks.js");
 const { compileRulebook } = require("../src/lib/game/formats/rulebook-compile.js");
+const { momentsFor } = require("../src/lib/game/formats/rulebook-moments.js");
 const { blocksProblems } = require("../src/lib/game/formats/rulebook-schema.js");
 const Formats = require("../src/lib/game/formats/index.js");
 
@@ -212,11 +213,14 @@ test("a season's own rules: what it had, and nothing it didn't", () => {
     if (old) assert.deepEqual(e.defaultPoints, old.defaultPoints, e.id);
   }
   assert.ok(!data.events.some((e) => ["wentOnJourney", "wentToExile", "wonFireMaking", "playedShotInTheDark"].includes(e.id)));
-  // What finishing pays was chosen for Survivor alone: Australia's has what its seasons had, and no mark that keeps it from being priced.
+  // The numbers were chosen for Survivor alone, every one: Australia's has what its seasons had, and no mark that keeps it from being priced.
   const finish = (x) => ["finalist", "soleSurvivor", "finaleJuryVote", "finaleNoJuryVotes"].map((id) => [x.points[id], !!x.momentNotes?.[id]?.fixed]);
   assert.deepEqual(finish(own), [[3, true], [3, true], [1, true], [0, true]]);
+  assert.ok(momentsFor(own).every((m) => own.momentNotes[m.id]?.fixed && own.points[m.id] === blocks.points[m.id]), "each moment the season had");
   const au = S.rulesFor({ ...h, version: "AU" }, blocks);
   assert.deepEqual(blocksProblems(au), []);
+  assert.ok(!Object.values(au.momentNotes).some((n) => n.fixed));
+  assert.deepEqual([au.points.immunityChallengeWon, au.points.quit], [{ exclusive: 6, shared: 8 }, -10]);
   assert.deepEqual(finish(au), [[{ exclusive: 4, shared: 6 }, false], [{ exclusive: 2, shared: 6 }, false], [{ exclusive: 1, shared: 2 }, false], [{ exclusive: -4, shared: -6 }, false]]);
   assert.equal(blocks.momentNotes.finalist.fixed, true, "and the show's own are as they were");
   // Before there were idols, and with a jury that begins later than the merge.

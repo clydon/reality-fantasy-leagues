@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@db": path.join(__dirname, "..", "db"), "@": path.join(__dirname, "..", "src") } });
 const S = require("../src/lib/game/state-logic.js");
+const { steady } = require("./fixtures/steady-points.js");
 const C = jiti("../src/lib/game/cut-stand.ts");
 const M = jiti("../src/lib/game/modules.ts");
 const { gameView } = jiti("../src/lib/game/game-view.ts");
@@ -32,7 +33,7 @@ function league(cut) {
   assert.deepEqual(S.setGame(s, cutting(cut), { ctx: CTX }), []);
   s.castaways.forEach((c, i) => (c.ownerIds = [PLAYERS[Math.floor(i / 3)]]));
   for (let n = 1; n <= 8; n++) S.ensureEpisodeNumber(s, n, false);
-  return s;
+  return steady(s);
 }
 /** Episode n's points by player, in steps (a step is two points): 3, 2, 5 or 0. */
 function points(s, n, by) {

@@ -8,6 +8,7 @@ const assert = require("node:assert/strict");
 const S = require("../src/lib/game/state-logic.js");
 const G = require("../src/lib/game/game-spec/index.js");
 const Bots = require("../src/lib/game/bot-logic.js");
+const { steady } = require("./fixtures/steady-points.js");
 
 const CTX = {
   moments: [
@@ -34,7 +35,7 @@ function league(spec, ids = ["ann", "bo", "cy"], n = 8) {
   S.updateSettings(s, "setupComplete", true);
   assert.deepEqual(S.setGame(s, spec, { ctx: CTX }), []);
   for (let k = 1; k <= 4; k++) S.ensureEpisodeNumber(s, k, false);
-  return s;
+  return steady(s);
 }
 const ep = (s, n) => s.episodes.find((e) => e.number === n);
 const cid = (s, i) => s.castaways[i].id;
