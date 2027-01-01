@@ -487,7 +487,9 @@ async function look() {
       await watch(b, w);
       for (const [i, at] of moments.entries()) {
         await toMoment(w, at);
-        await b.page.waitForTimeout(14000);
+        await b.page.waitForTimeout(3000);
+        await b.page.getByRole("button", { name: /^carry on/i }).click({ timeout: 2500 }).catch(() => {});
+        await b.page.waitForTimeout(11000);
         await shot(b.page, `look-${width}-${i + 1}`);
         if (NONE) ok(!(await b.page.locator("[data-mid-plate], [data-mid-ask], [data-mid-chip]").count()), `nothing asked at ${t2(at)}`);
       }
