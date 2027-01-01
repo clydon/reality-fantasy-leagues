@@ -3,6 +3,7 @@
 //
 //   const { stage, recorded } = require("./play-stage");
 //   const s = await stage({ games: [recorded("401873137")], now: <ms>, width: 390, height: 844 });
+//     games: [{ ..., tape: (ms) => summary }]: what ESPN really answered at a moment, as it was recorded (record-espn-live.js), and not a finished game cut at it
 //     before: (espn, context) => {} before the page is opened;  recorded("401809234", "basketball/nba"): another league's the page plays (src/play/sports.ts)
 //     games: { event, summary, state? }: as they stand at the phone's own clock, moved by `state`: "post" (over), "pre" (still to come), "live"
 //            (it began when the phone's clock says: `from`, ms of the game's timeline at `now`), "off" (called off)
@@ -85,6 +86,7 @@ async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), wid
   const start = (g) => Date.parse(g.summary.header?.competitions?.[0]?.date ?? "") || bounds(g).first;
   /** The game's page as of now. A live one's own times stay the recording's: the phone's clock is set to them. */
   const summaryOf = (g) => {
+    if (g.tape) return g.tape(clock);
     if (g.state === "pre") return replay.asOf(g.summary, bounds(g).first - 60_000, { sport: sportFor(g) });
     if (g.state !== "live" && g.state !== "off") return g.summary;
     const s = replay.asOf(g.summary, g.state === "off" ? g.offAt : espn.at(g), { sport: sportFor(g) });

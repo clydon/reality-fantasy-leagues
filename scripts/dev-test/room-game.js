@@ -7,6 +7,10 @@
 //   ... --pages=390,360 [--behind=0,40] [--dir=.play] [--port=8799] [--shots=<dir>]
 //        the page too, a phone to a width, each with a television that many seconds late. The page built for it: node scripts/play/build.js --rooms=http://localhost:<port> --out=<dir>
 //        (nothing listens on that port: what the page says to the rooms is handed to them here)
+//   ... --tape=<dir>
+//        a game recorded while it was on (record-espn-live.js): every answer of ESPN's when it was really given, minutes late and several plays at a time as they come. The kept games know a play
+//        the moment it's run. The third phone is somebody who waits to see the play run, and answers then. Whose season is whose comes from the kept games' averages
+//   ... --lag=90     a kept game with ESPN that many seconds behind all night (12), and that third phone
 //   ... --now [--minutes=200] [--save=<file>]
 //        a game that's on: one phone's worth of asking, of the app's own addresses for it, and no browser. --save keeps the game's page as it was at the end
 //
@@ -14,11 +18,14 @@
 //
 // It writes the night down (every question as it came up, what was asked for and by how many, what came of each), and it's wrong if: a phone that's behind is told anything before its own
 // television has it; a question's asked that isn't the app's own at that play or one somebody asked for; one's never settled, or not as the plays say; two phones have different tables, or points that
-// aren't the sum of what was said; anybody's named in a public room's questions or on its menu; a page is asked less than the phones are, shows a play early, cuts a word or throws.
+// aren't the sum of what was said; an answer given once the play had been run counts, or nothing says it didn't; a result comes up over a question, or never comes; anybody's named in a public room's questions or on its menu; a page is asked less than the phones are, shows a play early, cuts a word or throws.
 // Needs the kept games (play-stage.js says where). No server, no database; nothing's asked of anybody but ESPN with --now.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 const fs = require("fs");
 const path = require("path");
 const { fork } = require("child_process");
+const { tapeOf } = require("./espn-tape");
 
 const ROOT = path.join(__dirname, "..", "..");
 const args = process.argv.slice(2);
@@ -30,6 +37,8 @@ const HERE = Number(arg("here", "6"));
 const PAGES = arg("pages", "").split(",").filter(Boolean).map(Number);
 const BEHIND = arg("behind", "0,40").split(",").map(Number);
 const STEP = Number(arg("step", "1000"));
+const TAPE = arg("tape", null);
+const LAG = Number(arg("lag", "12")) * 1000;
 const MIN = 60_000;
 const NAMES = "Rose Theo Hank Priya Faye Gwen Mo Christopher Jo Lee Nia Abe Val Gus Tess Bea Kit Al Sid Una Ray Ned Ida Max Eve Ted Omar Lena Kofi Ruth Cal Wes Ivy Rob Sana Lou Fern Wren Leo".split(" ");
 const OWN = ["Sam", "Ann", "Kim", "Del"];
@@ -49,6 +58,7 @@ function side() {
   const { askedAt, questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
   const { standingOf } = jiti("../../src/lib/sports/call-view.ts");
   const { quickOf } = jiti("../../src/lib/sports/quick.ts");
+  const { changesAt, tooLate } = jiti("../../src/lib/sports/call-fair.ts");
   const { chipsOf, pileOf, START, winOf } = jiti("../../src/lib/sports/call-points.ts");
   const sport = sportOf(LEAGUE);
   const real = { now: Date.now };
@@ -59,7 +69,6 @@ function side() {
   let over = false;
   const seen = new Map();
   const told = new Map();
-  const shownAt = new Map();
   const counts = { early: 0, landed: 0, wants: 0, looks: 0 };
   const rng = ((x) => () => ((x = (x * 1664525 + 1013904223) >>> 0), x / 2 ** 32))(Number(arg("seed", "7")));
   const say = (x) => log.push(`${when()}  ${x}`);
@@ -69,7 +78,15 @@ function side() {
     return p ? `P${p.period} ${(clockAt(LEAGUE, p) ?? "").padStart(5)}` : "before  ";
   };
   let had = -1;
+  const tape = TAPE ? tapeOf(TAPE) : null;
   const upTo = (t) => {
+    if (tape) {
+      const s = tape.at(t);
+      if (s === had) return facts;
+      had = s;
+      over = s.header.competitions[0].status.type.state === "post";
+      return factsOf(on.event, s, LEAGUE) ?? facts;
+    }
     // (Read again only as there's a play more, or it's about to be over.)
     const n = o.facts.plays.filter((p) => Date.parse(p.at) <= t).length;
     if (over || (n === had && n < o.facts.plays.length)) return facts;
@@ -121,18 +138,22 @@ function side() {
   };
 
   const tick = () => {
-    if (!o.live && c.now - asked >= 10_000) (asked = c.now), (facts = upTo(c.now - 12_000));
+    if (!o.live && c.now - asked >= 10_000) (asked = c.now), (facts = upTo(c.now - (tape ? 0 : LAG)));
     for (const p of brains) {
       const g = p.game;
       if (p.took !== facts) g.take(facts, { over, off: false, now: c.now }), (p.took = facts);
       if (facts.plays.length && !p.started) (p.started = true), p.send({ k: "start" });
       g.tick(c.now);
       const up = g.up;
-      if (up?.phase === "ask" && p.answered !== up.key && c.now - up.since > p.think) {
+      watch(p);
+      // Whoever waits to see it run: a second after the play that changes it, whether or not anybody's phone has heard.
+      const waits = p.brain === 2 && (tape || LAG > 12_000) && up?.phase === "ask";
+      const run = waits ? changesAt(g.current.q, o.facts.plays) : null;
+      if (waits ? run != null && c.now > run + 1_000 && p.answered !== up.key : up?.phase === "ask" && p.answered !== up.key && c.now - up.since > p.think) {
         p.answered = up.key;
         const q = g.current.q;
         const k = Object.keys(q.odds);
-        if (rng() >= p.skip) {
+        if (run != null || rng() >= p.skip) {
           const bet = [20, 40, 10, 60][Math.floor(rng() * 4)];
           pileOf(bet, chipsOf(q.make)).forEach((x) => g.chip(x, c.now));
           g.choose(k[Math.floor(rng() * k.length)], c.now);
@@ -161,7 +182,18 @@ function side() {
         p.due.set(id, Infinity);
         const q = p.s.calls.find((x) => x.id === id);
         const k = Object.keys(q?.body.odds ?? {});
-        if (k.length) p.send({ k: "a", q: id, a: k[Math.floor(rng() * k.length)], b: [20, 40, 20, 100][Math.floor(rng() * 4)], at: c.now });
+        // (Never more than he has, nor what's riding on another already: the page sees to it.)
+        p.riding ??= new Map();
+        for (const x of p.riding.keys()) {
+          const a = brains[0]?.game.saved.asked.find((y) => y.q.id === x);
+          if (a?.told || (a && !a.mine && brains[0].game.standing(a, c.now).answer)) p.riding.delete(x);
+        }
+        const has = (brains[0]?.game.table(c.now).find((r) => r.who === p.s.me)?.bank ?? 0) - [...p.riding.values()].reduce((a, b) => a + b, 0);
+        const bets = [20, 40, 20, 100, 5].filter((b) => b <= has);
+        if (!k.length || !bets.length) continue;
+        const bet = bets[Math.floor(rng() * bets.length)];
+        p.riding.set(id, bet);
+        p.send({ k: "a", q: id, a: k[Math.floor(rng() * k.length)], b: bet, at: c.now });
       }
     }
     const first = brains.find((p) => !p.behind);
@@ -179,6 +211,23 @@ function side() {
       }
     }
   };
+  /** What's on one's screen, as it changes: a question's never taken down for a result, and everything he's in on is told him. */
+  const watch = (p) => {
+    const g = p.game;
+    const key = g.up ? `${g.up.key}:${g.up.phase}` : "";
+    if (key === p.was) return;
+    const [id, phase] = (p.was ?? "").split(":");
+    p.was = key;
+    if (g.up?.phase !== "result") return;
+    if (["ask", "mine"].includes(phase) && id !== g.up.key) bad("a result came up over a question", `${g.current?.q.text}, on ${p.name}'s`);
+    const last = p.s.calls.findLast((x) => p.game.shown(x.t, c.now));
+    for (const k of [g.up.key, ...(g.up.also ?? [])]) {
+      const a = g.saved.asked.find((x) => x.q.id === k);
+      const at = a && standingOf(a.q.make, g.plays, g.ended).at;
+      (p.results ??= []).push({ id: k, late: at ? Math.round((c.now - at) / 1000) : null });
+      if (p === brains[0] && at && c.now - at > 60_000) say(`      told ${Math.round((c.now - at) / 1000)} s after the play${last && last.id !== k ? `, with "${last.body.text}" asked since` : ""}: ${a.q.text}`);
+    }
+  };
   const labels = new Map();
   const wordOf = (b, k) => {
     const q = quickOf(b.make?.part?.asks);
@@ -191,13 +240,13 @@ function side() {
   };
   /** Nothing on a phone that's behind is from its own future: a play, a question, anybody's answer, what came of one. */
   const hold = (p) => {
-    const lead = brains.find((x) => !x.behind);
-    if (!p.behind) return void (p === lead && !shownAt.has(p.game.plays.length) && shownAt.set(p.game.plays.length, c.now));
+    if (!p.behind) return;
     counts.looks++;
     const late = p.behind * 1000;
     const g = p.game;
-    const t = shownAt.get(g.plays.length);
-    if (g.plays.length && t && c.now - t < late - STEP - 200) counts.early++, bad("a phone that's behind has a play early", `${g.plays.at(-1).text}, ${Math.round((c.now - t) / 1000)} s after the rest`);
+    // (By when it was run: with ESPN later than his television is, it's on both at once.)
+    const t = Date.parse(g.plays.at(-1)?.at ?? "");
+    if (c.now - t < late - STEP - 200) counts.early++, bad("a phone that's behind has a play early", `${g.plays.at(-1).text}, ${Math.round((c.now - t) / 1000)} s after it was run`);
     if (g.current && askedAt(g.current.q, g.plays) == null) counts.early++, bad("a phone that's behind is asked before it's seen the break", g.current.q.text);
     if (g.up?.phase === "mine") for (const x of g.landed(c.now)) {
       counts.landed++;
@@ -226,16 +275,33 @@ function side() {
       last = q.t;
     }
     // The points: everybody's answers on what the plays say.
-    const sum = {};
+    const nameOf = (id) => first?.s.who.find((w) => w.id === id)?.name ?? id;
+    const [sum, after] = [{}, []];
     for (const q of calls) {
       const st = standingOf(q.body.make, whole.plays, over);
+      const run = changesAt({ id: q.id, at: q.body.at, make: q.body.make, until: q.body.until || Infinity, opened: q.t }, whole.plays);
       for (const a of q.said ?? []) {
         sum[a.who] ??= START;
         if (q.off || !st.answer || st.answer === "off") continue;
-        sum[a.who] += st.answer === a.answer ? winOf(a.bet, q.body.odds[a.answer]) : -a.bet;
+        // What he'd said by the time it was run: the last of it, or nothing.
+        const x = !tooLate(a.t, a.b, run) ? a : ((w) => w && { answer: w[0], bet: w[1] })((a.was ?? []).findLast((w) => !tooLate(w[2], a.b, run)));
+        if (!x) after.push({ q, who: a.who });
+        else sum[a.who] += st.answer === x.answer ? winOf(x.bet, q.body.odds[x.answer]) : -x.bet;
       }
     }
-    const nameOf = (id) => first?.s.who.find((w) => w.id === id)?.name ?? id;
+    // Given once it had been run: said so on his own phone, and in nobody's points.
+    for (const { q, who } of after) {
+      const p = brains.find((x) => x.s.me === who);
+      const a = p?.game.saved.asked.find((x) => x.q.id === q.id);
+      say(`    ${nameOf(who)} answered "${q.body.text}" after the play${p ? (a?.late ? ": given back, and told so" : ": NOT given back") : ""}`);
+      if (p && !a?.late) bad("an answer given after the play counts", `${p.name}, ${q.body.text}`);
+    }
+    // Everything somebody was in on was said, one time.
+    for (const p of brains) {
+      const mine = p.game.saved.asked.filter((a) => a.mine && a.told);
+      const n = (id) => (p.results ?? []).filter((x) => x.id === id).length;
+      for (const a of mine) if (n(a.q.id) !== 1) bad(n(a.q.id) ? "a result's told twice" : "a result nobody's shown", `${a.q.text}, ${p.name}`);
+    }
     const tableOf = (p) => p.game.table(c.now).map((r) => [r.you ? p.name : r.name, r.bank, r.place]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
     const table = first ? tableOf(first) : [];
     for (const p of brains) if (p !== first && JSON.stringify(tableOf(p)) !== JSON.stringify(table)) bad("two phones have different tables", `${p.name}: ${JSON.stringify(tableOf(p).filter((r, i) => JSON.stringify(r) !== JSON.stringify(table[i])).slice(0, 4))} and ${first.name}: ${JSON.stringify(table.filter((r, i) => JSON.stringify(r) !== JSON.stringify(tableOf(p)[i])).slice(0, 4))}`);
@@ -243,7 +309,7 @@ function side() {
     const lates = new Set((first?.game.lates(c.now) ?? []).map((x) => x.who));
     for (const [id, n] of Object.entries(sum)) {
       const r = table.find((x) => x[0] === nameOf(id));
-      if (r && !lates.has(id) && r[1] !== n) bad("points that aren't the sum of what was said", `${nameOf(id)} has ${r[1]}, and the plays say ${n}`);
+      if (r && r[1] !== n) bad("points that aren't the sum of what was said", `${nameOf(id)} has ${r[1]}, and the plays say ${n}`);
     }
     if (over && first && !first.game.ended) bad("it never ends", when());
     return { calls: calls.map((q) => ({ id: q.id, text: q.body.text, t: q.t, off: !!q.off, by: !!q.by })), own, theirs, off, list: list.length, table, counts, log, wrong, lates: lates.size, over, here: first?.s.who.filter((w) => !w.out).length ?? 0 };
@@ -319,14 +385,15 @@ async function main() {
   other.on("exit", () => waiting.forEach(([, rej]) => rej(new Error("the rooms have gone"))));
 
   const live = has("now");
-  const g = live ? { event, league: LEAGUE, summary: await summary(event, undefined, LEAGUE) } : recorded(event, LEAGUE);
+  const tape = TAPE ? tapeOf(TAPE) : null;
+  const g = tape ? { event, league: LEAGUE, summary: tape.last(), tape: tape.at } : live ? { event, league: LEAGUE, summary: await summary(event, undefined, LEAGUE) } : recorded(event, LEAGUE);
   const facts = factsOf(event, g.summary, LEAGUE);
   const sides = facts.sides;
   const year = g.summary.header?.season?.year ?? null;
   const averages = live ? (await ofTeams(sides, year, null, LEAGUE)).players : sides.flatMap((x) => averagesOf(teamPage(x.id, [g], LEAGUE), x.id, null, LEAGUE));
   const comp = g.summary.header.competitions[0];
   const first = live ? Date.parse(facts.plays[0]?.at ?? comp.date) : Date.parse(facts.plays[0].at);
-  const now0 = live ? Date.now() : first + Number(arg("from", "-3")) * MIN;
+  const now0 = live ? Date.now() : tape ? tape.from + 1_000 : first + Number(arg("from", "-3")) * MIN;
   const on = { event, league: LEAGUE, mode: "live", starts: first, teams: [...comp.competitors].sort((a) => (a.homeAway === "away" ? -1 : 1)).map((x) => [x.team.name ?? x.team.displayName.split(" ").pop(), x.team.color ?? ""]) };
   const { code } = await ask("begin", { on, now: now0, first, live, averages, facts, summary: live ? null : g.summary, pages: PAGES.length });
   print(`${on.teams.map((t) => t[0]).join(" at ")}, ${HERE} in ${LOBBY ? "a public room" : "a room of somebody's"}${PAGES.length ? `, ${PAGES.length} of them on the page at ${PAGES.join(" and ")}` : ""}; ${averages.length} players with a season`);
@@ -341,7 +408,7 @@ async function main() {
     for (const [i, width] of PAGES.entries()) {
       const ip = `10.9.${i}.1`;
       const s = await stage({
-        games: [{ ...g, state: "live", from: now0 }], now: now0, width, height: { 412: 760, 390: 844, 360: 640 }[width] ?? 800, url: new URL(site.url).origin, hash: LOBBY ? `/play#join-${event}` : `/${code.toLowerCase()}`,
+        games: [{ ...g, state: "live", from: now0 - (tape ? 0 : LAG > 12_000 ? LAG : 0) }], now: now0, width, height: { 412: 760, 390: 844, 360: 640 }[width] ?? 800, url: new URL(site.url).origin, hash: LOBBY ? `/play#join-${event}` : `/${code.toLowerCase()}`,
         before: async (_, context) => {
           await context.addInitScript((n) => localStorage.getItem("gys-play:me") ?? localStorage.setItem("gys-play:me", JSON.stringify({ face: "", colour: "#5089c9", name: n })), OWN[i]);
           await context.route((u) => u.port === port, async (route) => {
@@ -466,6 +533,7 @@ async function main() {
       const xs = await Promise.all(pages.map((s) => look(s, clock)));
       if (pages.length && !pages.every((s) => s.said) && xs.every((x) => x.in)) pages.forEach((s) => (s.said = true)), print(`  (every page is on, ${r.when})`);
       if (till && clock - first > till) break;
+      if (tape && clock > tape.to + 2 * MIN) break;
       // Over on every phone, and then a minute of what comes after.
       if (r.done && ++quiet * STEP >= MIN + 1000 * Math.max(0, ...BEHIND)) break;
       if (clock - first > 6 * 60 * MIN) {
