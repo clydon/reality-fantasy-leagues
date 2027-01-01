@@ -1245,6 +1245,17 @@ never handles it: the user does the reset, and it goes from the clipboard straig
 
 ## Changelog
 
+- **December 31 9:21 PM ET, on the standing word (`221a56975`, branches `small-stats`, `small-tonight`, `small-talk`, `small-reveal`, `small-watch`, `h2h-build`, `small-5`; no database change, the same Worker): release 5.71, the talk as one list, the reveal's Back, betting all in, who hears, tonight on Home.** 6,201 tests pass
+  - **Notifications work again on phones from before December 17** (1084). The server's keys changed with the move, so every phone that had signed up before was refused at every send while its switch said on. Opened now, it signs itself up again and the old address goes. **Watch:** the `push` lines in the app's log; refusals should end as people open it.
+  - **Who hears about something made on a show is one rule** (1145, `src/lib/server/who-hears.ts`): people who follow the show or play on it, never somebody behind the episode it's about. What you make says who's told, by name.
+  - **The talk in a watch along is one list** (1175, 1142): everything in order of time, it scrolls by itself, and "Back to now" when you've read back.
+  - **The phone's Back in the reveal** goes to the list of your games, then a card at a time (1160). Somebody of yours who went home is said to have, in every one of your games (1153).
+  - **Betting:** all in ends the sheet, and there are amounts between 100 and everything (1181).
+  - **Head to head on a season that's already out** never gave anybody an opponent (1187): at your own pace everybody counts as catching up, and the schedule passed over them. Now everybody's in from the first episode; a later friend comes in from the first one nobody has seen, so no game anybody's seen moves. 87 leagues on a copy, old engine against new: two moved, both deleted ones that had this bug.
+  - **Tonight on Home** shows only what a great many people watch (1127, `src/lib/game/tv-picks.ts`): a rating count, the week's most watched, and the award shows; a thin night isn't filled.
+  - **A sport's game you start alone is live** (941), like any other sport's game; and where two are level on episodes won, the Games tab says who's ahead on points.
+  - **Way back:** rollback.sh; nothing is kept in a new shape. A phone that signed up again stays signed up.
+
 - **December 31 8:02 PM ET, on the standing word (`53b5a96fe`, branch `small-watch`; no database change, the same Worker): release 5.70, the watch along's clock, its start and its end.** 6,153 tests: 6,148 pass, 5 skipped, none fail. Its pages opened in the package on a copy of live first. Somebody was in a watch along when it went out: the restart took 3 seconds, which Caddy holds requests through, and nothing the phone and server say to each other changed.
   - **Starting part way asks where you are first** (1128): nothing starts, and nothing locks, till "Start at 23:10". A start by mistake can be taken back for as long as nothing about the episode has reached that phone; the server allows that only for somebody one behind it (`undoLockFor`, the lock-in route).
   - **The length somebody types is the clock's** (1158, 1119): its bar, its end, and what comes by it. Everything timed to the show's last minutes has reached them by then (`placeAt`).

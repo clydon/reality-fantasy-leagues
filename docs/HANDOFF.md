@@ -14,9 +14,10 @@ The product side, without code: the [User Manual & Product Guide](https://claude
 
 ---
 
-## Live (production = release 5.70, 53b5a96fe, December 31, 2026, 8:02 PM ET)
+## Live (production = release 5.71, 221a56975, December 31, 2026, 9:21 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **Who hears about something, and phones that stopped hearing anything: live since 5.71, December 31** (`src/lib/server/who-hears.ts`, `src/lib/push-client.ts`). One rule says who's told when somebody makes something on a show: whoever follows it or plays on it, never somebody behind that episode. A phone that signed up before the December 17 move signs itself up again when the app's opened.
 - **The watch along's clock, start and end: live since 5.70, December 31.** The length somebody types is their clock's, going back hides what's after it again, and the end leaves them where they are. One watch along for the couch and the public is being drawn (1146 and the nine with it).
 - **Results that can't be true wait: live since 5.68, December 31** (`src/lib/game/results-sanity.js`, `-rules.js`; `src/lib/server/results-odd.ts`). The rules are about a contest and a vote, never about a show. What it doesn't do yet is under 1173 in BACKLOG.md.
 - **A show's points are twice as big, and Survivor's finish is chosen by hand: live since 5.67, December 31** (`src/lib/game/formats/scale.js`, migration 0559). One place says how big a show's points are; what's kept says which size it's in (`points_scale`), so nothing's doubled twice. A number a person chose for good is marked (`momentNotes.fixed`) and no pass moves it. Survivor's are, on every season's list, since 5.69 (`0560_survivor_worked_out.sql`): the next known show is one file like it, BACKLOG 1183. An advantage pays for what it did, read from the votes.
@@ -74,20 +75,21 @@ The whole entries, with who asked for what in their words, are in the [archive](
 
 ## In flight
 
-As of December 31, 2026, 8:15 PM ET. A folder is a worktree beside this one (`C:/Users/conor/<folder>`).
+As of December 31, 2026, 9:21 PM ET. A folder is a worktree beside this one (`C:/Users/conor/<folder>`).
 
-**Going into release 5.71:**
-- `small-talk` (rfl-nights): the talk in a watch along as one list you can read all the way back (1142, 1175).
-- `small-reveal` (rfl-redesign): the reveal says who of yours went home, in every one of your games (1153, and the reveal's others).
-- `small-stats` (made in rfl-r4): the points table, and the small ones of the stats batch.
-- `small-tonight` (rfl-reddit): Tonight on Home shows only what a great many people watch (1127).
-- `small-watch` (rfl-clean): the watch along's next small ones (nothing on it yet).
+**Being built:**
+- `field-build` (rfl-sports-l6): the football field, the down by the clock, a word for every play, painted on the grass (1122 to 1124, 1184). The user's yes, December 31.
+- `captain` (rfl-reddit): a captain in every shared draft, on from the start; not the same one twice in a row, as an option (1186). Nothing already played moves.
+- `h2h-redraw` (rfl-r4): head to head's scores drawn again, lined up and with one bar for who came out ahead (the user, December 31), and a captain in the pictures.
+- `pace-cuts` (rfl-release): teams of players, and games that knock people out, on a season that's already out (the same cause as 1187).
+- `cap-play` (rfl-nights): Salary cap as a page to play, a season in a couple of minutes, keeping your team or buying a new one every episode (1113). Nothing's built in the app till the user has played it.
+- `questions-draw` (rfl-redesign): drawing football's questions, more of them and ones from the people in it, counted first (1126 with 796).
+- `watch-draw` (rfl-hotfix): drawing one watch along for the couch and the public (1146 and the nine with it).
+- `reveal-draw` (rfl-fantasy): drawing the reveal and betting (1154, 1156, 1178 to 1180, 1135, 1125).
 
-**Drawings, waiting for the owner's word or being made:**
-- `h2h-draw` (rfl-release): head to head, who you're up against everywhere (1163, 1164, 1176).
-- `field-draw` (rfl-sports-l6): the football field, the down, INCOMPLETE on the grass (1122, 1124, 1184).
-- `games-draw` (rfl-fantasy): Salary cap and Take a sip (1113, 1130).
-- `watch-draw` (rfl-hotfix): one watch along for the couch and the public (1146 and the nine with it).
+**Drawn, waiting for the user's yes:**
+- Head to head, who you're up against everywhere (1163, 1164, 1176, 1117): https://claude.ai/artifact/6aQYaRNKuJDW19Zy5fCWTx, spec `docs/design-round/h2h-spec.md` on `h2h-build`. Don't push `h2h-draw`, its first draft.
+- Take a sip (1130), and Salary cap's look (1113; how it plays is `cap-play`'s): https://claude.ai/artifact/M15DJuPABSndHeFmunHwhA, on `games-draw`.
 
 **Old branches not in what's live.** Don't merge one without reading it: the app has moved under all of them. Anything not listed here is live, or its content is.
 - *Waiting for a word:* `writer` (the local game writer, docs and dev scripts; BACKLOG 156); `guests` (drawings and plan); `agents-door` (a way in for people's own AI agents); `logo` (paused).
@@ -99,12 +101,12 @@ As of December 31, 2026, 8:15 PM ET. A folder is a worktree beside this one (`C:
 
 ## Next
 
-1. **Release 5.71:** the five small batches above, joined, checked and out.
-2. **The drawings' answers,** then their builds: one watch along (1146 with 1115, 1131, 1136, 1137, 1141, 1148), head to head (1163, 1164, 1176, 1177, 1117), the football field (1122 to 1124, 1184), Salary cap and Take a sip (1113, 1130).
-3. **The rest of the list for Thursday,** in groups: the reveal shows how everybody else did (1154, 1156, 1160, 1178, 1179); betting (1125, 1135, 1180, 1181); Your moves (1116, 1118, 1132, 1133); Score it (1138, 1139); football's questions (1126); Bingo, which needs asking about first (1129).
+1. **The field and the captain,** each out as it's done.
+2. **The drawings' answers,** then their builds: head to head (1163, 1164, 1176, 1117, 1187), Salary cap and Take a sip (1113, 1130), one watch along (1146 with 1115, 1131, 1136 to 1139, 1141, 1148, 1157), the reveal and betting.
+3. **Football's questions** (1126), once the drawing has its yes. Then Bingo, which needs asking about (1129), and the front page's wall of posters (1185).
 4. **With plenty of tokens:** rechecking the library (1166, 1167, 1140), what each moment is worth (1168), and the known shows' scoring, one at a time (1183: Australian Survivor, The Challenge, The Traitors, Big Brother).
 5. **Then the bigger ones:** the lobbies' second week ([PLAN-lobbies.md](PLAN-lobbies.md): the email, longer lobbies, loading a show; 1109); a show's night, steps 2 to 4 ([PLAN-show-nights.md](PLAN-show-nights.md)); Talk's answering and notes (850); Scoring's releases 3 to 6 (831); the scripted shows' other games, a release each (1085).
-6. **With a date:** Reddit's free access may end from January 12, 2027 (1107: build nothing new on Reddit alone); The Traitors 5 starts January 14; the NFL's playoffs in January.
+6. **With a date:** Reddit's free access may end from January 12, 2027 (1107: build nothing new on Reddit alone); The Traitors 6 starts January 14; the NFL's playoffs in January.
 
 **Waiting on the owner:** the drawings above; Secret Traitors, keep it or drop it (1165); the code being public (1106); Reddit (1107); subtitles as a source (1098); asking friends what they watch (760); an address that takes mail (695); terms (924); then BACKLOG's "Waiting on you", each with a recommendation.
 
@@ -117,8 +119,8 @@ As of December 31, 2026, 8:15 PM ET. A folder is a worktree beside this one (`C:
   `NIGHT_ASK`, `SCREEN_CALLS`. The lobbies' two are in [RELEASE-LOBBIES.md](RELEASE-LOBBIES.md).
 - **The repo is public** (since October 24, 2026): never commit secrets, real usernames or emails, or screenshots of real data.
 - **Open production items:** the look-ups in BACKLOG 124; a release nobody notices (1091) and the five seconds its first visitor waits (1108); three phones whose notifications are refused (1084); the Neon password (183); the image server's key (107).
-- **Who uses it:** one couch, and since December 27 anybody who finds it. The user (Conor) is the site admin. Their friends' three real games were Survivor 51's, which ended December 16; production's other leagues don't matter (the memory "Only three real leagues"). Judge the UX by the archetypes in docs/ARCHETYPES.md: Joanna forgets, Andrew
-  drives by, Conor tinkers. Most use is on phones, so design and check at 390 first. A screen recording is the usual bug evidence; frames can be pulled with Python and OpenCV.
+- **Who uses it:** one couch, and since December 27 anybody who finds it. The user is the site admin. Their friends' three real games were Survivor 51's, which ended December 16; production's other leagues don't matter (the memory "Only three real leagues"). Judge the UX by the archetypes in docs/ARCHETYPES.md: one forgets, one
+  drives by, one tinkers. Most use is on phones, so design and check at 390 first. A screen recording is the usual bug evidence; frames can be pulled with Python and OpenCV.
 
 ## Working conventions
 

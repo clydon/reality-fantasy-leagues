@@ -1,6 +1,6 @@
 # Plans
 
-Every plan and working doc, with where it stands, and the order of the big work. Gone through against the code, git and [HOSTING.md](HOSTING.md)'s changelog on December 31, 2026 (release 5.70).
+Every plan and working doc, with where it stands, and the order of the big work. Gone through against the code, git and [HOSTING.md](HOSTING.md)'s changelog on December 31, 2026 (release 5.71).
 
 The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in hand is in [HANDOFF.md](HANDOFF.md). A plan's own first lines say the same as its row here; what's under them may be older.
 
@@ -10,12 +10,12 @@ The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in han
 
 The same as HANDOFF's "Next", which has the detail.
 
-1. **Release 5.71:** the five small batches (`small-talk`, `small-reveal`, `small-stats`, `small-tonight`, `small-watch`).
-2. **The drawings' answers, then their builds:** one watch along for the couch and the public (BACKLOG 1146 and its group), head to head (1163, 1164, 1176, 1177, 1117), the football field (1122 to 1124, 1184), Salary cap and Take a sip (1113, 1130).
+1. **The football field and the captain,** each out as it's done (BACKLOG 1122 to 1124, 1184, 1186).
+2. **The drawings' answers, then their builds:** head to head (BACKLOG 1163, 1164, 1176, 1117, 1187), Salary cap and Take a sip (1113, 1130), one watch along for the couch and the public (1146 and its group), the reveal and betting (1154, 1156, 1178 to 1180), football's questions (1126).
 3. **The rest of the list for Thursday,** at the top of BACKLOG, in its groups.
 4. **With plenty of tokens:** rechecking the library (1166, 1167, 1140), what each moment is worth (1168), the known shows' scoring, one at a time (1183).
 5. **The bigger ones:** the lobbies' second week ([PLAN-lobbies.md](PLAN-lobbies.md)), a show's night, steps 2 to 4 ([PLAN-show-nights.md](PLAN-show-nights.md)), Talk's answering and notes ([PLAN-talk.md](PLAN-talk.md)), Scoring's releases 3 to 6 ([scoring-spec.md](design-round/scoring-spec.md)), the scripted shows' other games ([PLAN-story-games.md](PLAN-story-games.md)).
-6. **With a date:** Reddit's free access may end from January 12, 2027 (1107); The Traitors starts January 14; the NFL's playoffs are in January; March Madness has to work by February 26 ([PLAN-sports-couch.md](PLAN-sports-couch.md), E1).
+6. **With a date:** Reddit's free access may end from January 12, 2027 (1107); The Traitors 6 starts January 14; the NFL's playoffs are in January; March Madness has to work by February 26 ([PLAN-sports-couch.md](PLAN-sports-couch.md), E1).
 
 Everything else under "Partly live" and "Not started" waits for the user to pick it up.
 
