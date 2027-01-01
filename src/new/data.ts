@@ -1922,7 +1922,9 @@ const couchListeners = new Set<() => void>();
 
 function readCouch(): string | null {
   try {
-    return localStorage.getItem(COUCH_KEY);
+    const kept = localStorage.getItem(COUCH_KEY);
+    // ("1" is no couch: for a week of December the rooms' "is there a couch" was kept under this name too, lobbies.ts.)
+    return kept === "1" ? null : kept;
   } catch {
     return null;
   }
