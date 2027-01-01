@@ -173,8 +173,8 @@ export function cardOf(f: RevealFacts, o: { colour?: string; episode: string; sh
     // Somebody cut is what's news, whoever they are.
     const cut = people.filter((p) => p.cut === f.episode), out = cut.length ? (cut.includes(me) ? "You’re out" : `${and(cut.map(called))} ${cut.length > 1 ? "are" : "is"} out`) : null, before = me.cut !== undefined && me.cut < f.episode;
     const plain = !people.some((p) => p.scored?.length);
-    // (What was paid for whoever of yours went home is yours to spend again.)
-    const back = mine.filter((s) => s.back !== undefined), spend = back.length ? `${names(back.map((s) => s.id))} went home: $${num(back.reduce((t, s) => t + s.back!, 0))} back to you.` : "";
+    // (What was paid for whoever of yours went home is yours to spend again: one line, so three of them, or two with long names, are how many they were.)
+    const back = mine.filter((s) => s.back !== undefined), them = names(back.map((s) => s.id)), spend = back.length ? `${back.length > 2 || them.length > 24 ? `${word(back.length).replace(/^./, (c) => c.toUpperCase())} of yours` : them} went home: $${num(back.reduce((t, s) => t + s.back!, 0))} back to you.` : "";
     const none = !mine.length && !plain, nil = !sum && !others.some(night) && !cash;
     const nobody = `No ${f.unit === "lines" ? "lines" : f.unit === "calls" ? "calls right" : "points"} ${alone ? "" : "for anybody "}${tonight}`;
     return {

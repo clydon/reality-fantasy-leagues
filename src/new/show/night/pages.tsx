@@ -68,8 +68,10 @@ export function OwnPage({ id, children, next, at, of, back = "All games", end = 
  *  the list). `end`: it's the last there is, so what you can do from here is under it. */
 export function CardPage({ card, episode, next, at, of, open = null, back = "All games", end = null, onNext, onBack, onSkip }: { card: Card; episode: string; next: string | null; at: number; of: number; open?: string | null; back?: string; end?: ReactNode; onNext?: () => void; onBack?: () => void; onSkip?: () => void }) {
   const [picked, setPicked] = useState(open);
+  // (A line of its own under the headline, and everything you can do from here under the picture: the headline and the faces give way, never what anybody made.)
+  const full = !!end && !!card.secret;
   return (
-    <div className="relative flex h-full flex-col overflow-hidden bg-background" data-card={card.id}>
+    <div className={`relative flex h-full flex-col overflow-hidden bg-background ${full ? "rv-tight rv-full" : ""}`} data-card={card.id}>
       <Top back={back} onBack={onBack} right={end ? undefined : "Skip"} onRight={onSkip} at={at} of={of} />
       <div className="flex min-h-0 flex-1 flex-col px-4 pt-4">
         <Kicker card={card} episode={episode} />

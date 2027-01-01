@@ -27,6 +27,8 @@ export const CSS = `
 .rv-weeks .rv-beside:has(> .rv-worth) .rv-name { right: 28px; }
 @container (max-width: 135px) { .rv-weeks .rv-beside .rv-photo { width: 56px; } .rv-weeks .rv-beside .rv-name { left: 58px; } }
 @media (max-height: 800px) { .rv-tight .rv-stand { width: 36px !important; height: 36px !important; } .rv-tight .rv-stand-big { width: 46px !important; height: 46px !important; } .rv-tight .rv-unit { display: none; } }
+@media (max-height: 800px) { .rv-full .rv-head { font-size: 28px; } }
+@media (max-height: 800px) and (max-width: 375px) { .rv-full .rv-head { font-size: 25px; } }
 @media (max-height: 690px) { .rv-stand { width: 36px !important; height: 36px !important; } .rv-stand-big { width: 46px !important; height: 46px !important; } .rv-unit { display: none; } .rv-head { font-size: 28px; } }
 @keyframes rv-grow { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes rv-drop { from { transform: translateY(-40px); opacity: 0; } to { transform: none; opacity: 1; } }

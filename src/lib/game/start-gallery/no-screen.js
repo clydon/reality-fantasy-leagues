@@ -10,9 +10,9 @@ const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 /** A salary cap whose prices moved on what you already had (each at today's, or bought and sold like shares), as it's played now: what you paid is what they cost, the whole team counts and the
  *  most points wins. An auction keeps its bids and stops trading; a game nobody's priced in has no budget. */
 function heldAtPaid(s) {
-  const { trade: _trade, left: _left, gone: _gone, ceiling: _ceiling, ...budget } = s.get.budget;
+  const { ceiling, ...budget } = ['trade', 'left', 'gone'].reduce(less, s.get.budget);
   const rank = isObj(s.rank) && s.rank.by === 'worth' ? { rank: { ...s.rank, by: 'total' } } : {};
-  if (s.get.order === 'auction') return { ...s, get: { ...s.get, budget: { ...budget, ...(_ceiling === undefined ? {} : { ceiling: _ceiling }) } }, ...rank };
+  if (s.get.order === 'auction') return { ...s, get: { ...s.get, budget: { ...budget, ...(ceiling === undefined ? {} : { ceiling }) } }, ...rank };
   if (isObj(s.score) && s.score.by !== undefined && s.score.by !== 'moments') return { ...s, get: less(s.get, 'budget'), ...rank };
   const get = Object.fromEntries(Object.entries(s.get).filter(([k]) => !['keep', 'across', 'needs', 'groups', 'ir'].includes(k)));
   const each = Math.min(5, Math.max(2, Number.isInteger(s.get.each) ? s.get.each : 3));
