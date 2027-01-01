@@ -202,7 +202,7 @@ async function nomineesOf(seasonId: string, awards: Award[], ballot: Map<string,
           const person = a.kind === "person";
           const own = f?.data ?? null;
           const film = person || a.kind === "song" ? (f?.film ?? null) : own;
-          const line = person ? (words.people.get(plain(n.name)) ?? knownTonight(own, f?.fact ? (upFor.get(f.fact) ?? []) : [])[0]?.name ?? null) : (words.works.get(plain(n.name)) || oneLine(own?.about, own?.name));
+          const line = person ? (words.people.get(plain(n.name)) ?? knownTonight(own, f?.fact ? (upFor.get(f.fact) ?? []) : [])[0]?.name ?? null) : (words.works.get(plain(n.name)) || oneLine(own?.about, n.name));
           const play: BallotNominee["play"] = f?.scene
             ? { is: "scene", ...f.scene }
             : own?.play
