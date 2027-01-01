@@ -253,7 +253,11 @@ function side() {
       const call = p.s.calls.find((y) => y.id === g.current.q.id);
       if (call && c.now < call.t + late) counts.early++, bad("a phone that's behind has somebody's answer early", g.current.q.text);
     }
-    if (g.up?.phase === "result" && !p.s.calls.find((x) => x.id === g.current.q.id)?.off && !g.calls(c.now).some((x) => x.at === g.current.q.at && x.off) && !standingOf(g.current.q.make, g.plays, g.ended).answer) counts.early++, bad("a result before its play", g.current.q.text);
+    if (g.up?.phase === "result" && !p.s.calls.find((x) => x.id === g.current.q.id)?.off) {
+      // (Called off, or come out: by a play that's on his own screen.)
+      const st = g.standing(g.current, c.now);
+      if (!st.answer || (st.at ?? 0) > t) counts.early++, bad("a result before its play", g.current.q.text);
+    }
   };
 
   /** The night as it ended, held against the whole game's plays, worked out here apart from the page. */
@@ -290,11 +294,13 @@ function side() {
       }
     }
     // Given once it had been run: said so on his own phone, and in nobody's points.
+    for (const q of new Set(after.map((x) => x.q))) ((n) => n && say(`    ${n} more answered "${q.body.text}" after the play`))(after.filter((x) => x.q === q && !brains.some((p) => p.s.me === x.who)).length);
     for (const { q, who } of after) {
       const p = brains.find((x) => x.s.me === who);
       const a = p?.game.saved.asked.find((x) => x.q.id === q.id);
-      say(`    ${nameOf(who)} answered "${q.body.text}" after the play${p ? (a?.late ? ": given back, and told so" : ": NOT given back") : ""}`);
-      if (p && !a?.late) bad("an answer given after the play counts", `${p.name}, ${q.body.text}`);
+      if (!p) continue;
+      say(`    ${nameOf(who)} answered "${q.body.text}" after the play${a?.late ? ": given back, and told so" : ": NOT given back"}`);
+      if (!a?.late) bad("an answer given after the play counts", `${p.name}, ${q.body.text}`);
     }
     // Everything somebody was in on was said, one time.
     for (const p of brains) {
