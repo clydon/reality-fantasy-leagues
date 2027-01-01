@@ -563,9 +563,9 @@ export class Alone {
     const last = this.plays[this.plays.length - 1];
     const all = this.prompts();
     const at = this.moment(now);
-    // Played back, whatever was asked at the play that's up, and before the first of them the one from before the kickoff.
+    // Played back, whatever was asked at the play that's up, and before the first of them the one from before the kickoff (unless the kickoff's own run settled it).
     const up = this.plays.length - 1;
-    const here = this.mode === "back" ? all.find((q) => ((i) => (i === up || (i === -1 && !up)) && !this.askedAt(q))(playAsked(q, this.plays))) : questionNow(all, this.plays, at);
+    const here = this.mode === "back" ? all.find((q) => ((i) => (i === up || (i === -1 && !up)) && !this.askedAt(q) && changesAt(q, this.plays) == null)(playAsked(q, this.plays))) : questionNow(all, this.plays, at);
     if (here && !this.askedAt(here) && wants(this.often, here)) return here;
     if (this.often === "none") return null;
     // Nothing's been asked yet: the best there is this moment, never five minutes of waiting for the next break.
