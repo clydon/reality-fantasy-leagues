@@ -341,6 +341,8 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   // Nothing ticks but your own clock while it runs (the game's own clock stops and starts; a play arrives at its broadcast gap).
   const [now, setNow] = useState(() => Date.now());
+  // Take a sip's list, once there's one.
+  const sipList = useSip({ league, event, couchId });
   // Behind live on your own clock (lane 6 part 43), the moment of the last play you've reached (before the first, the start): a
   // categories game's week is read there, asked again as each play reaches you, never each tick.
   const there = !clock ? -Infinity : clock.mode === "live" ? Infinity : momentOf(clock, now);
@@ -870,7 +872,6 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
         ? { lead: "Right", n: right, of: `of ${decided}`, under: next ?? "Your calls" }
         : { lead: yourCalls.length ? "Your calls" : "Plays and stats", n: null, of: "", under: next ?? (yourCalls.length ? `${yourCalls.length} on this game` : playsCount ? `${playsCount} ${playsCount === 1 ? "play" : "plays"} so far` : null) });
   const root = atEnd ? null : rootIn(yourGames, matchupGames, sides, league);
-  const sipList = useSip({ league, event, couchId });
   const openDeal = () => {
     setGamesOpen(null);
     openSip({

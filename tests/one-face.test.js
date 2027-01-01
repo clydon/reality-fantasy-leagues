@@ -75,8 +75,6 @@ const NOT_OURS = {
   "src/new/show/every/home.tsx#StatRow": ROW,
   "src/new/show/games.tsx#YourMoveCard": ROW,
   "src/new/show/league-page.tsx#YourSeason": ROW,
-  "src/new/show/live-view.tsx#Line": ROW,
-  "src/new/show/live-view.tsx#SplitLine": ROW,
   "src/new/show/record/pieces.tsx#Third": ROW,
   "src/new/show/record/pieces.tsx#Line": ROW,
   "src/new/show/stats.tsx#StatOfTheWeek": ROW,
