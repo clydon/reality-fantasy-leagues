@@ -10,6 +10,7 @@ import { bigPlay, footballLog, type LogPlay } from "../../lib/sports/football-lo
 import { ledgerOf } from "../../lib/sports/call-points";
 import { viewOf } from "../../lib/sports/call-view";
 import type { Side } from "../../new/sports/live-strip";
+import { FitFirst } from "../../new/ui/fit-line";
 import { Team, TeamCode } from "../team";
 import { cameOf, label, LandingContext, shortOf, snapped, Yours } from "../game";
 import { movedOf } from "../record";
@@ -73,7 +74,7 @@ function Moment({ r, g, onMan }: { onMan?: (id: string) => void; r: LogPlay; g: 
       <Team side={mark} size="sm" />
       <span className="min-w-0 flex-1">
         <b className="type-caption gl-20 block leading-none">{lost === "Missed" ? `${by.short} miss the kick` : lost ? `${lost}, ${to.short} ball` : `${r.td ? "Touchdown" : r.type}, ${by.short}`}</b>
-        <span className="mt-1 block truncate text-body-small text-plate-muted">{plainly(r.who)}</span>
+        <span className="mt-1 block whitespace-nowrap text-body-small text-plate-muted"><FitFirst>{[plainly(r.who), plainly(r.who).split(", ")[0]]}</FitFirst></span>
         {onMan && manOf(r) && <button type="button" data-man-of={manOf(r)!} aria-label={`${plainly(r.who)}. The numbers`} onClick={() => onMan(manOf(r)!)} className="absolute inset-0 rounded-[3px] focus-visible:outline-2 focus-visible:outline-foreground" />}
       </span>
       {!lost && (

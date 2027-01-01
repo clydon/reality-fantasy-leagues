@@ -171,11 +171,13 @@ export function Top({ w, x, n, onWho, onLeave, onResults }: { w: Where; x: AtTop
   const over = g.finished;
   const live = w.copy === "live" && g.stoppedAt === null && !over && g.behind < 180;
   const how = g.off ? "Called off" : g.stopped ? "Ended early" : "Final";
+  const still = !over && g.stoppedAt !== null && g.stand !== "gone";
   const title = (
     <Score league={LEAGUE} sides={g.facts.sides} score={x.score} over={over} old={x.old}>
       <span className="min-w-0 flex-1">
         {over ? <b className="type-caption block whitespace-nowrap text-num-lead">{how}</b> : live && !x.signal && !x.old ? <span className="flex h-5 items-center gap-1.5 text-detail font-bold"><i aria-hidden className="size-2 flex-none rounded-full bg-live" />Live</span> : null}
-        <With who={[]} words={[x.signal ? "No signal" : n > 1 ? `${n} watching` : "Just you"]} signal={x.signal} />
+        {/* (Stopped, the top's yellow and says where they are: nobody else is in it.) */}
+        {!still && <With who={[]} words={[x.signal ? "No signal" : n > 1 ? `${n} watching` : "Just you"]} signal={x.signal} />}
       </span>
     </Score>
   );
@@ -185,7 +187,7 @@ export function Top({ w, x, n, onWho, onLeave, onResults }: { w: Where; x: AtTop
     <div data-room-top {...attrs} className="relative z-[16] flex-none bg-background pt-[env(safe-area-inset-top,0px)]">
       {over ? (
         <Ended title={title} by={null} results="See the results" over="" onResults={onResults} onOver={() => {}} onLeave={onLeave} />
-      ) : g.stoppedAt !== null && g.stand !== "gone" ? (
+      ) : still ? (
         <Stopped title={title} by={null} time={w.corner} word={g.stand ? "Put your TV at" : "Paused"} under={w.under} onSet={g.stand ? undefined : w.openTv} onGo={w.resume} onLeave={onLeave} done={g.stand ? null : "finish watching"} onDone={() => (w.nowWords === null ? w.stayed() : onLeave())} />
       ) : (
         <Head title={title} by={null} time={x.ahead ?? (g.plays.length ? w.corner : "")} over={plate} far={null} jumps={w.jumps} onWho={onWho} onTime={g.plays.length ? w.openTv : null} onPause={g.plays.length && !g.stand ? w.pause : null} onLeave={onLeave} attrs={{ "data-room-where": w.corner }} />

@@ -95,7 +95,7 @@ async function walk(part) {
     // A recording of it, at the quarter before this one.
     await all((s) => tap(s, '[data-copy="rec"]'));
     await shot("tv-board");
-    await all((s) => tap(s, '[data-part="1"]'));
+    await all((s) => tap(s, '[data-part="Q1"]'));
     await all(async (s) => {
       const box = s.p.locator("[data-where-at]").first();
       await box.fill("500");
@@ -109,7 +109,10 @@ async function walk(part) {
     // ---- half a minute back, and taken back ----
     await all((s) => tap(s, "[data-skipped]"));
     await shot("next");
+    // (A button that's just changed doesn't hear a tap for most of a second.)
+    await wait(1_000);
     await all((s) => tap(s, "[data-late-undo]"));
+    await wait(1_000);
     await all((s) => tap(s, "[data-soon]"));
     await shot("late");
     // ---- stopped ----
