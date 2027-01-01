@@ -482,6 +482,23 @@ async function main() {
   check((await refused(pick(bo, picture, nom("Best Picture", "Paper Moons")))) === 409 && late.awards.find((x) => x.key === picture).pick === nom("Best Picture", "Hollow Hill"), "your own pace: one you've opened can't be picked again, by either way in", late.awards.map((x) => [x.key, x.pick]));
   check(late.open && late.awards.find((x) => x.key === actress).pick === nom("Best Actress", "Zoë Hale"), "your own pace: the rest stay open", late.awards.map((x) => [x.key, x.pick]));
   await q("UPDATE leagues SET state = state #- '{settings,ownPace}' WHERE id = $1", [two.id]);
+  // ---- once it's been: they can say they've seen it, with a game on it, though no results ever come for an award show ----
+  const E = lib("lib/server/season-episodes.ts");
+  const Air = lib("lib/server/air-times.ts");
+  const stamped = async () => {
+    const [{ state }] = await q("SELECT state FROM leagues WHERE id = $1", [two.id]);
+    await Air.stampAirTimes(lib("lib/server/pool.ts").pool, state, two.id);
+    return { been: state.episodes.some((e) => e.been), over: S.gameOver(state) };
+  };
+  await q("UPDATE season_episodes SET air_at = now() - interval '1 hours' WHERE season_id = $1", [lan]);
+  check(!(await stamped()).been && (await refused(E.revealSeason(bo, lan, null, 1))) === 400, "it's on: nobody has seen it all yet", await stamped());
+  await q("UPDATE season_episodes SET air_at = now() - interval '9 hours' WHERE season_id = $1", [lan]);
+  const isOn = await stamped();
+  check(isOn.been && !isOn.over, "it's been, with awards nobody's said yet: nobody's won the ballot", isOn);
+  const seen1 = await E.revealSeason(bo, lan, null, 1).catch((e) => e);
+  check(seen1?.episode === 1 && !(seen1.out ?? []).length && (await N.toldTo(bo.id, lan)) === "all" && (await N.toldTo(ann.id, lan)) !== "all", "I've seen it: told everything, and only them", seen1?.message ?? seen1);
+  await N.answerSaid(lan, "desk", Object.fromEntries((await A.askableAwards(lan)).map((a) => [a.key, [a.nominees[0].key]])), ann.id);
+  check((await stamped()).over, "every award has a winner: the ballot's over", await stamped());
   // ---- a party: in by the game's link with only a name ----
   await q("UPDATE season_episodes SET air_at = now() + interval '1 hour' WHERE season_id = $1", [lan]);
   const G = lib("lib/server/game-guest.ts");
