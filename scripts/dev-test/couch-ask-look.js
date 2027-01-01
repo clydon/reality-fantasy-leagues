@@ -320,7 +320,15 @@ const cut = (p) =>
     await there(you.page, '[data-mid-phase="said"]', 9_000);
     await wait(1_600);
     await still(you, "said");
-    say((await mid("Theo" in api ? "Theo" : "Rose", "GET")).body.calls.at(-1).who.some((x) => x.name === "Rose"), "and yours is in");
+    const isIn = async () => (await mid("Theo" in api ? "Theo" : "Rose", "GET")).body.calls.at(-1).who.some((x) => x.name === "Rose");
+    // (A page from before can have put its own up first, a few seconds ahead of hearing what the couch has there: her tap's turned down in words, that one's asked instead, and she taps again.)
+    if (has("was") && !(await isIn())) {
+      console.log(`       asked again: ${await text(you.page, "[data-mid-ask]")}`);
+      await tap(you, "[data-mid-answer]");
+      await there(you.page, '[data-mid-phase="said"]', 9_000);
+      await wait(1_600);
+    }
+    say(await isIn(), "and yours is in");
     mark("said");
     if (f) {
       await wait(2_500);

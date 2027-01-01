@@ -69,10 +69,8 @@ async function gamesOf(b, settle) {
   await p.locator("[data-games-page]").waitFor({ timeout: 30_000 });
   await settle();
   const yours = await said("[data-games-yours]");
-  await p.locator("[data-games-more]").click();
-  await sheet();
-  await settle();
-  const others = await said("[role=dialog]");
+  // (The page's own sheet of what else is on went with the old page, 2026-12-25: what's on it now is on the page.)
+  const others = await said("[data-games-page]");
   await p.goto(`${BASE}/home?page=break`, { waitUntil: "load" });
   await sheet();
   await settle();
