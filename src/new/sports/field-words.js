@@ -30,18 +30,20 @@ function shapeOf(text) {
 }
 /** The grass, in the field's own units (358 by 96): its middle, the room across, where it starts and ends, and the band a word stands in, under the flag and over the yard numbers. */
 const MID = 179, ACROSS = 286, GRASS = [33, 325], BAND = [34, 74];
-/** Where a word this wide goes: a long one has the whole field, a short one the open side of what's happening (`busy`, from and to), so nothing's across it. */
-function middleFor(across, busy) {
-  if (!busy || across > 215) return MID;
+/** Where a word this wide goes, and how much room it has there: a long one has the whole field, a short one the open side of what's happening (`busy`, from and to), so nothing's across it. */
+function placeFor(across, busy) {
+  if (!busy || across > 215) return { mid: () => MID, room: ACROSS };
   const left = busy[0] - GRASS[0] >= GRASS[1] - busy[1];
   const [a, b] = left ? [GRASS[0], busy[0]] : [busy[1], GRASS[1]];
-  return b - a >= across ? (a + b) / 2 : left ? GRASS[0] + across / 2 : GRASS[1] - across / 2;
+  return { mid: (w) => (b - a >= w ? (a + b) / 2 : left ? GRASS[0] + w / 2 : GRASS[1] - w / 2), room: b - a };
 }
 /** One word, `seen` of the way on (0 to 1), wiped the way the ball's going (`dir`), and `left` of it there. */
 function drawn(w, { seen = 1, left = 1, dir = 1, busy = null, id }) {
   const { d, wide } = shapeOf(w.text), { alpha, tall } = TIERS[w.tier];
-  const high = Math.min(tall, (ACROSS / wide) * 1000), k = high / 1000, across = wide * k;
-  const x = middleFor(across, busy) - across / 2, y = (BAND[0] + BAND[1] - high) / 2, on = across * seen;
+  const most = Math.min(tall, (ACROSS / wide) * 1000), { mid, room } = placeFor((wide * most) / 1000, busy);
+  // (An ordinary play's word gives a little where the open side's just short of it, so the yards by the ball never stand on it.)
+  const high = w.tier === "play" ? Math.max(most * 0.75, Math.min(most, (room / wide) * 1000)) : most, k = high / 1000, across = wide * k;
+  const x = mid(across) - across / 2, y = (BAND[0] + BAND[1] - high) / 2, on = across * seen;
   const path = `<path data-fp-word="${w.text}" data-tier="${w.tier}" fill="#fff" fill-opacity="${(alpha * left).toFixed(3)}" transform="translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${k.toFixed(5)})" d="${d}"/>`;
   return seen >= 1 ? path : `<clipPath id="${id}"><rect x="${(dir > 0 ? x : x + across - on).toFixed(2)}" y="${y - 2}" width="${on.toFixed(2)}" height="${high + 4}"/></clipPath><g clip-path="url(#${id})">${path}</g>`;
 }

@@ -599,7 +599,7 @@ export function compile(p, game) {
         const got = comesLoose({ from: { yl: landAt, f: fLand }, side: recv, name: returner, id: "pr", first: `${shown(returner)} drops it`, brief: `${last(returner)} drops it` });
         if (got.ran >= 1 && !td) {
           say("Return", got.t);
-          c.e("yards", { t: ctx.land, text: `${Math.round(got.ran)}-yd return`, team: got.has.id });
+          c.e("yards", { t: ctx.land, text: yds(Math.round(got.ran)), team: got.has.id });
         }
         line2 = ctx.result.l2;
       } else if (returner && (rm || td)) {
@@ -617,7 +617,7 @@ export function compile(p, game) {
         } else if (loose) {
           comesLoose({ from: { yl: retEnd, f: fLand }, side: recv, name: returner, id: "pr" });
           line2 = ctx.result.l2;
-        } else c.e("yards", { t: r.t1, text: ret ? `${ret < 0 ? `−${-ret}` : ret}-yd return` : "No return", team: recv.id });
+        } else c.e("yards", { t: r.t1, text: ret ? `${ret < 0 ? "−" : ""}${yds(Math.abs(ret))}` : "No return", team: recv.id });
       } else if (kept) {
         const by = new RegExp(`RECOVERED by (?:[A-Z]{2,4}-)?(${NM})`).exec(text)?.[1];
         land(kick.t1, landAt);
@@ -953,9 +953,19 @@ export function createFieldPlayer(root, opts = {}) {
     was = word?.text ? { ...word, busy: c.ctx.busy } : null;
     c = compile(p, game);
     // What's across the grass as it's played: from where it began to where it ended and where it's next snapped, and the yards beside it.
-    const { ctx } = c, xs = [ctx.los, ctx.losTo, ctx.landYl ?? ctx.losTo].map(X);
-    ctx.busy = ctx.after.none ? null : [Math.min(...xs) - 30, Math.max(...xs) + 30];
+    const { ctx } = c, xs = [ctx.los, ctx.losTo, ctx.landYl ?? ctx.losTo].map(X), tag = c.ev.find((e) => e.type === "yards");
+    const its = tag && beside(tag, tag.at?.yl ?? ctx.landYl ?? ctx.losTo);
+    ctx.busy = ctx.after.none ? null : [Math.min(...xs.map((x) => x - 30), its ? its.to : W), Math.max(...xs.map((x) => x + 30), its ? its.to : 0)];
     return c;
+  }
+  /** Where the yards stand: beside the ball, on the side it was going (`team`'s way, for somebody bringing a kick or a ball back), or the other where the end of the field would cut them. `to`: how far they reach. */
+  function beside(e, yl) {
+    const x = X(yl), dx = x - X(c.ctx.los), back = e.team && game.sides.find((s) => s.id === e.team);
+    let dir = back ? (back.home ? -1 : 1) : dx ? Math.sign(dx) : x < W / 2 ? 1 : -1;
+    // As long as its words are ("19-yd return" is 108 px from the ball).
+    const room = Math.max(60, 27 + 6.8 * e.text.length);
+    if (x + dir * room < 0 || x + dir * room > W) dir = -dir;
+    return { dir, to: x + dir * room };
   }
   function draw(t) {
     const ctx = c.ctx;
@@ -1017,13 +1027,7 @@ export function createFieldPlayer(root, opts = {}) {
       if (e.type === "walk" && t >= e.t0) walk = { ...e, u: E.inOut(clamp((t - e.t0) / (e.t1 - e.t0), 0, 1)) };
       if (e.type === "flag" && t >= e.t0) flagE = e;
       if (e.type === "yards" && dt >= 0 && t < (e.until ?? Infinity)) {
-        // Beside the ball, on the side it was going.
-        const q = e.at ?? { yl: ctx.landYl ?? S.ball.yl, f: S.ball.f };
-        const bx0 = X(q.yl), dx = bx0 - X(ctx.los);
-        let dir = dx ? Math.sign(dx) : bx0 < W / 2 ? 1 : -1;
-        // As long as its words are ("19-yd return" is 108 px from the ball), or the end of the field cuts them.
-        const room = Math.max(60, 27 + 6.8 * e.text.length);
-        if (bx0 + dir * room < 0 || bx0 + dir * room > W) dir = -dir;
+        const q = e.at ?? { yl: ctx.landYl ?? S.ball.yl, f: S.ball.f }, bx0 = X(q.yl), { dir } = beside(e, q.yl);
         ovItems.push({ cls: "fp-yds", text: e.text, x: bx0 + dir * 15, anchor: dir > 0 ? "left" : "right", y: Math.min(Yf(q.f) - 11, 44), o: clamp(dt / 140, 0, 1), slide: (1 - clamp(dt / 180, 0, 1)) * -dir * 6 });
       }
       if (e.type === "caption" && dt >= 0 && dt < e.hold + 320) ovItems.push({ caption: e, dt });

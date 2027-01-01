@@ -4,9 +4,9 @@
 //   node scripts/dev-test/field-look.js [plays | film | stills] [--game=401872958] [--dir=.play] [--out=.ui-atlas/field-look] [--h=760]
 //
 //   plays    the game played through at 390. At every play, at 412, 390 and 360: the down stands in one place, as wide as ever and whole (and it would be at its longest); the clock, and Live or what's in its place, whole
-//            and on the screen, clear of the score; nothing under them has moved; a word's on the grass and inside it; nobody's words are cut. Leaves sheet-<n>.jpg: each play as it goes and as it ends, six to a sheet
+//            and on the screen, clear of the score; nothing under them has moved; a word's on the grass and inside it, with the yards clear of it; nobody's words are cut. Leaves sheet-<n>.jpg: each play as it goes and as it ends, six to a sheet
 //            --from=0 --to=200: only these get looked at    --sheets=no: the checks alone    --mid=900: how far into a play its first picture is
-//   film     one stretch of it as it happens: --from=5 --to=15, by the plays reached; film-<w>.webm, and its first frame [--w=412]
+//   film     one stretch of it as it happens: --from=5 --to=15, by the plays reached; film-<w>.webm, its first frame, and sheets of it, a picture every 600 ms, left to right [--w=412]
 //   stills   --at=12,40: those plays, as they end, at 412, 390 and 360
 // Recordings: play-stage.js. Prints what was wrong, and fails with it.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
@@ -64,7 +64,7 @@ const places = (longest) => {
   return {
     down: down && { says: down.textContent, ...box(down), text: text(down), color: getComputedStyle(down).backgroundColor }, fits, clock: box(q("[data-sport-where]")), clockSays: q("[data-sport-where]")?.textContent ?? null, state: { says: q("[data-signal]")?.textContent, ...box(q("[data-signal]")) },
     score: box(score), header: box(q("header")), field: box(q("[data-fp-field]")), line: line && { says: line.textContent, off: line.classList.contains("off"), cut: line.scrollWidth > line.clientWidth + 1 },
-    words: [...document.querySelectorAll("[data-fp-word]")].map((e) => ({ says: e.dataset.fpWord, tier: e.dataset.tier, ...box(e) })), poss: q("[data-has]") ? true : false, wide: document.documentElement.scrollWidth, screen: innerWidth,
+    words: [...document.querySelectorAll("[data-fp-word]")].map((e) => ({ says: e.dataset.fpWord, tier: e.dataset.tier, ...box(e) })), yards: [...document.querySelectorAll(".fp-yds")].map(box)[0] ?? null, poss: q("[data-has]") ? true : false, wide: document.documentElement.scrollWidth, screen: innerWidth,
   };
 };
 async function check(p, n, first) {
@@ -83,6 +83,8 @@ async function check(p, n, first) {
     ok(x.wide <= x.screen, "the page is no wider than the phone", at);
     ok(!x.line?.cut, "the line over the field is whole", `${at}: ${x.line?.says}`);
     ok(x.words.length === 1 && x.words.every((m) => m.left >= x.field.left && m.right <= x.field.right && m.top >= x.field.top && m.bottom <= x.field.bottom), "one word on the grass, inside it", `${at}: ${JSON.stringify(x.words)}`);
+    const word = x.words[0];
+    if (x.yards && word?.tier === "play") ok(x.yards.right <= word.left + 2 || x.yards.left >= word.right - 2, "the yards aren't on top of the play's word", `${at}: ${word.says} ${word.left.toFixed(0)} to ${word.right.toFixed(0)}, the yards ${x.yards.left.toFixed(0)} to ${x.yards.right.toFixed(0)}`);
   }
 }
 
@@ -141,6 +143,13 @@ const PARTS = {
     const file = path.join(OUT, `film-${w}.webm`);
     encode(file, frames, { fps: 1000 / ms });
     fs.writeFileSync(file.replace(/\.webm$/, ".jpg"), frames[0]);
+    // (And as pictures, one every 600 ms, for somebody who can't play it.)
+    const top = Math.round((await clip(s.page)).height * 2), few = await Promise.all(frames.filter((_, i) => i % 15 === 0).map((f) => sharp(f).extract({ left: 0, top: 0, width: w * 2, height: top }).resize(w).toBuffer()));
+    const across = 5, high = Math.round(top / 2) + 8;
+    for (let i = 0; i < few.length; i += 50) {
+      const some = few.slice(i, i + 50);
+      await sharp({ create: { width: across * (w + 8), height: Math.ceil(some.length / across) * high, channels: 3, background: "#333" } }).composite(some.map((input, k) => ({ input, left: (k % across) * (w + 8), top: Math.floor(k / across) * high }))).jpeg({ quality: 80 }).toFile(file.replace(/\.webm$/, `-${i / 50 + 1}.jpg`));
+    }
     console.log(`${file}: ${((frames.length * ms) / 1000).toFixed(0)} s`);
     await s.close();
   },

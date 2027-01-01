@@ -120,6 +120,8 @@ test("the line over the field and the yards by the ball are always words, and a 
     assert.ok(x.ctx.line[0] || !/[A-Z][a-z]*\. ?[A-Z]/.test(x.text), `somebody did it and nobody's named: ${which(x)}`);
     assert.ok(x.ctx.line[1].length <= 62, `"${x.ctx.line[1]}"`);
   }
+  // What's on the grass isn't said again beside the ball.
+  for (const x of PLAYS.filter((p) => p.said.at(-1) === "RETURN")) for (const e of x.c.ev.filter((v) => v.type === "yards")) assert.match(e.text, /^−?\d+ yards?$/, which(x));
   // A kick nobody ran back says where it ended.
   for (const x of of(/ punts? .*, downed by/, /PENALTY|No Play|MUFFS|FUMBLES/)) assert.ok(x.c.ev.some((e) => e.type === "yards" && /^Down at [A-Z]+ \d+$|^Down at 50$/.test(e.text)), which(x));
   for (const x of of(/ punts? .*out of bounds/, /PENALTY|No Play|MUFFS|FUMBLES| for \d+ yards?| to [A-Z]+ \d+ for /)) assert.ok(x.c.ev.some((e) => e.type === "yards" && /^Out at /.test(e.text)), which(x));
