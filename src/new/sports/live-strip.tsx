@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
+import { surname } from "@/lib/sports/matchup-game";
 import type { Play, ShotAt, Spot, Stats } from "@/lib/sports/sport";
 import { createFieldPlayer } from "./field-motion.js";
 import { fieldGame, fieldPlay, snapWords, spotWords, type FootballSpot } from "./field-play";
@@ -29,7 +30,6 @@ function markColours(away: Side, home: Side): [string, string] {
   const close = a && h && Math.hypot(a[0] - h[0], a[1] - h[1], a[2] - h[2]) < 90;
   return [lit(a, away), close ? "#f4f2f8" : lit(h, home)];
 }
-const lastName = (n: string | undefined) => (n ? (n.trim().split(/\s+/).slice(-1)[0] ?? n) : "");
 
 /** The sports that draw a strip (each one's own Spot). */
 const STRIP_SPORTS = new Set(["football", "baseball", "basketball", "hockey"]);
@@ -187,7 +187,7 @@ function StripRest({ sport, words, matchup }: { sport: string; words: string | n
   );
 }
 
-/* ---- Baseball: the runners, the count, the outs, who's pitching to whom ---- */
+/* ---- Baseball: the runners, the count, the outs, who's pitching to whom; between innings, the half that's coming and who's due up ---- */
 
 function Diamond({ spot, lines, people }: { spot: Extract<Spot, { sport: "baseball" }>; lines: Record<string, Stats>; people: Record<string, Person> }) {
   const base = (x: number, y: number, on: boolean, name: string) => (
@@ -199,10 +199,14 @@ function Diamond({ spot, lines, people }: { spot: Extract<Spot, { sport: "baseba
   const pc = spot.pitcher ? (lines[spot.pitcher]?.PC ?? 0) : 0;
   const day = spot.batter ? `${lines[spot.batter]?.H ?? 0}-${lines[spot.batter]?.AB ?? 0}` : null;
   const on = ["first", "second", "third"].filter((_, i) => spot.bases[i]);
+  const { next } = spot;
+  const half = next && `${next.half === "top" ? "Top" : "Bot"} ${next.inning}`;
+  const due = (next?.due ?? []).map((id) => people[id]?.name).filter(Boolean).map((name) => surname(name));
   return (
     <section
       data-sport-strip="baseball"
-      aria-label={`${on.length ? `On ${on.join(" and ")}` : "Nobody on"}, ${spot.balls} and ${spot.strikes}, ${outs} ${outs === 1 ? "out" : "outs"}`}
+      aria-label={next ? `Up next, ${next.half === "top" ? "top" : "bottom"} of inning ${next.inning}${due.length ? `. Due up: ${due.join(", ")}` : ""}` : `${on.length ? `On ${on.join(" and ")}` : "Nobody on"}, ${spot.balls} and ${spot.strikes}, ${outs} ${outs === 1 ? "out" : "outs"}`}
+      data-sport-between={half}
       className="mx-4 mt-2 grid h-[76px] grid-cols-[64px_auto_1fr] items-center gap-3.5 rounded-[8px] bg-card px-3"
     >
       <svg viewBox="0 0 74 62" className="h-[56px] w-[64px]" aria-hidden>
@@ -211,31 +215,56 @@ function Diamond({ spot, lines, people }: { spot: Extract<Spot, { sport: "baseba
         {base(12, 33, spot.bases[2], "third")}
         <path d="M37 57 l-6 -5 h12 z" className="fill-muted-foreground" />
       </svg>
-      <div>
-        <b data-sport-count className="type-num block text-num-lead leading-none tabular-nums">
-          {spot.balls}–{spot.strikes}
-        </b>
-        <span data-sport-outs={outs} className="mt-1.5 flex items-center gap-1 text-[11.5px] text-muted-foreground">
-          {[0, 1, 2].map((i) => (
-            <i key={i} className={`size-2.5 rounded-full border-2 ${i < outs ? "border-live bg-live" : "border-muted-foreground"}`} />
-          ))}
-          <span className="ml-1">
-            {outs} {outs === 1 ? "out" : "outs"}
-          </span>
-        </span>
-      </div>
-      <div className="min-w-0 text-right text-detail leading-[1.45]">
-        {pitcher && (
-          <p className="truncate">
-            <span className="text-muted-foreground">Pitching</span> {lastName(pitcher.name)} · {pc}
-          </p>
-        )}
-        {batter && (
-          <p className="truncate">
-            <span className="text-muted-foreground">At bat</span> {lastName(batter.name)} · {day}
-          </p>
-        )}
-      </div>
+      {next ? (
+        <>
+          <div className="whitespace-nowrap">
+            <b className="type-caption block text-num-lead leading-none [word-spacing:.12em]">{half}</b>
+            <span className="mt-1.5 block text-detail leading-none text-muted-foreground">Up next</span>
+          </div>
+          {due.length > 0 && (
+            <p data-sport-due className="min-w-0 text-balance text-right text-detail leading-[1.45]">
+              <span className="block text-muted-foreground">Due up</span>
+              {/* A name stays whole: one with a hyphen would break at it. */}
+              {due.map((name, i) => (
+                <Fragment key={name + i}>
+                  <span className="whitespace-nowrap">
+                    {name}
+                    {i < due.length - 1 && ","}
+                  </span>{" "}
+                </Fragment>
+              ))}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <div>
+            <b data-sport-count className="type-num block text-num-lead leading-none tabular-nums">
+              {spot.balls}–{spot.strikes}
+            </b>
+            <span data-sport-outs={outs} className="mt-1.5 flex items-center gap-1 text-[11.5px] text-muted-foreground">
+              {[0, 1, 2].map((i) => (
+                <i key={i} className={`size-2.5 rounded-full border-2 ${i < outs ? "border-live bg-live" : "border-muted-foreground"}`} />
+              ))}
+              <span className="ml-1">
+                {outs} {outs === 1 ? "out" : "outs"}
+              </span>
+            </span>
+          </div>
+          <div className="min-w-0 text-right text-detail leading-[1.45]">
+            {pitcher && (
+              <p className="truncate">
+                <span className="text-muted-foreground">Pitching</span> {surname(pitcher.name)} · {pc}
+              </p>
+            )}
+            {batter && (
+              <p className="truncate">
+                <span className="text-muted-foreground">At bat</span> {surname(batter.name)} · {day}
+              </p>
+            )}
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -282,7 +311,7 @@ function ShotDot({ left, top, made, color, id }: { left: number; top: number; ma
   );
 }
 
-function Court({ sides, plays, ball }: { sides: Side[]; plays: Play[]; ball: string | null }) {
+function Court({ sides, plays, ball }: { sides: Side[]; plays: Play[]; ball: string | null | undefined }) {
   const [away, home] = sides;
   const has = sides.find((s) => s.id === ball) ?? null;
   const run = runOf(plays, sides);
@@ -307,7 +336,8 @@ function Court({ sides, plays, ball }: { sides: Side[]; plays: Play[]; ball: str
               </b>
             </>
           ) : (
-            <b className="type-caption text-[17px] leading-none text-muted-foreground">Loose ball</b>
+            // (The plays don't always say whose it is, after a call's overturned: then nothing is said.)
+            ball === null && <b className="type-caption text-[17px] leading-none text-muted-foreground">Loose ball</b>
           )}
         </span>
         {run && (
