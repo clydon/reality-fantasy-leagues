@@ -124,7 +124,7 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
         mark={<span ref={face} className="block">{by ? <Avatar id={by.id} name={by.name} size={40} /> : <Mark v={v} sides={sides} league={league} />}</span>}
         middle={told && (v.track || s.both) ? <Climb v={v} s={s} league={league} mine={mine} tall /> : undefined}
         league={league}
-        answers={v.answers.map((a) => ({ value: a.value, label: a.label, pc: item.odds?.[a.value] ?? null, team: a.team ? (sides.find((x) => x.id === a.team) ?? null) : null, photo: a.person ? headshotOf(league, a.person) : null }))}
+        answers={v.answers.map((a) => ({ value: a.value, label: a.label, pc: item.odds?.[a.value] ?? null, team: a.team && !a.person ? (sides.find((x) => x.id === a.team) ?? null) : null, tint: a.team && a.person ? sides.find((x) => x.id === a.team)?.color : null, photo: a.person ? headshotOf(league, a.person) : null, clear: !!a.team && !!a.person }))}
         phase={told ? "told" : phase === "ask" || phase === "mine" ? phase : "closed"}
         bet={told ? (mid.points && item.play ? (mid.paid?.bet ?? 0) : null) : bet}
         left={mid.left}
@@ -221,10 +221,10 @@ function flyToCalls(face: HTMLElement | null) {
 
 // ---- answered: its line, and when the next one is ----
 
-/** Whose a call is once you're in it: of a question between two, yours. */
+/** Whose a call is once you're in it: of a question between two, yours, and him alone where they're two players. */
 const yourSide = (w: MidStand) => {
   const a = w.item.view.answers.find((x) => x.value === w.mine);
-  return a?.person || a?.team ? { ...w.item.view, person: a.person ?? null, team: a.team ?? null } : w.item.view;
+  return a?.person || a?.team ? { ...w.item.view, person: a.person ?? null, and: undefined, team: a.team ?? null } : w.item.view;
 };
 
 const minutes = (ms: number) => ((s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`)(Math.max(0, Math.ceil(ms / 1_000)));
@@ -234,6 +234,8 @@ export function nextWords(mid: Midgame): string | null {
   if (!n) return null;
   if (n.k === "open") return n.ms == null ? "A call’s open" : `${minutes(n.ms)} to answer`;
   if (n.k === "at") return `Next call in ${minutes(n.ms)}`;
+  // (A sport with two long rests says which.)
+  if (n.part && n.k !== "none") return n.k === "half" ? `Next call after the ${n.part}` : `Next call in the ${n.part}`;
   return n.k === "none" ? null : n.k === "half" ? "Next call at the half" : n.k === "second" ? "Next call in the 3rd quarter" : "Next call at a break";
 }
 

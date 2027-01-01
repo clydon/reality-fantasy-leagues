@@ -557,7 +557,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       : theirs
         ? { label: `${wg.draftSoon?.runBy ? firstName(wg.draftSoon.runBy) : "Whoever started it"} ${wg.pace?.by === "hat" ? "draws the teams" : "starts the draft"} first`, go: null }
         : started && !first
-          ? { label: missedMove({ kind: moveWord, ep: epShort }).title, go: null }
+          ? { label: missedMove({ kind: moveWord, ep: epShort, guessed: !!g.pick?.guesses }).title, go: null }
           : null;
   const leagueReveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null
@@ -619,7 +619,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   if (oneMatchup === "pending") return <Loading onBack={onBack} />;
   if (!oneMatchup && sportQ?.answer === "side" && sportLeague) return <ToMatchup seasonId={seasonId} episode={g.from} league={sportLeague} onBack={onBack} />;
   return withLook(
-    <div data-game-page={g.leagueId} data-game-main={m.main} data-game-phase={m.phase} data-game-layout={league ? "league" : "page"} className="pb-16">
+    <div data-game-page={g.leagueId} data-game-main={m.main} data-game-phase={m.phase} data-game-layout={league ? "league" : "page"} className="pb-16 has-[[data-cap-foot]]:pb-0">
       {ask}
       {league ? (
         <>

@@ -5,8 +5,10 @@
 //   node scripts/dev-test/cap-game.js check --db=restore_<name> [--seasons=survivor:50,the-challenge:41] [--from=2] [--each=3] [--changes=1]
 //        each season from its first pick to its end: every price, offer and total beside the page the rule was said yes to (src/new/dev/cap-play/rules.ts), the same tap twice at
 //        once, two phones after one place, a phone still on the last episode, and who's told what. Counts only: nobody who went home, and nobody who won, is ever printed.
-//   node scripts/dev-test/cap-game.js up --db=restore_<name> [--season=survivor:50] [--through=6] [--people=2] [--bots=3] [--from=2]
-//        leaves one up with Jo that far along. Ids and Jo's cookie: .ui-atlas/cap-game/up.json
+//   node scripts/dev-test/cap-game.js up --db=restore_<name> [--season=survivor:50] [--through=6] [--people=2] [--bots=3] [--from=2] [--gone=0] [--whole] [--pace=live]
+//        leaves one up with Jo that far along (1: nobody's picked yet; 99: to its end). `--gone=2`: Jo has two who go home the same night, and it stops there (a season where that
+//        many do). `--whole`: on past --through to a night all of Jo's are still in. `--pace=live` with --from=<the next to air> and
+//        --through=1: a season that's on now, everything so far watched, and nobody's picked yet. Ids and Jo's cookie: .ui-atlas/cap-game/up.json. Its pages, looked at and pictured: cap-page.js.
 //   node scripts/dev-test/cap-game.js down --db=restore_<name>
 //
 // Its rows are zt_capg…, and go at the end but for `up`'s. A restore_ copy on this machine only, and never a season in NEVER.
@@ -109,7 +111,7 @@ async function world(season, { from = 2, bots = 2, others = ["Rose"], ...o } = {
   const page = (await jo.ask("GET", `/api/seasons/${season.id}/start?couch=${jo.couch}&wizard=1`)).wizard?.page, spec = SPEC({ from, ...o });
   const said = (page?.ctx?.moments ?? []).filter((m) => !(m.answeredBy === "research" || (m.auto && m.answeredBy !== "league")));
   if (said.length) spec.score = { by: "moments", points: Object.fromEntries(said.map((m) => [m.id, 0])) };
-  const made = await jo.ask("POST", `/api/seasons/${season.id}/start?couch=${jo.couch}`, { spec, name: "Salary cap", bots, level: "normal", tell: false, pace: "own" });
+  const made = await jo.ask("POST", `/api/seasons/${season.id}/start?couch=${jo.couch}`, { spec, name: "Salary cap", bots, level: "normal", tell: false, pace: arg("pace", "own") });
   const league = made.leagueId;
   if (!(await read(league)).episodes.some((e) => S.EpisodeLogic.hasResults(e))) throw new Error("none of that season's out yet");
   const w = { season, league, couch: jo.couch, jo, rest, from };
@@ -121,7 +123,7 @@ async function world(season, { from = 2, bots = 2, others = ["Rose"], ...o } = {
 async function join(w, p) {
   await p.ask("POST", `/api/couches/${w.couch}/games/${w.league}`, { action: "join", start: w.from });
   p.seat = await seatOf(w.league, p);
-  for (let n = 1; n < w.from; n++) if (Gh.lateJoinOf(await read(w.league), p.seat).seenThrough < n) await reveal(w, p, n);
+  for (let n = 1; n < w.from; n++) if ((Gh.lateJoinOf(await read(w.league), p.seat)?.seenThrough ?? 0) < n) await reveal(w, p, n);
 }
 const reveal = (w, p, n) => p.ask("POST", `/api/seasons/${w.season.id}/reveal`, { episode: n, couch: w.couch });
 const tap = (w, p, body) => p.ask("POST", `/api/leagues/${w.league}/cap`, body).then((r) => r.turn);
@@ -308,15 +310,36 @@ const CMD = {
   },
   async up() {
     const season = await seasonOf(arg("season", "survivor:50")), from = num("from", 2), people = num("people", 2), names = ["Rose", "Dev", "Kim", "Mo", "Bea", "Lou", "Gus", "Ivy", "Nell", "Otis", "Pam"];
-    const w = await world(season, { from, each: num("each", 3), changes: num("changes", 1), bots: num("bots", 3), others: names.slice(0, people - 1) });
-    for (let n = from; n <= num("through", 6); n++) {
+    let start = from, to = num("through", 6), going = [];
+    if (num("gone", 0)) {
+      // The first night that many go home, and a game that starts a few before it: Jo has them from the first, and keeps them.
+      const k = num("gone", 0), probe = await read((await world(season, { from, bots: 0, others: [] })).league), { cast, episodes } = plain(probe);
+      for (let n = from + 1; n < episodes && !going.length; n++) {
+        start = Math.max(from, n - 3);
+        // (The two or three there'd be the money for, and somebody beside them.)
+        const cost = S.PriceLogic.prices(probe, start - 1), home = cast.filter((x) => x.out === n).sort((a, b) => cost.get(a.id) - cost.get(b.id)).slice(0, k);
+        if (home.length === k && home.reduce((t, x) => t + cost.get(x.id), 0) <= 100 - 12 * (num("each", 3) - k)) [to, going] = [n, home.map((x) => x.name)];
+      }
+      if (!going.length) throw new Error("no night that many go home that Jo could have had them");
+    }
+    const w = await world(season, { from: start, each: num("each", 3), changes: num("changes", 1), bots: num("bots", 3), others: names.slice(0, people - 1) });
+    const all = plain(await read(w.league));
+    to = Math.min(to, all.episodes);
+    if (arg("pace") === "live") for (let n = 1; n < start; n++) await reveal(w, w.jo, n);
+    // (Everybody has another id in another league.)
+    going = all.cast.filter((x) => going.includes(x.name)).map((x) => x.id);
+    for (let n = start; n <= to; n++) {
       for (const [i, p] of [w.jo, ...w.rest].entries()) {
         let t = await tap(w, p, { back: 0 });
-        const out = t.team.filter((h) => h.out && !h.fresh).sort((a, b) => a.cost - b.cost)[0];
+        const mine = p === w.jo ? going : [];
+        const out = t.team.filter((h) => h.out && !h.fresh && !mine.includes(h.id)).sort((a, b) => a.cost - b.cost)[0];
         if (out && !t.need && (n + i) % 2) t = await tap(w, p, { out: out.id });
+        for (const id of mine) if (t.need && !t.team.some((h) => h.id === id)) t = await tap(w, p, { buy: id });
         while (t.need) { const can = t.market.filter((m) => m.can && !t.team.some((h) => h.id === m.id)); t = await tap(w, p, { buy: can[(i * 3 + n) % Math.min(5, can.length)].id }); }
         await reveal(w, p, n);
       }
+      // (`--whole`: on to a night Jo has everybody still in.)
+      if (n === to && n < all.episodes - 1 && process.argv.includes("--whole") && (await tap(w, w.jo, { back: 0 })).gone.length) to++;
     }
     fs.mkdirSync(KEPT, { recursive: true });
     fs.writeFileSync(path.join(KEPT, "up.json"), JSON.stringify({ league: w.league, couch: w.couch, seasonId: season.id, user: w.jo.id, cookie: w.jo.cookie, people: w.rest.map((p) => ({ id: p.id, cookie: p.cookie })) }));

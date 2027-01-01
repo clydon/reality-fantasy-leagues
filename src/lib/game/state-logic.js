@@ -4289,7 +4289,8 @@ class PaidLogic {
   }
   // A seat as it stands in the turn after `after`, read from its own copy (`view`: GhostLogic.viewFor at `after`), or null before it's known where it starts:
   // { after, first, total, places, prices, since: who the last episode left it with, team: who it has now, gone: the places that emptied, `each` filled by (in) or
-  //   not, and what they'd cost it, changes: how many it can still change }. Somebody on a team: { id, paid, and, came in this turn, fresh, via, at, by, tx }.
+  //   not, and what they'd cost it, left: whoever's been taken out with nobody in for them yet, changes: how many it can still change }. Somebody on a team:
+  //   { id, paid, and, came in this turn, fresh, via, at, by, tx }.
   static seat(view, playerId, after){
     const b = PaidLogic.config(view), start = GhostLogic.startFor(view, playerId), p = Core.getPlayer(view, playerId);
     if(!b || !p || start === null) return null;
@@ -4304,7 +4305,7 @@ class PaidLogic {
     if(first){
       const order = p.teamOrder || [], auto = new Set(p.paidAuto || []);
       const team = owned.filter(isIn).sort((a, c) => order.indexOf(a) - order.indexOf(c)).map(id => ({ id, paid: paidOf(id, []), fresh: true, ...(auto.has(id) ? { via: 'auto' } : {}) }));
-      return { ...at, since: [], team, gone: [], changes: 0 };
+      return { ...at, since: [], team, gone: [], left: [], changes: 0 };
     }
     const log = ((view.midSeason && view.midSeason.log) || []).filter(tx => tx.playerId === playerId && Number.isInteger(tx.episode));
     const then = log.filter(tx => tx.episode < after), now = log.filter(tx => tx.episode === after);
@@ -4320,7 +4321,9 @@ class PaidLogic {
     const gone = (emptied ? went.slice(-emptied) : []).map(id => ({ id, paid: paidOf(id, then), in: (came.find(tx => tx.droppedCastawayId === id) || {}).addedCastawayId || null }));
     const s = AsYouGoLogic.swapsAt(view, after);
     const before = s ? then.filter(tx => tx.type === 'trade' && tx.droppedCastawayId && tx.episode > after - s.every).length : 0;
-    return { ...at, since, team, gone, changes: s ? Math.max(0, s.of - before - since.filter(h => outs.has(h.id)).length) : 0 };
+    // (Whoever came in is in for somebody who went home first, whichever way round it was tapped.)
+    const left = since.filter(h => outs.has(h.id)).slice(Math.max(0, came.length - gone.length)).map(h => h.id);
+    return { ...at, since, team, gone, left, changes: s ? Math.max(0, s.of - before - since.filter(h => outs.has(h.id)).length) : 0 };
   }
   /** seat, of the league as it stands. */
   static at(state, playerId, after){ return PaidLogic.seat(GhostLogic.viewFor(state, playerId, after), playerId, after); }
@@ -4476,18 +4479,28 @@ class PaidLogic {
   }
 
   // ---- Whoever forgets ----
+  /** A change that was started and never finished is no change: whoever was taken out with nobody in for them is theirs again, where what came back for them hasn't
+   *  been spent since. (A phone put away halfway through says nothing; its Back says it there and then.) */
+  static kept(seat){
+    return seat.since.filter(h => seat.left.includes(h.id)).reduce((at, h) => {
+      const now = Cap.shop(at);
+      return now.need > 0 && h.paid <= now.money ? { ...at, team: [...at.team, h] } : at;
+    }, seat);
+  }
+  /** How many places are somebody's to fill: whoever went home's, or a first team's, and never one they've only just made. */
+  static owed(seat){ return Cap.shop(PaidLogic.kept(seat)).need; }
   /** A seat's empty places filled as its episode starts: the dearest that fits, one after the other. It counts from that episode whenever the server gets to it: who it
    *  would be was settled as the turn ended. The moves made (none of them logged in a first team). */
   static fillSeat(state, playerId, after, opts){
-    const seat = PaidLogic.at(state, playerId, after), r = seat ? PaidLogic.fill(seat) : { same: true };
-    if(r.same) return [];
+    const seat = PaidLogic.at(state, playerId, after), kept = seat && PaidLogic.kept(seat), r = seat ? PaidLogic.fill(kept) : { same: true };
+    if(!seat || (r.same && kept === seat)) return [];
     PaidLogic.keep(state, playerId, seat, []);
-    return PaidLogic.write(state, playerId, seat, r.team, { ...(opts && opts.at ? { at: opts.at } : {}), via: 'auto' });
+    return PaidLogic.write(state, playerId, seat, r.same ? kept.team : r.team, { ...(opts && opts.at ? { at: opts.at } : {}), via: 'auto' });
   }
-  /** Whether a seat has a place to fill in the turn after `after`, and anybody to fill it. */
+  /** Whether a seat has a place to fill in the turn after `after`, and anybody to fill it (whoever it had there, where it only took them out). */
   static short(state, playerId, after){
     const seat = PaidLogic.at(state, playerId, after), now = seat ? Cap.shop(seat) : null;
-    return !!now && now.need > 0 && Cap.dearest(now) !== null;
+    return !!now && now.need > 0 && (Cap.dearest(now) !== null || PaidLogic.kept(seat) !== seat);
   }
   /** Everybody playing live with a place still empty as episode `after` + 1 starts (ids). */
   static shortSeats(state, after){
@@ -6840,6 +6853,7 @@ class PickEmLogic {
       if(!PickEmLogic.decided(ep, state)){
         if(pick){
           const row = { episode: ep.number, postMerge: !!ep.postMerge, castawayId: pick.castawayId, correct: null, points: 0, streak: t.current };
+          if(pick.guessed) row.guessed = true;
           if(second) row.second = { castawayId: second, correct: null, points: 0 };
           t.rows.push(row);
           used.add(pick.castawayId);
@@ -6861,6 +6875,8 @@ class PickEmLogic {
       const row = { episode: ep.number, postMerge: !!ep.postMerge, castawayId: pick ? pick.castawayId : null, correct: false, points: 0, streak: 0 };
       // Who a backup stood in for (the reveal's "In for Charlie, gone Ep 5"), or the pick that had gone with nobody left to stand.
       if(stood && stood.cameInFor) row.cameInFor = stood.cameInFor;
+      // Put in for them, since they'd left it (GuessLogic).
+      if(pick && pick.guessed) row.guessed = true;
       const counts = !!second && PickEmLogic.secondCounted(state, ep, parts);
       if(pick) used.add(pick.castawayId);
       if(counts) used.add(second);
@@ -7064,6 +7080,7 @@ class PickEmLogic {
         ids = [...now, castawayId];
       }
       const pick = existing || { playerId };
+      delete pick.guessed;
       pick.castawayId = ids[0];
       if(ids.length > 1) pick.more = ids.slice(1);
       else delete pick.more;
@@ -7079,6 +7096,7 @@ class PickEmLogic {
     }
     if(existing){
       existing.castawayId = castawayId;
+      delete existing.guessed; // theirs now, not the guess put in for them (GuessLogic)
       if(existing.second === castawayId) delete existing.second;
       // A pick made the usual way, by someone who can see who's in, needs no backups (setBlind's).
       delete existing.backups;
@@ -10347,7 +10365,7 @@ class AsYouGoLogic {
   static open(state, playerId, after){
     const none = { count: 0, lossIds: [], outIds: [] };
     if(PaidLogic.on(state)){
-      const seat = PaidLogic.at(state, playerId, after), now = seat && PaidLogic.shop(seat), empty = seat ? seat.gone.filter(g => !g.in).map(g => g.id) : [], count = now ? Math.min(now.need, empty.length) : 0;
+      const seat = PaidLogic.at(state, playerId, after), now = seat && PaidLogic.shop(seat), empty = seat ? seat.gone.filter(g => !g.in).map(g => g.id) : [], count = now ? Math.min(PaidLogic.owed(seat), empty.length) : 0;
       return !count ? none : Cap.dearest(now) === null ? { ...none, nobodyFree: true } : { count, lossIds: empty.slice(-count), outIds: empty };
     }
     // Till the phase it waits for, nothing; then everybody who'd gone by its first episode, whatever the rule (one still empty after it stays theirs to fill),
@@ -11992,7 +12010,7 @@ class AnswerLogic {
     const lifeNight = (k, now) => lifeQs.map(q => {
       const fk = fkOf(k);
       const v = Spec.verdictOf(q, k, fk, Spec.isPlayers(q) ? tallyAt(q, k, now) : undefined);
-      return { q, v, fk, list: rows.filter(a => a.question === q.id && a.episode === k).map(a => ({ playerId: a.playerId, answer: a.answer })) };
+      return { q, v, fk, list: rows.filter(a => a.question === q.id && a.episode === k).map(a => ({ playerId: a.playerId, answer: a.answer, ...(a.guessed ? { guessed: true } : {}) })) };
     });
     // The episodes walked, each the sequence's night: to head to head's end, the newest left out while it waits (a question a life
     // rides on still to settle there, or its results early in a game that races, cuts or plays head to head).
@@ -12105,7 +12123,7 @@ class AnswerLogic {
         if(!one) return { episode: k, question: null, answers: [], saved };
         const answers = counted(k).map(p => {
           const mine = one.list.find(a => a.playerId === p.id);
-          return mine ? { seat: p.id, answer: mine.answer, right: Spec.isRight(one.q, one.v, mine, one.list, one.fk) } : null;
+          return mine ? { seat: p.id, answer: mine.answer, right: Spec.isRight(one.q, one.v, mine, one.list, one.fk), ...(mine.guessed ? { guessed: true } : {}) } : null;
         }).filter(Boolean);
         return { episode: k, question: one.q.ask || one.q.id, answers, saved };
       });
@@ -13092,13 +13110,15 @@ class GhostLogic {
     delete s.answerLines;
     const ep = s.episodes.find(e => e.number === n);
     if(ep && !GhostLogic.kicksOff(s)){ ep.openPastAir = true; ep.lineupsLocked = false; }
+    // (A guess put in for somebody who'd left it isn't their move: GuessLogic.)
+    if(ep && ep.picks) ep.picks = ep.picks.filter(k => !k.guessed);
     return s;
   }
   // Whether a seat has made its own move for an episode: a lineup set for it (not one carried in) or a pick.
   static movedFor(state, playerId, epId){
     const ep = (state.episodes || []).find(e => e.id === epId);
     if(!ep) return false;
-    return (!!ep.lineups && Object.prototype.hasOwnProperty.call(ep.lineups, playerId)) || (ep.picks || []).some(pk => pk.playerId === playerId);
+    return (!!ep.lineups && Object.prototype.hasOwnProperty.call(ep.lineups, playerId)) || (ep.picks || []).some(pk => pk.playerId === playerId && !pk.guessed);
   }
   // The seats the couch is waiting on (head to head's "Waiting on Joanna's lineup"): playing at their own pace, their window open,
   // nothing set for that episode yet. `marks`: each such seat's mark, by player id (the server's). [{ playerId, episode }]. Only a
@@ -13131,7 +13151,7 @@ class GhostLogic {
   // their week's results are still in it, so the reveal has something to show. Never later ones.
   // (And where what you paid holds, nothing anybody's done for an episode that hasn't started for them: PaidLogic.hide.)
   static viewFor(state, viewerId, seenThrough, opts){
-    const out = GhostLogic.viewOf(state, viewerId, seenThrough, opts);
+    const out = GuessLogic.hide(GhostLogic.viewOf(state, viewerId, seenThrough, opts), state, viewerId, seenThrough);
     return PaidLogic.on(state) ? PaidLogic.hide(out, state, viewerId, seenThrough, opts) : out;
   }
   static viewOf(state, viewerId, seenThrough, opts){
@@ -13285,6 +13305,80 @@ class GhostLogic {
       ep.lateSet[playerId] = true;
     }
     return typeof result === 'string' ? result : null;
+  }
+}
+
+// ---------- GuessLogic: what goes in for somebody who forgets (extras.forgot: 'guess') ----------
+// Somebody who leaves an episode's pick, or its questions, has a guess put in for them once it has closed (its start; catching up, once they've seen it or
+// said they're watching), kept with `guessed` on it: a pick's in the state, an answer's in game_answers. Drawn once (bot-logic.js guesses) from what could be
+// seen before that episode, so results that are in by then don't come into it, and it never changes under them. Never a question with a stake on it.
+// It's a guess and not whoever's the favorite: with the favorite put in, somebody who never answers wins more than their share of a table that guesses
+// (scripts/dev-test/plays-well.js never).
+// Somebody whose own pick is still open to them (they watch late: GhostLogic.lateWindow) isn't shown the guess: to them it's still to make, and theirs
+// replaces it.
+class GuessLogic {
+  static on(state){ return Spec.guesses(gameOf(state)); }
+  // Whether episode `n` has closed for this seat, as far as putting a guess in goes: for everybody at its start, late window or not.
+  static seen(p){
+    const lj = p.lateJoin || {};
+    return Number.isInteger(lj.seenThrough) ? lj.seenThrough : Number.isInteger(lj.startEpisode) ? lj.startEpisode - 1 : -1;
+  }
+  static shut(state, p, ep, now){
+    if(!GhostLogic.isCatchingUp(state, p.id)) return EpisodeLogic.hasResults(ep) || closedForPlay(ep, now);
+    return ep.number <= GuessLogic.seen(p) || !!ep.lineupsLocked || !!(ep.lockedIn && ep.lockedIn[p.id]);
+  }
+  // Whether it's still theirs to make, for the one looking (`mark`: how far they've watched; null sees everything).
+  static openTo(state, playerId, ep, mark, now){
+    const p = Core.getPlayer(state, playerId);
+    if(!p) return false;
+    if(GhostLogic.isCatchingUp(state, playerId)) return ep.number > (Number.isInteger(mark) ? mark : GuessLogic.seen(p)) && !ep.lineupsLocked && !(ep.lockedIn && ep.lockedIn[playerId]);
+    if(!(EpisodeLogic.hasResults(ep) || closedForPlay(ep, now))) return true;
+    const w = GhostLogic.lateWindow(state, playerId, Number.isInteger(mark) ? mark : Infinity, now);
+    return !!w && w.episode === ep.number;
+  }
+  // What people have left: [{ playerId, ep, q }] (q null: the episode's pick), in order, each closed for them with nothing in. `rows`: the game's answers.
+  // `o.seats`: only these (a seat nobody's in is left empty).
+  static left(state, rows, o){
+    const opt = o || {};
+    if(!GuessLogic.on(state)) return [];
+    const game = gameOf(state), pick = game.get.by === 'pick';
+    const qs = pick ? [null] : AnswerLogic.questions(state).filter(Spec.guessable);
+    const have = new Set((rows || []).map(r => `${r.playerId}|${r.question}|${r.episode}`));
+    const eps = (state.episodes || []).filter(e => inPlay(state, e.number)).sort((a, b) => a.number - b.number);
+    const out = [];
+    for(const p of state.players || []){
+      if(p.automated || p.disabled || p.active === false || isGhost(p) || GhostLogic.needsStart(state, p.id) || (opt.seats && !opt.seats.has(p.id))) continue;
+      const from = GhostLogic.startFor(state, p.id);
+      for(const ep of eps){
+        if(from === null || ep.number < from || !GuessLogic.shut(state, p, ep, opt.now)) continue;
+        for(const q of qs) if(q ? AnswerLogic.opensAt(state, q, ep.number) && !have.has(`${p.id}|${q.id}|${ep.number}`) : !(ep.picks || []).some(k => k.playerId === p.id)) out.push({ playerId: p.id, ep, q });
+      }
+    }
+    if(!out.length) return out;
+    // Nothing for somebody already out, or once the game's over.
+    if(pick){
+      const parts = PickEmLogic.parts(state), ends = PickEmLogic.endsAt(state), all = parts && parts.lives !== null ? PickEmLogic.histories(state) : null;
+      return out.filter(x => (ends === null || x.ep.number <= ends) && !(all && all.get(x.playerId) && all.get(x.playerId).out !== null && all.get(x.playerId).out < x.ep.number));
+    }
+    const w = Spec.answerParts(game) ? AnswerLogic.walk(state, rows || [], AnswerLogic.facts(state)) : null;
+    return w ? out.filter(x => (w.ends === null || w.ends === undefined || x.ep.number <= w.ends) && !(w.out && Number.isInteger(w.out[x.playerId]) && w.out[x.playerId] < x.ep.number)) : out;
+  }
+  // The answers as this seat may see them: a guess put in for them waits while the question's still theirs to answer.
+  static answersFor(state, rows, playerId, mark, now){
+    if(!playerId || !rows.some(r => r.guessed && r.playerId === playerId)) return rows;
+    return rows.filter(r => {
+      if(!r.guessed || r.playerId !== playerId) return true;
+      const ep = (state.episodes || []).find(e => e.number === r.episode);
+      return !ep || !GuessLogic.openTo(state, playerId, ep, mark, now);
+    });
+  }
+  // The same for picks, on a viewer's copy (`out`, made from `state`).
+  static hide(out, state, playerId, mark, now){
+    const at = (state.episodes || []).filter(e => (e.picks || []).some(k => k.playerId === playerId && k.guessed) && GuessLogic.openTo(state, playerId, e, mark, now)).map(e => e.number);
+    if(!at.length) return out;
+    const s = out === state ? { ...state, episodes: state.episodes.slice() } : out;
+    s.episodes = s.episodes.map(e => (at.includes(e.number) ? { ...e, picks: (e.picks || []).filter(k => k.playerId !== playerId) } : e));
+    return s;
   }
 }
 
@@ -13710,7 +13804,7 @@ return {
   // the top of this file); SnakeDraftStrategy/BlindDraftStrategy/NoDraftStrategy and
   // EliminationOrderScoringStrategy/PickEmScoringStrategy are those pieces,
   // exported directly for code that wants to bypass the dispatch.
-  Core, ScoringLogic, DraftLogic, RosterLogic, WaiverLogic, AsYouGoLogic, EpisodeLogic, BetLogic, FinaleLogic, AnswerLogic, PickEmLogic, BlindDraftLogic, PickOrder, ActiveRosterLogic, StatsLogic, RotoLogic, SquaresLogic, SquaresScoringStrategy, GroupSlotLogic, SetupLogic, RevealLogic, SpoilerLogic, GhostLogic, Migrations,
+  Core, ScoringLogic, DraftLogic, RosterLogic, WaiverLogic, AsYouGoLogic, EpisodeLogic, BetLogic, FinaleLogic, AnswerLogic, PickEmLogic, BlindDraftLogic, PickOrder, ActiveRosterLogic, StatsLogic, RotoLogic, SquaresLogic, SquaresScoringStrategy, GroupSlotLogic, SetupLogic, RevealLogic, SpoilerLogic, GhostLogic, GuessLogic, Migrations,
   ComeInLogic, PoolLogic, SpreadLogic, CastPropLogic, CompositionLogic, SlotLogic, IrLogic, DrawLogic, PriceLogic, BudgetLogic, MarketLogic, PaidLogic, AuctionLogic, KeeperLogic, KnockoutLogic, MatchupLogic, WeekLogic, TeamLogic, HandicapLogic, StageLogic, BountyLogic, SecretRoleLogic, TwistLogic, HostLogic, draftFits, draftFitsFor, rankKey,
   SnakeDraftStrategy, StagesScoringStrategy, StintLogic, EliminationOrderScoringStrategy, NoDraftStrategy, PickEmScoringStrategy, BlindDraftStrategy, ActiveRosterEventScoringStrategy, DrawDraftStrategy, AuctionDraftStrategy
 };

@@ -1,5 +1,5 @@
 // The questions of a sport whose breaks are its own (ask-breaks.ts) as every screen, a room and our server read them: what's kept, what's said, when it shuts, what came of it, and when the next one comes
-// (src/lib/sports/quick-breaks.ts, pace-breaks.ts). Basketball's so far, over made-up games, whole ones. What's asked, and what settles each: ask-breaks.test.js and ask-basketball.test.js.
+// (src/lib/sports/quick-breaks.ts, pace-breaks.ts). Basketball's and hockey's so far, over made-up games, whole ones. What's asked, and what settles each: ask-breaks.test.js and each sport's own.
 // Run with `npm test`.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
 const test = require("node:test");
@@ -13,42 +13,47 @@ const F = jiti("../src/lib/sports/call-fair.ts");
 const V = jiti("../src/lib/sports/call-view.ts");
 const R = jiti("../src/lib/sports/riding.ts");
 const { makeWords } = jiti("../src/lib/sports/make-game.ts");
+const { factOf } = jiti("../src/new/sports/midgame/fact.ts");
 const { averagesOf, readsSeasons } = jiti("../src/lib/sports/pace-breaks.ts");
 const { GAP_MS } = jiti("../src/lib/sports/ask-breaks.ts");
-const { hoops, tape, SIDES } = require("./fixtures/made-up-games");
+const { hoops, rink, tape, SIDES } = require("./fixtures/made-up-games");
 
 const LEAGUE = "basketball/nba";
+const NHL = "hockey/nhl";
 const timeOf = (p) => Date.parse(p.at);
 /** A game as a phone has it. */
-const input = (g, upTo = g.plays.length) => ({
-  league: LEAGUE, plays: g.plays.slice(0, upTo), sides: SIDES.map((s) => ({ ...s, abbr: s.short.slice(0, 3).toUpperCase() })), total: g.total, homeBy: g.homeBy, edge: g.edge, averages: g.avg, projections: [],
+const input = (g, upTo = g.plays.length, league = LEAGUE) => ({
+  league, plays: g.plays.slice(0, upTo), sides: SIDES.map((s) => ({ ...s, abbr: s.short.slice(0, 3).toUpperCase() })), total: g.total, homeBy: g.homeBy, edge: g.edge, averages: g.avg, projections: [],
   people: Object.values(g.people).map((p) => ({ id: p.id, name: p.name.replace(/^(\w)\. /, "$1ndy "), team: p.team, position: "G" })), injuries: [], calls: [], starts: timeOf(g.plays[0]),
 });
-const GAMES = ["regulation", "overtime", 2, 4].flatMap((ends) => [1, 2, 3].map((seed) => ({ name: `${ends}, ${seed}`, over: typeof ends !== "number", g: hoops({ seed, ends }).g })));
-const each = (f) => GAMES.forEach((x) => f(x, A.questionsOf(input(x.g))));
+const made = (league, make, all) => all.flatMap((ends) => [1, 2, 3].map((seed) => ({ name: `${league}, ${ends}, ${seed}`, league, over: typeof ends !== "number", g: make({ seed, ends }).g })));
+const GAMES = made(LEAGUE, hoops, ["regulation", "overtime", 2, 4]);
+const RINKS = made(NHL, rink, ["regulation", "overtime", "shootout", 2, 3]);
+/** Every game of each sport, with its questions. */
+const each = (f, games = [...GAMES, ...RINKS]) => games.forEach((x) => f(x, A.questionsOf(input(x.g, undefined, x.league))));
 
-test("the NBA asks; another league of basketball's, with quarters of its own, doesn't; and football's as it was", () => {
-  assert.deepEqual([LEAGUE, "basketball/zt-night", "basketball/wnba", "basketball/mens-college-basketball", "hockey/nhl", "football/nfl", "football/college-football"].map(A.asksIn), [true, true, false, false, false, true, true]);
-  assert.deepEqual([LEAGUE, "basketball/wnba", "football/nfl", "football/college-football"].map(P.saysOdds), [true, false, true, false]);
+test("the NBA and the NHL ask; another league of theirs, with quarters of its own, doesn't; baseball doesn't yet; and football's as it was", () => {
+  assert.deepEqual([LEAGUE, "basketball/zt-night", "basketball/wnba", "basketball/mens-college-basketball", NHL, "hockey/zt-night", "hockey/mens-college-hockey", "baseball/mlb", "football/nfl", "football/college-football"].map(A.asksIn), [true, true, false, false, true, true, false, false, true, true]);
+  assert.deepEqual([LEAGUE, "basketball/wnba", NHL, "football/nfl", "football/college-football"].map(P.saysOdds), [true, false, true, true, false]);
 });
 
 test("one's kept as what it asks and never its words, and every phone reads the same from it", () => {
   each((x, qs) => {
-    assert.ok(qs.length >= (x.over ? 10 : 4), `${x.name}: ${qs.length}`);
+    assert.ok(qs.length >= (x.over ? 9 : 4), `${x.name}: ${qs.length}`);
     for (const q of qs) {
       const a = q.make.part.asks;
       const quick = Q.quickOf(a);
       assert.ok(quick && quick.sport.fine(quick.a, ["1", "2"]), `${x.name} ${q.kind}`);
       assert.equal(q.kind, a.of);
       assert.ok(q.text.endsWith("?") && !/undefined|null|  /.test(q.text), q.text);
-      assert.equal(makeWords(LEAGUE, q.make).sentence, q.text);
+      assert.equal(makeWords(x.league, q.make).sentence, q.text);
       assert.deepEqual(JSON.parse(JSON.stringify(q.make)), q.make);
-      const v = V.viewOf(q.make, q.at, x.g.plays, SIDES, {}, LEAGUE);
+      const v = V.viewOf(q.make, q.at, x.g.plays, SIDES, {}, x.league);
       const words = [v.lead, v.ask, v.short, v.title, V.chipOf(q.make, v, SIDES), R.knownWhen(q.make, x.g.plays), ...v.answers.map((y) => y.label)];
       assert.ok(words.every((w) => w && !/undefined|null|NaN/.test(w)), `${x.name} ${q.kind}: ${words.join(" | ")}`);
       assert.deepEqual(v.answers.map((y) => y.value).sort(), Object.keys(q.odds).sort());
       // The same with nothing later than the break in hand.
-      assert.deepEqual(V.viewOf(q.make, q.at, x.g.plays.filter((p) => timeOf(p) <= q.at), SIDES, {}, LEAGUE), v);
+      assert.deepEqual(V.viewOf(q.make, q.at, x.g.plays.filter((p) => timeOf(p) <= q.at), SIDES, {}, x.league), v);
     }
   });
 });
@@ -75,19 +80,22 @@ test("in a long rest nobody has the ball yet: it's theirs to start the next quar
 });
 
 test("the plays coming one at a time never change one that's been asked", () => {
-  const { g } = GAMES[0];
-  const all = A.questionsOf(input(g));
-  for (let n = 1; n <= g.plays.length; n += 7) {
-    const had = A.questionsOf(input(g, n));
-    assert.deepEqual(had, all.slice(0, had.length), `at ${n}`);
+  for (const { g, league } of [GAMES[0], RINKS[0]]) {
+    const all = A.questionsOf(input(g, undefined, league));
+    for (let n = 1; n <= g.plays.length; n += 7) {
+      const had = A.questionsOf(input(g, n, league));
+      assert.deepEqual(had, all.slice(0, had.length), `${league} at ${n}`);
+    }
   }
 });
 
 test("before everybody's seasons are here nothing's asked; where there are none to be had, the teams are", () => {
-  const { g } = GAMES[0];
-  assert.deepEqual(A.questionsOf({ ...input(g), averages: undefined }), []);
-  const qs = A.questionsOf({ ...input(g), averages: {} });
-  assert.ok(qs.length >= 9 && qs.every((q) => !q.people.length));
+  for (const { g, league } of [GAMES[0], RINKS[0]]) {
+    assert.deepEqual(A.questionsOf({ ...input(g, undefined, league), averages: undefined }), []);
+    // (Hockey's number of saves goes by how the night's going, and not by his season.)
+    const qs = A.questionsOf({ ...input(g, undefined, league), averages: {} });
+    assert.ok(qs.length >= 9 && qs.every((q) => !q.people.length || q.kind === "hockey-saves"), `${league}: ${qs.length}`);
+  }
 });
 
 test("it stays open through the break, whoever comes on, and shuts at the first play that's played", () => {
@@ -112,8 +120,8 @@ test("what came of it is the sport's own, with the play that settled it in a wor
       const s = V.standingOf(q.make, x.g.plays, true);
       assert.ok(s.answer === "off" || s.answer in q.odds, `${x.name} ${q.kind}`);
       const p = x.g.plays.find((y) => timeOf(y) === s.at);
-      assert.match(Q.quickOf(q.make.part.asks).sport.fact(p), /^(Halftime|End of the (1st|3rd)|At the end|\d+:\d\d left|\d+(\.\d)? left)$/);
-      if (s.answer !== "off") assert.ok(!/undefined|null/.test(V.resultOf(V.viewOf(q.make, q.at, x.g.plays, SIDES, {}, LEAGUE), q.make, s, SIDES, null).what));
+      assert.match(Q.quickOf(q.make.part.asks).sport.fact(p), /^(Halftime|End of the (1st|2nd|3rd)|At the end|In overtime|\d+:\d\d left|\d+(\.\d)? left)$/);
+      if (s.answer !== "off") assert.ok(!/undefined|null/.test(V.resultOf(V.viewOf(q.make, q.at, x.g.plays, SIDES, {}, x.league), q.make, s, SIDES, null).what));
     }
   });
 });
@@ -131,7 +139,7 @@ test("a number of points climbs, and stops where it was settled", () => {
       assert.ok(s.now >= v.track.from && (s.answer === "yes") === s.now >= v.track.to, `${x.name}: ${s.now} of ${v.track.to}, ${s.answer}`);
       assert.match(R.waitWords(q.make, x.g.plays.filter((p) => timeOf(p) <= q.at)), /^\d+ points to go$/);
     }
-  });
+  }, GAMES);
   assert.ok(n > 30, `${n}`);
 });
 
@@ -155,16 +163,79 @@ test("when the next one comes: what's known and no more", () => {
   assert.equal(at(g.plays.length - 1).k, "none");
 });
 
+test("hockey has two intermissions, so what's next says which: after the 1st, then in the 2nd", () => {
+  // (One where television had all three of every period's.)
+  const { g } = RINKS[1];
+  const starts = timeOf(g.plays[0]);
+  const all = A.questionsOf(input(g, undefined, NHL));
+  const ask = (i, more = {}) => A.nextAsk(NHL, { plays: g.plays.slice(0, i + 1), starts, asked: all.filter((q) => q.at <= timeOf(g.plays[i])).map((q) => ({ at: q.at })), quiet: null, over: false, ...more });
+  const ends = g.plays.flatMap((p, i) => (p.kind === "period-end" ? [i] : []));
+  const seen = [1, 2, 3].map((period) => g.plays.flatMap((p, i) => (p.period === period && p.kind !== "period-end" && p.kind !== "end-of-game" ? [ask(i)] : [])).map((n) => [n.k, n.part].join(" ").trim()).filter((k, i, a) => k !== a[i - 1]));
+  // Television's three, and then it's the period's end; in the 3rd, and in its last three minutes whatever there's been, there are no more.
+  assert.deepEqual(seen, [["break", "half 1st"], ["break", "half 2nd"], ["break", "none"]]);
+  // An intermission's second comes by the clock; once it's been had, the next is in the period that's coming.
+  assert.deepEqual(ask(ends[0]), { k: "break", at: timeOf(g.plays[ends[0]]) + 15 * 60_000 + 8_000 });
+  const both = (i) => ask(i, { asked: [{ at: timeOf(g.plays[i]) }, { at: timeOf(g.plays[i]) + 15 * 60_000 }] });
+  assert.deepEqual([0, 1].map((n) => [both(ends[n]).k, both(ends[n]).part]), [["second", "2nd"], ["second", "3rd"]]);
+  // Before it starts: it's listed for eight minutes sooner than it does.
+  assert.deepEqual(A.nextAsk(NHL, { plays: [], starts, asked: [], quiet: null, over: false }), { k: "break", at: starts + 5 * 60_000 + 8_000 });
+  const late = RINKS.filter((x) => x.over && x.g.plays.some((p) => p.period > 3));
+  for (const x of late) assert.equal(A.nextAsk(NHL, { plays: x.g.plays.slice(0, x.g.plays.findIndex((p) => p.period > 3) + 2), starts, asked: [], quiet: null, over: false }).k, "none");
+  assert.ok(late.length >= 6);
+});
+
+test("one about two players has the both of them, and where they're the two answers, whose side each is on", () => {
+  const kinds = new Set();
+  each((x, qs) => {
+    for (const q of qs.filter((y) => /-(two|race)$/.test(y.kind))) {
+      const v = V.viewOf(q.make, q.at, x.g.plays, SIDES, {}, x.league);
+      kinds.add(q.kind);
+      assert.deepEqual([v.person, v.and], q.people);
+      assert.ok(q.make.ofName.includes(" and "), q.make.ofName);
+      if (q.kind === "hockey-race") assert.deepEqual(v.answers.map((a) => [a.person, a.team]), q.people.map((id) => [id, id[0]]));
+    }
+  }, RINKS);
+  assert.equal(kinds.size, 2);
+});
+
+test("a number of saves climbs, and a shootout's aren't in it", () => {
+  let n = 0;
+  each((x) => {
+    const o = input(x.g, undefined, NHL);
+    for (const q of x.g.plays.flatMap((p, i) => (x.over && p.kind === "period-end" && p.period < 3 ? A.quickAt(o, i) : [])).filter((y) => y.kind === "hockey-saves")) {
+      n++;
+      const v = V.viewOf(q.make, q.at, x.g.plays, SIDES, {}, NHL);
+      const s = V.standingOf(q.make, x.g.plays, true);
+      assert.ok(v.track.to - v.track.from >= 4 && v.track.unit === "saves");
+      assert.ok((s.answer === "yes") === s.now >= v.track.to, `${x.name}: ${s.now} of ${v.track.to}, ${s.answer}`);
+      assert.match(R.waitWords(q.make, x.g.plays.filter((p) => timeOf(p) <= q.at)), /^\d+ saves to go$/);
+    }
+  }, RINKS);
+  assert.ok(n > 10, `${n}`);
+});
+
+test("a period's end is said as its end, where the last face-off was that same second", () => {
+  const at = "2027-01-01T20:00:00Z";
+  const ps = [{ id: "1", at, period: 3, clock: "19:59", kind: "faceoff" }, { id: "2", at, period: 3, clock: "20:00", kind: "period-end" }];
+  const [v, s] = [{ track: null }, { answer: "no", at: timeOf(ps[1]), now: null, both: null }];
+  const fact = Q.quickOf({ kind: "quick", of: "hockey-more" }).sport.fact;
+  assert.equal(factOf(ps, v, s, false, false, fact), "End of the 3rd");
+  assert.equal(factOf(ps.slice(0, 1), v, s, false, false, fact), "0:01 left");
+});
+
 test("only the big ones, for whoever's asked to be asked less", () => {
-  const qs = GAMES.slice(0, 6).flatMap((x) => A.questionsOf(input(x.g)));
-  const big = qs.filter((q) => A.wants("big", q));
-  assert.ok(big.length >= 6 * 2 && big.length <= 6 * 7, `${big.length}`);
-  assert.ok(big.every((q) => /-(player|quarter|half|margin|back)$/.test(q.kind)));
+  for (const games of [GAMES.slice(0, 6), RINKS.slice(0, 6)]) {
+    const qs = games.flatMap((x) => A.questionsOf(input(x.g, undefined, x.league)));
+    const big = qs.filter((q) => A.wants("big", q));
+    assert.ok(big.length >= 6 * 2 && big.length <= 6 * 7, `${games[0].league}: ${big.length}`);
+    assert.ok(big.every((q) => /-(player|quarter|half|margin|back|race|man|next|shots|total|point|saves|more|tie)$/.test(q.kind)));
+  }
 });
 
 test("what somebody makes a game: the league's list by how many he's played, for the two teams alone", () => {
-  assert.deepEqual([LEAGUE, "basketball/wnba", "football/nfl"].map(readsSeasons), [true, false, false]);
+  assert.deepEqual([LEAGUE, "basketball/wnba", NHL, "football/nfl"].map(readsSeasons), [true, false, true, false]);
   const list = [{ id: "1", games: 20, stats: { PTS: 511, FGA: 400, "3PA": 130, AST: 90 } }, { id: "2", games: 30, stats: { PTS: 300 } }, { id: "3", games: 0, stats: {} }];
   assert.deepEqual(averagesOf(LEAGUE, list, new Set(["1", "3"])), { 1: { GP: 20, PTS: 25.55, FGA: 20, "3PA": 6.5 } });
   assert.deepEqual(averagesOf(LEAGUE, null, new Set(["1"])), {});
+  assert.deepEqual(averagesOf(NHL, [{ id: "1", games: 20, stats: { SOG: 61, G: 9, A: 0, HIT: 30 } }], new Set(["1"])), { 1: { GP: 20, SOG: 3.05, G: 0.45 } });
 });

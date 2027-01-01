@@ -33,6 +33,8 @@ import { pageSeasonOf, type PageSeason } from "./page-season";
 import { inOrder, listed } from "./list-order";
 import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type CastWeeks, type SideBetHistory, type WeekGame } from "./week-view";
 import { splitOf, type Split } from "./level-split";
+import type { CapRead } from "./cap/page";
+import { capOf } from "./cap/read";
 import { h2hAt, h2hOf } from "./h2h/read";
 import type { H2HRead, MatchRead } from "./h2h/match";
 import { yardOf } from "./alone";
@@ -251,6 +253,9 @@ export interface PickMove {
    *  bench's three-pick case, 2026-11-12). `pick` stays the first of them. */
   each: number;
   picks: string[];
+  /** Leave it, and a guess goes in for you once it's closed (extras.forgot): said before. `guessed`: the one here is that guess. */
+  guesses?: true;
+  guessed?: true;
   /** Who you may pick. */
   available: string[];
   /** Still in, but not pickable this time, and why. */
@@ -407,7 +412,7 @@ export interface WeekProgress {
   episode: number;
   done: number;
   of: number;
-  people: { playerId: string; userId: string | null; name: string; done: boolean }[];
+  people: { playerId: string; userId: string | null; name: string; done: boolean; /** They left it, and it closed with the app's guess in (extras.forgot): not theirs, so not done. */ guessed?: true }[];
 }
 
 export interface GameRefIn {
@@ -606,6 +611,9 @@ export interface GameView extends GameRefIn {
   /** A draft under a salary cap: the cap, and what each person on a team who's still in costs now, by castaway id (a price moves with
    *  their points). Absent for any other game (an auction's are `prices`). */
   costs?: { cap: number; price: Record<string, number> } | null;
+  /** A game where what you paid is what they cost ("Three people for $100. Change one each episode."), for its page: what everybody paid, what everybody has cost, and
+   *  what's yours to do (cap/read.ts). Absent for any other game, a budget at today's prices too. */
+  cap?: CapRead;
   /** A game of questions, night by night as far as you've seen (asked-nights.ts); absent for any other game. */
   asked?: AskedNights | null;
   /** Weekly Bingo's cards, each seat's by episode as far as you've seen; absent for any other game. */
@@ -868,6 +876,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     bot: calls?.bot ?? null,
     prices: pricesOf(view),
     ...((c) => (c ? { costs: c } : {}))(costsOf(view)),
+    ...((c) => (c ? { cap: c } : {}))(reads && !isPublic ? capOf(view, full, { me: seat ? me : null, seen, through, over: over0, now }) : null),
     ...(calls?.asked && !isPublic ? { asked: calls.asked } : {}),
     ...(calls?.cards && !isPublic ? { cards: calls.cards } : {}),
     market: marketOf(view),
@@ -1131,7 +1140,7 @@ function rolesOut(view: LeagueState): Pick<GameView, "roles"> {
   return cfg && known ? { roles: { name: cfg.name, holders: known.holders.map((id) => ({ playerId: id, points: R.pointsOf(view, id, known.holders) })) } } : {};
 }
 
-function rowPick(p: { episode: number; castawayId: string | null; correct: boolean | null; second?: { castawayId: string; correct: boolean | null; void?: boolean; forgiven?: boolean; lifeLost?: boolean }; forgiven?: boolean; lifeLost?: boolean; boughtBack?: number; skipped?: boolean ; leftAnyway?: string; lives?: number }): RowPick {
+function rowPick(p: { episode: number; castawayId: string | null; correct: boolean | null; second?: { castawayId: string; correct: boolean | null; void?: boolean; forgiven?: boolean; lifeLost?: boolean }; forgiven?: boolean; lifeLost?: boolean; boughtBack?: number; skipped?: boolean ; leftAnyway?: string; lives?: number; guessed?: true }): RowPick {
   const out: RowPick = { episode: p.episode, castawayId: p.castawayId, correct: p.correct };
   if (p.second) out.second = { id: p.second.castawayId, correct: p.second.void ? null : p.second.correct, void: !!p.second.void };
   if (p.forgiven || p.second?.forgiven) out.forgiven = true;
@@ -1140,6 +1149,7 @@ function rowPick(p: { episode: number; castawayId: string | null; correct: boole
   if (p.skipped) out.skipped = true;
   if (p.leftAnyway) out.leftAnyway = p.leftAnyway;
   if (typeof p.lives === "number") out.lives = p.lives;
+  if (p.guessed) out.guessed = true;
   return out;
 }
 
@@ -1605,6 +1615,7 @@ function blindPickOf(view: LeagueState, full: LeagueState, me: string, now: numb
     pick: mine?.castawayId ?? null,
     each: 1,
     picks: mine ? [mine.castawayId] : [],
+    ...(StateLogic.GuessLogic.on(full) ? { guesses: true as const } : {}),
     available: inOrder(full, el.available),
     blocked: Object.entries(el.blocked).map(([id, b]) => ({ id, ...b })),
     streak: base?.streak ?? 0,
@@ -1772,6 +1783,8 @@ function pickOf(view: LeagueState, me: string, now?: number): PickMove | null {
     pick: mine?.castawayId ?? null,
     each: (() => { const get = StateLogic.gameOf(view).get; return Math.max(1, "each" in get && typeof get.each === "number" ? get.each : 1); })(),
     picks: StateLogic.PickEmLogic.picked(mine),
+    ...(StateLogic.GuessLogic.on(view) ? { guesses: true as const } : {}),
+    ...(mine?.guessed ? { guessed: true as const } : {}),
     available: inOrder(view, available),
     blocked: Object.entries(blocked).map(([id, b]) => ({ id, ...b })),
     streak: StateLogic.pickEmHistory(view, me).currentStreak,
@@ -1817,7 +1830,8 @@ export function weekProgress(full: LeagueState, viewerId: string | null, userOf:
     if (!ep) return null;
     label = "picked";
     episode = ep.number;
-    list = people((id) => !!StateLogic.pickEmPickFor(s, ep.id, id));
+    const guessed = (id: string) => !!StateLogic.pickEmPickFor(s, ep.id, id)?.guessed;
+    list = people((id) => !!StateLogic.pickEmPickFor(s, ep.id, id) && !guessed(id)).map((p) => (guessed(p.playerId) ? { ...p, guessed: true as const } : p));
   } else return null;
   return { label, episode, done: list.filter((p) => p.done).length, of: list.length, people: opts.counts ? [] : list };
 }

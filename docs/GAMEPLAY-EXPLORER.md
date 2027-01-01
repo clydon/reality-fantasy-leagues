@@ -997,12 +997,19 @@ What whoever runs a game does with its waivers: Open a waiver window (or change 
   3. **BACKLOG 58** (a question): a window opened a little more than a day before the next episode runs within minutes.
   4. **BACKLOG 59** and **Designs needed item 32**: after Undo the new app still says when the week will run; a window turned off can't be reopened but the screen offers it; the run preview's fill rule is a lineup's; a "Waivers" chip on a game with none.
 
+### Capability: a guess for whoever forgets (2027-01-01)
+
+`extras.forgot: 'guess'` (GuessLogic, bot-logic.js `guesses`): a pick or an answer left when its episode starts has a guess put in, marked `guessed`.
+
+- **Runtime** (`core-runtime-54`): put in at every action and at the start, as guesses.ts does on every read and write, drawn on the league as it stood before the episode. A person whose own window is still open isn't shown theirs.
+- **On the real routes** a guess already in is written with the rest; one the app puts in there is drawn with that copy's own ids, so it can name somebody else.
+
 ### Capability: somebody new, as you go (2026-12-25)
 
 No show's game has a waiver week (`AsYouGoLogic`; docs/design-round/replacements-build.md, slices 2 to 6): a place is its seat's to fill once they've seen the episode that emptied it, till their next one starts; whoever forgets gets the best one free. Where teams are one of a kind, live, a pick waits while somebody who goes first hasn't picked, and settles by itself; at your own pace two people can have the same new person. A game that waits for the merge fills everybody up after its first episode, the same way. A sport keeps the weeks above.
 
 - **Runtime** (`core-runtime-53`): `replace { gameId, personId, dropId, addId, ifNotId?, forId? }`: `addId` in for `dropId` there and then (a swap where `dropId` is still in); null takes whoever came in back; `forId`, whoever runs the game picking for a friend. While somebody who goes first hasn't picked it's kept in the store of claims, under the turn (`go:<episode>`), with `ifNotId`, who they'd have instead; the clock settles it. In the route's order of refusals (`replace.ts`). A reveal at a seat's own pace fills what it left empty as the next episode starts, and a live game's clock does at airtime. Ids and times are the scenario's, so a replay writes the same ones.
-- **Generator** (`proof-family-68`): the walk picks, changes, takes back, swaps and picks for a friend, some of it invalid, and sometimes says who they'd have instead. The specimens' own shapes, so about one case in eight has one of these games: `walk-as-you-go.js`, below, is the walk over nothing else.
+- **Generator** (`proof-family-68`; guesses for whoever forgets since `proof-family-69`): the walk picks, changes, takes back, swaps and picks for a friend, some of it invalid, and sometimes says who they'd have instead. The specimens' own shapes, so about one case in eight has one of these games: `walk-as-you-go.js`, below, is the walk over nothing else.
 - **Invariant** (`as-you-go-honored`, from each step's own before and after): no week opens; an accepted pick changes one seat's team, one in for one out, by somebody still in as far as that seat has watched (and, one of a kind, whoever's pick was waiting on it); nobody's on two one-of-a-kind teams; what's waiting is as the league says, and nothing's left to settle; a seat moving on leaves no place empty while there's somebody free; and on any step but new results, no seat's points for an episode it had already played move.
 - **A preview's seats** (`preview/players.cjs`) pick as the app's computer players do, read back as their own actions.
 - **Unit tests:** tests/as-you-go.test.js, tests/as-you-go-turns.test.js, tests/as-you-go-both.test.js, tests/as-you-go-merge.test.js, tests/pick-settled.test.js, tests/pick-view.test.js. **Real routes and pages:** scripts/dev-test/check-replace.js, and due-check.js tries a pick on the route for every seat.

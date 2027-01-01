@@ -23,6 +23,7 @@ test("a line says the night's news and leaves the place to its number", () => {
   assert.equal(nightLine(slide("Fantasy", [4, 5], [6, 19], { match: { words: "You lost to Ivy by 4" } })).what, "You lost to Ivy by 4");
   assert.equal(nightLine(slide("Sheet", [1, 15], [1, 18], { night: night("2 of 4 right", "Still 1st · 11 points ahead of Ada") })).what, "2 of 4 right · 11 ahead of Ada");
   assert.equal(nightLine(slide("Pool", [1, 5], [1, 6], { game: { title: "Rachael stayed", line: "6 in a row", streak: { from: 5, to: 6 } } })).what, "Rachael stayed · 6 in a row");
+  assert.equal(nightLine(slide("Pool", [1, 5], [1, 6], { game: { title: "Christopher stayed", line: "We guessed for you · 2 lives left", guessed: true, streak: { from: 5, to: 6 } } })).what, "Christopher stayed · We guessed for you", "our guess said whole, the lives on its own slide");
   assert.equal(nightLine(slide("Bets", [2, 595], [2, 640], { unit: "bank", night: night("+45", "Still 2nd · 1,194 behind Rex") })).what, "+45 · 1,194 behind Rex");
 });
 

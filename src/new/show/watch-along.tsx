@@ -2603,8 +2603,9 @@ function StartPanel({ plain = false, show, episode: n, e, sized, own, typed, ans
             </div>
           </>
         )}
+        {/* (At the foot of what there is, over the way in: what's read a moment late is above it, and nothing under a thumb moves.) */}
         {ask && !(soon && known) && (
-          <div className="mx-3 mt-3 flex-none">
+          <div className="mx-3 mt-auto flex-none pt-3">
             <Copies
               copy={copy}
               e={sized ? e : null}
@@ -2619,7 +2620,7 @@ function StartPanel({ plain = false, show, episode: n, e, sized, own, typed, ans
             />
           </div>
         )}
-        <p data-guess className="mx-3 mb-1 mt-2 flex-none text-detail text-muted-foreground">{GUESS_LINE}</p>
+        <p data-guess className={`mx-3 mb-1 flex-none pt-2 text-detail text-muted-foreground ${ask && !(soon && known) ? "" : "mt-auto"}`}>{GUESS_LINE}</p>
       </div>
       <div data-start-foot data-toast-floor className="flex-none px-3 pt-2.5" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}>
         {/* (Who's on it comes and goes as it's read again: over the ways in, where it moves none of them.) */}

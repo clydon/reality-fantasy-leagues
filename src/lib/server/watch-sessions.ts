@@ -291,7 +291,7 @@ export async function joinTogether(
        VALUES ($2, $3, $4, $1, true, $5, $6, $7, CASE WHEN $8 THEN now() END, $9, $10::text,
                CASE WHEN $10::text IS NOT NULL THEN $1 END, CASE WHEN $10::text IS NOT NULL THEN now() END)
        ON CONFLICT (plan_id) WHERE together DO UPDATE SET version = watch_sessions.version + 1, updated_at = now()
-       RETURNING id, clock_ms, running_since
+       RETURNING id, clock_ms, running_since, pace
      )
      INSERT INTO watch_session_people (session_id, user_id, far_ms, far_at) SELECT s.id, $1, ${CLOCK_AT}, now() FROM s
      ON CONFLICT (session_id, user_id) DO UPDATE SET seen_at = now(), left_at = NULL, ${farTo("EXCLUDED.far_ms", "watch_session_people")}

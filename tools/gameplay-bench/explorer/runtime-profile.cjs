@@ -157,6 +157,7 @@ function inspect(document) {
       for (const [key, value] of Object.entries(spec.extras || {})) {
         if (!active(value)) continue;
         if (key === 'hideStarters') continue;
+        if (key === 'forgot') continue; // a guess for whoever forgets (runtime.cjs stampAllGuesses)
         if (key === 'bets' && J.object(value) && Object.keys(value).every(k => k === 'points')) continue; // side bets: bet, guess, unguess, grade actions (runtime sideBet)
         // Mid-season waivers: claims and free agency (the claim and freeAgency actions), the waiver clock synced on every action as the
         // server syncs it (runtime-waivers.cjs), and what whoever runs the game does (waiverWindow, waiverRun, waiverUndo, a claim sent for

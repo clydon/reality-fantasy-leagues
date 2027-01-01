@@ -22,10 +22,20 @@ export type Said = (MidWho & { answer: string; bet?: number | null; t?: number |
 /** ESPN's picture of a player by their id, at the size the rosters' come in; one it hasn't got is their initial (Face). */
 export const headshotOf = (league: string, id: string) => `https://a.espncdn.com/combiner/i?img=/i/headshots/${league.split("/").pop()}/players/full/${id}.png&w=160&h=160&scale=crop`;
 
-/** Whose question it is: a player's face with their side's mark at its foot, a side's mark, or both sides', overlapped. */
+/** Whose question it is: a player's face with their side's mark at its foot, two players' faces, a side's mark, or both sides', overlapped. */
 export function Mark({ v, sides, league, size = 40 }: { v: CallView; sides: Side[]; league: string; size?: number }) {
   const club = sides.find((s) => s.id === v.team);
   const mark = (s: Side, big: boolean) => <TeamMark abbr={s.abbr} color={s.color} alt={s.alt} size={big ? "sm" : "xs"} team={`team:${league}:${s.id}`} />;
+  if (v.person && v.and)
+    return (
+      <span className="relative block flex-none" style={{ width: size, height: size }} aria-hidden>
+        {[v.person, v.and].map((id, i) => (
+          <span key={id} className={`absolute ${i ? "bottom-0 right-0" : "left-0 top-0"}`} style={{ width: size * 0.66, height: size * 0.66 }}>
+            <Face src={headshotOf(league, id)} name="" alt="" className={`absolute inset-0 size-full rounded-full bg-secondary object-cover ${i ? "shadow-[0_0_0_2px_var(--plate)]" : ""}`} />
+          </span>
+        ))}
+      </span>
+    );
   if (v.person)
     return (
       <span className="relative block flex-none" style={{ width: size, height: size }} aria-hidden>

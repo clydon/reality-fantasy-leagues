@@ -616,8 +616,6 @@ html[data-away] [aria-busy]:not(button, [aria-busy="false"], [data-busy], [aria-
   .sc-down, .sc-word { font-size: 15px; }
   .sc-down { width: 69px; }
 }
-/* On your own clock the couch's clock button says so, in two lines at most ("3 min", "behind"). */
-.sc-own { display: grid; justify-items: center; font-size: 12px; line-height: 12px; font-stretch: 62%; font-weight: 800; text-transform: uppercase; white-space: nowrap; }
 /* The score's marks (score-clock.tsx MarkWithBall): a football under the side with the ball, a yellow flag on a side flagged. */
 .fp-mwrap { position: relative; display: inline-grid; flex: none; }
 .fp-pball { position: absolute; left: 50%; bottom: -9px; width: 15px; height: 9px; border-radius: 50%; background: #8a4a24; box-shadow: inset 0 0 0 1px #2b160b; transform: translateX(-50%) scale(0); transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1); }

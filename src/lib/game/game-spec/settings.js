@@ -56,6 +56,7 @@ const OUTSIDE = [
   'bonusCategories', // pre-bets predictions, removed by migrateLeagueState
   'shadowOf', 'shadowFrom', // a local shadow league's source (scripts/dev-test/shadow-leagues.js)
   'ownPace', // how it's run: at each person's own pace (GhostLogic.ownPace; set true, never stored false), not what the game is
+  'cutsWait', // how it's run: at each person's own pace, nobody's cut till everybody has watched (state-logic.js, set as it's made; never stored false)
   'lockAtAir', // how it's run: live and strict, everything locks at airtime (GhostLogic.pace; set true, never stored false)
   'startedTogether', // how it's run: at its own pace, made before it aired, so drafted as a live game is (GhostLogic.paceTogether)
   'game', // the spec itself, once A2 stores it
@@ -443,6 +444,7 @@ function readSpec(st, copy) {
     lateLock: type === 'questions' && LATE_HOURS.includes(st.lateLockHours) ? { hours: st.lateLockHours } : null,
   };
   // A10 part 4b: a team two people share (seatPeople), said only where it's on: one a seat is said by leaving it out.
+  if (st.forgotten === 'guess') spec.extras.forgot = 'guess';
   const people = Number(st.seatPeople);
   if (Number.isInteger(people) && people >= 2 && people <= MAX_SEAT_PEOPLE) spec.extras.seats = { people };
   return spec;
@@ -672,6 +674,7 @@ function settingsOf(spec) {
   // A10 part 4: keepers from last season's game.
   out.draftKeep = draft && isObj(s.get.keep) ? clone(s.get.keep) : undefined;
   // A10 part 4b: how many accounts can hold one seat.
+  out.forgotten = e.forgot === 'guess' ? 'guess' : undefined;
   out.seatPeople = seatPeople(s) > 1 ? seatPeople(s) : undefined;
   // A12 part 1: a game in stages' stages and overall.
   out.stages = type === 'stages' ? clone(s.stages) : undefined;
@@ -737,6 +740,7 @@ const PARTS = [
   { fields: ['allowLateJoiners', 'joinMode'], read: (s) => s.extras.join },
   { fields: ['lockedDown'], read: (s) => s.extras.lockedDown },
   { fields: ['seatPeople'], read: (s) => seatPeople(s) },
+  { fields: ['forgotten'], read: (s) => s.extras.forgot || null },
   { fields: ['bonusEnabled', 'defaultBetPoints'], read: (s) => s.extras.bets },
   { fields: ['draftScheduledAt', 'draftTimer', 'draftAway', 'draftOpens'], read: (s) => s.extras.draft },
   // The questions: a draft's finale predictions in their fields, a game of questions' own in settings.questions (Weekly

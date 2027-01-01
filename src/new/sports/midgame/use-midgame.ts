@@ -599,7 +599,7 @@ export function useMidgame(o: {
   const soonest = on && asks && !over && (plays.length || starts != null) ? nextAsk(league, { plays, starts, asked: [...asked.map((at) => ({ at, off: offs.has(at) || stands.some((x) => x.s.why && x.item.at === at) })), ...stands.flatMap((x) => (x.item.play ? [{ at: x.item.at, off: !!x.s.why }] : []))], quiet: made.calls.reduce<number | null>((n, g) => Math.max(n ?? -Infinity, g.call!.at), null), over }) : null;
   const wait = soonest?.at == null ? 0 : soonest.at - (live ? tick : moment);
   // (Asked for only the big ones, the next break may have nothing for you: no count to it.)
-  const next = !soonest ? null : changes ? { k: "open" as const, ms: (up.phase === "ask" && (up.stays || held)) || !app ? null : Math.min(UP_MS, Math.max(0, up.until - tick)) } : wait > 0 && often === "all" ? { k: "at" as const, ms: wait } : { k: soonest.k };
+  const next = !soonest ? null : changes ? { k: "open" as const, ms: (up.phase === "ask" && (up.stays || held)) || !app ? null : Math.min(UP_MS, Math.max(0, up.until - tick)) } : wait > 0 && often === "all" ? { k: "at" as const, ms: wait } : { k: soonest.k, part: soonest.part };
   return {
     next,
     /** The switch, and whether there's one here. */

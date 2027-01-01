@@ -6,6 +6,8 @@
 export const FLOOR = "gysFloor";
 /** sheet-history.ts's entry for an open sheet: its number. */
 export const SHEET = "gysSheet";
+/** Where a page stepped through a card at a time is (show/reveal.tsx), so a page loaded again opens there. */
+export const PLACE = "gysPlace";
 
 /** History's own pushState or replaceState, not the wrappers on window.history (Next's, which tell its router, and the
  *  sheets', which keep their entries). No url: the address stays. */
@@ -18,6 +20,7 @@ export function unmarked(state: unknown): Record<string, unknown> {
   const rest = typeof state === "object" && state !== null ? { ...(state as Record<string, unknown>) } : {};
   delete rest[FLOOR];
   delete rest[SHEET];
+  delete rest[PLACE];
   return rest;
 }
 
