@@ -46,6 +46,8 @@ interface Award {
 }
 interface DeskAwards {
   night: string;
+  /** The show's own short name, with its year: what the desk calls it. */
+  name: string;
   day: string | null;
   awards: Award[];
   look: { why: string; award: string; nominee?: string }[];
@@ -106,8 +108,8 @@ export function AwardsPage({ id }: { id: string }) {
   const shown = open && d.awards.find((a) => a.key === open.award);
   return (
     <div className="pb-16" data-desk-awards={d.awards.length}>
-      <DeskHeader title="Awards" back={{ label: d.night, href: back.href }} name="Awards" />
-      <LowerThird tag={live.length ? plural(live.length, "award") : "No awards"} tone={live.length ? "quiet" : "stopped"} title={d.night} detail={d.day ? dayOf(d.day) : "No date yet"} />
+      <DeskHeader title="Awards" back={{ label: d.name, href: back.href }} name="Awards" />
+      <LowerThird tag={live.length ? plural(live.length, "award") : "No awards"} tone={live.length ? "quiet" : "stopped"} title={d.name} detail={d.day ? dayOf(d.day) : "No date yet"} />
       {live.length ? <Facts>{plural(live.reduce((n, a) => n + inOf(a).length, 0), "nominee")}. What you change here stays, whatever a page or a bot says later.</Facts> : <Facts>{due ? `Nominees are announced ${dayOf(due)}. We look again that day.` : "No nominees yet."}</Facts>}
 
       {asks.length > 0 && (

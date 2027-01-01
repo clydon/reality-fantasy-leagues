@@ -8,7 +8,7 @@ import { useNav, NavLink } from "../../nav";
 import { paths } from "../../routes";
 import { FitLine } from "../../ui/fit-line";
 import { ShowArt } from "../../ui/show-bar";
-import { useShowColour } from "../../tune-in";
+import { useLightArt, useShowColour } from "../../tune-in";
 import { colourField } from "../../sports/team-field";
 import { useOpenWatch } from "../../show/watch-open";
 import { useOpenReveal } from "../../show/reveal";
@@ -28,13 +28,15 @@ export function ArtField({ show, className = "", wash = "default", children, pos
   const h = show.header!;
   const field = useShowField(show);
   const art = h.show.backdropUrl || h.show.artUrl;
+  const light = useLightArt(h.seasonId, art || null);
   const washes = {
     default: `linear-gradient(180deg, rgba(11,14,21,.28) 0%, rgba(11,14,21,.58) 45%, rgba(11,14,21,.88) 78%, var(--background) 100%)`,
     low: `linear-gradient(180deg, rgba(11,14,21,.1) 0%, rgba(11,14,21,.2) 40%, rgba(11,14,21,.82) 80%, var(--background) 100%)`,
     // (The top's own shade: the bar's title and your mark's line stay legible over a bright sky, past the side wash's end.)
     // Type at the top (the bar's title) and at the foot over any art, a white poster's included, the art itself plain between them.
     title: `linear-gradient(180deg, rgba(11,14,21,.62) 0%, rgba(11,14,21,.2) 34%, rgba(11,14,21,.45) 58%, rgba(11,14,21,.86) 86%, var(--background) 100%)`,
-    side: `linear-gradient(180deg, rgba(11,14,21,.5) 0%, transparent 34%), linear-gradient(180deg, transparent 40%, var(--background) 100%), linear-gradient(90deg, ${field.rest} 0%, color-mix(in oklab, ${field.rest} 78%, transparent) 38%, transparent 80%)`,
+    // (A light picture's words run past the side wash: the whole band they're in goes darker, to about 4.5 to 1 on pure white. A dark one stays as it is.)
+    side: `${light ? "linear-gradient(180deg, rgba(11,14,21,.55) 0, rgba(11,14,21,.55) 160px, transparent 270px), " : ""}linear-gradient(180deg, rgba(11,14,21,.5) 0%, transparent 34%), linear-gradient(180deg, transparent 40%, var(--background) 100%), linear-gradient(90deg, ${field.rest} 0%, color-mix(in oklab, ${field.rest} 78%, transparent) 38%, transparent 80%)`,
   };
   return (
     <div className={`dark relative isolate overflow-hidden text-white ${className}`}>

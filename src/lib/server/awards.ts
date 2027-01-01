@@ -7,6 +7,7 @@ import { kindOf } from "@/lib/game/listing";
 import { readPage } from "@/lib/game/awards/page.js";
 import { HttpError, pool, tx } from "./db";
 import { askBot, tellBotClock } from "./ask-bot";
+import { seasonTail } from "@/lib/game/season-name.js";
 import { notThisPicture, refreshAwardFacts } from "./award-facts";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { latestBegun, seasonSchedules } from "./schedule";
@@ -102,11 +103,13 @@ interface Asked {
   year: number;
   day: string | null;
   title: string | null;
+  number: number | null;
+  called: string | null;
 }
 export async function seasonOf(seasonId: string): Promise<Asked> {
   const { rows } = isUuid(seasonId)
     ? await pool.query<Asked>(
-        `SELECT ss.id AS season_id, COALESCE(s.listing->>'name', s.name) AS show_name, to_char(ss.premiere_date, 'YYYY-MM-DD') AS day,
+        `SELECT ss.id AS season_id, ss.season_number AS number, ss.called, COALESCE(s.listing->>'name', s.name) AS show_name, to_char(ss.premiere_date, 'YYYY-MM-DD') AS day,
                 COALESCE(extract(year FROM ss.premiere_date)::int, ss.season_number) AS year,
                 (SELECT e.title FROM season_episodes e WHERE e.season_id = ss.id ORDER BY e.number LIMIT 1) AS title
            FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
@@ -427,6 +430,7 @@ export async function deskAwards(seasonId: string) {
   const pictures = new Map(seen.map((r) => [`${r.award_key}/${r.key}`, { own: r.own, film: r.film, taken: r.taken }]));
   return {
     night: nightOf(s),
+    name: `${s.show_name}${seasonTail({ seasonNumber: s.number, seasonCalled: s.called })}`,
     day: s.day,
     awards: awards.map((a) => ({ ...a, nominees: a.nominees.map(({ likely, ...n }) => ({ ...n, guessed: likely !== null, ...(pictures.get(`${a.key}/${n.key}`) ?? { own: null, film: null, taken: false }) })) })),
     look: [...awardProblems(awards), ...awards.flatMap((a) => a.nominees.filter((n) => n.state === "ask").map((n) => ({ why: "ask", award: a.key, nominee: n.key })))],

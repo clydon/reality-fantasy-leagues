@@ -133,6 +133,20 @@ function textBox(el: Element | null): DOMRect | null {
 }
 
 const colours = new Map<string, string>();
+/** Shows whose picture is light where a page's words go over it (its upper part): found as its colour is, and true where it can't be read. */
+const lights = new Map<string, boolean>();
+/** Whether white words need more shade on this show's picture (ArtField): false till it's been looked at. */
+export function useLightArt(seasonId: string, src: string | null): boolean {
+  const [light, setLight] = useState(() => lights.get(seasonId) ?? false);
+  useEffect(() => {
+    let on = true;
+    void colourOf(seasonId, src).then(() => on && setLight(lights.get(seasonId) ?? false));
+    return () => {
+      on = false;
+    };
+  }, [seasonId, src]);
+  return light;
+}
 /** The show's colour, from its banner: the saturated pixels' hue, brightened; never yellow (the One Chyron Rule). */
 export function colourOf(seasonId: string, src: string | null): Promise<string> {
   const fallback = FALLBACK[[...seasonId].reduce((t, c) => t + c.charCodeAt(0), 0) % FALLBACK.length];
@@ -148,6 +162,10 @@ export function colourOf(seasonId: string, src: string | null): Promise<string> 
         const g = c.getContext("2d", { willReadFrequently: true })!;
         g.drawImage(img, 0, 0, 24, 24);
         const d = g.getImageData(0, 0, 24, 24).data;
+        // (A fifth of its upper two thirds is enough: which part a phone's narrow header shows isn't known here.)
+        let pale = 0;
+        for (let i = 0; i < 24 * 16 * 4; i += 4) if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] > 150) pale++;
+        lights.set(seasonId, pale > 24 * 16 * 0.2);
         let x = 0;
         let y = 0;
         let total = 0;
@@ -171,6 +189,7 @@ export function colourOf(seasonId: string, src: string | null): Promise<string> 
         colours.set(seasonId, out);
         resolve(out);
       } catch {
+        lights.set(seasonId, true);
         resolve(fallback);
       }
     };

@@ -4,6 +4,7 @@ import { useEffect, useState, type ComponentProps, type ComponentType, type Reac
 import { ChevronLeft, ChevronRight, Minus, Plus, Trash2 } from "lucide-react";
 import { airTime } from "../clock";
 import { NavLink, useNav } from "../nav";
+import { FitLine } from "../ui/fit-line";
 import { Btn, Chip } from "../ui/parts";
 import { Recommended } from "../ui/recommended";
 import { Sheet } from "../ui/sheet";
@@ -128,7 +129,12 @@ export function DeskHeader({
         className="flex h-14 min-w-0 max-w-full items-center gap-0.5 justify-self-start rounded-[3px] pl-1 pr-2.5 text-row font-semibold"
       >
         <ChevronLeft className="size-5 flex-none" aria-hidden />
-        <span className="truncate">{to.label}</span>
+        {/* Whole, on two smaller lines if it has to be: a show's name cut off is the part that tells it from another. */}
+        <span className="min-w-0 text-left">
+          <FitLine two sizes={[15, 14, 13, 12]}>
+            {to.label}
+          </FitLine>
+        </span>
       </button>
       <h1 className="type-caption max-w-[46vw] truncate text-[20px]">{title}</h1>
       <span className="flex items-center gap-1.5 justify-self-end">
@@ -187,7 +193,7 @@ export function LowerThird({ lead, tag, tone = "quiet", title, detail }: { lead?
         <span className={`type-caption tag-cut flex flex-none items-center whitespace-nowrap pl-[11px] pr-6 text-body-small tracking-[0.04em] ${LT_TONE[tone]}`}>{tag}</span>
         <span className="tag-tuck flex min-w-0 flex-1 flex-col justify-center gap-[3px] py-2 pl-5 pr-2.5">
           <b data-lower-third-name className="type-caption truncate text-[24px] leading-none">
-            {title}
+            {typeof title === "string" ? <FitLine sizes={[24, 22, 20, 18, 17, 16]}>{title}</FitLine> : title}
           </b>
           {detail && <small className="truncate text-detail text-plate-muted">{detail}</small>}
         </span>
