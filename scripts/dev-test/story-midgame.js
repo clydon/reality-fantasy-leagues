@@ -18,7 +18,7 @@ const fixture = require("./new-fixture");
 const live = require("./sport-live-fixture");
 const ROOT = path.join(__dirname, "..", "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src"), "@db": path.join(ROOT, "db") } });
-const { promptsOf } = jiti("../../src/lib/sports/call-prompt.ts");
+const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
 const { standingOf } = jiti("../../src/lib/sports/call-view.ts");
 const { sportOf } = jiti("../../src/lib/sports/index.ts");
 
@@ -47,7 +47,7 @@ async function main() {
     const people = Object.values(sportOf("football/nfl").readBox(s).people);
     const sides = [w.away, w.home].map((t) => ({ id: t.id, short: t.short, abbr: t.abbreviation }));
     const pc = s.pickcenter?.[0];
-    const plan = promptsOf({ league: w.league, plays, sides, total: read?.line?.total ?? pc?.overUnder ?? null, homeBy: pc?.spread != null ? -pc.spread : null, projections: read?.players ?? [], people, injuries: [], calls: [] });
+    const plan = questionsOf({ league: w.league, plays, sides, total: read?.line?.total ?? pc?.overUnder ?? null, homeBy: pc?.spread != null ? -pc.spread : null, projections: read?.players ?? [], people, injuries: [], calls: [], starts: Date.parse(s.header.competitions[0].date) });
     console.log(plan.map((x) => `  ${plays.find((p) => p.id === x.id).period} ${plays.find((p) => p.id === x.id).clock}  ${x.kind.padEnd(9)} ${x.text}  ${Object.values(x.odds ?? {}).join("/")}`).join("\n"));
     const settles = (x) => {
       for (let i = plays.findIndex((p) => p.id === x.id); i < plays.length; i++) {
@@ -64,7 +64,7 @@ async function main() {
         `INSERT INTO chat_messages (couch_id, sports_league, sports_event, sports_event_at, sports_event_name, user_id, author_name, type, text, sports_moment) VALUES ($1, $2, $3, now(), $4, $5, $6, 'message', $7, $8)`,
         [w.couchId, w.league, w.event, `${sides[0].short} at ${sides[1].short}`, us[i % us.length].id, us[i % us.length].name, LINES[i % LINES.length], Math.round(t)]
       );
-    const answer = (who, x, value, bet = 20) => api[who].call("POST", `/api/sports/midgame?couch=${w.couchId}`, { league: w.league, event: w.event, play: x.id, at: x.at, make: x.make, answer: value, bet, moment: x.at + 9000 }).then((r) => r.status === 200 || console.log("   answer", who, r.status, r.body?.error));
+    const answer = (who, x, value, bet = 20) => api[who].call("POST", `/api/sports/midgame?couch=${w.couchId}`, { v: 2, league: w.league, event: w.event, play: x.id, at: x.at, make: x.make, answer: value, bet, moment: x.at + 9000 }).then((r) => r.status === 200 || console.log("   answer", who, r.status, r.body?.error));
     const wants = (n) => !ONLY.length || ONLY.includes(n);
     const values = (x) => Object.keys(x.odds);
     const other = (x, v) => values(x).find((y) => y !== v);
@@ -102,9 +102,9 @@ async function main() {
       await a.wait(PLATE);
       await a.shot("a1-ask");
       if (await a.p.locator("[data-mid-plate] [data-mid-stake]").count()) {
-        await a.p.locator('[data-mid-plate] [data-mid-size="40"]').click();
-        await a.shot("a1-ask-double");
         await a.p.locator('[data-mid-plate] [data-mid-size="20"]').click();
+        await a.shot("a1-ask-double");
+        await a.p.locator('[data-mid-plate] [data-pile-back]').first().click();
       }
       const mine = other(one, settles(one).answer);
       await a.p.locator(`${PLATE} [data-mid-answer="${mine}"]`).click();
@@ -165,7 +165,7 @@ async function main() {
           await a.p.waitForTimeout(1000);
           await hand.tap(on(mine));
           await a.p.waitForTimeout(550);
-          await hand.tap('[data-mid-size="40"]');
+          await hand.tap('[data-mid-size="20"]');
           await a.p.waitForTimeout(650);
           await hand.tap(on(no));
           await a.p.waitForTimeout(650);
@@ -254,7 +254,7 @@ async function main() {
         }
         if (k === "half") {
           await a.p.locator("[data-mid-away]").click();
-          await a.wait("[data-mid-off]");
+          await a.wait("[data-fewer]");
           await a.shot("a-put");
         }
       }

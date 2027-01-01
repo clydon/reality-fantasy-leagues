@@ -286,7 +286,7 @@ async function game(srv) {
   const path = require("path");
   const fs = require("fs");
   const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
-  const { promptsOf } = jiti("../../src/lib/sports/call-prompt.ts");
+  const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
   const { sportOf, windowOpenedAt } = jiti("../../src/lib/sports/index.ts");
   const GAME = "nfl-401872958.json";
   const signedIn = async ({ user, pass, headers }) => {
@@ -306,7 +306,7 @@ async function game(srv) {
     const sport = sportOf("football/nfl");
     const plays = sport.timeline(s).filter((x) => !x.final);
     const sides = [w.away, w.home].map((t) => ({ id: t.id, short: t.short, abbr: t.abbreviation }));
-    const plan = promptsOf({ league: w.league, plays, sides, total: s.pickcenter?.[0]?.overUnder ?? null, homeBy: null, projections: [], people: Object.values(sport.readBox(s).people), injuries: [], calls: [] });
+    const plan = questionsOf({ league: w.league, plays, sides, total: s.pickcenter?.[0]?.overUnder ?? null, homeBy: null, projections: [], people: Object.values(sport.readBox(s).people), injuries: [], calls: [], starts: Date.parse(s.header.competitions[0].date) });
     const opensAt = (x) => windowOpenedAt(plays, x.make.part);
     const url = `/api/sports/midgame?couch=${w.couchId}`;
     const v = (x) => Object.keys(x.make.odds ?? x.odds);

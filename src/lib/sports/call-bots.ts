@@ -22,8 +22,9 @@ export function botAnswer(who: string, call: string, answers: string[], odds: Re
   return all.find((k) => (at -= odds ? (odds[k] ?? 0) : 1) < 0) ?? all[all.length - 1];
 }
 
-/** What a computer player puts on a call: Ada mostly half, Max mostly double. No more than they have, as anyone's: whoever asks holds it to that. */
-export function botBet(name: string, call: string): number {
+/** What a computer player puts on a call: Ada mostly the smallest chip, Max mostly the biggest. No more than they have, as anyone's: whoever asks holds it to that. `chips`: what there is to put on it
+ *  (call-points.ts chipsOf). */
+export function botBet(name: string, call: string, chips: readonly number[] = SIZES): number {
   const x = feel(`${name}|bet|${call}`);
-  return name === "Max" ? (x < 0.35 ? SIZES[1] : SIZES[2]) : x < 0.55 ? SIZES[0] : SIZES[1];
+  return name === "Max" ? (x < 0.35 ? chips[1] : chips[2]) : x < 0.55 ? chips[0] : chips[1];
 }

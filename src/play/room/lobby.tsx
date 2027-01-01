@@ -339,7 +339,7 @@ export function How({ back }: { back: boolean }) {
     <ul data-how-it-works className="rounded-[4px] bg-background px-3.5">
       {[
         ["A question every few minutes", back ? "About what happens next. The game stops for it" : "About what happens next, while the teams take a break"],
-        ["You get 200 points to bet", "Tap an answer to put 20 on it. The less likely it is, the more it wins"],
+        ["You get 200 points to bet", "Tap an answer to put 10 on it, and a chip to put more. The less likely it is, the more it wins"],
         ["The most points at the end wins", "Get one wrong and you lose what you put on it. Skip one and it costs nothing"],
       ].map(([t, s]) => (
         <li key={t} className="border-t border-border py-3 first:border-t-0">

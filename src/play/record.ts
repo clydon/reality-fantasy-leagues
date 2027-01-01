@@ -2,6 +2,7 @@
 // what they were about, what's still riding, and the night's turns in the order they happened. Everything's worked out from the same list as the
 // points (call-points.ts). Pure.
 import { ledgerOf, type NightRow, type PointCall } from "../lib/sports/call-points";
+import { quickOf } from "../lib/sports/quick";
 import { standings, YOU, type Asked } from "./alone";
 
 export interface Tally {
@@ -13,6 +14,8 @@ export interface Tally {
 /** What a question's about, as somebody would say it. */
 export function kindOfAsk(a: Asked): string {
   const w = a.q.make.part?.asks;
+  const quick = quickOf(w);
+  if (quick) return { score: "Who scores", player: "Players", drive: "The next drive" }[quick.sport.about(quick.a)];
   if (w?.kind === "total" && !w.of) return "Points in all";
   if (w?.kind === "total" || w?.kind === "more") return "Players";
   return "Who scores";
@@ -21,6 +24,9 @@ const add = (m: Map<string, Tally>, name: string, won: boolean, points: number) 
   const t = m.get(name) ?? { name, right: 0, of: 0, points: 0 };
   m.set(name, { name, right: t.right + Number(won), of: t.of + 1, points: t.points + points });
 };
+/** How much was on one, in the four there's a line for: chips add up, so there's an amount for every five from 5 to 80. */
+const SIZES = [[10, "5 or 10"], [20, "15 or 20"], [40, "25 to 40"], [Infinity, "More than 40"]] as const;
+const sizeOf = (bet: number) => SIZES.find(([to]) => bet <= to)![1];
 /** Your settled answers, by what was on them and by what they were about; and what's on the ones still open. */
 export function recordOf(calls: PointCall[], asked: Asked[]): { stakes: Tally[]; kinds: Tally[]; riding: number; open: number } {
   const [stakes, kinds] = [new Map<string, Tally>(), new Map<string, Tally>()];
@@ -32,10 +38,10 @@ export function recordOf(calls: PointCall[], asked: Asked[]): { stakes: Tally[];
     }
     if (b.came !== "won" && b.came !== "lost") continue;
     const points = b.came === "won" ? b.win : -b.bet;
-    add(stakes, `${b.bet} on it`, b.came === "won", points);
+    add(stakes, sizeOf(b.bet), b.came === "won", points);
     add(kinds, kindOfAsk(asked[i]), b.came === "won", points);
   }
-  const size = (t: Tally) => parseInt(t.name, 10);
+  const size = (t: Tally) => SIZES.findIndex(([, name]) => name === t.name);
   return { stakes: [...stakes.values()].sort((a, b) => size(b) - size(a)), kinds: [...kinds.values()].sort((a, b) => b.of - a.of), riding, open };
 }
 

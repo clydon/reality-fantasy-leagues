@@ -18,9 +18,10 @@ const q3 = Date.parse("2026-12-20T23:20:00Z");
 
 const fresh = (o = {}) => stage({ width: W, height: H, motion: MOTION, dir: DIR, games: [RAMS, "401873138", "401873131", RAIDERS].map(recorded).concat([{ ...recorded("401873124"), state: "pre", starts: Date.parse("2026-12-25T01:15:00Z") }]), ...o });
 const live = (from = q3) => fresh({ now: from, games: [{ ...recorded(RAMS), state: "live", from }, { ...recorded("401873138"), state: "live", from: Date.parse("2026-12-21T02:00:00Z"), channel: "NBC" }, recorded("401873131"), recorded(RAIDERS)] });
-const state = (s) => s.page.evaluate(() => ({ play: document.querySelector("[data-play]")?.dataset.play ?? (document.querySelector("[data-end]") ? "end" : null), came: document.querySelector("[data-came]")?.dataset.came ?? null, face: !!document.querySelector("[data-ask] img[src*=headshots]"), asks: Number(document.querySelector("[data-play]")?.dataset.question ?? 0), riding: document.querySelectorAll("[data-riding] [data-mid-climb]").length }));
+const state = (s) => s.page.evaluate(() => ({ play: document.querySelector("[data-play]")?.dataset.play ?? (document.querySelector("[data-end]") ? "end" : null), came: document.querySelector("[data-came]")?.dataset.came ?? null, face: !!document.querySelector("[data-ask] img[src*=headshots]"), asks: Number(document.querySelector("[data-play]")?.dataset.question ?? 0), riding: document.querySelectorAll("[data-riding]").length, line: !!document.querySelector("[data-line-at]") }));
 const tap = (s, sel, n = 0) => s.page.locator(sel).nth(n).evaluate((e) => e.click());
-const named = async (s) => (await s.run(1500), s.page.locator("[data-name]").fill("Theo"));
+// (The door asks nobody's name now: a face is theirs to make once they're in.)
+const named = async (s) => (await s.run(1500), (await s.page.locator("[data-name]").count()) && s.page.locator("[data-name]").first().fill("Theo"));
 const enter = async (s, sel = '[data-bar="play"]') => (await named(s), await tap(s, sel), await s.run(3600));
 /** Played on until `at` says so, every question answered (`which`: its first or second answer; null lets it go). */
 async function on(s, at, { which = (n) => n % 2, step = 500 } = {}) {
@@ -39,7 +40,39 @@ async function on(s, at, { which = (n) => n % 2, step = 500 } = {}) {
   throw new Error("it never came");
 }
 
+/** On till something's asked. */
+const asked = async (s, step = 500) => {
+  for (let i = 0; i < 4_000; i++) {
+    if ((await state(s)).play === "ask") return;
+    await s.run(step, { step });
+  }
+  throw new Error("nothing was asked");
+};
+/** An answer, then chips on it: each said by what it is; "-" takes the last of them back. */
+const bet = async (s, n, chips = []) => {
+  await tap(s, "[data-mid-answer]", n);
+  await s.run(700);
+  for (const c of chips) await tap(s, c === "-" ? "[data-pile-back]" : `[data-mid-size="${c}"]`), await s.run(600);
+};
+/** Let go by: the button at the foot, alone. */
+const SKIP = '[data-act="Skip this one"]';
+/** The Rams' game from this moment of it: it kicked off at 21:25:35 (Z), and its quarters began at 21:58, 22:55 and 23:41. */
+const from = (t) => () => ((now) => fresh({ now, games: [{ ...recorded(RAMS), state: "live", from: now }, recorded("401873131"), recorded(RAIDERS)] }))(Date.parse(`2026-12-20T${t}Z`));
+
 const FRAMES = {
+  // Live, a question at every ad break, and chips that add up (docs/design-round/football-questions-spec.md).
+  "q-opens": { stage: from("21:20:30"), run: async (s) => (await enter(s), await asked(s), await s.run(4000)) },
+  "q-one": { stage: from("21:20:30"), run: async (s) => (await enter(s), await asked(s), await bet(s, 1)) },
+  "q-forty": { stage: from("21:20:30"), run: async (s) => (await enter(s), await asked(s), await bet(s, 1, ["-", "20", "20"])) },
+  "q-none": { stage: from("21:20:30"), run: async (s) => (await enter(s), await asked(s), await bet(s, 1, ["-"])) },
+  "q-hand": { stage: from("21:20:30"), run: async (s) => (await enter(s), await asked(s), await tap(s, '[data-mid-size="20"]'), await s.run(600), await tap(s, '[data-mid-size="5"]'), await s.run(600)) },
+  "q-line": { stage: from("21:58:30"), run: async (s) => (await enter(s), await on(s, (x) => x.play === "watch" && x.line, { step: 1000 })) },
+  "q-two": { stage: from("21:58:30"), run: async (s) => (await enter(s), await on(s, (x) => x.play === "watch" && x.riding >= 2, { step: 1000 })) },
+  "q-fewer": { stage: from("21:58:30"), run: async (s) => (await enter(s), await asked(s), await tap(s, SKIP), await s.run(900)) },
+  "q-big": { stage: from("21:58:30"), run: async (s) => (await enter(s), await asked(s), await tap(s, SKIP), await s.run(900), await tap(s, '[data-fewer="offer"] button'), await s.run(900)) },
+  "q-often": { stage: from("21:58:30"), run: async (s) => (await enter(s), await s.run(3000), await tap(s, "[data-you-bar]")) },
+  "q-double": { stage: from("23:47:00"), run: async (s) => (await enter(s), await asked(s)) },
+  "q-eighty": { stage: from("23:47:00"), run: async (s) => (await enter(s), await asked(s), await bet(s, 0, ["40", "40"])) },
   door: async (s) => named(s),
   "door-new": async (s) => s.run(1500),
   "door-looking": { stage: () => fresh({ before: (e) => (e.slow = 60_000) }), run: async (s) => s.run(300) },

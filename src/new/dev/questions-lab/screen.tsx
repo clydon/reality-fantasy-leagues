@@ -244,7 +244,8 @@ function Ask({ up, onAnswer, onSize, onSkip }: { up: Up; onAnswer?: (v: string, 
         on={up.on}
         waiting={(up.waiting ?? []).map((who) => ({ who, name: nameOf(who) }))}
         onAnswer={onAnswer ?? (() => {})}
-        onSize={onSize ?? (() => {})}
+        onChip={onSize ?? (() => {})}
+        onBack={() => {}}
         onSkip={onSkip ?? (() => {})}
       />
     </div>

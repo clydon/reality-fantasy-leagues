@@ -4,16 +4,19 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { someNamed } from "@/lib/game/people-named";
 import { ChevronRight } from "lucide-react";
 import { cameLate } from "@/lib/late-words";
-import { TAP, tableOf, winOf, type NightRow } from "@/lib/sports/call-points";
+import { SIZES, tableOf, winOf, type NightRow } from "@/lib/sports/call-points";
 import { countOf, resultOf } from "@/lib/sports/call-view";
+import { knownWhen, waitWords } from "@/lib/sports/riding";
 import { Avatar } from "../../ui/bars";
 import { Chip, useChipMoves } from "../../ui/chip";
 import { FitLine } from "../../ui/fit-line";
 import type { Side } from "../live-strip";
 import { backWords, factOf, whyWords } from "./fact";
 import { surname } from "@/lib/sports/matchup-game";
-import { Climb, headshotOf, Mark, NightTable, Plate, TimeLeft, toChange, Wins, kindOf } from "./parts";
-import { ground, Table, Theirs, type OnTable } from "./table";
+import { Fewer, RideRow } from "./night-parts";
+import { paceWords } from "@/lib/sports/ask-pace";
+import { Climb, headshotOf, Mark, NightTable, Plate, TimeLeft, toChange, Wins } from "./parts";
+import { ground, kindIn, SizesContext, Table, Theirs, type OnTable } from "./table";
 import { HOME_MS } from "./told";
 import { netOf, nightOf, pointOf, UP_MS, type MidItem, type MidStand, type Midgame, type Phase } from "./use-midgame";
 
@@ -50,7 +53,8 @@ export function MidPlate({ mid, sides, league, onCalls }: Shown & { onCalls: () 
   }, [flying]);
   const item = mid.item;
   const shown = up && !up.row ? up : null;
-  const label = !shown ? "" : shown.phase === "result" ? "How your call went" : shown.phase === "tally" ? "Calls tonight" : item?.by ? `${item.by.name}'s call` : "A call, if you want it";
+  const fewer = shown?.phase === "fewer" || shown?.phase === "fewest";
+  const label = !shown ? "" : fewer ? "How often you\u2019re asked" : shown.phase === "result" ? "How your call went" : shown.phase === "tally" ? "Calls tonight" : item?.by ? `${item.by.name}'s call` : "A call, if you want it";
   return (
     <div ref={place} data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-4">
       {shown && item && asked(shown.phase) && (
@@ -60,30 +64,33 @@ export function MidPlate({ mid, sides, league, onCalls }: Shown & { onCalls: () 
           </div>
         </section>
       )}
-      {shown && !asked(shown.phase) && (
-        <Plate key={`${item?.key}:${shown.phase === "tally" ? "tally" : "put"}`} up={!shown.leaving} label={label} wide={shown.phase === "tally" ? 560 : 296}>
-          {shown.phase === "tally" ? (
-            <Tally mid={mid} onOpen={() => (mid.leave(), onCalls())} />
-          ) : shown.phase === "put" || shown.phase === "off" ? (
-            <PutAway off={shown.phase === "off"} waits={mid.list.length > 0 || !!document.querySelector('[data-wa-chip="calls"]')} onOff={mid.turnOff} />
-          ) : null}
+      {shown && fewer && (
+        <section aria-label={label} className="contents">
+          <div className={`pointer-events-auto relative -ml-4 max-w-[560px] ${shown.leaving ? "tb-gone" : "motion-safe:animate-[mid-in_.42s_cubic-bezier(.16,1,.3,1)_both]"}`}>
+            <Fewer done={shown.phase === "fewest"} league={league} onLess={mid.askLess} onUndo={mid.askAll} />
+          </div>
+        </section>
+      )}
+      {shown?.phase === "tally" && (
+        <Plate key={`${item?.key}:tally`} up={!shown.leaving} label={label} wide={560}>
+          <Tally mid={mid} onOpen={() => (mid.leave(), onCalls())} />
         </Plate>
       )}
     </div>
   );
 }
 
-/** Drawn as a table (table.tsx): the rest of what comes there are the tally and the switch. */
-const asked = (p: Phase) => p !== "tally" && p !== "put" && p !== "off";
+/** Drawn as a table (table.tsx): the rest of what comes there are the tally and being asked less. */
+const asked = (p: Phase) => p !== "tally" && p !== "fewer" && p !== "fewest";
 
 /** Tapped with no signal, on its plate; in Calls it's "Waiting to send" till it's in. */
 const KEPT = "No signal. It\u2019ll count";
 
-/** One of the app's or a person's, the same table as a party's room has. Yours is on it from the tap; the others' come down once it's set and sent (the server doesn't say what they are till
- *  then), and go on landing while it's up. A person's has no points on it, and only faces. */
+/** One of the app's or a person's, the same table as a party's room has. Yours is on it from the tap; the others' come down once it's sent (the server doesn't say what they are till
+ *  then), and go on landing while it's up, yours to change all the while. A person's has no points on it, and only faces. */
 function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; item: MidItem; mine: string | null; sides: Side[]; league: string; face: React.Ref<HTMLSpanElement> }) {
   const { view: v, by } = item;
-  const { phase } = mid.up!;
+  const { phase, sent } = mid.up!;
   const { land, bet } = mid;
   const told = phase === "result";
   const s = mid.standing;
@@ -103,12 +110,12 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
   const label = v.answers.find((a) => a.value === mine)?.label;
   const words =
     phase === "mine"
-      ? bet == null ? toChange(v.answers.length) : bet ? "You can still change it" : "Tap the other to change it"
-      : phase !== "ask"
+      ? sent === "kept" ? KEPT : bet == null ? toChange(v.answers.length) : mid.left > 0 ? null : "Out of points. This still counts"
+      : phase !== "ask" || mid.pile.length
         ? null
         : bet === 0
           ? mid.riding ? "All your points are on calls. This still counts" : "Out of points. This still counts"
-          : bet != null && mid.fresh ? "Gone if it\u2019s wrong" : (mid.ahead ?? (bet != null && mid.left < TAP * 2 ? `${mid.left} left to bet` : null));
+          : mid.doubled ? `${paceWords(league).late}. Chips are double` : bet != null && mid.fresh ? "Gone if it\u2019s wrong" : (mid.ahead ?? (bet != null && mid.left < mid.most ? `${mid.left} left to bet` : null));
   return (
     <div {...(told ? { "data-mid-result": r?.right == null ? "off" : r.right ? "right" : "wrong" } : { "data-mid-ask": item.key, "data-mid-phase": phase, ...(by && { "data-mid-person": true }) })}>
       <Table
@@ -122,18 +129,21 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
         phase={told ? "told" : phase === "ask" || phase === "mine" ? phase : "closed"}
         bet={told ? (mid.points && item.play ? (mid.paid?.bet ?? 0) : null) : bet}
         left={mid.left}
+        chips={mid.chips ?? undefined}
+        most={mid.most}
+        pile={mid.pile}
         on={on}
         me={{ who: mid.meId, name: "You" }}
         told={told ? { right: off ? null : s.answer, fact: item.make ? factOf(mid.plays, v, s, off, !!s.why) : "", points: netOf(mid.paid) } : null}
         note={
           told && r
             ? why ? <b className="font-semibold text-plate-foreground">{`${why}. ${mid.points ? backWords(mid.paid?.bet) : "It counts for nobody"}`}</b> : [r.what, off ? (mid.paid?.bet ? `Your ${mid.paid.bet} came back` : r.how) : had.length ? `${someNamed(had.map((x) => x.name))} called it${r.right ? " too" : ""}` : mid.paid?.bet ? "" : r.how, cameLate(had)].filter(Boolean).join(". ")
-            : phase === "kept" ? KEPT : bet ? `${bet} on ${label}, wins ${winOf(bet, item.odds?.[mine!] ?? 50)}` : bet === 0 ? "It counts for your right calls" : null
+            : phase === "kept" ? KEPT : [bet ? `${bet} on ${label} wins ${winOf(bet, item.odds?.[mine!] ?? 50)}` : bet === 0 ? "It counts for your right calls" : null, item.play && item.make ? `We\u2019ll know ${knownWhen(item.make, mid.plays)}` : null].filter(Boolean).join(". ") || null
         }
         words={words}
-        ms={phase === "ask" && !mid.up!.stays ? UP_MS : undefined}
-        onAnswer={phase === "ask" || phase === "mine" ? (x, n) => (n != null && mid.size?.(n), mid.choose(x, n)) : undefined}
-        onSize={(n) => mid.size?.(n)}
+        onAnswer={phase === "ask" || phase === "mine" ? mid.choose : undefined}
+        onChip={mid.chip ?? undefined}
+        onBack={mid.less ?? undefined}
         onSkip={mid.putAway}
         tight={mid.chat < 380}
       />
@@ -158,7 +168,7 @@ function Won({ mid, small = false }: { mid: Midgame; small?: boolean }) {
     }, 1000);
     return () => window.clearTimeout(t);
   }, [won, land]);
-  const chip = { kind: kindOf(b.bet), size: small ? 18 : 26 };
+  const chip = { kind: kindIn(mid.item?.make?.chips ?? SIZES, b.bet), size: small ? 18 : 26 };
   return (
     <span data-mid-won={won ? b.win : b.came === "lost" ? -b.bet : 0} className={`inline-flex flex-none items-center align-middle ${small ? "gap-1" : "gap-1.5"}`}>
       <span ref={at} className={`isolate flex ${small ? "ml-1" : ""} ${banked ? "opacity-0" : ""}`}>
@@ -169,20 +179,6 @@ function Won({ mid, small = false }: { mid: Midgame; small?: boolean }) {
           ))}
       </span>
       <b className={`type-num ${small ? "text-num-row" : "text-num-lead"} ${won ? "text-good" : "text-muted-foreground"}`}>{won ? `+${b.win}` : b.came === "lost" ? `−${b.bet}` : <><span className="sr-only">{b.bet} </span>back</>}</b>
-    </span>
-  );
-}
-
-/** Put away by its x: gone, and for a moment the switch that stops them, since that's when it's wanted. */
-function PutAway({ off, waits, onOff }: { off: boolean; /** There's a Calls chip for it to wait in. */ waits: boolean; onOff: () => void }) {
-  return (
-    <span data-mid-put role="status" className="type-small flex min-h-11 items-center gap-1 pl-3 pr-5">
-      <span className="text-muted-foreground">{off ? "Off. The switch is with your calls, in Plays" : waits ? "Still in Calls" : "Put away"}</span>
-      {!off && (
-        <button type="button" data-mid-off onClick={onOff} className="h-11 px-2 text-body-small font-bold underline underline-offset-[3px]">
-          Turn these calls off
-        </button>
-      )}
     </span>
   );
 }
@@ -310,7 +306,7 @@ export function MidChip({ w, sides, league, bank, place = null }: { w: MidStand 
 /** What the row's for: the call that's asking or telling where the chat's too short, else, while Calls is the chosen chip, the one of
  *  yours still running, or with none the one let go by; null and the row is your games' as ever. */
 export function midRowOn(mid: Midgame, callsOn: boolean): boolean {
-  if (mid.up?.row && mid.up.phase !== "put" && mid.up.phase !== "off") return true;
+  if (mid.up?.row && asked(mid.up.phase)) return true;
   return callsOn && !!(mid.watched || mid.letGo);
 }
 
@@ -343,6 +339,16 @@ export function MidRow({ mid, sides, league, callsOn, more, onDoor, onAsk, onCar
         </span>
       </span>
     );
+  } else if (callsOn && mid.watched && !mid.watched.s.answer) {
+    // Yours still going: the two that are known soonest, and how many more behind them.
+    const two = mid.running.slice(0, 2);
+    return (
+      <div data-wa-row="calls" data-mid-row={`w:${two[0].item.key}`} role="tabpanel" aria-label="Your calls" className="[&>:first-child]:border-t-0">
+        {two.map((w, i) => (
+          <Rides key={w.item.key} w={w} mid={mid} sides={sides} league={league} more={i === two.length - 1 ? mid.running.length - two.length : 0} onOpen={onDoor} />
+        ))}
+      </div>
+    );
   } else if (callsOn && mid.watched) {
     key = `w:${mid.watched.item.key}`;
     body = <RowWatches w={mid.watched} sides={sides} league={league} more={more} onDoor={onDoor} />;
@@ -365,12 +371,31 @@ export function MidRow({ mid, sides, league, callsOn, more, onDoor, onAsk, onCar
       <div key={key} className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch motion-safe:animate-[count-roll_.42s_cubic-bezier(.16,1,.3,1)_both]">
         {body}
       </div>
-      {inRow?.phase === "ask" && !inRow.stays && <TimeLeft ms={UP_MS} held={mid.held} />}
+      {(inRow?.phase === "ask" || (inRow?.phase === "mine" && item?.play)) && !inRow.stays && <TimeLeft ms={UP_MS} held={mid.held && inRow.phase === "ask"} />}
     </div>
   );
 }
 
-/** One of yours, being watched: whose, the climb, what you said. */
+/** One of yours still going: what it is, how near or when it's known, and what's on it. */
+function Rides({ w, mid, sides, league, more, onOpen }: { w: MidStand; mid: Midgame; sides: Side[]; league: string; more: number; onOpen: () => void }) {
+  const v = w.item.view;
+  return (
+    <RideRow
+      flat
+      id={w.item.key}
+      mark={<Mark v={yourSide(w)} sides={sides} league={league} size={32} />}
+      title={v.title}
+      climb={v.track || w.s.both ? <Climb v={v} s={w.s} league={league} mine={w.mine} /> : undefined}
+      when={w.unsent ? "Waiting to send" : w.item.make ? waitWords(w.item.make, mid.plays) : v.short}
+      said={v.answers.find((a) => a.value === w.mine)?.label ?? w.mine ?? ""}
+      pays={w.bet?.bet ? `${w.bet.bet} wins ${w.bet.win}` : "Your answer"}
+      more={more}
+      onOpen={onOpen}
+    />
+  );
+}
+
+/** One of yours, as it's told: whose, the climb, what you said. */
 function RowWatches({ w, sides, league, more, onDoor }: { w: MidStand; sides: Side[]; league: string; more: number; onDoor: () => void }) {
   const v = w.item.view;
   const said = v.answers.find((a) => a.value === w.mine)?.label ?? w.mine;
@@ -423,20 +448,23 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
   const named = v.answers.some((a) => a.person || a.team);
   /** What's said over the question. Between two, the question takes both lines (each one's number is at their name), and once you've
    *  tapped, what's said takes its place. */
+  const sizes = mid.chips ?? SIZES;
+  /** Everybody's that are in: yours is, and it's still yours to change. */
+  const seen = phase === "said" || (phase === "mine" && mid.up!.sent === "in" && others.length > 0);
   const out = mid.bet === 0 ? (mid.riding ? "Points all on calls: still counts" : "Out of points: still counts") : null;
   const bets = mid.bet != null;
   // With what each wins beside it there's less room: "rush yds" for "rushing yards".
   const lead = bets ? v.lead.replace(/ (rush|pass)ing yards/, " $1 yds").replace("receiving yards", "rec. yds") : v.lead;
-  const over = phase === "kept" ? KEPT : phase === "mine" ? (bets ? "Or tap the other one" : toChange(v.answers.length)) : phase === "ask" && out ? out : item.by ? `${item.by.name}'s call` : named && phase === "ask" && v.short.length > 24 ? null : lead.replace(", both teams together", "");
-  const alone = (named && !item.by && phase !== "ask") || (bets && phase === "said" && others.length > 0);
+  const over = phase === "kept" || (phase === "mine" && mid.up!.sent === "kept") ? KEPT : phase === "mine" ? (bets ? "Or tap the other one" : toChange(v.answers.length)) : phase === "ask" && out ? out : item.by ? `${item.by.name}'s call` : named && phase === "ask" && v.short.length > 24 ? null : lead.replace(", both teams together", "");
+  const alone = (named && !item.by && phase !== "ask") || (bets && seen && others.length > 0);
   /** Two of them, each with their answer, where that fits whole; else how many on each. */
   const told = others.map((x) => `${x.name}${x.late ? ", late" : ""}: ${labelOf(x.answer).replace(/^(Yes|No)$/, (y) => y.toLowerCase())}`);
   const crowd = others.length > 2 || (bets && told.some((x) => x.length > 17));
   return (
-    <>
+    <SizesContext.Provider value={sizes}>
       {item.by ? <Avatar id={item.by.id} name={item.by.name} size={32} /> : named || (bets && can) ? null : <Mark v={v} sides={sides} league={league} size={32} />}
       <span aria-live="polite" className="min-w-0 flex-1" data-mid-ask={item.key} data-mid-phase={phase}>
-        {phase === "said" && crowd && mine ? (
+        {seen && crowd && mine ? (
           <span className="type-small flex flex-col text-muted-foreground">
             {[mine, ...v.answers.map((a) => a.value).filter((a) => a !== mine)].slice(0, 2).map((value) => (
               <span key={value}>
@@ -444,13 +472,13 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
               </span>
             ))}
           </span>
-        ) : phase === "said" && others.length ? (
+        ) : seen && others.length ? (
           <span className={`type-small flex text-muted-foreground ${alone ? "flex-col" : "items-center gap-3"}`}>
             {others.slice(0, 2).map((x, i) => (
               <span key={x.who} className="flex min-w-0 items-center gap-1">
                 <Avatar id={x.userId ?? x.who} name={x.name} size={16} bot={x.bot} />
                 <span className="truncate">{told[i]}</span>
-                {!!x.bet && <Chip n={x.bet} kind={kindOf(x.bet)} size={17} />}
+                {!!x.bet && <Chip n={x.bet} kind={kindIn(sizes, x.bet)} size={17} />}
                 {!!x.bet && <span className="sr-only">, bet {x.bet}</span>}
               </span>
             ))}
@@ -506,6 +534,6 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
           })}
         </span>
       )}
-    </>
+    </SizesContext.Provider>
   );
 }

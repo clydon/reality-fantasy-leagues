@@ -4,7 +4,7 @@ import { changesAt, snapOf } from "@/lib/sports/call-fair";
 import { standingOf, viewOf } from "@/lib/sports/call-view";
 import { nextDrive } from "@/lib/sports/make-game";
 import type { Play, Stats } from "@/lib/sports/sport";
-import FIT from "./quick-odds.json";
+import FIT from "../../../lib/sports/quick-odds.json";
 
 // Football's questions more often (docs/design-round/football-questions-spec.md; BACKLOG 1126 and 796): the drawing's picker, for the lab and for the
 // counts (scripts/dev-test/calls-how-many.js --pace, night-numbers.js --pace). Nothing live reads it. If it's yes, its rule and its kinds go into

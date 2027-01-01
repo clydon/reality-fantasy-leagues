@@ -41,7 +41,7 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
       const { rows } = await db.query("INSERT INTO midgame_calls (couch_id, league, event_id, play, at, make, came, came_at) VALUES ($1, 'football/nfl', $2, $3, $4, $5, $6, $4) RETURNING id", [fx.couchId, EVENT, String(p.id), p.wallclock, JSON.stringify(make), i === CALLS - 1 ? null : "yes"]);
       for (const u of people) await db.query("INSERT INTO midgame_call_answers (call_id, who, user_id, answer, bet, moment) VALUES ($1, $2, $2, 'yes', 20, $3)", [rows[0].id, u.id, p.wallclock]);
     }
-    const mine = `/api/sports/midgame?couch=${fx.couchId}&league=football%2Fnfl&event=${EVENT}`;
+    const mine = `/api/sports/midgame?couch=${fx.couchId}&league=football%2Fnfl&event=${EVENT}&v=2`;
     const open = () => db.query("UPDATE midgame_calls SET came = NULL, came_at = NULL WHERE couch_id = $1 AND id = (SELECT id FROM midgame_calls WHERE couch_id = $1 ORDER BY at DESC LIMIT 1)", [fx.couchId]);
     const settled = () => db.query("UPDATE midgame_calls SET came = 'yes', came_at = at WHERE couch_id = $1", [fx.couchId]);
     const reads = [

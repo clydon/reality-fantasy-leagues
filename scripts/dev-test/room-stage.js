@@ -7,6 +7,7 @@
 //     sites: ["http://localhost:1234"]   the pages that may use it, beside the pretend phones' own; opens: rooms a day from one address (500)
 //   const { phone, code } = await open(r, { mode: "live" });   a new room and its host's phone, in it
 //     face: one of the app's codes; without, it's a phone with a page from before faces, which sends an animal
+//     v: which page it says it has open (rooms/src/protocol.ts PAGE); 0, and it's one from before that was said
 //   const p = await new Phone(r, { ip: "10.0.0.2", name: "Priya" }).join(code);
 //   p.send({ k: "say", x: "Hi" });  p.s (what it's been told, put together);  p.got (every message, as text);  await p.until((s) => s.meta.started)
 //   await new Phone(r).lobby(game)                         into a game's public lobby: rooms({ vars: { LOBBIES: "yes" } })
@@ -22,6 +23,7 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..", "..");
 const PAGE = "http://phones.test";
+const V = Number(/export const PAGE = (\d+)/.exec(fs.readFileSync(path.join(ROOT, "rooms", "src", "protocol.ts"), "utf8"))[1]);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = false, keep: stays = false, from = null } = {}) {
@@ -77,8 +79,8 @@ const put = (list, more) => {
   return [...m.values()];
 };
 class Phone {
-  constructor(r, { ip = "10.0.0.2", name = "Priya", animal = "owl", face, colour = "#5089c9", key = crypto.randomBytes(12).toString("hex") } = {}) {
-    Object.assign(this, { r, ip, name, animal, face, colour, key, got: [], sent: 0, closed: null });
+  constructor(r, { ip = "10.0.0.2", name = "Priya", animal = "owl", face, colour = "#5089c9", v = V, key = crypto.randomBytes(12).toString("hex") } = {}) {
+    Object.assign(this, { r, ip, name, animal, face, colour, v, key, got: [], sent: 0, closed: null });
     this.fresh();
   }
   fresh() {
@@ -115,7 +117,7 @@ class Phone {
   async join(code, more = {}) {
     await this.connect(code);
     this.s.you = this.s.no = null;
-    this.send({ k: "join", key: this.key, name: this.name, ...(this.face ? { face: this.face } : { animal: this.animal }), colour: this.colour, ...more });
+    this.send({ k: "join", key: this.key, name: this.name, ...(this.face ? { face: this.face } : { animal: this.animal }), colour: this.colour, ...(this.v && { v: this.v }), ...more });
     await this.until((s) => s.you || s.no || this.closed);
     return this;
   }

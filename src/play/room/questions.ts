@@ -4,12 +4,16 @@
 //
 // Played back, whoever starts it hands the room the whole night's questions with how long the plays between them run (`listOf`), and every phone
 // reads where it is from the room's clock alone (`reachedAt`): nobody waits for anybody's phone, and somebody walking in late is where the rest are.
-import type { Body, Call, Meta } from "../../../rooms/src/protocol";
+import { LATE_MS, PAGE, type Body, type Call, type Meta, type Who } from "../../../rooms/src/protocol";
+import { askedAt, firstAt, questionsOf as asksOf, quickAt } from "../../lib/sports/ask-pace";
+import { playOf } from "../../lib/sports/call-fair";
+import { CHIPS, chipsFine, DOUBLE } from "../../lib/sports/call-points";
 import { askable, bestCalls, breakOf, calledIn, promptsOf, SAME_BREAK_MS, SETTLE_MS, FAIR, words, type CallPrompt, type PromptIn } from "../../lib/sports/call-prompt";
 import { standingOf } from "../../lib/sports/call-view";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Play } from "../../lib/sports/sport";
 import { makeWords } from "../../lib/sports/make-game";
+import { QUICK_WORDS, quickOf, type QuickAsk } from "../../lib/sports/quick";
 import { inputOf, type Facts } from "../facts";
 import { LEAGUE } from "../sports";
 
@@ -20,15 +24,21 @@ export const promptOf = (b: Body): CallPrompt => ({ ...(b as unknown as CallProm
 
 type First = { at: number; text: string } | null;
 const two = (q: CallPrompt) => !!q.odds && Object.keys(q.odds).length === 2;
-/** The best there is at a moment, for a night that starts between breaks. */
-export function firstOf(facts: Facts, averages: ProjectedPlayer[], plays: Play[], moment: number): CallPrompt | null {
-  return bestCalls(inputOf(facts, plays, averages, []), moment, []).find(two) ?? null;
+/** The best there is at a moment, for a night that starts between breaks. `paced`: with its chips, as the app asks now; else as a page from before can have it. */
+export function firstOf(facts: Facts, averages: ProjectedPlayer[], plays: Play[], moment: number, paced = true): CallPrompt | null {
+  const o = inputOf(facts, plays, averages, []);
+  return paced ? firstAt(o, moment) : (bestCalls(o, moment, []).find(two) ?? null);
 }
 
 /** Whoever it's about, by the name this phone has for them in the game's own list, and in the app's own words: what a question says is on a hundred
  *  screens at once, and nothing in it is anybody's to type. Null while the game hasn't said who they are. */
 function named(q: CallPrompt, facts: Facts): boolean | null {
   const [m, p, a] = [q.make, q.make.part, q.make.part?.asks];
+  if (a?.kind === "quick") {
+    const who = facts.people[q.people[0]];
+    if (q.people.length !== 1 || a.who !== `espn:${q.people[0]}` || (who && a.team && who.team !== a.team)) return false;
+    return who ? calledIn(who.name).some((n) => n === m.ofName) : null;
+  }
   // In the app's own two ways: a break's question shuts at the next play, and one asked between them (the night's first) in two minutes (bestCalls).
   if (!p || ![words(p.to), words(p.to, "in 2 minutes")].some((w) => JSON.stringify(m.words) === JSON.stringify(w))) return false;
   const names = q.people.map((id) => facts.people[id]?.name);
@@ -42,9 +52,17 @@ function named(q: CallPrompt, facts: Facts): boolean | null {
  *  the names the game has for them (or people the game hasn't named here yet). */
 export function clean(b: Body, facts: Facts): boolean {
   const q = promptOf(b);
-  if (!q.odds || Object.keys(q.odds).length !== 2 || Object.values(q.odds).some((n) => n > FAIR * 100 + 1)) return false;
+  if (!q.odds || Object.keys(q.odds).length !== 2 || Object.values(q.odds).some((n) => n > FAIR * 100 + 1) || !chipsFine(q.make)) return false;
   try {
     if (makeWords(LEAGUE, q.make).sentence !== q.text) return false;
+    const quick = quickOf(q.make.part?.asks);
+    if (quick) {
+      const ids = facts.sides.map((s) => s.id);
+      const answers = quick.sport.says(quick.a, "", [], facts.sides).answers.map((x) => x.value);
+      if (q.make.call !== "quick" || q.kind !== (q.make.part!.asks as QuickAsk).of || JSON.stringify(q.make.words) !== JSON.stringify(QUICK_WORDS) || !quick.sport.fine(quick.a, ids) || Object.keys(q.odds).sort().join() !== answers.sort().join()) return false;
+      if (quick.a.who) return named(q, facts) !== false;
+      return !q.people.length && (q.make.ofName ?? null) === (facts.sides.find((s) => s.id === quick.a.team)?.short ?? null);
+    }
     if (q.people.length) return named(q, facts) !== false;
     const [away, home] = facts.sides.map((s) => s.short);
     return q.make.ofName == null || [away, home, `${away} or ${home}`].includes(q.make.ofName);
@@ -59,23 +77,34 @@ export function clean(b: Body, facts: Facts): boolean {
  *  it stands, if it's at a break and says who they are as the game does. */
 export function checked(b: Body, first: boolean, facts: Facts, averages: ProjectedPlayer[], before: First): boolean | null {
   const q = promptOf(b);
-  const i = facts.plays.findIndex((p) => p.id === q.id);
-  if (i < 0) return null;
+  const i = first ? facts.plays.findIndex((p) => p.id === q.id) : askedAt(q, facts.plays);
+  if (i == null || (first && i < 0)) return null;
   if (!clean(b, facts)) return false;
+  // From before the kickoff: its own one question, by when it was to start (or did).
+  if (i < 0) {
+    const [x] = quickAt(inputOf(facts, [], averages, []), -1);
+    const kickoff = timeOf(facts.plays[0]) || facts.starts;
+    return q.id === x?.id && q.kind === x.kind && near(x, q) && kickoff != null && Math.abs(q.at - kickoff) < 40 * 60_000;
+  }
   try {
     const upTo = facts.plays.slice(0, i + 1);
     const read = (plays: Play[]): PromptIn => inputOf(facts, plays, averages, before ? [before] : []);
     const o = read(upTo);
-    const near = (x: CallPrompt) => x.kind === q.kind && x.team === q.team && x.people.join() === q.people.join() && JSON.stringify(shape(x)) === JSON.stringify(shape(q)) && (x.text !== q.text || Object.entries(x.odds ?? {}).every(([k, n]) => Math.abs(n - (q.odds![k] ?? -99)) <= 8));
-    const off = Math.abs(q.at - timeOf(facts.plays[i]));
+    const like = (x: CallPrompt) => near(x, q);
+    const quick = quickOf(q.make.part?.asks);
+    // The 2nd half's own is asked some minutes after the half's end, by the clock: it's held to when that is.
+    const own3 = q.id !== facts.plays[i].id ? (asksOf(o).find((x) => x.id === q.id) ?? null) : undefined;
+    if (own3 === null) return false;
+    const off = Math.abs(q.at - (own3?.at ?? timeOf(facts.plays[i])));
     const own = q.people.length ? named(q, facts) : true;
     if (!own) return own;
     if (!q.people.every((id) => averages.some((a) => a.id === id))) return first ? off < 15 * 60_000 : off <= SAME_BREAK_MS && !!breakOf(facts.plays, i, o.sides);
-    if (first) return off < 15 * 60_000 && bestCalls(o, q.at, []).filter(two).some(near);
+    if (first) return off < 15 * 60_000 && (!q.make.chips || q.make.chips.join() === (facts.plays[i].period > 3 ? DOUBLE : CHIPS).join()) && bestCalls(o, q.at, []).filter(two).some(like);
     // A flag or a review moves its play on to when it was announced, once the next snap's in (sport.ts holdOutcomes): somebody who comes in after
     // that, or comes back, has it later than whoever was asked it, and it's the same question.
     if (!(off <= SAME_BREAK_MS)) return false;
-    const asks = (x: PromptIn) => promptsOf(x).some((y) => y.id === q.id && near(y)) || !!askable(x, i)?.calls.some(near);
+    // What's been asked before decides which it is, and two phones can have that two ways: any it could have been will do.
+    const asks = (x: PromptIn) => [asksOf, promptsOf].some((f) => f(x).some((y) => y.id === q.id && like(y))) || (quick ? quickAt(x, i).some(like) : !!askable(x, i)?.calls.some(like));
     if (asks(o)) return true;
     const then = asItStood(upTo);
     return !!then && asks(read(then));
@@ -83,6 +112,9 @@ export function checked(b: Body, first: boolean, facts: Facts, averages: Project
     return false;
   }
 }
+/** The same question, by a number of its own or near it. What there is to put on it is what quarter it is, which everybody has the same. */
+const near = (x: CallPrompt, q: CallPrompt) =>
+  x.kind === q.kind && x.team === q.team && x.people.join() === q.people.join() && JSON.stringify(shape(x)) === JSON.stringify(shape(q)) && (!x.make.chips || !q.make.chips || x.make.chips.join() === q.make.chips.join()) && (x.text !== q.text || Object.entries(x.odds ?? {}).every(([k, n]) => Math.abs(n - (q.odds![k] ?? -99)) <= 8));
 /** The plays as a phone had them before the next snap: where a kick came down is told only with it. "Do the 49ers score on their next drive?" was asked at
  *  52, with the ball where it was punted from, and somebody who came in later made it 43 from their own 20. Null where nobody's had it since. */
 function asItStood(plays: Play[]): Play[] | null {
@@ -97,6 +129,11 @@ const shape = (q: CallPrompt) => {
   return [q.make.kind, q.make.call, q.make.words, who ? null : (q.make.ofName ?? null), p?.from.kind, p?.to, a && { ...a, to: 0, ...(a.kind === "more" ? { of: a.of.map((x) => x.id) } : {}) }, who ? 0 : Object.keys(q.odds ?? {}).sort()];
 };
 
+/** Whether everybody's page asks at every ad break, and has the quick ones. Among friends one phone with a page from before has them all asked what it can show, or it's two nights with two winners; of
+ *  a lobby's strangers somebody always has, and it's only they who go without, till they open it again. `at`: the room's time. */
+export const pacedOf = (o: { open: boolean; s: { who: Who[]; me: string | null } }, at: number): boolean =>
+  o.open || o.s.who.every((w) => w.id === o.s.me || w.out || w.line === "left" || (w.v ?? 1) >= PAGE || (w.line === "lost" && at - w.since > LATE_MS));
+
 // ---- played back ----
 
 /** The whole game's plays in this long, beside its questions. */
@@ -110,11 +147,12 @@ const SKIP_MS = 170;
 /** How long each play is up: a score longer, a stoppage less, and one that settles something as long as that takes to read. `up[i]` is what the
  *  play `i` has before the next. */
 export function costsOf(plays: Play[], questions: Pick<CallPrompt, "make" | "id">[]): number[] {
+  const at = placesOf(plays);
   const each = Math.max(3_800, Math.min(6_500, GAME_MS / plays.length));
   const sum = (p: Play | undefined) => Object.values(p?.score ?? {}).reduce((n, v) => n + v, 0);
   const settles = new Map<number, number>();
   for (const q of questions) {
-    const from = plays.findIndex((p) => p.id === q.id);
+    const from = at(q.id);
     // The first play it's known at.
     let [lo, hi] = [from + 1, plays.length];
     while (lo < hi) {
@@ -127,22 +165,29 @@ export function costsOf(plays: Play[], questions: Pick<CallPrompt, "make" | "id"
   return plays.map((p, i) => Math.max(STOPPED.test(p.kind) ? each * 0.5 : sum(p) !== sum(plays[i - 1]) ? each * 1.5 : each, settles.has(i) ? BEAT_MS : 0) + (settles.get(i) ?? 0) * (RESULT_MS + 300));
 }
 
-/** The night's questions for a game played back, in order. */
-export function questionsOf(facts: Facts, averages: ProjectedPlayer[]): { q: CallPrompt; first: boolean }[] {
+/** The night's questions for a game played back, in order: who scores first, before anybody's kicked off, and one at every ad break. `paced`: no, where somebody's page is from before, for what that can show. */
+export function questionsOf(facts: Facts, averages: ProjectedPlayer[], paced = true): { q: CallPrompt; first: boolean }[] {
+  if (paced) return asksOf(inputOf(facts, facts.plays, averages, [])).map((q) => ({ q, first: false }));
   const start = facts.plays.slice(0, 1);
-  const first = firstOf(facts, averages, start, timeOf(start[0]) + SETTLE_MS);
+  const first = firstOf(facts, averages, start, timeOf(start[0]) + SETTLE_MS, false);
   const rest = promptsOf(inputOf(facts, facts.plays, averages, first ? [{ at: first.at, text: first.text }] : []));
   return [...(first ? [{ q: first, first: true }] : []), ...rest.map((q) => ({ q, first: false }))];
 }
+/** Where among the plays one's asked, by what it's called: the first play's place for the one from before it (ask-pace.ts askedAt). */
+const placesOf = (plays: Play[]) => {
+  const places = new Map(plays.map((p, i) => [p.id, i]));
+  return (id: string) => places.get(id) ?? places.get(playOf(id)) ?? 0;
+};
 const sumOf = (xs: number[]) => Math.round(xs.reduce((n, x) => n + x, 0));
 /** The plays between one question and the next, by how many are up: from (its own play) to (the next's). */
 const stretch = (ids: string[], k: number, plays: Play[]): [number, number] => {
-  const at = (id: string | undefined, none: number) => (id == null ? none : plays.findIndex((p) => p.id === id) + 1);
+  const place = placesOf(plays);
+  const at = (id: string | undefined, none: number) => (id == null ? none : place(id) + 1);
   return [k ? at(ids[k - 1], 1) : 1, at(ids[k], plays.length)];
 };
 /** What whoever starts it hands the room. */
-export function listOf(facts: Facts, averages: ProjectedPlayer[]) {
-  const qs = questionsOf(facts, averages);
+export function listOf(facts: Facts, averages: ProjectedPlayer[], paced = true) {
+  const qs = questionsOf(facts, averages, paced);
   const [plays, ids] = [facts.plays, qs.map((x) => x.q.id)];
   const costs = costsOf(plays, qs.map((x) => x.q));
   const run = (k: number) => {

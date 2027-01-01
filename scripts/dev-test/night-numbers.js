@@ -6,6 +6,7 @@
 //
 //   --sizes   what somebody may put on one, out of 200: to see what another choice would do (starting with 300 instead is 7,13,27)
 //   --late=2  the 4th quarter's are for this many times as much
+//   --most=40,80  chips add up: to this much on one, and to this much in the 4th quarter (the first alone: the same all night)
 //   --half=40 everyone level or behind gets this many at halftime (0)
 //   --pace=18 football's questions more often (BACKLOG 1126): the drawing's picker (src/new/dev/questions-lab/picker.ts) in place of the app's own
 //   --queue=2,12,100  the people in it ask: how long each waits for theirs and how many get one, with that many there (see `queue` below)
@@ -26,6 +27,7 @@ const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.
 const NIGHTS = Number(arg("nights", "400"));
 const SIZES = arg("sizes", "10,20,40").split(",").map(Number);
 const LATE = Number(arg("late", "1"));
+const MOST = arg("most", "").split(",").filter(Boolean).map(Number);
 const HALF = Number(arg("half", "0"));
 const PACE = arg("pace", "");
 
@@ -96,7 +98,7 @@ function night(game, people, seed) {
     for (const p of people) {
       if (!here(p, x.gone)) continue;
       const have = ledgerOf(sofar, p.id).left;
-      const d = decide(p, { odds: x.q.odds }, { left: have, n, roll: roll.get(p.id), sizes: SIZES.map((s) => s * late) });
+      const d = decide(p, { odds: x.q.odds }, { left: have, n, roll: roll.get(p.id), sizes: SIZES.map((s) => s * late), most: MOST.length ? (x.gone >= 2_700 ? (MOST[1] ?? MOST[0]) : MOST[0]) : null });
       if (!d || d.late) continue;
       answers.push({ who: p.id, name: p.name, you: false, answer: d.answer, bet: Math.min(d.bet, have), t: x.real + 10_000, have });
     }
