@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FastForward, Pause, Pencil, Play, X } from "lucide-react";
 import { Avatar } from "../ui/bars";
 import { isBotSeat } from "../ui/bot-seats";
+import { Glass } from "../sip/glass";
 import { FitFirst, FitLine } from "../ui/fit-line";
 
 export const RING = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
@@ -249,9 +250,18 @@ function Turns({ undo, name, says = "", widest = [], plate, onTap, onUndo, child
     </button>
   );
 }
+const SHORT = "Talk is late, on purpose";
+/** Take a sip's list, by the people who are here (docs/design-round/take-a-sip-list-spec.md). */
+function SipDoor({ onTap }: { onTap: () => void }) {
+  return (
+    <button type="button" data-sip-watch onClick={onTap} className={`nd-press -ml-1 flex h-11 flex-none items-center rounded-[3px] px-1 max-[374px]:-ml-0.5 max-[374px]:px-0.5 ${RING}`}>
+      <span className={`${PLATE} whitespace-nowrap bg-secondary`}><span className="flex items-center gap-1.5"><span className="max-[374px]:hidden"><Glass size={18} /></span>Take a sip</span></span>
+    </button>
+  );
+}
 /** One short line over the talk, and the two ways to put the clock right: back half a minute, when something beat their television, as often as it's tapped; and where they can skip the ads, on past those they've just skipped.
  *  Tapped, it says what it did, with Set it under that; the one tapped stays where it is for another, and the other way's place is Undo. */
-export function Late({ words, moved, onSoon, onUndo, onSet, skip = null }: { /** Null: what it always is, a minute. */ words: string | null; moved: Moved | null; onSoon: () => void; /** None where nothing moved. */ onUndo: (() => void) | null; /** What their television says, for whoever can see its clock. */ onSet: () => void; /** What they've skipped (a show), or skipped to (a game), and the tap that says so. */ skip?: { words: string; widest?: string[]; onTap: () => void } | null }) {
+export function Late({ words, moved, onSoon, onUndo, onSet, skip = null, sip = null }: { /** Null: what it always is, a minute. */ words: string | null; moved: Moved | null; onSoon: () => void; /** None where nothing moved. */ onUndo: (() => void) | null; /** What their television says, for whoever can see its clock. */ onSet: () => void; /** What they've skipped (a show), or skipped to (a game), and the tap that says so. */ skip?: { words: string; widest?: string[]; onTap: () => void } | null; /** Take a sip, once there's a list: it opens over this. */ sip?: (() => void) | null }) {
   const way = moved && onUndo ? moved.way : 0, undo = onUndo ?? (() => {});
   return (
     <div data-late className="mx-3 mt-1 flex h-11 flex-none items-center">
@@ -260,11 +270,15 @@ export function Late({ words, moved, onSoon, onUndo, onSet, skip = null }: { /**
           <b className="block w-full text-row font-bold leading-none"><FitLine sizes={[15, 14, 13, 12]}>{moved.words}</FitLine></b>
           <span className="flex h-[22px] w-fit items-center gap-1.5 rounded-[3px] bg-card px-2 text-body-small font-bold leading-none">Set it<Pencil className="size-3 text-muted-foreground" aria-hidden /></span>
         </button>
-      ) : skip ? (
-        <span className="min-w-0 flex-1 text-detail leading-[1.25] text-muted-foreground"><span className="block whitespace-nowrap">Talk is late,</span><span className="block whitespace-nowrap">on purpose</span></span>
+      ) : skip && sip ? (
+        <span className="min-w-0 flex-1"><SipDoor onTap={sip} /></span>
+      ) : skip || sip ? (
+        // (Short, and on two lines, where there's something beside it.)
+        <span className="min-w-0 flex-1 text-detail leading-[1.25] text-muted-foreground">{(skip ? SHORT : (words ?? SHORT)).split(/(?<=,) /).map((x) => <span key={x} className="block whitespace-nowrap">{x}</span>)}</span>
       ) : (
         <span className="min-w-0 flex-1 whitespace-nowrap text-body-small text-muted-foreground">{words ?? "Talk is a minute late, on purpose"}</span>
       )}
+      {sip && !skip && !moved && <SipDoor onTap={sip} />}
       {skip ? (
         <Turns undo={way < 0} name="skipped" says={skip.words} widest={skip.widest} plate="bg-secondary" onTap={skip.onTap} onUndo={undo}><Forward />{skip.words}</Turns>
       ) : way !== 0 && (

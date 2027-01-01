@@ -73,7 +73,7 @@ import { ShirtsContext, shirtsOf } from "./midgame/parts";
 import { midAnswers, nightOf, pointOf, useMidgame, type Midgame } from "./midgame/use-midgame";
 import { openMakeGame } from "./make-open";
 import { openSip } from "../sip/host";
-import { heardSip, type SipPlace } from "../sip/table";
+import { heardSip, useSip, type SipPlace } from "../sip/table";
 import { gameDay } from "../sip/when";
 import { periodOf } from "@/lib/sports/period";
 import { noteSeen, showScore, useHeldKnown, useHideSportsKnown, useScoreWaits, useShownScores } from "./scores";
@@ -870,6 +870,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
         ? { lead: "Right", n: right, of: `of ${decided}`, under: next ?? "Your calls" }
         : { lead: yourCalls.length ? "Your calls" : "Plays and stats", n: null, of: "", under: next ?? (yourCalls.length ? `${yourCalls.length} on this game` : playsCount ? `${playsCount} ${playsCount === 1 ? "play" : "plays"} so far` : null) });
   const root = atEnd ? null : rootIn(yourGames, matchupGames, sides, league);
+  const sipList = useSip({ league, event, couchId });
   const openDeal = () => {
     setGamesOpen(null);
     openSip({
@@ -1102,7 +1103,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
           onCalls={() => setGamesOpen("calls")}
           late={
             started && !atEnd && !stopped && !stand && !unsure ? (
-              <Late words={copy === "live" ? (behindMs >= 15_000 ? `${span(behindMs)} behind live, like your TV` : "As it happens") : null} moved={moved} onSoon={back30} onUndo={moves.length ? undo : null} onSet={openTv} skip={onWords === null ? null : { words: onWords, widest: WIDEST[kind], onTap: skip }} />
+              <Late words={copy === "live" ? (behindMs >= 15_000 ? `${span(behindMs)} behind live, like your TV` : "As it happens") : null} moved={moved} onSoon={back30} onUndo={moves.length ? undo : null} onSet={openTv} skip={onWords === null ? null : { words: onWords, widest: WIDEST[kind], onTap: skip }} sip={sipList ? openDeal : null} />
             ) : null
           }
           gone={stand?.is === "gone" ? <Gone at={corner || "the start"} now={nowWords ?? "I saw it end"} onBack={() => setStand({ is: "put" })} onNow={stayed} /> : null}

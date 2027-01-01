@@ -142,7 +142,7 @@ import { useSeenAlready } from "./seen-already";
 import { buzz } from "./buzz";
 import { SipRow } from "../sip/door";
 import { openSip } from "../sip/host";
-import { heardSip, type SipPlace } from "../sip/table";
+import { heardSip, useSip, type SipPlace } from "../sip/table";
 import { sayCopy, type MyCopy } from "./my-copy";
 import { useSay } from "./say";
 // (Its motion, and a game's: here and in sports/live-view.tsx, which are only loaded as they're opened, and not in watch/, whose parts are in pages that are always there.)
@@ -319,6 +319,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // Take a sip (src/new/sip): the calls' read brings it.
   const sipPlace = useMemo<SipPlace>(() => ({ seasonId, n, couchId }), [seasonId, n, couchId]);
   useEffect(() => heardSip(sipPlace, callsRead?.sip), [sipPlace, callsRead]);
+  const sipList = useSip(sipPlace);
   const [typing, setTyping] = useState(false);
   /** Reddit's panel is open over the talk. */
   const [talkPanel, setTalkPanel] = useState<"main" | "find" | null>(null);
@@ -2207,6 +2208,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
               onUndo={did.length ? undo : null}
               onSet={() => setSheet("time")}
               skip={how.skips && !together ? { words: "Skipped ads", onTap: skip } : null}
+              sip={sipList ? openDeal : null}
             />
           )}
           <TakeDown.Provider value={fromLobby.down}>

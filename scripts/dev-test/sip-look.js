@@ -282,6 +282,14 @@ async function look(world, users, couchId, size) {
       await up();
       await reads("over the watch along");
       await gone();
+      // There's a list now: its button's by the people who are here.
+      const button = page.locator("[data-sip-watch]").first();
+      await button.waitFor({ timeout: 20_000 }).catch(() => {});
+      say(await button.isVisible(), `${tag}: once there's a list, it's a button over the talk`);
+      await shot("watch-button");
+      await button.click({ timeout: 5_000 });
+      await up();
+      await gone();
       say(await night.isVisible(), `${tag}: Back is the watch along`);
     }
 
