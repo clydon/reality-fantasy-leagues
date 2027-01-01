@@ -690,6 +690,9 @@
     "rank": {
      "by": "standing",
      "level": "made"
+    },
+    "extras": {
+     "forgot": "guess"
     }
    }
   },
@@ -766,6 +769,9 @@
      },
      "rank": {
       "by": "total"
+     },
+     "extras": {
+      "forgot": "guess"
      }
     }
    },
@@ -784,6 +790,9 @@
     },
     "rank": {
      "by": "total"
+    },
+    "extras": {
+     "forgot": "guess"
     }
    }
   },
@@ -878,7 +887,10 @@
        "take": "out"
       }
      }
-    ]
+    ],
+    "extras": {
+     "forgot": "guess"
+    }
    }
   },
   {
@@ -989,7 +1001,10 @@
        "take": "happened"
       }
      }
-    ]
+    ],
+    "extras": {
+     "forgot": "guess"
+    }
    }
   },
   {
@@ -2000,7 +2015,10 @@
       },
       "pick": 3
      }
-    ]
+    ],
+    "extras": {
+     "forgot": "guess"
+    }
    }
   },
   {

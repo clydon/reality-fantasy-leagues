@@ -111,7 +111,7 @@ export async function freeSeat(
 export async function hasPlayed(db: Pick<PoolClient, "query">, leagueId: string, s: LeagueState, playerId: string): Promise<boolean> {
   const start = StateLogic.GhostLogic.startFor(s, playerId);
   if (start !== null && StateLogic.SpoilerLogic.latestWithResults(s) >= start) return true;
-  return !!(await db.query("SELECT 1 FROM game_answers WHERE league_id = $1 AND player_id = $2 LIMIT 1", [leagueId, playerId])).rowCount;
+  return !!(await db.query("SELECT 1 FROM game_answers WHERE league_id = $1 AND player_id = $2 AND NOT guessed LIMIT 1", [leagueId, playerId])).rowCount;
 }
 
 /**

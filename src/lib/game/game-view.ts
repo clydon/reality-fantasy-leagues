@@ -253,6 +253,9 @@ export interface PickMove {
    *  bench's three-pick case, 2026-11-12). `pick` stays the first of them. */
   each: number;
   picks: string[];
+  /** Leave it, and a guess goes in for you once it's closed (extras.forgot): said before. `guessed`: the one here is that guess. */
+  guesses?: true;
+  guessed?: true;
   /** Who you may pick. */
   available: string[];
   /** Still in, but not pickable this time, and why. */
@@ -409,7 +412,7 @@ export interface WeekProgress {
   episode: number;
   done: number;
   of: number;
-  people: { playerId: string; userId: string | null; name: string; done: boolean }[];
+  people: { playerId: string; userId: string | null; name: string; done: boolean; /** They left it, and it closed with the app's guess in (extras.forgot): not theirs, so not done. */ guessed?: true }[];
 }
 
 export interface GameRefIn {
@@ -1137,7 +1140,7 @@ function rolesOut(view: LeagueState): Pick<GameView, "roles"> {
   return cfg && known ? { roles: { name: cfg.name, holders: known.holders.map((id) => ({ playerId: id, points: R.pointsOf(view, id, known.holders) })) } } : {};
 }
 
-function rowPick(p: { episode: number; castawayId: string | null; correct: boolean | null; second?: { castawayId: string; correct: boolean | null; void?: boolean; forgiven?: boolean; lifeLost?: boolean }; forgiven?: boolean; lifeLost?: boolean; boughtBack?: number; skipped?: boolean ; leftAnyway?: string; lives?: number }): RowPick {
+function rowPick(p: { episode: number; castawayId: string | null; correct: boolean | null; second?: { castawayId: string; correct: boolean | null; void?: boolean; forgiven?: boolean; lifeLost?: boolean }; forgiven?: boolean; lifeLost?: boolean; boughtBack?: number; skipped?: boolean ; leftAnyway?: string; lives?: number; guessed?: true }): RowPick {
   const out: RowPick = { episode: p.episode, castawayId: p.castawayId, correct: p.correct };
   if (p.second) out.second = { id: p.second.castawayId, correct: p.second.void ? null : p.second.correct, void: !!p.second.void };
   if (p.forgiven || p.second?.forgiven) out.forgiven = true;
@@ -1146,6 +1149,7 @@ function rowPick(p: { episode: number; castawayId: string | null; correct: boole
   if (p.skipped) out.skipped = true;
   if (p.leftAnyway) out.leftAnyway = p.leftAnyway;
   if (typeof p.lives === "number") out.lives = p.lives;
+  if (p.guessed) out.guessed = true;
   return out;
 }
 
@@ -1611,6 +1615,7 @@ function blindPickOf(view: LeagueState, full: LeagueState, me: string, now: numb
     pick: mine?.castawayId ?? null,
     each: 1,
     picks: mine ? [mine.castawayId] : [],
+    ...(StateLogic.GuessLogic.on(full) ? { guesses: true as const } : {}),
     available: inOrder(full, el.available),
     blocked: Object.entries(el.blocked).map(([id, b]) => ({ id, ...b })),
     streak: base?.streak ?? 0,
@@ -1778,6 +1783,8 @@ function pickOf(view: LeagueState, me: string, now?: number): PickMove | null {
     pick: mine?.castawayId ?? null,
     each: (() => { const get = StateLogic.gameOf(view).get; return Math.max(1, "each" in get && typeof get.each === "number" ? get.each : 1); })(),
     picks: StateLogic.PickEmLogic.picked(mine),
+    ...(StateLogic.GuessLogic.on(view) ? { guesses: true as const } : {}),
+    ...(mine?.guessed ? { guessed: true as const } : {}),
     available: inOrder(view, available),
     blocked: Object.entries(blocked).map(([id, b]) => ({ id, ...b })),
     streak: StateLogic.pickEmHistory(view, me).currentStreak,
@@ -1823,7 +1830,8 @@ export function weekProgress(full: LeagueState, viewerId: string | null, userOf:
     if (!ep) return null;
     label = "picked";
     episode = ep.number;
-    list = people((id) => !!StateLogic.pickEmPickFor(s, ep.id, id));
+    const guessed = (id: string) => !!StateLogic.pickEmPickFor(s, ep.id, id)?.guessed;
+    list = people((id) => !!StateLogic.pickEmPickFor(s, ep.id, id) && !guessed(id)).map((p) => (guessed(p.playerId) ? { ...p, guessed: true as const } : p));
   } else return null;
   return { label, episode, done: list.filter((p) => p.done).length, of: list.length, people: opts.counts ? [] : list };
 }

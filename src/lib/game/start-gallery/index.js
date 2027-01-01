@@ -2320,6 +2320,16 @@ const CHANGES = [
       write: (s, v) => pathSet(clone(s), 'extras.join', v === 'open' && isDraft(s) && s.get.own === 'exclusive' ? undefined : v),
     })],
   },
+  {
+    // A guess for whoever leaves an episode (bot-logic.js guesses), never where there's a stake on everything asked. A show's: a sport's picks lock a game at a time.
+    id: 'forgot', row: 'details', kinds: ['pick', 'questions'], show: true, name: 'If somebody forgets', line: 'We guess for them, or they miss it', icon: 'clock',
+    fits: (s) => fitsOr(S.guessFits(s), 'Nobody’s points are ever bet for them'),
+    on: (s, pg) => !(pg && pg.sport) && S.guessFits(s),
+    controls: [segment('forgot', 'If somebody forgets', null, [['guess', 'We guess for them', 'Once the episode starts. It says we guessed'], ['none', 'They miss it']], 'none', {
+      read: (s) => pathGet(s, 'extras.forgot') || 'none',
+      write: (s, v) => ({ ...s, extras: Object.fromEntries([...Object.entries(s.extras || {}).filter(([k]) => k !== 'forgot'), ...(v === 'guess' ? [['forgot', 'guess']] : [])]) }),
+    }, true)],
+  },
   // Lineups hidden went in Settings Round 4: the app hides others' lineups until the lock whatever extras.hideStarters says, so the
   // control did nothing (settings rule 2). A game made with it keeps the field.
 ];
@@ -2975,7 +2985,7 @@ function reachOfQuestion(spec, index, controlId, pg) {
 /** A row's changes for this game: each with whether it's on, whether it fits (null, or why not), and its controls' values. */
 function changeStates(spec, row, pg) {
   const kind = kindOf(spec);
-  return CHANGES.filter((c) => c.row === row && (!c.kinds || c.kinds.includes(kind)) && (!c.sport || (pg && pg.sport)) && (!c.kept || c.on(spec, pg))).map((c) => {
+  return CHANGES.filter((c) => c.row === row && (!c.kinds || c.kinds.includes(kind)) && (!c.sport || (pg && pg.sport)) && (!c.show || !(pg && pg.sport)) && (!c.kept || c.on(spec, pg))).map((c) => {
     const on = !!(c.on && c.on(spec, pg));
     let why = c.coming ? (c.coming === 'later' ? 'Coming' : `Coming (${c.coming})`) : null;
     if (!why && !on && c.fits) why = c.fits(spec, pg) || null;
@@ -3040,7 +3050,7 @@ function applyChange(spec, id, pg) {
 /** Whether a change could be put in: this game hasn't got it, and with it, it's a game that works. */
 function canPut(spec, id, pg) {
   const c = changeById(id);
-  if (!c || !c.apply || c.coming || c.kept || (c.kinds && !c.kinds.includes(kindOf(spec))) || (c.sport && !(pg && pg.sport))) return false;
+  if (!c || !c.apply || c.coming || c.kept || (c.kinds && !c.kinds.includes(kindOf(spec))) || (c.sport && !(pg && pg.sport)) || (c.show && pg && pg.sport)) return false;
   try {
     return !(c.on && c.on(spec, pg)) && !(c.fits && c.fits(spec, pg)) && plays(fitToLimits(applyChange(spec, id, pg), pg).spec, { ...pg, had: spec });
   } catch {

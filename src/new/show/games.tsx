@@ -369,7 +369,7 @@ function glanceShape(g: GameView, m: YourMove | null, words: ShowData["words"]):
     const who = m.faces[0] ? first(faceIn(g, m.faces[0])?.name ?? "") : "";
     return {
       kind: "pick",
-      faces: m.faces.map((id) => ({ id, tick: true, sub: p.streak ? `Streak ${p.streak}` : "Your pick" })),
+      faces: m.faces.map((id) => ({ id, tick: true, sub: p.guessed ? "Our guess" : p.streak ? `Streak ${p.streak}` : "Your pick" })),
       gaps: Array.from({ length: m.empty }, () => "Pick"),
       note: m.faces.length
         ? { title: "On the line", body: p.streak ? `Streak ${p.streak} → ${p.streak + 1} if ${who} survives` : "A right pick starts a streak" }

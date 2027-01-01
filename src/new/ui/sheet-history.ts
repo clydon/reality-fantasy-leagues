@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { floor, FLOOR, putEntry, SHEET } from "@/lib/history-entries";
+import { floor, FLOOR, PLACE, putEntry, SHEET } from "@/lib/history-entries";
 import { pageLocked } from "./busy";
 
 // Back closes a bottom sheet (the user, 2026-10-29): the phone's back, the browser's back, takes the sheet down instead
@@ -21,8 +21,10 @@ import { pageLocked } from "./busy";
 // A navigation from a sheet to another page takes the sheet's entry rather than going above it, so back from there
 // comes to the page under the sheet; so does one in the tap that closes the sheet. A push on the same page with the
 // sheet still up (a page pushed over it) goes above it, and back comes to the sheet. An entry left behind by a sheet
-// that's gone (one closed under a push, a reload) is passed over, the way the history was going. nav.tsx's back
-// leaves the page through the open sheets' entries (leaveThroughSheets).
+// that's gone (one closed under a push, a reload) is passed over, the way the history was going. One the page was loaded
+// again on goes to the first sheet up after (the reveal, back on the card it was on): put above it, as it was, that left two
+// entries for one page, and a Back between them did nothing. nav.tsx's back leaves the page through the open sheets' entries
+// (leaveThroughSheets).
 //
 // The installed app's floor (new/app/phone-back.tsx) stays under the page: a sheet opening while "Press back again
 // to exit" is up puts the page back above the floor first. scripts/dev-test/check-sheet-back.js checks it in a browser.
@@ -223,8 +225,10 @@ function install() {
       return;
     }
     const mark = top?.id ?? (left ? dangling : null);
-    // Next rewrites the entry on screen with its own state (a refresh, a server action): the sheet keeps its mark.
+    // Next rewrites the entry on screen with its own state (a refresh, a server action): the sheet keeps its mark, and the page its place.
     if (mark != null && !taking && sheetOf(data) == null) data = { ...((data as object | null) ?? {}), [SHEET]: mark };
+    const place = placeOn(window.history.state);
+    if (place != null && !taking && placeOn(data) == null && (url == null || new URL(url, window.location.href).href === window.location.href)) data = { ...((data as object | null) ?? {}), [PLACE]: place };
     replace.call(this, data, unused, url);
     onScreen();
   } as History["replaceState"];
@@ -245,6 +249,20 @@ function withoutSheet(state: unknown) {
   return rest;
 }
 
+const placeOn = (state: unknown): unknown => (typeof state === "object" && state !== null ? (state as Record<string, unknown>)[PLACE] : undefined);
+
+/** Where this page is, said on the entry on screen: what it gives back is read by `keptPlace` when the page is loaded again. */
+export function keepPlace(place: object) {
+  if (pendingPops > 0) {
+    held.push(() => keepPlace(place));
+    return;
+  }
+  install();
+  putEntry(false, { ...((window.history.state as object | null) ?? {}), [PLACE]: place });
+}
+/** What the entry on screen says of where its page was. */
+export const keptPlace = <T extends object>(): T | null => (typeof window === "undefined" ? null : ((placeOn(window.history.state) as T | undefined) ?? null));
+
 /** A sheet's entry, once a sheet's own pop in flight has landed (a couch sheet opens 30 ms after the last one closed). */
 function put(s: Open) {
   if (pendingPops > 0) {
@@ -253,12 +271,15 @@ function put(s: Open) {
   }
   // Closed meanwhile.
   if (!stack.includes(s)) return;
+  // The page was loaded again on a sheet's entry: it's this one's now, with the page's own still under it. (Read before install, which
+  // makes it just the page's.)
+  const left = !wrapped && sheetOf(window.history.state) != null;
   install();
   floor.lift();
   const state = withoutSheet(window.history.state ?? {});
   delete state[FLOOR];
   s.from = window.location.href;
-  putEntry(true, { ...state, [SHEET]: s.id });
+  putEntry(!left, { ...state, [SHEET]: s.id });
   s.put = true;
   onScreen();
 }

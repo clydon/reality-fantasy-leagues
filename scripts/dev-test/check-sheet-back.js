@@ -371,6 +371,8 @@ const HINT = /Press back again to exit/;
       await down(page);
       await page.waitForTimeout(500);
       await tabTo("Games");
+      // (What's on it shows once its reads are in: a busy machine takes its time.)
+      await page.locator("[data-tab=games]").waitFor({ state: "visible", timeout: 20000 }).catch(() => {});
       await page.waitForTimeout(2500);
       check(here(page) === `${S}/games` && (await page.locator("[data-tab=games]").isVisible()), "then the Games tab stays (nothing backs it out)", here(page));
       await back(page);

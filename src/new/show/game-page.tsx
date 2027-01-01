@@ -557,7 +557,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       : theirs
         ? { label: `${wg.draftSoon?.runBy ? firstName(wg.draftSoon.runBy) : "Whoever started it"} ${wg.pace?.by === "hat" ? "draws the teams" : "starts the draft"} first`, go: null }
         : started && !first
-          ? { label: missedMove({ kind: moveWord, ep: epShort }).title, go: null }
+          ? { label: missedMove({ kind: moveWord, ep: epShort, guessed: !!g.pick?.guesses }).title, go: null }
           : null;
   const leagueReveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null

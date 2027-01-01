@@ -45,6 +45,17 @@ export function answerLine(t: StoryPageItem, d: Pick<StoryPage, "accounts" | "go
   return d.got ? "Still open" : null;
 }
 
+/** Whose episode it was, each with what they got of what there was to get: "Rose won Episode 4", "You and Mo won Episode 4". Only once every question's been settled and nobody can still
+ *  change theirs; till then, who's ahead. Everybody level (or nobody right) says that; alone, nothing: there's nobody to beat. */
+export function episodeWon(people: { p: Pick<StoryPerson, "name" | "you">; n: number }[], ep: number, done: boolean): string | null {
+  if (people.length < 2) return null;
+  const most = Math.max(...people.map((x) => x.n));
+  const top = people.filter((x) => x.n === most).map((x) => x.p);
+  if (!most) return done ? `Nobody won Episode ${ep}` : null;
+  if (top.length === people.length) return done ? `All level on Episode ${ep}` : "All level so far";
+  return done ? `${listOf(top)} won Episode ${ep}` : `${listOf(top)}${top.length === 1 && top[0].you ? "’re" : top.length > 1 ? " are" : " is"} ahead`;
+}
+
 /** Who's being waited for: about one, or about everything that's still open. */
 export function waitingLine(d: Pick<StoryPage, "accounts" | "items" | "got">, t?: StoryPageItem): string {
   if (t) return answerLine(t, d) ?? "Still open";

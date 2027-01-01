@@ -269,6 +269,8 @@ export interface StoryPage {
   done: string[];
   /** Everybody else in the game who's seen it, by account: who'd be asked. */
   saw: string[];
+  /** Nobody can change what they said any more, so the episode has its winner (words.ts episodeWon). */
+  shut?: true;
   /** Our bot can be asked: no sheet, they just come. */
   bot: boolean;
   /** Our bot's finding their answers, now. */
@@ -350,6 +352,8 @@ export async function storyPage(user: SessionUser, seasonId: string, leagueId: u
   const ep = schedules.get(seasonId)?.episodes.find((e) => e.number === n);
   const view = g.questions.find((x) => x.id === q.id && x.episode === n);
   const saw = seen ? await whoSaw(accounts.filter((a) => a.id !== user.id).map((a) => a.id), seasonId, n) : [];
+  // (Somebody who hasn't watched it may still have theirs to make: whoever's ahead is only ahead.)
+  const late = seen ? await Promise.all(h.state.players.filter((p) => !p.disabled && !p.automated && h.userOf(p.id) && h.userOf(p.id) !== user.id && !saw.includes(h.userOf(p.id)!)).map(async (p) => !StateLogic.AnswerLogic.closed(h.state, q, n, { player: p.id, mark: await seenThrough(h.userOf(p.id)!, seasonId), airAt: ep?.airAt ?? null }))) : [true];
   const mine = (view?.mine && typeof view.mine === "object" ? view.mine : {}) as Record<string, string>;
   const picks = (qid: string) => {
     const out: Record<string, string[]> = {};
@@ -374,6 +378,7 @@ export async function storyPage(user: SessionUser, seasonId: string, leagueId: u
   });
   const all = view?.see ?? [];
   return {
+    ...(late.some(Boolean) ? {} : { shut: true as const }),
     leagueId: id, game: h.game.name, show: header?.name ?? "", art: header?.backdropUrl ?? header?.artUrl ?? null, title: seen ? (ep?.title ?? null) : null, still: seen ? (own.rows[0]?.still ?? null) : null, airAt: ep?.airAt ?? null,
     done: (given?.rows ?? []).filter((r) => all.length && all.every((t) => r.answer?.[t.id])).map((r) => r.player_id), saw,
     book: withBook, you: !h.readOnly, episode: n, moment: seen ? "after" : mark < n - 1 ? "behind" : "before", points: q.points, items,
