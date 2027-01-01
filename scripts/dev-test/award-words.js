@@ -35,7 +35,7 @@ const LAST = /seen it|seen up to|not yet|watched/i;
     ["home", "/home"], ["games-all", "/games"], ["chat-all", "/chat"],
     ["tonight", `${s}/tonight`], ["episodes", `${s}/episodes`], ["games", `${s}/games`], ["chat", `${s}/chat`],
     ["rules", `${s}/games?page=how-it-works`], ["extras", `${s}/games?page=extras`], ["record", `${s}/episodes?page=record&ep=1`], ["watch", `${s}/tonight?page=watch&ep=1`], ["reveal", `${s}/tonight?page=reveal&ep=1`], ["stats", `${s}/episodes?page=stats`],
-    ["backstage", `${s}/backstage`], ["start", `/start?show=${season}`], ["lobbies", `/lobbies/show/${season}`],
+    ["backstage", `${s}/backstage`], ["start", `${s}/games`, "Start a game"], ["lobbies", `/lobbies/show/${season}`],
     ...games.flatMap((g, i) => [[`game${i + 1}`, `${s}/game/${g.id}`], [`game${i + 1}-settings`, `${s}/game/${g.id}?page=game-settings`]]),
   ].filter(([n]) => arg("only", "") === "" || arg("only", "").split(",").includes(n));
   const b = await open({ width, height: 760 });
@@ -57,7 +57,7 @@ const LAST = /seen it|seen up to|not yet|watched/i;
   const others = (await q("SELECT DISTINCT s.name FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE s.kind <> 'awards'")).map((r) => r.name.replace(/^The /, "").toLowerCase()).filter((n) => n.length > 3);
   const note = (where, lines) => lines.filter((l) => WRONG.test(l) && !others.some((n) => l.toLowerCase().includes(n))).filter((l) => !found.has(l) && found.set(l, where));
   const TAPS = 'button:visible, a:visible, [role="button"]:visible, [role="tab"]:visible, [role="switch"]:visible, summary:visible';
-  const go = async (to) => {
+  const load = async (to) => {
     await page.goto(BASE + to, { timeout: 180000, waitUntil: "domcontentloaded" }).catch((e) => broke.push(`${to}: ${e.message.slice(0, 120)}`));
     await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(700);
@@ -68,7 +68,9 @@ const LAST = /seen it|seen up to|not yet|watched/i;
   try {
     const value = encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`);
     await page.context().addCookies([{ name: "better-auth.session_token", value, url: BASE }, { name: "gys_tour", value: "off", url: BASE }]);
-    for (const [name, to] of pages) {
+    for (const [name, to, first] of pages) {
+      // (`first`: what's tapped on it to get there. Start a game is a page over the one you're on.)
+      const go = async (x) => { await load(x); if (first) { await page.getByRole("button", { name: first }).first().click({ timeout: 8000 }).catch(() => broke.push(`${name}: no "${first}" to tap`)); await page.waitForTimeout(1600); } };
       await go(to);
       const base = await says();
       all[name] = base.lines;
