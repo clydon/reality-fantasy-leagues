@@ -215,15 +215,17 @@ export function notifyCastIn(seasonId: string, leagueIds: string[]) {
     );
     if (!rows[0]) return;
     const { rows: games } = await pool.query<{ id: string; name: string; state: LeagueState }>("SELECT id, name, state FROM leagues WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL ORDER BY created_at", [leagueIds]);
-    const theirs = new Map<string, { id: string; name: string }[]>();
+    const theirs = new Map<string, { id: string; name: string; picks: boolean }[]>();
     for (const g of games) {
-      if (StateLogic.gameOf(g.state).get?.by !== "draft" || StateLogic.isDraftStarted(g.state)) continue;
-      for (const u of await leagueMemberUserIds(g.id)) theirs.set(u, [...(theirs.get(u) ?? []), { id: g.id, name: g.name }]);
+      // (Three people for $100 has no draft: a first team to pick, where it starts with the first episode. Later, and it's picked after the one before.)
+      const paid = StateLogic.PaidLogic.on(g.state);
+      if (StateLogic.gameOf(g.state).get?.by !== "draft" || (paid ? (StateLogic.startEpisode(g.state) ?? 1) > 1 : StateLogic.isDraftStarted(g.state))) continue;
+      for (const u of await leagueMemberUserIds(g.id)) theirs.set(u, [...(theirs.get(u) ?? []), { id: g.id, name: g.name, picks: paid }]);
     }
     const w = showWords({ castaway: rows[0].castaway_term, people: rows[0].castaway_plural });
     for (const [userId, gs] of theirs) {
       const names = gs.length > 2 ? `Your ${gs.length} games` : gs.map((g) => g.name).join(" and ");
-      await sendPush(pool, [userId], "gameStarted", { title: `The ${w.people.toLowerCase()} are announced`, body: `${seasonLabel(rows[0])} · ${names} can draft now`, url: "/", next: gs.length === 1 ? `/show/${seasonId}/game/${gs[0].id}` : `/show/${seasonId}/games`, tag: `cast-${seasonId}`, key: `castin:${seasonId}`, seasonId } as Parameters<typeof sendPush>[3], { seasonId });
+      await sendPush(pool, [userId], "gameStarted", { title: `The ${w.people.toLowerCase()} are announced`, body: `${seasonLabel(rows[0])} · ${gs.some((g) => g.picks) ? `Pick your team${gs.length > 1 ? "s" : ""} in ${gs.length > 2 ? names.toLowerCase() : names}` : `${names} can draft now`}`, url: "/", next: gs.length === 1 ? `/show/${seasonId}/game/${gs[0].id}` : `/show/${seasonId}/games`, tag: `cast-${seasonId}`, key: `castin:${seasonId}`, seasonId } as Parameters<typeof sendPush>[3], { seasonId });
     }
   });
 }

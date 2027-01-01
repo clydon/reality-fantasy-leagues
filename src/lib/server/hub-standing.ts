@@ -164,7 +164,8 @@ export function leadOfState(state: LeagueState): NonNullable<GameStanding["lead"
  *  the draft"); one made in secret (a blind draft, an auction's bids: part 15), whether `me`'s sheet is in and whose aren't. Null before
  *  it starts, once it's done, and for a draw. */
 export function draftTurnOf(state: LeagueState, me: string | null): GameStanding["draft"] {
-  if (!StateLogic.isDraftStarted(state)) return null;
+  // (A first team for $100 is nobody's turn, and nobody waits for it: PaidLogic.)
+  if (!StateLogic.isDraftStarted(state) || StateLogic.PaidLogic.on(state)) return null;
   const B = StateLogic.BlindDraftLogic;
   const A = StateLogic.AuctionLogic;
   const S = B.on(state) && !B.isRevealed(state) ? B : A.on(state) && A.ready(state) ? A : null;
