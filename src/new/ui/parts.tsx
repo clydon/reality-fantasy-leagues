@@ -18,6 +18,8 @@ const BTN = {
   must: "bg-chyron text-chyron-foreground",
   /** Optional: an outline on the panel. */
   optional: "bg-card outline-1 -outline-offset-1 outline-input",
+  /** The surer of the two under a question: lighter than the plain one beside it, and never a white block. */
+  lift: "bg-foreground/[.16] text-foreground",
   /** A plain strong action that isn't a duty (bone fill). */
   ink: "bg-foreground text-background",
   /** It clears something for good (the desk's "Clear and save"). */

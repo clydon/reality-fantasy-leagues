@@ -253,7 +253,7 @@ export function StepGuard({
       }, 340);
   };
   /** The reveal's button: moving while its write is under way, "Try again" after a failure. */
-  const revealBtn = (which: "yes" | "recap" | "skip", label: string, run: () => void, data: Record<`data-${string}`, boolean>, tone: "ink" | "optional", className = "") => (
+  const revealBtn = (which: "yes" | "recap" | "skip", label: string, run: () => void, data: Record<`data-${string}`, boolean>, tone: "lift" | "optional", className = "") => (
     <BusyYes
       tone={tone}
       className={className}
@@ -317,7 +317,7 @@ export function StepGuard({
           ) : draft === next ? (
             <>
               {failed}
-              {revealBtn("yes", `Yes, ${epName(show.words, next, "tag")}`, () => void finish(next), { "data-step-guard-yes": true }, "ink")}
+              {revealBtn("yes", `Yes, ${epName(show.words, next, "tag")}`, () => void finish(next), { "data-step-guard-yes": true }, "lift")}
             </>
           ) : (
             <>
@@ -327,7 +327,7 @@ export function StepGuard({
                   : `${runOf(show.words, next, draft)}: recap each in turn, or skip to ${epName(show.words, draft, "short")}'s.`}
               </p>
               {failed}
-              {revealBtn("recap", play ? `Reveal ${runOf(show.words, next, draft)} in turn` : `Recap ${runOf(show.words, next, draft)}`, () => void finish(draft, next), { "data-step-recap": true }, "ink")}
+              {revealBtn("recap", play ? `Reveal ${runOf(show.words, next, draft)} in turn` : `Recap ${runOf(show.words, next, draft)}`, () => void finish(draft, next), { "data-step-recap": true }, "lift")}
               {revealBtn("skip", `Skip to ${epName(show.words, draft, "tag")}`, () => void finish(draft, draft), { "data-step-skip": true }, "optional")}
             </>
           )}
@@ -349,7 +349,7 @@ export function StepGuard({
           ))}
           {failed}
           <div className="mt-2 flex gap-2">
-            {revealBtn("yes", `Yes, ${epName(show.words, next, "tag")}`, () => void finish(next), { "data-step-guard-yes": true }, "ink", "min-w-0 flex-1")}
+            {revealBtn("yes", `Yes, ${epName(show.words, next, "tag")}`, () => void finish(next), { "data-step-guard-yes": true }, "lift", "min-w-0 flex-1")}
             {more && (
               <Btn
                 className="flex-none"
