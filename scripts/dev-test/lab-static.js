@@ -5,6 +5,9 @@
 //   node scripts/dev-test/lab-static.js <lab> [--art=<folder>]
 //       writes .ui-atlas/<lab>/lab/{index.html,lab.js,lab.css}; `--art`: a folder of local show pictures, copied beside it as art/ (never committed)
 //
+// A lab that draws one of the app's own parts differently has a swap.json beside its lab.tsx ({ "src/new/sports/field-motion.js": "field.js" }): everything the lab uses of the app gets
+// the lab's file in its place, and the app's isn't touched. A lab.css beside it goes after the app's styles. `build({ small: true })`: as the live site is made, for a page that's sent to somebody.
+//
 // Also a module: `const lab = require("./lab-static")("whos-won"); await lab.build({ art }); const s = await lab.serve(); s.url; s.close()` answers the page,
 // its files and public/ on a port of its own (whos-won-shots.js uses it). Needs the internet for the app's font.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
@@ -36,12 +39,30 @@ const stub = {
   },
 };
 
+/** The app's parts a lab has its own of. */
+const swaps = (name) => {
+  const dir = path.join(root, "src", "new", "dev", name), list = path.join(dir, "swap.json");
+  const own = fs.existsSync(list) ? Object.entries(JSON.parse(fs.readFileSync(list, "utf8"))).map(([from, to]) => [path.join(root, from), path.join(dir, to)]) : [];
+  return {
+    name: "swaps",
+    setup(b) {
+      for (const [from, to] of own) {
+        const file = path.basename(from).replace(/\.\w+$/, "");
+        b.onResolve({ filter: new RegExp(`(^|/)${file}(\\.\\w+)?$`) }, (a) => {
+          const at = a.path.startsWith("@/") ? path.join(root, "src", a.path.slice(2)) : path.resolve(a.resolveDir, a.path);
+          return at.replace(/\.\w+$/, "") === from.replace(/\.\w+$/, "") ? { path: to } : undefined;
+        });
+      }
+    },
+  };
+};
+
 module.exports = function labOf(name) {
   if (!fs.existsSync(path.join(root, "src", "new", "dev", name, "lab.tsx"))) throw new Error(`No lab at src/new/dev/${name}/lab.tsx`);
   const base = path.join(root, ".ui-atlas", name);
   const out = path.join(base, "lab");
 
-  async function build({ art } = {}) {
+  async function build({ art, small = false } = {}) {
     const esbuild = require("esbuild");
     const postcss = require("postcss");
     const tailwind = require("@tailwindcss/postcss");
@@ -58,12 +79,15 @@ module.exports = function labOf(name) {
       format: "iife",
       jsx: "automatic",
       alias: { "@": path.join(root, "src"), "@db": path.join(root, "db") },
-      define: { "process.env.NODE_ENV": '"development"', "process.env": "{}" },
+      define: { "process.env.NODE_ENV": small ? '"production"' : '"development"', "process.env": "{}" },
+      minify: small,
       loader: { ".js": "jsx" },
-      plugins: [stub],
+      plugins: [swaps(name), stub],
       logLevel: "error",
     });
-    const css = await postcss([tailwind()]).process(`${read("src/app/globals.css")}\n${read("src/app/(new)/new.css").replaceAll("../../new/", "../new/")}`, { from: path.join(root, "src", "app", "globals.css"), to: path.join(out, "lab.css") });
+    const own = path.join(root, "src", "new", "dev", name, "lab.css");
+    const styles = fs.existsSync(own) ? fs.readFileSync(own, "utf8").replace(/@import "([^"]+)";/g, (_, f) => fs.readFileSync(path.join(path.dirname(own), f), "utf8")) : "";
+    const css = await postcss([tailwind()]).process(`${read("src/app/globals.css")}\n${read("src/app/(new)/new.css").replaceAll("../../new/", "../new/")}\n${styles}`, { from: path.join(root, "src", "app", "globals.css"), to: path.join(out, "lab.css") });
     fs.writeFileSync(path.join(out, "lab.css"), css.css);
     fs.writeFileSync(
       path.join(out, "index.html"),
