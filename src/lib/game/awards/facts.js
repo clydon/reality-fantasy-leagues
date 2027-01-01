@@ -1,0 +1,156 @@
+// What a nominee knows about itself (docs/PLAN-award-shows.md, section 3): a picture, one thing to play, what you know them from, who's in it, where to watch. Worked out here from what TMDB, Apple
+// and YouTube answer; src/lib/server/award-facts.ts asks them. Nothing here is about any one ceremony, and nothing in it ever says who won.
+//
+// Plain CommonJS, pure. tests/award-facts.test.js, whose answers are made up.
+
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, like the formats */
+const { plain, same, sameTitle } = require('./names.js');
+
+const list = (v) => (Array.isArray(v) ? v : []);
+const IMG = 'https://image.tmdb.org/t/p/';
+const img = (path, size) => (typeof path === 'string' && /^\/[\w.-]+$/.test(path) ? `${IMG}${size}${path}` : null);
+const yearOf = (x) => Number(String((x && (x.release_date || x.first_air_date)) || '').slice(0, 4)) || null;
+const titleOf = (x) => (x && (x.title || x.name)) || '';
+
+/** A video about the awards, or about the film and not of it: never shown beside a nominee, since its title alone can say who won. */
+const ABOUT = /\b(?:wins?|won|winners?|winning|victory|accepts?|accepting|acceptance|speech(?:es)?|award(?:s|ed)?|oscars?|emmys?|grammys?|globes?|tonys?|baftas?|nominat\w*|nominees?|press room|red carpet|backstage|q ?and ?a|q a|interviews?|conversation|talks?|explains?|answers?|reacts?|reaction|behind the scenes|making of|featurette|premieres?|podcast|junket|closet|on sale|tickets)\b/;
+/** A trailer's no scene: there's a place for it already. */
+const TRAILER = /\b(?:trailer|teaser|tv spot|spot|promo|announcement|sneak peek)\b/;
+const talksAbout = (title) => ABOUT.test(plain(title));
+const LITTLE = new Set(['the', 'and', 'her', 'his', 'self', 'young', 'old', 'man', 'woman', 'mrs', 'miss', 'captain', 'doctor', 'king', 'queen', 'father', 'mother', 'mom', 'dad']);
+const wordsOf = (s) => plain(s).split(' ').filter((w) => w.length > 2 && !LITTLE.has(w));
+
+/** Whether a video is surely a scene of theirs, by its own title: it names them, their part or what it's from, and it isn't about anything else. */
+function sceneOf(title, { name = '', part = '', from = '' }) {
+  const t = ` ${plain(title)} `;
+  if (!t.trim() || talksAbout(title) || TRAILER.test(t)) return false;
+  const last = wordsOf(name).pop();
+  const has = (w) => !!w && t.includes(` ${w} `);
+  return has(last) || wordsOf(part).some(has) || (!!plain(from) && t.includes(` ${plain(from)} `));
+}
+/** As above, and it's about them and not only the film: what a list of a film's scenes is chosen from. */
+const sceneIsTheirs = (title, who) => sceneOf(title, { ...who, from: '' });
+
+/** What YouTube says of a video (its oEmbed), as it's kept: { youtube, title, by }, or null when it isn't one of theirs to show. A video that's gone, or can't be played in a page, has no answer. */
+function checkedScene(id, said, who) {
+  if (!said || typeof said.title !== 'string' || typeof said.author_name !== 'string' || !/^[\w-]{11}$/.test(id || '')) return null;
+  return sceneOf(said.title, who) ? { youtube: id, title: said.title.slice(0, 200), by: said.author_name.slice(0, 100) } : null;
+}
+
+/** The one trailer worth showing: official, in English, the trailer before the teaser, the newest of equals. */
+function trailerOf(videos) {
+  const worth = (v) => (v.type === 'Trailer' ? 4 : 2) + (v.official ? 2 : 0) + (/official trailer/i.test(v.name || '') ? 1 : 0);
+  const v = list(videos).filter((x) => x.site === 'YouTube' && ['Trailer', 'Teaser'].includes(x.type) && /^[\w-]{11}$/.test(x.key || '') && (!x.iso_639_1 || x.iso_639_1 === 'en') && !talksAbout(x.name))
+    .sort((a, b) => worth(b) - worth(a) || String(b.published_at || '').localeCompare(String(a.published_at || '')))[0];
+  return v ? { youtube: v.key, title: String(v.name || '').slice(0, 200) } : null;
+}
+/** Its scenes, the official ones first: what an actor's own is looked for in. */
+const scenesOf = (videos) => list(videos).filter((x) => x.site === 'YouTube' && x.type === 'Clip' && /^[\w-]{11}$/.test(x.key || '') && !talksAbout(x.name) && !TRAILER.test(plain(x.name)))
+  .sort((a, b) => Number(!!b.official) - Number(!!a.official)).slice(0, 20).map((v) => ({ youtube: v.key, title: String(v.name || '').slice(0, 200) }));
+
+/** A line about it that says what it's won or been up for: left out, since it's read beside tonight's. */
+const noAwards = (s) => (typeof s === 'string' && s && !/\b(?:academy award|oscars?|golden globes?|emmys?|grammys?|tony awards?|baftas?|palme d.or|award[- ]winning|best picture)\b/i.test(s) ? s : null);
+/** A film or a show from TMDB, as it's kept. `k`: 'movie' or 'tv'. */
+function workFrom(k, x) {
+  if (!x || !x.id) return null;
+  const votes = (l) => list(l).filter((i) => i.file_path).sort((a, b) => (b.vote_average || 0) * Math.log(2 + (b.vote_count || 0)) - (a.vote_average || 0) * Math.log(2 + (a.vote_count || 0)));
+  const cast = k === 'tv' && x.aggregate_credits ? list(x.aggregate_credits.cast).map((c) => ({ ...c, character: (list(c.roles)[0] || {}).character })) : list(x.credits && x.credits.cast);
+  const us = (x['watch/providers'] && x['watch/providers'].results && x['watch/providers'].results.US) || {};
+  const on = (l) => list(l).slice(0, 5).map((p) => ({ name: p.provider_name, logo: img(p.logo_path, 'w92') }));
+  const imdb = (x.external_ids && x.external_ids.imdb_id) || x.imdb_id || null;
+  return {
+    is: k === 'tv' ? 'show' : 'film',
+    tmdb: x.id,
+    name: titleOf(x),
+    year: yearOf(x),
+    minutes: x.runtime || null,
+    line: noAwards(x.tagline),
+    about: noAwards(x.overview),
+    picture: img(x.poster_path, 'w500'),
+    still: img((votes(list(x.images && x.images.backdrops).filter((b) => !b.iso_639_1))[0] || {}).file_path || x.backdrop_path, 'w1280'),
+    lettering: img((votes(list(x.images && x.images.logos).filter((l) => /\.png$/.test(l.file_path || '')))[0] || {}).file_path, 'w500'),
+    trailer: trailerOf(x.videos && x.videos.results),
+    scenes: scenesOf(x.videos && x.videos.results),
+    cast: cast.slice(0, 12).map((c) => ({ id: c.id, name: c.name, part: c.character || null, picture: img(c.profile_path, 'w185') })),
+    // JustWatch's, through TMDB: whoever shows it says so right beside it.
+    watch: { from: 'JustWatch', stream: on(us.flatrate), free: on([...list(us.free), ...list(us.ads)]), rent: on(us.rent), link: typeof us.link === 'string' && /^https:\/\/www\.themoviedb\.org\//.test(us.link) ? us.link : null },
+    imdb: /^tt\d+$/.test(imdb || '') ? `https://www.imdb.com/title/${imdb}/` : null,
+    link: `https://www.themoviedb.org/${k}/${x.id}`,
+  };
+}
+
+const THEMSELVES = /\b(?:self|himself|herself|themselves|themself|host|guest|archive footage|presenter|performer|musical guest)\b/i;
+/** News, talk shows and daily soaps are nothing you'd know somebody from. */
+const NOT_A_PART = new Set([10763, 10766, 10767]);
+const MADE = new Set(['Director', 'Writer', 'Screenplay', 'Original Music Composer', 'Director of Photography', 'Editor', 'Costume Design', 'Creator', 'Producer']);
+/**
+ * What somebody who's seen nothing might know them from: their best-known parts, never what they're up for tonight (`not`: TMDB's own numbers, "movie:1"). By how many people have rated it and how
+ * much of it was theirs, so it's Mamma Mia! and not one line in a bigger film.
+ */
+function knownFrom(person, not = []) {
+  const c = (person && person.combined_credits) || {};
+  const mostly = person && person.known_for_department;
+  const seen = new Set(not);
+  const made = [];
+  const add = (x, part, share) => {
+    if (!titleOf(x) || x.adult || list(x.genre_ids).some((g) => NOT_A_PART.has(g))) return;
+    made.push({ id: `${x.media_type}:${x.id}`, name: titleOf(x), year: yearOf(x), part: part || null, picture: img(x.poster_path, 'w185'), n: (x.vote_count || 0) * share });
+  };
+  for (const x of list(c.cast)) {
+    if (THEMSELVES.test(x.character || '') || (mostly !== 'Acting' && !x.character)) continue;
+    add(x, x.character, (x.media_type === 'tv' ? 1.6 * Math.min(1, (x.episode_count || 1) / 8) : x.order <= 2 ? 1 : x.order <= 5 ? 0.7 : x.order <= 10 ? 0.35 : 0.1) * (mostly === 'Acting' ? 1 : 0.5));
+  }
+  for (const x of list(c.crew)) if (MADE.has(x.job)) add(x, x.job, mostly === 'Acting' ? 0.25 : x.job === 'Producer' ? 0.4 : 1);
+  return made.sort((a, b) => b.n - a.n).filter((x) => x.n > 0 && !seen.has(x.id) && !!seen.add(x.id)).slice(0, 6).map(({ n, ...x }) => (void n, x));
+}
+function personFrom(x) {
+  if (!x || !x.id) return null;
+  const imdb = (x.external_ids && x.external_ids.imdb_id) || x.imdb_id || null;
+  // Every one that's worth it, in order: which of them is tonight's is a question for the night that asks (knownTonight).
+  return { is: 'person', tmdb: x.id, name: x.name, picture: img(x.profile_path, 'h632'), does: x.known_for_department || null, from: x.place_of_birth || null, known: knownFrom(x), imdb: /^nm\d+$/.test(imdb || '') ? `https://www.imdb.com/name/${imdb}/` : null, link: `https://www.themoviedb.org/person/${x.id}` };
+}
+/** The three to show, without what they're up for tonight. */
+const knownTonight = (person, upFor = []) => list(person && person.known).filter((k) => !upFor.includes(k.id)).slice(0, 3);
+
+/** TMDB's answer to a search by name: the one with that very title, out by that night and not long before it. { k, id } or null: a wrong film's worse than none.
+ * @param {any[]} results
+ * @param {string} name
+ * @param {{ year: number, kind?: string | null }} o */
+function workNamed(results, name, { year, kind = null }) {
+  const hits = list(results).filter((x) => ['movie', 'tv'].includes(x.media_type) && (same(titleOf(x), name) || same(x.original_title || x.original_name || '', name)) && (kind !== 'show' || x.media_type === 'tv') && (kind !== 'film' || x.media_type === 'movie'));
+  const near = hits.filter((x) => ((y) => y && (x.media_type === 'tv' ? y <= year : y <= year && y >= year - 2))(yearOf(x)));
+  const best = near.sort((a, b) => (b.popularity || 0) - (a.popularity || 0))[0];
+  return best ? { k: best.media_type, id: best.id } : null;
+}
+/** A person by name: only where one of that name is far better known than the next, or there's only one. */
+function personNamed(results, name) {
+  const hits = list(results).filter((x) => same(x.name, name)).sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+  return hits.length && (hits.length === 1 || (hits[0].popularity || 0) > 4 * (hits[1].popularity || 0)) ? hits[0].id : null;
+}
+/** Somebody in a film's own credits, by name: { id, part } or null. */
+function personIn(x, name) {
+  const cast = [...list(x && x.credits && x.credits.cast), ...list(x && x.aggregate_credits && x.aggregate_credits.cast)];
+  const crew = [...list(x && x.credits && x.credits.crew), ...list(x && x.aggregate_credits && x.aggregate_credits.crew)];
+  const c = cast.find((p) => same(p.name, name));
+  if (c) return { id: c.id, part: c.character || (list(c.roles)[0] || {}).character || null };
+  const w = crew.find((p) => same(p.name, name));
+  return w ? { id: w.id, part: null } : null;
+}
+
+/**
+ * A song or an album from Apple's search. Its terms: thirty seconds played and never kept, a link to its store beside it, "provided courtesy of iTunes". Both its name and its artist have to be the
+ * ones asked for: a cover band's is worse than none. `who` empty (a song from a film): its name alone, and the film's in the album's.
+ */
+function musicFrom(results, { name, who = '', from = '', album = false }) {
+  const first = (s) => plain(s).split(/ (?:and|featuring|feat|ft|with|x) /)[0];
+  const r = list(results).find((x) => {
+    const title = album ? x.collectionName : x.trackName;
+    if (!title || !sameTitle(String(title).replace(/\s*[([](?:feat|ft|with|from|deluxe|explicit|single|original)\b.*$/i, '').replace(/ - (?:single|ep)$/i, ''), name)) return false;
+    return who ? plain(who).includes(first(x.artistName)) || plain(x.artistName).includes(first(who)) : !!from && plain(x.collectionName).includes(plain(from));
+  });
+  if (!r) return null;
+  const at = (u) => (typeof u === 'string' && /^https:\/\/[\w.-]+\.(?:apple|mzstatic)\.com\//.test(u) ? u : null);
+  return { is: album ? 'album' : 'song', apple: album ? r.collectionId : r.trackId, name: album ? r.collectionName : r.trackName, artist: r.artistName || null, picture: at(String(r.artworkUrl100 || '').replace('100x100', '600x600')), play: at(r.previewUrl), link: at(album ? r.collectionViewUrl : r.trackViewUrl), courtesy: 'iTunes' };
+}
+
+module.exports = { talksAbout, sceneOf, sceneIsTheirs, checkedScene, trailerOf, scenesOf, workFrom, personFrom, knownFrom, knownTonight, workNamed, personNamed, personIn, musicFrom };

@@ -1,0 +1,19 @@
+{{Infobox award| name = 9th Footlight Awards| date = {{start date|2027|6|6}} | network = CBN }}
+{| class="wikitable"
+|-
+! style="background:#EEDD82" | [[Footlight Award for Best Play|Best Play]]
+! style="background:#EEDD82" | Best Actor in a Play
+|-
+| valign="top" |
+* '''''The Glass Stair''''' – Mo Pike
+** ''Under the Yew'' – Nan Reed
+| valign="top" |
+* '''Oz Tarn – ''The Glass Stair'' as Himself'''
+** Pip Lowe – ''Under the Yew'' as Tom
+|-
+! [[Footlight Award for Best Album|Best Cast Album]]
+|-
+|
+* ''[[Stair Songs|'''Stair Songs''']]''
+** ''Yew and Me''
+|}
