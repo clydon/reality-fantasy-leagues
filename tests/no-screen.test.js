@@ -28,6 +28,7 @@ const HAS = {
   askedChange: { spec: put("shakeup", "ok", "maker", "outlast"), row: "season", change: "shakeup", control: "ok" },
   share: { spec: C.applyChange(gameOf("fantasy"), "share", people), row: "who", change: "share" },
   roles: { spec: gameOf("traitors"), row: "twists", change: "traitors" },
+  paid: { spec: { preset: "weekly-lineup", get: { by: "draft", each: 3, order: "blind", own: "shared", budget: { total: 100, holds: "paid" } }, count: { best: 3 }, span: { from: pg.from, to: null } } },
 };
 
 test("each held choice is a game the engine plays, refused for a new one with why, and still shown on a game that has it", () => {
@@ -68,13 +69,13 @@ test("the bot isn't told of them, and a game asked for by name says it isn't rea
   assert.equal(M.controlOf("teams", "made"), null);
   assert.equal(M.controlOf("shakeup", "ok"), null);
   assert.equal(O.build({ base: "fantasy", changes: [{ id: "teams", controls: { made: "choose" } }] }, people).ok, false);
-  for (const [key, v] of [["card.from", "host"], ["rank.teams.made", "choose"], ["extras.changes.ok", "vote"], ["get.keep.cost", "place"], ["score.roles.on", "out"], ["score.roles.reveal", "end"]]) assert.equal(Manual.plays(key, v, "show"), false, key);
+  for (const [key, v] of [["card.from", "host"], ["rank.teams.made", "choose"], ["extras.changes.ok", "vote"], ["get.keep.cost", "place"], ["get.budget.holds", "paid"], ["score.roles.on", "out"], ["score.roles.reveal", "end"]]) assert.equal(Manual.plays(key, v, "show"), false, key);
   const asked = Small.checkOrder("fit: sure\nbase: host\nsaid: host | take turns asking\nend", pg, "take turns asking the questions");
   assert.deepEqual([asked.result.state, asked.result.meant.base, asked.result.meant.state], ["cantYet", "host", "coming"]);
 });
 
 test("a typed game keeps the rest where it still plays without one", () => {
-  for (const id of ["chosenTeams", "keepers", "askedChange", "share", "roles"]) {
+  for (const id of ["chosenTeams", "keepers", "askedChange", "share", "roles", "paid"]) {
     const { spec, out } = withoutHeld(HAS[id].spec);
     assert.equal(noScreen(spec), null, id);
     assert.deepEqual(S.specProblems(spec, { ...pg.ctx, couch: 6 }), [], id);
