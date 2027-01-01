@@ -776,7 +776,8 @@ Beside it:
   or `back` (all back in).
 - **Head to head's own** (`matchups`): `playoffs: { teams, from? }` (the top 2 to 8, a round an episode over the game's last
   episodes); `odd: median | bye` (with an odd number of you, who the round robin leaves out plays the median or sits out);
-  `quiet`: `skip` or `tie` (a night nobody scores).
+  `quiet`: `skip` or `tie` (a night nobody scores); `tie`: `half` or `season` (a level game: half a win each, or to whoever has more
+  points this season). A league that says nothing plays `half`, as every one made before January 1, 2027 does; a new one is made with `season`.
 - **Teams of players** `teams: { of, made, score, unplaced, names }`: the couch split into 2 to 6 teams, `made: draw` (at random
   at the start, the default) or `choose`; a team's points its members' `mean` (the default) or `sum`; someone on no team goes
   onto the `smallest` or `none`. A draft, a game of questions or a pool (C2 part 4b), ranked by total or head to head; a draft's
@@ -872,6 +873,7 @@ carries from the start, and no game waits for a person:
 | A night nobody goes home, at a cut | `rank.cut[].quiet` | `cut`, `skip` |
 | An exclusive draft that no longer covers every pick (a later stage) | (by itself) | played shared |
 | Head to head with an odd number | `rank.odd` | `median`, `bye` |
+| A level game, head to head on points | `rank.tie` | `half`, `season` |
 | A week two or more top (weeks won) | `rank.ties` | `all`, `split`, `none` |
 | A week nobody scores in (a quiet night, a format change voiding it) | (by itself) | won by nobody |
 | A pick of several when fewer can be picked (a cycle's blocks, few left) | (by itself) | fewer picks; the rest score nothing |
