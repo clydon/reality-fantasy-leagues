@@ -11,11 +11,12 @@
 //
 // Speed (a cheap phone, a dozen in a room): everything that moves is a transform or an opacity handed to the browser once (CSS here, table.css; element.animate in moves.ts), so nothing's
 // drawn again while it plays, and it's drawn once as it's told however much happens after.
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Check, Minus } from "lucide-react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Check } from "lucide-react";
 import { pileOf, SIZES, sumOf, winOf } from "@/lib/sports/call-points";
 import { Avatar } from "../../ui/bars";
-import { Chip, type ChipKind } from "../../ui/chip";
+import type { ChipKind } from "../../ui/chip";
+import { Disc, TakeBack, useNoSlip } from "../../ui/chip-tray";
 import { TeamMark } from "../parts";
 import { flyHome, sweep, tossed, type Was } from "./moves";
 import { TOLD } from "./told";
@@ -115,32 +116,6 @@ export const kindIn = (sizes: readonly number[], bet: number): ChipKind => (bet 
 export const ground = (c: string | null | undefined) => `color-mix(in oklab, ${c && c !== "000000" ? `#${c}` : "#3d4452"} 58%, #0a0d14)`;
 const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
 
-/** A chip you could pick up: the app's own (ui/chip.tsx) with the edge it stands on. `face`: whose it is, in place of its number; with no `kind`, a face to put down and nothing on it. */
-export function Disc({ size, kind, n, face }: { size: number; kind: ChipKind | null; n?: number; face?: ReactNode }) {
-  const inset = size * (kind == null ? 0.07 : 0.155);
-  return (
-    <span className="relative block" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 32 32" width={size} height={size} className="absolute inset-0 block overflow-visible" aria-hidden>
-        <circle cx={16} cy={18.8} r={16} fill={kind == null ? "#5d6880" : `color-mix(in oklab, ${COLOUR[kind]} 52%, black)`} />
-        {kind == null ? (
-          <circle cx={16} cy={16} r={16} fill="#dfe5ef" />
-        ) : (
-          <path d="M10.500 31.200L12 34A16 16 0 0 0 20 34L21.500 31.200ZM1.500 23.800L2.600 27.300 6 31.300 5 26.800ZM30.500 23.800L29.400 27.300 26 31.300 27 26.800Z" fill="#fff" fillOpacity=".55" />
-        )}
-      </svg>
-      {kind != null && (
-        <span className="absolute inset-0">
-          <Chip size={size} kind={kind} n={face ? undefined : n} />
-        </span>
-      )}
-      {face && (
-        <span className="absolute overflow-hidden rounded-full" style={{ inset }}>
-          {face}
-        </span>
-      )}
-    </span>
-  );
-}
 type Person = { who: string; name: string; bot?: boolean };
 /** Somebody's, face up. */
 export const Theirs = ({ x, s, bet = null }: { x: Person; s: number; bet?: number | null }) => {
@@ -148,17 +123,6 @@ export const Theirs = ({ x, s, bet = null }: { x: Person; s: number; bet?: numbe
   const kind = bet ? kindIn(three, bet) : null;
   return <Disc size={s} kind={kind} face={<Avatar id={x.who} name={x.name} size={Math.ceil(s * (kind == null ? 0.86 : 0.69))} bot={x.bot} />} />;
 };
-/** Two taps nearer than this are a slip of one thumb: two 20s take longer than that to mean. */
-const SLIP_MS = 120;
-const useOnce = () => {
-  const last = useRef(0);
-  return useCallback((f: () => void) => {
-    const [now, was] = [Date.now(), last.current];
-    last.current = now;
-    if (now - was >= SLIP_MS) f();
-  }, []);
-};
-
 /** Where the k-th of `of` stands on a side: up to four large; more, smaller and in two rows, the first of them in front; never past its end, and never on the words over them. `four`: beside the answer,
  *  from the far end. Yours is the first, and stands lowest: it's the one that grows (RISE). `most`: how many the fullest side has, so a
  *  chip's the same size on every side (a chip's size reads as how much was bet on it). `face`: there's a player's picture at the end of it, which the row stops short of: yours whole and in front, the rest
@@ -227,7 +191,7 @@ function Laid(p: TableProps) {
   const room = Math.min(left, p.most ?? three[2]) - down;
   const sizes = points && open && left > 0 ? three : [];
   const free = (p.waiting ?? []).filter((w) => !on.some((x) => x.who === w.who));
-  const once = useOnce();
+  const once = useNoSlip();
   const back = open && p.onBack ? () => once(p.onBack!) : undefined;
   const mine = you && answers.find((a) => a.value === you.answer);
   const would = mine?.pc != null && bet ? winOf(bet, mine.pc) : null;
@@ -292,7 +256,7 @@ function Laid(p: TableProps) {
               {!you && pile.length > 0 && (
                 <button type="button" data-in-hand={down} data-pile-back onClick={back} aria-label={`${down} in your hand. Take ${pile[pile.length - 1]} back`} className="nd-press flex h-12 flex-none items-center gap-1.5 px-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
                   <b className="type-num text-num-lead leading-none">{down}</b>
-                  <Back />
+                  <TakeBack />
                 </button>
               )}
               {!p.words && you && points && left > 0 && p.onChip && (
@@ -334,13 +298,6 @@ function Laid(p: TableProps) {
     </div>
   );
 }
-
-/** That a tap takes one back. */
-const Back = ({ className = "", style }: { className?: string; style?: CSSProperties }) => (
-  <span aria-hidden style={style} className={`grid size-4 place-items-center rounded-full bg-foreground text-background ${className}`}>
-    <Minus className="size-3" strokeWidth={3.5} />
-  </span>
-);
 
 /** A chip in the tray: a tap puts it on what's tapped already, or in your hand for what's tapped next; a flick up throws it, at whichever side it was thrown. `usual`: what one tap on an answer puts
  *  there. `full`: there's no room for it. */
@@ -416,7 +373,7 @@ function Mine({ x, pile, s, to, tall, told, paid, onBack }: { x: OnTable; pile: 
       <i aria-hidden className="absolute -inset-x-1.5 -bottom-1.5 block" style={{ top: -6 - top * lift }} />
       {body}
       {/* Under what it wins, never on it. */}
-      <Back className="absolute -right-1.5 z-10" style={{ top: 5 - top * lift }} />
+      <TakeBack className="absolute -right-1.5 z-10" style={{ top: 5 - top * lift }} />
     </button>
   );
 }

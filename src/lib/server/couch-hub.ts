@@ -23,6 +23,7 @@ import { finalStandingAt, gameStanding, movesOf, standingAt } from "./hub-standi
 import { aloneEnd, andList, cardWords, countsWords, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, lineWords, seasonWinnerWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
 import { sportMatch } from "@/lib/game/match-words";
 import { nextCut } from "@/lib/game/game-twists";
+import { inShowWords, ONE_NIGHT, showWords } from "@/lib/game/show-words";
 import { cutRule, cutSide } from "@/lib/game/cut-stand";
 import { waitsOnWords } from "@/lib/game/still-to-watch";
 import { seasonMarks } from "./marks";
@@ -261,6 +262,11 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   };
   const second = rows.filter((r) => r.place === 2);
   const end: EndIn | null = !over ? null : { winners: top.map((r) => (r === me ? "You" : r.name)), you: me ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null, how, second: second.length === 1 ? second[0].name : null, ...(alone ? { alone: alone.line } : {}), coop: g.coop ?? null, teams };
+  // An award show's is one night: its games start with the show, and nothing in them is a finale.
+  if (g.oneNight) {
+    const say = <T extends string | undefined>(x: T) => (x === undefined ? x : inShowWords(x, showWords({ episode: ONE_NIGHT }))) as T;
+    return { glance: { ...glance, line: say(glance.line), fact: say(glance.fact) }, lead: say(words.line), out: gone, end };
+  }
   return { glance, lead: words.line, out: gone, end };
 }
 

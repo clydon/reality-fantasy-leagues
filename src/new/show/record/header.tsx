@@ -22,7 +22,8 @@ import { overPages, turning, useSlides } from "./beside";
 import { FixButton } from "./fixing";
 import { usePickedEpisode } from "./pick";
 import { seasonTail } from "@/lib/game/season-name.js";
-import { epName } from "@/lib/game/show-words";
+import { epTitle } from "@/lib/game/show-words";
+import { useSay } from "../say";
 
 /** The episode the tab is on, for the header and the page alike: your last one to begin with, or before you've seen any, the first out. Until the
  *  show's own reads are in (no `lab`), by your mark as Home has it: which episode to ask for beside them (ahead.ts). And the last with a page. */
@@ -34,12 +35,13 @@ export function useEpisodeOn(seasonId: string, show: ShowData, lab: Lab | null):
 
 /** What stands beside an episode's number: its day, and that its results are only the early ones. */
 export function useEpisodeLine(show: ShowData, n: number, titled: boolean): string {
+  const say = useSay();
   const row = show.episodes?.episodes.find((e) => e.number === n);
   const seen = row?.status === "seen" || !!row?.watched;
   const final = useFinalLine(row?.stage, row?.finalAt);
   const at = row?.airAt ?? (show.upNext?.number === n ? show.upNext.airAt : null);
   const early = seen && row?.stage === "early" ? (final && /^Final results by/.test(final) ? `Early results · final ${final.slice("Final results ".length)}` : "Early results") : null;
-  return [titled ? `Episode ${n}` : null, aired(at)?.replace(",", ""), early].filter(Boolean).join(" · ");
+  return [titled ? `${say.Ep(n)}` : null, aired(at)?.replace(",", ""), early].filter(Boolean).join(" · ");
 }
 
 export function EpisodesHeader({ show, lab, back, menu, chip, line }: { show: ShowData; lab: Lab | null; back: { label: string; onClick: () => void }; menu?: ReactNode; chip?: ReactNode; line?: ReactNode }) {
@@ -94,7 +96,7 @@ function EpisodeTitle({ show, lab, n, at }: { show: ShowData; lab: Lab; n: numbe
   const H = at ? "p" : "h1";
   return (
     <div data-title={n} aria-hidden={at !== 0 || undefined} inert={at !== 0} style={standAt(at)} className="px-4 pt-5">
-      <H tabIndex={at ? undefined : -1} className="type-title text-headline-card outline-none [text-wrap:balance]">{name ?? epName(show.words, n, "long")}</H>
+      <H tabIndex={at ? undefined : -1} className="type-title text-headline-card outline-none [text-wrap:balance]">{name ?? epTitle(show.words, n, "long")}</H>
       <div className="mt-1.5 flex min-h-11 items-center gap-3">
         <p className="type-row min-w-0 flex-1 font-medium text-white/85">{words}</p>
         {/* Results you've seen, on your own couch: anyone may say one's wrong. */}

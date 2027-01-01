@@ -14,6 +14,7 @@ import { Sheet } from "../../ui/sheet";
 import { useOnScreen } from "../../ui/swipe-pages";
 import { BingoResults } from "../bingo";
 import { CallResults } from "../calls";
+import { looksUp } from "../coming";
 import { CouchMomentsCard } from "../couch-moments";
 import { openEpisodeAsk } from "../episode-ask";
 import { GameLine } from "../episodes";
@@ -28,6 +29,7 @@ import { fixedBy } from "./fixes";
 import { Stands } from "./moment-sheet";
 import type { Ctx } from "./pieces";
 import { seasonTail } from "@/lib/game/season-name.js";
+import { useSay } from "../say";
 
 function FootRow({ icon: Icon, small, children, ...rest }: { icon: typeof Play; small?: string | null; children: ReactNode } & ComponentProps<"button">) {
   return (
@@ -82,6 +84,7 @@ function FootHeld({ ref }: { ref?: Ref<HTMLDivElement> }) {
   );
 }
 function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
+  const say = useSay();
   const show = ctx.show;
   const seasonId = show.header!.seasonId;
   const couchId = show.couch?.id ?? null;
@@ -118,7 +121,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
   return (
     <>
       {/* The couch's own, only when there's something in them. */}
-      <CallsOn seasonId={seasonId} couchId={couchId} n={n} title={`Ep ${n}`} calls={calls} />
+      <CallsOn seasonId={seasonId} couchId={couchId} n={n} title={`${say.Ep(n, "short")}`} calls={calls} />
       {plays && (
         <div className="px-4">
           <CouchMomentsCard seasonId={seasonId} couchId={couchId} episode={n} />
@@ -133,7 +136,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
         )}
         {fixes.length + corrections.length > 0 && (
           <FootRow icon={History} data-foot-changes={fixes.length + corrections.length} small={[going && `${going} being checked`, made && `${made} ${made === 1 ? "change" : "changes"}`, rulings && `${rulings} ${rulings === 1 ? "house ruling" : "house rulings"}`].filter(Boolean).join(" · ") || "Nothing changed"} onClick={() => setChanges(true)}>
-            Changes to this episode
+            {say.one ? "Changes" : "Changes to this episode"}
           </FootRow>
         )}
         {/* (An episode with nothing in yet, of a show nobody plays, has nothing to go through again.) */}
@@ -143,16 +146,16 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
           </FootRow>
         )}
         {/* Over results already in: whoever runs a game here, for now (episode-ask.ts). */}
-        {!ro && show.runs.length > 0 && (
+        {!ro && show.runs.length > 0 && looksUp(show) && (
           <FootRow icon={RotateCcw} data-ep-again onClick={() => openEpisodeAsk(n, { again: true })}>
-            Check the whole episode again
+            {say.one ? "Check the whole show again" : "Check the whole episode again"}
           </FootRow>
         )}
       </section>
       {/* Once all that's over it is in, so it never moves under a thumb either. */}
       <Neighbours n={n} last={last} />
       {changes && (
-        <Sheet open onOpenChange={(o) => !o && setChanges(false)} title="Changes" subtitle={`Episode ${n}`}>
+        <Sheet open onOpenChange={(o) => !o && setChanges(false)} title="Changes" subtitle={`${say.Ep(n)}`}>
           <div data-changes className="flex flex-col gap-2.5 pb-2">
             {fixes.map((f) => (
               <Stands key={f.id} ctx={ctx} f={f} onDone={() => setChanges(false)} />
@@ -162,7 +165,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
         </Sheet>
       )}
       {open && (
-        <Sheet open onOpenChange={(o) => !o && setOpen(false)} title="Your games" subtitle={`Episode ${n}`}>
+        <Sheet open onOpenChange={(o) => !o && setOpen(false)} title="Your games" subtitle={`${say.Ep(n)}`}>
           <div data-episode-games className="pb-2 [&>a:first-child]:border-t-0">
             {lines.map((l) => (
               <GameLine key={`${l.leagueId}-${l.gameType}`} l={l} href={paths.gamePage(seasonId, l.leagueId)} />

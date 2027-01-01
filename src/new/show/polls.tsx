@@ -13,6 +13,7 @@ import { Btn, Chip } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
+import { useSay, type Say } from "./say";
 
 // The couch's polls (docs/PLAN-new-design.md step 12 part 2; the mock's index.html pollSheet and banishSheet): anyone on the
 // couch starts one for a show's next episode, on the cast still in (faces) or two to four options of their own, and everyone
@@ -73,7 +74,7 @@ const votes = (n: number) => `${n} ${n === 1 ? "vote" : "votes"}`;
 const closes = (p: Poll) => airTime(Date.parse(p.closesAt));
 
 /** A poll's row: what to do with it, or that its votes are in. */
-export function pollWords(p: Poll): { title: string; line: string; state: string } {
+export function pollWords(p: Poll, say: Say): { title: string; line: string; state: string } {
   const by = p.yours ? "You started it" : `Started by ${p.by?.name ?? "the couch"}`;
   if (p.open) {
     return p.vote ? { title: p.question, line: `You voted · results ${closes(p)}`, state: "Voted" } : { title: p.question, line: `${by} · closes ${closes(p)}`, state: "Vote" };
@@ -83,12 +84,13 @@ export function pollWords(p: Poll): { title: string; line: string; state: string
     const label = top?.n ? (p.options.find((o) => o.key === top.key)?.label ?? "") : "";
     return { title: p.question, line: top?.n ? `The couch said ${p.cast ? first(label) : label} · ${votes(p.votes)}` : "Nobody voted", state: "See" };
   }
-  return { title: p.question, line: `Closed · how the couch voted shows once you've seen Episode ${p.waitsFor}`, state: "" };
+  return { title: p.question, line: `Closed · how the couch voted shows once you've seen ${say.ep(p.waitsFor)}`, state: "" };
 }
 
 // ---------- the vote sheet ----------
 
 function VoteSheet({ target, onOpenChange }: { target: Extract<PollTarget, { kind: "vote" }> | null; onOpenChange: (o: boolean) => void }) {
+  const say = useSay();
   const open = !!target;
   const polls = useSeasonPolls(target?.seasonId ?? null, target?.couchId ?? null, open);
   const after = useAfterPoll();
@@ -106,7 +108,7 @@ function VoteSheet({ target, onOpenChange }: { target: Extract<PollTarget, { kin
       setBusy(false);
     }
   };
-  const subtitle = p ? `${p.yours ? "Your poll" : `Started by ${p.by?.name ?? "the couch"}`} · ${p.label} · Episode ${p.episode}` : undefined;
+  const subtitle = p ? `${p.yours ? "Your poll" : `Started by ${p.by?.name ?? "the couch"}`} · ${p.label} · ${say.Ep(p.episode)}` : undefined;
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={p?.question ?? "Poll"} subtitle={subtitle}>
       {polls.isPending && open ? (
@@ -129,7 +131,7 @@ function VoteSheet({ target, onOpenChange }: { target: Extract<PollTarget, { kin
         <Results p={p} />
       ) : (
         <div data-poll-sheet={p.id} data-poll-state="waiting">
-          <p className="mt-2 type-body ">It closed when Episode {p.episode} started. See how the couch voted once you&apos;ve seen it.</p>
+          <p className="mt-2 type-body ">It closed when {say.ep(p.episode)} started. See how the couch voted once you&apos;ve seen it.</p>
           <Btn wide className="mt-4" onClick={() => onOpenChange(false)}>
             OK
           </Btn>
@@ -243,6 +245,7 @@ function Results({ p }: { p: Poll }) {
 // ---------- starting one ----------
 
 function StartSheet({ target, onOpenChange }: { target: Extract<PollTarget, { kind: "start" }>; onOpenChange: (o: boolean) => void }) {
+  const say = useSay();
   const polls = useSeasonPolls(target.seasonId, target.couchId);
   const after = useAfterPoll();
   const start = polls.data?.start ?? null;
@@ -269,7 +272,7 @@ function StartSheet({ target, onOpenChange }: { target: Extract<PollTarget, { ki
   };
   const input = "h-12 w-full rounded-[3px] bg-secondary px-3 text-base outline-none placeholder:text-muted-foreground focus:outline-1 focus:outline-input";
   return (
-    <Sheet open onOpenChange={onOpenChange} title="Start a poll" subtitle={start ? `${target.label} · Episode ${start.episode} · open until it airs` : target.label}>
+    <Sheet open onOpenChange={onOpenChange} title="Start a poll" subtitle={start ? `${target.label} · ${say.Ep(start.episode)} · open until it airs` : target.label}>
       {polls.isPending ? (
         <div aria-busy className="h-[220px] animate-pulse rounded-[4px] bg-secondary" />
       ) : !start ? (
@@ -322,7 +325,7 @@ function StartSheet({ target, onOpenChange }: { target: Extract<PollTarget, { ki
               )}
             </div>
           )}
-          <p className="mt-3 text-detail text-muted-foreground">Nobody sees a vote until Episode {start.episode} airs; then whoever&apos;s seen it sees how the couch voted.</p>
+          <p className="mt-3 text-detail text-muted-foreground">Nobody sees a vote until {say.ep(start.episode)} airs; then whoever&apos;s seen it sees how the couch voted.</p>
           <Btn tone="must" wide className="mt-3" disabled={!ready || busy} onClick={go} data-poll-go>
             Start the poll
           </Btn>
@@ -336,7 +339,8 @@ function StartSheet({ target, onOpenChange }: { target: Extract<PollTarget, { ki
 
 /** One poll's row: open (vote), voted (results when it airs), or closed (how the couch voted). `icon` on the Games tab's This week. */
 export function PollRow({ p, couchId, icon }: { p: Poll; couchId: string; icon?: boolean }) {
-  const w = pollWords(p);
+  const say = useSay();
+  const w = pollWords(p, say);
   return (
     <button
       type="button"
@@ -358,6 +362,7 @@ export function PollRow({ p, couchId, icon }: { p: Poll; couchId: string; icon?:
 
 /** Start a poll for the next episode (the Games tab's This week), when you can. */
 export function StartPollRow({ seasonId, couchId, label }: { seasonId: string; couchId: string; label: string }) {
+  const say = useSay();
   const polls = useSeasonPolls(seasonId, couchId);
   const start = polls.data?.start;
   if (!start) return null;
@@ -371,7 +376,7 @@ export function StartPollRow({ seasonId, couchId, label }: { seasonId: string; c
       <IconBox icon={Plus} />
       <span className="min-w-0 flex-1">
         <b className="block text-row font-semibold">Start a poll</b>
-        <small className="mt-0.5 block text-detail text-muted-foreground">Ask the couch about Episode {start.episode} · open until it airs</small>
+        <small className="mt-0.5 block text-detail text-muted-foreground">Ask the couch about {say.ep(start.episode)} · open until it airs</small>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>

@@ -1,5 +1,5 @@
 import { calledOf } from "../cast-name.js";
-import { epName, epShort, inShowWords, type GameLabel } from "../show-words";
+import { epName, epShort, epTitle, inShowWords, type GameLabel } from "../show-words";
 import type { CastFace, GameView, TableRow } from "../game-view";
 import type { MainBlock } from "./grammar";
 import { askedOnce, nothingYet, num, YET } from "../glance";
@@ -257,12 +257,12 @@ function heroOf(g: GameView, page: GamePage, main: MainBlock, phase: Phase, ctx:
   switch (main === "categories" && page.rank === "categories" ? "matchup" : main) {
     case "ladder": {
       const decided = you.picks.filter((p) => p.castawayId && p.correct !== null).slice(-5);
-      const faces = decided.map((p) => castFace(faceOf(g, p.castawayId!), p.castawayId!, { line: `${epName(ctx.words, p.episode, "tag")}`, badge: p.correct ? { text: "right", tone: "good" } : { text: "wrong", tone: "quiet" }, out: false }));
+      const faces = decided.map((p) => castFace(faceOf(g, p.castawayId!), p.castawayId!, { line: `${epTitle(ctx.words, p.episode, "tag")}`, badge: p.correct ? { text: "right", tone: "good" } : { text: "wrong", tone: "quiet" }, out: false }));
       const pick = g.pick;
-      const tonight = pick?.pick ? castFace(faceOf(g, pick.pick), pick.pick, { line: `${epName(ctx.words, pick.episode, "tag")}`, on: true }) : null;
+      const tonight = pick?.pick ? castFace(faceOf(g, pick.pick), pick.pick, { line: `${epTitle(ctx.words, pick.episode, "tag")}`, on: true }) : null;
       const p = g.twists?.pool;
       const spare = p?.mulligans != null ? ` · ${plural(p.mulligans, "mulligan")} left` : "";
-      return { ...blank, n: String(you.week ?? 0), label: "In a row", sub: sub + spare, faces: tonight ? [...faces, tonight] : faces, slot: pick && !pick.pick ? `${epName(ctx.words, pick.episode, "tag")}` : null, lives: p?.lives != null && p.livesOf ? { left: p.lives, of: p.livesOf } : null };
+      return { ...blank, n: String(you.week ?? 0), label: "In a row", sub: sub + spare, faces: tonight ? [...faces, tonight] : faces, slot: pick && !pick.pick ? `${epTitle(ctx.words, pick.episode, "tag")}` : null, lives: p?.lives != null && p.livesOf ? { left: p.lives, of: p.livesOf } : null };
     }
     case "team":
     case "picks":
@@ -289,7 +289,7 @@ function heroOf(g: GameView, page: GamePage, main: MainBlock, phase: Phase, ctx:
         return {
           ...blank,
           label: "",
-          sub: `${epName(ctx.words, last.episode)}: waiting on ${wait.name}'s ${g.plays.blocks.some((b) => b === "pick" || b === "picks") ? "pick" : "lineup"} · ${rec ? `you're ${rec}, ` : ""}${ordinal(you.place)}`,
+          sub: `${epTitle(ctx.words, last.episode)}: waiting on ${wait.name}'s ${g.plays.blocks.some((b) => b === "pick" || b === "picks") ? "pick" : "lineup"} · ${rec ? `you're ${rec}, ` : ""}${ordinal(you.place)}`,
           vs: { you: "You", them: first(them.name), you_n: String(last.points), them_n: "–", youId: you.playerId, themId: them.playerId, youUser: you.userId, themUser: them.userId ?? null },
         };
       }
@@ -298,7 +298,7 @@ function heroOf(g: GameView, page: GamePage, main: MainBlock, phase: Phase, ctx:
         return {
           ...blank,
           label: "",
-          sub: `${epName(ctx.words, last.episode)} final: ${last.result === "win" ? "you beat" : last.result === "loss" ? "you lost to" : "you tied with"} ${against} · ${rec ? `you're ${rec}, ` : ""}${ordinal(you.place)}${m?.playoffs ? ` · the top ${m.playoffs.teams} make the playoffs` : ""}`,
+          sub: `${epTitle(ctx.words, last.episode)} final: ${last.result === "win" ? "you beat" : last.result === "loss" ? "you lost to" : "you tied with"} ${against} · ${rec ? `you're ${rec}, ` : ""}${ordinal(you.place)}${m?.playoffs ? ` · the top ${m.playoffs.teams} make the playoffs` : ""}`,
           vs: { you: "You", them: them ? first(them.name) : last.stand === "median" ? "Median" : "Bye", you_n: String(last.points), them_n: last.against == null ? "–" : String(last.against), youId: you.playerId, themId: them?.playerId ?? null, youUser: you.userId, themUser: them?.userId ?? null },
         };
       }
@@ -315,7 +315,7 @@ function heroOf(g: GameView, page: GamePage, main: MainBlock, phase: Phase, ctx:
       return c ? { ...blank, n: String(c.lives), label: c.lives === 1 ? "Life left" : "Lives left", sub: page.facts.saves === "third" ? "Shared by the couch: too few of you right costs one" : "Shared by the couch: a question nobody gets costs one", lives: { left: c.lives, of: c.of } } : { ...blank, n: String(you.total), label: "Points", sub };
     }
     case "card":
-      return { ...blank, n: String(g.bingo?.lines ?? you.total), label: g.bingo ? (g.bingo.lines === 1 ? "Line" : "Lines") : unitOf(g, page), sub: g.bingo ? `${epName(ctx.words, g.bingo.episode)} · ${plural(g.bingo.ticked, "square")} ticked · ${sub}` : sub };
+      return { ...blank, n: String(g.bingo?.lines ?? you.total), label: g.bingo ? (g.bingo.lines === 1 ? "Line" : "Lines") : unitOf(g, page), sub: g.bingo ? `${epTitle(ctx.words, g.bingo.episode)} · ${plural(g.bingo.ticked, "square")} ticked · ${sub}` : sub };
     case "stages": {
       const games = ctx.stageGames ?? [];
       const own = (name: string) => games.find((x) => x.name.endsWith(name)) ?? null;
@@ -393,7 +393,7 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
     const lock = `${twistWhy(ctx.twist, tw.episode - 1, null, tw.tied)}${tw.closesAt ? ` · by ${ctx.when(tw.closesAt)}` : ""}`;
     const chosen = tw.choice ? ctx.twist!.options.find((o) => o.id === tw.choice)?.name : null;
     return chosen
-      ? { kind: "twist", tag: "Set", tone: "quiet", title: `Your twist: ${chosen}`, line: `${epName(ctx.words, tw.episode)} · change it until it locks`, due: false, inPlace: true, go: { twist: true } }
+      ? { kind: "twist", tag: "Set", tone: "quiet", title: `Your twist: ${chosen}`, line: `${epTitle(ctx.words, tw.episode)} · change it until it locks`, due: false, inPlace: true, go: { twist: true } }
       : { kind: "twist", tag: "Your twist", tone: "chy", title: "Pick a twist", line: lock, due: true, inPlace: true, go: { twist: true } };
   }
   // A group slot that's empty or whose group ended: pick one, on the page.
@@ -432,18 +432,18 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
   const playing = begun && !!ctx.next && ctx.next.number === g.from;
   const sport = !!ctx.sport || /^game$/i.test(E);
   // BACKLOG 471, 10: its one game being played and counted as it goes: live, its points so far (the page shows the game itself).
-  if (sport && g.early != null && g.last != null && g.early === g.last) return { kind: "start", tag: "Live", tone: "quiet", title: epName(ctx.words, g.early), line: "Points so far · the final box score settles them", due: false, inPlace: false, go: null };
-  if (phase === "before" && playing) return { kind: "start", tag: sport ? "Under way" : "On now", tone: "quiet", title: epName(ctx.words, g.from!), line: "Its results count once it's over", due: false, inPlace: false, go: null };
-  if (phase === "before" && begun) return { kind: "start", tag: sport ? "Played" : "Aired", tone: "quiet", title: epName(ctx.words, g.from!), line: "Its results wait until you show them", due: false, inPlace: false, go: null };
+  if (sport && g.early != null && g.last != null && g.early === g.last) return { kind: "start", tag: "Live", tone: "quiet", title: epTitle(ctx.words, g.early), line: "Points so far · the final box score settles them", due: false, inPlace: false, go: null };
+  if (phase === "before" && playing) return { kind: "start", tag: sport ? "Under way" : "On now", tone: "quiet", title: epTitle(ctx.words, g.from!), line: "Its results count once it's over", due: false, inPlace: false, go: null };
+  if (phase === "before" && begun) return { kind: "start", tag: sport ? "Played" : "Aired", tone: "quiet", title: epTitle(ctx.words, g.from!), line: "Its results wait until you show them", due: false, inPlace: false, go: null };
   // Round e3x: nothing after its last (a one-game draft promised "Waiting for Game 2"): the game's played, its final once everyone's seen it.
   if (g.last != null && ep > g.last && g.through >= g.last) return { kind: "set", tag: "Played", tone: "quiet", title: g.from === g.last ? "That was the game" : `That was ${epName(ctx.words, g.last)}`, line: "Final once everyone's seen it", due: false, inPlace: false, go: null };
-  if (phase === "before") return { kind: "start", tag: "Starts", tone: "quiet", title: g.from === null ? `When ${g.phase ?? "its phase"} starts` : `${epName(ctx.words, g.from)}`, line: airs && g.from === ep ? (sport ? airs : `Airs ${airs}`) : "Nothing to do yet", due: false, inPlace: false, go: null };
+  if (phase === "before") return { kind: "start", tag: "Starts", tone: "quiet", title: g.from === null ? `When ${g.phase ?? "its phase"} starts` : `${epTitle(ctx.words, g.from)}`, line: airs && g.from === ep ? (sport ? airs : `Airs ${airs}`) : "Nothing to do yet", due: false, inPlace: false, go: null };
   // A sport's week begun, its start past (lane 6 part 58: a head-to-head pick'em's page said "Next: Week 12 · Airs Mon 12:16 PM" on
   // Monday afternoon): under way, as its first week says it, and whether its results wait on you (a mark behind it) or on its last game.
-  if (sport && nx.airsAt && Date.parse(nx.airsAt) <= (ctx.now ?? Date.now())) return { kind: "start", tag: "Under way", tone: "quiet", title: epName(ctx.words, ep), line: ctx.seen == null ? "Its results count once it's over" : "Its results wait until you show them", due: false, inPlace: false, go: null, tells: ep };
+  if (sport && nx.airsAt && Date.parse(nx.airsAt) <= (ctx.now ?? Date.now())) return { kind: "start", tag: "Under way", tone: "quiet", title: epTitle(ctx.words, ep), line: ctx.seen == null ? "Its results count once it's over" : "Its results wait until you show them", due: false, inPlace: false, go: null, tells: ep };
   // No move of yours here at all (best ball, Outlast after its draft): never "All set" (the main session, 2026-12-20: "All set" only
   // where a move exists and is made); the episode it waits for, and when.
-  return { kind: "set", tag: epName(ctx.words, ep, "tag"), tone: "quiet", title: `Next: ${epName(ctx.words, ep)}`, line: sport ? (airs ? `${/^week$/i.test(E) ? "First game" : "Starts"} ${airs}` : "Not scheduled yet") : airs ? `Airs ${airs}` : "Waiting for it to air", due: false, inPlace: false, go: null, ...(sport ? { tells: ep } : {}) };
+  return { kind: "set", tag: epTitle(ctx.words, ep, "tag"), tone: "quiet", title: `Next: ${epName(ctx.words, ep)}`, line: sport ? (airs ? `${/^week$/i.test(E) ? "First game" : "Starts"} ${airs}` : "Not scheduled yet") : airs ? `Airs ${airs}` : "Waiting for it to air", due: false, inPlace: false, go: null, ...(sport ? { tells: ep } : {}) };
 }
 
 function couchOf(g: GameView, page: GamePage, ctx: PageContext): CouchM {
@@ -498,27 +498,27 @@ function previouslyOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContex
   if (you && isPool(page)) {
     for (const p of you.picks.filter((x) => x.castawayId && x.correct !== null).slice(-2).reverse()) {
       const c = faceOf(g, p.castawayId!);
-      items.push({ tag: p.correct ? "Survived" : "Wrong", tone: p.correct ? "good" : "quiet", title: `${c ? calledOf(c) : "Your pick"} · your pick`, line: `${epName(ctx.words, p.episode)}`, face: p.castawayId });
+      items.push({ tag: p.correct ? "Survived" : "Wrong", tone: p.correct ? "good" : "quiet", title: `${c ? calledOf(c) : "Your pick"} · your pick`, line: `${epTitle(ctx.words, p.episode)}`, face: p.castawayId });
     }
   } else if (g.matchups?.last && g.matchups.last.points != null) {
     const l = g.matchups.last;
     const them = l.opponent ? g.table.find((r) => r.playerId === l.opponent) : null;
-    items.push({ tag: l.result === "win" ? "W" : l.result === "loss" ? "L" : "T", tone: "quiet", title: `${epName(ctx.words, l.episode)}: ${l.points}–${l.against ?? "–"}`, line: them ? `Against ${first(them.name)}` : null, face: null });
+    items.push({ tag: l.result === "win" ? "W" : l.result === "loss" ? "L" : "T", tone: "quiet", title: `${epTitle(ctx.words, l.episode)}: ${l.points}–${l.against ?? "–"}`, line: them ? `Against ${first(them.name)}` : null, face: null });
   } else if (you?.weeks.length) {
     for (const w of you.weeks.slice(-2).reverse()) {
       const best = w.started[0];
       const c = best ? faceOf(g, best.id) : null;
-      items.push({ tag: `${w.total >= 0 ? "+" : "−"}${Math.abs(w.total)} pts`, tone: "quiet", title: `${epName(ctx.words, w.episode)}: you scored ${w.total}`, line: c && best ? `Your best: ${calledOf(c)} ${best.points >= 0 ? "+" : "−"}${Math.abs(best.points)}` : null, face: best?.id ?? null });
+      items.push({ tag: `${w.total >= 0 ? "+" : "−"}${Math.abs(w.total)} pts`, tone: "quiet", title: `${epTitle(ctx.words, w.episode)}: you scored ${w.total}`, line: c && best ? `Your best: ${calledOf(c)} ${best.points >= 0 ? "+" : "−"}${Math.abs(best.points)}` : null, face: best?.id ?? null });
     }
   } else if (you?.week != null) {
-    items.push({ tag: `${you.week >= 0 ? "+" : "−"}${Math.abs(you.week)}`, tone: "quiet", title: `${epName(ctx.words, g.through)}: you scored ${you.week}`, line: null, face: null });
+    items.push({ tag: `${you.week >= 0 ? "+" : "−"}${Math.abs(you.week)}`, tone: "quiet", title: `${epTitle(ctx.words, g.through)}: you scored ${you.week}`, line: null, face: null });
   }
-  for (const t of ctx.twist?.played.filter((x) => x.name).slice(-1) ?? []) items.push({ tag: "Twist", tone: "quiet", title: `${epName(ctx.words, t.episode)}: ${t.name ?? "no twist"}`, line: t.by ? `Chosen by ${t.by.name}` : null, face: null });
-  if (ctx.roles?.revealed) items.push({ tag: "Revealed", tone: "quiet", title: `The ${ctx.roles.name}${ctx.roles.revealed.holders.length === 1 ? "" : "s"}: ${ctx.roles.revealed.holders.map((h) => h.name).join(", ")}`, line: `${epName(ctx.words, ctx.roles.revealed.at)}`, face: null });
-  for (const l of g.coop?.lost.slice(-2).reverse() ?? []) items.push({ tag: "−1 life", tone: "quiet", title: `${epName(ctx.words, l.episode)}`, line: `Nobody got “${l.question}”`, face: null });
+  for (const t of ctx.twist?.played.filter((x) => x.name).slice(-1) ?? []) items.push({ tag: "Twist", tone: "quiet", title: `${epTitle(ctx.words, t.episode)}: ${t.name ?? "no twist"}`, line: t.by ? `Chosen by ${t.by.name}` : null, face: null });
+  if (ctx.roles?.revealed) items.push({ tag: "Revealed", tone: "quiet", title: `The ${ctx.roles.name}${ctx.roles.revealed.holders.length === 1 ? "" : "s"}: ${ctx.roles.revealed.holders.map((h) => h.name).join(", ")}`, line: `${epTitle(ctx.words, ctx.roles.revealed.at)}`, face: null });
+  for (const l of g.coop?.lost.slice(-2).reverse() ?? []) items.push({ tag: "−1 life", tone: "quiet", title: `${epTitle(ctx.words, l.episode)}`, line: `Nobody got “${l.question}”`, face: null });
   // Who went home, as far as you've seen: the latest episode's exits (a red tag: leaving).
   const gone = g.cast.filter((c) => c.knocked && c.out === g.through).slice(0, 2);
-  for (const c of gone) items.push({ tag: "Out", tone: "live", title: `${calledOf(c)} went home`, line: `${epName(ctx.words, g.through)}`, face: c.id });
+  for (const c of gone) items.push({ tag: "Out", tone: "live", title: `${calledOf(c)} went home`, line: `${epTitle(ctx.words, g.through)}`, face: c.id });
   return { asOf: `As of ${epName(ctx.words, g.through)} · as far as you've watched`, items: items.slice(0, 4) };
 }
 
@@ -631,7 +631,7 @@ export const DRAWN = new Map<string, "view" | "spec">([
   // The draft room's (your-move.ts: a blind draft's, an auction's), a pool's mulligans and buying back (the strip, the hero), the twist.
   ...(["blind", "auction", "mulligan", "buyback", "twist"] as const).map((k) => [`move:${k}`, "view"] as [string, "view"]),
   ...(["keepers", "captain", "second", "spread", "teams", "host", "vote", "change"] as const).map((k) => [`move:${k}`, "spec"] as [string, "spec"]),
-  ...(["person", "group", "yesNo", "number", "overUnder", "choice", "calls", "order", "confidence", "chips", "split", "pairs", "side", "bracket", "trivia", "see", "ticket", "section", "eachGame", "eachPerson", "fromTeam", "filter"] as const).map((k) => [`control:${k}`, "view"] as [string, "view"]),
+  ...(["person", "group", "yesNo", "number", "overUnder", "choice", "calls", "order", "confidence", "chips", "split", "pairs", "side", "bracket", "trivia", "see", "ballot", "ticket", "section", "eachGame", "eachPerson", "fromTeam", "filter"] as const).map((k) => [`control:${k}`, "view"] as [string, "view"]),
   ...(["stake", "double", "share", "beat", "rollover", "shrink", "majority", "rank", "legs", "book"] as const).map((k) => [`rider:${k}`, "view"] as [string, "view"]),
   ...(["saves", "captain", "bounty", "role", "group"] as const).map((k) => [`badge:${k}`, "view"] as [string, "view"]),
   ...(["times", "counted", "used", "taken"] as const).map((k) => [`badge:${k}`, "spec"] as [string, "spec"]),

@@ -6,7 +6,7 @@ import { useNow } from "../sports/scores";
 import { draftRoom, goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk, paceRevealOf, usePaceReveal } from "./pace-plate";
 import { playsNextLine, RevealAsk } from "./reveal-ask";
 import { useRevealAsk } from "./reveal";
-import { epName, inShowWords } from "@/lib/game/show-words";
+import { epName, inShowWords, epTitle } from "@/lib/game/show-words";
 import { firstName, num, plural } from "@/lib/game/glance";
 import { missedMove } from "@/lib/game/due-words.js";
 /** "Ep 5's", "Bills at Chiefs'": a name ending in s takes the apostrophe alone (lane 6 part 26: "Chiefs's"). */
@@ -32,10 +32,11 @@ import { raceStep } from "@/lib/sports/race";
 import { useRegisterWeekShow } from "../sports/week-show";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, ChartColumn, ChevronRight, ListOrdered, LogOut, SlidersHorizontal } from "lucide-react";
+import { BookOpen, ChartColumn, ChevronRight, ListOrdered, LogOut, SlidersHorizontal, UserPlus } from "lucide-react";
 import { lockOf, lockTime } from "../clock";
 import { JoinStart } from "../couch/join-game";
 import { setCouch, useHome, couches, useAfterCouch, useAfterReveal, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
+import { Sheet } from "../ui/sheet";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { isTabOf, useShow, type ShowData } from "./use-show";
@@ -69,6 +70,9 @@ import { oneGame, thisWeek, weekShowOf } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
 import { useLeave } from "../manage/leave";
 import { GameSettingsPage, useGameSettingsPage } from "../manage/settings-page";
+import { BallotGame } from "./ballot/page";
+import { isBallotGame } from "./ballot/open";
+import { toHere } from "./ballot/place";
 import { LeaguePage } from "./league-page";
 import { HowItWorksPage } from "./how-it-works";
 import { ScoringPage, hasScoring, useScoringPage } from "./scoring-page";
@@ -252,6 +256,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   // Every name, square, episode and face is a door (game-sheets.tsx): each a sheet over the last, the path back on top.
   const drill = useDrill();
   const [menu, setMenu] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const afterReveal = useAfterReveal();
   // The card's name scrolled under the top: the bar that stays names the game.
   const [away, setAway] = useState(false);
@@ -618,10 +623,14 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   // there, the address kept as a way in.
   if (oneMatchup === "pending") return <Loading onBack={onBack} />;
   if (!oneMatchup && sportQ?.answer === "side" && sportLeague) return <ToMatchup seasonId={seasonId} episode={g.from} league={sportLeague} onBack={onBack} />;
+  // A ceremony's ballot has pages of its own over the whole screen, and the game's sheets over them (docs/design-round/award-shows-spec.md).
+  const ballot = isBallotGame(g), couchOf = show.couch && !guest ? { id: show.couch.id, name: show.couch.name } : null;
   return withLook(
     <div data-game-page={g.leagueId} data-game-main={m.main} data-game-phase={m.phase} data-game-layout={league ? "league" : "page"} className="pb-16 has-[[data-cap-foot]]:pb-0">
       {ask}
-      {league ? (
+      {ballot ? (
+        <BallotGame seasonId={seasonId} leagueId={g.leagueId} couch={couchOf} onBack={onBack} onMenu={() => setMenu(true)} onInvite={show.couch && !guest && !g.solo && !g.over && !g.archived && g.yourRole ? () => setInviting(true) : null} />
+      ) : league ? (
         <>
           <div className="sticky top-0 z-20 h-0" data-game-namebar={away ? "on" : "off"}>
             <div aria-hidden={!away} inert={!away} className={`bg-background/95 shadow-[0_1px_0_var(--border)] backdrop-blur transition-opacity duration-200 motion-reduce:transition-none ${away ? "opacity-100" : "pointer-events-none opacity-0"}`}>
@@ -810,7 +819,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       {slateQ && sportLeague ? (
         // A week's Pick'em (one question about each game of the week): the slate page (sports/slate.tsx), your line, the standings
         // counted as the finals come in and a row a game, in place of the one-game card and the show game's parts.
-        <SlatePage seasonId={seasonId} leagueId={g.leagueId} episode={g.from} q={slateQ} inGame={!!g.you} weekLabel={g.from != null ? epName(show.words, g.from) : "This week"} couchId={show.couch?.id ?? null} />
+        <SlatePage seasonId={seasonId} leagueId={g.leagueId} episode={g.from} q={slateQ} inGame={!!g.you} weekLabel={g.from != null ? epTitle(show.words, g.from) : "This week"} couchId={show.couch?.id ?? null} />
       ) : slatePending ? (
         // A screen tall: nothing below shows until the page is drawn once (the slow filmstrip: How it plays showed, then was pushed off).
         <div data-wait className="mx-4 mt-4 h-[100svh] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" aria-label="Loading the week's games" />
@@ -912,7 +921,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
             {/* A show's game: the one How to play its page's button opens, and Scoring beside it. A sport's keeps its rules. */}
             <ValueRow data="rules" icon={BookOpen} title={league ? "How to play" : "How it plays"} value={`${m.rules.length} rules`} onClick={() => (setMenu(false), drill.open(league ? { kind: "league-rules", waiverNote: waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when) } : { kind: "rules" }))} />
             {league && hasScoring(wg) && <ValueRow data="scoring" icon={ListOrdered} title="Scoring" onClick={() => (setMenu(false), scoring.openOn(wg))} />}
-            {wg.you && <ValueRow data="sheet" icon={ChartColumn} title={oneMatchup ? "Your picks" : "Your weeks"} onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
+            {wg.you && !ballot && <ValueRow data="sheet" icon={ChartColumn} title={oneMatchup ? "Your picks" : "Your weeks"} onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
           </Rows>
           {show.couch && !guest && !g.solo && !g.archived && !g.over && (
             <div className="mt-3 empty:hidden">
@@ -935,6 +944,18 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
           )}
         </div>
       </OptionsSheet>
+      {ballot && show.couch && (
+        <Sheet open={inviting} onOpenChange={setInviting} title={`Invite to ${nameAlone(g)}`} subtitle={show.header?.show.name}>
+          <div data-invite-sheet className="pb-2">
+            <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} every />
+            {/* (A party: whoever's here with no phone picks on this one.) */}
+            <Btn wide data-no-phone className="mt-3" onClick={() => { setInviting(false); toHere(); }}>
+              <UserPlus className="size-5" aria-hidden />
+              Somebody here with no phone?
+            </Btn>
+          </div>
+        </Sheet>
+      )}
       {leave.sheet}
       {show.couch && <GameSettingsPage seasonId={seasonId} show={show} />}
     </div>

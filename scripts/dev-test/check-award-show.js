@@ -175,9 +175,9 @@ async function main() {
   {
     const named = (await (await lib("lib/server/sports/game-names.ts")).sportsGameNames([lan])).get(lan)?.[1];
     const [{ name }] = await q("SELECT s.name FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE ss.id = $1", [lan]);
-    check(named?.long === name, "its night goes by the show's own name, never Episode 1", named);
+    check(named?.long === "the show" && named.of === name, "its night is the show, of its own name, never Episode 1", named);
     const head = (await (await lib("lib/server/show-space.ts")).seasonHeaders([lan])).get(lan);
-    check(head?.awards === 4 && head.gameNames?.[1]?.long === name, "and its page knows both: its name, and that its awards are in", [head?.awards, head?.gameNames]);
+    check(head?.awards === 4 && head.gameNames?.[1]?.of === name, "and its page knows both: its name, and that its awards are in", [head?.awards, head?.gameNames]);
   }
 
   // ---- what it's offered ----
@@ -253,6 +253,21 @@ async function main() {
   await settle();
   if (begun.leagueId) await q("DELETE FROM leagues WHERE id = $1", [begun.leagueId]);
 
+  // ---- one night: nobody's told of an episode, and its bingo isn't a weekly one ----
+  const EPISODE = /\b(episode|ep \d|finale|premiere|season|weekly)\b/i;
+  const card = { spec: 1, span: { from: 1, to: 1 }, get: { by: "card" }, score: { by: "lines" }, rank: { by: "total" } };
+  const night = await lib("lib/server/start-spec.ts").startFromSpec(ann, lan, couch.id, { spec: card, name: "Weekly Bingo", pace: "live", tell: true }).catch((e) => ({ said: e.message }));
+  const Push = lib("lib/server/push-events.ts");
+  Push.notifyPlanned({ planId: crypto.randomUUID(), userIds: [ann.id], seasonId: lan, host: "Bo", episode: 1, live: true, at: Date.now() + 86_400_000 });
+  await settle();
+  const stood = night.leagueId ? await lib("lib/server/couch-hub.ts").gameWordsAt(ann.id, night.leagueId, 0) : null;
+  const told = (await q("SELECT title, body, safe FROM notifications WHERE season_id = $1", [lan])).flatMap((n) => [n.title, n.body, ...Object.values(n.safe ?? {})].filter((x) => typeof x === "string"));
+  check(night.name === "Bingo", "one night: a game on it goes by what it is, with no other night to tell it from", night);
+  check(!!stood && !/^Starts|\bEp\b|pisode/.test(stood.glance.line), "one night: a game's line says what it is, never an episode it starts on", stood?.glance);
+  check(told.some((x) => /the show/i.test(x)) && !told.some((x) => EPISODE.test(x)), "one night: nobody's told of an episode", told);
+  if (night.leagueId) await q("DELETE FROM leagues WHERE id = $1", [night.leagueId]);
+  await q("DELETE FROM notifications WHERE season_id = $1", [lan]);
+
   // ---- begun: nobody on or off ----
   await q("UPDATE season_awards SET created_at = now() - interval '10 days' WHERE season_id = $1", [lan]);
   const aired = await q("SELECT air_at FROM season_episodes WHERE season_id = $1", [lan]);
@@ -289,7 +304,9 @@ async function main() {
   check(won.get(actress).against.length === 1 && won.get(director).by.join() === "page", "the page and the couch differ: the later one counts, and both are there", [...won]);
   check((await N.toldTo(bo.id, lan)).size === 0 && [...(await N.toldTo(ann.id, lan))].join() === actress, "told: only the one she said herself, and nobody else of it");
 
-  const ask = { id: "see", ask: "Pick the winners", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1, awards: true };
+  // (Long shots pay more and what's left goes to the favorite; the way a ballot comes, a plain count with guesses, is checked on its own below.)
+  const plainAsk = { id: "see", ask: "Pick the winners", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1, awards: true };
+  const ask = { ...plainAsk, longShots: true, left: "favorite" };
   const S = require("../../src/lib/game/state-logic.js");
   const st = S.defaultState();
   S.ensureNextEpisode(st);
@@ -318,7 +335,8 @@ async function main() {
   check(problems.length === 0, "the ballot: a game on a show with no cast", problems);
   // (Zoë Hale's at 10 in 100: 10 points. Edie Frost's at 60: 2. Paper Moons' at 25: 4.)
   const [whole, hers, his] = [await tableOf("p-ann", null), await tableOf("p-ann", 0), await tableOf("p-bo", 0)];
-  check(whole.join() === "10,6", "the ballot: everybody right at each pick's own worth, both halves of a tie whole", whole);
+  // (Neither of them picked Best Director, and its favorite won it: a point each.)
+  check(whole.join() === "11,7", "the ballot: everybody right at each pick's own worth, both halves of a tie whole", whole);
   check(hers.join() === "10,2" && his.join() === "0,0", "the ballot: everybody's picks, over the awards each of them has been told", [hers, his]);
   check((await N.openAwards(bo, lan, couch.id, picture)).join() === picture && (await tableOf("p-bo", 0)).join() === "0,4", "told: tapped open, that award's in his table and no other");
   // (As if the page had only just begun to say it.)
@@ -346,7 +364,7 @@ async function main() {
   check((await N.winnersDue())?.at > Date.now() + 19 * 3_600_000, "the morning after: it isn't asked again till tomorrow", await N.winnersDue());
   await q("UPDATE season_episodes SET air_at = now() - interval '20 minutes' WHERE season_id = $1", [lan]);
   await N.answerSaid(lan, "desk", { [picture]: [nom("Best Picture", "Hollow Hill")] }, ann.id);
-  check((await N.wonOf(lan, null)).get(picture).winners[0] === nom("Best Picture", "Hollow Hill") && (await tableOf("p-ann", null)).join() === "10,2", "put right at the desk: it's over everybody, and the points follow");
+  check((await N.wonOf(lan, null)).get(picture).winners[0] === nom("Best Picture", "Hollow Hill") && (await tableOf("p-ann", null)).join() === "11,3", "put right at the desk: it's over everybody, and the points follow");
   await N.deskUnsaid(lan, picture);
   await N.sayWon(bo, lan, couch.id, actress, []);
   check((await N.wonOf(lan, couch.id)).get(actress).against.length === 0, "a tap taken back, by anybody on the couch: the page's word stands alone");
@@ -378,12 +396,26 @@ async function main() {
   check(p.people.find((x) => x.id === "p-bo").same === 1 && p.people.find((x) => x.id === "p-bo").both === 1, "how alike: one of one", p.people);
   await pick(ann, director, null);
   check((await page(ann)).people.find((x) => x.you).picked === 2 && (await refused(pick(ann, actress, "nobody"))) === 400, "a pick taken back; and only somebody who's up for it");
+  const two2 = (u, seat) => B.ballotBeside(u, lan, two.id, seat);
+  const near = await two2(bo, "p-ann");
+  const rowOf = (x, k) => x.awards.find((y) => y.award === k);
+  check(rowOf(near, actress).is === "same" && rowOf(near, picture).is === "hidden" && rowOf(near, picture).theirs === null && !JSON.stringify(near).includes(nom("Best Picture", "Paper Moons")) && near.awards.every((x) => !x.won && !x.deserved), "side by side: the same where it's the same, and what you haven't picked yet stays hidden", near.awards);
+  check((await refused(two2(bo, "p-bo"))) === 404 && (await refused(two2(bo, "nobody"))) === 404, "side by side: with somebody who's in it, and not yourself");
+  const should = (u, k, n) => B.sayDeserved(u, lan, { league: two.id, award: k, pick: n });
+  check((await refused(should(ann, actress, nom("Best Actress", "Flo Garnet")))) === 409, "who deserved it: not before anybody's won it");
   // Somebody with no phone.
   const gran = await B.addHere(ann, lan, two.id, "  Gran ");
   await pick(ann, actress, nom("Best Actress", "Zoë Hale"), { seat: gran.id });
   p = await page(bo);
   check(p.people.find((x) => x.id === gran.id)?.phone === "Ann" && !p.people.find((x) => x.id === gran.id).yours && p.people.find((x) => x.id === gran.id).picked === 1, "no phone: they're in it, and everybody sees whose phone they're on", p.people);
   check((await refused(pick(bo, actress, nom("Best Actress", "Zoë Hale"), { seat: gran.id }))) === 403 && (await refused(B.dropHere(bo, lan, two.id, gran.id))) === 404 && (await refused(B.addHere(ann, lan, two.id, "gran"))) === 409, "no phone: nobody else picks for them or takes them off, and a name's one person's");
+  // The phone in her hands: the page is hers, her pick and nobody's of theirs she hasn't matched, and no way onto it from any other phone.
+  const onLoan = await B.ballotPage(ann, lan, two.id, null, gran.id);
+  check(onLoan.you === gran.id && onLoan.holder === (await page(ann)).you && onLoan.awards.find((a) => a.key === actress).pick === nom("Best Actress", "Zoë Hale") && onLoan.awards.find((a) => a.key === picture).pick === null && onLoan.awards.find((a) => a.key === picture).on === null, "no phone: with the phone in their hands, the ballot's theirs", onLoan.people);
+  check((await refused(B.ballotPage(bo, lan, two.id, null, gran.id))) === 404, "no phone: and only on the phone they're on");
+  const hersNow = await pick(ann, picture, nom("Best Picture", "Paper Moons"), { seat: gran.id });
+  check(hersNow.pick === nom("Best Picture", "Paper Moons") && hersNow.on?.[hersNow.pick]?.includes(gran.id), "no phone: what comes back of a pick is theirs", hersNow);
+  await pick(ann, picture, null, { seat: gran.id });
   for (const n of ["Gus", "Flo", "Dot", "Abe"]) await B.addHere(ann, lan, two.id, n);
   check((await refused(B.addHere(ann, lan, two.id, "Una"))) === 409, "no phone: five on one phone is the most");
   await B.dropHere(ann, lan, two.id, (await page(ann)).people.find((x) => x.name === "Abe").id);
@@ -395,25 +427,194 @@ async function main() {
   await q("INSERT INTO league_memberships (league_id, user_id, role, player_id) VALUES ($1, $2, 'member', 'p-cy')", [two.id, cy.id]);
   await pick(cy, actress, nom("Best Actress", "Zoë Hale"));
   check((await refused(B.sayAward(cy, lan, { league: two.id, award: actress, winners: [nom("Best Actress", "Zoë Hale")] }))) === 409, "before it starts: nobody says who won");
+  const before = await page(bo);
   await q("UPDATE season_episodes SET air_at = now() - interval '20 minutes' WHERE season_id = $1", [lan]);
   check((await refused(pick(ann, actress, nom("Best Actress", "Zoë Hale")))) === 409 && (await refused(B.dropHere(ann, lan, two.id, gran.id))) === 409 && (await refused(pick(ann, actress, nom("Best Actress", "Flo Garnet"), { seat: gran.id }))) === 409 && !(await page(ann)).open, "begun: nothing's picked or changed, for anybody");
   check((await award(bo, picture)).on !== null, "begun: everybody's picks are there, picked or not");
+  // One tapped before it started, on a phone with no signal, that gets here once it has: it counts, and nothing else on the ballot moves. Tapped after the start, it doesn't.
+  {
+    const MIN = 60_000, onPhone = () => `zt-aw-phone-1.${Date.now()}`;
+    await q("DELETE FROM phone_clocks WHERE user_id = $1", [bo.id]);
+    await q("INSERT INTO phone_clocks (user_id, phone, off_ms, since, seen_at) VALUES ($1, 'zt-aw-phone-1', 0, now() - interval '1 day', now() - interval '1 hour')", [bo.id]);
+    await q("UPDATE season_episodes SET air_at = now() - interval '3 minutes' WHERE season_id = $1", [lan]);
+    const mineOf = async () => Object.fromEntries((await page(bo)).awards.map((a) => [a.key, a.pick]));
+    const had = await mineOf(), other = (await award(bo, picture)).nominees.find((n) => n.key !== had[picture]).key;
+    const late = (ago, n) => pick(bo, picture, n, { tapped: Date.now() - ago, wall: Date.now() - ago, phone: onPhone() });
+    const no = await refused(late(2 * MIN, other));
+    check(no >= 400 && JSON.stringify(await mineOf()) === JSON.stringify(had), "no signal: tapped after it started, it isn't taken", [no, had, await mineOf()]);
+    const r = await late(4 * MIN, other).catch((e) => e.message);
+    check(r.pick === other && JSON.stringify(await mineOf()) === JSON.stringify({ ...had, [picture]: other }), "no signal: tapped before it started and here three minutes after, it counts, and no other pick moves", [r, had, await mineOf()]);
+    await q("UPDATE season_episodes SET air_at = now() + interval '1 hour' WHERE season_id = $1", [lan]);
+    await pick(bo, picture, had[picture]);
+    await q("UPDATE season_episodes SET air_at = now() - interval '20 minutes' WHERE season_id = $1", [lan]);
+  }
+  // The same picks as a ballot comes: a point each, nobody called the favorite, and what somebody left is a guess of their own.
+  const Ballot = require("../../src/lib/game/awards/ballot.js");
+  const way = async (o) => {
+    const [{ state }] = await q("SELECT state FROM leagues WHERE id = $1", [two.id]);
+    const wrong = S.setGame(state, { ...S.gameOf(state), ask: [{ ...plainAsk, ...o }] }, { ctx: { moments: [], results: false, winner: false, roles: [], grouped: false } });
+    if (wrong?.length) throw new Error(JSON.stringify(wrong));
+    await q("UPDATE leagues SET state = $2 WHERE id = $1", [two.id, JSON.stringify(state)]);
+  };
+  const inAll = (x, f) => x.awards.every((a) => a.nominees.every(f));
+  const shown = await page(bo);
+  check(shown.longShots && shown.leaves === "favorite" && !inAll(shown, (n) => n.worth === 1) && !inAll(shown, (n) => !n.favorite), "long shots pay more: what each is worth, and the favorite marked", [shown.longShots, shown.leaves]);
+  await way({});
+  const count = await page(bo);
+  check(!count.longShots && count.leaves === "guess" && inAll(count, (n) => n.worth === 1 && !n.favorite) && count.awards.every((a) => a.flat) && !/likely|draw|chance/.test(JSON.stringify(count)), "a plain count: a point each, no favorite, and nothing of who's likely", [count.longShots, count.leaves]);
+  // Who's likely never reaches a phone before that award's uncovered on it: everything a phone can ask for, with the chances turned upside down, comes back letter for letter the same. (What's been guessed
+  // for somebody is drawn by the chances, so it's left out of this: one draw apiece says nothing of who's ahead.)
+  const QA = lib("lib/server/answers.ts");
+  const GUESSED = new Set(["guess", "guesses", "leftOn", "left", "filled"]);
+  const everything = async (u, friend, k = []) => {
+    const all = await page(u);
+    const out = { all, beside: await two2(u, friend), questions: await QA.gameQuestions(u, lan, two.id).catch((e) => e.message), more: [] };
+    for (const a of all.awards) for (const n of a.nominees) out.more.push(await B.nomineeMore(u, lan, two.id, a.key, n.key));
+    for (const a of k) out.more.push(await pick(u, a, all.awards.find((x) => x.key === a).pick).catch((e) => e.message));
+    return JSON.stringify(out, (key, v) => (GUESSED.has(key) ? undefined : v));
+  };
+  const turned = async (but, f) => {
+    const was = await q("SELECT award_key, key, likely FROM award_nominees WHERE season_id = $1 AND likely IS NOT NULL AND NOT (award_key = ANY($2))", [lan, but]);
+    for (const a of new Set(was.map((n) => n.award_key))) {
+      const of = was.filter((n) => n.award_key === a).sort((x, y) => x.likely - y.likely);
+      for (const [i, n] of of.entries()) await q("UPDATE award_nominees SET likely = $4 WHERE season_id = $1 AND award_key = $2 AND key = $3", [lan, a, n.key, of[of.length - 1 - i].likely]);
+    }
+    const r = await f();
+    for (const n of was) await q("UPDATE award_nominees SET likely = $4 WHERE season_id = $1 AND award_key = $2 AND key = $3", [lan, n.award_key, n.key, n.likely]);
+    return r;
+  };
+  const apartAt = (x, y) => (x === y ? null : ((i) => [x.slice(Math.max(0, i - 60), i + 60), y.slice(Math.max(0, i - 60), i + 60)])([...x].findIndex((c, i) => c !== y[i])));
+  const silent = async (u, friend, k, but = []) => ((x) => apartAt(x[0], x[1]))([await everything(u, friend, k), await turned(but, () => everything(u, friend, k))]);
+  check((await silent(bo, "p-ann", [])) === null, "who's likely: with picks shut, nothing that reaches a phone says", await silent(bo, "p-ann", []));
+  await q("UPDATE season_episodes SET air_at = now() + interval '1 hour' WHERE season_id = $1", [lan]);
+  check((await silent(ann, "p-bo", [actress, picture])) === null && (await silent(bo, "p-ann", [actress])) === null, "who's likely: with picks open, nothing that reaches a phone says", await silent(ann, "p-bo", [actress, picture]));
+  await way({ longShots: true });
+  check((await silent(ann, "p-bo", [])) !== null, "who's likely: where long shots pay more it does say, so the check above would notice");
+  await way({});
+  await q("UPDATE season_episodes SET air_at = now() - interval '20 minutes' WHERE season_id = $1", [lan]);
+  // At the results: one that's uncovered says whether the favorite had it, to whoever's uncovered it and nobody else.
+  const favoriteIs = async (k) => (await q("SELECT key FROM award_nominees WHERE season_id = $1 AND award_key = $2 AND state = 'in' ORDER BY likely DESC LIMIT 1", [lan, k]))[0].key;
+  const [starFav, filmFav] = [await favoriteIs(actress), await favoriteIs(picture)];
+  const notThem = (x, k, not) => x.awards.find((a) => a.key === k).nominees.find((n) => n.key !== not).key;
+  const upset = notThem(count, picture, filmFav);
+  check(!/"favorites?":(?!false|null)/.test(JSON.stringify(count)), "the favorite, at the results: nothing of it while nothing's uncovered");
+  const nightA = await B.sayAward(ann, lan, { league: two.id, award: actress, winners: [starFav] });
+  const nightB = await B.sayAward(ann, lan, { league: two.id, award: picture, winners: [upset] });
+  check(nightA.awards[0].won.favorite === starFav && nightB.awards[0].won.favorite === filmFav && (await award(ann, picture)).won.favorite === filmFav, "the favorite, at the results: it says who most expected, whether they won it or not", [nightA.awards[0].won, nightB.awards[0].won]);
+  check(nightB.favorites === null && (await page(ann)).favorites === null, "the favorites' count: not till the last one's uncovered");
+  await q("UPDATE award_voices SET since = since - interval '2 minutes' WHERE season_id = $1", [lan]);
+  check((await award(bo, actress)).covered && (await silent(bo, "p-ann", [])) === null, "the favorite: a winner that's in and still covered says nothing of it", await silent(bo, "p-ann", []));
+  await B.openAward(bo, lan, { league: two.id, award: actress });
+  check((await award(bo, actress)).won.favorite === starFav && (await silent(bo, "p-ann", [], [actress])) === null, "the favorite: uncovering one says nothing of the others'", await silent(bo, "p-ann", [], [actress]));
+  // Nobody at 40, and nobody's chances known: nothing's said of a favorite.
+  const starred = await q("SELECT key, likely FROM award_nominees WHERE season_id = $1 AND award_key = $2", [lan, actress]);
+  await q("UPDATE award_nominees SET likely = 30 WHERE season_id = $1 AND award_key = $2", [lan, actress]);
+  check((await award(ann, actress)).won.favorite === null, "the favorite: where nobody was at 40, nothing's said of one");
+  await q("UPDATE award_nominees SET likely = NULL WHERE season_id = $1 AND award_key = $2", [lan, actress]);
+  check((await award(ann, actress)).won.favorite === null, "the favorite: where nobody said how likely, nothing's said of one");
+  for (const n of starred) await q("UPDATE award_nominees SET likely = $4 WHERE season_id = $1 AND award_key = $2 AND key = $3", [lan, actress, n.key, n.likely]);
+  // Every one uncovered: how the favorites did, and whoever had more of the same ones right.
+  const rest = count.awards.filter((a) => ![actress, picture].includes(a.key)).map((a) => a.key);
+  for (const k of rest) await B.sayAward(ann, lan, { league: two.id, award: k, winners: [await favoriteIs(k)] });
+  const ended = await page(ann);
+  const hadOne = ended.awards.filter((a) => a.won.favorite);
+  check(ended.ended && ended.favorites && ended.favorites.of === hadOne.length && ended.favorites.right === hadOne.filter((a) => a.won.winners.includes(a.won.favorite)).length, "the favorites' count, once every one's uncovered: how many they had, of those that had one", [ended.ended, ended.favorites]);
+  check(ended.favorites.beat.every(({ id }) => ended.people.some((x) => x.id === id && x.playing)) && (await page(bo)).favorites === null, "the favorites' count: whoever beat them is in the game, and a friend who hasn't uncovered them all isn't told", ended.favorites);
+  for (const k of count.awards.map((a) => a.key)) await B.sayAward(ann, lan, { league: two.id, award: k, winners: [] });
+  await q("DELETE FROM award_told WHERE season_id = $1", [lan]);
+  await q("DELETE FROM award_voices WHERE season_id = $1", [lan]);
+  const said2 = lib("lib/server/outside-numbers.ts").chancesSaid;
+  const were = await q("SELECT award_key, key, likely FROM award_nominees WHERE season_id = $1", [lan]);
+  const withThem = await said2(lan);
+  await q("UPDATE award_nominees SET likely = NULL WHERE season_id = $1", [lan]);
+  const longOne = { ...one, ask: [{ ...plainAsk, longShots: true }] };
+  const refusedLong = await lib("lib/server/start-spec.ts").startFromSpec(ann, lan, couch.id, { spec: longOne, tell: false }).then(() => "started", (e) => e.message);
+  check(withThem === true && (await said2(lan)) === false && /said how likely/.test(refusedLong), "long shots pay more: only where somebody's said how likely they are", [withThem, refusedLong]);
+  for (const n of were) await q("UPDATE award_nominees SET likely = $4 WHERE season_id = $1 AND award_key = $2 AND key = $3", [lan, n.award_key, n.key, n.likely]);
+  const theirs = (x, id) => Object.fromEntries(x.awards.flatMap((a) => Object.entries(a.leftOn).flatMap(([k, ids]) => (ids.includes(id) ? [[a.key, k]] : []))));
+  const drawn = Object.fromEntries(Ballot.ballotOf(await A.askableAwards(lan)).filter((a) => a.id !== actress).map((a) => [a.id, Ballot.guessOf(a, "p-bo")]));
+  check(Object.keys(drawn).length === 3 && JSON.stringify(Object.entries(theirs(count, "p-bo")).sort()) === JSON.stringify(Object.entries(drawn).sort()) && JSON.stringify(theirs(await page(ann), "p-bo")) === JSON.stringify(theirs(count, "p-bo")), "guessed: every award somebody left, the same whoever looks and whenever", [theirs(count, "p-bo"), drawn]);
+  await q("UPDATE season_episodes SET air_at = now() + interval '1 hour' WHERE season_id = $1", [lan]);
+  const open2 = await page(bo);
+  check(open2.awards.every((a) => !a.left && !Object.keys(a.leftOn).length && a.guess === (drawn[a.key] ?? null)) && (await page(ann)).awards.every((a) => !Object.keys(a.leftOn).length), "guessed: before it starts, yours are there for you to change, and nobody else's are said", open2.awards.map((a) => [a.key, a.guess]));
+  const another = open2.awards.find((a) => a.key === picture).nominees.find((n) => n.key !== drawn[picture]).key;
+  const changed = await pick(bo, picture, another);
+  check(changed.pick === another && !(picture in changed.guesses) && changed.guesses[director] === drawn[director] && (await award(bo, picture)).guess === null, "guessed: yours to change till it starts, and the rest stay as they were", changed);
+  const back = await pick(bo, picture, null);
+  check(back.guesses[picture] === drawn[picture], "guessed: taken back, it's the same guess again", back);
+  const none = (await page(ann)).people.find((x) => x.name === "Gus");
+  check((await pick(ann, actress, null, { seat: none.id })).guesses && !Object.keys((await pick(ann, actress, null, { seat: none.id })).guesses).length, "guessed: nothing for somebody who's picked nothing");
+  await q("UPDATE season_episodes SET air_at = now() - interval '20 minutes' WHERE season_id = $1", [lan]);
+  // Everything read out: a point for each, picked or guessed, by the page and by the app's own table.
+  const bp = await P.walked({ leagueId: two.id, state: (await q("SELECT state FROM leagues WHERE id = $1", [two.id]))[0].state, playerId: null, mark: null });
+  const Sp2 = require("../../src/lib/game/game-spec/index.js");
+  const see = new Map([[1, Ballot.ballotOf(await A.askableAwards(lan), Object.fromEntries(Object.entries({ ...drawn, [actress]: nom("Best Actress", "Zoë Hale") }).map(([k, v]) => [k, [v]])))]]);
+  const got = Sp2.pointsFor(plainAsk, Sp2.verdictOf(plainAsk, 1, { ...bp.facts, see }), bp.rows.map((r) => ({ playerId: r.playerId, answer: r.answer })), { ...bp.facts, see });
+  check((got.get("p-bo") ?? 0) === 3 && bp.facts.see.get(1).every((x) => x.left === "guess" && Object.values(x.worth).every((n) => n === 1)), "a plain count, by the app: his three guesses won and the one he picked didn't, a point each", [...got]);
+  const beside2 = rowOf(await two2(bo, "p-ann"), picture);
+  check(beside2.left.yours === drawn[picture] && beside2.yours === null && beside2.is !== "same" && beside2.is !== "split", "guessed: side by side, it's said as left, and it's no split", beside2);
+  await way({ longShots: true, left: "favorite" });
+  // What somebody left goes to the favorite, now it's shut; and before, nothing was said of it.
+  const unlikely = await q("SELECT key, likely FROM award_nominees WHERE season_id = $1 AND award_key = $2", [lan, keyOf("Best Original Song")]);
+  await q("UPDATE award_nominees SET likely = NULL WHERE season_id = $1 AND award_key = $2", [lan, keyOf("Best Original Song")]);
+  const fav = Object.fromEntries(Ballot.ballotOf(await A.askableAwards(lan), {}, {}, { longShots: true, left: "favorite" }).map((x) => [x.id, x.fill]));
+  const leftBy = (x) => Object.values(x.leftOn).flat();
+  const written = async () => JSON.stringify(await q("SELECT player_id, answer FROM game_answers WHERE league_id = $1 ORDER BY 1", [two.id]));
+  const wrote = await written();
+  let shutNow = await page(bo);
+  const seatOf = (x, id) => x.people.find((y) => y.id === id);
+  const named = Object.values(fav).filter(Boolean).length;
+  check(before.awards.every((x) => !x.left && !leftBy(x).length) && before.people.every((x) => x.left === 0), "left: nothing's said of it while it can still be picked", before.people);
+  check(named === 3 && Object.keys(fav).length === 4 && seatOf(shutNow, "p-bo").picked === 1 && seatOf(shutNow, "p-bo").left === named - 1 && seatOf(shutNow, "p-ann").picked === 2 && seatOf(shutNow, "p-ann").left === named - 2, "left: every award they didn't pick goes to its favorite, apart from what they picked; one nobody has chances for stays empty", [fav, shutNow.people]);
+  let mineNow = shutNow.awards.find((x) => x.key === picture);
+  check(mineNow.left && mineNow.pick === null && mineNow.guess === nom("Best Picture", "The Long Ferry") && mineNow.leftOn[mineNow.guess].includes("p-bo") && !leftBy(mineNow).includes("p-ann") && !Object.values(mineNow.on).flat().includes("p-bo"), "left: said as left, and never among those who picked it", mineNow);
+  const gus = shutNow.people.find((x) => x.name === "Gus");
+  check(!gus.playing && gus.place === null && gus.left === 0 && gus.points === 0 && shutNow.people.findIndex((x) => !x.playing) >= shutNow.people.filter((x) => x.playing).length && !shutNow.awards.some((x) => leftBy(x).includes(gus.id)), "left: somebody who's picked nothing isn't playing: no favorites, no place, and last in the list", gus);
+  const alike = seatOf(shutNow, "p-ann");
+  check(alike.both === 1 && alike.same === 1 && seatOf(shutNow, "p-cy").both === 1, "left: how alike you are is by what each of you picked, however many you both left", shutNow.people);
+  const apartNow = rowOf(await two2(bo, "p-ann"), picture);
+  check(apartNow.left.yours === fav[picture] && apartNow.left.theirs === null && apartNow.yours === null && apartNow.is !== "same" && apartNow.is !== "split", "left: side by side, it's said as yours by default, and it's no split", apartNow);
+  // A person at the desk takes the favorite out, with the show on: what's shut stays as it is, and nobody takes its place.
+  const [held] = await q("SELECT state, out_at FROM award_nominees WHERE season_id = $1 AND award_key = $2 AND key = $3", [lan, picture, fav[picture]]);
+  await A.fixAwards(ann, lan, { do: "nominee", award: picture, nominee: fav[picture], state: "out" });
+  mineNow = (await page(bo)).awards.find((x) => x.key === picture);
+  check(held.state === "in" && held.out_at === null && mineNow.guess === null && !mineNow.left && leftBy(mineNow).length === 0, "left: the favorite's taken out once it's begun: that one's empty, and goes to nobody else", mineNow);
+  await A.fixAwards(ann, lan, { do: "nominee", award: picture, nominee: fav[picture], state: "in" });
+  shutNow = await page(bo);
+  check(shutNow.awards.find((x) => x.key === picture).guess === fav[picture] && (await written()) === wrote && !JSON.parse(wrote).find((x) => x.player_id === "p-bo").answer[picture], "left: put back, it's the favorite again; and nothing of any of it was written into what anybody said");
+  for (const n of unlikely) await q("UPDATE award_nominees SET likely = $4 WHERE season_id = $1 AND award_key = $2 AND key = $3", [lan, keyOf("Best Original Song"), n.key, n.likely]);
   let said = await B.sayAward(cy, lan, { league: two.id, award: actress, winners: [nom("Best Actress", "Zoë Hale")] });
   check(said.awards[0].won?.mine && said.awards[0].won.paid === 10 && said.people.find((x) => x.you).points === 10, "a guest says who won: it's on their own screen, points and all", said);
   check(!(await award(ann, actress)).covered && !(await award(ann, actress)).won && (await N.wonOf(lan, couch.id)).size === 0, "a guest says who won: nobody else hears of it");
   said = await B.sayAward(ann, lan, { league: two.id, award: actress, winners: [nom("Best Actress", "Edie Frost")] });
   check(said.awards[0].won?.ours && said.awards[0].won.right && said.people[0].points === 2 && said.people.filter((x) => x.place === 1).length === 2, "somebody on the couch says who won: right, what it paid, and two level share the place", said);
   check((await award(cy, actress)).won.winners[0] === nom("Best Actress", "Zoë Hale") && (await award(cy, actress)).won.disputed, "the guest's own stands on their screen, and it says somebody has it otherwise");
+  // Who should have: after the winner, for no points, and a friend's only once you've been told and said.
+  const tableThen = JSON.stringify((await page(ann)).people);
+  const annSaid = await should(ann, actress, nom("Best Actress", "Flo Garnet"));
+  check(annSaid.deserved.mine === nom("Best Actress", "Flo Garnet") && annSaid.deserved.said === 1 && annSaid.deserved.same === false && JSON.stringify((await page(ann)).people) === tableThen, "who deserved it: said, and nobody's points move", annSaid);
+  check((await refused(should(bo, actress, nom("Best Actress", "Edie Frost")))) === 409 && (await award(bo, actress)).deserved === null && rowOf(await two2(bo, "p-ann"), actress).deserved === null, "who deserved it: a friend who hasn't opened that one can't say, and isn't told anybody has");
   await q("UPDATE award_voices SET since = since - interval '2 minutes' WHERE season_id = $1", [lan]);
   const his2 = await page(bo);
   check(his2.awards.find((x) => x.key === actress).covered && !his2.awards.find((x) => x.key === actress).won && his2.people.every((x) => x.points === 0), "a friend: there's a winner in, still covered, and nobody's points move", his2.people);
   check(!(await award(bo, actress, Date.now() - 600_000)).covered, "a friend ten minutes behind: nothing's in yet");
   said = await B.openAward(bo, lan, { league: two.id, award: "all" });
   check(said.awards.length === 1 && said.awards[0].won.right && said.people.find((x) => x.you).points === 2, "opened: who won, and his points", said);
+  check(said.awards[0].deserved.said === 1 && said.awards[0].deserved.on === null && !JSON.stringify(said.awards[0].deserved).includes(nom("Best Actress", "Flo Garnet")) && (await page(bo)).couchAwards.length === 0, "who deserved it: opened, and it says one of you has said, not who or whom", said.awards[0].deserved);
+  const bothSaid = (await should(bo, actress, nom("Best Actress", "Flo Garnet"))).deserved;
+  check(bothSaid.on[nom("Best Actress", "Flo Garnet")].join() === "p-ann,p-bo" && (await page(bo)).couchAwards.map((x) => [x.award, x.gave[0], x.got[0], x.same].join()).join() === [actress, nom("Best Actress", "Flo Garnet"), nom("Best Actress", "Edie Frost"), false].join(), "who deserved it: he says, and there's hers, and the award as the couch would have given it beside who got it", bothSaid);
+  const facing = await two2(bo, gran.id);
+  check(rowOf(facing, actress).is === "split" && facing.splits.yours === 2 && facing.splits.theirs === 0 && rowOf(facing, actress).deserved.theirs === null && rowOf(await two2(bo, "p-ann"), actress).deserved.theirs === nom("Best Actress", "Flo Garnet"), "side by side: where you split, and what it paid each of you", facing.awards);
+  check((await should(bo, actress, null)).deserved.on === null && (await refused(should(bo, actress, "nobody"))) === 400, "who deserved it: taken back, his own is gone and hers is hidden again");
+  await should(bo, actress, nom("Best Actress", "Edie Frost"));
   await B.sayAward(bo, lan, { league: two.id, award: actress, winners: [] });
   check(!(await award(bo, actress)).won && !(await award(ann, actress)).won && (await award(cy, actress)).won, "taken back, by anybody on the couch: it's gone from everybody's, and the guest's own stays");
+  check((await award(ann, actress)).deserved === null && (await page(ann)).couchAwards.length === 0 && (await award(cy, actress)).deserved.said === 2, "taken back: who deserved it is covered with it, and is still there for whoever's been told");
   await B.sayAward(cy, lan, { league: two.id, award: actress, winners: [] });
   check(!(await award(cy, actress)).won, "the guest's taken back by the guest");
+  await B.sayAward(ann, lan, { league: two.id, award: actress, winners: [nom("Best Actress", "Zoë Hale")] });
+  check((await award(ann, actress)).deserved.mine === nom("Best Actress", "Flo Garnet") && (await award(ann, actress)).deserved.gave.length === 2, "said again, somebody else this time: what you thought of it is still what you thought", (await award(ann, actress)).deserved);
+  await B.sayAward(ann, lan, { league: two.id, award: actress, winners: [] });
   const more = await B.nomineeMore(ann, lan, two.id, actress, nom("Best Actress", "Edie Frost"));
   check("person" in more && "work" in more && (await refused(B.nomineeMore(ann, lan, two.id, actress, "nobody"))) === 404, "more about one of them", more);
   check((await refused(B.ballotPage({ id: "zt_aw_nobody", name: "No", username: "no" }, lan, two.id))) === 404, "somebody who's in neither: no such game");
@@ -429,6 +630,23 @@ async function main() {
   check((await refused(pick(bo, picture, nom("Best Picture", "Paper Moons")))) === 409 && late.awards.find((x) => x.key === picture).pick === nom("Best Picture", "Hollow Hill"), "your own pace: one you've opened can't be picked again, by either way in", late.awards.map((x) => [x.key, x.pick]));
   check(late.open && late.awards.find((x) => x.key === actress).pick === nom("Best Actress", "Zoë Hale"), "your own pace: the rest stay open", late.awards.map((x) => [x.key, x.pick]));
   await q("UPDATE leagues SET state = state #- '{settings,ownPace}' WHERE id = $1", [two.id]);
+  // ---- once it's been: they can say they've seen it, with a game on it, though no results ever come for an award show ----
+  const E = lib("lib/server/season-episodes.ts");
+  const Air = lib("lib/server/air-times.ts");
+  const stamped = async () => {
+    const [{ state }] = await q("SELECT state FROM leagues WHERE id = $1", [two.id]);
+    await Air.stampAirTimes(lib("lib/server/pool.ts").pool, state, two.id);
+    return { been: state.episodes.some((e) => e.been), over: S.gameOver(state) };
+  };
+  await q("UPDATE season_episodes SET air_at = now() - interval '1 hours' WHERE season_id = $1", [lan]);
+  check(!(await stamped()).been && (await refused(E.revealSeason(bo, lan, null, 1))) === 400, "it's on: nobody has seen it all yet", await stamped());
+  await q("UPDATE season_episodes SET air_at = now() - interval '9 hours' WHERE season_id = $1", [lan]);
+  const isOn = await stamped();
+  check(isOn.been && !isOn.over, "it's been, with awards nobody's said yet: nobody's won the ballot", isOn);
+  const seen1 = await E.revealSeason(bo, lan, null, 1).catch((e) => e);
+  check(seen1?.episode === 1 && !(seen1.out ?? []).length && (await N.toldTo(bo.id, lan)) === "all" && (await N.toldTo(ann.id, lan)) !== "all", "I've seen it: told everything, and only them", seen1?.message ?? seen1);
+  await N.answerSaid(lan, "desk", Object.fromEntries((await A.askableAwards(lan)).map((a) => [a.key, [a.nominees[0].key]])), ann.id);
+  check((await stamped()).over, "every award has a winner: the ballot's over", await stamped());
   // ---- a party: in by the game's link with only a name ----
   await q("UPDATE season_episodes SET air_at = now() + interval '1 hour' WHERE season_id = $1", [lan]);
   const G = lib("lib/server/game-guest.ts");

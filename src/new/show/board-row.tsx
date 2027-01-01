@@ -8,6 +8,7 @@ import { ordinal } from "../games";
 import { FitName } from "../ui/fit-line";
 import { finishWord, goneHome } from "./finish";
 import { Face } from "./parts";
+import { useSay } from "./say";
 
 // A stat's rows (the stats page, Tonight's Stats card): everyone on it, by place, each a door to their card (src/new/face).
 
@@ -44,9 +45,10 @@ export function statColour(d: SeasonStats, key: string): string {
  *  scale, the count; in a game's lens who holds them; a chevron when it opens. `from`: the castaway you came from, framed (not the
  *  raised fill: that's yours). */
 export function BoardRow({ c, v, place, max, colour, from, holders, onTap, small, what = null, shown }: { c: CastStat; v: number; place: string | null; max: number; colour: string; from?: boolean; holders?: ReactNode; onTap?: () => void; small?: boolean; what?: string | null; shown?: (v: number) => string }) {
+  const say = useSay();
   const out = goneHome(c);
   // How they're placed beside their name: out, how they finished, else what the show sorts them by.
-  const said = out ? `Out · Ep ${c.out}` : finishWord(c);
+  const said = out ? `Out · ${say.Ep(c.out, "short")}` : finishWord(c);
   const body = (
     <>
       {place !== null && <span className={`type-num flex-none text-muted-foreground ${small ? "w-5 text-row" : "w-7 text-num-row"}`}>{place}</span>}

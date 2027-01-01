@@ -5,15 +5,15 @@
   },
   "games": {
     "n": 5,
-    "shape": "ffafc4968eda"
+    "shape": "5fba8b9d5b46"
   },
   "game": {
     "n": 5,
-    "shape": "7dfcc77f7136"
+    "shape": "773a5b9e5517"
   },
   "games-others": {
     "n": 5,
-    "shape": "6a3ac317d3f8"
+    "shape": "22651dc7d9c3"
   },
   "episodes": {
     "n": 1,
@@ -25,7 +25,7 @@
   },
   "answers": {
     "n": 3,
-    "shape": "6905b03a9b3e"
+    "shape": "6d94bb05bfde"
   },
   "waivers": {
     "n": 3,
@@ -37,7 +37,7 @@
   },
   "stats": {
     "n": 2,
-    "shape": "c90b36d6da6f"
+    "shape": "1e174e8e7aab"
   },
   "every-stat": {
     "n": 2,
@@ -73,7 +73,7 @@
   },
   "how": {
     "n": 2,
-    "shape": "6c5dfd243b66"
+    "shape": "8898b4799687"
   },
   "aired": {
     "n": 1,
@@ -121,7 +121,7 @@
   },
   "one-chat": {
     "n": 1,
-    "shape": "c1cf40078f37"
+    "shape": "1ccee48744f1"
   },
   "chat-badge": {
     "n": 1,
@@ -129,7 +129,7 @@
   },
   "couch-games": {
     "n": 1,
-    "shape": "93cdf20f446d"
+    "shape": "5c94e46e883e"
   },
   "episode-games": {
     "n": 1,
@@ -153,7 +153,7 @@
   },
   "on-now": {
     "n": 1,
-    "shape": "6dce94fd4ada"
+    "shape": "81020dabce3b"
   },
   "couch-teams": {
     "n": 1,

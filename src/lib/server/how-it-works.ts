@@ -126,7 +126,9 @@ export async function seasonHowItWorks(user: SessionUser, seasonId: string, couc
   // A rulebook someone made with Make it a game (step 10 part 2a) says so, and that it's new until another couch checks it
   // (step 10 part 3: Looks right to us), unless the desk made it or took it over.
   let made: string | null = null;
-  if (row?.provenance?.from === "made") {
+  // (An award show's rules are written here, asked of nobody: nothing to say about who made them.)
+  const ours = !!row?.provenance?.awards;
+  if (row?.provenance?.from === "made" && !ours) {
     const { rows: parent } = row.provenance.via === "template" && row.parentId ? await pool.query("SELECT name FROM rulebooks WHERE id::text = $1", [row.parentId]) : { rows: [] };
     const how = row.provenance.via === "template" ? `Made from the ${parent[0]?.name ?? "library"} rulebook` : "Made with ChatGPT";
     const state = row.reviewStatus === "unreviewed" ? " · new until another couch checks it" : row.reviewStatus === "checked" ? " · checked by another couch" : "";
@@ -149,7 +151,8 @@ export async function seasonHowItWorks(user: SessionUser, seasonId: string, couc
     phaseStarts,
     castCount: cast.length || undefined,
     updates,
-    lineage: made ?? (row ? `${row.name}${line && line.following > 1 ? ` · ${line.following} games play by it` : ""}` : null),
+    awards: header.show.kind === "awards",
+    lineage: made ?? (row && !ours ? `${row.name}${line && line.following > 1 ? ` · ${line.following} games play by it` : ""}` : null),
   });
   return { how, cast, check: await checkState(user.id, seasonBook, couchId) };
 }

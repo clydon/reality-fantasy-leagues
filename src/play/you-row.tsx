@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { NightRow } from "../lib/sports/call-points";
-import { Disc } from "../new/sports/midgame/table";
+import { Disc } from "../new/ui/chip-tray";
 import { YOU } from "./alone";
 import { ordinal } from "./parts";
 import { Pet } from "./pet";

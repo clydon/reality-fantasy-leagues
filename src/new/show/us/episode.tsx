@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { epName } from "@/lib/game/show-words";
+import { epTitle } from "@/lib/game/show-words";
 import { inOrder, nightsOfUs, ours, usIn } from "@/lib/game/show-us";
 import { Everybodys, type SheetHead, type SheetLine } from "../../couch/us/everybodys";
 import { leaveFrom } from "../../couch/us/leave-from";
@@ -45,7 +45,7 @@ export function EpisodePage({ open, onClose, ...x }: EpisodeIn & { open: boolean
   if (asked === null && on !== null) setOn(null);
   const n = Math.min(on ?? asked ?? x.ep, x.ep);
   return (
-    <PushedPage open={open} onClose={onClose} title={asked === null ? "" : epName(x.show.words, n, "long")} back="Games">
+    <PushedPage open={open} onClose={onClose} title={asked === null ? "" : epTitle(x.show.words, n, "long")} back="Games">
       {asked !== null && <Body {...x} n={n} onStep={setOn} />}
     </PushedPage>
   );
@@ -85,7 +85,7 @@ function Body({ show, games, alone, older, onOlder, me, ep, nameOf, nameFor, beh
   return (
     <div data-episode-went={n} className="px-4 pb-16">
       <div className="-mx-1.5 pt-2">
-        <Steps label={n === ep ? "The last one you’ve seen" : epName(show.words, n, "long")} prev={prev === undefined ? null : String(prev)} next={next === undefined ? null : String(next)} onStep={(k) => onStep(Number(k))} />
+        <Steps label={n === ep ? "The last one you’ve seen" : epTitle(show.words, n, "long")} prev={prev === undefined ? null : String(prev)} next={next === undefined ? null : String(next)} onStep={(k) => onStep(Number(k))} />
       </div>
       <div className="pt-1">
         {lines.length > 0 ? <Everybodys what="What it got us" heads={heads} lines={lines} data={String(n)} /> : <p className="rounded-[4px] bg-card px-3.5 py-3.5 text-row text-muted-foreground">None of our games counted it.</p>}

@@ -2,7 +2,7 @@ import { cardArtSql, framedCard, framedHeader } from "./art-sql";
 import { SHOWN } from "./came-in";
 import { frozen, once } from "./request-once";
 import { pool } from "./db";
-import { gameName } from "./league-season";
+import { BALLOT_SQL, gameName } from "./league-season";
 import { sharingOf, visibleFollows, type FollowShare } from "./guard";
 import type { LeagueRole } from "./roles";
 import { cutFor, type ShowCut } from "./show-cuts";
@@ -252,7 +252,7 @@ async function readGames(viewerId: string, filter: { mine?: boolean; couchIds?: 
             COALESCE(l.settings->>'archivedAt', '') <> '' AS archived,
             l.settings->'startEpisode' AS start_episode, l.settings->'endEpisode' AS end_episode,
             l.settings->>'startPhase' AS start_phase, l.stage_of,
-            COALESCE((l.settings->>'ownPace')::boolean, false) AS own_pace, s.kind AS show_kind,
+            COALESCE((l.settings->>'ownPace')::boolean, false) AS own_pace, s.kind AS show_kind, ${BALLOT_SQL} AS ballot,
             -- A call: its one question settled from the plays (a game of questions keeps them in settings.questions; a stored spec in
             -- settings.game.ask: game-spec/settings.js gameOf).
             -- One made from a prompt that came up in the live view (make-game.ts MakeAsk.prompt) is a call whatever it asks.
@@ -281,7 +281,7 @@ async function readGames(viewerId: string, filter: { mine?: boolean; couchIds?: 
     // A sport's game goes by its own name ("Squares", "Pick'em"): the classic type it plays on ("Outlast") isn't what it is.
     // A sport's game goes by its kind or the name someone gave it ("Pick'em", "Squares": BACKLOG 305), with what it's on (`on`); the
     // classic type it plays on ("Outlast") isn't what it is, and its built name's game ("· Cowboys at Eagles, Week 12") is `on`'s.
-    gameName: r.show_kind === "sport" ? kindOf(r.name as string) : gameName(r.type_id),
+    gameName: r.show_kind === "sport" ? kindOf(r.name as string) : gameName(r.type_id, r.show_kind === "awards", r.ballot),
     couchId: r.couch_id,
     seasonId: r.season_id,
     groupId: r.group_id,

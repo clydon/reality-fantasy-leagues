@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, MessageCircle } from "lucide-react";
 import { sameRun, standOpen, whoWasIn } from "@/lib/game/one-chat";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { minutesIn } from "@/lib/game/told-night";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { knownMark } from "../couch/where";
@@ -339,7 +339,7 @@ function Night({ x, show, league, couch, open }: { x: NightCard | GameCard; show
     );
   return (
     <NavLink href={href} data-night={x.key} className="nd-press block overflow-hidden rounded-[4px] bg-card">
-      <NightTop id={show?.seasonId ?? x.key} art={art} title={x.kind === "night" ? `${show?.name ?? ""} · ${epName(show?.words ?? { episode: "Episode" }, x.episode, "tag")}` : x.name} under={[at ? dayOf(at) : null, who].filter(Boolean).join(" · ")} />
+      <NightTop id={show?.seasonId ?? x.key} art={art} title={x.kind === "night" ? `${show?.name ?? ""} · ${epTitle(show?.words ?? { episode: "Episode" }, x.episode, "tag")}` : x.name} under={[at ? dayOf(at) : null, who].filter(Boolean).join(" · ")} />
       <span className="block px-3">
         {x.lines.map((l, i) => (
           <CardLine
@@ -435,7 +435,7 @@ function Waits({ x, show, onOpen }: { x: LooseLine; show?: ChatShow; onOpen: () 
     <span data-waits={w.episode} className="flex flex-wrap items-center justify-end gap-x-2 text-detail text-muted-foreground">
       <span>
         {who} {w.who.length > 1 ? "see" : "sees"} this after {show ? `${show.name}, ` : ""}
-        {epName(show?.words ?? { episode: "Episode" }, w.episode)}
+        {epTitle(show?.words ?? { episode: "Episode" }, w.episode)}
       </span>
       <button type="button" data-waits-now disabled={act.state !== "idle"} onClick={() => void act.run(onOpen, { fail: "It still waits. Try again" })} className="nd-press -my-1.5 h-11 font-bold text-foreground underline underline-offset-4">
         Show it now
@@ -460,7 +460,7 @@ function NothingYet({ show, poster, me }: { show: ShowData; poster?: ChatShow; m
     <NavLink href={paths.episode(show.header!.seasonId, n)} data-chat-empty={n} className="nd-press flex items-center gap-3 rounded-[4px] bg-card p-3">
       {poster && <Poster s={poster} w={40} h={56} />}
       <span className="min-w-0 flex-1">
-        <span className="type-row block">{epName(show.words, n)}</span>
+        <span className="type-row block">{epTitle(show.words, n)}</span>
         <span className="type-small block text-balance text-muted-foreground">{others.length ? `${whoWasIn(others, true, Infinity).replace(/^./, (c) => c.toUpperCase())} have seen it. ` : ""}Nobody&rsquo;s said a word yet</span>
       </span>
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />

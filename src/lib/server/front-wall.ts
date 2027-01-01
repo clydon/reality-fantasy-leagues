@@ -1,3 +1,4 @@
+import { epName } from "@/lib/game/show-words";
 import type { LobbyMatch, LobbySeason } from "@/lib/lobbies";
 import { dotsOf, howMany, inFew, lobbyPaths, matchLine, nameSaid, others, seasonLine } from "@/lib/lobbies";
 import { sidesOf, teamLook } from "@/lib/team-look/colours";
@@ -81,7 +82,7 @@ const showSaid = (t: { show: { season: LobbySeason }; only: boolean }) => (t.onl
 function which(t: Wall["tiles"][number]): string {
   if ("match" in t) return t.match.state === "in" ? "on now" : t.match.at ? part(t.match.at) : "today";
   const { airs, episode, season } = t.show;
-  return airs && today(airs) ? part(airs) : !airs && t.now ? "on now" : `${season.words.episode} ${episode}`;
+  return airs && today(airs) ? part(airs) : !airs && t.now ? "on now" : epName(season.words, episode);
 }
 /** An open lobby: its cover, its name, what it's on, and what a tap does. */
 function rowOf(t: Wall["tiles"][number], at: string): string {

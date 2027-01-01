@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { useTitleStep } from "../ui/title-card";
+import { useSay } from "./say";
 
 // A game's title card on its own page (docs/PLAN-start-a-game-redo.md B1; docs/design-round/b1-title-card-spec.md, Intent;
 // b1-title-card-first-view.md, PFD; the user's call, 2026-11-18: "Bring it back on the game page"). The setup screen opened on the
@@ -15,6 +16,7 @@ import { useTitleStep } from "../ui/title-card";
 
 export function GameTitleCard({ kicker, name, sentence, onAway, line, steps, aside = null, tag = null }: { /** Empty: none. */ kicker: string; name: string; sentence: string | null; onAway?: (away: boolean) => void; line?: string | null; steps?: number[]; /** Beside the name (a one-matchup game's people: sports/one-matchup.tsx). */ aside?: ReactNode; /** What everybody should know before they read on ("Book spoilers"). */ tag?: ReactNode }) {
   const ref = useRef<HTMLHeadingElement>(null);
+  const say = useSay();
   const size = useTitleStep(ref, name, steps);
   useEffect(() => {
     const el = ref.current;
@@ -40,13 +42,13 @@ export function GameTitleCard({ kicker, name, sentence, onAway, line, steps, asi
       {/* The game's ask, under the name (glance.ts askLine: "4 questions an episode"; any other game its kind, "Lineup · points"). */}
       {line && (
         <p data-game-kind className="type-sub mt-2 leading-[inherit] text-muted-foreground">
-          {line}
+          {say.as(line)}
         </p>
       )}
       {tag && <div className="mt-2.5">{tag}</div>}
       {sentence && (
         <p data-game-sentence className="mt-2 type-body text-foreground/90">
-          {sentence}
+          {say.as(sentence)}
         </p>
       )}
     </hgroup>

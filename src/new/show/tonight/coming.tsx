@@ -10,7 +10,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, Users } from "lucide-react";
 import { hasNotStarted, readyOf, startWords, type ReadyDo } from "@/lib/game/coming";
 import { called } from "@/lib/game/cast-name.js";
-import { epName } from "@/lib/game/show-words";
+import { epName, isOneNight } from "@/lib/game/show-words";
+import { oneNightStarts } from "../say";
 import { openWhere, episodesOf, type ShowData } from "../use-show";
 import { useCouchGames, watching, type JoinGame } from "../../data";
 import { useMe } from "../../session";
@@ -158,7 +159,7 @@ function gameLine(show: ShowData, leagueId: string): string {
   const g = (show.play ?? []).find((x) => x.leagueId === leagueId);
   if (g?.draftSoon?.needs === "cast") return "Drafts once they're announced";
   if (g?.draftSoon) return draftSoonWords(g.draftSoon, g.yourRole === "commissioner", (iso) => draftWhen(iso), show.words.ep).title;
-  return `Starts with ${epName(show.words, g?.from ?? 1, "short")}`;
+  return isOneNight(show.words) ? oneNightStarts(show) : `Starts with ${epName(show.words, g?.from ?? 1, "short")}`;
 }
 
 /** What your games wait on you for, in the list's words: the strip's own, but for the two this page has better ones for. */
@@ -168,6 +169,7 @@ function dueOf(show: ShowData, announced: boolean) {
   const lead = show.moves.filter(isRequired)[0];
   if (lead?.kind === "questions") {
     const m = (show.play ?? []).find((g) => g.leagueId === lead.leagueId)?.sheet;
+    if (m?.see?.ballot) return { s, due: { title: "Your picks", line: `${m.see.of} awards, as many as you like`, label: "Make your picks" } };
     const left = m ? Math.max(1, m.of - m.answered) : 1;
     const count = left === 1 ? "One" : `${left}`;
     return { s, due: { title: "First guesses", line: announced ? `${count} to make before it starts` : `${count} you can make before anybody's met`, label: left === 1 ? "Make your first guess" : "Make your first guesses" } };

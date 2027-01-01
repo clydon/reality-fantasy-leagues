@@ -1,6 +1,6 @@
 "use client";
 
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Clock } from "lucide-react";
 import type { GameView, LineupWeek, TableRow } from "../data";
@@ -131,7 +131,7 @@ export function LineupSheet({ g, r, week, onWeek, words, onClose, onFace, openEp
                 type="button"
                 data-week-bar={i}
                 aria-pressed={on}
-                aria-label={it.w ? `${epName(words, it.n, "long")}, ${fmt(it.w.total)} points` : `${epName(words, it.n, "long")}, ${set ? "set" : "not set yet"}`}
+                aria-label={it.w ? `${epTitle(words, it.n, "long")}, ${fmt(it.w.total)} points` : `${epTitle(words, it.n, "long")}, ${set ? "set" : "not set yet"}`}
                 onClick={() => pager.current?.go(i)}
                 className="relative flex flex-col items-center py-1.5"
               >
@@ -148,7 +148,7 @@ export function LineupSheet({ g, r, week, onWeek, words, onClose, onFace, openEp
                     <span className={`h-[18px] w-6 rounded-t-[2px] border-[1.5px] border-dashed transition-colors duration-[260ms] ${on ? "border-foreground" : "border-muted-foreground/60"}`} />
                   )}
                 </span>
-                <span className={`mt-1.5 text-[12px] transition-colors duration-200 ${on ? "font-bold" : "text-muted-foreground"}`}>{many ? epName(words, it.n, "col") : epName(words, it.n, "tag")}</span>
+                <span className={`mt-1.5 text-[12px] transition-colors duration-200 ${on ? "font-bold" : "text-muted-foreground"}`}>{many ? epTitle(words, it.n, "col") : epTitle(words, it.n, "tag")}</span>
               </button>
             );
           })}
@@ -417,7 +417,7 @@ function SeasonTeam({ g, r, words, onFace }: { g: GameView; r: TableRow; words: 
     const weeksIn = r.weeks.filter((w) => [...w.started, ...w.bench].some((x) => x.id === id)).map((w) => w.episode);
     const joined = on && firstWeek !== null ? (weeksIn.length ? (weeksIn[0] > firstWeek ? weeksIn[0] : null) : (latest ?? 0) + 1) : null;
     const status = c?.left
-      ? `Out${c.out ? ` · ${epName(words, c.out, "long")}` : ""}`
+      ? `Out${c.out ? ` · ${epTitle(words, c.out, "long")}` : ""}`
       : !on
         ? `Swapped out after ${epName(words, weeksIn.at(-1)!, "short")}`
         : joined

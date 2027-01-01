@@ -7,7 +7,7 @@
 import { dayOnly, dayPoint } from "@/lib/game/day-only";
 import { frameWindow, splitFrame } from "@/lib/art-frame";
 import { SETTLED_MS } from "@/lib/game/chat-fold";
-import { allOutWords, epCount, showWords } from "@/lib/game/show-words";
+import { allOutWords, epCount, epName, epTitle, isOneNight, showWords } from "@/lib/game/show-words";
 import { nightDue, type Gif } from "@/lib/game/watch-along";
 import { dayDiff, hourOf } from "@/new/clock";
 import { plainName } from "@/new/couch/where";
@@ -407,7 +407,7 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     if (!p || p.you) return [];
     const w = of(x.seasonId);
     const n = Number(/Ep (\d+)/.exec(x.what)?.[1]) || null;
-    return [w ? { p, what: `${w.name}${n ? `, ${w.word} ${n}` : ""}`, w, n, game: null } : { p, what: x.what, w: null, n: null, game: x.game ?? null }];
+    return [w ? { p, what: `${w.name}${n ? `, ${epIn(w, n)}` : ""}`, w, n, game: null } : { p, what: x.what, w: null, n: null, game: x.game ?? null }];
   });
 
   // ---- my sport's channels: a team's game, a league's, the move that's due on one, who's watching.
@@ -540,10 +540,16 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
 
 /** "5 episodes", in the show's own word. */
 export const eps = (w: Watch, n: number) => epCount(w.word, n);
+/** An award show: one night, so there's nothing of it to count. */
+export const awardNight = (w: Pick<Watch, "word">) => isOneNight({ episode: w.word });
+/** One of its episodes, by name: "Episode 4", "Ep 4"; an award show's one night, "the show". `EpIn` starts a line. */
+export const epIn = (w: Pick<Watch, "word" | "ep">, n: number, form?: "short") => epName({ episode: w.word, ep: w.ep }, n, form);
+export const EpIn = (w: Pick<Watch, "word" | "ep">, n: number, form?: "short") => epTitle({ episode: w.word, ep: w.ep }, n, form);
 /** How much of it there is to watch: "8 of 13 episodes out", "all 13 episodes are out". Said of its episodes wherever it's said: "13 of 13 out" on
  *  Survivor is everybody gone home. */
 export const outWords = (w: Watch) =>
-  !w.out ? `no ${w.word.toLowerCase()}s out yet`
+  awardNight(w) ? (w.out ? "it’s been on" : "not on yet")
+  : !w.out ? `no ${w.word.toLowerCase()}s out yet`
   : w.out < w.total ? `${w.out} of ${eps(w, w.total)} out`
   : w.over ? allOutWords(w.word, w.total)
   : `${eps(w, w.out)} out`;
@@ -599,7 +605,7 @@ const endLine = (g: PlayingGame) => ((parts) => (g.won || g.of === 1 ? parts.joi
  *  asks can wait till I've seen this one), else what's on, else the final scores, else the first one I haven't seen, else a draft to come or a game to join; on someone else's show, starting it. */
 function actOf(w: Watch, x: Ctx): Act | null {
   const { now } = x;
-  const ep = (n: number) => `${w.word} ${n}`;
+  const ep = (n: number) => `${EpIn(w, n)}`;
   const moves = x.due.filter((y) => y.w.id === w.id).map((y) => y.m);
   const others = w.who.filter((y) => !y.p.you);
   if (!w.yours) return { kind: "start", due: false, title: "Start it", faces: others.map((y) => y.p), line: w.out ? cap(outWords(w)) : "Before it begins", href: paths.show(w.id) };
@@ -610,7 +616,7 @@ function actOf(w: Watch, x: Ctx): Act | null {
   const today = at != null && !m.late && at - now < 12 * HOUR;
   const then = moves.length ? `, then ${moves.length} ${moves.length === 1 ? "move" : "moves"}` : "";
   if (reveal && reveal.episode <= w.mine! && !today)
-    return { kind: "reveal", due: true, title: `Reveal ${ep(reveal.episode)}`, line: `${reveal.stage === "early" ? "Early results are in" : "The results are in"}${then}`, href: paths.reveal(w.id, reveal.episode) };
+    return { kind: "reveal", due: true, title: `Reveal ${epIn(w, reveal.episode)}`, line: `${reveal.stage === "early" ? "Early results are in" : "The results are in"}${then}`, href: paths.reveal(w.id, reveal.episode) };
   if (m && !(reveal && !liveFor(w) && !today)) {
     const by = byWords(m, now);
     return { kind: "move", due: true, at, soon: at != null && at > now && at - now < HOUR, title: cardOf(m, w).title, line: `${m.leagueName}, ${by}${moves.length > 1 && !/^locks/.test(by) ? `, then ${moves.length - 1} more` : ""}`, href: moveHref(m, w.id) };
@@ -624,7 +630,7 @@ function actOf(w: Watch, x: Ctx): Act | null {
   if (final) return { kind: "final", due: false, title: "Final results", line: `${ep(final.episode)}, every point counted`, href: paths.show(w.id) };
   if (w.left > 0) return watchOne(w, now, then);
   const back = justOver(w, now) ? undefined : starterOf(w, x);
-  if (back && canLeave(x.leaves, w, back.p, back.n)) return { kind: "note", due: false, title: `Leave ${back.p.name} a note`, line: `It waits at the ${w.word.toLowerCase()} you pick`, href: paths.show(w.id), to: back.p };
+  if (back && canLeave(x.leaves, w, back.p, back.n)) return { kind: "note", due: false, title: `Leave ${back.p.name} a note`, line: awardNight(w) ? "It waits till they’ve seen the show" : `It waits at the ${w.word.toLowerCase()} you pick`, href: paths.show(w.id), to: back.p };
   if (justOver(w, now)) {
     const g = endedOf(w, x);
     return { kind: "end", due: false, title: "See how it ended", line: g?.line ? endLine(g) : ownName(w.games[0]), href: paths.gamePage(w.id, g?.leagueId ?? w.games[0].leagueId) };
@@ -654,7 +660,7 @@ export function rejoinAct(c: Channel, n: number, word: string): { act: Act; asid
   const was = c.act?.kind === "watch" ? c.act : c.also?.n === n ? c.also : null;
   // (Who's in it, where the bar was saying so: nothing else here does.)
   const on = c.act?.kind === "join" && c.act.faces.length ? c.act : null;
-  const back = { title: `Rejoin ${c.w.word} ${n}`, line: on ? `${word}, ${on.line}` : word, due: true, href: paths.watch(c.w.id, n), faces: on?.faces ?? [] };
+  const back = { title: `Rejoin ${epIn(c.w, n)}`, line: on ? `${word}, ${on.line}` : word, due: true, href: paths.watch(c.w.id, n), faces: on?.faces ?? [] };
   return { act: was ? { ...was, ...back } : { kind: "join", ...back }, aside: c.act?.due && c.act.kind !== "join" ? c.act : null };
 }
 
@@ -662,7 +668,7 @@ export function rejoinAct(c: Channel, n: number, word: string): { act: Act; asid
 function watchOne(w: Watch, now: number, then = ""): WatchAct {
   const n = firstOf(w);
   const results = w.home?.results?.reveal?.episode === n;
-  return { kind: "watch", due: false, seen: seated(w) ? paths.reveal(w.id, n) : null, results, title: n === w.total && w.out === w.total ? "Watch the finale" : `Watch ${w.word} ${n}`, line: results ? `${then ? "Results" : "Your results open"} after${then}` : seenBy(w, n, now), href: paths.watch(w.id, n), n, faces: w.who.filter((y) => !y.p.you && y.n >= n).map((y) => y.p) };
+  return { kind: "watch", due: false, seen: seated(w) ? paths.reveal(w.id, n) : null, results, title: n === w.total && w.out === w.total && !awardNight(w) ? "Watch the finale" : `Watch ${epIn(w, n)}`, line: results ? `${then ? "Results" : "Your results open"} after${then}` : seenBy(w, n, now), href: paths.watch(w.id, n), n, faces: w.who.filter((y) => !y.p.you && y.n >= n).map((y) => y.p) };
 }
 
 function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
@@ -670,7 +676,7 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
   const others = w.who.filter((y) => !y.p.you);
   const act = actOf(w, x);
   const live = liveFor(w);
-  const ep = (n: number) => `${w.word} ${n}`;
+  const ep = (n: number) => `${EpIn(w, n)}`;
   const starter = starterOf(w, x);
   const here = x.games.filter((g) => g.seasonId === w.id);
   const playing = here.filter((g) => !g.ended && g.fact);
@@ -684,7 +690,7 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
   const nextLine = near == null ? null : w.out === 0 ? startsIn(near, now)[1] : `${ep(w.next!.n)}${/^in /.test(said) ? " starts" : ","} ${said}`;
   const state =
     w.out === 0 ? (near != null ? startsIn(near, now)[0] : "Not out yet")
-    : w.left > 0 ? (w.left === 1 && !w.old ? newOut(w.outAt, now) : null) ?? `${eps(w, w.left)} to watch`
+    : w.left > 0 ? (w.left === 1 && !w.old ? newOut(w.outAt, now) : null) ?? (awardNight(w) ? "It’s been on" : `${eps(w, w.left)} to watch`)
     : w.over ? "You finished it"
     : "You’re up to date";
   // How my game on it ended ("You won Lineup League"), once the couch's read has it. Nobody wins a game they're alone in, and nobody has yet
@@ -716,7 +722,7 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
     : live ? (missed ? [missed.title, missed.line].filter(Boolean).join(". ") : w.next!.at != null ? `Since ${hourOf(w.next!.at)}` : null)
     : w.old && w.left > 0 ? `From ${w.year}, any night is its night`
     : w.out === 0 ? nextLine
-    : w.over && w.left === 0 ? (w.finishedAt ? `Finished ${finishedWords(w.finishedAt, now)}, all ${eps(w, w.total)}` : null)
+    : w.over && w.left === 0 ? (!w.finishedAt ? null : awardNight(w) ? `You saw it ${finishedWords(w.finishedAt, now)}` : `Finished ${finishedWords(w.finishedAt, now)}, all ${eps(w, w.total)}`)
     : act && act.kind !== "start" && act.kind !== "game" ? place
     : set;
   let pace: string | null = null;
@@ -727,9 +733,9 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
     : live ? "On now"
     // One word for each way a show of mine can stand, wherever it's said: so many to watch; up to date (with when the next one is, where that's
     // known: "Wed 8 PM"), while there's more to come; finished, once its last one's out and I've seen it (watchOf `over`).
-    : w.left > 0 ? `${w.left} to watch`
+    : w.left > 0 ? (awardNight(w) ? "To watch" : `${w.left} to watch`)
     : near != null ? (tonight ? (new Date(dayPoint(near)).getHours() >= 17 ? "Tonight" : "Today") : shortDay(near, now))
-    : w.over ? (w.yours ? "Finished" : eps(w, w.total))
+    : w.over ? (w.yours ? "Finished" : awardNight(w) ? "Been on" : eps(w, w.total))
     : w.out ? "Up to date"
     : "Soon";
   return {
@@ -886,7 +892,7 @@ export function lineOf(h: Hub, c: Chan): Line | null {
   const plan = join ? undefined : h.plans.filter((p) => p.seasonId === c.id && (c.w.mine == null || p.episode <= c.w.mine + 1)).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
   if (plan) {
     const going = plan.people.filter((p) => p.answer === "in").length;
-    return { kind: "plan", plan, title: `Watch along, ${going} going`, under: `${c.w.word} ${plan.episode}, ${when(Date.parse(plan.startsAt), h.now)}` };
+    return { kind: "plan", plan, title: `Watch along, ${going} going`, under: `${EpIn(c.w, plan.episode)}, ${when(Date.parse(plan.startsAt), h.now)}` };
   }
   if (found) return noteLine(found, found.w.id !== c.id);
   if (c.also) return { kind: "watch", w: c.w, act: c.also, title: c.also.title, under: c.also.line };
@@ -894,24 +900,24 @@ export function lineOf(h: Hub, c: Chan): Line | null {
   const n = first ? (h.hot && !told(h.hot) && !(c.live && h.hot.w.id !== c.id) ? h.hot : null) : h.news.find((y) => y.w.id === c.id && !told(y) && h.now - y.at < WARM);
   if (n) return newsLine(n, c.id);
   const waits = h.ahead.find((x) => x.w.id === c.id);
-  if (waits?.note) return { kind: "ahead", ahead: waits, title: `${waits.p.name} ${leftYou(waits.count ?? 1)}`, under: `It opens at ${c.w.word} ${waits.n}` };
+  if (waits?.note) return { kind: "ahead", ahead: waits, title: `${waits.p.name} ${leftYou(waits.count ?? 1)}`, under: `It opens at ${epIn(c.w, waits.n)}` };
   const about = h.said.filter((x) => x.w.id === c.id);
   const last = about.find((x) => x.text) ?? about.find((x) => x.gif);
   if (last) {
     // Whose words they are comes first: read alone they'd be the page's own.
-    return { kind: "said", said: last, title: last.text ? `${last.p.name}: ${last.text}` : `${last.p.name} sent a GIF`, under: last.n ? `${c.w.word} ${last.n}` : cap(agoOf(last.at, h.now)) };
+    return { kind: "said", said: last, title: last.text ? `${last.p.name}: ${last.text}` : `${last.p.name} sent a GIF`, under: last.n ? `${EpIn(c.w, last.n)}` : cap(agoOf(last.at, h.now)) };
   }
-  return waits ? { kind: "ahead", ahead: waits, title: `${waits.p.name} ${SAID_SOMETHING}`, under: `Watch ${c.w.word} ${waits.n} to see it` } : null;
+  return waits ? { kind: "ahead", ahead: waits, title: `${waits.p.name} ${SAID_SOMETHING}`, under: `Watch ${epIn(c.w, waits.n)} to see it` } : null;
 }
 
 /** On my own with a show, with nothing else to say of it: the night my last one aired still has its talk, up to where I am and no further. The
  *  episode, or null. (Whether there was any is asked of Reddit by the page.) */
 export const nightOf = (h: Hub, c: Chan): number | null => (isShow(c) && !h.friends.length && c.w.yours && (c.w.mine ?? 0) > 0 && !c.live && !lineOf(h, c) ? c.w.mine : null);
 
-const newsLine = (n: News, on: string): Line => ({ kind: "news", news: n, other: n.w.id !== on, title: `${n.p.name} ${n.verb.replace(/ minutes ago$/, "m ago")}`, under: n.w.id === on ? `${n.w.word} ${n.n}` : ((s) => (s.length <= 28 ? s : `${n.w.name}, ${n.w.ep} ${n.n}`))(`${n.w.name}, ${n.w.word} ${n.n}`) });
+const newsLine = (n: News, on: string): Line => ({ kind: "news", news: n, other: n.w.id !== on, title: `${n.p.name} ${n.verb.replace(/ minutes ago$/, "m ago")}`, under: n.w.id === on ? `${EpIn(n.w, n.n)}` : ((s) => (s.length <= 28 ? s : `${n.w.name}, ${epIn(n.w, n.n, "short")}`))(`${n.w.name}, ${epIn(n.w, n.n)}`) });
 const sportLine = (h: Hub, c: Chan, s: NonNullable<Hub["sportDue"]>): Line => ({ kind: "sport", href: s.href, chan: s.chan && s.chan !== c.id ? (h.row.find((x): x is SportChannel => x.id === s.chan) ?? null) : null, title: s.title, under: `${aboutOf(s.move.leagueName, false)}, ${s.by}` });
 
-const noteLine = (x: Note, other: boolean): Line => ({ kind: "note", note: x, other, title: `${x.p.name}: ${x.text}`, under: other ? `Left at ${x.w.name}, ${x.w.ep} ${x.n}` : `Left at ${x.w.word} ${x.n}` });
+const noteLine = (x: Note, other: boolean): Line => ({ kind: "note", note: x, other, title: `${x.p.name}: ${x.text}`, under: other ? `Left at ${x.w.name}, ${epIn(x.w, x.n, "short")}` : `Left at ${epIn(x.w, x.n)}` });
 /** Said of a note that waits: that there's one. */
 export const leftYou = (n: number) => (n > 1 ? `left you ${n} notes` : "left you a note");
 /** Said of what waits, a word or a GIF or ten: that there's something, and nothing else of it. */
@@ -988,6 +994,6 @@ export interface Asked {
 export const canAsk = (p: Person, w: Watch, n: number) => !p.you && n > 0 && (w.mine == null || (w.mine >= n && (w.paced || w.mine >= w.out)));
 
 /** The questions ready to send, as a button says them and as they're posted. */
-export const questionsFor = ({ p, w, n }: Asked) => readyQuestions(p.name, `${w.word} ${n}`, w.yours);
+export const questionsFor = ({ p, w, n }: Asked) => readyQuestions(p.name, `${EpIn(w, n)}`, w.yours);
 /** My own words, only where they can't be past whoever's asked: I've seen no more of it than they have. */
 export const canWrite = ({ w, n }: Asked) => w.mine == null || w.mine <= n;

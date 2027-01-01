@@ -25,7 +25,7 @@ import { useShown } from "../../ui/loaded";
 import { Btn } from "../../ui/parts";
 import { OnlyOnScreen, SwipePages, useOnScreen } from "../../ui/swipe-pages";
 import { useGameDrill } from "../game-sheets";
-import { ResultsComing } from "../coming";
+import { looksUp, ResultsComing } from "../coming";
 import { EpisodesComing } from "../getting-ready";
 import { paceReveal, usePaceReveal } from "../pace-plate";
 import { RecapsCard } from "../recaps";
@@ -65,6 +65,7 @@ import { WhatHappened } from "./what-happened";
 import { WhoVoted } from "./who-voted";
 import { EpisodeBox, HeldTalk, HowWasIt, OnTheWay, useTold, WithTalk } from "./talk";
 import { useWaitsFor } from "./waits-for";
+import { useSay } from "../say";
 
 export function ShowEpisodes({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const lab = useTonightLab(show);
@@ -172,19 +173,21 @@ function useArrowKeys(n: number) {
 
 /** The episode it has turned to, for whoever hears the page. */
 function Said({ n, title }: { n: number; title: string | null }) {
+  const say = useSay();
   const [was, setWas] = useState({ n, turned: false });
   if (was.n !== n) setWas({ n, turned: true });
   return (
     <p aria-live="polite" data-said className="sr-only">
-      {was.turned && `Episode ${n}${title ? `: ${title}` : ""}`}
+      {was.turned && `${say.Ep(n)}${title ? `: ${title}` : ""}`}
     </p>
   );
 }
 
 function Failed({ retry }: { retry: () => Promise<unknown> }) {
+  const say = useSay();
   return (
     <div role="alert" data-record-error className="px-4 pt-8">
-      <b className="type-section block">Couldn&rsquo;t load this episode</b>
+      <b className="type-section block">Couldn&rsquo;t load {say.one ? "the show" : "this episode"}</b>
       <p className="type-row mt-2 text-muted-foreground">Check your connection, then try again.</p>
       <Btn wide className="mt-4" action={retry}>
         Try again
@@ -346,7 +349,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, story, talk }: { ctx:
       {/* The desk's read-only look: whether the game that's open counted it. */}
       {roGame && <p className="type-small px-4 py-3 text-muted-foreground">{roGame.from === null || ep < roGame.from ? `Before ${roGame.name} started` : roGame.to !== null && ep > roGame.to ? `After ${roGame.name} ended` : `Scored in ${roGame.name}`}</p>}
       {/* The story in words first, then the night's own news. */}
-      {(moments.length > 0 || !!e.summary) && <WhatHappened ctx={ctx} e={e} ask={!ro && show.ready} />}
+      {(moments.length > 0 || !!e.summary) && <WhatHappened ctx={ctx} e={e} ask={!ro && show.ready && looksUp(show)} />}
       {turn?.stage && <StageBegins turn={turn} moved={moved} ctx={ctx} onOpen={open} onFace={setPerson} />}
       {/* A story's has who's in it, in place of everybody's night (below); and nothing it waits on, but its own words. */}
       {story && !moments.length && !e.summary && <div data-record-empty>{coming()}</div>}
@@ -361,7 +364,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, story, talk }: { ctx:
             )}
           </WithTalk>
         ))}
-        {nobody && <p data-nobody-left className="type-row flex min-h-[52px] items-center bg-card px-4 text-muted-foreground">Nobody left this episode</p>}
+        {nobody && show.header?.show.kind !== "awards" && <p data-nobody-left className="type-row flex min-h-[52px] items-center bg-card px-4 text-muted-foreground">Nobody left this episode</p>}
         {won.map((x, i) => (
           <WithTalk key={x.key} said={told.at.get(x.key)} unsay={unsay}>
             <Third i={i} mo={x} ctx={ctx} word={partOf(x)} onOpen={() => open(x)} />
@@ -539,6 +542,7 @@ function progressLine(show: ShowData): string | null {
 /** Past your mark: what may be said of it, and the one thing to do; then who's still in it, as far as you've seen. Never what happened, or a
  *  title (one can give it away). */
 const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab }: PageProps) {
+  const say = useSay();
   const { mark } = lab;
   const now = useNow(false);
   const openReveal = useOpenReveal();
@@ -563,13 +567,14 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab 
   // What's known of one still to air: that it's the last, how long until it's on, and who's set for it.
   const last = !!show.header?.episodeCount && n === show.header.episodeCount;
   const ahead = [last && n > 1 ? "The finale" : null, at != null && at > now ? soon(at, now) : null, progressLine(show)].filter(Boolean).join(" · ");
+  const onceSeen = looksUp(show) ? "What happened shows here once you have" : "Who won waits till you have";
   // Not watched yet, however far its results are: the next one to watch, and I've seen it beside it (partway-spec.md), never a yellow Reveal.
   const s: { icon: typeof Eye; big: string; small: string | null; act?: { label: string; yellow?: boolean; run: () => void }; watch?: { n: number; seen: () => void } } | null = hidden
     ? {
         icon: Eye,
         big: "You haven’t seen this one",
-        small: n > first ? `Episode ${first} comes first` : row?.stage === "early" && final ? `What happened shows here once you have · ${midLine(final)}` : "What happened shows here once you have",
-        ...(ro ? { act: { label: `Reveal Episode ${first}`, run: reveal } } : { watch: { n: first, seen: reveal } }),
+        small: n > first ? `${say.Ep(first)} comes first` : row?.stage === "early" && final ? `What happened shows here once you have · ${midLine(final)}` : onceSeen,
+        ...(ro ? { act: { label: `Reveal ${say.ep(first)}`, run: reveal } } : { watch: { n: first, seen: reveal } }),
       }
     : row?.status === "waiting"
       ? null
@@ -579,7 +584,7 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab 
           ? {
               icon: Eye,
               big: "You haven’t seen this one",
-              small: n === mark + 1 ? "What happened shows here once you have" : `Episode ${mark + 1} comes first`,
+              small: n === mark + 1 ? onceSeen : `${say.Ep(mark + 1)} comes first`,
               watch: ro || !(show.following || show.plays) ? undefined : { n: mark + 1, seen: () => setAsking({ n: mark + 1, play: false }) },
             }
           : { icon: Clock, big: at != null ? `${show.streaming ? "Drops" : "Airs"} ${lockTime(at, now)}` : "Date to come", small: ahead || null };
@@ -606,7 +611,7 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab 
       {s?.watch && <WatchOrSeen show={show} n={s.watch.n} yellow={stripState(show)?.tone !== "due"} className="mt-5" seen={{ "data-not-seen-act": true, ...(hidden ? { "data-reveal-plate": true } : {}) }} busy={paced.busy} onSeen={s.watch.seen} />}
       {out && !ro && knownMark(show) != null && (
         <button type="button" data-where-door onClick={() => openWhere(show, openReveal)} className="nd-press type-row mt-3 flex min-h-11 items-center font-semibold text-muted-foreground underline decoration-border underline-offset-4">
-          {show.header?.show.kind === "awards" ? (mark ? "You’ve seen it. Change it" : "You haven’t seen it. Change it") : mark ? `You’re on Episode ${mark}. Change it` : "You haven’t started. Change it"}
+          {show.header?.show.kind === "awards" ? (mark ? "You’ve seen it. Change it" : "You haven’t seen it. Change it") : mark ? `You’re on ${say.ep(mark)}. Change it` : "You haven’t started. Change it"}
         </button>
       )}
       {paced.node}

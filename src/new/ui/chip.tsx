@@ -47,7 +47,7 @@ export function slideChip(chip: Element | null, from: DOMRect | null) {
   const [dx, dy] = [from.left + from.width / 2 - (to.left + to.width / 2), from.top + from.height / 2 - (to.top + to.height / 2)];
   const duration = Math.round(Math.max(280, Math.min(350, 250 + Math.hypot(dx, dy) * 0.6)));
   const ghost = document.createElement("span");
-  Object.assign(ghost.style, { position: "fixed", left: `${to.left}px`, top: `${to.top}px`, zIndex: "15", pointerEvents: "none" });
+  Object.assign(ghost.style, { position: "fixed", left: `${to.left}px`, top: `${to.top}px`, zIndex: chip.closest("[role=dialog]") ? "90" : "15", pointerEvents: "none" });
   ghost.setAttribute("aria-hidden", "true");
   const copy = chip.cloneNode(true) as Element;
   for (const a of [...copy.attributes]) if (a.name.startsWith("data-")) copy.removeAttribute(a.name);
