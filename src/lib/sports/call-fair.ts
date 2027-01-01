@@ -80,7 +80,7 @@ function after(plays: Play[], c: Pick<FairCall, "id" | "at">): number {
 /** Whoever a call's about, by ESPN's numbers. */
 export function peopleOf(make: MakeAsk): string[] {
   const a = make.part?.asks;
-  return a?.kind === "total" ? (a.of ? [bare(a.of)] : []) : a?.kind === "more" ? a.of.map((x) => bare(x.id)) : a?.kind === "quick" && a.who ? [bare(a.who)] : [];
+  return a?.kind === "total" ? (a.of ? [bare(a.of)] : []) : a?.kind === "more" ? a.of.map((x) => bare(x.id)) : a?.kind === "quick" ? [a.who, a.and].flatMap((x) => (x ? [bare(x)] : [])) : [];
 }
 
 /**
@@ -102,6 +102,7 @@ export function changer(c: FairCall, all: Play[]): Play | null {
     from = Math.max(from, plays.findIndex((p) => p.id === kept[w].id));
   }
   const soon = part.to.kind === "unit" || part.to.kind === "score" || a?.kind === "quick" || (a?.kind === "scores" && !a.team);
+  const quick = quickOf(a);
   const who = peopleOf(c.make);
   const stat = a && "stat" in a ? a.stat : null;
   const to = a?.kind === "total" && a.of ? a : null;
@@ -113,7 +114,7 @@ export function changer(c: FairCall, all: Play[]): Play | null {
     if (sum(p) !== sum(plays[i - 1]) || turned(p)) return p;
     // The part's own end, with nothing having come of it.
     if (part.to.kind === "period" && p.period >= part.to.period && /^end/.test(p.kind)) return p;
-    if (PAUSE.test(p.kind) || kick(p)) continue;
+    if (quick ? !quick.sport.snap(p) : PAUSE.test(p.kind) || kick(p)) continue;
     if (soon) return p;
     const seen = c.opened != null && snapOf(p) <= c.opened;
     if (!seen && (who.length ? who.some((id) => stat && (p.deltas?.[id]?.[stat] ?? 0) !== 0) : big(p))) return p;
