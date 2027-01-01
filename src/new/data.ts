@@ -1304,7 +1304,8 @@ export const lockIn = {
   start: (seasonId: string, n: number) => send(`/api/seasons/${encodeURIComponent(seasonId)}/lock-in`, "POST", { episode: n }),
   /** As the episode starts: kept till it's in (src/new/outbox.ts), so a dead zone just then doesn't leave your picks open all night. */
   keep: (seasonId: string, n: number) => outbox.put({ kind: "lock", slot: `lock:${seasonId}:${n}`, url: `/api/seasons/${encodeURIComponent(seasonId)}/lock-in`, body: { episode: n } }).done,
-  undo: (seasonId: string, n: number) => send(`/api/seasons/${encodeURIComponent(seasonId)}/lock-in`, "DELETE", { episode: n }),
+  /** `unseen`: nothing about the episode has been shown here, so it can be taken back however long ago it was. */
+  undo: (seasonId: string, n: number, unseen = false) => send(`/api/seasons/${encodeURIComponent(seasonId)}/lock-in`, "DELETE", { episode: n, ...(unseen ? { unseen } : {}) }),
 };
 
 /** After a save: the home (your moves due) and every show's games read again. */

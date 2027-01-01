@@ -379,7 +379,7 @@ async function show(quiet) {
       await wait(Math.max(0, at + 50_000 - (await clock())) + 20_000);
       const shut = !(await yes(p, c).isEnabled().catch(() => false));
       await p.locator("[data-watch-time], [data-watch-clock]").first().click();
-      for (let i = 0; i < 4; i++) await p.locator("[data-watch-back]").first().click();
+      for (let i = 0; i < 4; i++) await p.locator("[data-watch-back='10']").first().click();
       await p.keyboard.press("Escape").catch(() => {});
       await wait(800);
       const open = await yes(p, c).isEnabled().catch(() => false);

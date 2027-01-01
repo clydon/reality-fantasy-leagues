@@ -114,7 +114,7 @@ async function shots() {
         await p.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 10_000 });
         await p.waitForTimeout(1500);
         await click(p, '[data-watch-along] button[aria-label="Close"]');
-        await p.locator("[data-watch-return]").waitFor({ timeout: 10_000 });
+        await p.locator("[data-watch-return], [data-watch-rejoin]").first().waitFor({ timeout: 10_000 });
         await s.quiet();
         await shot(s, "walk-2-bar");
         await upTo(p);

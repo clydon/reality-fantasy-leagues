@@ -483,7 +483,8 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
         await p.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 8000 });
         await p.waitForTimeout(800);
         await p.locator('[data-watch-along] button[aria-label="Close"]').first().click();
-        await p.locator(`[data-watch-return="${n}"]`).waitFor({ timeout: 8000 });
+        // (Tonight's own button says Rejoin where that's the episode it's about, and there's no bar under it: 1147.)
+        await p.locator(`[data-watch-return="${n}"], [data-watch-rejoin="${n}"]`).first().waitFor({ timeout: 8000 });
       };
       const home = async () => {
         await p.goto(`${BASE}/`);
@@ -492,7 +493,7 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
       };
       await p.locator("[data-start-go]").click();
       await start(5);
-      check((await p.locator('[data-watch-return="5"]').getAttribute("data-watch-return-state")) === "running", "bar: Ep 5's watch along started and left, its clock running");
+      check(/^Rejoin.*\d:\d\d$/is.test((await p.locator('[data-watch-rejoin="5"]').innerText()).trim()) && !(await count(p, "[data-watch-return]")), "bar: Ep 5's watch along started and left: Tonight's button is Rejoin with its clock, and no bar over it");
       await recapUpTo(p, 7);
       await through(p);
       await back(s);

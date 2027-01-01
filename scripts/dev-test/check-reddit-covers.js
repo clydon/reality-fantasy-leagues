@@ -95,9 +95,8 @@ const check = (ok, what, detail = "") => {
       if (await p.locator('[data-start="carry"]').count()) await p.locator('[data-start="carry"]').click();
       else {
         await p.locator('[data-start="set"]').click();
-        await p.locator("[data-watch-time]").waitFor();
-        await p.locator("[data-watch-time]").fill(time);
-        await p.locator("[data-watch-time]").press("Enter");
+        await p.locator("[data-start-where-time]").fill(time);
+        await p.locator("[data-start-where-time]").press("Enter");
       }
       await until(async () => (await lines.count()) >= said.length);
       await p.waitForTimeout(600);

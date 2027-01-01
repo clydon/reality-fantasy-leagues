@@ -73,6 +73,20 @@ test("runtimes as people read them, and back", () => {
   assert.equal(W.parseRuntime("999:00"), null, "past six hours");
 });
 
+test("a time typed on a number pad: its colons go in by themselves, and it reads back as what was meant", () => {
+  const as = (most, ...ds) => ds.map((d) => W.typedTime(d, most));
+  assert.deepEqual(as(6, "", "3", "30", "300", "3000", "10215", "123456"), ["", "3", "30", "3:00", "30:00", "1:02:15", "12:34:56"]);
+  // A digit at a time, over what the box already made of the ones before; and one taken off the end.
+  let v = "";
+  for (const d of "10655") v = W.typedTime(v + d);
+  assert.equal(v, "1:06:55");
+  assert.equal(W.typedTime(v.slice(0, -1)), "10:65");
+  assert.equal(W.parseRuntime("10:65"), null, "no such time: it can't be set");
+  assert.equal(W.parseRuntime(W.typedTime("3000")), 30 * 60_000);
+  assert.deepEqual(as(4, "1114", "11145", "045"), ["11:14", "11:14", "0:45"], "a game's clock has four digits");
+  assert.equal(W.typedTime("1:06:00"), "1:06:00", "pasted with them, it's the same");
+});
+
 test("what a reaction may carry: KLIPY's own pictures (GIPHY's, sent before) only, a tidy comment", () => {
   const gif = { id: "xT0xeJpnrWC4XWblEk", url: "https://media4.giphy.com/media/xT0xeJpnrWC4XWblEk/200w.webp?cid=1&rid=200w.webp", w: 200, h: 113, title: "  slow   clap " };
   assert.deepEqual(W.cleanGif(gif), { ...gif, title: "slow clap" });
@@ -91,6 +105,19 @@ test("what a reaction may carry: KLIPY's own pictures (GIPHY's, sent before) onl
 });
 
 // ---------- who's on now (step 13 part 2) ----------
+
+test("a start by mistake: a minute to take it back, and any time after while nothing about the episode has reached them", () => {
+  const S = require("../src/lib/game/state-logic.js");
+  const at = Date.parse("2026-01-08T01:00:00Z");
+  const locked = () => ({ players: [{ id: "a" }], episodes: [{ id: "e8", number: 8, lockedIn: { a: new Date(at).toISOString() } }] });
+  const taken = (o, later) => S.GhostLogic.unlockIn(locked(), "a", 8, at + later, W.undoLockFor({ episode: 8, ...o }));
+  assert.equal(taken({ mark: 7, unseen: false }, 30_000), true);
+  assert.equal(taken({ mark: 7, unseen: false }, 61_000), false, "something's been shown: only the mis-tap's minute");
+  assert.equal(taken({ mark: 7, unseen: true }, 40 * 60_000), true);
+  assert.equal(taken({ mark: 7, unseen: true }, 3 * 24 * 3600_000), true);
+  assert.equal(taken({ mark: 8, unseen: true }, 61_000), false, "its results are theirs by now, whatever the phone says");
+  assert.equal(taken({ mark: null, unseen: true }, 61_000), false, "somebody who sees results as they come");
+});
 
 test("someone else's clock: where it's got to since it was read, and how far from yours", () => {
   assert.equal(W.watcherAt({ at: 60_000, running: true }, 4_000), 64_000);
@@ -151,6 +178,24 @@ test("a copy without the ads: further into the airing than its clock, held back 
     assert.ok(c <= m * MIN + 2 && c >= m * MIN - 2, `back to ${m}: ${c / MIN}`);
     was = b;
   }
+});
+
+test("how long it is on their own clock: what they've said, the TV's till then, and never a slip", () => {
+  const min = (m) => m * 60_000;
+  assert.equal(W.lengthOn(min(90), null), min(90));
+  assert.equal(W.lengthOn(min(90), min(66)), min(66));
+  assert.equal(W.lengthOn(min(67), min(66)), min(66), "a minute off the TV's is still theirs");
+  assert.equal(W.lengthOn(min(67), min(72)), min(72), "longer than it was listed");
+  assert.equal(W.lengthOn(min(90), min(20)), min(90), "too short to be it");
+});
+
+test("past the end of their own copy, everything timed to the end of the airing has reached them", () => {
+  const min = (m) => m * 60_000;
+  assert.equal(W.placeAt(min(42), min(43), min(60)), min(42), "till then their clock's their place");
+  assert.equal(W.placeAt(min(43), min(43), min(60)), min(60), "43 minutes with no ads in it: the hour's end");
+  assert.equal(W.placeAt(min(45), min(43), min(60)), min(62), "and it goes on from there, so what's said after comes too");
+  assert.equal(W.placeAt(min(61), min(60), min(60)), min(61));
+  assert.equal(W.placeAt(min(70), min(70), min(67)), min(70), "longer than it was listed: its own end");
 });
 
 test("which channels had ads: known, known not to, and not known (nothing guessed)", () => {

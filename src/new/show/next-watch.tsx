@@ -8,36 +8,38 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { FitLine } from "../ui/fit-line";
 import { Btn } from "../ui/parts";
-import { lockedInEpisode } from "./strip-night";
+import { useGoing, useRejoinHere } from "./watch-return";
 
 // Somebody with an episode to watch (docs/design-round/partway-spec.md, 2026-12-23). One rule everywhere: the yellow button is never
 // something that isn't true of whoever's reading it, and never the one that gives the episode away. So it's Watch Episode 8 (or the move
-// due before it, and then this is white), and having seen it is said beside it, smaller; what that opens asks once, then plays the reveal.
-
-/** They've said they're watching `n` (Lock in, the watch along's Start): having seen it is the next thing they'll say, so it's the yellow. */
-export const watchingIt = (show: ShowData, n: number) => lockedInEpisode(show) === n;
+// due before it, and then this is plain), and having seen it is said beside it, smaller; what that opens asks once, then plays the reveal.
+// While its watch along is going, or paused, the way in is the way back in (the user, 1147): Rejoin Episode 8, where they are in it, and always the yellow.
 
 /** Tonight's way in: the episode by name, big. `side`: a word at its end ("Opens at 8:00 PM", "2 ahead of riley"). */
 export function WatchButton({ show, n, yellow, side, round = "rounded-[4px]", data, onClick }: { show: ShowData; n: number; yellow: boolean; side?: ReactNode; round?: string; data?: Record<`data-${string}`, string | number | boolean | undefined>; onClick: () => void }) {
+  const going = useGoing(show.header?.seasonId ?? "", n);
+  const main = yellow || !!going;
+  useRejoinHere(!!going);
+  const word = going ? (going.paused ? `Paused at ${going.at}` : going.at) : side;
   return (
-    <button type="button" data-watch-next={n} {...data} onClick={onClick} className={`nd-press ${round} flex h-14 w-full items-center gap-2.5 px-4 ${yellow ? "bg-chyron text-chyron-foreground" : "bg-foreground text-background"}`}>
+    <button type="button" data-watch-next={n} data-watch-rejoin={going ? n : undefined} {...data} data-start-yellow={main || undefined} onClick={going?.rejoin ?? onClick} className={`nd-press ${round} flex h-14 w-full items-center gap-2.5 px-4 ${main ? "bg-chyron text-chyron-foreground" : "bg-card outline-1 -outline-offset-1 outline-input"}`}>
       {/* A TV: it's watched there. Nothing plays here, so nothing looks as if it does (the hub's rule). */}
       <Tv className="size-6 flex-none" strokeWidth={2.4} aria-hidden />
       <span className="type-caption min-w-0 flex-1 text-left">
-        <FitLine sizes={[24, 21, 18, 15]}>{`Watch ${epName(show.words, n)}`}</FitLine>
+        <FitLine sizes={[24, 21, 18, 15]}>{`${going ? "Rejoin" : "Watch"} ${epName(show.words, n)}`}</FitLine>
       </span>
-      {side && <small className="ml-auto whitespace-nowrap text-detail font-semibold">{side}</small>}
+      {word && <small className="ml-auto whitespace-nowrap text-detail font-semibold tabular-nums">{word}</small>}
     </button>
   );
 }
 
-/** Seen it already: it, or up to a later one, side by side under the way in, as plain as each other: one connected pair. `yellow`: they've
- *  said they're watching it, so having seen it is what's next. */
-export function SeenPair({ show, n, round = "rounded-[4px]", one, upTo, busy = false, yellow = false }: { show: ShowData; n: number; round?: string; yellow?: boolean; one: { run: () => void; data?: Record<`data-${string}`, string | number> }; /** Several out that can be said at once. */ upTo?: { run: () => void; data?: Record<`data-${string}`, string | number> } | null; busy?: boolean }) {
+/** Seen it already: it, or up to a later one, side by side under the way in, as plain as each other: one connected pair, and never the
+ *  yellow. */
+export function SeenPair({ show, n, round = "rounded-[4px]", one, upTo, busy = false }: { show: ShowData; n: number; round?: string; one: { run: () => void; data?: Record<`data-${string}`, string | number> }; /** Several out that can be said at once. */ upTo?: { run: () => void; data?: Record<`data-${string}`, string | number> } | null; busy?: boolean }) {
   const btn = "nd-press h-12 type-button disabled:opacity-60";
   return (
     <div role="group" aria-label={`Seen ${epName(show.words, n)} already?`} className={`mt-2 grid gap-px overflow-hidden bg-border outline-1 -outline-offset-1 outline-input ${upTo ? "grid-cols-2" : ""} ${round}`}>
-      <button type="button" {...one.data} disabled={busy} onClick={one.run} className={`${btn} ${yellow ? "bg-chyron text-chyron-foreground" : "bg-card"}`}>
+      <button type="button" {...one.data} disabled={busy} onClick={one.run} className={`${btn} bg-card`}>
         I&rsquo;ve seen it
       </button>
       {upTo && (
@@ -64,21 +66,30 @@ export function OutAlready({ n, onClick, action, children }: { n: number; onClic
 export function WatchOrSeen({ show, n, yellow, onSeen, seen, busy = false, className = "", before }: { show: ShowData; n: number; yellow: boolean; onSeen: () => void; /** The seen button's marks. */ seen?: Record<`data-${string}`, string | number | boolean>; busy?: boolean; className?: string; /** Runs before it leaves (a sheet closing). */ before?: () => void }) {
   const nav = useNav();
   const seasonId = show.header?.seasonId ?? "";
-  const mid = yellow && watchingIt(show, n);
+  const going = useGoing(seasonId, n);
   return (
     <div className={`flex gap-2 ${className}`}>
       <Btn
-        tone={yellow && !mid ? "must" : "optional"}
+        tone={yellow || going ? "must" : "optional"}
         data-watch-next={n}
+        data-watch-rejoin={going ? n : undefined}
         className="min-w-0 flex-[1.35] text-balance px-2"
         onClick={() => {
           before?.();
-          nav.push(paths.watch(seasonId, n));
+          if (going) going.rejoin();
+          else nav.push(paths.watch(seasonId, n));
         }}
       >
-        Watch {epName(show.words, n)}
+        {going ? (
+          <span className="leading-tight">
+            Rejoin {epName(show.words, n)}
+            <small className="block text-detail font-semibold tabular-nums">{going.paused ? `Paused at ${going.at}` : going.at}</small>
+          </span>
+        ) : (
+          <>Watch {epName(show.words, n)}</>
+        )}
       </Btn>
-      <Btn tone={mid ? "must" : "optional"} {...seen} disabled={busy} className="min-w-0 flex-1 px-2" onClick={onSeen}>
+      <Btn tone="optional" {...seen} disabled={busy} className="min-w-0 flex-1 px-2" onClick={onSeen}>
         I&rsquo;ve seen it
       </Btn>
     </div>

@@ -62,8 +62,8 @@ const check = (ok, what, extra) => {
     await pg.locator("[data-watch-along] [data-watch-start]").waitFor({ timeout: 30_000 });
     await pg.locator('[data-start="set"]').click();
     const sheet = () => pg.locator("[role=dialog][data-open]").last();
-    await sheet().locator("[data-watch-time]").fill("20:00");
-    await sheet().getByRole("button", { name: "Set" }).click();
+    await sheet().locator("[data-start-where-time]").fill("20:00");
+    await sheet().locator("[data-start-where-go]").click();
     await pg.waitForTimeout(800);
     await pg.keyboard.press("Escape");
     await pg.waitForTimeout(6000);

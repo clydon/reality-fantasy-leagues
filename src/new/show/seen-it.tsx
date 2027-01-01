@@ -16,8 +16,6 @@ import { useOpenReveal } from "./reveal";
 import { BusyYes } from "./reveal-ask";
 import { prefetchReveal } from "./reveal-prefetch";
 import { airedOn, StepGuard } from "./step-through";
-import { stripState } from "./strip";
-import { watchingIt } from "./next-watch";
 
 // Live's question on Tonight (keep-up.ts, db/migrations/0141): on a show you keep up with live, when a new episode has ended past
 // where you are, "Episode 4 just aired. Seen it?". Seen it moves where you are to it and everything about it opens; Not yet keeps
@@ -85,9 +83,7 @@ export function SeenItCard({ show, play = false, flush = false }: { show: ShowDa
   // Several out on a show you only watch: the way in under this asks (above, resultsAsk). (A sport's Tonight has no such way in.)
   if (many && show.header?.show.kind !== "sport") return null;
   const w = show.words;
-  // The yellow is never the one that gives the episode away (partway-spec.md): both answers are plain, Watch under them holds it. Said
-  // to be watching it already (Lock in, the watch along), having seen it is the next thing they'll say: then it's this one's, a move due aside.
-  const yellow = play && watchingIt(show, n) && stripState(show)?.tone !== "due";
+  // The yellow is never the one that gives the episode away (partway-spec.md): both answers are plain, Watch (or Rejoin) under them holds it.
   const answer = async (seen: boolean) => {
     if (busy) return;
     // Playing: Seen it plays the reveal, which moves where you are. Written here first, the button moving and the page held under a
@@ -162,9 +158,9 @@ export function SeenItCard({ show, play = false, flush = false }: { show: ShowDa
         )}
         <div className="mt-1 flex gap-2">
           {play && !many ? (
-            <BusyYes tone={yellow ? "must" : "ink"} className="flex-1" data={{ "data-seen-it-yes": true, "data-reveal-yes": true }} busy={busy} label={busy ? "Revealing…" : error ? "Try again" : "Seen it, show me"} onClick={() => void answer(true)} />
+            <BusyYes tone="optional" className="flex-1" data={{ "data-seen-it-yes": true, "data-reveal-yes": true }} busy={busy} label={busy ? "Revealing…" : error ? "Try again" : "Seen it, show me"} onClick={() => void answer(true)} />
           ) : (
-            <Btn tone={yellow ? "must" : "ink"} className="flex-1" data-seen-it-yes disabled={busy} onClick={() => (many ? setGuard(true) : answer(true))}>
+            <Btn className="flex-1" data-seen-it-yes disabled={busy} onClick={() => (many ? setGuard(true) : answer(true))}>
               {many ? `Seen ${epName(w, from, "tag")}` : "Seen it, show me"}
             </Btn>
           )}

@@ -52,7 +52,7 @@ test("three in an hour and four in anything longer, ten minutes apart, never in 
 test("what each kind of show asks comes from its rules' shapes", () => {
   assert.deepEqual(asks(night(blocksOf(BUILT_IN_BLOCKS.survivor))), ["Who should go home?", "Right call?", "Who had the best night?"]);
   const traitors = night(blocksOf(BUILT_IN_BLOCKS.traitors));
-  assert.ok(asks(traitors).includes("Who would you banish?") && asks(traitors).includes("Feeling better or worse?"), asks(traitors).join());
+  assert.ok(asks(traitors).includes("Who would you banish?") && !asks(traitors).includes("Right call?"), asks(traitors).join());
   assert.ok(!asks(traitors).some((a) => /murder|suspect/i.test(a)), "never the murder, nor who the audience has been told already");
   // Nobody wins, and nobody has to leave.
   const deck = night(book("below-deck"), { episode: 12 });
@@ -66,7 +66,7 @@ test("what each kind of show asks comes from its rules' shapes", () => {
 
 test("a question picks nobody out, names nobody, says nothing happened, and is the same whatever has", () => {
   for (const [key, q] of Object.entries(P.BANK)) {
-    assert.ok(q.ask.endsWith("?") && q.ask.length <= 40, `${key}: ${q.ask}`);
+    assert.ok((key === "give" || q.ask.endsWith("?")) && q.ask.length <= 40, `${key}: ${q.ask}`);
     assert.ok(!/\b(who (was|is|got|went|won|left)|voted out|murdered|eliminated|tonight's|he|she|him|her)\b/i.test(q.ask), `${key}: ${q.ask}`);
     if (q.form === "sides") assert.ok(q.sides.length === 2 && q.said("0") && q.said("1") && q.said("0") !== q.said("1"), key);
   }
@@ -75,6 +75,20 @@ test("a question picks nobody out, names nobody, says nothing happened, and is t
   // Two weeks running aren't the same night.
   const s = blocksOf(BUILT_IN_BLOCKS.survivor);
   assert.notDeepEqual(asks(night(s, { episode: 6 })), asks(night(s, { episode: 7 })));
+});
+
+test("the rating says it's one, whatever it was kept as", () => {
+  assert.equal(P.rated({ key: "give", ask: "How was that one?" }, "Episode 9").ask, "Rate Episode 9");
+  assert.equal(P.rated({ key: "best", ask: "Who had the best night?" }, "Episode 9").ask, "Who had the best night?");
+});
+
+test("how anybody's feeling is never asked, and one kept from when it was isn't asked again", () => {
+  for (const [name, blocks] of ALL) for (let episode = 1; episode <= 14; episode++) for (const runtimeMin of [60, 90]) assert.ok(!asks(night(blocks, { episode, runtimeMin })).some((a) => /feeling|holding up|happy/i.test(a)), `${name} ${episode}`);
+  // An episode's polls are kept as they were made, and so are what people said to them.
+  const kept = [{ key: "banish", form: "faces", ask: "Who would you banish?", at: 0.7, when: "soon" }, { key: "feel", form: "sides", ask: "Feeling better or worse?", sides: ["Better", "Worse"], at: 0.93, when: "late" }, { key: "toString", form: "sides", ask: "?", at: 0.95, when: "late" }, { key: "give", form: "number", ask: "How was that one?", at: 1, when: "end" }];
+  assert.deepEqual(P.stillAsked(kept).map((p) => p.key), ["banish", "give"]);
+  const you = (answer) => [{ userId: "0", name: "You", you: true, answer }];
+  assert.equal(P.nightLine([{ key: "feel", form: "sides", given: you("0") }, { key: "give", form: "number", given: you("8") }], () => ""), "8 out of ten.");
 });
 
 test("nobody to choose from, no rules yet, a sport: what's left is what can be asked", () => {

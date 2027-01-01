@@ -38,6 +38,7 @@ import { subredditOf } from "@/lib/sports/subreddits";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldLineProps } from "../ui/fold";
 import { useWakeLock } from "../ui/keep-awake";
 import { Sheet } from "../ui/sheet";
+import { TimeBox } from "../ui/time-box";
 import { toast } from "../ui/toast";
 import { useLiveGame, useSides, clockKey, readClock, writeClock } from "./live-game";
 import { TeamHere } from "./team-here";
@@ -1318,15 +1319,11 @@ function SyncSheet(p: {
                 set();
               }}
             >
-              <input
+              <TimeBox
                 data-sport-clock-input
                 value={text}
-                // Digits alone, the colon put in as you type ("323" is 3:23): a phone's number pad has no colon (the user, 2026-11-29).
-                onChange={(e) => {
-                  const d = e.target.value.replace(/\D/g, "").slice(0, 4);
-                  setText(d.length > 2 ? `${d.slice(0, -2)}:${d.slice(-2)}` : d);
-                }}
-                inputMode="numeric"
+                most={4}
+                onChange={setText}
                 placeholder="11:14"
                 aria-label="The clock on your screen"
                 className="type-num h-12 w-28 rounded-[4px] bg-card px-3 text-center text-num outline-1 -outline-offset-1 outline-border"
