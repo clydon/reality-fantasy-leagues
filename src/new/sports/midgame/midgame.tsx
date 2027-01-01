@@ -258,10 +258,10 @@ function flyToCalls(face: HTMLElement | null, landed?: () => void): boolean {
 
 // ---- the strip: the Calls chip, and your games' row ----
 
-/** Whose a call is once you're in it: of a question between two, yours. */
+/** Whose a call is once you're in it: of a question between two, yours, and him alone where they're two players. */
 const yourSide = (w: MidStand) => {
   const a = w.item.view.answers.find((x) => x.value === w.mine);
-  return a?.person || a?.team ? { ...w.item.view, person: a.person ?? null, team: a.team ?? null } : w.item.view;
+  return a?.person || a?.team ? { ...w.item.view, person: a.person ?? null, and: undefined, team: a.team ?? null } : w.item.view;
 };
 
 const minutes = (ms: number) => ((s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`)(Math.max(0, Math.ceil(ms / 1_000)));
