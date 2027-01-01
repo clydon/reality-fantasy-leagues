@@ -29,12 +29,12 @@ export function RideRow({ id, mark, title, climb, when, said, pays, more = 0, fl
 }
 
 /** After you've let one go by, once a game: in the question's own place, and gone by itself. */
-export function Fewer({ done, league, onLess, onUndo }: { done: boolean; league: string; onLess: () => void; onUndo: () => void }) {
+export function Fewer({ done, league, where, onLess, onUndo }: { done: boolean; league: string; /** Where it's changed back, later: "Ask". */ where?: string; onLess: () => void; onUndo: () => void }) {
   return (
     <div role="status" data-fewer={done ? "done" : "offer"} className="relative flex min-h-[64px] items-center gap-3 bg-plate px-4 py-2 text-plate-foreground">
       <span className="min-w-0 flex-1 leading-snug">
         <b className="block text-row font-bold">{done ? "Only the big ones now" : "Skipped"}</b>
-        <span className="block text-body-small text-plate-muted">{done ? `About ${paceWords(league).big} a game` : "Missing one costs nothing"}</span>
+        <span className="block text-body-small text-plate-muted">{done ? `About ${paceWords(league).big} a game${where ? `. Change it in ${where}` : ""}` : "Missing one costs nothing"}</span>
       </span>
       <button type="button" onClick={done ? onUndo : onLess} className="nd-press h-11 flex-none rounded-[3px] px-4 text-row font-bold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground">
         {done ? "Undo" : "Ask me fewer"}
@@ -43,9 +43,9 @@ export function Fewer({ done, league, onLess, onUndo }: { done: boolean; league:
   );
 }
 /** How often you're asked, at the foot of what you've been asked. */
-export function OftenPick({ at, league, onPick }: { at: Often; league: string; onPick: (x: Often) => void }) {
+export function OftenPick({ at, league, own = false, onPick }: { at: Often; league: string; /** Anybody can ask one here, and whoever did has it come up whatever they've said. */ own?: boolean; onPick: (x: Often) => void }) {
   const of = paceWords(league);
-  const ways: [Often, string, string][] = [["all", of.every, `About ${of.all}`], ["big", "The big ones", `About ${of.big}`], ["none", "None", ""]];
+  const ways: [Often, string, string][] = [["all", of.every, `About ${of.all}`], ["big", "The big ones", `About ${of.big}`], ["none", "None", own ? "Only yours" : ""]];
   return (
     <section className="mt-6">
       <h3 className="type-section">Questions for you</h3>

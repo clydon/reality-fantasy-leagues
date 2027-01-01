@@ -1,6 +1,7 @@
 // People asking, in a room (docs/design-round/football-questions-spec.md, section 4), against the room itself (rooms/src/room.ts) on a clock that's ours: who's next, and what somebody could do to
 // it. In a public room they're strangers: the line can't be filled, nobody gets ahead in it by leaving and coming back, a question can't be made to say anything, nobody's told who asked, and only the
-// room says who did. What a phone makes of one at a break, by its plays: tests/ask-anybody.test.js; a whole game of it: tests/rooms-night.test.js.
+// room says who did. What a phone makes of one at a break, by its plays: tests/ask-anybody.test.js; a whole game of it: tests/rooms-ask-night.test.js.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
