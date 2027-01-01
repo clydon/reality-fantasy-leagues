@@ -143,8 +143,9 @@ export function usedRoom(): void {
   }
 }
 
-/** Whether there's anybody on a couch with them, for the rooms' own page, which asks our server nothing: with nobody there's no couch to offer. */
-const COUCH = "gys.couch";
+/** Whether there's anybody on a couch with them, for the rooms' own page, which asks our server nothing: with nobody there's no couch to offer.
+ *  (Its own name: `gys.couch` is which couch the hub shows, data.ts.) */
+const COUCH = "gys.with-couch";
 export const keptCouch = (): boolean => {
   try {
     return store()?.getItem(COUCH) === "1";

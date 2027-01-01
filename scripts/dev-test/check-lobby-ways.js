@@ -292,7 +292,7 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       await p.waitForTimeout(400);
       p.off("request", count);
       check(outs === 1, "once, however fast it's tapped", outs);
-      const wrote = await p.evaluate(() => [localStorage.getItem("gys.start"), localStorage.getItem("gys.couch")]);
+      const wrote = await p.evaluate(() => [localStorage.getItem("gys.start"), localStorage.getItem("gys.with-couch")]);
       check(JSON.parse(wrote[0] ?? "[]")[0] === pats && wrote[1] === "1", "and the tap's written down for that page", wrote);
       await p.evaluate(() => localStorage.removeItem("gys.start"));
       await p.goBack();

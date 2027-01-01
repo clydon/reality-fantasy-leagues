@@ -125,10 +125,14 @@ test("a private room's opened by a tap on our own sheet: for that game, once, an
       kept.set("gys.start", bad);
       assert.equal(L.askedRoom("1", 2000), false, bad);
     }
+    // Which couch the hub shows is another thing, kept by another name (data.ts): said or taken back, this never touches it.
+    kept.set("gys.couch", "the-one-you-chose");
     L.keepCouch(true);
     assert.equal(L.keptCouch(), true);
+    assert.equal(kept.get("gys.couch"), "the-one-you-chose");
     L.keepCouch(false);
     assert.equal(L.keptCouch(), false);
+    assert.equal(kept.get("gys.couch"), "the-one-you-chose");
   } finally {
     delete global.window;
   }
