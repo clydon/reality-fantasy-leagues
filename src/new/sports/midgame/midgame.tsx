@@ -274,11 +274,11 @@ const yourSide = (w: MidStand) => {
 const NAME_MOST = 8;
 const minutes = (ms: number) => ((s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`)(Math.max(0, Math.ceil(ms / 1_000)));
 /** When to look back, over the Calls chip: how long the one that's up has, the soonest the next can come, and then only that it's at a break. In words for whoever's read to. */
-export function nextWords(mid: Midgame): { chip: string; said: string } | null {
+export function nextWords(mid: Midgame): { chip: string; said: string; /** It says which in a line something is, so your place among everybody isn't put beside it. */ nth?: true } | null {
   const n = mid.next;
   // What's open comes first; then one of yours that's waiting, and where it is in the line.
   const yours = mid.asking && mid.asking.shut !== "over" ? mid.asking.mine : null;
-  if (yours && n?.k !== "open") return yours.later ? { chip: "Yours later", said: "Yours comes up further on" } : yours.ahead.length ? { chip: `Yours ${ordinal(yours.ahead.length + 1)}`, said: `Yours has ${howMany(yours.ahead.length)}` } : { chip: "Yours next", said: "Yours is next" };
+  if (yours && n?.k !== "open") return yours.later ? { chip: "Yours later", said: "Yours comes up further on" } : yours.ahead.length ? { chip: `Yours ${ordinal(yours.ahead.length + 1)}`, said: `Yours has ${howMany(yours.ahead.length)}`, nth: true } : { chip: "Yours next", said: "Yours is next" };
   if (!n) return null;
   // Whose is next, by a name there's room for: never cut.
   const who = mid.nextAsks?.names[0];

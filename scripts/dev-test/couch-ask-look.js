@@ -264,7 +264,8 @@ const cut = (p) =>
         await shut(you.page);
         await still(you, "theirs");
         const chip = await text(you.page, '[data-wa-chip="calls"]');
-        say(/Theo asks/i.test(chip), "whose is next is over the Calls chip", chip);
+        // (More than a dozen of them, and nobody's named.)
+        say(HERE > 12 ? !/asks/i.test(chip) : /Theo asks/i.test(chip), "whose is next is over the Calls chip", chip);
         await tap(you, "[data-ask-open]");
         await there(you.page, "[data-ask-one]");
       }
@@ -273,7 +274,8 @@ const cut = (p) =>
       say(await there(you.page, '[data-ask-open="asked"]'), "asked in two taps");
       await wait(700);
       await still(you, "asked");
-      console.log(`       the chip: ${await text(you.page, '[data-wa-chip="calls"]')}`);
+      const chip = await text(you.page, '[data-wa-chip="calls"]');
+      say((chip.match(/\d(st|nd|rd|th)/gi) ?? []).length < 2 && /yours/i.test(chip), "the chip says where yours is, and no other place beside it", chip);
       if (!f) {
         // (What came of the tap's been read, and gone.)
         await wait(3_600);
