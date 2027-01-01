@@ -266,9 +266,14 @@ function likelyIn(o, in_ = null, top = o) {
     },
     // Handed a ballot, on a phone nobody's signed in on: the game's own link, a name, and the first award.
     async guest() {
-      await go(at);
-      await named(/^Invite/);
-      const code = (await page.locator("[data-send-code]").textContent({ timeout: 30000 })).trim();
+      // (ballot-alone.js says the code: it has no invite sheet.)
+      const said = await page.request.get(`${BASE}/_code/${at.split("/").pop()}`).catch(() => null);
+      let code = said?.ok() && /^[A-Z0-9]{4,12}$/.test(await said.text()) ? await said.text() : null;
+      if (!code) {
+        await go(at);
+        await named(/^Invite/);
+        code = (await page.locator("[data-send-code]").textContent({ timeout: 30000 })).trim();
+      }
       const theirs = await page.context().browser().newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
       const mine = page;
       page = await theirs.newPage();

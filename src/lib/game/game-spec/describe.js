@@ -2340,7 +2340,7 @@ function titleShort(s, name) {
     else if (g.by === 'card') t = 'Weekly Bingo';
     else if (g.by === 'squares') t = 'Squares';
     // Lane 6 part 24: a game of one bracket is a Bracket.
-    else t = s.rank && s.rank.by === 'coop' ? 'Co-op' : Array.isArray(s.ask) && s.ask.length === 1 && s.ask[0] && s.ask[0].answer === 'bracket' ? 'Bracket' : 'Predictions';
+    else t = s.rank && s.rank.by === 'coop' ? 'Co-op' : Array.isArray(s.ask) && s.ask.length === 1 && s.ask[0] && s.ask[0].answer === 'bracket' ? 'Bracket' : Array.isArray(s.ask) && s.ask[0] && s.ask[0].awards === true ? 'Pick the winners' : 'Predictions';
   } else if (name === 'Outlast' && sc.reverse) t = 'Reverse Outlast';
   return capTo(t, SHORT_TITLE);
 }

@@ -317,3 +317,7 @@ test("a ballot fills in what's left by itself: the shows' games' guess for whoev
   assert.equal(Spec.guessable(PLAIN), false);
   assert.equal(Spec.guesses({ get: { by: "none" }, score: { by: "answers" }, ask: [PLAIN], extras: { forgot: "guess" } }), false);
 });
+
+test("a ballot nobody's named is called what it is", () => {
+  assert.equal(require('../src/lib/game/game-spec/describe.js').shortSpec(GAME(PLAIN), {}).title, 'Pick the winners');
+});
