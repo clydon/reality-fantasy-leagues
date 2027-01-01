@@ -250,3 +250,9 @@ a break named by phones that heard of an ask at different times opens once; nobo
 ## 8. Not drawn
 
 Basketball, baseball and hockey: the queue would be the same, and the breaks and kinds need their own count. A host who picks who asks. Writing your own.
+
+## Seen in the pictures, for the build
+
+- In a room of a hundred the stacks of chips stand over "wins 11" (`crowd`): the stack starts lower, or the words move up.
+- The couch's "2 BEFORE YOURS" touches both edges of its chip, at every width: "2 TO GO", or smaller.
+- At 360 "Whoever's gone longest without one goes next" leaves "next" alone on a second line.
