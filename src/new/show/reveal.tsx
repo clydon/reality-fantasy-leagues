@@ -91,7 +91,7 @@ export type Run = { from: number; to: number };
 type Asked = { season: string; n: number; replay: boolean; over?: number; yes?: true; run?: Run; end?: true; /** Read back from a page loaded again. */ kept?: true };
 
 /** A card, by its name; `i` for one that's gone since (somebody picked for); `opened`: the quiet game Your night's line opened. */
-type Card = { key: string; i: number; opened: string | null };
+export type Card = { key: string; i: number; opened: string | null };
 /** The episode on screen and the card of it (none on the first), with what was asked for where the address doesn't say. */
 type Place = { season: string; n: number; replay: boolean; card: Card | null; asked: Asked | null };
 const loadedOn = typeof window !== "undefined" && new URL(window.location.href).searchParams.get("page") === "reveal" ? keptPlace<Place>() : null;
@@ -1065,7 +1065,7 @@ export function paceBeats(reveals: CatchUpReveal[], across: PaceNight | null = n
  * A game at your own pace's reveal, full screen (step 4: one reveal, the same showcase, not a sheet): the beats of what each
  * game's catch-up reveal returned, and `end`, the way on (the next episode's move, Done for now, how you finished).
  */
-export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: { show: ShowData; reveals: CatchUpReveal[] | null; night?: PaceNight | null; end: ReactNode; onClose: () => void }) {
+export function PaceRevealScreen({ show, reveals, night = null, end, from = null, onPlace, onClose }: { show: ShowData; reveals: CatchUpReveal[] | null; night?: PaceNight | null; end: ReactNode; from?: { card: Card | null } | null; onPlace?: (card: Card | null) => void; onClose: () => void }) {
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   const play = useRevealPlay(show, show.header?.seasonId ?? "", show.header ? (reveals ?? []).map((x) => x.leagueId) : []);
   if (!mounted) return null;
@@ -1081,6 +1081,8 @@ export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: 
         reveals ? "visible opacity-100" : "invisible opacity-0"
       }`}
     >
+      {/* (Before its cards, whose own Backs are over this one.) */}
+      {reveals && reveals.length > 0 && <BackCloses onClose={onClose} />}
       {reveals && reveals.length > 0 && (
         <Beats
           key={reveals[0].episode}
@@ -1099,12 +1101,20 @@ export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: 
           art={show.header ? { seasonId: show.header.seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
           picking={show.header ? { seasonId: show.header.seasonId, words: show.words } : null}
           end={end}
+          from={from}
+          onPlace={onPlace}
           onClose={onClose}
         />
       )}
     </div>,
     document.body
   );
+}
+
+/** The phone's Back on its first card: back to the page it opened over. */
+function BackCloses({ onClose }: { onClose: () => void }) {
+  useSheetHistory(true, onClose);
+  return null;
 }
 
 // ---------- the beats ----------

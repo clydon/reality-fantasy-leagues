@@ -3,11 +3,12 @@
 import { Peek } from "@/new/face/peek";
 import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
-import { couches, draftAct, gamesApi, useAfterCouch, type CatchUpReveal, type GameView, type PaceNight } from "../data";
+import { couches, draftAct, gamesApi, useAfterCouch, type GameView } from "../data";
 import { aheadWords } from "../couch/pace";
 import { namesLine } from "../couch/where";
 import { ordinal } from "../games";
 import { useNav } from "../nav";
+import { useMeMaybe } from "../session";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { epName, yourTeam, type GameLabel } from "@/lib/game/show-words";
@@ -21,7 +22,8 @@ import { faceIn, first, openMoves } from "./moves";
 import { openPick } from "./replace/open";
 import { stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
-import { PaceRevealScreen } from "./reveal";
+import { PaceRevealScreen, type Card } from "./reveal";
+import { clearPaceRevealed, keepPaceRevealed, usePaceRevealedAgain, usePaceRevealUp, type PaceRevealed } from "./pace-revealed";
 import { RevealEnd } from "./reveal-end";
 import { BusyYes, playsNextLine, RevealAsk } from "./reveal-ask";
 import { showLabel } from "./react";
@@ -235,7 +237,7 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null, onDone?: () 
   // "team": picking it, and no more; "first": picking it before the reveal; "on": just picked, so on to whichever of the two asks fits.
   const [asked, setAsking] = useState<"team" | "first" | "on" | "move" | "watched" | null>(null);
   const asking = asked === "on" ? (r?.moved ? "watched" : "move") : asked;
-  const [done, setDone] = useState<{ games: GameView[]; reveals: CatchUpReveal[]; night: PaceNight | null } | null>(null);
+  const [done, setDone] = useState<PaceRevealed | null>(null);
   const [error, setError] = useState<string | null>(null);
   const seasonId = show.header?.seasonId ?? "";
   const ep = r ? epName(show.words, r.n, "short") : "";
@@ -642,8 +644,14 @@ export function TeamSheet({ seasonId, g, open, onOpenChange, words, onPicked }: 
 
 /** The reveal, full screen (reveal.tsx PaceRevealScreen: the same beats as the show's), and its end: where each game stands now,
  *  then the way on: the next episode's move, Done for now, or how you finished. */
-function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games: GameView[]; reveals: CatchUpReveal[]; night: PaceNight | null } | null; onClose: () => void }) {
+function RevealedSheet({ show, done, from = null, onClose: shut }: { show: ShowData; done: PaceRevealed | null; /** Up before, on this card: the page loaded again, or come back to. */ from?: { card: Card | null } | null; onClose: () => void }) {
   const nav = useNav();
+  const me = useMeMaybe()?.id ?? null;
+  usePaceRevealUp(!!done);
+  const onClose = () => {
+    clearPaceRevealed();
+    shut();
+  };
   // Each game as it reads now (the reveal refreshed it), for its place.
   const now = (x: GameView) => (show.play ?? []).find((y) => y.leagueId === x.leagueId) ?? x;
   const games = done?.games.map(now) ?? [];
@@ -748,7 +756,8 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
               label: `Watch ${epName(show.words, next, "long")}`,
               data: nextWord ? { "data-watch-next": next } : { "data-watch-next": next, "data-pace-next": next },
               go: () => {
-                onClose();
+                // (Kept: Back from it is the card you left.)
+                shut();
                 nav.push(paths.watch(show.header?.seasonId ?? "", next));
               },
             }}
@@ -787,7 +796,25 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
         )}
       </div>
     ) : null;
-  return <PaceRevealScreen show={show} reveals={done?.reveals ?? null} night={done?.night} end={end} onClose={onClose} />;
+  return (
+    <PaceRevealScreen
+      show={show}
+      reveals={done?.reveals ?? null}
+      night={done?.night}
+      end={end}
+      from={from}
+      onPlace={(card) => done && me && show.header && keepPaceRevealed({ user: me, season: show.header.seasonId, done, card })}
+      onClose={onClose}
+    />
+  );
+}
+
+/** The reveal at your own pace again, on the card it was on: the page loaded again partway, or come back to from the episode its end opened. */
+export function PaceRevealAgain({ show, seasonId }: { show: ShowData; seasonId: string }) {
+  const [again, close] = usePaceRevealedAgain(seasonId, useMeMaybe()?.id ?? null);
+  // Only once the show's read says you've seen it: you may have said since that you haven't.
+  const up = again && show.known && !!show.play && again.done.reveals[0].episode <= (show.seenThrough ?? 0) ? again : null;
+  return <RevealedSheet show={show} done={up?.done ?? null} from={up} onClose={close} />;
 }
 
 /** You've seen the last episode (round e3r §2): who won and by how much first, then how you finished, and that anyone behind still
