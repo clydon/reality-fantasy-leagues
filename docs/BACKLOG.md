@@ -150,6 +150,11 @@ What the user sends from December 28 on, in their words, written down and not lo
   (3) The Matchup tab says the other lineup "shows when it locks", though it's already showing. Goes with the drawing's first question.
   (4) Playoffs mostly end level where people are shared, and go to the better seed. Goes with the drawing's second question.
   (5) The game's data keeps only the three biggest reasons for somebody's points, so a page can't show them all. Goes with the build.
+- **1193** **Head to head's drawing: line the scores up, and show them better.** The user, December 31, of two pictures in head to head's drawing (the reveal's card "beat you by 8", and somebody's season): "I these two can be improved, score alignment and better score visualization".
+  
+  What's wrong: the big score isn't the same distance from the middle on both sides; -5 has a longer bar than 3, so the worse score looks better; the points beside each reason don't line up; whoever both started has the same number twice; and a season is ten strings ("8 to -3") to read and subtract, with nothing to show which were close.
+  
+  Being drawn again on `h2h-redraw`: numbers in straight columns, and one bar for who came out ahead and by how much, from a middle line toward whoever won, to one scale, so on the reveal they add up to the margin. The same everywhere in that drawing that a score shows, and a captain in the pictures. Goes before head to head's build (1163, 1164, 1176, 1117). (Pictures, on this PC only: 1193-1.jpg, 1193-2.jpg.)
 <!-- thursday: new ones go above this line -->
 
 ---
