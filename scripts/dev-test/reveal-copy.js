@@ -87,7 +87,8 @@ const plain = (t) => t.replace(/\s+/g, " ").trim();
         }, top);
         if (!at) return null;
         const words = plain(at.words);
-        const past = [...words.matchAll(/\b(?:Ep|Episode)s? (\d+)/gi)].map((m) => Number(m[1])).filter((x) => x > n + 1 && x > TO);
+        // ("Points after each episode", then a graph's own numbers.)
+        const past = [...words.replace(/\beach episode\b/gi, "").matchAll(/\b(?:Ep|Episode)s? (\d+)/gi)].map((m) => Number(m[1])).filter((x) => x > n + 1 && x > TO);
         if (past.length) wrong(`${tag} ${what}: names Episode ${past.join(", ")}`);
         for (const e of eps.filter((x) => x.number > n)) if ((e.title && !/^Episode \d+$/.test(e.title) && e.title.length > 6 && words.includes(e.title)) || (e.headline && words.includes(e.headline))) wrong(`${tag} ${what}: Episode ${e.number}'s own words`);
         if (at.wide > 1) wrong(`${tag} ${what}: ${at.wide} px wider than the phone`);

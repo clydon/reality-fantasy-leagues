@@ -150,7 +150,11 @@ export function cardOf(f: RevealFacts, o: { colour?: string; episode: string; sh
     return [!me.was || me.place === me.was ? `${late || !me.was ? "" : "Still "}${th(me.place)}${of}` : me.place < me.was ? `Up to ${th(me.place)}${of}` : `Down to ${th(me.place)}${of}`, gap];
   };
   const base = { id: f.leagueId, game: f.name, colour: o.colour ?? "#5089c9", unit: me.said ? (people.some((p) => (p.said ?? "").split("–").length > 2) ? "won, lost, tied" : "won, lost") : UNIT[f.unit], foot: foot(), ...(me.guessed ? { secret: `${WE_GUESSED}.` } : {}) };
-  const lost = (ids: string[]) => ids.filter((x, i, l) => person(x).out === f.episode && l.indexOf(x) === i);
+  // (A season's last night ends it for everybody: whoever won it wasn't lost, and somebody who got to the end is where they finished.)
+  const wonIt = (x: string) => person(x).place === 1;
+  const tonightOnly = (ids: string[]) => ids.filter((x, i, l) => person(x).out === f.episode && l.indexOf(x) === i);
+  const lost = (ids: string[]) => tonightOnly(ids).filter((x) => !wonIt(x));
+  const went = (x: string) => (person(x).place ? `${person(x).name} finished ${th(person(x).place!)}` : `lost ${person(x).name}`);
 
   // An episode with a winner of its own: who, and by how much.
   const won = (): { headline: string; line: string } | null => {
@@ -164,7 +168,7 @@ export function cardOf(f: RevealFacts, o: { colour?: string; episode: string; sh
 
   if (f.kind === "stack") {
     const mine = (me.scored ?? []).filter((s) => !s.bench), sum = round(night(me));
-    const gone = lost((me.scored ?? []).filter((s) => !s.group).map((s) => s.id));
+    const yours = (me.scored ?? []).filter((s) => !s.group).map((s) => s.id), gone = lost(yours), champs = tonightOnly(yours).filter(wonIt);
     const more = others.filter((p) => night(p) > sum).length, same = others.filter((p) => night(p) === sum).length;
     const how = sum <= 0 ? (alone && !cash && sum ? "" : ` ${tonight}`) : alone ? "" : more ? `, ${th(more + 1)} most ${tonight}` : same ? `, nobody ${tonight === "tonight" ? "had more" : "has more so far"}` : `, the most ${tonight}`;
     const best = [...mine].sort((a, b) => b.points - a.points)[0];
@@ -178,10 +182,10 @@ export function cardOf(f: RevealFacts, o: { colour?: string; episode: string; sh
     const none = !mine.length && !plain, nil = !sum && !others.some(night) && !cash;
     const nobody = `No ${f.unit === "lines" ? "lines" : f.unit === "calls" ? "calls right" : "points"} ${alone ? "" : "for anybody "}${tonight}`;
     return {
-      ...base, kind: "stack", ...(spend ? { secret: [base.secret, spend].filter(Boolean).join(" ") } : {}), news: moved || gone.length > 0 || cut.length > 0 || !!f.won?.includes(me.id),
+      ...base, kind: "stack", ...(spend ? { secret: [base.secret, spend].filter(Boolean).join(" ") } : {}), news: moved || gone.length > 0 || champs.length > 0 || cut.length > 0 || !!f.won?.includes(me.id),
       headline: w?.headline ?? out ?? (before ? `You went out in ${short(me.cut!)}` : none ? "No lineup this time" : nil ? nobody : `${made}${how}`),
-      line: w?.line ?? out ?? (before ? `You went out in ${short(me.cut!)}` : nil && !none && !gone.length ? nobody : gone.length ? `${made}, lost ${person(gone[0]).name}` : none ? "No lineup this time" : `${made}${how.replace(", the most", ", most").replace(/^, nobody ha.*/, `, most ${tonight}`)}`),
-      about: best ? { ...face(best.id), ...(best.group ? { name: best.group } : {}), gone: person(best.id).out === f.episode } : null,
+      line: w?.line ?? out ?? (before ? `You went out in ${short(me.cut!)}` : nil && !none && !gone.length && !champs.length ? nobody : champs.length ? `${made}, ${champs.length > 2 ? `${word(champs.length)} of yours` : names(champs)} won` : gone.length ? `${made}, ${went(gone[0])}` : none ? "No lineup this time" : `${made}${how.replace(", the most", ", most").replace(/^, nobody ha.*/, `, most ${tonight}`)}`),
+      about: best ? { ...face(best.id), ...(best.group ? { name: best.group } : {}), gone: person(best.id).out === f.episode && !wonIt(best.id) } : null,
       cols: cols((p) => {
         const all = (p.scored ?? []).filter((s) => !s.bench), extra = p.more ?? [];
         const s = (x: FactScore, i: number): Slice => ({ key: `${x.id}${i}`, ...face(x.id), ...(x.group ? { name: x.group } : {}), size: Math.abs(x.points), worth: by(x.points), tag: x.times ? `×${x.times}` : undefined, state: x.points <= 0 ? "gone" : undefined });
@@ -300,7 +304,7 @@ export function cardOf(f: RevealFacts, o: { colour?: string; episode: string; sh
   }
 
   // ---- the grid: a row a question, a face an answer
-  const gone = (x: string): Cell => { const c = person(x); return { ...face(x), state: c.out !== undefined ? "gone" : undefined, tag: c.place === 1 ? "Won" : c.place && c.out === f.episode ? th(c.place) : c.out === f.episode ? "Out" : c.out !== undefined ? short(c.out) : undefined }; };
+  const gone = (x: string): Cell => { const c = person(x); return { ...face(x), state: c.out !== undefined && !wonIt(x) ? "gone" : undefined, tag: wonIt(x) ? "Won" : c.place && c.out === f.episode ? th(c.place) : c.out === f.episode ? "Out" : c.out !== undefined ? short(c.out) : undefined }; };
   if (f.hearts) {
     const h = f.hearts, ask = asks[0], a = me.answers?.[0];
     const right = people.filter((p) => p.answers?.some((x) => x.right) && !p.guessed), guess = people.some((p) => p.answers?.some((x) => x.right) && p.guessed);
@@ -331,7 +335,7 @@ export function cardOf(f: RevealFacts, o: { colour?: string; episode: string; sh
     const order = (l: string[]) => [...l].sort((a, b) => (crowned ? (person(a).place ?? 99) - (person(b).place ?? 99) : 0) || (person(a).out ?? 99) - (person(b).out ?? 99));
     return {
       ...base, kind: "grid", news: moved || lostNow.length > 0 || (crowned && !!placed), headline: head, line: crowned || !lostNow.length ? head.replace(/^(The|All) .* safe$/, "Your people are safe") : `${f.reverse ? `${person(lostNow[0]).name} went home` : `Lost ${person(lostNow[0]).name}`}: ${left.length ? `${word(left.length)} left` : "that’s everybody"}`,
-      about: about ? { ...face(about), gone: person(about).out === f.episode && person(about).place !== 1 } : null, rows: Array.from({ length: size }, () => ({ ask: "" })), ask: { ask: f.reverse ? "Who goes home first?" : "Who lasts longest?" },
+      about: about ? { ...face(about), gone: person(about).out === f.episode && !wonIt(about) } : null, rows: Array.from({ length: size }, () => ({ ask: "" })), ask: { ask: f.reverse ? "Who goes home first?" : "Who lasts longest?" },
       cols: cols((p) => ({ cells: Array.from({ length: size }, (_, i) => { const x = order(p.team ?? [])[i]; return x ? gone(x) : null; }), says: `${(p.team ?? []).filter((x) => person(x).out === undefined).length} left` })),
     };
   }
