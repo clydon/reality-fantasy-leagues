@@ -370,8 +370,7 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
 
     // ---------- who's here, on one line, on every phone ----------
     if (on("line")) {
-      console.log("\n-- who's here and the letters, on one line --");
-      const him = await s.app.signIn(fixture.username("sam"), fixture.PASSWORD);
+      console.log("\n-- who's here, on one line --");
       const ids = Object.fromEntries((await q(`SELECT id, replace(username, 'zt_nd_', '') AS who FROM "user" WHERE username LIKE 'zt\\_nd\\_%'`)).map((r) => [r.who, r.id]));
       const came = [];
       for (const [i, name] of ["Ann", "Ben", "Christopher"].entries()) {

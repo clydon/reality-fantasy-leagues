@@ -68,7 +68,10 @@ const corner = async (p) => (await p.locator("[data-sport-sync]").first().getAtt
 const mode = (p) => p.locator("[data-sport-live-top]").first().evaluate((e) => ({ clock: e.dataset.sportClock, stand: e.dataset.stand ?? "on" }));
 
 async function shut(p) {
-  for (let i = 0; i < 3 && (await seen(p, "[role=dialog]").count()); i++) (await p.keyboard.press("Escape"), await wait(p, 450));
+  for (let i = 0; i < 3 && (await seen(p, "[role=dialog]").count()); i++) {
+    await p.keyboard.press("Escape");
+    await wait(p, 450);
+  }
 }
 async function games(p, id = null) {
   await shut(p);

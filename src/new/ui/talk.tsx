@@ -492,6 +492,16 @@ export function Talk({
     for (const row of el?.querySelectorAll<HTMLElement>("[data-k]") ?? []) m.set(row.dataset.k!, row.offsetTop - el!.scrollTop);
     tops.current = m;
   }, [list]);
+  // At the newest, a line that would be cut across at the top isn't there till there's room for it. Read back, everything is.
+  const whole = useCallback(() => {
+    const el = list.current;
+    if (!el) return;
+    const top = pinned.current ? el.scrollTop : -1;
+    for (const row of el.children as Iterable<HTMLElement>) {
+      const cut = top > 0 && row.offsetTop < top && row.offsetTop + row.offsetHeight > top && row.offsetHeight < el.clientHeight / 2;
+      if (cut !== (row.style.visibility === "hidden")) row.style.visibility = cut ? "hidden" : "";
+    }
+  }, [list]);
   const look = useCallback(() => {
     const el = list.current;
     if (!el) return;
@@ -516,16 +526,6 @@ export function Talk({
       inHand.put("read", k === undefined ? null : { k, up: el.clientHeight - y });
     }, 300);
   }, [list, mark, tell, whole]);
-  // At the newest, a line that would be cut across at the top isn't there till there's room for it. Read back, everything is.
-  const whole = useCallback(() => {
-    const el = list.current;
-    if (!el) return;
-    const top = pinned.current ? el.scrollTop : -1;
-    for (const row of el.children as Iterable<HTMLElement>) {
-      const cut = top > 0 && row.offsetTop < top && row.offsetTop + row.offsetHeight > top && row.offsetHeight < el.clientHeight / 2;
-      if (cut !== (row.style.visibility === "hidden")) row.style.visibility = cut ? "hidden" : "";
-    }
-  }, [list]);
   const settle = useCallback(() => {
     const el = list.current;
     if (el && pinned.current && !touching.current) el.scrollTo({ top: el.scrollHeight, behavior: "instant" });

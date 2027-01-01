@@ -36,6 +36,7 @@ import { setOften } from "./midgame/switches";
 import type { Midgame } from "./midgame/use-midgame";
 import { TeamMark } from "./parts";
 import { fmt } from "./play-words";
+import { useNow } from "./scores";
 import { slateQuestion } from "./slate";
 import { SquaresBoard } from "./squares";
 import { TeamHere } from "./team-here";

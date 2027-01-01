@@ -86,7 +86,7 @@ export async function scoreItFor(user: SessionUser, seasonId: string, couchId: s
   const book = await scoreBook(seasonId, Math.min(n, Math.max(n - 1, await seenThrough(user.id, seasonId))));
   if (!book || !book.blocks) throw new HttpError(409, "This show has no rulebook to score it by yet");
   const events = ((book.aliases ?? {}) as { events?: Record<string, string> }).events ?? {};
-  const moments = momentsFor(book.blocks, { places: true }).map((m) => ({ id: m.id, event: events[m.id] ?? m.id, points: m.defaultPoints }));
+  const moments = momentsFor(book.blocks as RulebookBlocks, { places: true }).map((m) => ({ id: m.id, event: events[m.id] ?? m.id, points: m.defaultPoints }));
   const [sc, worth] = await Promise.all([shapesOf(seasonId, n, book), worthFor(user.id, seasonId, n, couchId, moments).catch((e) => (console.error("[score-it] what it's worth:", e), {}))]);
   return { ...sc, worth };
 }

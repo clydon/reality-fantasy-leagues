@@ -86,7 +86,7 @@ import { useHand, useInHand } from "../in-hand";
 import { ON_FOR } from "@/lib/game/your-row";
 import { outbox, takenOut, useOutbox } from "../outbox";
 import { useMatchupModel } from "./matchup/model";
-import { atYourMoment, bankSaid, momentRace, momentShare, reachedAt, callAnswers, pickedSides, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, yourNights, type Answer, type AtMoment } from "./watch-yours";
+import { atYourMoment, bankSaid, momentRace, momentShare, reachedAt, callAnswers, pickedSides, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, yourNights, type AtMoment } from "./watch-yours";
 import { StartWord } from "@/lib/sports/make-game";
 import { headerWords, hereOnClock } from "@/lib/sports/watch-header";
 

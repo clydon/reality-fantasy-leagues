@@ -2035,9 +2035,10 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // ---- your night, and your games behind it (watch/night.tsx) ----
   const happened = { seasonId, couchId, ...momentsOf(shown, sc) };
   // Won something that keeps them in tonight, by the rulebook: a game that only needs them to stay is done with them.
-  const safe = new Set(shown.flatMap((r) => (!r.covered && r.result && r.verdict !== "contradicts" && r.result.segment && sc?.parts[r.result.segment]?.safe && sc.parts[r.result.segment].won.includes(r.result.moment ?? "") ? (r.result.group && !r.result.people.length ? sc.cast.filter((c) => c.group === r.result!.group).map((c) => c.name) : r.result.people) : [])));
+  const keeps = (segment: string | null | undefined, moment: string | null | undefined) => ((p) => !!p?.safe && p.won.includes(moment ?? ""))(segment ? sc?.parts?.[segment] : undefined);
+  const safe = new Set(shown.flatMap((r) => (sc && !r.covered && r.result && r.verdict !== "contradicts" && keeps(r.result.segment, r.result.moment) ? (r.result.group && !r.result.people.length ? sc.cast.filter((c) => c.group === r.result!.group).map((c) => c.name) : r.result.people) : [])));
   const riding = sc && !ended ? rootFor(gamesShown, { out: goneTonight, safe, tonight: tonightOf(sc, shown) }) : null;
-  const asked = calls?.calls.find((v) => v.openness === "open" && !v.yours) ?? null;
+  const waits = calls?.calls.find((v) => v.openness === "open" && !v.yours) ?? null;
   const openCall = calls?.calls.find((v) => v.openness === "open") ?? null;
   const more: More[] = [];
   if (calls?.calls.length)
@@ -2045,8 +2046,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       id: "calls",
       mark: <MessageCircleQuestion className="size-6" aria-hidden />,
       name: calls.calls.length === 1 ? "Tonight’s question" : "Tonight’s questions",
-      under: asked ? asked.question : guesses.length ? `${guessedRight} of ${guesses.length} right` : openCall ? "You’ve answered" : `${calls.calls.length} asked`,
-      right: asked ? <b className="flex-none rounded-[3px] bg-secondary px-3.5 py-2.5 text-row font-bold">Answer</b> : undefined,
+      under: waits ? waits.question : guesses.length ? `${guessedRight} of ${guesses.length} right` : openCall ? "You’ve answered" : `${calls.calls.length} asked`,
+      right: waits ? <b className="flex-none rounded-[3px] bg-secondary px-3.5 py-2.5 text-row font-bold">Answer</b> : undefined,
       card: (
         <div data-calls className="flex flex-col gap-2">
           {[...calls.calls].reverse().sort((a, b) => Number(b.id === callFirst) - Number(a.id === callFirst)).map((v) => (

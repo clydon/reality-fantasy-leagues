@@ -58,7 +58,10 @@ async function main() {
     const row = async () => (await tv.games(p), flat(await p.locator('[data-more="players"]').innerText({ timeout: 8000 }).catch(() => "")));
     const says = async (re, secs) => {
       let t = "";
-      for (let i = 0; i < secs && !re.test(t); i++) (await p.waitForTimeout(1000), (t = flat(await p.locator('[data-more="players"]').innerText({ timeout: 1000 }).catch(() => ""))));
+      for (let i = 0; i < secs && !re.test(t); i++) {
+        await p.waitForTimeout(1000);
+        t = flat(await p.locator('[data-more="players"]').innerText({ timeout: 1000 }).catch(() => ""));
+      }
       return t;
     };
 

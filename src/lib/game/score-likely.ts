@@ -63,7 +63,7 @@ export function likelyFor(src: ReadSource, who: { name: string; group: string | 
   const theirs = who && src.groups.some((g) => g.name === who.group) ? who.group : null;
   const all = who
     ? momentsOf(src, [who.name], theirs).filter((m) => m.how.as !== "none" && (m.how.as !== "group" || !!theirs || m.of.orOne) && (at.can?.(m.of) ?? true)).map((m) => one(m, m.how.as === "group" ? theirs : null))
-    : momentsOf(src, [], null).flatMap((m) => (m.how.as === "group" && src.groups.length ? src.groups.map((g) => one({ ...m, bodies: m.bodies.map(({ people: _, ...b }) => ({ ...b, group: g.name })) }, g.name)) : [one(m, null)]));
+    : momentsOf(src, [], null).flatMap((m) => (m.how.as === "group" && src.groups.length ? src.groups.map((g) => one({ ...m, bodies: m.bodies.map((b) => ({ ...b, people: undefined, group: g.name })) }, g.name)) : [one(m, null)]));
   return all
     .map((x, i) => ({ x, i }))
     .sort((a, b) => a.x.far - b.x.far || (at.worth?.(b.x) ?? 0) - (at.worth?.(a.x) ?? 0) || a.i - b.i)
