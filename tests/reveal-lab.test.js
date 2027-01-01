@@ -50,7 +50,9 @@ test("a place is how many have more, two level share it, and you're always first
 test("green is only ever somebody who was right", () => {
   for (const n of nights) {
     const t = KEPT.nights[n];
-    for (const s of card(n, "bank").cols.flatMap((c) => c.slices)) if (s.state === "right") assert.ok([...t.out, ...t.immunity].some((x) => KEPT.cast[x].name === s.name) || s.name === (t.idol ? "An idol" : "No idol"), s.name);
+    const is = { "Who goes home?": t.out, "Who wins immunity?": t.immunity };
+    const bank = card(n, "bank");
+    bank.rows.forEach((r, q) => { for (const s of bank.cols.flatMap((c) => c.bets[q])) assert.equal(s.state, r.was === "Didn’t count" ? undefined : (is[r.ask]?.some((x) => KEPT.cast[x].name === s.name) ?? s.name === (t.idol ? "Yes" : "No")) ? "right" : "wrong", `${r.ask} ${s.name}`); });
     for (const col of card(n, "pool").cols) for (const s of col.slices) if (s.state === "right") assert.ok(!t.out.some((x) => KEPT.cast[x].name === s.name));
   }
 });
@@ -84,8 +86,47 @@ test("somebody who hasn't watched yet: their place in the row, where they've got
   }
 });
 
-test("a yes or a no standing in a column says to what", () => {
-  for (const n of nights) for (const s of card(n, "bank").cols.flatMap((c) => [...c.slices, ...(c.lines ?? [])])) assert.doesNotMatch(s.name, /^(yes|no)$/i);
+test("a yes or a no with no question over it says to what", () => {
+  for (const n of nights) for (const asks of [undefined, 4]) for (const s of [card(n, "bank", { asks }), ...card(n, "bank", { asks }).cols.flatMap((c) => c.lines ?? [])]) assert.doesNotMatch(s.name ?? s.headline, /^(yes|no)( |$)(?!idol|bets)/i);
+});
+
+const of = (x) => Number(String(x).replace("−", "-").replace(/,/g, ""));
+const banks = nights.flatMap((n) => [2, 6, 7, 12].flatMap((people) => [undefined, 1, 2, 4].map((asks) => [`Episode ${n}, ${people} people, ${asks ?? "its own"} questions`, card(n, "bank", { people, asks })])));
+test("a row a question somebody bet on, and everybody's rows add up to what they came away with, the free chips counted", () => {
+  for (const [what, c] of banks) {
+    assert.ok(c.rows.length, what);
+    c.rows.forEach((r, q) => assert.ok(c.cols.some((x) => x.bets[q].length), `${what}: nobody's on "${r.ask}"`));
+    for (const x of c.cols) {
+      assert.equal(x.bets.length, c.rows.length);
+      const nets = x.bets.flat().map((b) => (b.state === "right" ? of(b.worth) : b.state === "wrong" ? -of(b.worth) : 0));
+      if (x.none) assert.equal(nets.length, 0);
+      else {
+        assert.equal(of(x.top), sum(nets) + Math.min(M.FREE, -sum(nets.filter((y) => y < 0))), `${what}, ${x.who.name}`);
+        assert.equal(of(x.top), sum(x.lines.map((l) => l.p)), `${what}, ${x.who.name}, line by line`);
+      }
+    }
+  }
+});
+
+test("every bet is drawn on one scale: the same stake the same height in any row, more always taller, and none too short for a face and its name", () => {
+  for (const [what, c] of banks) for (const room of [110, 160, 230, 400, 900]) {
+    const rows = c.rows.map((_, q) => c.cols.map((x) => x.bets[q]));
+    const b = M.barsOf(rows, room, 40, 52), all = rows.flat(2).sort((x, y) => x.size - y.size);
+    for (const [i, x] of all.entries()) {
+      assert.ok(b.of(x.size) >= (x.tag ? 52 : 40) - 0.01, `${what}, ${room}: ${x.size} is ${b.of(x.size)}`);
+      if (i) assert.ok(x.size === all[i - 1].size || b.of(x.size) > b.of(all[i - 1].size), `${what}, ${room}`);
+    }
+    rows.forEach((cols, q) => assert.equal(b.rows[q], Math.max(...cols.map((l) => sum(l.map((x) => b.of(x.size)))))));
+    if (b.fits) assert.ok(sum(b.rows) <= room + 0.5, what);
+  }
+  // With the room for it, twice the stake is twice as tall.
+  const wide = M.barsOf([[[{ size: 100 }], [{ size: 200 }]], [[{ size: 50 }, { size: 50 }]]], 300, 20, 30);
+  assert.ok(Math.abs(wide.of(200) - 2 * wide.of(100)) < 0.01);
+  assert.ok(Math.abs(wide.rows[1] - wide.of(100)) < 0.01);
+});
+
+test("every picture of faces says what they were picked for", () => {
+  for (const n of nights) for (const c of M.nightOf(n).cards) if (["bets", "rank", "grid"].includes(c.kind) || c.even) assert.ok(c.ask?.ask || c.rows?.[0]?.ask, `Episode ${n}, ${c.id}`);
 });
 
 const Q = { id: "boot", short: "", ask: "", pays: 3, answers: [] };

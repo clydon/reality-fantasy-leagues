@@ -4,6 +4,7 @@
 // no server and no database: scripts/dev-test/lab-static.js reveal-lab; every picture: scripts/dev-test/reveal-shots.js; moving: scripts/dev-test/reveal-film.js.
 //
 //   ?at=list|card|guesses|play   &ep=7|8   &g=fantasy|cap|bank|confidence|pool|outlast|traitors|sheet|seasonpred|bingo   &who=kim (somebody tapped)
+//   &asks=1|2|4 (how many questions the betting pool asked) &allin (you bet the lot)
 //   &n=2 (the two of you) &n=12 (a crowd)   &late=kim,rose (who hasn't watched yet: g=fantasy or cap)   &long (long names)   &due (a move is due) &nothing (no next episode yet)
 //   ?at=bets|watch|football   &q=0..3   &on=mike   &put=mike:20.20,jelly:50 | mike:all   &also (something on the other questions)
 import { Betting, Football, WatchAlong } from "./bet-screens";
@@ -27,6 +28,12 @@ const CSS = `
 @container (max-aspect-ratio: 10/27) { .rv-piece:not(.rv-big) > .rv-photo { mask-image: linear-gradient(0deg, #000 70%, transparent); } }
 @container (max-aspect-ratio: 10/34) { .rv-big > .rv-photo { mask-image: linear-gradient(0deg, #000 70%, transparent); } }
 @container (max-height: 58px) { .rv-worth { top: 5px; font-size: 15px; line-height: 1; } .rv-big .rv-worth { font-size: 18px; } .rv-big .rv-tag { font-size: 13px; line-height: 17px; padding-inline: 3px; } }
+@container (max-height: 48px) and (max-width: 90px) { .rv-bets .rv-big .rv-worth { font-size: 15px; } }
+@container (max-height: 84px) { .rv-tagged .rv-tag { top: 0 !important; font-size: 13px; line-height: 15px; padding-inline: 3px; } .rv-piece.rv-tagged .rv-worth { font-size: 15px; line-height: 1; } }
+@container (max-height: 84px) and (max-width: 110px) { .rv-piece.rv-tagged .rv-worth { top: 20px; } }
+@container (max-height: 60px) and (max-width: 110px) { .rv-piece.rv-tagged .rv-worth { font-size: 13px; } }
+@container (min-height: 84.1px) and (max-width: 110px) { .rv-big.rv-tagged .rv-worth { top: 36px; } }
+@media (max-height: 800px) { .rv-tight .rv-stand { width: 36px !important; height: 36px !important; } .rv-tight .rv-stand-big { width: 46px !important; height: 46px !important; } .rv-tight .rv-unit { display: none; } }
 @media (max-height: 690px) { .rv-stand { width: 36px !important; height: 36px !important; } .rv-stand-big { width: 46px !important; height: 46px !important; } .rv-unit { display: none; } .rv-head { font-size: 28px; } }
 @keyframes rv-grow { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes rv-drop { from { transform: translateY(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -42,7 +49,7 @@ function Frame({ q }: { q: Q }) {
   if (q.at === "bets") return <Betting q={q} />;
   if (q.at === "watch") return <WatchAlong q={q} />;
   if (q.at === "football") return <Football q={q} />;
-  const night = nightOf(Number(q.ep ?? 7), { people: Number(q.n ?? 6), long: "long" in q, late: q.late?.split(",") });
+  const night = nightOf(Number(q.ep ?? 7), { people: Number(q.n ?? 6), long: "long" in q, late: q.late?.split(","), asks: q.asks ? Number(q.asks) : undefined, allIn: "allin" in q });
   const news = night.cards.filter((c) => c.news);
   const end = <End name="Survivor" watch={"nothing" in q ? null : `Episode ${night.n + 1}`} move={"due" in q ? "Pick somebody new for Brady" : null} />;
   if (q.at === "list") return <ListPage night={night} />;

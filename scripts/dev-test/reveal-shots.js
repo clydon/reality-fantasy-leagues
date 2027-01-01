@@ -36,6 +36,16 @@ const FRAMES = {
   "pool-8": "at=card&g=pool&ep=8",
   "two-fantasy": "at=card&g=fantasy&n=2",
   "two-bank": "at=card&g=bank&n=2",
+  // (A night of one question, of two, and of four; and you with everything on somebody.)
+  "bank-one": "at=card&g=bank&asks=1",
+  "bank-two": "at=card&g=bank&asks=2",
+  "bank-four": "at=card&g=bank&asks=4",
+  "bank-four-slid": "!at=card&g=bank&asks=4",
+  "bank-allin": "at=card&g=bank&allin",
+  "bank-open": "at=card&g=bank&who=jo",
+  "two-bank-four": "at=card&g=bank&asks=4&n=2",
+  "twelve-bank-four": "at=card&g=bank&asks=4&n=12",
+  "twelve-bank-slid": "!at=card&g=bank&n=12",
   "two-confidence": "at=card&g=confidence&n=2",
   "two-sheet": "at=card&g=sheet&n=2",
   "twelve-fantasy": "at=card&g=fantasy&n=12",
@@ -77,7 +87,7 @@ const FRAMES = {
     await b.page.locator("[data-lab]").first().waitFor({ timeout: 15000, state: "attached" }).catch(() => {});
     await b.page.evaluate(() => document.fonts.ready);
     await b.page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
-    if (q[0] === "!") await b.page.evaluate(() => document.querySelectorAll("[data-slides]").forEach((e) => (e.scrollLeft = e.scrollWidth)));
+    if (q[0] === "!") await b.page.evaluate(() => document.querySelectorAll("[data-slides], [data-tall]").forEach((e) => { e.scrollLeft = e.scrollWidth; e.scrollTop = e.scrollHeight; }));
     await b.page.waitForTimeout(250);
     await b.page.screenshot({ path: path.join(OUT, `${name}.png`) });
     const h = await b.page.evaluate(() => document.scrollingElement.scrollHeight);
@@ -87,6 +97,7 @@ const FRAMES = {
       const all = [...document.querySelectorAll("main *")];
       const text = (e) => (e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 40);
       return {
+        tall: !!document.querySelector("[data-tall]"),
         wide: document.scrollingElement.scrollWidth > innerWidth + 1,
         cut: all.filter((e) => !e.children.length && e.textContent.trim() && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === "hidden").map(text),
         off: all.filter((e) => !e.children.length && e.textContent.trim()).filter((e) => ((r) => r.width && (r.right > innerWidth + 1 || r.left < -1))(e.getBoundingClientRect())).map(text),
@@ -95,6 +106,7 @@ const FRAMES = {
       };
     });
     const over = await overlapsIn(b.page, Math.max(H, h));
+    if (got.tall) console.log(`${name}: its rows slide up and down`);
     const say = [got.wide && "TOO WIDE", got.cut.length && `cut ${got.cut.join("|")}`, got.off.length && `OFF ${got.off.join("|")}`, got.broken.length && `BROKEN ${got.broken.join(" ")}`, got.small.length && `small ${got.small.join("|")}`, over.length && `OVER ${over.map((o) => o.join(" / ")).join("; ")}`].filter(Boolean);
     found += say.length;
     console.log(`${name}: ${h}px ${say.join("  ")}`);

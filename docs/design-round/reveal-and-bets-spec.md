@@ -60,8 +60,19 @@ width. From seven on, yours stays put and the rest slide sideways under it, four
 edge and it's plain there's more. In a grid the questions stay put too. Everybody's count over Your guesses is one line that slides the same way. The line under the
 picture names both where two are level ("26 ahead of Kim and Mo") and there's room, else whoever stands nearest you.
 
+**What a face was picked for.** Anybody looking can tell, without having been there (the user, of the Betting pool: "nice graph but afaik we don't know the
+question behind the pick"). Every picture of picked faces has its question over it on the left, and what really happened on the right: "Who goes home?" and "Brady".
+Confidence picks asks "Who goes home?", the Survival pool "Who stays?" ("Brady went home"), Outlast and Secret Traitors "Who lasts longest?". Three guesses and
+Season guesses had theirs. Fantasy league and Salary cap are people you have, not an answer to anything, and Bingo's squares say what they are.
+
+**Bets, a row a question.** Only a question somebody bet on has a row. Every row is on one scale, so the same stake is the same height anywhere on the card, a bigger
+one is always taller, and a row is as tall as its tallest column. In proportion where there's the room. Where there isn't, the smallest is as short as a face and its name
+can be and the rest stand over it. Two bets on one question are stacked. What everybody came away with is beside their face, and their night, tapped, adds up to it line by
+line with the free chips in it. Four questions fit a 412 by 760 phone. On a 360 by 640 one they don't, so the questions slide up and down, the people stay at the foot,
+and the edge cuts through a bar so it's plain there's more (`barsOf` in `model.ts`).
+
 **Marks.** ×2 and All in are one mark: small, dark, white and slanted, flush in the face's top left corner. It's the captain's own (`CaptainTag` in
-`src/new/ui/captain.tsx` on `captain`), never a white block. A yes or a no standing on its own in a column says to what: "No idol", "An idol".
+`src/new/ui/captain.tsx` on `captain`), never a white block. A yes or a no with no question over it says to what: "No idol", "An idol".
 
 **Somebody who hasn't watched yet** stands after everybody who has: their face, the total they've got to, "Ep 6" where a place would be, and "Hasn't watched yet"
 where their stack would be. Everybody else's place is among the ones who've watched, and every word says so: "28 points, the most so far", "1st so far", "26
@@ -72,7 +83,7 @@ ahead of Mo" (never the gap to somebody who hasn't watched). Tapping them says t
 | Picture | How it's read | Games drawn with it |
 |---|---|---|
 | **Stack** | Each person is as tall as what they scored. Whoever lost points hangs under the line. ×2 marks a captain | Fantasy league, Salary cap. Survival pool too, as a pile of everybody you've picked, tonight's on top and large |
-| **Share** | The whole column is all they had to bet. How much of it is a face is how brave they were. "All in" fills it | Betting pool |
+| **Bets** | A row a question, what happened across from it. Each face is as tall as what they put on it, green on top where it was right, all off one line | Betting pool |
 | **Rank** | The same face in everybody's column, as high as they had them, with the place over it | Confidence picks |
 | **Grid** | A row a question, a face an answer. The question and what it was sit over each row | Three guesses, Season guesses. Outlast and Secret Traitors too, as everybody's people, with who's out in gray |
 | **Card** | Your own card large, everybody's small over their face | Bingo |
@@ -82,7 +93,7 @@ Head to head keeps its own (`h2h-spec.md`): two sides in place of a row. It alre
 Where the gallery's other games go, by what there is to show (not drawn, and each is a look when it's built):
 
 - **Stack**: fantasy draft, pick a few, best ball, auction, buy and sell, guillotine, reverse draft, out of a hat, one from each, keepers, one thing only, who does it most, redraft, two shows.
-- **Share**: weekly bets, parlay, double or nothing, elimination pool, jackpot.
+- **Bets**: weekly bets, parlay, double or nothing, elimination pool, jackpot.
 - **Rank**: the order they go.
 - **Grid**: what happens next, picks for points, who's going home, over or under, who outlasts whom, the final vote, seal your winner, the show's calls, live calls, last one standing, no repeats, weekly goals, read each other.
 - **Two sides** (head to head's): pick duel, team battle, two against one, me vs the bot.
@@ -176,6 +187,7 @@ Faces are in the order of their names and never move because of a bet.
 | Two | Two halves, both large | `two-fantasy`, `two-bank`, `two-confidence`, `two-sheet` |
 | Seven or more | Yours stays put and the rest slide under it sideways | `seven-fantasy`, `twelve-fantasy`, `twelve-sheet`, `twelve-bank`, `twelve-confidence`, `twelve-outlast`, `twelve-bingo`, `twelve-guesses`; slid to the end: `twelve-fantasy-slid`, `twelve-sheet-slid` |
 | Two haven't watched yet | They stand last, with where they've got to and "Hasn't watched yet". "The most so far" | `fantasy-late` |
+| The Betting pool asked one question, two, or four; you bet the lot | A row each. Four slide up and down on a 360 by 640 phone | `bank-one`, `bank-two`, `bank-four`, `bank-allin`; with two and twelve people, `two-bank-four`, `twelve-bank-four` |
 | A computer player | Its robot face on gray, and otherwise as anybody | Max, in all of them |
 | Somebody who didn't answer | An empty column: "No bets", "No list", "No pick", "No card" | Mo in `bank`, Rose in `confidence` |
 | A tie | Both get the same place; the line under says "Level with Rose" | `sheet`, `bingo` |
@@ -243,7 +255,7 @@ Each of these can go out by itself, in this order:
 
 1. The end's buttons and the reload fix. No new data.
 2. Betting: the sheet, then the watch along's, then football's. No new data but the two answers a question.
-3. Everybody's answers in the reveal's own route. Then the list, and the Share, Rank and Grid cards.
+3. Everybody's answers in the reveal's own route. Then the list, and the Bets, Rank and Grid cards.
 4. Everybody's lineups. Then the Stack card, with the captain.
 5. Your guesses, with the watch along's calls.
 6. Bingo, and a look at each of the games in section 3 that wasn't drawn.
