@@ -14,6 +14,7 @@ const { remindMessage } = require("../src/lib/server/remind-moves.js");
 const { SPEC, madeUp, league, air } = require("./fixtures/cap-season.js");
 const { gameView } = jiti("../src/lib/game/game-view.ts");
 const { revealIn } = jiti("../src/lib/game/episode-view.ts");
+const { factsIn } = jiti("../src/lib/game/reveal-facts.ts"), { cardOf } = jiti("../src/lib/game/reveal-cards.ts");
 const { draftSoonOf } = jiti("../src/lib/game/draft-soon.ts");
 const { nightGroups } = jiti("../src/new/show/strip-night.ts");
 const { showWords } = jiti("../src/lib/game/show-words.ts");
@@ -74,6 +75,10 @@ test("an empty place is due and nothing else is: a first team by how many are le
     const back = r.lineup.starters.filter((x) => x.back !== undefined);
     assert.deepEqual(back.map((x) => x.back).sort(), [...paid.values()].sort());
     assert.equal(r.lineup.all, true, "everybody counts, so nobody's only started");
+    // And its card says so, once, under what the night came to; each of them when your column's opened.
+    const sum = [...paid.values()].reduce((t, x) => t + x, 0), told = cardOf(factsIn({ full: s, me: "you", n: 3, part: r, late: new Map(), tells: () => true }), { episode: "Episode 3" });
+    assert.ok(told.secret.endsWith(` went home: $${sum} back to you.`), told.secret);
+    assert.deepEqual(told.cols[0].lines.flatMap((x) => x.why.match(/ · \$(\d+) back$/)?.[1] ?? []).map(Number).sort(), [...paid.values()].sort());
     act(s, 3, { fill: true });
     assert.deepEqual(due(s, 3), []);
   }

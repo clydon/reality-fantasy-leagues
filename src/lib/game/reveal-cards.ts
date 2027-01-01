@@ -173,10 +173,12 @@ export function cardOf(f: RevealFacts, o: { colour?: string; episode: string; sh
     // Somebody cut is what's news, whoever they are.
     const cut = people.filter((p) => p.cut === f.episode), out = cut.length ? (cut.includes(me) ? "You’re out" : `${and(cut.map(called))} ${cut.length > 1 ? "are" : "is"} out`) : null, before = me.cut !== undefined && me.cut < f.episode;
     const plain = !people.some((p) => p.scored?.length);
+    // (What was paid for whoever of yours went home is yours to spend again.)
+    const back = mine.filter((s) => s.back !== undefined), spend = back.length ? `${names(back.map((s) => s.id))} went home: $${num(back.reduce((t, s) => t + s.back!, 0))} back to you.` : "";
     const none = !mine.length && !plain, nil = !sum && !others.some(night) && !cash;
     const nobody = `No ${f.unit === "lines" ? "lines" : f.unit === "calls" ? "calls right" : "points"} ${alone ? "" : "for anybody "}${tonight}`;
     return {
-      ...base, kind: "stack", news: moved || gone.length > 0 || cut.length > 0 || !!f.won?.includes(me.id),
+      ...base, kind: "stack", ...(spend ? { secret: [base.secret, spend].filter(Boolean).join(" ") } : {}), news: moved || gone.length > 0 || cut.length > 0 || !!f.won?.includes(me.id),
       headline: w?.headline ?? out ?? (before ? `You went out in ${short(me.cut!)}` : none ? "No lineup this time" : nil ? nobody : `${made}${how}`),
       line: w?.line ?? out ?? (before ? `You went out in ${short(me.cut!)}` : nil && !none && !gone.length ? nobody : gone.length ? `${made}, lost ${person(gone[0]).name}` : none ? "No lineup this time" : `${made}${how.replace(", the most", ", most").replace(/^, nobody ha.*/, `, most ${tonight}`)}`),
       about: best ? { ...face(best.id), ...(best.group ? { name: best.group } : {}), gone: person(best.id).out === f.episode } : null,
@@ -195,7 +197,7 @@ export function cardOf(f: RevealFacts, o: { colour?: string; episode: string; sh
           under: few.length > 1 ? [{ key: "low", name: `${few.length} people`, photo: few[0].photo, also: few[1].photo, size: Math.abs(worth), worth: by(worth), state: "gone" as const }, ...low.filter((b) => b.photo === undefined)] : low,
           none: all.length || plain ? undefined : "No lineup",
           says: `${by(round(night(p)))} ${tonight}${p.cut !== undefined ? ", out" : ""}`,
-          lines: [...all].sort((a, b) => b.points - a.points).map((x): Line => ({ ...face(x.id), ...(x.group ? { name: x.group } : {}), tag: x.times ? `×${x.times}` : undefined, why: x.note ?? (x.why.map((y) => `${y.label} ${num(y.points)}`).join(" · ") || (x.group ? "Everybody in it" : "Nothing that scores")), p: x.points }))
+          lines: [...all].sort((a, b) => b.points - a.points).map((x): Line => ({ ...face(x.id), ...(x.group ? { name: x.group } : {}), tag: x.times ? `×${x.times}` : undefined, why: x.note ?? (x.why.map((y) => `${y.label} ${num(y.points)}`).join(" · ") || (x.group ? "Everybody in it" : "Nothing that scores")) + (x.back !== undefined ? ` · $${num(x.back)} back` : ""), p: x.points }))
             .concat(extra.map((m) => ({ name: m.label, photo: null, why: "", p: m.points })))
             .concat((p.scored ?? []).filter((x) => x.bench).map((x) => ({ ...face(x.id), why: "On the bench", p: x.points }))),
         };

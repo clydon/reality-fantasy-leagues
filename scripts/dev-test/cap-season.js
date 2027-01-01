@@ -136,20 +136,34 @@ const DUE = '[data-strip="due"] button, [data-plate-row="replace"]';
     for (let i = 0; i < 60 && !end; i++) {
       await page.waitForTimeout(650);
       const said = await words(top);
-      const three = page.locator(`${top} [data-reveal-row="yours"]`);
-      if (await three.count()) {
+      const card = page.locator(`${top} [data-card="${up.league}"]`).first();
+      if (await card.count()) {
+        // The game's card: what came back is said under what the night came to, and your column, opened, has each of your three.
         await page.waitForTimeout(900);
-        const made = await three.evaluateAll((l) => l.map((e) => Number([...e.querySelectorAll("b.type-num")].filter((b) => !b.hasAttribute("data-tag")).at(-1).textContent.replace(/\u2212/g, "-"))));
-        lineup = { total: Math.round(made.reduce((t, x) => t + x, 0) * 100) / 100, back: await page.locator(`${top} [data-back] [data-tag]`).count() };
-        await look(`${ep}, your three on the reveal`);
+        await look(`${ep}, your card on the reveal`);
         await shot(`${k}-6-lineup`);
+        const line = plain(await card.innerText()).match(/ went home: \$(\d+) back to you/), own = card.locator("[data-col]").first();
+        const night = Number((await own.getAttribute("aria-label")).match(/: ([+\u2212]?[\d.]+) /)?.[1].replace("\u2212", "-"));
+        await own.click();
+        const each = card.locator("[data-detail] li");
+        await each.first().waitFor({ timeout: 8000 }).catch(() => undefined);
+        await page.waitForTimeout(500);
+        const made = await each.evaluateAll((l) => l.map((e) => ({ made: Number([...e.querySelectorAll("b.type-num")].at(-1).textContent.replace(/\u2212/g, "-")), back: Number(e.textContent.match(/ · \$(\d+) back/)?.[1] ?? -1) })));
+        const total = Math.round(made.reduce((t, x) => t + x.made, 0) * 100) / 100, backs = made.filter((x) => x.back >= 0);
+        if (made.length && total !== night) wrong(`${ep}, the reveal: your column says ${night}, and your three come to ${total}`);
+        if ((line ? Number(line[1]) : null) !== (backs.length ? backs.reduce((t, x) => t + x.back, 0) : null)) wrong(`${ep}, the reveal: $${line?.[1]} back in all, and ${backs.map((x) => x.back).join(", ")} each`);
+        lineup = { total: night, back: backs.length };
+        await look(`${ep}, your three, opened`);
+        await shot(`${k}-6b-yours`);
+        await card.locator("[data-detail] button").first().click().catch(() => undefined);
+        await page.waitForTimeout(400);
       } else if (MONEY.test(said)) wrong(`${ep}, the reveal: a price (${said.match(/.{20}\$\d+.{10}/)?.[0]})`);
       tally.slides++;
       stuck = said === was ? stuck + 1 : 0;
       if (stuck === 3) { wrong(`${ep}, the reveal: a tap does nothing, three times`); await shot(`${k}-stuck`); break; }
       was = said;
-      const done = page.locator(`${top} button`).filter({ hasText: /^(Back to |Done for now|Done$|See how you finished)/ });
-      if (await done.count()) { end = said; await look(`${ep}, the reveal's end`); await shot(`${k}-7-end`); await done.last().click(); } else {
+      const next = page.locator(`${top} [data-next]`), done = page.locator(`${top} button`).filter({ hasText: /^(Back to |Done for now|Done$|See how you finished)/ });
+      if (await done.count()) { end = said; await look(`${ep}, the reveal's end`); await shot(`${k}-7-end`); await done.last().click(); } else if (await next.count()) await next.first().click(); else {
         const box = await page.locator(`${top} [data-stage]`).first().boundingBox().catch(() => null);
         if (!box) break;
         await page.mouse.click(box.x + box.width * 0.7, box.y + 8);
