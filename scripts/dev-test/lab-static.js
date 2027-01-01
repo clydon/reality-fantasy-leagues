@@ -102,7 +102,7 @@ ${FONTS}<link rel="stylesheet" href="lab.css"><style>:root{--font-archivo:"Archi
     }
   }
 
-  function serve(port = 0) {
+  async function serve(port = 0) {
     const pub = path.join(root, "public");
     const server = http.createServer((q, r) => {
       const p = decodeURIComponent(new URL(q.url, "http://x").pathname);
@@ -111,7 +111,10 @@ ${FONTS}<link rel="stylesheet" href="lab.css"><style>:root{--font-archivo:"Archi
       r.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
       fs.createReadStream(file).pipe(r);
     });
-    return new Promise((ok) => server.listen(port, "127.0.0.1", () => ok({ url: `http://127.0.0.1:${server.address().port}/`, close: () => new Promise((d) => (server.closeAllConnections(), server.close(d))) })));
+    // (Any free port but the ones a browser refuses: the system handed out 1723 once.)
+    if (port) await new Promise((ok) => server.listen(port, "127.0.0.1", ok));
+    else await require("./listen")(server);
+    return { url: `http://127.0.0.1:${server.address().port}/`, close: () => new Promise((d) => (server.closeAllConnections(), server.close(d))) };
   }
   return { build, serve, base, out };
 };
