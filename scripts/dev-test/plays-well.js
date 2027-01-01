@@ -6,6 +6,8 @@
 //   node scripts/dev-test/plays-well.js check [game]                the rules here against the real engine (state-logic.js, game-spec): the same seasons, teams and answers, the same totals
 //   node scripts/dev-test/plays-well.js people [show]               how well the made-up people guess, which everything else rests on
 //     --games=12   leagues a season      --lean=1,.3,1   how much of a pick is what everybody's seen so far, seeing it coming, and only theirs (each on one scale)
+//     --upto=N   nothing after that episode of any season      --mixed=30   that many made-up seasons for each real one, its episodes dealt again (a show with one season)      --ask=often
+//     --one   just one episode, as a game by itself: who's alone on top of it, and how often nobody is (ties)
 //     --db=restore_x   another local database than .env.local's      --json   a line of JSON a game      --seasons=N   only the first N
 //
 // Who's at the table, in turn: `sharp` sees it coming (1.6 times as well), `casual` guesses, `forgets` is away two episodes in three. Then one of each trick at one table: always whoever's done best
@@ -27,6 +29,7 @@ if (opt("db")) url.pathname = `/${opt("db")}`;
 if (!/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) throw new Error("A database on this PC only");
 const LEAN = opt("lean", "1,.3,1").split(",").map(Number);
 const GAMES = Number(opt("games", 12));
+const UPTO = Number(opt("upto", 99));
 
 // ---------- little things ----------
 const sum = (a, f = (x) => x) => a.reduce((z, x) => z + f(x), 0);
@@ -62,11 +65,12 @@ async function load() {
   const [dOf, cOf, vOf] = [group(D, (r) => r.s), group(cast, (r) => r.s), group(votes, (r) => `${r.show_id}|${r.n}`)];
   const shows = {};
   for (const x of ss) {
-    const R = dOf[x.id] || [], last = Math.max(0, ...R.map((r) => r.ep));
-    if (last < 6 || !R.some((r) => r.kind === "elimination")) continue;
+    const R = (dOf[x.id] || []).filter((r) => r.ep <= UPTO), last = Math.max(0, ...R.map((r) => r.ep));
+    // Somebody leaves and nobody's won it yet: a season that's still on.
+    if (last < 6 || (R.some((r) => r.kind === "elimination") && !R.some((r) => r.kind === "elimination" && WON.test(r.method || "")))) continue;
     const implied = x.compiled?.rules?.implied || [], al = x.aliases?.events || {}, price = { shared: {}, exclusive: {} };
     for (const m of momentsFor(x.blocks)) for (const how of ["shared", "exclusive"]) { const p = m.defaultPoints; price[how][al[m.id] || m.id] = (p && typeof p === "object" ? p[how] ?? p.shared : p || 0) / (m.per || 1); }
-    const s = { id: x.id, n: x.n, slug: x.slug, last, price, t: { shared: {}, exclusive: {} }, did: {}, exits: {}, back: {}, out: {}, won: [], tribe: {}, votes: {}, split: null, merge: null, rows: R };
+    const s = { id: x.id, n: x.n, slug: x.slug, last, price, t: { shared: {}, exclusive: {} }, did: {}, exits: {}, back: {}, out: {}, won: [], tribe: {}, votes: {}, split: null, merge: null, rows: R, stays: !R.some((r) => r.kind === "elimination") };
     const row = (w) => { if (s.did[w]) return; s.did[w] = Array.from({ length: last + 1 }, () => ({})); s.exits[w] = []; s.back[w] = []; for (const h of ["shared", "exclusive"]) s.t[h][w] = Array(last + 1).fill(0); };
     for (const r of R) {
       row(r.w);
@@ -97,17 +101,23 @@ const memo = (s, k, f) => { s.memo ??= new Map(); if (!s.memo.has(k)) s.memo.set
 const goneBy = (s, p, e) => { const x = Math.max(0, ...s.exits[p].filter((y) => y.ep < e).map((y) => y.ep)); return x > 0 && !s.back[p].some((b) => b >= x && b < e); };
 const inAt = (s, e) => memo(s, `in${e}`, () => Object.keys(s.did).filter((p) => !goneBy(s, p, e)));
 /** Who leaves in it: everybody who does, and on the last night everybody who doesn't win. */
-const outs = (s, e) => memo(s, `out${e}`, () => inAt(s, e).filter((p) => s.exits[p].some((x) => x.ep === e) && !(e === s.last && s.won.includes(p))));
+const outs = (s, e) => memo(s, `out${e}`, () => inAt(s, e).filter((p) => s.exits[p].some((x) => x.ep === e) && !(e === s.last && !s.night && s.won.includes(p))));
 const votedOut = (s, e) => inAt(s, e).filter((p) => s.exits[p].some((x) => x.ep === e && VOTED.test(x.how)));
 const far = (s, p, e, how = "shared") => sum(s.t[how][p].slice(1, e));
 const moment = (s, e, id) => memo(s, `m${e}${id}`, () => inAt(s, e).filter((p) => s.did[p][e][id] > 0));
-/** The two moments a question asks about: Survivor's immunity and idol; another show's, its biggest that come up at all. */
+/** The moments questions ask about, as the app picks them where a base names Survivor's (start-gallery fitMoments): the rulebook's biggest first, whether or not they ever come up. `--ask=often`: the ones
+ *  that come up, and to few people, sooner than the biggest: what it could ask. Where nobody leaves, the first stands in for who goes home. */
 const asked = (s) => memo(s, "asked", () => {
   if (s.price.shared.individualImmunity !== undefined) return ["individualImmunity", "idolFound"];
-  const n = (id) => Array.from({ length: s.last - 1 }, (_, i) => moment(s, i + 2, id).length).filter(Boolean).length;
-  const ids = Object.keys(s.price.shared).filter((id) => s.price.shared[id] > 0 && n(id) >= 1).sort((a, b) => s.price.shared[b] - s.price.shared[a]);
-  return [ids[0], ids[1] ?? ids[0]];
+  const price = s.price.shared, eps = Array.from({ length: s.last }, (_, i) => i + 1), of = (id) => eps.map((e) => moment(s, e, id).length);
+  const value = (id) => { if (opt("ask") !== "often") return price[id]; const n = of(id), some = n.filter(Boolean); return (some.length / eps.length) * (some.length ? 1 / (1 + Math.abs(mean(some) - 1.5)) : 0); };
+  return Object.keys(price).filter((id) => price[id] > 0).map((id, i) => [id, value(id), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(([id]) => id);
 });
+/** Made-up seasons of a real one: its people and its episodes, dealt again. Only where nobody leaves: an episode is as good anywhere. */
+const mixed = (S, n) => S.flatMap((s) => !n || !s.stays ? [s] : Array.from({ length: n }, () => {
+  const last = 12, from = [0, ...Array.from({ length: last }, () => 1 + Math.floor(rnd() * s.last))], deal = (m) => Object.fromEntries(Object.entries(m).map(([p, v]) => [p, from.map((e) => v[e])]));
+  return { ...s, memo: undefined, last, t: { shared: deal(s.t.shared), exclusive: deal(s.t.exclusive) }, did: deal(s.did), five: undefined };
+}));
 
 // ---------- the people ----------
 const KIND = ["sharp", "casual", "forgets"];
@@ -170,6 +180,8 @@ function duels(N, turn, got, W) {
 function draft(c, o, e) {
   const s = c.s, pool = inAt(s, e), N = c.who.length;
   let { each, order } = o;
+  // Dealt out: as many each as there are for everybody.
+  if (order === "draw" && each > pool.length) each = Math.max(1, Math.floor(pool.length / N));
   if (order !== "blind" && each * N > pool.length) { const most = Math.floor(pool.length / N); if (most >= 2 || (each === 1 && most === 1)) each = most; else order = "blind"; }
   if (order === "draw") { const d = shuffle(pool); return c.who.map((_, i) => d.slice(i * each, (i + 1) * each)); }
   const want = c.who.map((k, i) => { const m = rate(c, i, o.what, e, pool); return by(o.low ? new Map([...m].map(([p, v]) => [p, -v])) : m); });
@@ -352,12 +364,14 @@ function pick(o) {
 }
 
 // ---------- questions ----------
+/** Which moment stands behind each question on this show: where nobody leaves, who goes home is who does the biggest, and the other two move along. */
+const about = (s, id) => asked(s)[{ boot: 0, imm: s.stays ? 1 : 0, idol: s.stays ? 2 : 1 }[id]] ?? asked(s)[0];
 const Q = {
   /** Who goes home: whoever does; on the last night, anybody who doesn't win. */
-  boot: { say: (c, i, e) => by(rate(c, i, "out", e, inAt(c.s, e)))[0], right: (s, e) => outs(s, e) },
+  boot: { say: (c, i, e) => (c.s.stays ? by(rate(c, i, "do", e, inAt(c.s, e), about(c.s, "boot")))[0] : by(rate(c, i, "out", e, inAt(c.s, e)))[0]), right: (s, e) => (s.stays ? moment(s, e, about(s, "boot")) : outs(s, e)) },
   /** Who does the show's big thing (immunity): nobody does it alone for the first half of a season, and then it counts for nobody. */
-  imm: { say: (c, i, e) => by(rate(c, i, "do", e, inAt(c.s, e), asked(c.s)[0]))[0], right: (s, e) => moment(s, e, asked(s)[0]) },
-  idol: { say: (c, i, e) => (yesNo(c, i, e, asked(c.s)[1]) ? "yes" : "no"), right: (s, e) => [moment(s, e, asked(s)[1]).length ? "yes" : "no"] },
+  imm: { say: (c, i, e) => by(rate(c, i, "do", e, inAt(c.s, e), about(c.s, "imm")))[0], right: (s, e) => moment(s, e, about(s, "imm")) },
+  idol: { say: (c, i, e) => (yesNo(c, i, e, about(c.s, "idol")) ? "yes" : "no"), right: (s, e) => [moment(s, e, about(s, "idol")).length ? "yes" : "no"] },
 };
 /** Questions each episode that pay when they're right. o: ask [[id, points]], share, rollover, parlay, beat, herd, coop (lives for all), name (how many each names). */
 function ask(o) {
@@ -369,7 +383,7 @@ function ask(o) {
       if (!over) {
         const got = c.who.map(() => 0), ok = c.who.map(() => ({}));
         for (const [id, pts] of o.ask) {
-          const right = Q[id].right(s, e), said = c.who.map((_, i) => (away(c, i, e) ? null : o.name ? by(rate(c, i, "out", e, inAt(s, e))).slice(0, o.name) : Q[id].say(c, i, e)));
+          const right = Q[id].right(s, e), said = c.who.map((_, i) => (away(c, i, e) ? null : o.name ? by(s.stays ? rate(c, i, "do", e, inAt(s, e), about(s, "boot")) : rate(c, i, "out", e, inAt(s, e))).slice(0, o.name) : Q[id].say(c, i, e)));
           said.forEach((a, i) => { if (a === null) return; R.todo[i].add(e); R.log.answers.push({ i, q: id, e, a }); });
           let key = right;
           if (o.herd) { const n = new Map(); said.forEach((a) => a && n.set(a, (n.get(a) || 0) + 1)); const m = Math.max(0, ...n.values()), t = [...n].filter(([, v]) => v === m); key = sum([...n.values()]) >= 2 && t.length === 1 ? [t[0][0]] : []; }
@@ -477,7 +491,7 @@ const card = (o) => (c) => {
       const stake = Math.round(tot[i] * 0.08);
       let net = 0;
       lines.forEach((id, j) => { const said = yesNo(c, i, e, id), ok = said === moment(s, e, id).length > 0; R.log.answers.push({ i, q: "host", e, j, a: said ? "yes" : "no" }); net += o.bank ? (ok ? stake : -stake) : ok ? 1 : 0; ((R.hit.yesNo ??= {})[k] ??= []).push(ok ? 1 : 0); });
-      if (o.boot) net += outs(s, e).includes(Q.boot.say(c, i, e)) ? stake : -stake;
+      if (o.boot && Q.boot.right(s, e).length) net += Q.boot.right(s, e).includes(Q.boot.say(c, i, e)) ? stake : -stake;
       tot[i] += net;
     });
     tot.forEach((v, i) => R.h[i].push(v));
@@ -529,7 +543,7 @@ const double = (c) => {
   for (let e = c.from; e <= s.last; e++) c.who.forEach((k, i) => {
     if (!away(c, i, e)) {
       R.todo[i].add(e);
-      const a = Q.boot.say({ ...c, who: c.who.map((x, j) => (j === i && x in part ? "casual" : x)) }, i, e), right = outs(s, e), stake = Math.floor(tot[i] * (part[k] ?? 0.5));
+      const a = Q.boot.say({ ...c, who: c.who.map((x, j) => (j === i && x in part ? "casual" : x)) }, i, e), right = Q.boot.right(s, e), stake = Math.floor(tot[i] * (part[k] ?? 0.5));
       R.log.answers.push({ i, q: "boot", e, a: { answer: a, stake } });
       if (right.length) tot[i] += right.includes(a) ? 1 + stake : -stake;
     }
@@ -567,6 +581,7 @@ const G = {
   hat: { does: "Dealt one person; whoever's lasts longest wins", play: place({ each: 1, order: "draw" }), tricks: [] },
   "hat+three": { does: "dealt three", play: place({ each: 3, order: "draw" }), tricks: [] },
   "hat+all": { does: "everybody on the show dealt out evenly", play: place({ each: 99, order: "draw" }), tricks: [] },
+  "hat+points": { does: "dealt out evenly; what they do scores (where nobody leaves)", play: team({ each: 99, order: "draw" }), tricks: [] },
   reverse: { does: "Pick 3 to go home first", play: place({ low: true }) },
   spread: { does: "Outlast, one from each tribe", play: place({ spread: true }) },
   bounty: { does: "Outlast, and 2 off somebody when yours votes theirs out", play: place({ bounty: true }) },
@@ -644,8 +659,8 @@ const G = {
     play: once({ say: (c, i, e) => by(rate(c, i, "season", e, inAt(c.s, e)))[0], score: (s, a, e) => { if (e < s.last) return 0; const id = asked(s)[0], n = new Map(s.order.map((p) => [p, sum(s.did[p], (d) => d?.[id] || 0)])); return n.get(a) === Math.max(...n.values()) ? 5 : 0; } }),
   },
   overunder: {
-    does: "Idols played this season: over or under 6.5",
-    play: once({ say: (c, i) => LEAN[0] * (c.talk.ou ??= gauss()) + LEAN[1] * 2 * (times(c.s, "idolPlayed") > 6.5 ? 1 : -1) * (c.who[i] === "sharp" ? 1.6 : 1) + LEAN[2] * gauss() > 0, score: (s, a, e) => (e < s.last ? 0 : a === times(s, "idolPlayed") > 6.5 ? 2 : 0) }),
+    does: "How many times the biggest thing happens (idols played): over or under 6.5",
+    play: once({ say: (c, i) => LEAN[0] * (c.talk.ou ??= gauss()) + LEAN[1] * 2 * (times(c.s, c.s.price.shared.idolPlayed !== undefined ? "idolPlayed" : asked(c.s)[0]) > 6.5 ? 1 : -1) * (c.who[i] === "sharp" ? 1.6 : 1) + LEAN[2] * gauss() > 0, score: (s, a, e) => (e < s.last ? 0 : a === times(s, s.price.shared.idolPlayed !== undefined ? "idolPlayed" : asked(s)[0]) > 6.5 ? 2 : 0) }),
   },
   pairs: {
     does: "Everybody in pairs: who outlasts whom, once",
@@ -667,7 +682,7 @@ const G = {
 };
 
 // ---------- the numbers ----------
-const table = (s, who, splits = []) => ({ s, who, from: 2, talk: {}, away: {}, splits });
+const table = (s, who, splits = []) => ({ s, who, from: s.night ? s.last : 2, talk: {}, away: {}, splits });
 function measure(g, S, N, splits) {
   const game = G[g], runs = [], R = { n: 0, win: {}, n2: {}, half: 0, fin: 0, tie: 0, gap: [], big: [], todo: [], stake: [], ends: [], leads: [], lost: [], hit: {}, net: {}, eve: { sharp: 0, casual: 0, forgets: 0, tie: 0 } };
   reseed(7);
@@ -835,7 +850,7 @@ function check(S, only) {
   }
 }
 
-module.exports = { load, G, table, reseed, inAt, outs, moment, asked, votedOut, goneBy, sum };
+module.exports = { load, mixed, G, Q, table, reseed, inAt, outs, moment, asked, about, away, rate, by, votedOut, goneBy, sum };
 
 // ---------- run ----------
 if (require.main === module)
@@ -843,7 +858,8 @@ if (require.main === module)
     const [what = "list", show = "Survivor", people = "3"] = args;
     if (what === "list") return console.log(Object.entries(G).map(([k, g]) => `${k.padEnd(18)} ${g.does}`).join("\n"));
     if (what === "check") return check((await load()).Survivor, args[1]);
-    const S = ((await load())[show] || []).slice(0, Number(opt("seasons", 999)));
+    reseed(11);
+    const S = mixed(((await load())[show] || []).slice(0, Number(opt("seasons", 999))), Number(opt("mixed", 0)));
     if (!S.length) throw new Error(`No season of ${show} with whole results here`);
     const split = [...S.reduce((m, s) => (s.split ? m.set(s.split, (m.get(s.split) || 0) + 1) : m), new Map())];
     if (what === "people") {
@@ -854,8 +870,11 @@ if (require.main === module)
       }
       console.log(`${show}, ${S.length} seasons, the finale left out. Right in 100: who goes home / who does the big thing / does the other happen`);
       for (const k of N) console.log(`  ${k.padEnd(8)} ${["boot", "imm", "idol"].map((id) => pc(mean(H[k][id] || []))).join(" / ")}`);
+      console.log(`  there's an answer, episodes in 100: ${["boot", "imm"].map((id) => pc(mean(S.flatMap((s) => Array.from({ length: s.last - 2 }, (_, j) => (Q[id].right(s, j + 2).length ? 1 : 0)))))).join(" / ")}; the yes or no is yes ${pc(mean(S.flatMap((s) => Array.from({ length: s.last - 2 }, (_, j) => (Q.idol.right(s, j + 2)[0] === "yes" ? 1 : 0)))))}`);
       return console.log(`  two people say the same name ${pc(mean(two))} times in 100`);
     }
+    // One episode's game: each of a season's but the first two and the last, by itself.
+    if (flag("one")) S.splice(0, S.length, ...S.flatMap((s) => Array.from({ length: Math.max(0, s.last - 3) }, (_, i) => ({ ...s, memo: undefined, last: i + 3, night: true }))));
     const games = what === "all" ? Object.keys(G) : Object.keys(G).filter((k) => k === what || k.startsWith(`${what}+`));
     if (!games.length) throw new Error(`No game called ${what}: node scripts/dev-test/plays-well.js list`);
     if (games.some((g) => g.startsWith("see"))) await fives(S, S[0].slug);
