@@ -17,7 +17,7 @@
 //   --here: everybody in it, the pages among them      --lobby: a public room, else somebody's own      --log=<file>: the whole night as it was told, to be read
 //
 // It writes the night down (every question as it came up, what was asked for and by how many, what came of each), and it's wrong if: a phone that's behind is told anything before its own
-// television has it; a question's asked that isn't the app's own at that play or one somebody asked for; one's never settled, or not as the plays say; two phones have different tables, or points that
+// television has it, or loses what it had; a question's asked that isn't the app's own at that play or one somebody asked for; one's never settled, or not as the plays say; two phones have different tables, or points that
 // aren't the sum of what was said; an answer given once the play had been run counts, or nothing says it didn't; a result comes up over a question, or never comes; anybody's named in a public room's questions or on its menu; a page is asked less than the phones are, shows a play early, cuts a word or throws.
 // Needs the kept games (play-stage.js says where). No server, no database; nothing's asked of anybody but ESPN with --now.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
@@ -247,6 +247,10 @@ function side() {
     // (By when it was run: with ESPN later than his television is, it's on both at once.)
     const t = Date.parse(g.plays.at(-1)?.at ?? "");
     if (c.now - t < late - STEP - 200) counts.early++, bad("a phone that's behind has a play early", `${g.plays.at(-1).text}, ${Math.round((c.now - t) / 1000)} s after it was run`);
+    // What's been on his screen stays on it, till ESPN itself takes it out.
+    const [told, now] = [new Set(g.facts.plays.map((x) => x.id)), new Set(g.plays.map((x) => x.id))];
+    for (const x of p.had ?? []) if (told.has(x) && !now.has(x)) counts.early++, bad("a phone that's behind loses a play it had", g.facts.plays.find((y) => y.id === x).text);
+    p.had = now;
     if (g.current && askedAt(g.current.q, g.plays) == null) counts.early++, bad("a phone that's behind is asked before it's seen the break", g.current.q.text);
     if (g.up?.phase === "mine") for (const x of g.landed(c.now)) {
       counts.landed++;

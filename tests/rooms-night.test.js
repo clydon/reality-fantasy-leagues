@@ -288,6 +288,25 @@ for (const [lobby, event, lag] of [[false, "401873031", 40_000], [true, "4018729
     assert.equal(mo.game.tooLate(n.now).length > 0, true, "and it's said on his own screen");
   });
 
+test("a play ESPN writes in late, before ones it's given already, waits its seconds on a phone that's behind, and takes nothing off it", () => {
+  const f = feedOf(LIVE);
+  const kick = Date.parse(f.plays[0].at);
+  const at = Date.parse(f.plays[40].at) + 20_000;
+  const n = night({ mode: "live", starts: kick, now: at });
+  const bea = n.phone("Bea");
+  const whole = f.at(at);
+  const late = whole.plays[whole.plays.length - 4];
+  const without = { ...whole, plays: whole.plays.filter((p) => p !== late) };
+  n.play(bea, without, f.averages, 30);
+  const tell = (facts, ms) => n.run(ms, () => (bea.game.take(facts, { over: false, off: false, now: n.now }), true), 1_000);
+  tell(without, 60_000);
+  assert.deepEqual(bea.game.plays.map((p) => p.id), without.plays.map((p) => p.id), "all of it, half a minute on");
+  tell(whole, 20_000);
+  assert.deepEqual(bea.game.plays.map((p) => p.id), without.plays.map((p) => p.id), "told of one more, in the middle: what was on the screen is still on it");
+  tell(whole, 15_000);
+  assert.deepEqual(bea.game.plays.map((p) => p.id), whole.plays.map((p) => p.id), "and it's there, in its place, when its seconds are up");
+});
+
 test("whoever only ever answered after the play was run has no place, on their own phone as on everybody's", () => {
   const f = feedOf(LIVE);
   const LAG = 75_000;

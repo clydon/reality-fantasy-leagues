@@ -180,8 +180,9 @@ export class Together extends Alone {
     if (this.mode === "back") return this.facts.plays.slice(0, this.reached ?? 1);
     if (!this.mine?.behind) return this.facts.plays;
     const till = this.lookNow - this.behind * 1_000;
-    const i = this.facts.plays.findIndex((p) => (this.seenAt.get(p.id) ?? 0) > till);
-    return i < 0 ? this.facts.plays : this.facts.plays.slice(0, i);
+    const waits = (p: Play) => (this.seenAt.get(p.id) ?? 0) > till;
+    // (ESPN writes some in late, before ones it's given already: that one waits, and what's been on the screen since stays on it.)
+    return this.facts.plays.some(waits) ? this.facts.plays.filter((p) => !waits(p)) : this.facts.plays;
   }
   /** In a public lobby, the computers in the places nobody's come to. Somebody who's played and gone has theirs still: nobody's points turn into a
    *  computer's. */
@@ -326,7 +327,8 @@ export class Together extends Alone {
       if (s.asked.some((a) => a.q.id === c.id) || !this.real(c)) continue;
       // A touchdown can come twice, under another id with its extra point: the one the room had first stands.
       if (this.mode === "live" && s.asked.some((a) => Math.abs(a.q.at - c.body.at) < SAME_BREAK_MS && !this.callOf(a)?.off)) continue;
-      if ((whereAsked(promptOf(c.body), this.facts.plays) ?? -1) >= this.plays.length) continue;
+      const at0 = whereAsked(promptOf(c.body), this.facts.plays) ?? -1;
+      if (at0 >= 0 && !this.plays.includes(this.facts.plays[at0])) continue;
       const a: Asked = { q: promptOf(c.body), seen: false, gone: false, mine: null, told: false };
       s.asked.push(a);
       // Known before you came in, or told before the page was opened again.
