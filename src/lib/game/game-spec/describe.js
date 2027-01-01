@@ -18,7 +18,7 @@
 //
 // Pure CommonJS, like ./schema.js.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
-const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, betsFit, poolParts, poolWays, budgetParts, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
+const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, betsFit, poolParts, poolWays, budgetParts, paidOf, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
 const { PLAYOFFS } = require('../sequence/bracket.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -569,7 +569,9 @@ function sentenceParts(s, w) {
     // A10 part 3: a draw deals the teams; a spread draft takes them across the show's groups. Part 3b: an auction's bids, a
     // salary cap.
     const budget = budgetParts(s);
-    put(s.get.order === 'draw' ? `everyone gets ${s.get.each} drawn at random` : s.get.order === 'auction' ? `everyone ${budget ? `has $${budget.total} to bid` : 'bids'} on a team of ${s.get.each}` : `everyone drafts ${s.get.each}`, 'get');
+    // (A budget that holds what was paid is its rule, said whole: "Three people for $100. Change one each episode.")
+    const held = paidOf(s);
+    put(held ? `${say(s.get.each)} ${w.castaways} for $${budget.total}` : s.get.order === 'draw' ? `everyone gets ${s.get.each} drawn at random` : s.get.order === 'auction' ? `everyone ${budget ? `has $${budget.total} to bid` : 'bids'} on a team of ${s.get.each}` : `everyone drafts ${s.get.each}`, 'get');
     // G3 part 3b: a pool of some teams' or positions' players.
     if (poolFilter(s)) put(`, ${poolPhrase(s, w)}`, 'pool');
     if (acrossOf(s)) put(` from across the ${acrossWord(s, w)}s`, 'get');
@@ -577,6 +579,7 @@ function sentenceParts(s, w) {
     if (needsOf(s)) put(`, needing ${needsPhrase(s)}`, 'get');
     // Part 3c: a stock market buys and sells as often as it trades (tradeWhen).
     if (budget && budget.trade && !budget.auction) put(` with ${budget.total} to spend`, 'get');
+    else if (held) put(changesOf(s) ? `, changing ${manyOf(s)} each ${w.part}` : '', 'get');
     else if (budget && !budget.auction) put(` under a salary cap of ${budget.total}`, 'get');
     if (budget && budget.trade && tradeWhen(s, w)) put(`, then buys and sells ${tradeWhen(s, w)}`, 'get');
     if (count === 'start') put(` and starts ${s.count.start} each ${w.part}${slotsOf(s) ? ` (${slotsPhrase(s)})` : ''}`, 'count');
@@ -1547,8 +1550,30 @@ const needsOf = (s) => (s.get && s.get.by === 'draft' && Array.isArray(s.get.nee
 /** "1 Interior and 1 Deck", "2 men and 2 women": the show's values, a gender's in its plural for more than one. */
 const PLURAL = { Man: 'men', Woman: 'women', Nonbinary: 'nonbinary' };
 const needsPhrase = (s) => listOf(needsOf(s).map((n) => (n.of === 'gender' ? `${n.n} ${n.n > 1 ? PLURAL[n.value] || n.value : String(n.value).toLowerCase()}` : `${n.n} ${n.value ?? n.label ?? (n.values || []).join('/')}`)));
+/** A budget that holds what was paid: how many of theirs each can change after an episode. */
+const changesOf = (s) => (isObj(s.extras.waivers) && isObj(s.extras.waivers.windows) && isInt(s.extras.waivers.windows.swaps, 0) ? Math.min(s.extras.waivers.windows.swaps, s.get.each) : 0);
+const manyOf = (s) => (changesOf(s) >= s.get.each ? 'as many as you like' : say(changesOf(s)));
+/** How one works, a rule a line: what's so before it starts, then each episode's (`.at`). */
+function paidRules(s, w) {
+  const b = budgetParts(s), middle = Math.round((b.floor + b.ceiling) / 2), n = changesOf(s);
+  const first = [
+    `Pick ${say(s.get.each)} ${w.castaways} for $${b.total}. Two of you can have the same one, and nobody sees who you have till the ${w.part} starts.`,
+    `Everybody costs $${b.floor} to $${b.ceiling} by the points they've made so far: whoever's made the most costs the most. Before anybody has any, they're $${middle} each.`,
+    "What you paid is what they cost you for as long as they're yours, however dear they get for somebody new.",
+  ];
+  const each = [
+    n ? `After each ${w.part} you can change ${manyOf(s)}, and never have to. What you paid comes back to you, and anybody new costs what they cost today.` : `Nobody's changed: who you have is yours till they go home.`,
+    `When somebody of yours goes home, what you paid comes back and you pick somebody new, however many go at once${n ? '. Your change is besides' : ''}.`,
+    `Leave a place empty and it's filled as the ${w.part} starts: whoever costs the most of those you can pay for.`,
+    'Money is never points. What you don’t spend is still there next time.',
+  ];
+  const out = [...first, ...each];
+  Object.defineProperty(out, 'at', { value: out.map((_, i) => (i < first.length ? 'start' : 'each')), enumerable: false, configurable: true });
+  return out;
+}
 /** How a draw and a spread draft work (A10 part 3), and a draft's prices (part 3b), a rule a line. */
 function drawRules(s, w) {
+  if (paidOf(s)) return paidRules(s, w);
   const out = [];
   const b = budgetParts(s);
   if (b && b.auction) {
@@ -1653,7 +1678,7 @@ function rulesOf(s, w) {
   const by = s.get.by;
   const count = countKind(s.count);
   const shared = s.get.own === 'shared';
-  const draft = s.get.order === 'draw' || s.get.order === 'auction'
+  const draft = s.get.order === 'draw' || s.get.order === 'auction' || paidOf(s)
     ? null
     : shared
       ? `Draft a team of ${say(s.get.each)} in private; everyone's picks are revealed at once, and the same ${w.castaway} can be on more than one team.`
@@ -1727,7 +1752,7 @@ function rulesOf(s, w) {
       rules.push('No lineups to set. Just watch.');
     }
     // A10 part 3c: a stock market's moves are its trades (drawRules says them).
-    if ((count === 'start' || count === 'best' || (count === 'all' && asYouGo(s))) && !(budgetParts(s) || {}).trade) {
+    if ((count === 'start' || count === 'best' || (count === 'all' && asYouGo(s))) && !(budgetParts(s) || {}).trade && !paidOf(s)) {
       const pickups = isObj(waivers) && waivers.replace !== 'never';
       const swaps = isObj(waivers) && isObj(waivers.windows) && waivers.windows.swaps > 0;
       if (asYouGo(s)) rules.push(...someoneNew(s, w));
@@ -1969,7 +1994,8 @@ function detailsOf(s, w) {
   const e = s.extras;
   if (isObj(e.draft)) {
     const d = e.draft;
-    out.push({ id: 'draft', label: 'The draft', recommended: rec('draft'), value: [
+    // (Where what was paid holds there's no draft to set: everybody picks their own, any time before it starts.)
+    if (!paidOf(s)) out.push({ id: 'draft', label: 'The draft', recommended: rec('draft'), value: [
       s.get.order === 'draw' ? `At random, out of ${s.get.own === 'shared' ? 'a hat each' : 'one hat'}` : s.get.order === 'auction' ? 'An auction: sealed bids, settled at once' : s.get.own === 'shared' ? 'In private, revealed at once' : 'Snake: everyone takes turns',
       d.timer ? `A clock on each pick: ${d.timer / 60} min; someone away: ${d.away === 'queue' ? 'use their list' : 'wait for them'}` : 'No clock on a pick',
       d.at ? `at ${d.at}` : 'no time set',
@@ -2153,6 +2179,7 @@ function holdShort(s, w) {
   const each = isNum(g.each) ? g.each : null;
   if (g.by === 'draft') {
     // A draft still being made (no size yet) says what it is without one.
+    if (each !== null && paidOf(s)) return `${each} ${w.castaways} for $${budgetParts(s).total}`;
     const how = each === null ? (g.order === 'draw' ? 'From a hat' : g.order === 'auction' ? 'Bid' : 'Draft') : g.order === 'draw' ? `${each} from a hat` : g.order === 'auction' ? `Bid for ${each}` : `Draft ${each}`;
     const c = s.count || {};
     if (isNum(c.start)) return `${how}, start ${c.start}`;
@@ -2269,7 +2296,7 @@ function winShorts(s, w) {
 function titleShort(s, name) {
   const g = s.get || {};
   const sc = s.score || {};
-  let t = name;
+  let t = paidOf(s) ? 'Salary Cap' : name;
   if (!t) {
     if (g.by === 'draft') t = sc.by === 'place' ? (sc.reverse ? 'Reverse Outlast' : 'Outlast') : s.count && isNum(s.count.best) ? (sc.by === 'moments' && wholeTeam(s) && g.own !== 'shared' && sc.only === undefined ? 'Fantasy draft' : 'Best Ball') : s.count && isNum(s.count.start) ? 'Weekly Lineup' : 'A draft';
     else if (g.by === 'pick') t = sc.by === 'survive' ? 'Survival Pool' : 'Weekly Picks';

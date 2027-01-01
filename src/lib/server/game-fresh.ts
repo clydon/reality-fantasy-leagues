@@ -29,7 +29,9 @@ const botsIn = (s: LeagueState): string[] => Bots.botIds(s);
 export async function untouched(db: Pool | PoolClient, leagueId: string, s: LeagueState): Promise<boolean> {
   const bots = new Set(botsIn(s));
   const anybody = (ids: readonly string[] | undefined) => (ids ?? []).some((id) => !bots.has(id));
-  if (s.draftPicksMade > 0 || s.draw || s.auction?.at || s.blindDraft?.revealedAt || StateLogic.DraftLogic.isStarted(s)) return false;
+  if (s.draftPicksMade > 0 || s.draw || s.auction?.at || s.blindDraft?.revealedAt) return false;
+  // (Where what you paid holds there's no draft to start: it's whether anybody has somebody on their team.)
+  if (StateLogic.PaidLogic.on(s) ? StateLogic.PaidLogic.picked(s, bots) : StateLogic.DraftLogic.isStarted(s)) return false;
   if (anybody(s.blindDraft?.lockedPlayerIds) || anybody(s.auction?.lockedPlayerIds) || anybody(Object.keys(s.squares?.picks ?? {})) || anybody(Object.keys(s.keepers?.chosen ?? {})) || anybody((s.finalePredictions ?? []).map((p) => p.playerId))) return false;
   if (s.midSeason?.log?.length || s.midSeason?.waivers?.periods?.length) return false;
   if ((s.episodes ?? []).some((e) => anybody((e.picks ?? []).map((p) => p.playerId)) || anybody((e.calls ?? []).map((p) => p.playerId)) || anybody(Object.keys(e.lineups ?? {})))) return false;
@@ -56,6 +58,7 @@ export async function botsAgain(client: PoolClient, leagueId: string, s: LeagueS
   if (s.blindDraft) s.blindDraft.lockedPlayerIds = s.blindDraft.lockedPlayerIds.filter((id) => !is.has(id));
   if (s.auction) s.auction.lockedPlayerIds = s.auction.lockedPlayerIds.filter((id) => !is.has(id));
   theirs(s.squares?.picks);
+  StateLogic.PaidLogic.unpick(s, bots);
   s.finalePredictions = (s.finalePredictions ?? []).filter((p) => !is.has(p.playerId));
   for (const e of s.episodes ?? []) {
     e.picks = (e.picks ?? []).filter((p) => !is.has(p.playerId));

@@ -70,6 +70,7 @@ export const GRAMMAR: Record<string, Record<string, Place[]>> = {
   'get.across.then': { keep: L },
   'get.budget.gone': { zero: L, last: L },
   'get.budget.fallback': { fill: L, short: L },
+  'get.budget.holds': { now: L, paid: L },
   'get.budget.left': { cash: [['table', 'budget']], lost: L, bids: L },
   'get.keep.cost': { place: [['move', 'keepers']], round: [['move', 'keepers']], price: [['move', 'keepers']] },
   'get.keep.fallback': { best: L, none: L },

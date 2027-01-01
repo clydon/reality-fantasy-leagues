@@ -155,6 +155,15 @@ Beside a draft, optional:
   - Add `trade: { fee }` for a **stock market**: buy and sell each week at the data's prices; its trades are its waiver windows'
     swaps; rank it by `worth` (cash plus your team at today's prices). The draft's money left over (`left`) is `cash` (to
     trade with), `lost`, or `bids` (bidding on waivers: no step yet).
+  - Which price holds (`holds`): `now`, a cap's today's prices, so a team nobody's touched can come to more than there is; or
+    `paid`, the one that's offered as Salary cap: "Three people for $100. Change one each episode." What you paid is what they
+    cost for as long as they're yours and comes back whole when they're changed or go home, and anybody new costs today's price.
+    Nobody drafts: your first team is yours to change until the game's first episode starts, out of everybody else's sight; after
+    each episode every empty place is there to fill, however many went home, with your changes besides (`extras.waivers.windows.swaps`,
+    1 unless the game says; 0 for none), and a place left empty is filled as the next one starts, with the dearest who fits. Money
+    never grows, is never owed and is never a score. Shared and in private (`order: "blind"`, `own: "shared"`), 2 to 5 people
+    (`get.each`), all of them counting (`count.best` the same number). The dearest anybody gets goes with how many people a team
+    is (65 for three) unless `ceiling` says. Shows only, scored by moments; not with keepers, a spread, group slots or a market.
 - **Keepers** `keep: { each, from, cost, fallback }`: a game that continues the couch's game on an earlier season (`from`, its
   league id), each of you keeping up to `each` of your team there who are back. A keeper costs a place on the team, one of a
   snake's earliest rounds (`round`, snake only), or their price (`price`, a salary cap or a market). Someone who names nobody
@@ -1003,6 +1012,7 @@ a few fields on top (every one of these plays now):
 | Reverse Outlast | Outlast, `score: { by: "place", reverse: true }` |
 | Names out of a hat | Outlast, `get: { ..., "order": "draw" }` |
 | Auction | Outlast, `get: { ..., "order": "auction", "budget": { "total": 100, "floor": 1 } }` |
+| Salary cap | Weekly Lineup, `get: { by: "draft", each: 3, order: "blind", own: "shared", budget: { total: 100, holds: "paid" } }`, `count: { best: 3 }` |
 | Stock market | Weekly Lineup, `budget: { total: 100, floor: 5, ceiling: 25, trade: { fee: 0 } }`, `rank: { by: "worth" }` |
 | A pool with lives, a buyback and a mulligan | Survival Pool, `score: { ..., lives: 2, buyback: { times: 1, before: { phase: "merged" }, cost: 0 }, mulligans: 1 }`, `rank: { by: "standing" }` |
 | Split the pot | a game of calls, `points: 10, share: "split"` |

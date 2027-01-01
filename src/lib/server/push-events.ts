@@ -236,7 +236,8 @@ export const draftOver = (state: LeagueState): boolean =>
 /** The draft's over (lane 7 part 14): who you came out of it with, once, to everyone but whoever's pick ended it ("Couch Cup is drafted" /
  *  "You have Jenna, Ori and Mike"). A draft can take days, and one made in private says nothing to anybody until its last sheet is in. */
 export function notifyDraftDone(leagueId: string, state: LeagueState, actorUserId: string | null) {
-  if (!draftOver(state)) return;
+  // (Where what you paid holds nobody drafts: each team was its own person's to pick, and it's no news to them as the first episode starts.)
+  if (!draftOver(state) || StateLogic.PaidLogic.on(state)) return;
   const send = async () => {
     const [ls, { rows }] = await Promise.all([leagueSeason(leagueId), pool.query<{ user_id: string; player_id: string }>("SELECT user_id, player_id FROM league_memberships WHERE league_id = $1 AND user_id IS NOT NULL AND player_id IS NOT NULL", [leagueId])]);
     // An athlete's last name is the roster's (castLast), which a write's own state doesn't carry.
