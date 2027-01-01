@@ -1,5 +1,6 @@
 import { saysNothing } from "@/lib/game/awards/ask.js";
 import { ballotOf, FIRST, levelBy, sheetOrder } from "@/lib/game/awards/ballot.js";
+import { beside, couchAwards, deservedOf } from "@/lib/game/awards/deserved.js";
 import { knownTonight } from "@/lib/game/awards/facts.js";
 import { plain } from "@/lib/game/awards/names.js";
 import type { SeeKeyItem } from "@/lib/game/game-spec/index.js";
@@ -18,17 +19,20 @@ import type { GameHere } from "./season-games";
 import { nameWontDo } from "./typed";
 
 // A ballot, "Pick the winners", for its own page (docs/PLAN-award-shows.md, sections 5, 6 and 6b; the page: docs/design-round/award-shows-spec.md). The game itself is "What happens next?"'s, one answer
-// holding every award's pick (answers.ts), and its points are that game's. This is what its page needs of it, and the five things somebody does on it:
+// holding every award's pick (answers.ts), and its points are that game's. This is what its page needs of it, and the six things somebody does on it:
 //
 //   ballotPage    every award with its nominees, your pick, who's with you, what's in and still covered, and everybody's points
 //   nomineeMore   everything about one of them, for whoever wants it
 //   pickAward     one pick, yours or somebody's you've typed in
 //   addHere       somebody in the room with no phone: a seat with no account, on yours
 //   sayAward      who won, said or taken back; openAward: one uncovered, or all of them
+//   sayDeserved   who should have, once you know who did: no guess, and no points
+//   ballotBeside  you and a friend: the same, and where you split
 //
 //   What                       Who sees it
 //   a friend's pick            once you've picked that award yourself, or picks have closed. How many have picked is always there
 //   who won                    whoever's tapped it open or said so, and nobody by any other way. "There's a winner in" before that
+//   who somebody said deserved it   whoever's been told who won it and has said so themselves. Nobody with no account says
 //   everybody's points         over the awards you've been told, and no more
 //   a guest's "who won"        their own screen (somebody in the game and not on its couch)
 
@@ -71,6 +75,16 @@ export interface BallotWon {
   right: boolean | null;
   paid: number;
 }
+/** Who each of you said deserved it, once you've been told who won. */
+export interface BallotDeserved {
+  mine: string | null;
+  said: number;
+  /** Who said whom, by nominee; null till you've said. */
+  on: Record<string, string[]> | null;
+  /** Whoever the most of you said (two where it's level), and whether that's who won. */
+  gave: string[];
+  same: boolean | null;
+}
 export interface BallotAward {
   key: string;
   name: string;
@@ -91,6 +105,8 @@ export interface BallotAward {
   /** There's a winner to open. */
   covered: boolean;
   won: BallotWon | null;
+  /** Null till you've been told who won it. */
+  deserved: BallotDeserved | null;
 }
 export interface BallotPerson {
   id: string;
@@ -123,6 +139,8 @@ export interface BallotPage {
   people: BallotPerson[];
   /** The award that put one of two level people ahead, once it's all in. */
   settledBy: string | null;
+  /** The awards as your couch would have given them, in the order to show them: the first award, those that went to somebody else, those they got right. */
+  couchAwards: { award: string; gave: string[]; got: string[]; said: number; same: boolean }[];
 }
 
 interface Read {
@@ -232,17 +250,20 @@ const paidBy = (q: SeeKeyItem, pick: string | undefined): number => (pick && q.r
 function wonBy(w: Won | undefined, q: SeeKeyItem, pick: string | undefined): BallotWon | null {
   return w ? { winners: w.winners, final: w.final, ours: w.by.includes("couch"), mine: w.by.includes("self"), disputed: w.against.length > 0, given: w.given, right: pick ? w.winners.includes(pick) : null, paid: paidBy(q, pick) } : null;
 }
+/** Somebody's picks that still stand: one on somebody who's since been withdrawn is nobody's, and that award's open for them again. */
+const standing = (t: Told, picks: Record<string, string> | undefined): Record<string, string> => {
+  const open = new Map(t.ballot.map((q) => [q.id, (q.options ?? []).map((o) => (typeof o === "string" ? o : o.key))]));
+  return Object.fromEntries(Object.entries(picks ?? {}).filter(([a, n]) => open.get(a)?.includes(n)));
+};
 /** Everybody in it, the one ahead first, over the awards whoever's asking has been told. Level at the end, the last award that told two apart puts one ahead (levelBy); level before, they share the place. */
 function peopleOf(r: Read, picks: Map<string, Record<string, string>>, t: Told): { people: BallotPerson[]; settledBy: string | null } {
   const all = seats(r);
   const names = new Map<string, string>(all.flatMap((p) => ((u) => (u ? [[u, p.name] as [string, string]] : []))(r.h.userOf(p.id))));
-  const mine = r.me ? picks.get(r.me) : undefined;
-  const open = new Map(t.ballot.map((q) => [q.id, new Set((q.options ?? []).map((o) => (typeof o === "string" ? o : o.key)))]));
+  const mine = r.me ? standing(t, picks.get(r.me)) : undefined;
   const level = levelBy(t.ballot as Parameters<typeof levelBy>[0]);
   const rows = all.map((p) => {
-    // (A pick on somebody who's since been withdrawn is nobody's: that award's open for them again.)
-    const has = Object.fromEntries(Object.entries(picks.get(p.id) ?? {}).filter(([a, n]) => open.get(a)?.has(n)));
-    const both = mine && p.id !== r.me ? Object.keys(has).filter((a) => open.get(a)?.has(mine[a])) : [];
+    const has = standing(t, picks.get(p.id));
+    const both = mine && p.id !== r.me ? Object.keys(has).filter((a) => mine[a]) : [];
     const hit = t.ballot.filter((q) => paidBy(q, has[q.id]) > 0);
     return {
       key: level?.key(has) ?? [],
@@ -266,12 +287,27 @@ const sharesOf = (r: Read, picks: Map<string, Record<string, string>>, award: st
   return { picked: had.length, on };
 };
 
+/** An award whose winner whoever's asking has been told of, while or after it's on: who deserved it can be said, and what friends said can be shown. */
+const knows = (r: Read, told: Told["told"], award: string): boolean => r.begun && (told === "all" || told.has(award));
+/** What everybody in the game said of each award, by their seat. NOT for anybody's eyes as it is: cut it by deservedOf. One whose nominee's since been withdrawn says nothing. */
+async function saidOf(r: Read): Promise<Map<string, { id: string; key: string }[]>> {
+  const seat = new Map(seats(r).flatMap((p) => ((u) => (u ? [[u, p.id] as const] : []))(r.h.userOf(p.id))));
+  const { rows } = await pool.query<{ user_id: string; award_key: string; key: string }>(
+    "SELECT d.user_id, d.award_key, d.key FROM award_deserved d JOIN award_nominees n USING (season_id, award_key, key) WHERE d.season_id = $1 AND d.user_id = ANY($2::text[]) AND n.state = 'in' ORDER BY d.said_at, d.user_id",
+    [r.seasonId, [...seat.keys()]]
+  );
+  const out = new Map<string, { id: string; key: string }[]>();
+  for (const x of rows) out.set(x.award_key, [...(out.get(x.award_key) ?? []), { id: seat.get(x.user_id)!, key: x.key }]);
+  return out;
+}
+const deservedFor = (r: Read, t: Told, said: Awaited<ReturnType<typeof saidOf>>, award: string): BallotDeserved | null => deservedOf(said.get(award) ?? [], r.me, knows(r, t.told, award), t.won.get(award)?.winners ?? []);
+
 /** The whole page. `at`: the moment of the broadcast somebody's watching (ms), for what's in by then; none is now. */
 export async function ballotPage(user: SessionUser, seasonId: string, league: unknown, at: number | null = null): Promise<BallotPage> {
   const r = await readBallot(user, seasonId, league, { watching: true });
   const [list, words, s, rows] = await Promise.all([askableAwards(seasonId), awardWords(seasonId), seasonOf(seasonId), storedAnswers(r.leagueId)]);
   const picks = picksOf(rows);
-  const t = await asTold(r, list, at);
+  const [t, said] = await Promise.all([asTold(r, list, at), saidOf(r)]);
   const q = new Map(t.ballot.map((x) => [x.id, x]));
   const nominees = await nomineesOf(seasonId, list, q, words);
   const awards = (sheetOrder(list, new Map([...words.awards].map(([k, w]) => [k, w.known]))) as Award[]).map((a, i): BallotAward => {
@@ -283,12 +319,55 @@ export async function ballotPage(user: SessionUser, seasonId: string, league: un
     return {
       key: a.key, name: a.name, called: w?.called || a.name, short: w?.short || w?.called || a.name, about: w?.about ?? "", kind: a.kind, onTv: a.onTv, first: i < FIRST, flat: a.nominees.every((n) => n.likely === null), nominees: up, pick,
       ...sharesOf(r, picks, a.key, keys, pick, shut(r, t.told, a.key)), covered: t.covered.has(a.key), won: wonBy(t.won.get(a.key), q.get(a.key)!, pick ?? undefined),
+      deserved: deservedFor(r, t, said, a.key),
     };
   });
+  const byWeight = list.map((a) => ({ key: a.key, won: t.won.get(a.key)?.winners ?? null, deserved: awards.find((x) => x.key === a.key)!.deserved }));
   return {
     leagueId: r.leagueId, night: { name: nightOf(s), startsAt: r.startsAt?.toISOString() ?? null, begun: r.begun }, open: r.ownPace ? awards.some((a) => !shut(r, t.told, a.key)) : !r.begun, ownPace: r.ownPace, you: r.me, guest: r.guest, awards,
-    ...peopleOf(r, picks, t),
+    ...peopleOf(r, picks, t), couchAwards: couchAwards(byWeight, seats(r).filter((p) => r.h.userOf(p.id)).length === 1),
   };
+}
+
+export interface BallotBeside {
+  you: BallotPerson;
+  them: BallotPerson;
+  /** Every award, in the ballot's order. is: "same", "split", "you" or "them" (one of you picked), "hidden" (they've picked and you haven't, so which isn't said), "none". */
+  awards: {
+    award: string;
+    is: string;
+    yours: string | null;
+    theirs: string | null;
+    /** Who won it and what it paid each of you, once you've been told. */
+    won: { winners: string[]; yours: number; theirs: number } | null;
+    /** Who each of you said deserved it, once you've been told who won; theirs once you've said. */
+    deserved: { yours: string | null; theirs: string | null } | null;
+  }[];
+  /** What the awards you split on have paid each of you, of those you've been told. */
+  splits: { yours: number; theirs: number };
+}
+/** You and one friend, side by side. `seat`: theirs in the game, a typed-in name's as well. */
+export async function ballotBeside(user: SessionUser, seasonId: string, league: unknown, seat: unknown, at: number | null = null): Promise<BallotBeside> {
+  const r = await readBallot(user, seasonId, league, { watching: true });
+  if (!r.me) throw new HttpError(403, "You’re not in this one");
+  const [list, words, rows, said] = await Promise.all([askableAwards(seasonId), awardWords(seasonId), storedAnswers(r.leagueId), saidOf(r)]);
+  const t = await asTold(r, list, at);
+  const picks = picksOf(rows);
+  const { people } = peopleOf(r, picks, t);
+  const [you, them] = [people.find((p) => p.you), people.find((p) => p.id === seat && !p.you)];
+  if (!you || !them) throw new HttpError(404, "They aren’t in this one");
+  const q = new Map(t.ballot.map((x) => [x.id, x]));
+  const order = (sheetOrder(list, new Map([...words.awards].map(([k, w]) => [k, w.known]))) as Award[]).map((a) => a.key);
+  const has = (id: string) => standing(t, picks.get(id));
+  const awards = beside(order, has(you.id), has(them.id), (k) => shut(r, t.told, k)).map((x) => {
+    const [item, w, d] = [q.get(x.award)!, t.won.get(x.award), deservedFor(r, t, said, x.award)];
+    return {
+      ...x, won: w ? { winners: w.winners, yours: paidBy(item, x.yours ?? undefined), theirs: paidBy(item, x.theirs ?? undefined) } : null,
+      deserved: d && { yours: d.mine, theirs: Object.entries(d.on ?? {}).find(([, ids]) => ids.includes(them.id))?.[0] ?? null },
+    };
+  });
+  const split = awards.filter((x) => x.is === "split" && x.won);
+  return { you, them, awards, splits: { yours: split.reduce((n, x) => n + x.won!.yours, 0), theirs: split.reduce((n, x) => n + x.won!.theirs, 0) } };
 }
 
 /** Everything about one nominee: their card and their film's, whole (who's in it, where to watch with whose word that is, IMDb). Nothing about who won is in either. */
@@ -386,15 +465,15 @@ export async function dropHere(user: SessionUser, seasonId: string, league: unkn
 
 export interface Night {
   /** The awards this was about, as they stand for you now. */
-  awards: Pick<BallotAward, "key" | "covered" | "won">[];
+  awards: Pick<BallotAward, "key" | "covered" | "won" | "deserved">[];
   people: BallotPerson[];
   settledBy: string | null;
 }
 async function nightFor(r: Read, keys: string[], at: number | null): Promise<Night> {
   const [list, rows] = await Promise.all([askableAwards(r.seasonId), storedAnswers(r.leagueId)]);
   const picks = picksOf(rows);
-  const t = await asTold(r, list, at);
-  const awards = t.ballot.filter((q) => keys.includes(q.id)).map((q) => ({ key: q.id, covered: t.covered.has(q.id), won: wonBy(t.won.get(q.id), q, (r.me && picks.get(r.me)?.[q.id]) || undefined) }));
+  const [t, said] = await Promise.all([asTold(r, list, at), saidOf(r)]);
+  const awards = t.ballot.filter((q) => keys.includes(q.id)).map((q) => ({ key: q.id, covered: t.covered.has(q.id), won: wonBy(t.won.get(q.id), q, (r.me && picks.get(r.me)?.[q.id]) || undefined), deserved: deservedFor(r, t, said, q.id) }));
   return { awards, ...peopleOf(r, picks, t) };
 }
 /** Who won one, as somebody in the room has just seen it, or taken back (none): for their couch, or for a guest's own screen. */
@@ -409,6 +488,27 @@ export async function openAward(user: SessionUser, seasonId: string, body: { lea
   const r = await readBallot(user, seasonId, body.league, { watching: true });
   const keys = await openAwards(user, seasonId, r.couchId, body.award, clock(body.at));
   return nightFor(r, body.award === "all" ? keys : [String(body.award)], clock(body.at));
+}
+/**
+ * Who should have won one, said, changed or (null) taken back: yours, whatever game you said it in, and only once you've been told who did. It's nobody's pick and pays nobody. Should the winner be taken
+ * back, it's kept, and covered with the winner till that's told again.
+ */
+export async function sayDeserved(user: SessionUser, seasonId: string, body: { league?: unknown; award?: unknown; pick?: unknown }): Promise<Pick<BallotAward, "key" | "deserved">> {
+  const r = await readBallot(user, seasonId, body.league, { watching: true });
+  if (!r.me) throw new HttpError(403, "You’re not in this one");
+  const list = await askableAwards(seasonId);
+  const a = list.find((x) => x.key === body.award);
+  if (!a) throw new HttpError(404, "No such award");
+  if (body.pick !== null && !a.nominees.some((n) => n.state === "in" && n.key === body.pick)) throw new HttpError(400, "Pick one of them");
+  const t = await asTold(r, list, null);
+  if (!knows(r, t.told, a.key)) throw new HttpError(409, "See who won it first");
+  if (body.pick === null) await pool.query("DELETE FROM award_deserved WHERE user_id = $1 AND season_id = $2 AND award_key = $3", [user.id, seasonId, a.key]);
+  else
+    await pool.query(
+      "INSERT INTO award_deserved (user_id, season_id, award_key, key) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id, season_id, award_key) DO UPDATE SET said_at = CASE WHEN award_deserved.key = EXCLUDED.key THEN award_deserved.said_at ELSE now() END, key = EXCLUDED.key",
+      [user.id, seasonId, a.key, body.pick]
+    );
+  return { key: a.key, deserved: deservedFor(r, t, await saidOf(r), a.key) };
 }
 /** The broadcast's clock as a page sends it: a number, or now. */
 export const clock = (at: unknown): number | null => (typeof at === "number" && Number.isFinite(at) ? at : null);

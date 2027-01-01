@@ -378,6 +378,13 @@ async function main() {
   check(p.people.find((x) => x.id === "p-bo").same === 1 && p.people.find((x) => x.id === "p-bo").both === 1, "how alike: one of one", p.people);
   await pick(ann, director, null);
   check((await page(ann)).people.find((x) => x.you).picked === 2 && (await refused(pick(ann, actress, "nobody"))) === 400, "a pick taken back; and only somebody who's up for it");
+  const two2 = (u, seat) => B.ballotBeside(u, lan, two.id, seat);
+  const near = await two2(bo, "p-ann");
+  const rowOf = (x, k) => x.awards.find((y) => y.award === k);
+  check(rowOf(near, actress).is === "same" && rowOf(near, picture).is === "hidden" && rowOf(near, picture).theirs === null && !JSON.stringify(near).includes(nom("Best Picture", "Paper Moons")) && near.awards.every((x) => !x.won && !x.deserved), "side by side: the same where it's the same, and what you haven't picked yet stays hidden", near.awards);
+  check((await refused(two2(bo, "p-bo"))) === 404 && (await refused(two2(bo, "nobody"))) === 404, "side by side: with somebody who's in it, and not yourself");
+  const should = (u, k, n) => B.sayDeserved(u, lan, { league: two.id, award: k, pick: n });
+  check((await refused(should(ann, actress, nom("Best Actress", "Flo Garnet")))) === 409, "who deserved it: not before anybody's won it");
   // Somebody with no phone.
   const gran = await B.addHere(ann, lan, two.id, "  Gran ");
   await pick(ann, actress, nom("Best Actress", "Zoë Hale"), { seat: gran.id });
@@ -404,16 +411,32 @@ async function main() {
   said = await B.sayAward(ann, lan, { league: two.id, award: actress, winners: [nom("Best Actress", "Edie Frost")] });
   check(said.awards[0].won?.ours && said.awards[0].won.right && said.people[0].points === 2 && said.people.filter((x) => x.place === 1).length === 2, "somebody on the couch says who won: right, what it paid, and two level share the place", said);
   check((await award(cy, actress)).won.winners[0] === nom("Best Actress", "Zoë Hale") && (await award(cy, actress)).won.disputed, "the guest's own stands on their screen, and it says somebody has it otherwise");
+  // Who should have: after the winner, for no points, and a friend's only once you've been told and said.
+  const tableThen = JSON.stringify((await page(ann)).people);
+  const annSaid = await should(ann, actress, nom("Best Actress", "Flo Garnet"));
+  check(annSaid.deserved.mine === nom("Best Actress", "Flo Garnet") && annSaid.deserved.said === 1 && annSaid.deserved.same === false && JSON.stringify((await page(ann)).people) === tableThen, "who deserved it: said, and nobody's points move", annSaid);
+  check((await refused(should(bo, actress, nom("Best Actress", "Edie Frost")))) === 409 && (await award(bo, actress)).deserved === null && rowOf(await two2(bo, "p-ann"), actress).deserved === null, "who deserved it: a friend who hasn't opened that one can't say, and isn't told anybody has");
   await q("UPDATE award_voices SET since = since - interval '2 minutes' WHERE season_id = $1", [lan]);
   const his2 = await page(bo);
   check(his2.awards.find((x) => x.key === actress).covered && !his2.awards.find((x) => x.key === actress).won && his2.people.every((x) => x.points === 0), "a friend: there's a winner in, still covered, and nobody's points move", his2.people);
   check(!(await award(bo, actress, Date.now() - 600_000)).covered, "a friend ten minutes behind: nothing's in yet");
   said = await B.openAward(bo, lan, { league: two.id, award: "all" });
   check(said.awards.length === 1 && said.awards[0].won.right && said.people.find((x) => x.you).points === 2, "opened: who won, and his points", said);
+  check(said.awards[0].deserved.said === 1 && said.awards[0].deserved.on === null && !JSON.stringify(said.awards[0].deserved).includes(nom("Best Actress", "Flo Garnet")) && (await page(bo)).couchAwards.length === 0, "who deserved it: opened, and it says one of you has said, not who or whom", said.awards[0].deserved);
+  const bothSaid = (await should(bo, actress, nom("Best Actress", "Flo Garnet"))).deserved;
+  check(bothSaid.on[nom("Best Actress", "Flo Garnet")].join() === "p-ann,p-bo" && (await page(bo)).couchAwards.map((x) => [x.award, x.gave[0], x.got[0], x.same].join()).join() === [actress, nom("Best Actress", "Flo Garnet"), nom("Best Actress", "Edie Frost"), false].join(), "who deserved it: he says, and there's hers, and the award as the couch would have given it beside who got it", bothSaid);
+  const facing = await two2(bo, gran.id);
+  check(rowOf(facing, actress).is === "split" && facing.splits.yours === 2 && facing.splits.theirs === 0 && rowOf(facing, actress).deserved.theirs === null && rowOf(await two2(bo, "p-ann"), actress).deserved.theirs === nom("Best Actress", "Flo Garnet"), "side by side: where you split, and what it paid each of you", facing.awards);
+  check((await should(bo, actress, null)).deserved.on === null && (await refused(should(bo, actress, "nobody"))) === 400, "who deserved it: taken back, his own is gone and hers is hidden again");
+  await should(bo, actress, nom("Best Actress", "Edie Frost"));
   await B.sayAward(bo, lan, { league: two.id, award: actress, winners: [] });
   check(!(await award(bo, actress)).won && !(await award(ann, actress)).won && (await award(cy, actress)).won, "taken back, by anybody on the couch: it's gone from everybody's, and the guest's own stays");
+  check((await award(ann, actress)).deserved === null && (await page(ann)).couchAwards.length === 0 && (await award(cy, actress)).deserved.said === 2, "taken back: who deserved it is covered with it, and is still there for whoever's been told");
   await B.sayAward(cy, lan, { league: two.id, award: actress, winners: [] });
   check(!(await award(cy, actress)).won, "the guest's taken back by the guest");
+  await B.sayAward(ann, lan, { league: two.id, award: actress, winners: [nom("Best Actress", "Zoë Hale")] });
+  check((await award(ann, actress)).deserved.mine === nom("Best Actress", "Flo Garnet") && (await award(ann, actress)).deserved.gave.length === 2, "said again, somebody else this time: what you thought of it is still what you thought", (await award(ann, actress)).deserved);
+  await B.sayAward(ann, lan, { league: two.id, award: actress, winners: [] });
   const more = await B.nomineeMore(ann, lan, two.id, actress, nom("Best Actress", "Edie Frost"));
   check("person" in more && "work" in more && (await refused(B.nomineeMore(ann, lan, two.id, actress, "nobody"))) === 404, "more about one of them", more);
   check((await refused(B.ballotPage({ id: "zt_aw_nobody", name: "No", username: "no" }, lan, two.id))) === 404, "somebody who's in neither: no such game");
