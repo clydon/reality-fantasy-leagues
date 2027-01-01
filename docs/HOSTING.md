@@ -1245,6 +1245,15 @@ never handles it: the user does the reset, and it goes from the clipboard straig
 
 ## Changelog
 
+- **January 1, 2027, 1:03 PM ET, on the standing word (`04ffbbace`, branches `questions-sports-build`, `questions-build`, `plays-build`, `cap-build`, `reveal-build`; migration 0570, which only adds; the rooms' Worker first, a55f4a37, was 5f7a281c): release 5.76, hockey's questions, questions anybody can ask in a football room, a guess for whoever forgets, and the reveal's end.** 6,664 tests: 6,658 right, 5 skipped, one timed out on the busy PC and right alone
+  - **Hockey's questions** (1212): the NHL, in a couch's watch along, about 13 a game, at television's breaks and the two intermissions. They come with the game's read, so nothing asks our server or ESPN more often. In every sport, how far behind you are is in the clock's button.
+  - **Football rooms: anybody can ask** (1212, piece 2): `rooms/` changed (protocol's page 3). A page from before it plays on with no Ask; a public room's old page misses about two questions a game till it's opened again.
+  - **Somebody forgets an episode** (1219): in new Three guesses, Confidence picks, Last one standing, One and done and All together, a guess goes in for them once the episode's questions close, on the write that closes them or the first read after. Migration 0570 (`game_answers.guessed`).
+  - **New games** (1219): a Betting pool's ticket pays eight times at most, All together gets up to nine hearts on a very long season, and nobody has a place before anything's counted.
+  - **The reveal's end** (1210): Watch Episode N is the yellow one, a pick that's due comes before it, and a page loaded again comes back on the card it was on.
+  - **Salary cap's page** is in and nobody's offered it yet.
+  - **Way back:** rollback.sh alone; the rooms can stay as they are. Games made since still open (110 kinds read by 5.75's code). A guess that's gone in by then reads as that person's own answer until we go forward again.
+
 - **January 1, 2027, 7:00 AM ET, on the standing word (`637016824`, branches `questions-sports-build`, `awards-build`, `plays-build`, `cap-build`; migrations 0563 to 0569, which only add; the same Worker, 5f7a281c): release 5.75, award shows can be added, basketball asks its questions, and bets on a show pay by how likely they are.** All 6,578 tests right (one of them on its own, as it shares its database), types clean, and the pages looked at in the package on a copy of the site.
   - **Award shows** (1223; [PLAN-award-shows.md](PLAN-award-shows.md)): a kind of their own. Added like a show, with their awards, nominees, pictures and chances; the winners are asked for the morning after. Their ballot isn't in yet. Migrations 0563 to 0569: new tables and columns only. What's read from outside: the page of nominees, TMDB's lists and credits for the films and people on it, once as a show is added. `AWARD_NIGHTS=off` stops the page reader.
   - **Basketball's questions** (1212): the NBA, in a couch's watch along, about 13 a game. They come with the game's read, so nothing asks our server or ESPN more often. Football is as it was.

@@ -249,7 +249,7 @@ export interface NowM {
   locks: string | null;
 }
 
-export type TabKey = "mine" | "scores" | "matchup" | "picks" | "answers" | "couch" | "standings" | "castaways" | "board";
+export type TabKey = "mine" | "scores" | "matchup" | "picks" | "answers" | "couch" | "standings" | "castaways" | "prices" | "board";
 export interface TabM {
   key: TabKey;
   label: string;
@@ -264,6 +264,8 @@ export interface GlanceM {
   you: GPerson | null;
   leader: GPerson | null;
   lines: GLine[];
+  /** Nobody has anything to be placed by yet (nothingYet): no view says a place. */
+  yet: boolean;
   /** Where you stand in words ("6th", "Best streak · 8 in a row"), and the nearest goal ("2 pts to catch Alex"). */
   standing: string;
   goal: string;
@@ -329,6 +331,14 @@ function worthMove(g: GameView, playerId: string): number | null {
 export const TO_COME = "Answers to come";
 export const nothingIn = (g: { toGet?: unknown; table: { total: number }[] }): boolean => !!g.toGet && g.table.every((r) => !r.total);
 
+/** Nobody has anything to be placed by yet: they're all on one place with nothing to their names, so nobody's first ("Tied 1st with everybody" said nothing of a game nobody had picked in). One rule for every view that
+ *  says a place. `held`: a game everybody starts with something in (a bank, a market), where level is nothing yet. */
+export const nothingYet = (rows: { place: number; value: number; out?: boolean; lives?: number | null; record?: { wins: number; losses: number; ties: number } | null }[], held = false): boolean =>
+  rows.length > 1 && rows.every((r) => r.place === rows[0].place && !r.out && r.value === rows[0].value && (held || !r.value) && (r.lives ?? null) === (rows[0].lives ?? null) && !(r.record && r.record.wins + r.record.losses + r.record.ties > 0));
+/** What's said there in place of one. `once`: all it asks is asked once, and settled at the end. */
+export const YET = { once: "Points at the finale", each: "No points yet" };
+export const askedOnce = (page: Partial<Pick<GameView["page"], "questions">>): boolean => !!page.questions?.length && page.questions.every((q) => q.section === "once");
+
 export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const watcher = !!ctx.watcher;
   const page = g.page;
@@ -387,6 +397,8 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const byPlace = [...field].sort((a, b) => a.place - b.place || b.value - a.value);
   const leader = byPlace[0] ?? null;
 
+  const yet = !g.coop && nothingYet(field, banked || design.value === "worth");
+
   // ---- the lines a spec draws into the field ----
   const lines: GLine[] = [];
   if (cut) {
@@ -426,6 +438,11 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     // your winner and whether they're still in.
     standing = `Your pick to win: ${calledOf(winner)}`;
     goal = winner.out ? "out" : "still in";
+  } else if (yet && design.goal !== "line" && design.goal !== "opponent" && design.goal !== "target") {
+    // Nobody's in a place yet; what they all have still is said where it's the game's own (lives, a bank).
+    const alive = you?.lives != null;
+    standing = alive ? "Still in" : YET[askedOnce(page) ? "once" : "each"];
+    goal = alive ? `${plural(you.lives!, "life", "lives")} left` : "";
   } else if (design.measure === "hearts") {
     const c = g.coop;
     standing = c ? (c.result === "lost" ? "The couch lost" : c.result === "won" ? "The couch won" : "The couch together") : "";
@@ -447,7 +464,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       const danger = side?.side === "going";
       // Lane 3 part 3 (W17, the catalog's cut-line: "Safe or not"): at risk or safe in words, never a place that hides it ("2nd" of
       // two left was the one the next cut takes).
-      standing = danger ? "At risk" : `${ord(you.place)}${side?.side === "safe" ? " · safe" : ""}`;
+      standing = danger ? "At risk" : yet ? "Nobody's at risk yet" : `${ord(you.place)}${side?.side === "safe" ? " · safe" : ""}`;
       // At risk says when the cut lands (lane 3 part 4's check: the plate gave the standing, not the episode it's decided after).
       // (Someone still catching up can't be cut yet: what the next one takes, as right after a cut.)
       goal = cutFact(cut ? { ...(side ?? { side: "fresh", margin: null }), after: cut.after ?? null, rule: cutRule(cut.stand, cut.after, cut.out) } : null, amount) ?? "";
@@ -475,14 +492,14 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     if (extra) goal = [goal, extra].filter(Boolean).join(" · ");
   } else if (design.goal === "target") {
     const to = facts.raceTo ?? 0;
-    standing = `${ord(you.place)} · ${num(Math.max(0, to - you.value))} to go`;
+    standing = `${yet ? "" : `${ord(you.place)} · `}${num(Math.max(0, to - you.value))} to go`;
     // Lane 3 part 3 (W14): yours to go first, then the leader's ("29 to go · Jordan needs 28"), never only theirs.
-    goal = leader && leader !== you && leader.value > you.value ? `${num(Math.max(0, to - you.value))} to go · ${leader.first} needs ${num(Math.max(0, to - leader.value))}` : `${num(Math.max(0, to - you.value))} to go · nearest to the finish`;
+    goal = yet ? "" : leader && leader !== you && leader.value > you.value ? `${num(Math.max(0, to - you.value))} to go · ${leader.first} needs ${num(Math.max(0, to - leader.value))}` : `${num(Math.max(0, to - you.value))} to go · nearest to the finish`;
   } else if (design.goal === "opponent") {
     // Lane 2 (l2-shape.md §D): the place (or the playoffs' round) and who's next in words; the record in words is the plate's second
     // part, never "0–2–2". Out of the playoffs says so alone.
     const m = matchOf(g.matchups, you.playerId, (id) => field.find((p) => p.playerId === id)?.first ?? "Someone");
-    standing = m?.out ? (m.run && m.run.how !== "in" ? runWords(m.run) : "Out of the playoffs") : (m?.round ?? ord(you.place));
+    standing = m?.out ? (m.run && m.run.how !== "in" ? runWords(m.run) : "Out of the playoffs") : (m?.round ?? (yet ? "No games yet" : ord(you.place)));
     goal = m?.out ? "" : m?.next ? `${m.next} next` : m?.bye ? `you sit out Ep ${m.bye}` : "";
   } else if (you.row.alone !== undefined && you.lives == null) {
     // Nobody else in it: the number, then what it's measured against (modules.ts leadWords has the same two for every other view).
@@ -564,7 +581,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     last.tone = lost ? "down" : "up";
   }
 
-  return { main, design, kind: askLine(page), field, byPlace, you, leader, lines, standing, goal, last, now: calm(nowOf(g, design, you, watcher, ctx), g), through: g.through, watcher, amount, unit };
+  return { main, design, kind: askLine(page), field, byPlace, you, leader, lines, yet, standing, goal, last, now: calm(nowOf(g, design, you, watcher, ctx), g), through: g.through, watcher, amount, unit };
 }
 
 /** Best ball's glance (lane 3 part 3, the catalog's `best-ball`; l3-shape.md A13): the last scored episode in words, "Ep 5: your best
@@ -873,3 +890,7 @@ export function boardState(gl: GlanceM, ep: (n: number) => string = (n) => `Ep $
   if (n.opponent) return { words: `vs ${n.opponent} in ${ep(n.ep)}`, due: false };
   return { words: n.title || gl.kind, due: false };
 }
+
+/** A seat's pick for an episode was left, and it's the guess put in for them (extras.forgot). */
+export const guessedAt = (wg: GameView, playerId: string | null | undefined, ep: number): boolean =>
+  !!playerId && !!wg.plays.rows[playerId]?.find((x) => x.episode === ep)?.guessed;

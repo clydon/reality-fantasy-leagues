@@ -5,7 +5,7 @@
 // page: nothing opens in between, so there's nothing to miss.
 
 import { ChevronRight } from "lucide-react";
-import { glanceOf } from "@/lib/game/glance";
+import { askedOnce, glanceOf, YET } from "@/lib/game/glance";
 import { apartFrom, apartOf, counting, usIn, type Night } from "@/lib/game/show-us";
 import { unbroken } from "@/lib/game/show-words";
 import { Seat } from "../../couch/us/seat";
@@ -37,7 +37,8 @@ export function OurGame({ show, g, name, me, ep, href, nameFor, says }: { show: 
   const nights = new Map(people.map((p) => [p.id, ended ? finalOf(line.get(p.id)?.cell || undefined) : ep === null ? null : nightOf(g, p.id, ep)] as const));
   const best = bestNight([...nights.values()]);
   const l = says === null ? gameLine(show, g, false) : null;
-  const apart = () => ((gl) => apartOf(gl.design.value, gl.field.map((f) => ({ ...f, name: f.userId ? nameFor(f.userId, f.name) : f.name }))))(glanceOf(g));
+  // (Nobody has a point yet: that, never how far apart.)
+  const apart = () => ((gl) => (gl.yet && gl.design.value === "total" && g.page.facts.bank == null && gl.you?.lives == null) ? YET[askedOnce(g.page) ? "once" : "each"] : apartOf(gl.design.value, gl.field.map((f) => ({ ...f, name: f.userId ? nameFor(f.userId, f.name) : f.name }))))(glanceOf(g));
   // (Who's next is under it, head to head.)
   const won = duel?.h2h.rows.find((r) => r.id === duel.h2h.me && r.place !== null);
   const stands = duel ? (won ? recordSaid(won.rec) : "") : says ?? (l && (apartFrom(l.fact, g.table) ?? apart() ?? l.fact));

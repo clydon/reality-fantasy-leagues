@@ -35,6 +35,7 @@ import { LEAGUE } from "./sports";
 import { Table as Standings } from "./table";
 import { Team } from "./team";
 import { YouRow, type Clock } from "./you-row";
+import type { Asker } from "./room/asking";
 import type { Trouble } from "./use-game";
 
 /** What a game of it begins with, where the clock would be. */
@@ -96,6 +97,10 @@ export interface RoomParts {
   tile?: { key: string; body: ReactNode; /** A question of its own, on the table. */ wide?: boolean } | null;
   /** One line over the talk. */
   row?: ReactNode;
+  /** Whose question one is, where it's somebody's (room/asking.tsx): over it, in place of its own picture, and their color. */
+  by?: (a: Asked) => Asker | null;
+  /** People can ask one here. Under the score: yours, while it waits, or whose is next; and how often you're asked is changed there. */
+  asking?: { yours: Clock | null; next: Pick<Clock, "big" | "face"> | null } | null;
   /** For whoever wants numbers (room/numbers-parts.tsx): beside an open question and under it, and what the score and your points open. */
   asks?: (a: Asked) => { button: ReactNode; body: ReactNode };
   onScore?: () => void;
@@ -137,12 +142,13 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
     nowOffered(g.saved.event);
     setFewer({ done: false, until: at + FEWER_MS });
   }, [g]);
-  const card = up && g.current && !up.also?.length ? cardOf(g, g.current, now, skip, room?.asks?.(g.current)) : null;
+  const card = up && g.current && !up.also?.length ? cardOf(g, g.current, now, skip, room?.asks?.(g.current), room?.by?.(g.current)) : null;
   const less = !up && fewer && now < fewer.until ? fewer : null;
   const tile = up || less ? null : room?.tile;
   // Yours still running, whichever's known soonest first: two of them, and how many more.
   const riding = soonestOf(g.saved.asked.filter((x) => x.mine && !x.late && !x.told && x !== g.current), (x) => x.q.make);
-  const line = riding.map((x) => lineOn(x.q.make, home.id)).find((y) => y != null);
+  const lined = riding.find((x) => lineOn(x.q.make, home.id) != null);
+  const line = lined && lineOn(lined.q.make, home.id);
   const asked = g.saved.asked.filter((x) => x.seen).length;
   const where = !last ? START : last.period > 4 ? (last.period > 5 ? `OT ${last.period - 4}` : "OT") : `Q${last.period}`;
   const between = last && /^end/.test(last.kind);
@@ -189,14 +195,14 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
       <div className="relative mx-4 mt-2 flex-none">
       {/* Your own points, in a room, are how your night's gone; the rest of the row's everybody's. */}
       {room?.onNight && <button type="button" data-your-night aria-label={`${you.bank} points. Your night`} onClick={room.onNight} className="absolute inset-y-0 left-0 z-10 w-[118px] rounded-l-[4px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground" />}
-      <YouRow clock={clockFor(g, now)} rows={table} words={room && room.of > 1 ? `points, ${room.of} playing` : "points"} onOpen={() => (room ? room.onTable() : setOpen(true))} />
+      <YouRow clock={clockFor(g, now, room?.asking)} rows={table} words={room && room.of > 1 ? `points, ${room.of} playing` : "points"} onOpen={() => (room ? room.onTable() : setOpen(true))} />
       </div>
 
       {/* Read out in its turn: the question, then its answers (the pair's own labels), then the chips. */}
       <div className="flex min-h-0 flex-1 flex-col">
         <div data-old={old || undefined} className={`relative mt-1.5 flex-none [&>section]:mt-0 ${STEP} ${old ? OLD : ""}`}>
           <SpotStrip sides={sides} plays={plays} lines={{}} people={g.facts.people} onField={setField} rest={{ sport: "football", words: START }} />
-          {line != null && plays.length > 0 && <LineAt yard={line} />}
+          {line != null && plays.length > 0 && <LineAt yard={line} color={room?.by?.(lined!)?.colour} />}
         </div>
         <div className="relative mt-1 flex min-h-0 flex-1 flex-col border-t border-border">
           <div data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10">
@@ -210,6 +216,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
                 <Fewer
                   done={less.done}
                   league={LEAGUE}
+                  where={room?.asking ? "Ask" : undefined}
                   onLess={() => (setOften("big"), setFewer({ done: true, until: Date.now() + FEWER_MS }))}
                   onUndo={() => (setOften("all"), setFewer(null))}
                 />
@@ -225,7 +232,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
           <div className="flex min-h-0 flex-1 flex-col" style={{ paddingTop: up || tile || less ? tall + (card || less ? 2 : 14) : 0 }}>
             {(!room || trouble || g.back || g.off) && <Note g={g} asked={asked} day={day} trouble={trouble} />}
             {/* The room's own graphic goes over it: nothing's riding on that, and the talk has the height. */}
-            {!tile && !up && riding.slice(0, 2).map((a, i, shown) => <Riding key={a.q.id} g={g} a={a} more={i === shown.length - 1 ? riding.length - shown.length : 0} now={now} onOpen={() => setOpen(true)} />)}
+            {!tile && !up && riding.slice(0, 2).map((a, i, shown) => <Riding key={a.q.id} g={g} a={a} more={i === shown.length - 1 ? riding.length - shown.length : 0} now={now} by={room?.by?.(a)} onOpen={() => setOpen(true)} />)}
             {room?.row}
             {(room && <LandingContext value={(field?.hold && last?.id) || null}>{room.column}</LandingContext>) ?? (
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]" tabIndex={0} role="region" aria-label="The plays, newest first">
@@ -240,7 +247,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
       <Sheet open={open} onClose={() => setOpen(false)} title={room ? "Your questions" : "Points"} line={room ? undefined : "Everyone began with 200"}>
         {!room && <Standings rows={table} me={me} />}
         <Yours g={g} now={now} bare={!!room} />
-        {g.paced && !g.ended && <OftenPick at={often} league={LEAGUE} onPick={setOften} />}
+        {g.paced && !g.ended && !room?.asking && <OftenPick at={often} league={LEAGUE} onPick={setOften} />}
       </Sheet>
     </div>
   );
@@ -250,16 +257,18 @@ const FEWER_MS = 8_000;
 
 const minutes = (ms: number) => ((s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`)(Math.max(0, Math.ceil(ms / 1_000)));
 /** When to look back (you-row.tsx): how long the one that's up has, else when the next comes. Nothing of it played back, where it waits for you, nor in the dark. */
-function clockFor(g: Alone, now: number): Clock | null {
+function clockFor(g: Alone, now: number, asking?: RoomParts["asking"]): Clock | null {
   const up = g.up;
   if (g.mode === "back" || g.ended) return null;
   if (up && (up.phase === "ask" || up.phase === "mine") && !g.held) return { words: "To answer", big: minutes(up.since + up.ms - now), runs: true };
+  if (asking?.yours) return asking.yours;
   if (g.often === "none") return { words: "Questions", big: "Off", runs: false };
   const n = g.next(now);
   if (!n) return null;
   // (Asked for only the big ones, the next break may have nothing for you: no count to it.)
   if (n.k === "at" && g.often === "big") return { words: "Next question", big: "At a break", runs: false };
   if (n.k === "at") return { words: "Next question", big: minutes(n.at - now), runs: true };
+  if (n.k === "break" && asking?.next && g.often === "all") return { words: "Next question", ...asking.next, runs: false };
   return { words: n.k === "none" ? "Questions" : "Next question", big: n.k === "none" ? "That’s all" : n.k === "half" ? "At the half" : n.k === "second" ? "In the 3rd" : "At a break", runs: false };
 }
 
@@ -303,7 +312,7 @@ interface Shown {
 /** A phone with little to spare, as its own words measure it. */
 const small = () => typeof window !== "undefined" && window.innerHeight / textScale() < 700;
 
-function cardOf(g: Alone, a: Asked, now: number, onSkip: () => void, numbers?: { button: ReactNode; body: ReactNode }): Shown {
+function cardOf(g: Alone, a: Asked, now: number, onSkip: () => void, numbers?: { button: ReactNode; body: ReactNode }, by?: Asker | null): Shown {
   const v = viewFor(g, a);
   const { sides } = g.facts;
   const up = g.up!;
@@ -337,9 +346,10 @@ function cardOf(g: Alone, a: Asked, now: number, onSkip: () => void, numbers?: {
             : null;
   const props: TableProps = {
     id: a.q.id,
-    lead: v.lead,
+    lead: by?.lead ?? v.lead,
     ask: v.ask,
-    mark: <Mark v={v} sides={sides} league={LEAGUE} />,
+    mark: by?.faces?.(40) ?? <Mark v={v} sides={sides} league={LEAGUE} />,
+    asker: by?.faces?.(20),
     aside: open ? numbers?.button : undefined,
     middle: open ? numbers?.body : (st && (v.track || st.both) ? <Climb v={v} s={st} league={LEAGUE} mine={mine} tall /> : undefined),
     league: LEAGUE,
@@ -361,7 +371,7 @@ function cardOf(g: Alone, a: Asked, now: number, onSkip: () => void, numbers?: {
     onBack: open ? () => g.less(Date.now()) : undefined,
     tight: small(),
   };
-  return { key: `${a.q.id}:${phase === "told"}`, sig: JSON.stringify([phase, on, bet, left, pile, waiting, words, up.ms, props.waiting, props.told, numbers?.body ? now : 0, g.plays.length]), id: a.q.id, phase: up.phase, came: call ? (off ? "off" : !mine ? "off" : call.right?.includes(mine) ? "won" : "lost") : null, props };
+  return { key: `${a.q.id}:${phase === "told"}`, sig: JSON.stringify([phase, on, bet, left, pile, waiting, words, up.ms, props.waiting, props.told, by?.sig, numbers?.body ? now : 0, g.plays.length]), id: a.q.id, phase: up.phase, came: call ? (off ? "off" : !mine ? "off" : call.right?.includes(mine) ? "won" : "lost") : null, props };
 }
 /** The one that's up, drawn again only as something about it changes (the page round it is every second); and as it's done with, back behind the field. */
 const Drawn = memo(Table);
@@ -476,14 +486,14 @@ export function shortOf(a: Asked, v: CallView, sides: Side[]): string {
 }
 
 /** One of yours still running: what you said, and how it's going. All of them are a tap away. */
-function Riding({ g, a, more, now, onOpen }: { g: Alone; a: Asked; more: number; now: number; onOpen: () => void }) {
+function Riding({ g, a, more, now, by, onOpen }: { g: Alone; a: Asked; more: number; now: number; by?: Asker | null; onOpen: () => void }) {
   const v = viewFor(g, a);
   const st = g.standing(a, now);
   const bet = g.betOn(a, now);
   return (
     <RideRow
       id={a.q.id}
-      mark={<Mark v={yours(v, a.mine!.answer)} sides={g.facts.sides} league={LEAGUE} size={32} />}
+      mark={by?.faces?.(32) ?? <Mark v={yours(v, a.mine!.answer)} sides={g.facts.sides} league={LEAGUE} size={32} />}
       title={st.both || v.track || quickOf(a.q.make.part?.asks) ? v.title : shortOf(a, v, g.facts.sides)}
       climb={v.track || st.both ? <Climb v={v} s={st} league={LEAGUE} mine={a.mine!.answer} /> : undefined}
       when={waitWords(a.q.make, g.plays)}

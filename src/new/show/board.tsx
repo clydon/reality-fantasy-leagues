@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { Hearts } from "../ui/hearts";
 import { epName, yourTeam } from "@/lib/game/show-words";
-import { glanceOf, nothingIn, num, plural, recordWords, TO_COME, type GlanceM, type GPerson } from "@/lib/game/glance";
+import { glanceOf, guessedAt, nothingIn, num, plural, recordWords, TO_COME, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
 import { amountOf, cardWords, finaleTimesOf, glanceEnd, glanceLead, glanceLife, isSeasonWinner, leadOf, matchOf, placeWords, togetherWords, type LeadIn } from "@/lib/game/modules";
 import { headLine } from "@/lib/game/page-parts";
@@ -125,6 +125,8 @@ function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean;
     // Decided as far as everyone's played, waiting on someone at their own pace: the game page's line.
     const waits = g.waitingOn ? waitingWords(show.words, g) : null;
     if (waits) return [waits.lead, waits.rest].filter(Boolean).join(" · ");
+    // (Nobody's in a place, or has anything, yet.)
+    if (lead.yet) return lead.fact;
     if (byTotal && you) return totalAndGap(you.value, alone ? null : lead.fact, unit);
     // Head to head: the record and who's next (the last result is the night's own row below).
     if (kind === "head-to-head" && you && PLACE.test(lead.line)) return [recordWords(you.record), lead.line.replace(PLACE, "")].filter((x, i, xs) => xs.indexOf(x) === i).join(" · ");
@@ -386,13 +388,14 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
 
   // The last episode, one tap open.
   const picked = nightGl.last.pick ? played.cast.find((c) => c.id === nightGl.last.pick) : null;
+  const guessed = guessedAt(played, nightGl.you?.playerId, n);
   const match = matchOf(played.matchups, played.you?.playerId ?? null, (id) => played.table.find((r) => r.playerId === id)?.name ?? null);
   const sq = played.plays.rows[nightGl.you?.playerId ?? ""]?.find((x) => x.episode === n)?.points ?? null;
   const calls = nightGl.design.value === "calls" ? (played.plays.rows[nightGl.you?.playerId ?? ""]?.find((x) => x.episode === n)?.points ?? 0) : null;
   // Season calls pay at the end: "0 points" a night said nothing.
   const overUnder = counted && !over && !!overUnderOf(g) && all.field.every((p) => p.value === 0);
   const later = overUnder || isSeasonWinner(glanceLead(all, g).fact);
-  const night = over || !counted || watcher || later ? null : nightWords(nightGl.last, { alone: isAlone(played) ? { best: bestYet(nightsHere(played)) } : null, kind: nightGl.design.last, match, pick: picked ? castName(picked, played) : null, alive: nightGl.design.goal === "alive", lines: sq == null ? null : sq / (played.linePoints ?? 1), money: nightGl.design.value === "worth", calls, bank: played.page.facts.bank != null });
+  const night = over || !counted || watcher || later ? null : nightWords(nightGl.last, { alone: isAlone(played) ? { best: bestYet(nightsHere(played)) } : null, kind: nightGl.design.last, match, pick: picked ? (guessed ? `our guess, ${castName(picked, played)},` : castName(picked, played)) : null, alive: nightGl.design.goal === "alive", lines: sq == null ? null : sq / (played.linePoints ?? 1), money: nightGl.design.value === "worth", calls, bank: played.page.facts.bank != null });
   const before = !counted && !draft;
   const opens = opensOn(g, { over, before, has: has && counted, draft });
   const ep = epName(show.words, n, "short");

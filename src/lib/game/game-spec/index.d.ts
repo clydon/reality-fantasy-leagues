@@ -324,7 +324,7 @@ export interface SpecQuestion {
   /** As askOf makes one of those: which episodes it's asked in. */
   when?: "teams" | "alone";
   /** C6 part 2, a ticket: the legs it takes (2 to the most it's built from), and its stake's winnings for each number of legs from 2. */
-  legs?: { min?: number; max?: number };
+  legs?: { min?: number; max?: number; /** Paying its parts multiplied (odds 'likely'): the most that comes to, times what's on it. Left out: as much as any bet (likely.js MOST). */ most?: number };
   pays?: number[];
   /** C7: true, a question on the game's card: asked for each of its lines, each line's moment settling it that episode (askOf makes
    *  them `<id>.1` to `<id>.<each>`). As askOf makes a line: its card's list and lines a week, its line (from 0), the question it's from. */
@@ -644,6 +644,8 @@ export interface SpecExtras {
   lateLock: { hours: 12 | 24 | 48 | 72 } | null;
   /** A10 part 4b: a team two people share: how many accounts can hold one seat (2 to MAX_SEAT_PEOPLE). Left out: one a seat. */
   seats?: { people: number };
+  /** What goes in for somebody who leaves an episode: a guess. Left out: nothing. */
+  forgot?: "guess";
   /** A12 part 2: a game in stages a format change moves: how it takes the change (CHANGES where it leaves a part out). */
   changes?: SpecChanges;
 }
@@ -1066,10 +1068,10 @@ export function gameStarted(g: SportsGameFacts | null | undefined, now: number):
 export function ticketVerdict(q: Question, legs: { q: Question; v: Verdict | undefined; answers: { playerId: string; answer: unknown }[] }[], answers: { playerId: string; answer: unknown }[], facts?: AnswerFacts): Verdict;
 /** C6 part 2: a ticket a player builds from the game's other questions; its parts; its limits and defaults. */
 export function isTicket(q: unknown): boolean;
-export function ticketOf(q: Question): { of: string[]; min: number; max: number; pays: (n: number) => number; payouts: number[]; likely?: true } | null;
+export function ticketOf(q: Question): { of: string[]; min: number; max: number; pays: (n: number) => number; payouts: number[]; likely?: true; most?: number } | null;
 /** What a right bet returns, times what's on it (null: the pool's), and a ticket's with these parts (answers.js). */
 export function timesOf(q: Question, could: { of: number; last: boolean } | null | undefined, answer: unknown): number | null;
-export function ticketTimes(parts: { q: Question; could?: { of: number; last: boolean } | null; answer: unknown }[]): number;
+export function ticketTimes(parts: { q: Question; could?: { of: number; last: boolean } | null; answer: unknown }[], most?: number): number;
 export const MAX_TICKET_LEGS: number;
 export const MAX_PAYS: number;
 export const TICKET: { min: number };
@@ -1449,6 +1451,10 @@ export function covers(o: { pool: number; people: number; each: number }): boole
 /** A10 part 4b: a shared seat's default people, the most one seat holds, and how many a whole spec's seat holds (1 unless shared). */
 export const SEATS: { people: number };
 export const MAX_SEAT_PEOPLE: number;
+/** The questions a guess can be put in for when somebody leaves one; whether a game has one (or a pick an episode); and whether this one does it (extras.forgot). */
+export function guessable(q: Question | null | undefined): boolean;
+export function guessFits(spec: GameSpec | SpecInput | null | undefined): boolean;
+export function guesses(spec: GameSpec | SpecInput | null | undefined): boolean;
 export function seatPeople(spec: GameSpec | SpecInput | null | undefined): number;
 /** A10 part 4b: the teams the exclusive count counts (ctx.teams, else ctx.couch), or null. */
 export function teamsOf(ctx: SpecContext | null | undefined): { n: number; said: string } | null;

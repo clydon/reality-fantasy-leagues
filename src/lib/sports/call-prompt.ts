@@ -74,6 +74,8 @@ export interface PromptIn {
   /** The calls people on the couch made on this game: when each was made on the game's own timeline (ms), its question. They quiet the
    *  app's; the app's own aren't among them. */
   calls: { at: number; text: string }[];
+  /** Asked by somebody who's watching, in the place of one of these, at its break and by its id (ask-pace.ts theirTurn): what's asked after goes by what was. */
+  theirs?: CallPrompt[];
 }
 
 export interface CallPrompt {
@@ -177,6 +179,8 @@ const plainName = (n: string) =>
 const surname = (n: string) => surnameOf(n.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, ""));
 /** The two ways a question can say it: with its first letter where somebody else on the field has the same one. */
 export const calledIn = (n: string) => [surname(n), `${n[0]}. ${surname(n)}`];
+/** What they're called just now: by surname, with an initial where somebody else who's done something tonight has the same. */
+export const calledNow = (o: Pick<PromptIn, "people">, who: { id: string; name: string }, lines: Record<string, unknown>) => calledIn(who.name)[o.people.some((x) => x.id !== who.id && lines[x.id] && surname(x.name) === surname(who.name)) ? 1 : 0];
 
 /** Where the game is as a question's asked. */
 export interface Now {
@@ -233,8 +237,7 @@ export function playersNow(o: PromptIn, at: Pick<Stand, "now" | "plays" | "lines
     const team = who.team;
     const pr = o.projections.find((x) => x.side === team && plainName(x.name) === plainName(who.name));
     if (!pr) return [];
-    const two = o.people.some((x) => x.id !== who.id && at.lines[x.id] && surname(x.name) === surname(who.name));
-    const name = two ? `${who.name[0]}. ${surname(who.name)}` : surname(who.name);
+    const name = calledNow(o, who, at.lines);
     return NUMBERS.flatMap((num) => {
       if (!pr[num.stat] || (l[num.touch] ?? 0) < (few ? 1 : num.touches)) return [];
       // The side's passer now, never one who's come out.
@@ -259,7 +262,7 @@ export type Made = Omit<CallPrompt, "id" | "at" | "until" | "text"> & { chances:
 export type Used = Pick<CallPrompt, "kind" | "team" | "people">[];
 
 /** The odds are the NFL's own (a check's stand-in league replays its games). */
-export const saysOdds = (league: string) => /^(football\/(nfl|zt-)|basketball\/(nba$|zt-))/.test(league);
+export const saysOdds = (league: string) => /^(football\/(nfl|zt-)|basketball\/(nba$|zt-)|hockey\/(nhl$|zt-))/.test(league);
 const oddsIn = (o: PromptIn) => saysOdds(o.league);
 const lineOf = (o: PromptIn) => ({ homeBy: o.homeBy ?? null, total: o.total });
 const nearest = (xs: number[], p: (x: number) => number) => xs.reduce((a, b) => (Math.abs(p(b) - 0.5) < Math.abs(p(a) - 0.5) - 0.005 ? b : a));
@@ -503,6 +506,8 @@ const FEED_LEAST_MS = 15_000;
 export interface NextCall {
   /** At a break, whenever that is; at the half's own; in the 2nd half, with the half's asked already; or there are no more. */
   k: "break" | "half" | "second" | "none";
+  /** Which part that's after, or in ("1st", "2nd"), in a game with more than one long rest. */
+  part?: string;
   /** The soonest it can be, on the game's timeline, where there's a wait first. */
   at?: number;
 }

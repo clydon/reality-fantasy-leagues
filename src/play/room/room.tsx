@@ -19,6 +19,7 @@ import { Elsewhere } from "./elsewhere";
 import { AskingContext, Bar, Fields, Fit, ordinal, Sheet } from "../parts";
 import { CrownContext, FacesContext, MeContext, Pet } from "../pet";
 import { onAll, wantOf, type Fans } from "./fans";
+import { askClock, AskButton, askedBy, AskSheet } from "./asking";
 import { FromFans, GifsContext, Words, type Sub } from "./foot";
 import { GifSheet } from "./gif-sheet";
 import { joinedOf, type Joined } from "./joined";
@@ -124,6 +125,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   /** Whoever's signed in may find a GIF, in a private room. */
   const here = useHere();
   const [gifs, setGifs] = useState(false);
+  const [asks, setAsks] = useState(false);
   /** Its host's going, with others in it: asked what's to become of them. */
   const [going, setGoing] = useState(false);
   const [matched, setMatched] = useState(() => !!readRoom(code).matched);
@@ -409,6 +411,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
     setLobbyList(null);
   };
   const pick = (w: Who) => pickId(w.id);
+  const asking = g?.asking(now) ?? null;
 
   return (
     <FacesContext value={faces}>
@@ -442,10 +445,14 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
               foot: (
                 <div data-foot className="relative z-20 flex-none border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
                   <Say {...saying} roomy>
+                    {asking && <AskButton a={asking} onOpen={() => setAsks(true)} />}
                     {subs.length > 0 && <FromFans subs={subs} fans={fans} onFans={hear} />}
                   </Say>
+                  {asking && <AskSheet g={g} a={asking} now={now} open={asks} names={names} me={s.me} onClose={() => setAsks(false)} />}
                 </div>
               ),
+              by: (a) => askedBy(g, a, names),
+              asking: asking && askClock(asking, names),
               card: <Over card={card} />,
               onTable: () => setTab("points"),
               onScore: () => setSheet2("teams"),

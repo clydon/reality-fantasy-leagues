@@ -5,97 +5,17 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { Room, MOST: ROOM } = jiti("../rooms/src/room.ts");
+const { MOST: ROOM } = jiti("../rooms/src/room.ts");
 const { heightOf } = jiti("../rooms/src/piles.ts");
 const { isPaletteColour } = jiti("../src/lib/people.ts");
 const { nameOf, textOf, codeOk, codeFrom, alike, works } = jiti("../rooms/src/filter.ts");
 const { ASK_MS, HALF, LETTERS, runOf } = jiti("../rooms/src/protocol.ts");
-const { told } = jiti("../src/play/room/link.ts");
+const { room, body } = require("./fixtures/room-plain");
 
 const MIN = 60_000;
 /** How much longer a question's open than the twenty-five seconds it was when these were written. */
 const MORE = ASK_MS.live - 25_000;
-const NOTHING = { me: null, you: null, who: [], calls: [], lines: [], meta: null, on: {}, vote: null, quiz: null, asks: [], undo: null };
-// Each at a break of its own, five minutes after the last.
-const breaks = [];
-const breakOf = (id) => (breaks.includes(id) ? breaks.indexOf(id) : breaks.push(id) - 1) * 300_000 + 1;
-const body = (id, more = {}) => ({ id, kind: "drive", at: breakOf(id), until: 2, text: "Do the Broncos score on this drive?", odds: { yes: 40, no: 60 }, make: {}, team: null, people: [], ...more });
-
-/** A room on a clock that's ours, and phones that only say what they're told to. Each has a connection of its own unless `ip` says. */
-function room({ mode = "live", host = "Sam", ip = "home", holds } = {}) {
-  const r = { now: 1_800_000_000_000, n: 0, ends: new Map() };
-  const make = () => new Room({ send: (id, t) => r.ends.get(id)?.hear(t), close: (id, code) => r.ends.get(id)?.shut(code), random: Math.random });
-  r.room = make();
-  r.room.s = Room.fresh({ code: "KQRM", game: { event: "401873137", league: "football/nfl", mode, starts: r.now, teams: [["Broncos", ""], ["Raiders", ""]] }, key: "sam".padEnd(24, "x"), now: r.now, holds });
-  // What's written down is what there is: a room that's slept is made again from its own notes and nothing else (rooms/src/worker.ts send).
-  const kept = structuredClone(r.room.s);
-  r.keep = () => {
-    for (const p of r.room.dirty) kept[p] = structuredClone(r.room.s[p]);
-    r.room.dirty.clear();
-    assert.deepEqual(kept, r.room.s, "all of it's kept");
-  };
-  r.run = (ms = 0) => {
-    for (const end = r.now + ms; ; ) {
-      const next = r.room.nextAt();
-      if (next > end) break;
-      r.now = Math.max(r.now, next);
-      r.room.tick(r.now);
-      r.room.flush(r.now);
-      r.keep();
-      if (r.room.nextAt() <= r.now) break;
-    }
-    r.now = Math.max(r.now, r.now + 0);
-    return r;
-  };
-  r.on = (ms) => {
-    const end = r.now + ms;
-    r.run(ms);
-    r.now = end;
-    r.room.tick(r.now);
-    r.room.flush(r.now);
-    r.keep();
-  };
-  r.phone = (name, o = {}) => {
-    const p = { name, key: (o.key ?? `${name}${r.n}`).toLowerCase().padEnd(24, "x"), ip: o.ip ?? `ip${++r.n}`, s: NOTHING, got: [], no: null, closed: null };
-    p.join = (more = {}) => {
-      const id = (p.id = `c${++r.n}`);
-      p.closed = null;
-      r.ends.set(p.id, {
-        hear: (t) => {
-          p.got.push(t);
-          const m = JSON.parse(t);
-          if (m.no) p.no = m.no;
-          p.s = m.you && m.you.at !== "in" ? { ...NOTHING, you: m.you } : told(p.s, m);
-        },
-        shut: (code) => (id === p.id && (p.closed = code), r.ends.delete(id), r.room.gone(id, r.now)),
-      });
-      r.room.connect({ id: p.id, ip: p.ip, who: null });
-      p.send({ k: "join", key: p.key, name, face: "tv.egg.happy.smile", colour: "#5089c9", ...more });
-      return p;
-    };
-    p.send = (m) => {
-      p.no = null;
-      r.room.message(p.id, typeof m === "string" ? m : JSON.stringify(m), r.now);
-      r.room.flush(r.now);
-      r.keep();
-      return p;
-    };
-    p.drop = () => (r.ends.delete(p.id), r.room.gone(p.id, r.now), r.room.flush(r.now), r.keep(), p);
-    Object.defineProperty(p, "me", { get: () => p.s.me });
-    return p.join(o.join);
-  };
-  r.host = r.phone(host, { key: "sam", ip });
-  r.start = () => {
-    r.host.send({ k: "start" });
-    r.on(4_000);
-  };
-  /** A question everybody can see. */
-  r.ask = (id, a, b, more) => {
-    a.send({ k: "q", body: body(id, more) });
-    b.send({ k: "q", body: body(id, more) });
-  };
-  return r;
-}
+// (The room, its phones and a question for it: tests/fixtures/room-plain.js.)
 const names = "Priya Mo Dee Kit Jo Bea Al Noor Lena Omar Tess Ravi Coop Mina Dex Ivy Hank Zoe Gus Nia Leo Fern Abe Wren".split(" ");
 const who = (p, name) => p.s.who.find((w) => w.name === name);
 const here = (p) => p.s.who.filter((w) => !w.out && w.line === "here").length;
@@ -1378,7 +1298,7 @@ test("one question a break: the host's own first one and the break's, named by p
   const [mo, dee] = [r.phone("Mo"), r.phone("Dee")];
   r.host.send({ k: "start" });
   r.on(4_000);
-  const [first, theirs] = [body("mine"), body("theirs", { at: breakOf("mine") + 6_000 })];
+  const [first, theirs] = [body("mine"), body("theirs", { at: body("mine").at + 6_000 })];
   r.host.send({ k: "q", first: true, body: first });
   mo.send({ k: "q", body: theirs });
   dee.send({ k: "q", body: theirs });

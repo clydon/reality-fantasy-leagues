@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import Spec from "@/lib/game/game-spec";
 import { sportOf, specContextOf, windowOpenedAt, type PlayWindow, type WindowPlay } from "@/lib/sports";
+import { asksIn } from "@/lib/sports/ask-pace";
 import { botAnswer, botBet, botId, BOTS } from "@/lib/sports/call-bots";
 import { chipsFine, chipsOf, ledgerOf, mostOf, type PointCall } from "@/lib/sports/call-points";
 import { byNewRules, onTheWall } from "@/lib/sports/call-fair";
@@ -74,7 +75,8 @@ export interface MidCall {
   cameAt: number | null;
 }
 
-const LEAGUE = /^(football\/[a-z0-9.-]+|basketball\/(nba|zt-[a-z0-9.-]+))$/;
+/** One there are questions in. */
+const asks = (league: string) => /^[a-z]+\/[a-z0-9.-]+$/.test(league) && asksIn(league);
 const ID = /^[\w.-]{1,40}$/;
 const CALLS = ["yes", "more", "outscores", "next"];
 /** A page that has the quick ones. */
@@ -82,7 +84,7 @@ const PAGE = 2;
 const isQuick = (r: { make: MakeAsk }) => r.make.part?.asks?.kind === "quick";
 
 const gameOf = (g: { league?: unknown; event?: unknown }) => {
-  if (typeof g.league !== "string" || !LEAGUE.test(g.league) || typeof g.event !== "string" || !ID.test(g.event)) throw new HttpError(400, "Which game? { league, event }");
+  if (typeof g.league !== "string" || !asks(g.league) || typeof g.event !== "string" || !ID.test(g.event)) throw new HttpError(400, "Which game? { league, event }");
   return { league: g.league, event: g.event };
 };
 

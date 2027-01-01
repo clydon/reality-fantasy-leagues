@@ -26,6 +26,8 @@ export interface CallView {
   /** Whose it is: a side's, or a player's by their provider id, bare. */
   team: string | null;
   person: string | null;
+  /** The other of them, where it's about two. */
+  and?: string;
   /** The number to watch: what was there as it was asked, and where it has to get. */
   track: { from: number; to: number; unit: string } | null;
 }
@@ -47,7 +49,7 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
   const quick = quickOf(make.part?.asks);
   if (quick) {
     const { chip: _, ...says } = quick.sport.says(quick.a, make.ofName ?? "", seen, sides);
-    return { ...says, team: quick.a.team ?? null, person: quick.a.who ? bare(quick.a.who) : null, track: ((t) => (t ? { from: t.now, to: t.to, unit: t.unit } : null))(quick.sport.standing?.(quick.a, seen)) };
+    return { ...says, team: quick.a.team ?? null, person: quick.a.who ? bare(quick.a.who) : null, ...(quick.a.and && { and: bare(quick.a.and) }), track: ((t) => (t ? { from: t.now, to: t.to, unit: t.unit } : null))(quick.sport.standing?.(quick.a, seen)) };
   }
   const text = makeWords(league, make).sentence;
   const kind = callKindOf(text);

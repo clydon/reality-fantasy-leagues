@@ -12,7 +12,7 @@ import type { LeagueState } from "./types";
 // - A lineup: an episode's when it's their first, or it puts someone new in. Carrying a lineup forward only ever drops people (who
 //   went home, who left the roster), so an addition is the one sure sign of a change; benching alone isn't told apart from it.
 // - Somebody new picked, or swapped in, where a game replaces as you go: one an episode, as a waiver claim is (however many places, however many
-//   changes of mind); not one a friend made for them, nor the best one free that came in because they forgot.
+//   changes of mind); not one a friend made for them, nor the best one free that came in because they forgot (nor a guess put in for them: GuessLogic).
 //
 // Lineups and picks keep no time, so they count at their episode's airtime; anything with no time of its own at `fallback`.
 
@@ -26,7 +26,7 @@ export function stateMoves(state: LeagueState, airAt: (episode: number) => numbe
   const out: StateMove[] = [];
   const when = (n: number) => airAt(n) ?? fallback;
   const episodes = [...(state.episodes ?? [])].sort((a, b) => a.number - b.number);
-  for (const ep of episodes) for (const p of ep.picks ?? []) out.push({ playerId: p.playerId, at: when(ep.number) });
+  for (const ep of episodes) for (const p of ep.picks ?? []) if (!p.guessed) out.push({ playerId: p.playerId, at: when(ep.number) });
 
   const log = state.draftLog ?? [];
   if (log.length) {

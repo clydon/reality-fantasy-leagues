@@ -1,6 +1,6 @@
-import { byTurn, chipped, EVEN, GAP_MS, LONG, type PaceSport, type QuickMade } from "./ask-pace";
+import { byTurn, chipped, EVEN, GAP_MS, LONG, type AskItem, type PaceAsks, type PaceSport, type QuickMade } from "./ask-pace";
 import { ballAt, type Ball } from "./call-odds";
-import { addLines, bestCalls, breakOf, built, fairOf, nextCall, offOf, ofKind, playersNow, SAME_BREAK_MS, SETTLE_MS, standAt, stillUp, type Break, type CallPrompt, type NextCall, type Now, type PromptIn, type PromptKind, type Stand } from "./call-prompt";
+import { addLines, bestCalls, breakOf, built, calledNow, fairOf, nextCall, offOf, ofKind, playersNow, SAME_BREAK_MS, SETTLE_MS, standAt, stillUp, type Break, type CallPrompt, type NextCall, type Now, type PromptIn, type PromptKind, type Stand } from "./call-prompt";
 import { standingOf } from "./call-view";
 import { makeWords, nextDrive, type MakeAsk } from "./make-game";
 import { driveOver, hereOf, snap, type FootballQuick } from "./quick-football";
@@ -40,6 +40,8 @@ const W = FIT as unknown as Record<string, number[]>;
 export const chanceOf = (key: string, x: number[]) => (W[key] ? Math.min(0.95, Math.max(0.05, sig(W[key].reduce((n, w, i) => n + w * x[i], 0)))) : 0.5);
 const leadOf = (p: Play, team: string) => Object.entries(p.score ?? {}).reduce((n, [t, v]) => n + (t === team ? v : -v), 0);
 
+/** With this left of a half a drive may not end before it does: none's asked about the next one. */
+const LAST_S = 180;
 /** Every quick one there could be after a play. `even`: none with an answer likelier than this (1: whatever its odds, for whoever fits them). */
 export function quickOnes(o: PromptIn, at: Stand, even = EVEN): QuickMade[] {
   const { plays, now } = at;
@@ -73,7 +75,7 @@ export function quickOnes(o: PromptIn, at: Stand, even = EVEN): QuickMade[] {
   const YESNO: [string, string] = ["yes", "no"];
   const drive: PlayWindow["to"] = { kind: "unit" };
   // A half's last three minutes can end before a drive does.
-  const room = !(now.period % 2 === 0 && !now.between && now.left < 180);
+  const room = roomIn(now);
   if (!going && room) {
     // A line to get to, on the field for everybody to see: the middle of it, or their 20 for a side that starts near it.
     const line = toGo >= 60 ? 50 : toGo > 38 ? 20 : 0;
@@ -109,6 +111,8 @@ export function hurtAt(plays: Play[], i: number): boolean {
   const p = plays.slice(0, i).findLast((x) => !/timeout|warning|^end/.test(x.kind));
   return /\binjur/i.test(p?.text ?? "");
 }
+/** Time for a drive to end before the half does. */
+const roomIn = (now: Now) => !(now.period % 2 === 0 && !now.between && now.left < LAST_S);
 /** An ad break at a play, or null. */
 function adsAt(o: PromptIn, plays: Play[], i: number): { kind: Exclude<Break, "turnover">; at: number; now: Now } | null {
   const b = breakOf(plays, i, o.sides);
@@ -199,22 +203,22 @@ function questions(o: PromptIn): CallPrompt[] {
       }
     };
     const soon = open.some((q) => QUICKS.has(q.kind));
-    const q = b.kind === "half" || b.kind === "two-minute" || soon ? (long() ?? quick()) : (quick() ?? long());
+    const q = o.theirs?.find((x) => x.id === id) ?? (b.kind === "half" || b.kind === "two-minute" || soon ? (long() ?? quick()) : (quick() ?? long()));
     if (q) out.push(q), ([was, last] = [last, b.at]);
     if (b.kind === "half") (half = { i, at: b.at }), third(), (half = null);
   }
   return out;
 }
 
-function quick(o: PromptIn, i: number): CallPrompt[] {
+// (Another phone's numbers are a few either side of this one's: what's just too likely here can be just near enough there.)
+function quick(o: PromptIn, i: number, even = EVEN + 0.06): CallPrompt[] {
   const plays = o.plays.filter((p) => !p.final);
   if (i < 0) return [opening(o, 0, OPENS)];
   const b = adsAt(o, plays, i);
   if (!b) return [];
   const lines: Record<string, Stats> = {};
   for (const p of plays.slice(0, i + 1)) addLines(lines, p);
-  // (Another phone's numbers are a few either side of this one's: what's just too likely here can be just near enough there.)
-  return quickOnes(o, standAt(plays, i, b, lines), EVEN + 0.06).map((q) => made(o, q, plays[i].id, b.at, b.at, b.now));
+  return quickOnes(o, standAt(plays, i, b, lines), even).map((q) => made(o, q, plays[i].id, b.at, b.at, b.now));
 }
 
 function first(o: PromptIn, moment: number): CallPrompt | null {
@@ -223,9 +227,75 @@ function first(o: PromptIn, moment: number): CallPrompt | null {
   return q && last ? chipped(q, last.period > 3) : null;
 }
 
+// ---- what anybody watching can ask ----
+
+const LINE = { kind: "football-line", words: "Does the next drive get past midfield?", says: "It does 58 times in 100" } as const;
+/** Each about a drive that hasn't started, with how often it happens: every next drive at an ad break of the 2025 season's 272 games. */
+const MENU: AskItem[] = [
+  LINE,
+  { kind: "football-first", words: "Next drive: run or throw first?", says: "They run 56 times in 100" },
+  { kind: "drive", words: "Does the next drive score?", says: "It does 42 times in 100" },
+  { kind: "football-how", words: "Next score: touchdown or field goal?", says: "It’s a touchdown 59 times in 100" },
+];
+/** Who has the next drive, from where the game is. */
+function nextSide(o: PromptIn, plays: Play[]): string | null {
+  const here = hereOf(plays, o.sides[1].id);
+  return here && !driveOver(plays) ? (o.sides.find((s) => s.id !== here.team)?.id ?? null) : (nextDrive(plays, o.sides)?.id ?? null);
+}
+const caught = (name: string, n: number) => (n ? `${name} has ${n} ${n === 1 ? "catch" : "catches"}` : `${name} has no catches yet`);
+const ofMan = (man: string, name: string, catches: number): AskItem => ({ kind: "football-catch", man, words: `Does ${name} catch one on their next drive?`, says: caught(name, catches) });
+const linesOf = (plays: Play[]) => plays.reduce<Record<string, Stats>>((all, p) => (addLines(all, p), all), {});
+const ASKS: PaceAsks = {
+  menu(o) {
+    const plays = o.plays.filter((p) => !p.final);
+    const last = plays[plays.length - 1];
+    const side = last && nextSide(o, plays);
+    if (!side) return MENU;
+    const lines = linesOf(plays);
+    const [m, s] = (last.clock ?? "0:00").split(":").map(Number);
+    const left = m * 60 + (s || 0);
+    // Whoever's been thrown to most, of the side that has it next.
+    const who = playersNow(o, { now: { period: last.period, left, gone: (last.period - 1) * 900 + 900 - left, between: false }, plays, lines }, true)
+      .filter((x) => x.team === side && x.num.stat === "RECYDS" && x.pr.RECYDS >= 35)
+      .sort((a, b) => (lines[b.who.id]?.TGT ?? 0) - (lines[a.who.id]?.TGT ?? 0) || b.pr.RECYDS - a.pr.RECYDS)[0];
+    return who ? [...MENU.slice(0, 3), ofMan(who.who.id, who.name, lines[who.who.id]?.REC ?? 0), ...MENU.slice(3)] : MENU;
+  },
+  say(o, kind, man) {
+    if (kind !== "football-catch") return man ? null : (MENU.find((x) => x.kind === kind) ?? null);
+    const who = man ? o.people.find((p) => p.id === man && o.sides.some((s) => s.id === p.team)) : undefined;
+    if (!who) return null;
+    const lines = linesOf(o.plays);
+    return ofMan(who.id, calledNow(o, who, lines), lines[who.id]?.REC ?? 0);
+  },
+  turn(o, i, q) {
+    const plays = o.plays.slice(0, i + 1);
+    const b = adsAt(o, plays, i);
+    return !!b && b.kind !== "half" && b.kind !== "two-minute" && q.id === plays[i].id && QUICKS.has(q.kind) && driveOver(plays) && roomIn(b.now);
+  },
+  waits(o, i, man) {
+    const team = o.people.find((p) => p.id === man)?.team;
+    const next = nextDrive(o.plays.slice(0, i + 1), o.sides);
+    return !!next && o.sides.some((s) => s.id === team) && team !== next.id;
+  },
+  near: {
+    "football-line": ["drive", "football-first", "football-how"],
+    drive: ["football-line", "football-first", "football-how"],
+    "football-first": ["football-line", "drive", "football-how"],
+    "football-catch": ["football-first", "football-line", "drive"],
+    "football-how": ["drive", "football-line", "football-first"],
+  },
+  over(plays) {
+    const last = plays.findLast((p) => !p.final);
+    const [m, s] = (last?.clock ?? "15:00").split(":").map(Number);
+    return !!last && (last.period > 4 || (last.period === 4 && m * 60 + (s || 0) < LAST_S));
+  },
+  at: "ad breaks",
+};
+
 export const FOOTBALL_PACE: PaceSport = {
   family: "football",
   questions, quick, first, next,
   soon: (kind) => QUICKS.has(kind),
   words: { every: "Every ad break", all: 18, big: 5, late: "4th quarter" },
+  asks: ASKS,
 };

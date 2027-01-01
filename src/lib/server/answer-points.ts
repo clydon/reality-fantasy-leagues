@@ -41,12 +41,14 @@ export interface AnswerRow {
   changes?: number;
   /** On a call on a part of a game: it came after that had closed, tapped in time with no signal (docs/PLAN-lost-signal.md). */
   cameLate?: true;
+  /** Nobody gave it: they'd left it, and a guess was put in for them (guesses.ts). */
+  guessed?: true;
 }
 
 /** Every answer stored for a game (game_answers, migrations 0200 and 0201). */
 export async function storedAnswers(leagueId: string, client: { query: typeof pool.query } = pool): Promise<AnswerRow[]> {
-  const { rows } = await client.query("SELECT player_id, question, episode, answer, late, changes, late_at IS NOT NULL AS came_late FROM game_answers WHERE league_id = $1", [leagueId]);
-  return rows.map((r) => ({ playerId: r.player_id as string, question: r.question as string, episode: r.episode as number, answer: r.answer, late: r.late as number, changes: r.changes as number, ...(r.came_late ? { cameLate: true as const } : {}) }));
+  const { rows } = await client.query("SELECT player_id, question, episode, answer, late, changes, late_at IS NOT NULL AS came_late, guessed FROM game_answers WHERE league_id = $1", [leagueId]);
+  return rows.map((r) => ({ playerId: r.player_id as string, question: r.question as string, episode: r.episode as number, answer: r.answer, late: r.late as number, changes: r.changes as number, ...(r.came_late ? { cameLate: true as const } : {}), ...(r.guessed ? { guessed: true as const } : {}) }));
 }
 
 /** Whether a game keeps answers in game_answers (step C2 part 4c): a game of questions, or a draft with its own questions (beyond its
@@ -102,7 +104,9 @@ export async function walked(o: { leagueId: string; state: LeagueState; playerId
   const seen = StateLogic.GhostLogic.viewFor(o.state, o.playerId, o.mark);
   // Its answers; and the format's groups, the trivia key and the episode facts (A13), read once (the seen copy and the one cut at the
   // game's end have the same cast).
-  const [all, extra] = await Promise.all([o.rows ?? (keepsAnswers(o.state) ? storedAnswers(o.leagueId) : []), o.extra ?? serverFacts(o.state, seen, o.leagueId, o.mark, o.playerId)]);
+  const [stored, extra] = await Promise.all([o.rows ?? (keepsAnswers(o.state) ? storedAnswers(o.leagueId) : []), o.extra ?? serverFacts(o.state, seen, o.leagueId, o.mark, o.playerId)]);
+  // (A guess put in for this viewer waits while the question's still theirs to answer: StateLogic.GuessLogic.)
+  const all = StateLogic.GuessLogic.answersFor(o.state, stored, o.playerId, o.mark);
   const factsOf = (v: LeagueState): AnswerFacts => ({ ...A.facts(v), ...extra });
   // Step C2 part 4c: a draft's own questions, graded on the viewer's own copy and carried on it as the draft's lines, so its table, its
   // series and what reads them (its knockouts, head to head, teams, a handicap) count them as far as they've seen.
@@ -591,7 +595,7 @@ export async function sheetNights(o: { leagueId: string; state: LeagueState; pla
   // Asked each episode, or over a run or a phase (A7: a night is the episode its window opens at).
   for (const q of StateLogic.AnswerLogic.questions(view).filter((x) => x.asked !== "once" && !Spec.isCalls(x))) {
     for (const ep of new Set(rows.filter((r) => r.question === q.id).map((r) => r.episode))) {
-      const list = rows.filter((r) => r.question === q.id && r.episode === ep).map((r) => ({ playerId: r.playerId, answer: r.answer }));
+      const list = rows.filter((r) => r.question === q.id && r.episode === ep).map((r) => ({ playerId: r.playerId, answer: r.answer, guessed: r.guessed }));
       const mine = list.find((r) => r.playerId === o.playerId);
       if (!mine) continue;
       const n = out.get(ep) ?? { answered: 0, settled: 0, off: 0, right: 0, earned: 0 };
@@ -610,6 +614,7 @@ export async function sheetNights(o: { leagueId: string; state: LeagueState; pla
         continue;
       }
       n.answered++;
+      if (mine.guessed) n.guessed = (n.guessed ?? 0) + 1;
       // Off (nobody went home, right on the line): settled, but it doesn't count either way.
       if (v.state !== "waiting") n.settled++;
       if (v.state === "off") n.off++;

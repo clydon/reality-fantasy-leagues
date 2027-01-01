@@ -27,6 +27,8 @@ export interface PaidSeat {
   since: PaidHeld[];
   team: PaidHeld[];
   gone: { id: string; paid: number; in: string | null }[];
+  /** Taken out, with nobody in for them yet. */
+  left: string[];
   changes: number;
 }
 /** One thing done. `back`: how many things there were to take back when it was tapped. */
@@ -149,6 +151,8 @@ export interface PickEmHistoryRow extends PickEmOutcome {
   cameInFor?: string;
   /** docs/PLAN-at-risk.md: how a right pick left all the same, a way out this pool doesn't count ("Murdered"). */
   leftAnyway?: string;
+  /** Put in for them, since they'd left it (GuessLogic). */
+  guessed?: true;
   streak: number;
   second?: PickEmOutcome & { castawayId: string; void?: boolean };
   lives?: number;
@@ -643,6 +647,16 @@ declare const StateLogic: {
     chatWindow(state: LeagueState, seenThrough: number | null | undefined, now?: number): { episode: number; since: string } | null;
     /** A copy with later episodes' results taken out (or `state` itself when nothing is hidden). */
     viewThrough(state: LeagueState, seenThrough: number | null | undefined): LeagueState;
+  };
+  /** What goes in for somebody who forgets (extras.forgot). */
+  GuessLogic: {
+    on(state: LeagueState): boolean;
+    /** What people have left that has closed for them with nothing in (q null: the episode's pick). */
+    left(state: LeagueState, rows: { playerId: string; question: string; episode: number; answer?: unknown }[], o?: { now?: number; seats?: Set<string> }): { playerId: string; ep: Episode; q: Question | null }[];
+    /** Whether an episode's pick or questions are still theirs to make, for the one looking. */
+    openTo(state: LeagueState, playerId: string, ep: Episode, mark: number | null, now?: number): boolean;
+    /** The answers as this seat may see them: a guess for them waits while the question's still theirs. */
+    answersFor<R extends { playerId: string; episode: number; guessed?: true }>(state: LeagueState, rows: R[], playerId: string | null, mark: number | null, now?: number): R[];
   };
   /** Late joiners (docs/PLAN-late-joiners.md): invisible to the league, playing from their own start. */
   GhostLogic: {
@@ -1406,6 +1420,9 @@ declare const StateLogic: {
     canBuy(seat: PaidSeat, castawayId: string): boolean;
     canTakeOut(seat: PaidSeat, castawayId: string): boolean;
     fill(seat: PaidSeat): { team: PaidHeld[]; same?: undefined } | { same: true; team?: undefined };
+    /** The seat with whoever's been taken out and not replaced back on its team (itself, with nobody). */
+    kept(seat: PaidSeat): PaidSeat;
+    owed(seat: PaidSeat): number;
     act(state: LeagueState, playerId: string, after: number, move: PaidMove, opts?: { via?: "pick" | "for" | "auto"; by?: string; at?: string }): { seat: PaidSeat; error?: undefined } | { error: string; seat?: undefined };
     backs(state: LeagueState, playerId: string, seat: PaidSeat): PaidHeld[][];
     pickFirst(state: LeagueState, playerId: string, castawayIds: string[]): string | null;
@@ -1950,7 +1967,7 @@ export interface CoopWalk {
   lost: { episode: number; question: string }[];
   result: "won" | "lost" | null;
   /** Lane 4, A25: each night walked, its question, everyone's answer (`right` null: void) and whether the couch kept its lives. */
-  nights?: { episode: number; question: string | null; answers: { seat: string; answer: unknown; right: boolean | null }[]; saved: boolean }[];
+  nights?: { episode: number; question: string | null; answers: { seat: string; answer: unknown; right: boolean | null; /** Put in for them, since they'd left it (GuessLogic). */ guessed?: true }[]; saved: boolean }[];
 }
 /** A11 part 4: head to head's walk (MatchupLogic.walk), plain data: each regular-season episode's matchups (b null: nobody to
  *  play, the median's points or a bye's null; result null: it counts for nobody), the records, the playoffs' first round, the

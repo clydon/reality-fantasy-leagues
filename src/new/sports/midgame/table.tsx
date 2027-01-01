@@ -30,6 +30,8 @@ export interface TableAnswer {
   tint?: string | null;
   /** A player's picture. */
   photo?: string | null;
+  /** Nothing over his picture: in a crowd it's how many and yours, with no piles. */
+  clear?: boolean;
   /** Told, his number. */
   n?: string;
 }
@@ -55,6 +57,8 @@ export interface TableProps {
   lead: ReactNode;
   ask: ReactNode;
   mark: ReactNode;
+  /** Whoever's asking, small, in the heading's own line: where there's no room for the picture. */
+  asker?: ReactNode;
   /** Beside the question, and under it, for whoever wants numbers. */
   aside?: ReactNode;
   middle?: ReactNode;
@@ -148,15 +152,18 @@ const useOnce = () => {
 };
 
 /** Where the k-th of `of` stands on a side: up to four large; more, smaller and in two rows, the first of them in front; never past its end, and never on the words over them. `four`: beside the answer,
- *  from the far end. Yours is the first, and stands lowest: it's the one that grows (RISE). */
-function placed(k: number, of: number, four: boolean, tight: boolean, bare: boolean): { s: number; style: CSSProperties } {
+ *  from the far end. Yours is the first, and stands lowest: it's the one that grows (RISE). `most`: how many the fullest side has, so a
+ *  chip's the same size on every side (a chip's size reads as how much was bet on it). */
+function placed(k: number, of: number, most: number, four: boolean, tight: boolean, bare: boolean): { s: number; style: CSSProperties } {
   const put = (s: number, k: number, of: number, step: number, bottom: number): { s: number; style: CSSProperties } => ({ s, style: { width: s, height: s, bottom, [four ? "right" : "left"]: of < 2 ? 0 : `min(${k * step}px, calc((100% - ${s}px) * ${(k / (of - 1)).toFixed(4)}))` } });
   // (With no numbers there's only the name over it, and a long one has its whole line.)
   if (four) return bare ? put(28, k, of, 23, 0) : put(tight ? 28 : 32, k, of, 25, (k % 2) * 4);
-  if (of <= 4) return put(tight ? 36 : 44, k, of, tight ? 33 : 40, k % 2 ? (tight ? 2 : 4) : 0);
+  if (most <= 4) return put(tight ? 36 : 44, k, of, tight ? 33 : 40, k % 2 ? (tight ? 2 : 4) : 0);
+  const [small, step] = tight ? [24, 27] : [29, 32];
+  if (of <= 4) return put(small, k, of, step, k % 2 ? 2 : 0);
   const per = Math.ceil(of / 2);
   const row = k < per ? 0 : 1;
-  const x = put(tight ? 24 : 29, k - row * per, Math.max(2, per), tight ? 27 : 32, row ? (tight ? 17 : 24) : 0);
+  const x = put(small, k - row * per, Math.max(2, per), step, row ? (tight ? 17 : 24) : 0);
   return { s: x.s, style: { ...x.style, marginLeft: row * 10, zIndex: row ? k - per + 1 : k + 9 } };
 }
 
@@ -223,7 +230,10 @@ function Laid(p: TableProps) {
         <div className={`relative flex items-start gap-3 px-4 ${tight ? "pb-2 pt-2" : "pb-2.5 pt-3"}`}>
           {!tight && <span className="mt-0.5 flex-none">{p.mark}</span>}
           <span className="min-w-0 flex-1" aria-live="polite">
-            <span className="block text-body-small font-semibold leading-tight text-plate-muted">{p.lead}</span>
+            <span className={`text-body-small font-semibold leading-tight text-plate-muted ${tight && p.asker ? "flex items-center gap-1.5" : "block"}`}>
+              {tight && p.asker && <span className="-my-1 flex-none">{p.asker}</span>}
+              {p.lead}
+            </span>
             <b data-ask-text className={`type-title mt-1 block text-balance leading-[.96] ${tight || (typeof p.ask === "string" && p.ask.length > 44) ? "text-num" : "text-num-lead"}`}>
               {p.ask}
             </b>
@@ -408,6 +418,7 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
   const good = !!t && a.value === right;
   const wrong = !!t && right != null && !good;
   const flip = i % 2 === 1;
+  const most = Math.max(...p.answers.map((x) => p.on.filter((y) => y.answer === x.value).length));
   /** The last of an odd number has the row to itself. */
   const alone = four && !flip && i === p.answers.length - 1;
   const bet = p.bet ?? 0;
@@ -479,10 +490,10 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
     </button>
       <span data-side={a.value} className={`pointer-events-none absolute block ${four ? `bottom-1.5 left-[46%] top-0 ${flip ? "right-2" : "right-4"}` : `bottom-1 ${flip ? "left-5 right-2" : "left-3 right-5"} ${tight ? "h-[46px]" : "h-[58px]"}`}`}>
         {crowd ? (
-          <Piles here={here} tight={tight || four} told={!!t} own={(x, s, tall) => <Mine x={x} pile={pile} s={s} to={a.value} tall={tall} told={!!t} paid={good ? win : 0} onBack={onBack} />} />
+          <Piles here={here} tight={tight || four} told={!!t} clear={!!a.photo && a.clear} own={(x, s, tall) => <Mine x={x} pile={pile} s={s} to={a.value} tall={tall} told={!!t} paid={good ? win : 0} onBack={onBack} />} />
         ) : (
           here.map((x, k) => {
-            const at = placed(k, here.length, four, tight, p.bet == null);
+            const at = placed(k, here.length, most, four, tight, p.bet == null);
             if (x.you)
               return (
                 <span key={x.who} className="absolute block" style={{ ...at.style, zIndex: 20 }}>
@@ -533,7 +544,7 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
 
 /** A crowd: how many, yours as it always is, and everybody else's in three piles by how much, each as tall as how many there are: under the words over them, however many that is. With no points in it, the
  *  count and a few of the faces. */
-function Piles({ here, tight, told, own }: { here: OnTable[]; tight: boolean; told: boolean; own: (x: OnTable, s: number, tall: number) => ReactNode }) {
+function Piles({ here, tight, told, clear = false, own }: { here: OnTable[]; tight: boolean; told: boolean; clear?: boolean; own: (x: OnTable, s: number, tall: number) => ReactNode }) {
   const three = useContext(SizesContext);
   const you = here.find((x) => x.you);
   const [s, room, yours] = tight ? [20, 14, 30] : [24, 20, 40];
@@ -550,7 +561,7 @@ function Piles({ here, tight, told, own }: { here: OnTable[]; tight: boolean; to
         </span>
       )}
       <span className="relative flex h-full min-w-0 flex-1 items-end overflow-hidden">
-        {sizes.every((n) => !n) && you?.bet == null
+        {clear ? null : sizes.every((n) => !n) && you?.bet == null
           ? here.slice(0, 3).map((x) => (
               <span key={x.who} className="-mr-2 block pb-1">
                 <Theirs x={x} s={s} />

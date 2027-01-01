@@ -133,7 +133,7 @@ export function Sheet({ open, onClose, title, line, children, foot, aside, lead 
               {lead}
               <div className={lead ? "min-w-0 flex-1" : "min-w-0"}>
                 <h2 tabIndex={-1} className="type-sheet-title outline-none">{title}</h2>
-                {line && <p className="type-sub mt-[5px] font-medium text-muted-foreground">{line}</p>}
+                {line && <p className="type-sub mt-[5px] text-balance font-medium text-muted-foreground">{line}</p>}
               </div>
               {aside && <span className="ml-auto flex-none">{aside}</span>}
               <button type="button" aria-label="Close" onClick={onClose} className={`-mr-2.5 -mt-1.5 grid size-11 flex-none place-items-center rounded-[3px] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${lead ? "self-start" : ""}`}>

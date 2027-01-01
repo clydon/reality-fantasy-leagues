@@ -9,7 +9,7 @@ import { aloneEnd, endHowOf, firstNightWords, leadOf, leadWords, lifeWords, matc
 import { asksWords as asksOf, isBank } from "@/lib/game/first-night";
 import { nextCut } from "@/lib/game/game-twists";
 import { cutRule, cutSide } from "@/lib/game/cut-stand";
-import { num, recordWords, signed } from "@/lib/game/glance";
+import { askedOnce, num, recordWords, signed, YET } from "@/lib/game/glance";
 import { playoffRun, runWords, wonFinal } from "@/lib/game/playoff-runs";
 import { teamEpisodeBreakdown } from "@/lib/game/team-episode-breakdown";
 import { draftState, type LiveResult } from "@/lib/game/live-results";
@@ -147,7 +147,7 @@ export type LiveGamePicture =
    *  as Picks' "Picked"): picked, but not who. */
   | { kind: "picks"; livesOf?: number | null; /** Fresh picks scored by their moments (lane 4, A21): each pick's points tonight, never a
      *  streak; `second` is the night's second pick. */ scored?: boolean; /** Co-op (lane 4, A27): tonight's answers (`castaway`: the answer,
-     *  sealed until the lock) and the couch's lives at your mark. */ coop?: { lives: number; of: number; question: string | null; /** The couch's result once the game's over (lane 7 part 5). */ result?: "won" | "lost" | null } | null; picks: { playerId: string; castaway: string | null; second?: string | null; streak: number; out: boolean; sealed?: boolean; lives?: number | null; runs?: boolean[]; /** A pool's extras still held (lane 7 part 5), for the door: "1 mulligan left", "a buyback left", "1 mulligan and a buyback left". */ extra?: string | null; /** The one that can save you tonight, for the row (Home's rule, A11): a mulligan unspent, or on the last life a buyback. */ save?: string | null; /** Scored: each pick's points tonight, in the picks' order, and their sum. */ points?: number[]; total?: number; /** An episode's goals (lane 8 part 3): how many each pick hit, in the picks' order, `more` the names past the second. */ goals?: number[]; more?: string[] }[] }
+     *  sealed until the lock) and the couch's lives at your mark. */ coop?: { lives: number; of: number; question: string | null; /** The couch's result once the game's over (lane 7 part 5). */ result?: "won" | "lost" | null } | null; picks: { playerId: string; castaway: string | null; second?: string | null; /** They'd left it: it's the app's guess (extras.forgot). */ guessed?: true; streak: number; out: boolean; sealed?: boolean; lives?: number | null; runs?: boolean[]; /** A pool's extras still held (lane 7 part 5), for the door: "1 mulligan left", "a buyback left", "1 mulligan and a buyback left". */ extra?: string | null; /** The one that can save you tonight, for the row (Home's rule, A11): a mulligan unspent, or on the last life a buyback. */ save?: string | null; /** Scored: each pick's points tonight, in the picks' order, and their sum. */ points?: number[]; total?: number; /** An episode's goals (lane 8 part 3): how many each pick hit, in the picks' order, `more` the names past the second. */ goals?: number[]; more?: string[] }[] }
   /** Lane 5 (C20, C21): a game scored by the show's calls, or by bingo cards: tonight's calls or card are the calls' and the card's
    *  own reads (the client's, at your moment), so the picture only names which. */
   | { kind: "calls"; episode: number }
@@ -292,7 +292,7 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[], over = false
       kind: "picks",
       livesOf: typeof livesOf === "number" && Number.isInteger(livesOf) && livesOf > 0 ? livesOf : null,
       picks: rows.map((r) => {
-        const pick = StateLogic.pickEmPickFor(draft, ep.id, r.playerId) as { castawayId: string; second?: string } | null;
+        const pick = StateLogic.pickEmPickFor(draft, ep.id, r.playerId) as { castawayId: string; second?: string; guessed?: boolean } | null;
         // The door's row a person (lane 4, A14): the last five decided nights before tonight, kept or broken, and the lives left.
         const runs = r.picks.filter((k) => k.episode < n && k.correct !== null).slice(-5).map((k) => (k.correct === true || !!k.forgiven || !!k.skipped) && !k.lifeLost);
         // The extra still held while it can save them (Home's rule, A11): a mulligan unspent; on the last life, a buyback unspent.
@@ -311,7 +311,7 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[], over = false
         // A pick who went home in the draft of tonight: their streak breaks (Round 2's Survival Pool card).
         const gone = (id: string | undefined) => !!id && draft.castaways.find((c) => c.id === id)?.status !== "active";
         const out = !!pick && (gone(pick.castawayId) || gone(pick.second));
-        return { playerId: r.playerId, castaway: pick ? nameOf(pick.castawayId) : null, second: pick?.second ? nameOf(pick.second) : null, streak: r.week ?? 0, out, ...mine };
+        return { playerId: r.playerId, castaway: pick ? nameOf(pick.castawayId) : null, second: pick?.second ? nameOf(pick.second) : null, ...(pick?.guessed ? { guessed: true as const } : {}), streak: r.week ?? 0, out, ...mine };
       }),
     };
   }
@@ -478,11 +478,14 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
   const weeksWon = StateLogic.gameOf(draft).rank.by === "weeks" ? new Map(StateLogic.computeScores(view).map((r) => [r.playerId, r.weeks?.won ?? 0])) : null;
   // Couch teams: a seat's place is its team's (the row read seat by seat: "3rd · tied with 2 others").
   const placeOf = (r: TableRow) => r.side?.place ?? r.place;
+  const seasonOnly = askedOnce(page);
   const words = leadWords({
     lead: leadId,
     cut,
     tonight: true,
     finalNow,
+    once: seasonOnly,
+    held: isBank(draft),
     seats: season.map((r) => ({ name: r.name, place: placeOf(r), value: weeksWon ? (weeksWon.get(r.playerId) ?? 0) : r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you, out: outIds.has(r.playerId), lives: r.lives ?? null, record: r.record ?? null, side: r.side ? { id: r.side.id, points: r.side.points } : null, split: r.split ?? null, ...(r.alone !== undefined ? { alone: r.alone } : {}) })),
     raceTo: page.facts.raceTo,
     unit: season.length === 1 && isBank(draft) ? "bank" : page.main === "card" ? "lines" : byCalls ? "calls" : page.rank === "worth" ? "worth" : "points",
@@ -492,12 +495,11 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
   });
   // No place before a point (lane 5's end: Long Game's chip said "1st" with every call waiting on the finale): a game of season calls
   // says when it scores; any other points game nobody has scored in yet, that nobody has.
-  // A bank where everyone still holds what they started with (the check: "1st" beside "New", every seat "1st · 500") is level too.
+  // A bank where everyone still holds what they started with (the check: "1st" beside "New", every seat "1st · 500") is level too. (Alone in it, the same of theirs.)
   const bankStart = (StateLogic.gameOf(draft) as unknown as { score?: { bank?: { start?: number } | null } }).score?.bank?.start ?? 0;
-  const scoreless = leadId === "points-race" && (season.length > 1 || season[0]?.alone === null) && season.every((r) => (r.total === 0 || r.total === bankStart) && r.total === season[0].total && !r.record && r.lives == null) && !coop;
-  const seasonOnly = page.questions.length > 0 && page.questions.every((q) => q.section === "once");
+  const scoreless = (words.yet && !words.chip) || (leadId === "points-race" && season.length === 1 && season[0].alone === null && (season[0].total === 0 || season[0].total === bankStart) && !season[0].record && season[0].lives == null && !coop);
   const lead0 = scoreless
-    ? { module: leadId, line: seasonOnly ? "Points at the finale" : "No points yet", chip: seasonOnly ? "Finale" : "New", fact: seasonOnly ? "Points at the finale" : "No points yet" }
+    ? { module: leadId, line: YET[seasonOnly ? "once" : "each"], chip: seasonOnly ? "Finale" : "New", fact: YET[seasonOnly ? "once" : "each"] }
     : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
   const lead = stage ? { ...lead0, fact: `${stage} · ${lead0.fact.charAt(0).toLowerCase()}${lead0.fact.slice(1)}` } : lead0;
   // The door's ladder: its unit on each row where it isn't points, the bars where they're the measure, the cut, tonight's game, teams.
@@ -654,8 +656,8 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       })
     ).then((xs) => new Map(xs)),
     // A game of questions ranks by its graded answers (round e3b: a bank's rows read "1st · 0.0", every seat level on nothing).
-    pool.query<{ league_id: string; player_id: string; question: string; episode: number; answer: unknown; late: number; changes: number }>(
-      "SELECT league_id, player_id, question, episode, answer, late, changes FROM game_answers WHERE league_id = ANY($1::uuid[])",
+    pool.query<{ league_id: string; player_id: string; question: string; episode: number; answer: unknown; late: number; changes: number; guessed: boolean }>(
+      "SELECT league_id, player_id, question, episode, answer, late, changes, guessed FROM game_answers WHERE league_id = ANY($1::uuid[])",
       [ids]
     ),
     // A game of secret roles: whether you're one of them, for your own door only (roles.ts: each seat learns its own).
@@ -663,7 +665,14 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
   ]);
   const userOf = (leagueId: string) => (pid: string) => seats.find((s) => s.league_id === leagueId && s.player_id === pid)?.user_id ?? null;
   const counted = countable(seen);
-  const answersOf = (id: string) => answerRows.filter((a) => a.league_id === id).map((a) => ({ playerId: a.player_id, question: a.question, episode: a.episode, answer: a.answer, late: a.late, changes: a.changes }));
+  // (A guess put in for you waits while the question's still yours to answer: StateLogic.GuessLogic.)
+  const answersFor = new Map(
+    leagues.map((l) => {
+      const all = answerRows.filter((a) => a.league_id === l.id).map((a) => ({ playerId: a.player_id, question: a.question, episode: a.episode, answer: a.answer, late: a.late, changes: a.changes, ...(a.guessed ? { guessed: true as const } : {}) }));
+      return [l.id, StateLogic.GuessLogic.answersFor(StateLogic.migrateLeagueState(structuredClone(states.get(l.id))) as LeagueState, all, l.player_id, n - 1)] as const;
+    })
+  );
+  const answersOf = (id: string) => answersFor.get(id) ?? [];
   const postMerge = !!merged[0]?.post_merge;
   // Lane 5 (C17, C20): a game scored by the show's calls or by bingo lines ranks by them (they're outside its state), as its page does
   // (season-games.ts readViewWithCalls): through the episode before this one, never tonight's.
@@ -749,10 +758,10 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
           livesOf: null,
           coop: { lives: coop.lives, of: coop.of, question: ask?.ask ?? null },
           picks: season.map((r) => {
-            const a = ask ? answerRows.find((x) => x.league_id === l.id && x.player_id === r.playerId && x.question === ask.id && x.episode === n) : undefined;
+            const a = ask ? answersOf(l.id).find((x) => x.playerId === r.playerId && x.question === ask.id && x.episode === n) : undefined;
             if (a && !r.you && sealedNow) return { playerId: r.playerId, castaway: null, streak: 0, out: false, sealed: true };
             const [said, second, ...more] = (Array.isArray(a?.answer) ? a.answer : [a?.answer]).flatMap((id) => drafted.castaways.find((c) => c.id === id)?.name ?? []);
-            return { playerId: r.playerId, castaway: said ?? null, ...(second ? { second } : {}), ...(more.length ? { more } : {}), streak: 0, out: false };
+            return { playerId: r.playerId, castaway: said ?? null, ...(second ? { second } : {}), ...(more.length ? { more } : {}), ...(a?.guessed ? { guessed: true as const } : {}), streak: 0, out: false };
           }),
         }
       : out
