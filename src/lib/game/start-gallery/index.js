@@ -526,9 +526,11 @@ const nightsIn = (span, pg) => {
   const end = span && isInt(span.to, 1) ? span.to : pg && isInt(pg.left, 1) && isInt(pg.from, 1) ? pg.from + pg.left - 1 : null;
   return isInt(from, 1) && isInt(end, 1) && end >= from ? end - from + 1 : null;
 };
+/** How many a deal is between: all of you and the computer's, two at the least. */
+const dealtTo = (pg) => Math.max(2, (isInt(pg.couch, 1) ? pg.couch : 1) + (isInt(pg.bots, 1) ? pg.bots : 0));
 /** Everybody dealt out evenly (`deal`): as many each as there are to go round. */
 function dealOut(s, pg) {
-  const people = Math.max(2, (isInt(pg.couch, 1) ? pg.couch : 1) + (isInt(pg.bots, 1) ? pg.bots : 0));
+  const people = dealtTo(pg);
   if (!isInt(pg.pool, 1) || pg.pool < people) return;
   const best = isObj(s.count) && s.count.best !== undefined;
   const each = Math.min(best ? S.MAX_STARTERS : S.MAX_TEAM, Math.floor(pg.pool / people));
@@ -628,6 +630,8 @@ function galleryFor(page, span) {
     if (b.id === 'out' && !pg.results && !pg.sport) return { id: b.id, state: 'off', why: 'Nobody goes home each episode here' };
     // (On any show with episodes: what might happen in the next one. A sport's are games.)
     if (b.id === 'see' && pg.sport) return { id: b.id, state: 'off', why: "A sport's games are asked about their own way" };
+    // (With nobody for some of you it would be a pick in private: another game, under this one's name.)
+    if (b.deal && isInt(pg.pool, 1) && pg.pool < dealtTo(pg)) return { id: b.id, state: 'off', why: `There are more of you than people left: ${pg.pool}` };
     const spec = baseSpec(b, b.len === '1 episode' ? next : season, pg);
     // (Nobody in a story is scored by what they did, nor asked about: the few things recaps are sure of make no game of it, and "Began a romance: over or under 6.5 times?" of a children's story is
     //  no question. Unless somebody's added their own to count.)

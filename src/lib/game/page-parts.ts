@@ -74,7 +74,7 @@ function headWords(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "teams">>
     page.get === "pick"
       ? (f.each ?? 1) === 1
         ? `Pick ${f.scoreBy === "survive" ? "who stays" : f.fresh ? "someone new" : "someone"} ${each}`
-        : `Pick ${num(f.each!)} ${f.fresh ? "new " : ""}${words.people} ${each}`
+        : `Pick ${num(f.each!)} ${f.fresh ? "new people" : words.people} ${each}`
       : f.best && f.best !== f.each
         ? `Your best ${num(f.best)} count ${each}`
         : (slots ?? f.start)

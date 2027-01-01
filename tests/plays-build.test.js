@@ -38,6 +38,12 @@ test("Out of a hat deals everybody out, as many each as there are; one show nobo
   assert.deepEqual([stays.get.each, stays.count, stays.score.by, stays.get.own], [3, { best: 3 }, "moments", "exclusive"]);
 });
 
+test("Out of a hat is off when there are more of you than people to deal, and says so", () => {
+  const of = (couch, cast, bots) => C.galleryFor(page({ couch, cast, bots }), null).find((v) => v.id === "hat");
+  assert.equal(of(12, 12).state, "plays");
+  assert.deepEqual([of(12, 11).state, of(12, 11).why], ["off", "There are more of you than people left: 11"]);
+  assert.equal(of(10, 11, 2).state, "off", "the computer's are dealt to as well");
+});
 test("Outlast is back up to three at a merge, whatever it's called, and nowhere else for now", () => {
   assert.deepEqual(made("outlast", page({ phases: MERGE })).extras.waivers.from, { phase: "m" });
   for (const phases of [FINAL, BOOT]) assert.ok(!made("outlast", page({ phases })).extras?.waivers?.from, phases.at(-1).name);
