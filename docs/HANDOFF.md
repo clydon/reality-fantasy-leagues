@@ -127,10 +127,19 @@ As of January 1, 2027, 3:37 PM ET. A folder is a worktree beside this one (`C:/U
 1. **Out of a hat** for the Golden Globes on January 10 (7:30 PM ET), if it's right by Friday the 8th.
 2. **Asking in a couch's football watch along,** before January 3's games at 1 PM ET.
 3. **One watch along,** then watching it again (1228); **the rest of the reveal; Salary cap; Take a sip** (1130), each out as it's done.
-4. **Nobody's on:** advantages, and how one looks on somebody (1203; `ADVANTAGES-ROUND.md`), one look for empty places and for what's chosen (1194), the front page's wall of posters (1185), and smaller things in the watch along and the reveal (1209, 1210).
-5. **With plenty of tokens:** rechecking the library (1166, 1167, 1140), what each moment is worth (1168), and the known shows' scoring, one at a time (1183: Australian Survivor, The Challenge, The Traitors, Big Brother).
-6. **Then the bigger ones:** the lobbies' second week ([PLAN-lobbies.md](PLAN-lobbies.md): the email, longer lobbies, loading a show; 1109); a show's night, steps 2 to 4 ([PLAN-show-nights.md](PLAN-show-nights.md)); Talk's answering and notes (850); Scoring's releases 3 to 6 (831); the scripted shows' other games, a release each (1085).
-7. **With a date:** Reddit's free access may end from January 12, 2027 (1107: build nothing new on Reddit alone); The Traitors 6 starts January 14; the NFL's playoffs in January.
+4. **Nobody's on:** one look for empty places and for what's chosen (1194), the front page's wall of posters (1185), and smaller things in the watch along and the reveal (1209, 1210).
+5. **The big ones nobody's started, by what they'd do for an evening and not by date** (the user asked for that order January 1, and was told this one; the watch along would come before them all and is being built, and Reddit's comments are paused):
+   1. Rechecking the library (1166, 1167, 1140): every score rests on it. Asked of the user January 1; it waits for their word.
+   2. Answering in chat ([PLAN-talk.md](PLAN-talk.md) slice 5; 850): nobody can reply to a line, and everybody reads at their own pace.
+   3. A show's night, steps 2 to 4 ([PLAN-show-nights.md](PLAN-show-nights.md)).
+   4. The known shows' scoring, one at a time, with what each moment is worth (1183, 1168).
+   5. Advantages, drawn first (1203; `ADVANTAGES-ROUND.md`).
+   6. The lobbies' second week ([PLAN-lobbies.md](PLAN-lobbies.md); 1109): first of all of these the day strangers are invited, for the email.
+   7. Watching it again (1228).
+   8. March Madness ([PLAN-sports-couch.md](PLAN-sports-couch.md), E1): by February 26, whatever its place here.
+   9. The scripted shows' other games ([PLAN-story-games.md](PLAN-story-games.md); 1085).
+   10. The Scoring page's releases 3 to 6 ([design-round/scoring-spec.md](design-round/scoring-spec.md); 831).
+6. **With a date:** Reddit's free access may end from January 12, 2027 (1107: build nothing new on Reddit alone); The Traitors 6 starts January 14; the NFL's playoffs in January.
 
 **Waiting on the owner:** the code being public (1106); Reddit (1107); subtitles as a source (1098); asking friends what they watch (760); an address that takes mail (695); terms (924); then BACKLOG's "Waiting on you", each with a recommendation.
 

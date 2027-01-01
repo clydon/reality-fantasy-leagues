@@ -13,9 +13,18 @@ The same as HANDOFF's "Next", which has the detail.
 1. **Out of a hat** for the Golden Globes on January 10 (1225; [PLAN-award-shows.md](PLAN-award-shows.md)): the ballot is live. Asking in a couch's football watch along before January 3's games (BACKLOG 1212).
 2. **The drawings the user said yes to on January 1,** each out as it's done: one watch along (1146), then watching it again (1228); the reveal and betting (1154, 1214); Salary cap (1213, 1216); Take a sip (1130).
 3. **The rest of the list for Thursday,** at the top of BACKLOG, in its groups.
-4. **With plenty of tokens:** rechecking the library (1166, 1167, 1140), what each moment is worth (1168), the known shows' scoring, one at a time (1183).
-5. **The bigger ones:** the lobbies' second week ([PLAN-lobbies.md](PLAN-lobbies.md)), a show's night, steps 2 to 4 ([PLAN-show-nights.md](PLAN-show-nights.md)), Talk's answering and notes ([PLAN-talk.md](PLAN-talk.md)), Scoring's releases 3 to 6 ([scoring-spec.md](design-round/scoring-spec.md)), the scripted shows' other games ([PLAN-story-games.md](PLAN-story-games.md)).
-6. **With a date:** Reddit's free access may end from January 12, 2027 (1107); The Traitors 6 starts January 14; the NFL's playoffs are in January; March Madness has to work by February 26 ([PLAN-sports-couch.md](PLAN-sports-couch.md), E1).
+4. **The big ones nobody's started, by what they'd do for an evening and not by date** (the user asked for that order January 1, and was told this one; the watch along would come before them all and is being built, and Reddit's comments are paused):
+   1. Rechecking the library (1166, 1167, 1140): every score rests on it. Asked of the user January 1; it waits for their word.
+   2. Answering in chat ([PLAN-talk.md](PLAN-talk.md) slice 5; 850): nobody can reply to a line, and everybody reads at their own pace.
+   3. A show's night, steps 2 to 4 ([PLAN-show-nights.md](PLAN-show-nights.md)).
+   4. The known shows' scoring, one at a time, with what each moment is worth (1183, 1168).
+   5. Advantages, drawn first (1203; `ADVANTAGES-ROUND.md`).
+   6. The lobbies' second week ([PLAN-lobbies.md](PLAN-lobbies.md); 1109): first of all of these the day strangers are invited, for the email.
+   7. Watching it again (1228).
+   8. March Madness ([PLAN-sports-couch.md](PLAN-sports-couch.md), E1): by February 26, whatever its place here.
+   9. The scripted shows' other games ([PLAN-story-games.md](PLAN-story-games.md); 1085).
+   10. The Scoring page's releases 3 to 6 ([design-round/scoring-spec.md](design-round/scoring-spec.md); 831).
+5. **With a date:** Reddit's free access may end from January 12, 2027 (1107); The Traitors 6 starts January 14; the NFL's playoffs are in January; March Madness has to work by February 26 ([PLAN-sports-couch.md](PLAN-sports-couch.md), E1).
 
 Everything else under "Partly live" and "Not started" waits for the user to pick it up.
 
