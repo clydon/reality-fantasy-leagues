@@ -85,6 +85,8 @@ export interface PaceAsks {
   over: (plays: Play[]) => boolean;
   /** Where they come, more than one of them: "ad breaks". */
   at: string;
+  /** A party's rooms have it, and a couch doesn't yet: what's asked there goes straight up. */
+  rooms?: true;
 }
 /** A sport that asks at its breaks adds its own here, and its quick ones to quick.ts. (As it's asked for: each of them reads this file too.) */
 const paces = (): PaceSport[] => [FOOTBALL_PACE, BASKETBALL_PACE, HOCKEY_PACE];
@@ -105,6 +107,8 @@ export const questionsOf = (o: PromptIn): CallPrompt[] => two(o)?.questions(o) ?
 export const quickAt = (o: PromptIn, i: number, even?: number): CallPrompt[] => two(o)?.quick(o, i, even) ?? [];
 /** What a sport says of people asking; undefined where nobody can. */
 export const asksOf = (league: string): PaceAsks | undefined => paceOf(league)?.asks;
+/** And on a game with your couch. */
+export const asksOnCouch = (league: string): PaceAsks | undefined => ((x) => (x?.rooms ? undefined : x))(asksOf(league));
 /** One of the line. */
 export interface Ahead {
   id: string;

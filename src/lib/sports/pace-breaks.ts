@@ -111,8 +111,8 @@ function asksFor(sport: BreakSport, w: NonNullable<BreakSport["wishes"]>, bareOf
     near: Object.fromEntries(Object.entries(w.near).map(([k, xs]) => [`${sport.name}-${k}`, xs.map((x) => `${sport.name}-${x}`)])) as PaceAsks["near"],
     over: (plays) => ((ps) => ps.length > 0 && sport.ahead?.(ps, false) === "none")(plays.filter((p) => !p.final)),
     at: "breaks",
-    // (The couch's Ask reads it: ask-pace.ts `men`.)
-    ...{ men: [`${sport.name}-man` as BreakKind] },
+    men: [`${sport.name}-man` as BreakKind],
+    rooms: true,
   };
 }
 

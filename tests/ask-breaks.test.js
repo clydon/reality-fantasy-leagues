@@ -10,6 +10,7 @@ const B = jiti("../src/lib/sports/ask-breaks.ts");
 const { BASKETBALL } = jiti("../src/lib/sports/ask-basketball.ts");
 const { HOCKEY } = jiti("../src/lib/sports/ask-hockey.ts");
 const { BASEBALL } = jiti("../src/lib/sports/ask-baseball.ts");
+const { asksOf, asksOnCouch } = jiti("../src/lib/sports/ask-pace.ts");
 const { hoops, rink, diamond, PEOPLE, SIDES } = require("./fixtures/made-up-games");
 
 const IDS = SIDES.map((s) => s.id);
@@ -155,6 +156,11 @@ test("somebody who comes in while they're playing has one at once, near even: bu
     assert.equal(B.breakAt(q.id, x.g.plays), early);
     assert.equal(B.breakFirst(x.sport, x.g, at), null, "it's over");
   }
+});
+
+test("basketball's and hockey's are a room's to ask for; on a couch they're football's only, and nothing's looked for before ours goes up", () => {
+  for (const league of ["basketball/nba", "hockey/nhl"]) assert.ok(asksOf(league) && !asksOnCouch(league), league);
+  assert.ok(asksOnCouch("football/nfl"));
 });
 
 test("everything somebody could ask at a break: ours is among them", () => {
