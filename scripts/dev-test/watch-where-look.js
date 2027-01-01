@@ -49,18 +49,21 @@ const places = () => {
     screen: innerWidth,
   };
 };
+/** The last look asked for, for what a page throws after it. */
+let at = "the first page";
 async function look(p, name) {
+  at = name;
   if (!wants(name)) return;
   for (const w of WIDTHS) {
     await p.setViewportSize({ width: w, height: H });
     await p.waitForTimeout(300);
     await p.screenshot({ path: path.join(OUT, `${name}-${w}.png`) });
     if (LOOK) continue;
-    const x = await p.evaluate(places), at = `${name} at ${w}`;
-    ok(!x.cut.length, `${at}: nothing cut off`, x.cut);
-    ok(!x.off.length, `${at}: nothing off the side`, x.off);
-    ok(!x.small.length, `${at}: every button's big enough for a thumb`, x.small);
-    ok(x.wide <= x.screen, `${at}: no wider than the phone`, x.wide);
+    const x = await p.evaluate(places), here = `${name} at ${w}`;
+    ok(!x.cut.length, `${here}: nothing cut off`, x.cut);
+    ok(!x.off.length, `${here}: nothing off the side`, x.off);
+    ok(!x.small.length, `${here}: every button's big enough for a thumb`, x.small);
+    ok(x.wide <= x.screen, `${here}: no wider than the phone`, x.wide);
   }
   await p.setViewportSize({ width: WIDTHS[0], height: H });
   await p.waitForTimeout(150);
@@ -74,7 +77,7 @@ const crowd = (n, at) => CROWD.slice(0, n - 1).map((name, i) => ({ userId: `zt-c
 const put = async (p, re, change) => {
   await p.unroute(re).catch(() => {});
   await p.route(re, async (route) => {
-    const res = route.request().method() === "GET" && (await route.fetch().catch(() => null));
+    const res = await route.fetch().catch(() => null);
     if (!res || !res.ok()) return route.continue().catch(() => {});
     const body = await res.json();
     change(body);
@@ -91,7 +94,7 @@ async function main() {
     open1.push(b);
     const p = b.page;
     await p.context().addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.appendChild(Object.assign(document.createElement("style"), { textContent: "nextjs-portal{display:none!important}" }))));
-    p.on("pageerror", (e) => ok(false, `${who}: no page errors`, e.message.slice(0, 300)));
+    p.on("pageerror", (e) => ok(false, `${who}: no page errors, by "${at}"`, (e.stack ?? e.message).slice(0, 1200)));
     const seen = (sel) => p.locator(sel).filter({ visible: true });
     const tap = async (sel, ms = 450) => { await seen(sel).first().click({ timeout: 10_000 }); await p.waitForTimeout(ms); };
     const go = async (n, saved = null, answer = null) => {
@@ -120,7 +123,7 @@ async function main() {
     for (const n of [2, 6, 12]) {
       if (!wants(...["-start", "", "-who", "-paused"].map((x) => `people-${n}${x}`))) continue;
       const began = Date.now();
-      await put(p, /\/api\/seasons\/[^/]+\/watch(\/4)?\?/, (body) => "now" in body && (body.now = crowd(n, 9 * MIN + Date.now() - began)));
+      await put(p, /\/api\/seasons\/[^/]+\/watch(\/4(\/session)?)?\?/, (body) => body && "now" in body && (body.now = crowd(n, 9 * MIN + Date.now() - began)));
       await go(4, null, { copy: "stream", lengths: { 4: 64 * MIN }, counts: false });
       await look(p, `people-${n}-start`);
       await tap('[data-start="join"]', 2500);

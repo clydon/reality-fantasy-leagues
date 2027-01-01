@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { behindFor, behindSaid, endedSaid, headerWords, hereOnClock, timeOf } = jiti("../src/lib/sports/watch-header.ts");
+const { behindSaid, endedSaid, headerWords, hereOnClock, timeOf } = jiti("../src/lib/sports/watch-header.ts");
 
 const startsAt = "2026-12-21T13:07:00.000Z";
 test("where you are in a game you're behind in, off your clock alone (lane 6 part 61)", () => {
