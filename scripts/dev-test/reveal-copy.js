@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: a real season's reveals and recaps, on a local copy of production's backup, as somebody on its biggest couch (docs/RELEASE-4.1.md):
 // Tonight at a mark, one episode or several in turn, every slide photographed and read, then Tonight after.
 //
@@ -18,7 +19,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { Client } = require("pg");
-const { open } = require("./browser");
+const { open, tapStage } = require("./browser");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
@@ -146,8 +147,8 @@ const plain = (t) => t.replace(/\s+/g, " ").trim();
             await page.waitForTimeout(1200);
             const name = `02-${String(k + 1).padStart(2, "0")}`;
             await shot(name);
-            const head = plain(await page.locator(`${top} [data-reveal-head]`).first().innerText({ timeout: 300 }).catch(() => ""));
-            const stage = plain(await page.locator(`${top} [data-stage]`).first().innerText({ timeout: 300 }).catch(() => ""));
+            const head = plain(await page.locator(`${top} [data-reveal-head], ${top} [data-night]`).first().innerText({ timeout: 300 }).catch(() => ""));
+            const stage = plain(await page.locator(`${top} [data-stage], ${top} [data-night]`).first().innerText({ timeout: 300 }).catch(() => ""));
             const n = Number((/\b(?:Ep|Episode) (\d+)/i.exec(head || stage) ?? [])[1] ?? 0);
             const words = await look(n || TO, name);
             if (words == null) { wrong(`${tag} ${name}: no reveal up`); break; }
@@ -165,9 +166,7 @@ const plain = (t) => t.replace(/\s+/g, " ").trim();
               if (on !== of) console.log("  (it stops here for a move)");
               await back.last().click();
             } else {
-              const box = await page.locator(`${top} [data-stage]`).first().boundingBox();
-              // (At its top: Your night's lines are buttons of their own.)
-              await page.mouse.click(box.x + box.width * 0.7, box.y + 8);
+              await tapStage(page.locator(`${top} [data-stage]`).first());
             }
           }
           if (!ended) wrong(`${tag}: it never came to its end`);
