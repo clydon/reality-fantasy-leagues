@@ -99,7 +99,7 @@ function Which({ into, teams, finding }: { finding: boolean; into: Into; teams?:
   const { card, game, here, faces = [], host, over } = into;
   const now = useNowish();
   const starts = card?.starts ?? game?.starts;
-  const live = card?.mode === "live" && !/^On now/.test(card.when) ? `On now, ${card.when.replace(/^Half/, "half")}` : null;
+  const live = card?.mode === "live" && !/^On now/.test(card.when) ? `On now${/^On /.test(card.when) ? "" : ","} ${card.when.replace(/^(Half|On )/, (x) => x.toLowerCase())}` : null;
   const when = over ? "It’s over" : (live ?? (card ? whenOf(card, now, true) : starts == null ? (finding ? "Finding it" : "") : game?.mode === "back" ? "Played back together" : starts <= now ? "On now" : `Starts at ${hourOf(starts)}`));
   const on = !over && (card ? card.mode === "live" : game?.mode === "live" && starts != null && starts <= now);
   if (over && !teams) return <h1 className="type-title gl-54 mt-[7svh] leading-none">That one’s over</h1>;
