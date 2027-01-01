@@ -5,6 +5,7 @@ import { SAME_MS, type Put } from "@/lib/game/sip/deal";
 import type { SipBank, SipRead } from "@/lib/server/sip";
 import type { Errand } from "@/lib/outbox";
 import { ask, outbox, takenOut, useOutbox } from "../outbox";
+import { copyQuery, myCopy } from "../show/my-copy";
 import { useMe } from "../session";
 import { toast } from "../ui/toast";
 
@@ -17,6 +18,10 @@ export type { SipBank, SipRead };
 const isShow = (p: SipPlace): p is SipPlace & { seasonId: string; n: number } => "seasonId" in p;
 export const placeKey = (p: SipPlace) => `${isShow(p) ? `${p.seasonId}:${p.n}` : `${p.league}:${p.event}`}:${p.couchId ?? "me"}`;
 /** Its address, `more` on the end of it. */
+/** What this phone says of its copy of the episode. */
+const mine = (p: SipPlace) => (isShow(p) ? myCopy(p.seasonId, p.n) : {});
+const place = (p: SipPlace, at: number | null): Record<string, string> => (at === null ? {} : { at: String(Math.floor(at)), ...(isShow(p) ? copyQuery(p.seasonId, p.n) : {}) });
+
 function urlOf(p: SipPlace, more = "", q: Record<string, string> = {}) {
   const all = new URLSearchParams({ ...(isShow(p) ? {} : { league: p.league, event: p.event }), ...(p.couchId ? { couch: p.couchId } : {}), ...q });
   return `${isShow(p) ? `/api/seasons/${p.seasonId}/watch/${p.n}/sip` : "/api/sports/sip"}${more}${all.size ? `?${all}` : ""}`;
@@ -52,10 +57,10 @@ export const latestSip = (p: SipPlace) => tables.get(placeKey(p)) ?? null;
 const word = (b: unknown) => (b as { sip?: SipRead | null } | null)?.sip;
 
 export const sipApi = {
-  read: async (p: SipPlace, at: number | null) => heardSip(p, word(await said(urlOf(p, "", at === null ? {} : { at: String(Math.floor(at)) })))),
+  read: async (p: SipPlace, at: number | null) => heardSip(p, word(await said(urlOf(p, "", place(p, at))))),
   bank: (p: SipPlace) => said<SipBank>(urlOf(p, "", { bank: "1" })),
   act: async (p: SipPlace, body: { put: Put[]; round: number } | { in: true } | { out: true } | { again: boolean }, at: number | null) => {
-    const sip = word(await said(urlOf(p), { ...body, at: at === null ? null : Math.floor(at) }));
+    const sip = word(await said(urlOf(p), { ...body, at: at === null ? null : Math.floor(at), ...mine(p) }));
     heardSip(p, sip);
     return sip ?? null;
   },
@@ -102,7 +107,7 @@ export function useSip(p: SipPlace) {
       const sent = outbox.put({
         kind: "sip",
         url: urlOf(p),
-        body: { tap: card, at: at === null ? null : Math.floor(at) },
+        body: { tap: card, at: at === null ? null : Math.floor(at), ...mine(p) },
         undo: urlOf(p, "/:key"),
         note: { place: key, card, at: at ?? Date.now() },
       });
@@ -117,7 +122,7 @@ export function useSip(p: SipPlace) {
   const undo = useCallback(
     (tapKey: string, at: number | null) => {
       if (outbox.takeOut(tapKey)) return;
-      const sent = outbox.put({ kind: "unsip", url: urlOf(p, `/${tapKey}`, at === null ? {} : { at: String(Math.floor(at)) }), method: "DELETE", note: { place: key, key: tapKey } });
+      const sent = outbox.put({ kind: "unsip", url: urlOf(p, `/${tapKey}`, place(p, at)), method: "DELETE", note: { place: key, key: tapKey } });
       sent.done.then(
         (b) => heardSip(p, word(b)),
         () => {}

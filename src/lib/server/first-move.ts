@@ -57,17 +57,19 @@ async function asSeat(leagueId: string, s: LeagueState, playerId: string, epId: 
   if (problem) throw new HttpError(409, problem);
 }
 
-/** A team just picked: whoever was picked first starts the episode that seat is on (a full lineup always, the user's 2026-12-20), as one picked with the game does.
+/** A team just picked, or brought by somebody who came in late (`ids`: as it was picked; theirs as the game has it, when not said): whoever was picked first starts the episode that seat is on
+ *  (a full lineup always, the user's 2026-12-20; and so a captain: BACKLOG 1186), as one picked with the game does.
  *  Nothing in a game nobody sets a lineup in, nor for an episode they've started watching: its lineup closed as they did. */
-export async function firstOnesStart(leagueId: string, playerId: string, ids: string[]): Promise<void> {
+export async function firstOnesStart(leagueId: string, playerId: string, ids?: string[]): Promise<void> {
   await withLeagueLock(leagueId, async (s) => {
+    const team = ids ?? StateLogic.PickOrder.drafted(s, playerId);
     const slots = StateLogic.piecesOf(s).hasActiveRoster ? StateLogic.ActiveRosterLogic.activeSlots(s) : 0;
     const mark = slots ? await catchingUpMark(leagueId, s, playerId) : null;
     const at = mark !== null ? mark + 1 : (StateLogic.GhostLogic.startFor(s, playerId) ?? StateLogic.startEpisode(s));
     const ep = slots ? s.episodes.find((e) => e.number === at) : null;
-    if (!ep) return;
+    if (!ep || !team.length) return;
     await asSeat(leagueId, s, playerId, ep.id, (v) => {
-      const lineup = ids.slice(0, slots);
+      const lineup = team.slice(0, slots);
       const problem = StateLogic.ActiveRosterLogic.validateLineup(v, ep.id, playerId, lineup);
       if (!problem) StateLogic.setActiveRosterLineup(v, ep.id, playerId, lineup);
       return problem;

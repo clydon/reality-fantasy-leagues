@@ -912,7 +912,7 @@ test("the top scorer's twist: episode 1's top scorer alone chooses episode 2's t
   } finally { s.dispose(); }
 });
 
-test("a captain: one of your starters named with the lineup; their points multiply; one off the lineup is refused; benching them takes the armband off (exact replay)", () => {
+test("a captain: one of your starters named with the lineup; their points multiply; one off the lineup is refused; benched, it's the next of theirs who's in; nobody named is their first pick (exact replay)", () => {
   const D = require('../tools/gameplay-bench/explorer/document.cjs'), Q = require('./fixtures/gameplay-explorer/questions-input.json');
   const spec = { get: { by: 'draft', each: 3, own: 'shared', order: 'blind' }, count: { start: 2 }, score: { by: 'moments', captain: { times: 2 } }, rank: { by: 'total' } };
   const s = R.open(D.create({ seed: 5, world: { contexts: [{ id: 'show', kind: 'show', format: { id: 'survivor' }, engine: { ...Q.context, couch: 2, pool: 8 } }], people: [{ id: 'p1', name: 'Ann' }, { id: 'p2', name: 'Bo' }] },
@@ -927,13 +927,13 @@ test("a captain: one of your starters named with the lineup; their points multip
     s.apply({ type: 'clock', at: new Date(Date.parse(ev.airAt) + 3600000).toISOString() });
     assert.equal(s.apply({ type: 'results', contextId: 'show', eventId: ev.id, source: 'provider-fixture', resultStatus: 'final', data: { events: [{ castawayId: 'show-participant-8', method: 'Voted Out' }], scoringEvents: [{ id: 'cap-1', type: 'individualImmunity', castawayId: l1.roster[0] }, { id: 'cap-2', type: 'individualImmunity', castawayId: l2.roster[0] }] } }).status, 'accepted');
     for (const p of ['p1', 'p2']) s.apply({ type: 'reveal', contextId: 'show', personId: p });
-    assert.deepEqual(Object.fromEntries(s.project('g', 'p1').game.table.map(r => [r.playerId, r.total])), { p1: 2 * immunityIn(s), p2: immunityIn(s) }, "Ann's captain's immunity doubled; Bo named none");
-    // Episode 2: Ann's captain carries until she benches them; then she has none.
+    assert.deepEqual(Object.fromEntries(s.project('g', 'p1').game.table.map(r => [r.playerId, r.total])), { p1: 2 * immunityIn(s), p2: 2 * immunityIn(s) }, "Ann's captain's immunity doubled; Bo named none: his first pick's");
+    // Episode 2: Ann's captain carries until she benches them; then it's the first of hers who's in.
     const S = require('../src/lib/game/state-logic'), ep2 = () => s.snapshot().games.g.state.episodes[1];
     assert.equal(S.ActiveRosterLogic.captainFor(s.snapshot().games.g.state, ep2().id, 'p1'), l1.roster[0], 'the captain carries, as a lineup does');
     const l1b = s.project('g', 'p1').game.lineup;
     assert.equal(s.apply({ type: 'lineup', gameId: 'g', personId: 'p1', eventId: l1b.epId, ids: [l1b.roster[1], l1b.roster[2]] }).status, 'accepted');
-    assert.equal(S.ActiveRosterLogic.captainFor(s.snapshot().games.g.state, ep2().id, 'p1'), null, 'benched, no armband');
+    assert.equal(S.ActiveRosterLogic.captainFor(s.snapshot().games.g.state, ep2().id, 'p1'), l1b.roster[1], 'benched: the next of hers');
     const exported = s.export(), replay = R.resume(exported); try { assert.equal(replay.hash(), exported.stateHash); } finally { replay.dispose(); }
   } finally { s.dispose(); }
 });

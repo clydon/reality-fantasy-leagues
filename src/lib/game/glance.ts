@@ -634,10 +634,6 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
       now.title = L.starters.length === 0 ? "Set your lineup" : `Lineup ${short} short`;
       const gone = L.roster.filter((id) => g.cast.find((c) => c.id === id)?.out === g.through).map(castName);
       now.sub = gone.length ? `${gone.join(" and ")} went home` : "";
-    } else if (L.captainless) {
-      now.state = "due";
-      now.title = "Pick a captain";
-      now.sub = "";
     } else if (now.thin) {
       now.state = "set";
       now.title = `${L.starters.length} of ${L.slots} starting`;
@@ -764,6 +760,8 @@ export interface Play {
   why: string[];
   /** What its points were multiplied by (a captain's, the episode's double points: "+9 (×2)"); absent at 1. */
   times?: number;
+  /** Their captain: how many times over that alone is, worn on their face. */
+  captain?: number;
 }
 export interface PlayRow {
   person: GPerson;
@@ -786,7 +784,7 @@ export function playsOf(gl: GlanceM, g: GameView, ep: number): PlayRow[] {
   return gl.field.map((p) => {
     const wk = p.row.weeks.find((w) => w.episode === ep);
     const timesOf = (id: string) => (wk?.captain?.id === id ? wk.captain.times : 1) * (wk?.times ?? 1);
-    let plays: Play[] = wk?.started.map((s) => ({ id: s.id, pts: s.points, why: s.why, ...(timesOf(s.id) !== 1 ? { times: timesOf(s.id) } : {}) })) ?? [];
+    let plays: Play[] = wk?.started.map((s) => ({ id: s.id, pts: s.points, why: s.why, ...(timesOf(s.id) !== 1 ? { times: timesOf(s.id) } : {}), ...(wk.captain?.id === s.id ? { captain: wk.captain.times } : {}) })) ?? [];
     if (goneBefore(g, p.playerId, ep)) return { person: p, plays: [], total: 0, bench: [], played: false };
     if (!plays.length && p.picks.length) plays = p.picks.filter((x) => x.episode === ep && x.castawayId).map((x) => ({ id: x.castawayId!, pts: castPointsOf(g, x.castawayId!, ep), why: [] }));
     const sq = g.plays.rows[p.playerId]?.find((s) => s.episode === ep);

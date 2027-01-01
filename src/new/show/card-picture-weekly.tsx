@@ -5,6 +5,7 @@ import { Check, X } from "lucide-react";
 import type { AskedNight } from "@/lib/game/asked-nights";
 import type { PicPerson, PicSeat, PicWeek, PictureOf, Weekly } from "@/lib/game/card-picture";
 import { timesWords } from "@/lib/game/game-plays";
+import { CaptainTag } from "../ui/captain";
 import type { GameView } from "@/lib/game/game-view";
 import { roundName } from "@/lib/game/playoff-runs";
 import { CardMini } from "./bingo";
@@ -72,7 +73,7 @@ function People({ g, xs, money, hide, quiet = false, size = 36, under }: { g: Ga
             <span className="relative block overflow-hidden rounded-[2px]" style={{ width: size, height: size }}>
               <Face src={c?.photo ?? null} name={c?.name} className={`size-full rounded-[2px] text-detail ${x.gone ? "opacity-55 grayscale" : quiet ? "opacity-50" : ""}`} />
               {x.just && <i className="absolute inset-x-0 bottom-0 h-[3px] bg-live" />}
-              {x.times != null && <b className="type-num absolute right-0 top-0 rounded-bl-[3px] bg-background/85 px-[3px] text-badge leading-[13px]">×{x.times}</b>}
+              {x.times != null && <CaptainTag times={x.times} size="small" />}
               {price != null && <b className="type-num absolute bottom-0 left-0 rounded-tr-[3px] bg-background/85 px-[3px] text-badge leading-[13px]">{dollars(price)}</b>}
             </span>
             <span className={`mt-0.5 whitespace-nowrap text-badge font-semibold leading-tight ${quiet || x.gone ? "text-muted-foreground" : ""}`}>{castName(c ?? undefined, g)}</span>

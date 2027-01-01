@@ -17,8 +17,8 @@ import { cameLate, lateMoment, tapOn, tooLate } from "@/lib/server/late-pick";
 // set but didn't would quietly cost them points, so it has to fail loudly.
 //
 // `captainId` (docs/PLAN-start-a-game-gpt.md step A9 part 2, a game with a captain: its spec's score.captain): one of the
-// lineup's starters, whose points multiply, or null for none; left out, the captain stays as it is. Set with the lineup it's
-// one of and locked with it (ActiveRosterLogic.validateCaptain).
+// lineup's starters, whose points multiply, or null for your first pick who's in it; left out, whoever you last named goes on being
+// it. Set with the lineup it's one of and locked with it (ActiveRosterLogic.validateCaptain).
 export const PUT = apiRoute(
   async (req, { params }: { params: Promise<{ leagueId: string; epId: string; playerId: string }> }) => {
     const { leagueId, epId, playerId } = await params;
@@ -45,7 +45,7 @@ export const PUT = apiRoute(
     // `at`: judged as of then, one tapped in time that came late (late-pick.ts); else as it is now.
     const problemIn = (v: LeagueState, at?: number) =>
       StateLogic.ActiveRosterLogic.validateLineup(v, epId, playerId, castawayIds, at) ??
-      (naming ? StateLogic.ActiveRosterLogic.validateCaptain(v, epId, playerId, captainId ?? null, castawayIds, at) : null);
+      (naming && !blind ? StateLogic.ActiveRosterLogic.validateCaptain(v, epId, playerId, captainId ?? null, castawayIds, at) : null);
     const write = (v: LeagueState, at?: number) => {
       StateLogic.setActiveRosterLineup(v, epId, playerId, castawayIds, at);
       // The choice as made without spoilers, for that sheet to show back as it was chosen (who was left out tells nothing); a lineup
@@ -56,7 +56,9 @@ export const PUT = apiRoute(
         else if (ep.lineupsBlind && playerId in ep.lineupsBlind) delete ep.lineupsBlind[playerId];
       }
       StateLogic.ActiveRosterLogic.setBackups(v, epId, playerId, backups, chosen.length);
-      if (naming) StateLogic.setActiveRosterCaptain(v, epId, playerId, captainId ?? null, at);
+      // Chosen without spoilers it's kept as it was tapped, never refused: why it couldn't be them would say who has left since (captainFor goes to the next).
+      if (naming && blind && ep) ep.captains = { ...(ep.captains ?? {}), [playerId]: captainId ?? null };
+      else if (naming) StateLogic.setActiveRosterCaptain(v, epId, playerId, captainId ?? null, at);
     };
     let cameAt: number | null = null;
     await withLeagueLock(leagueId, async (s) => {

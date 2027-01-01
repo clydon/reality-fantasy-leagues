@@ -15,6 +15,7 @@
 // Reimplemented here (the catalog doesn't export them): nothing; this only reads the catalog's exports.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, like the catalog (../../start-gallery) */
 const C = require("../../start-gallery/index.js");
+const { MOVED } = require("../../start-gallery/menu.js");
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
@@ -63,7 +64,8 @@ let MENU = null;
 /** The page-independent menu: bases, changes, their controls and numeric slots, the question kinds and their controls. */
 function menu() {
   if (MENU) return MENU;
-  const bases = [...C.BASES.map((b) => baseEntry(b, false)), ...C.SPORT.map((b) => baseEntry(b, true))];
+  // (One that's been dropped for good is on none either: asked for by name, the nearest that play are what's offered, never that it's on its way.)
+  const bases = [...C.BASES.filter((b) => !(b.noScreen && MOVED[b.id] === "dropped")).map((b) => baseEntry(b, false)), ...C.SPORT.map((b) => baseEntry(b, true))];
   // What has no screen for its next move is on no menu (start-gallery/no-screen.js).
   const changes = C.CHANGES.filter((c) => !c.kept).map(changeEntry);
   const controls = changes.flatMap((c) => c.controls);

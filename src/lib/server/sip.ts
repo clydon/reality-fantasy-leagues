@@ -15,6 +15,7 @@ import { leaguePath } from "./sports/find";
 import { hereNow } from "./sports/here";
 import { nightAccess } from "./watch-along";
 import { whoIsOn } from "./watch-sessions";
+import { keptOf, placeOn, readerOf, stampOf, type Airing, type Reader, type SaysCopy } from "./whose-copy";
 
 // Take a sip, the server (docs/PLAN-show-calls.md, "Take a sip"; the rules: src/lib/game/sip; migration 0531). A night is an episode (/api/seasons/[seasonId]/watch/[n]/sip) or one real game
 // (/api/sports/sip?league=&event=), on a couch (`?couch=`; none: yours alone):
@@ -36,6 +37,9 @@ export interface SipNight {
   couch: string | null;
   /** How much of it there's been (ms, or the time now for a real game); null: it hasn't started. */
   aired: number | null;
+  /** An episode's airing, and what the phone asking says of its copy of it: where on its clock somebody else's tap is (two-copies.ts). */
+  airing?: Airing;
+  says?: SaysCopy;
 }
 
 export interface SipRead {
@@ -90,9 +94,9 @@ type Queryable = { query: typeof pool.query };
 // ---------- which night ----------
 
 /** An episode's: whoever may watch it along, on the couch they'd be heard by. */
-export async function showNight(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, now = new Date()): Promise<SipNight> {
-  const { n, couch, aired } = await nightAccess(user, seasonId, couchId, nIn, now);
-  return { season: { id: seasonId, n }, couch: await heardBy(user.id, seasonId, couch), aired };
+export async function showNight(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, says: SaysCopy = {}, now = new Date()): Promise<SipNight> {
+  const { n, couch, aired, airing } = await nightAccess(user, seasonId, couchId, nIn, now);
+  return { season: { id: seasonId, n }, couch: await heardBy(user.id, seasonId, couch), aired, airing, says };
 }
 export const heardBy = async (userId: string, seasonId: string, couch: string | null) => (couch && !(await keepsTo(userId, seasonId)) ? couch : null);
 
@@ -113,9 +117,13 @@ const dealtOf = (r: Row): Dealt => ({ cards: r.cards, round: r.round });
 
 // ---------- reading ----------
 
-type TapRow = { key: string; card: string; user_id: string; at_ms: string; wall: string; sip: string };
-const asTap = (r: TapRow): Tap & { key: string } => ({ key: r.key, card: r.card, who: r.user_id, at: Number(r.at_ms), wall: Number(r.wall), sip: r.sip });
-const TAPS = `SELECT key, card, user_id, at_ms::text AS at_ms, (extract(epoch FROM wall) * 1000)::text AS wall, sip FROM sip_taps WHERE game_id = $1 AND gone_at IS NULL`;
+type TapRow = { key: string; card: string; user_id: string; at_ms: string; wall: string; sip: string; copy_ms: number | null; aired_ms: number | null };
+/** A tap, at its minute on the clock of whoever's asking. */
+const asTap =
+  (to: Reader | null) =>
+  (r: TapRow): Tap & { key: string } => ({ key: r.key, card: r.card, who: r.user_id, at: to ? placeOn(to, stampOf(Number(r.at_ms), r), r.user_id, Number(r.wall)) : Number(r.at_ms), wall: Number(r.wall), sip: r.sip });
+const readerFor = async (me: string, t: SipNight, at: number | null, ago = 0): Promise<Reader | null> => (t.airing && at !== null ? readerOf(me, t.says ?? {}, at, t.airing, ago) : null);
+const TAPS = `SELECT key, card, user_id, at_ms::text AS at_ms, (extract(epoch FROM wall) * 1000)::text AS wall, sip, copy_ms, aired_ms FROM sip_taps WHERE game_id = $1 AND gone_at IS NULL`;
 
 /** The table from where somebody is; `next`, the moment of theirs at which it says something more with nothing written (night.ts). */
 export async function sipRead(user: Pick<SessionUser, "id">, t: SipNight, atIn: number | null, db: Queryable = pool): Promise<{ sip: SipRead | null; next: number | null }> {
@@ -124,7 +132,9 @@ export async function sipRead(user: Pick<SessionUser, "id">, t: SipNight, atIn: 
   const row = rows[0];
   if (!row) return { sip: null, next: null };
   const at = atIn === null || t.aired === null ? null : Math.min(atIn, t.aired + AHEAD_SLACK_MS);
-  const taps = (await db.query<TapRow>(TAPS, [row.id])).rows.map(asTap);
+  const to = await readerFor(user.id, t, at);
+  const taps = (await db.query<TapRow>(TAPS, [row.id])).rows.map(asTap(to));
+  const table = to ? row.cards.map((c) => (c.at ? { ...c, at: placeOn(to, { at: c.at, copy: c.copy, aired: c.aired }, c.by ?? null, 0) } : c)) : row.cards;
   const seen = at === null && t.season ? (await seenThrough(user.id, t.season.id)) >= t.season.n : false;
   const reached = taps.filter((x) => x.who === user.id || seen || (at !== null && x.at <= at));
   const sips = sipsIn(reached);
@@ -132,7 +142,7 @@ export async function sipRead(user: Pick<SessionUser, "id">, t: SipNight, atIn: 
   const mine = !!cardOf(row.cards, user.id);
   const out = row.sat_out.includes(user.id);
   const quiet = !!t.couch && !mine && !out && !(await db.query<{ on: boolean }>(`SELECT ${switchOn("now", "$1")} AS on`, [user.id])).rows[0].on;
-  const cards = onTable(row.cards, { me: user.id, at, seen });
+  const cards = onTable(table, { me: user.id, at, seen });
   const counts: Record<string, number> = {};
   for (const s of sips) counts[s.card] = (counts[s.card] ?? 0) + 1;
   return {
@@ -156,7 +166,7 @@ export async function sipRead(user: Pick<SessionUser, "id">, t: SipNight, atIn: 
       did: tallied(row.cards, sips),
       again: row.again,
     },
-    next: at === null ? null : lookAgain(firstAfter([...taps.map((x) => x.at), ...row.cards.map((c) => c.at ?? null)], at), at),
+    next: at === null ? null : lookAgain(firstAfter([...taps.map((x) => x.at), ...table.map((c) => c.at ?? null)], at), at),
   };
 }
 
@@ -297,7 +307,7 @@ async function lay(user: SessionUser, t: SipNight, next: Put[], round: number, a
     if ((row?.round ?? 0) !== round) throw new HttpError(409, "Somebody just dealt");
     const why = wontDo(next, bank);
     if (why) throw new HttpError(400, why);
-    const d = put(row ? dealtOf(row) : { cards: [], round: 0 }, next, { by: user.id, at: at || null, bank });
+    const d = put(row ? dealtOf(row) : { cards: [], round: 0 }, next, { by: user.id, at: at || null, bank, ...(at && t.airing ? { kept: keptOf(t.says ?? {}, at, t.airing) } : {}) });
     const { rows: came } = row ? await db.query<{ card: string }>("SELECT DISTINCT card FROM sip_taps WHERE game_id = $1", [row.id]) : { rows: [] };
     const keep = new Set([...came.map((x) => x.card), ...d.cards.flatMap((c) => (!c.off && c.was ? [c.was.id] : [])), ...d.cards.filter((c) => c.off).slice(0, KEPT_OFF).map((c) => c.id)]);
     return { cards: d.cards.filter((c) => !c.off || keep.has(c.id)), round: d.round, sat_out: (row?.sat_out ?? []).filter((x) => !who.includes(x)) };
@@ -311,19 +321,20 @@ async function tap(user: SessionUser, t: SipNight, body: Record<string, unknown>
   const at = said ?? (t.sport ? Math.floor(wall) : null);
   if (typeof key !== "string" || !isUuid(key) || typeof card !== "string" || at === null) throw new HttpError(400, "tap: a card, at and key");
   if (t.aired === null || at > t.aired + (t.sport ? 60_000 : AHEAD_SLACK_MS)) throw new HttpError(409, "That moment hasn't aired yet");
+  const kept = t.airing ? keptOf(t.says ?? {}, at, t.airing, now - wall) : null;
   // (What's come since it was tapped is theirs to see too, where it's been a while on its way.)
   return change(user, t, said ?? (t.sport ? now : null), async (db, row) => {
     if (!row || !known(row.cards, card)) throw new HttpError(404, "That card isn't on the table");
     // Said again, its answer lost on the way; or taken back before it ever got here.
     if ((await db.query("SELECT 1 FROM sip_taps WHERE user_id = $1 AND key = $2", [user.id, key])).rows.length) return null;
-    const taps = (await db.query<TapRow>(TAPS, [row.id])).rows.map(asTap);
+    const taps = (await db.query<TapRow>(TAPS, [row.id])).rows.map(asTap(await readerFor(user.id, t, at, now - wall)));
     if (taps.filter((x) => x.who === user.id).length >= MOST_TAPS) throw new HttpError(429, "That's a lot of sips");
     const sip = sipOf(taps, { card, who: user.id, at, wall });
     // (One thumb down twice is the tap it was.)
     if (sip && taps.some((x) => x.sip === sip && x.who === user.id)) return null;
     await db.query(
-      `INSERT INTO sip_taps (user_id, key, game_id, card, at_ms, wall, sip) VALUES ($1, $2, $3, $4, $5, to_timestamp($6::float8 / 1000), COALESCE($7::uuid, gen_random_uuid()))`,
-      [user.id, key, row.id, card, at, wall, sip]
+      `INSERT INTO sip_taps (user_id, key, game_id, card, at_ms, wall, sip, copy_ms, aired_ms) VALUES ($1, $2, $3, $4, $5, to_timestamp($6::float8 / 1000), COALESCE($7::uuid, gen_random_uuid()), $8, $9)`,
+      [user.id, key, row.id, card, at, wall, sip, kept?.copy ?? null, kept?.aired ?? null]
     );
     return {};
   });

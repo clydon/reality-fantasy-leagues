@@ -145,9 +145,9 @@ async function takes(x) {
     for (const e of eps) {
       if (!need) break;
       const has = S.activeRosterLineupFor(view, e.id, pid).filter((id) => alive.includes(id));
-      const cap = has.length >= need && S.ActiveRosterLogic.captainNeeded(view, e.id, pid);
-      const body = { castawayIds: has.length >= need ? has : [...has, ...alive.filter((id) => !has.includes(id))].slice(0, need), ...(cap ? { captainId: has[0] } : {}) };
-      if (await tryIt(cap ? "captain" : "lineup", e.number, "PUT", `/api/leagues/${L}/episodes/${e.id}/lineups/${pid}`, body, null, has.length >= need && !cap)) break;
+      // (A captain's never due: there's always one.)
+      const body = { castawayIds: has.length >= need ? has : [...has, ...alive.filter((id) => !has.includes(id))].slice(0, need) };
+      if (await tryIt("lineup", e.number, "PUT", `/api/leagues/${L}/episodes/${e.id}/lineups/${pid}`, body, null, has.length >= need)) break;
     }
   }
   if (p.hasWeeklyPicks && !seatDone(full, pid)) {

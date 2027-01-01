@@ -1,3 +1,4 @@
+import { mostOf } from "@/lib/game/captain";
 import { nextUp } from "@/lib/game/next-up";
 import type { GameView, TableRow } from "../data";
 import { someNamed } from "@/lib/game/people-named";
@@ -93,12 +94,11 @@ export function finishLine(table: TableRow[], you: TableRow): string {
 
 /**
  * The solo yardstick (and the sweat's number anywhere): your best possible lineup each episode is your top `slots` scorers of the
- * team you held that week; how much of it your starters got, over the season. Null before anything has scored.
+ * team you held that week, the best of them captain where there's one; how much of it your starters got, over the season. Null before anything has scored.
  */
 export function bestLineup(you: TableRow, slots: number): { got: number; best: number; pct: number; weeks: { episode: number; got: number; best: number }[] } | null {
   const weeks = (you.weeks ?? []).map((w) => {
-    const all = [...w.started.map((s) => s.points), ...w.bench.map((b) => b.points)].sort((a, b) => b - a);
-    const best = all.slice(0, slots).reduce((t, p) => t + Math.max(0, p), 0);
+    const best = mostOf(w, slots);
     const got = w.started.reduce((t, s) => t + s.points, 0);
     return { episode: w.episode, got, best: Math.max(best, got) };
   });

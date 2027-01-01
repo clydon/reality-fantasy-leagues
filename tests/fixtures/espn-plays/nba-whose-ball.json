@@ -1,0 +1,838 @@
+{
+ "_recorded": "ESPN summaries of 2025-26 NBA games: the five plays up to one where whose ball it is used to be read wrong, and the play that showed it (tests/sports-spot.test.js)",
+ "cases": [
+  {
+   "name": "a three, then a timeout",
+   "event": "401809234",
+   "ball": "18",
+   "sides": [
+    "18",
+    "5"
+   ],
+   "next": {
+    "team": "18",
+    "text": "Jalen Brunson misses driving floating jump shot"
+   },
+   "plays": [
+    {
+     "id": "401809234230",
+     "text": "Jaylon Tyson makes dunk (Evan Mobley assists)",
+     "period": {
+      "number": 2
+     },
+     "clock": {
+      "displayValue": "6:34"
+     },
+     "wallclock": "2025-10-22T23:55:22Z",
+     "team": {
+      "id": "5"
+     },
+     "scoringPlay": true,
+     "scoreValue": 2,
+     "type": {
+      "text": "Running Dunk Shot"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "4683747"
+       }
+      },
+      {
+       "athlete": {
+        "id": "4432158"
+       }
+      }
+     ],
+     "shootingPlay": true,
+     "pointsAttempted": 2
+    },
+    {
+     "id": "401809234232",
+     "text": "Tyler Kolek misses 26-foot three point jumper",
+     "period": {
+      "number": 2
+     },
+     "clock": {
+      "displayValue": "6:17"
+     },
+     "wallclock": "2025-10-22T23:55:39Z",
+     "team": {
+      "id": "18"
+     },
+     "type": {
+      "text": "Jump Shot"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "4433225"
+       }
+      }
+     ],
+     "shootingPlay": true,
+     "pointsAttempted": 3
+    },
+    {
+     "id": "401809234233",
+     "text": "Tyrese Proctor defensive rebound",
+     "period": {
+      "number": 2
+     },
+     "clock": {
+      "displayValue": "6:15"
+     },
+     "wallclock": "2025-10-22T23:55:41Z",
+     "team": {
+      "id": "5"
+     },
+     "type": {
+      "text": "Defensive Rebound"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "5023693"
+       }
+      }
+     ]
+    },
+    {
+     "id": "401809234234",
+     "text": "Larry Nance Jr. makes 25-foot three point jumper (Tyrese Proctor assists)",
+     "period": {
+      "number": 2
+     },
+     "clock": {
+      "displayValue": "5:59"
+     },
+     "wallclock": "2025-10-22T23:55:57Z",
+     "team": {
+      "id": "5"
+     },
+     "scoringPlay": true,
+     "scoreValue": 3,
+     "type": {
+      "text": "Jump Shot"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "2580365"
+       }
+      },
+      {
+       "athlete": {
+        "id": "5023693"
+       }
+      }
+     ],
+     "shootingPlay": true,
+     "pointsAttempted": 3
+    },
+    {
+     "id": "401809234236",
+     "text": "Knicks Full timeout",
+     "period": {
+      "number": 2
+     },
+     "clock": {
+      "displayValue": "5:59"
+     },
+     "wallclock": "2025-10-22T23:56:11Z",
+     "team": {
+      "id": "18"
+     },
+     "type": {
+      "text": "Full Timeout"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a foul on the floor, then a timeout",
+   "event": "401809503",
+   "ball": "2",
+   "sides": [
+    "20",
+    "2"
+   ],
+   "next": {
+    "team": "2",
+    "text": "Sam Hauser misses 25-foot three point jumper"
+   },
+   "plays": [
+    {
+     "id": "40180950354",
+     "text": "Joel Embiid makes free throw 1 of 1",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "7:08"
+     },
+     "wallclock": "2025-10-31T23:21:01Z",
+     "team": {
+      "id": "20"
+     },
+     "scoringPlay": true,
+     "scoreValue": 1,
+     "type": {
+      "text": "Free Throw - 1 of 1"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "3059318"
+       }
+      }
+     ],
+     "shootingPlay": true,
+     "pointsAttempted": 1
+    },
+    {
+     "id": "40180950355",
+     "text": "Payton Pritchard makes 12-foot pullup jump shot",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "6:42"
+     },
+     "wallclock": "2025-10-31T23:21:27Z",
+     "team": {
+      "id": "2"
+     },
+     "scoringPlay": true,
+     "scoreValue": 2,
+     "type": {
+      "text": "Pullup Jump Shot"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "4066354"
+       }
+      }
+     ],
+     "shootingPlay": true,
+     "pointsAttempted": 2
+    },
+    {
+     "id": "40180950356",
+     "text": "Joel Embiid lost ball turnover (Derrick White steals)",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "6:30"
+     },
+     "wallclock": "2025-10-31T23:21:40Z",
+     "team": {
+      "id": "20"
+     },
+     "type": {
+      "text": "Lost Ball Turnover"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "3059318"
+       }
+      },
+      {
+       "athlete": {
+        "id": "3078576"
+       }
+      }
+     ]
+    },
+    {
+     "id": "40180950358",
+     "text": "Quentin Grimes personal foul",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "6:25"
+     },
+     "wallclock": "2025-10-31T23:21:46Z",
+     "team": {
+      "id": "20"
+     },
+     "type": {
+      "text": "Personal Foul"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "4397014"
+       }
+      }
+     ]
+    },
+    {
+     "id": "40180950360",
+     "text": "76ers Full timeout",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "6:25"
+     },
+     "wallclock": "2025-10-31T23:21:53Z",
+     "team": {
+      "id": "20"
+     },
+     "type": {
+      "text": "Full Timeout"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a transition take foul's free throw",
+   "event": "401809508",
+   "ball": "7",
+   "sides": [
+    "22",
+    "7"
+   ],
+   "next": {
+    "team": "7",
+    "text": "Jamal Murray misses 25-foot three point pullup jump shot"
+   },
+   "plays": [
+    {
+     "id": "40180950830",
+     "text": "Nikola Jokic defensive rebound",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "9:58"
+     },
+     "wallclock": "2025-11-01T02:15:14Z",
+     "team": {
+      "id": "7"
+     },
+     "type": {
+      "text": "Defensive Rebound"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "3112335"
+       }
+      }
+     ]
+    },
+    {
+     "id": "40180950831",
+     "text": "Christian Braun makes two point shot (Nikola Jokic assists)",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "9:54"
+     },
+     "wallclock": "2025-11-01T02:15:18Z",
+     "team": {
+      "id": "7"
+     },
+     "scoringPlay": true,
+     "scoreValue": 2,
+     "type": {
+      "text": "Running Layup Shot"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "4431767"
+       }
+      },
+      {
+       "athlete": {
+        "id": "3112335"
+       }
+      }
+     ],
+     "shootingPlay": true,
+     "pointsAttempted": 2
+    },
+    {
+     "id": "40180950833",
+     "text": "Deni Avdija lost ball turnover (Jamal Murray steals)",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "9:48"
+     },
+     "wallclock": "2025-11-01T02:15:26Z",
+     "team": {
+      "id": "22"
+     },
+     "type": {
+      "text": "Lost Ball Turnover"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "4683021"
+       }
+      },
+      {
+       "athlete": {
+        "id": "3936299"
+       }
+      }
+     ]
+    },
+    {
+     "id": "40180950835",
+     "text": "Deni Avdija transition take foul",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "9:48"
+     },
+     "wallclock": "2025-11-01T02:15:36Z",
+     "team": {
+      "id": "22"
+     },
+     "type": {
+      "text": "Transition Take Foul"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "4683021"
+       }
+      }
+     ]
+    },
+    {
+     "id": "40180950837",
+     "text": "Jamal Murray makes free throw 1 of 1",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "9:48"
+     },
+     "wallclock": "2025-11-01T02:15:59Z",
+     "team": {
+      "id": "7"
+     },
+     "scoringPlay": true,
+     "scoreValue": 1,
+     "type": {
+      "text": "Free Throw - 1 of 1"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "3936299"
+       }
+      }
+     ],
+     "shootingPlay": true,
+     "pointsAttempted": 1
+    }
+   ]
+  },
+  {
+   "name": "a travel, then a timeout",
+   "event": "401809508",
+   "ball": "22",
+   "sides": [
+    "22",
+    "7"
+   ],
+   "next": {
+    "team": "22",
+    "text": "Jerami Grant misses driving layup"
+   },
+   "plays": [
+    {
+     "id": "401809508610",
+     "text": "Aaron Gordon bad pass (Kris Murray steals)",
+     "period": {
+      "number": 4
+     },
+     "clock": {
+      "displayValue": "6:58"
+     },
+     "wallclock": "2025-11-01T04:22:32Z",
+     "team": {
+      "id": "7"
+     },
+     "type": {
+      "text": "Bad Pass\nTurnover"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "3064290"
+       }
+      },
+      {
+       "athlete": {
+        "id": "4594326"
+       }
+      }
+     ]
+    },
+    {
+     "id": "401809508612",
+     "text": "Jrue Holiday misses 18-foot two point shot",
+     "period": {
+      "number": 4
+     },
+     "clock": {
+      "displayValue": "6:42"
+     },
+     "wallclock": "2025-11-01T04:22:47Z",
+     "team": {
+      "id": "22"
+     },
+     "type": {
+      "text": "Turnaround Fade Away Jump Shot"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "3995"
+       }
+      }
+     ],
+     "shootingPlay": true,
+     "pointsAttempted": 2
+    },
+    {
+     "id": "401809508613",
+     "text": "Peyton Watson defensive rebound",
+     "period": {
+      "number": 4
+     },
+     "clock": {
+      "displayValue": "6:39"
+     },
+     "wallclock": "2025-11-01T04:22:50Z",
+     "team": {
+      "id": "7"
+     },
+     "type": {
+      "text": "Defensive Rebound"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "4576087"
+       }
+      }
+     ]
+    },
+    {
+     "id": "401809508614",
+     "text": "Peyton Watson traveling",
+     "period": {
+      "number": 4
+     },
+     "clock": {
+      "displayValue": "6:37"
+     },
+     "wallclock": "2025-11-01T04:22:55Z",
+     "team": {
+      "id": "7"
+     },
+     "type": {
+      "text": "Traveling"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "4576087"
+       }
+      }
+     ]
+    },
+    {
+     "id": "401809508615",
+     "text": "Trail Blazers Full timeout",
+     "period": {
+      "number": 4
+     },
+     "clock": {
+      "displayValue": "6:37"
+     },
+     "wallclock": "2025-11-01T04:23:02Z",
+     "team": {
+      "id": "22"
+     },
+     "type": {
+      "text": "Full Timeout"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a call overturned",
+   "event": "401810049",
+   "ball": null,
+   "sides": [
+    "29",
+    "25"
+   ],
+   "next": {
+    "team": "29",
+    "text": "Vince Williams Jr. turnover"
+   },
+   "plays": [
+    {
+     "id": "401810049263",
+     "text": "Isaiah Joe misses 21-foot step back jumpshot",
+     "period": {
+      "number": 2
+     },
+     "clock": {
+      "displayValue": "5:57"
+     },
+     "wallclock": "2025-11-09T23:48:29Z",
+     "team": {
+      "id": "25"
+     },
+     "type": {
+      "text": "Step Back Jump Shot"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "4395702"
+       }
+      }
+     ],
+     "shootingPlay": true,
+     "pointsAttempted": 2
+    },
+    {
+     "id": "401810049264",
+     "text": "Cedric Coward defensive rebound",
+     "period": {
+      "number": 2
+     },
+     "clock": {
+      "displayValue": "5:55"
+     },
+     "wallclock": "2025-11-09T23:48:31Z",
+     "team": {
+      "id": "29"
+     },
+     "type": {
+      "text": "Defensive Rebound"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "4903027"
+       }
+      }
+     ]
+    },
+    {
+     "id": "401810049265",
+     "text": "Vince Williams Jr. offensive foul",
+     "period": {
+      "number": 2
+     },
+     "clock": {
+      "displayValue": "5:49"
+     },
+     "wallclock": "2025-11-09T23:48:41Z",
+     "team": {
+      "id": "29"
+     },
+     "type": {
+      "text": "Offensive Foul"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "4397227"
+       }
+      }
+     ]
+    },
+    {
+     "id": "401810049267",
+     "text": "Thunder Full timeout",
+     "period": {
+      "number": 2
+     },
+     "clock": {
+      "displayValue": "5:49"
+     },
+     "wallclock": "2025-11-09T23:49:01Z",
+     "team": {
+      "id": "25"
+     },
+     "type": {
+      "text": "Full Timeout"
+     }
+    },
+    {
+     "id": "401810049269",
+     "text": "(05:49) [Thunder] COACH'S CHALLENGE (CALL OVERTURNED) [Thunder] retain their timeout",
+     "period": {
+      "number": 2
+     },
+     "clock": {
+      "displayValue": "5:49"
+     },
+     "wallclock": "2025-11-09T23:49:15Z",
+     "team": {
+      "id": "25"
+     },
+     "type": {
+      "text": "Coach's Challenge (Overturned)"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a flagrant's free throws",
+   "event": "401809959",
+   "ball": "7",
+   "sides": [
+    "7",
+    "21"
+   ],
+   "next": {
+    "team": "7",
+    "text": "Peyton Watson misses layup"
+   },
+   "plays": [
+    {
+     "id": "401809959107",
+     "text": "Nick Richards flagrant foul type 1",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "4:34"
+     },
+     "wallclock": "2025-10-26T01:29:13Z",
+     "team": {
+      "id": "21"
+     },
+     "type": {
+      "text": "Flagrant Foul Type 1"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "4278076"
+       }
+      }
+     ]
+    },
+    {
+     "id": "401809959109",
+     "text": "Nick Richards turnover",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "4:34"
+     },
+     "wallclock": "2025-10-26T01:29:13Z",
+     "team": {
+      "id": "21"
+     },
+     "type": {
+      "text": "Offensive Foul Turnover"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "4278076"
+       }
+      }
+     ]
+    },
+    {
+     "id": "401809959110",
+     "text": "(04:34) [Suns] REF-INITIATED REVIEW (CALL OVERTURNED)",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "4:34"
+     },
+     "wallclock": "2025-10-26T01:29:51Z",
+     "type": {
+      "text": "Ref-Initiated Review (Overturned)"
+     }
+    },
+    {
+     "id": "401809959112",
+     "text": "Cameron Johnson makes free throw flagrant 1 of 2",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "4:34"
+     },
+     "wallclock": "2025-10-26T01:31:49Z",
+     "team": {
+      "id": "7"
+     },
+     "scoringPlay": true,
+     "scoreValue": 1,
+     "type": {
+      "text": "Free Throw - Flagrant 1 of 2"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "3138196"
+       }
+      }
+     ],
+     "shootingPlay": true,
+     "pointsAttempted": 1
+    },
+    {
+     "id": "401809959113",
+     "text": "Cameron Johnson makes free throw flagrant 2 of 2",
+     "period": {
+      "number": 1
+     },
+     "clock": {
+      "displayValue": "4:34"
+     },
+     "wallclock": "2025-10-26T01:31:49Z",
+     "team": {
+      "id": "7"
+     },
+     "scoringPlay": true,
+     "scoreValue": 1,
+     "type": {
+      "text": "Free Throw - Flagrant 2 of 2"
+     },
+     "participants": [
+      {
+       "athlete": {
+        "id": "3138196"
+       }
+      }
+     ],
+     "shootingPlay": true,
+     "pointsAttempted": 1
+    }
+   ]
+  }
+ ]
+}

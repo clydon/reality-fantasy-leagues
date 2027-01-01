@@ -69,9 +69,9 @@ test("a lineup scored by stats: places in the sequence as a lineup of moments do
     assert.deepEqual(G.specWaitsFor(spec), [], "it plays now");
     assert.equal(G.typeOf(spec), "active-roster");
   }
-  // A captain only on a lineup, as a show's; a stock market's prices are moments'; a pick each episode by its stats has no place
+  // A captain on best ball too (1186), as a show's; a stock market's prices are moments'; a pick each episode by its stats has no place
   // yet.
-  assert.deepEqual(G.specProblems({ ...BEST, score: { ...CAPTAIN.score } }, CTX).map((p) => p.at), ["score.captain"]);
+  assert.deepEqual(G.specProblems({ ...BEST, score: { ...CAPTAIN.score } }, CTX), []);
   assert.equal(G.specWaitsFor(base({ get: { by: "pick", each: 1, repeat: "cycle" }, count: { pick: true } })).length, 1);
   // (Categories play since part 2d: below.)
   assert.equal(G.flagsOf(G.fullSpec(LINEUP)).hasActiveRoster, true);
@@ -121,7 +121,8 @@ test("a lineup by points per stat on the 76ers opener: the starters' stat lines 
   assert.equal(score(s, "ann"), 0);
   S.StatsLogic.stamp(s, { lines: { 1: linesIn(s) } });
   const ann = cents(2 * phone(SIXERS_THREE[0]) + phone(SIXERS_THREE[1]));
-  const bo = cents(phone(CAVS_THREE[0]) + phone(CAVS_THREE[1]));
+  // Bo never chose: it's his first pick who's starting.
+  const bo = cents(2 * phone(CAVS_THREE[0]) + phone(CAVS_THREE[1]));
   assert.equal(SIXERS_THREE[0], "Tyrese Maxey", "Maxey's 32 points and the rest the most");
   assert.equal(score(s, "ann"), ann);
   assert.equal(score(s, "bo"), bo);

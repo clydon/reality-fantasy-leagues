@@ -13,6 +13,8 @@ export interface Card {
   starts: number;
   /** "3rd quarter on CBS", "Monday’s game", "Today, 1 PM". */
   when: string;
+  /** On, with nothing left to ask in it (the last minutes, overtime): not one to play alone, and the best there is to watch with everybody. */
+  late?: true;
 }
 
 /** What a room's told of it: the names and the colours, and nothing else a card has. */
@@ -58,16 +60,24 @@ export function startWords(starts: number, now: number): string {
   return `${when}, ${hourOf(starts)}`;
 }
 
-/** The games on now, the easiest to be watching first. One with nothing left to ask (the last minutes, overtime) isn't offered. */
+/**
+ * The games on now, the easiest to be watching first. One with nothing left to ask is `late`: whoever's offering a game to play alone leaves it out, and a room
+ * doesn't. (Left out of here altogether, Ravens at Bengals, level at 30 with a minute to go, was "over" to whoever came for its public room: the user, 2026-12-31.)
+ */
 export function onNow(b: Board): Card[] {
   const asks = (e: Event) => (statusOf(e)?.period ?? 1) < 4 || (statusOf(e)?.period === 4 && (statusOf(e)?.clock ?? 900) >= LAST_S);
-  const late = (e: Event) => Number(statusOf(e)?.period === 4);
-  const where = (e: Event) => (statusOf(e)?.type?.name === "STATUS_HALFTIME" ? "Halftime" : (QUARTER[Math.max(1, statusOf(e)?.period ?? 1) - 1] ?? "On now"));
+  const late = (e: Event) => Number((statusOf(e)?.period ?? 1) >= 4);
+  // (Overtime has no name here: that it's gone there is for whoever's watching it to find out.)
+  const where = (e: Event) => (statusOf(e)?.type?.name === "STATUS_HALFTIME" ? "Halftime" : (QUARTER[Math.max(1, statusOf(e)?.period ?? 1) - 1] ?? null));
+  const when = (e: Event) => ((w, c) => (w && c ? `${w} on ${c}` : (w ?? (c ? `On ${c}` : "On now"))))(where(e), channel(e));
   return (b.events ?? [])
-    .filter((e) => readable(e) && inState(e, "in") && !calledOff(e) && asks(e))
+    .filter((e) => readable(e) && inState(e, "in") && !calledOff(e))
     .sort((x, y) => late(x) - late(y) || rank(channel(x)) - rank(channel(y)) || startsAt(y) - startsAt(x) || String(x.id).localeCompare(String(y.id)))
-    .map((e) => card(e, "live", channel(e) ? `${where(e)} on ${channel(e)}` : where(e)));
+    .map((e) => ({ ...card(e, "live", when(e)), ...(!asks(e) && { late: true as const }) }));
 }
+
+/** Those of them there's still something to play in. */
+export const playable = (live: Card[]): Card[] => live.filter((c) => !c.late);
 
 /** The next ones to start, soonest first. */
 export const nextOn = (b: Board, now: number): Card[] =>

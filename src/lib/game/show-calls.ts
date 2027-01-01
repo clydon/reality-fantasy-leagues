@@ -627,6 +627,8 @@ export interface EpisodeEnd {
 export interface DecideOpts {
   end?: EpisodeEnd | null;
   upTo?: number;
+  /** The moment of the viewer's clock a result is at, where that isn't its own (two-copies.ts). */
+  reach?: (r: CallResult) => number;
 }
 
 /** What a result answers, for this call: the group, the person, or Yes. */
@@ -743,7 +745,7 @@ export function decisionOf(call: ShowCall, results: CallResult[], research: Rese
     if (pool.length && form === "who" && call.ask.many) {
       // Everyone scored for it, as far as your clock reaches (never a name scored ahead of you): decided at the first.
       const first = Math.min(...pool.map(momentOf));
-      const seen = pool.filter((r) => momentOf(r) <= Math.max(first, opts.upTo ?? Infinity)).sort((x, y) => momentOf(x) - momentOf(y));
+      const seen = pool.filter((r) => momentOf(r) <= first || (opts.reach ?? momentOf)(r) <= (opts.upTo ?? Infinity)).sort((x, y) => momentOf(x) - momentOf(y));
       const answers = [...new Set(seen.flatMap((r) => r.people))];
       if (answers.length) live = { ...none, answer: answers.join(", "), answers, source: "score", atMs: first };
     } else if (pool.length) {

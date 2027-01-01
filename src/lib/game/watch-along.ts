@@ -203,7 +203,7 @@ export const LIVE_SHOW_SHARE = 0.7;
 
 /** A guess at a slot's show without its ads: 47 minutes of each 60, the long end, so the guess errs to fewer ads (behind, never ahead). */
 export const guessCopyMs = (slotMs: number): number => Math.floor((slotMs / 60_000) * (47 / 60)) * 60_000;
-const holdMs = (slotMs: number) => (slotMs > 90 * 60_000 ? 8 : 6) * 60_000;
+export const holdMs = (slotMs: number) => (slotMs > 90 * 60_000 ? 8 : 6) * 60_000;
 /** The shortest a copy can be of its slot (40% ads): a length typed under this is a slip. */
 export const COPY_LEAST = 0.6;
 export const copyTooShort = (copyMs: number, slotMs: number): boolean => copyMs < slotMs * COPY_LEAST;
@@ -240,6 +240,10 @@ export interface Watcher {
   at: number;
   running: boolean;
   ad: boolean;
+  /** What's known of their copy, where anything is: how long it is, or, on the airing itself, how long that had been on as this was read (two-copies.ts: how far
+   *  apart two people are goes by the airing). */
+  copy?: number | null;
+  aired?: number | null;
 }
 
 /** Someone who was on it a moment ago and never closed it: heard from `agoMs` ago. `pausedAt`: their clock stood there (a paused watch

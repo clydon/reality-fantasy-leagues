@@ -3,7 +3,6 @@
 import { glanceCats, nowFor } from "@/lib/sports/categories-view";
 import { CategoryStrip } from "../sports/categories";
 import { stakeWords } from "@/lib/sports/game-glance";
-import { startWord } from "@/lib/sports/make-game";
 import { countsOf } from "@/lib/sports/fantasy";
 import { CountsLine } from "../sports/counts";
 import { bySlots, slotsFor, slotWord } from "./slot-words";
@@ -19,15 +18,14 @@ import { matchSlots } from "@/lib/lineup-slots";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { PriceEnd } from "./price-end";
 import { Check, ChevronDown, ChevronRight, EyeOff, Lock, Trophy } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { moves as moveWrites, type GameView, type TableRow, type WaiverWeek } from "../data";
+import { type GameView, type TableRow, type WaiverWeek } from "../data";
+import { CaptainDoor, CaptainTag, timesSay } from "../ui/captain";
 import type { ShowData } from "../screens/show-space";
 import { Avatar, Faces } from "../ui/bars";
 import { FitLine, FitName } from "../ui/fit-line";
 import { ordinal } from "../games";
 import { Btn, Chip } from "../ui/parts";
 import { Segmented } from "../settings/controls";
-import { toast } from "../ui/toast";
 import { signed } from "./lineup-sheet";
 import { hurtWord } from "@/lib/sports/lineup-words";
 import { castName, faceIn, first, openMoves } from "./moves";
@@ -590,34 +588,14 @@ export function waiverLine(ww: WaiverWeek | undefined, g: GameView, when: (iso: 
 // ---------- your team ----------
 
 /** Your castaways (or players): each a face, how they stand, their points so far in this game; a face opens them. */
-/** A multiplier as a person reads it: 2, 1½. */
-const timesSay = (x: number) => (Number.isInteger(x) ? String(x) : Number.isInteger(x * 2) ? `${Math.floor(x) || ""}½` : String(x));
-
 export function YourTeam({ g, words, onFace, onSheet, held = false, league = null, noCounts = false }: { g: GameView; words: ShowData["words"]; onFace: (id: string) => void; onSheet: () => void; held?: boolean; league?: string | null; noCounts?: boolean }) {
   const r = g.you;
-  // BACKLOG 471 (13): a whole team's captain (a sport's draft where everyone counts: no lineup), named here until the game starts,
-  // one tap on whoever you want, with Undo; their points shown as they count.
+  // BACKLOG 471 (13), 1186: a whole team's captain (everyone counts, or the best few: no lineup): their points shown as they count. Changed under the team (ui/captain.tsx).
   const cap = !g.lineup && g.twists?.captain?.epId ? g.twists.captain : null;
   // A sport's categories game scores no points (lane 6 S4): each player's stat line, never a column of zeros or a total.
   const cats = !!g.categories;
   // What its points are ("Fantasy points, Half PPR"); a game on one matchup says it over everyone's teams (one-matchup.tsx).
   const counts = noCounts ? null : countsOf(league, g.scoring);
-  const client = useQueryClient();
-  const [naming, setNaming] = useState<string | null>(null);
-  const nameCaptain = async (id: string, undoing = false) => {
-    if (!cap || !r || naming) return;
-    const was = cap.castawayId;
-    setNaming(id);
-    try {
-      await moveWrites.captain(g.leagueId, cap.epId!, r.playerId, id);
-      await client.invalidateQueries({ queryKey: ["new-design"] });
-      if (!undoing && was && was !== id) toast(`${castName(faceIn(g, id), g)} is your captain`, { undo: () => void nameCaptain(was, true), label: "Undo" });
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "Couldn't name your captain");
-    } finally {
-      setNaming(null);
-    }
-  };
   if (!r || !r.team.length) return null;
   // A game with a lineup (Weekly Lineup, best ball: the table's weeks): only who started scores, so each number is what they scored
   // for you as a starter, with what they scored on the bench beside it, and the numbers add up to your total (the bench's truth
@@ -662,11 +640,6 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
         </p>
       )}
       {spent !== undefined && <p data-team-spent className="-mt-1 mb-0.5 text-detail font-semibold">Spent {spent} of {prices!.budget}</p>}
-      {cap && (
-        <p className="-mt-1 mb-1 text-detail text-muted-foreground" data-team-key>
-          {cap.open ? `Your captain scores ${timesSay(cap.times)}×: change it until ${startWord(league)}.` : `Your captain scores ${timesSay(cap.times)}×.`}
-        </p>
-      )}
       {(lineup || benchCol) && !held && !cats && (
         <div aria-hidden className="flex justify-end gap-2 pb-1.5 pt-1 text-[12px] font-extrabold uppercase leading-[1.2] tracking-[0.06em] text-muted-foreground" data-team-heads>
           <span className="w-16 text-right">{best ? "Counted" : "Points"}</span>
@@ -679,16 +652,14 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
           if (!c) return null;
           const yours = r.team.includes(id);
           const paid = prices?.paid[id];
+          // The captain wears the ×2 and says so in their line; a whole team's says it under the points too, for they're shown as they count.
           const isCap = !c.left && !!g.twists?.captain && (!!g.lineup || !!cap) && g.twists.captain.castawayId === id;
-          // A whole team's captain says it beside the name (C) and under the points; a lineup's in the line, as before.
-          const captain = isCap && !cap ? `Captain ×${g.twists!.captain!.times}` : null;
+          const captain = isCap ? "Captain" : null;
           const rate = best && yours && r.weeks.length ? `counted ${weeksCounted.get(id) ?? 0} of ${r.weeks.length}` : null;
           // A position every player shares (golf's one: "G") says nothing (lane 6 part 25), nor does a sport's "Still in".
           const line = !yours ? "No longer on your team" : c.left ? (c.out ? `Out · ${epName(words, c.out, "tag")}` : "Out") : [captain, oneRole ? null : c.role, c.tribe?.name, rate].filter(Boolean).join(" · ") || (league ? null : "Still in");
-          // A whole team's captain: their points as they count (times the captain's multiplier).
-          const points = lineup ? (counted.get(id) ?? 0) : (c.points ?? 0) * (isCap && cap ? cap.times : 1);
-          // Before kickoff, anyone else on your team can be made captain in one tap (nothing's scored yet: the tap takes the points' place).
-          const offer = !!cap?.open && yours && !c.left && !isCap && !held;
+          // A whole team's captain: their points as they count (the weeks they were captain multiplied).
+          const points = lineup ? (counted.get(id) ?? 0) : (cap?.made?.[id] ?? c.points ?? 0);
           // BACKLOG 471 (the user, 2026-12-13): their projection, as it counts (a captain's times): before the game in the points' place,
           // while it's played under the points so far, after it how they did against it ("it adds an unwritten trust level").
           const proj = yours && c.projected != null ? Math.round(c.projected * (isCap && cap ? cap.times : 1) * 10) / 10 : null;
@@ -704,6 +675,7 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
               <button type="button" data-door-cast={id} onClick={() => onFace(id)} className="nd-press flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left">
                 <span className="relative flex-none">
                   <Face src={c.photo} name={c.name} out={c.knocked || !yours} className="size-10 flex-none rounded-[2px] text-row" />
+                  {isCap && <CaptainTag times={g.twists!.captain!.times} />}
                   {best && !held && countedLast.has(id) && (
                     <i data-team-counted={lastWeek!.episode} className="absolute -bottom-1 -right-1 grid size-[18px] place-items-center rounded-full bg-good not-italic text-good-foreground ring-2 ring-background">
                       <Check className="size-3" strokeWidth={3.5} aria-label={`Counted in ${epName(words, lastWeek!.episode, "short")}`} />
@@ -718,13 +690,8 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                     {league && c.number && <span className="type-num flex-none text-detail font-normal text-muted-foreground">#{c.number}</span>}
                     {/* Ruled out before it starts, said where you'd look for him (the live test of 12-22: a drafted player who was out said nothing). */}
                     {league && yours && unplayed && ruledOut(c.hurt) && <span data-team-out className="flex-none text-detail font-bold text-live">{ruledOut(c.hurt)}</span>}
-                    {isCap && cap && (
-                      <span data-team-captain className="type-kicker flex-none rounded-[2px] bg-foreground px-1 leading-[16px] text-background" aria-label="captain">
-                        C
-                      </span>
-                    )}
                   </b>
-                  {(line || (offer && proj !== null)) && <small className="block text-detail text-muted-foreground">{offer && proj !== null ? [line, `proj ${fmt(proj)}`].filter(Boolean).join(" · ") : line}</small>}
+                  {line && <small data-team-captain={isCap || undefined} className="block text-detail text-muted-foreground">{line}</small>}
                   {/* One game, over, and he never got in it (the live test of 12-22: a bare 0 beside a coach's decision). Football's box score leaves out
                       whoever did nothing it counts, so it says only that (SPORTS-NOTES: a missing line isn't who sat). */}
                   {!held && yours && league && oneWeek && g.over && c.didntPlay && <small data-team-sat className="block text-detail text-foreground/85">{league.startsWith("football/") ? "No stats" : "Didn’t play"}</small>}
@@ -740,7 +707,7 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                 </span>
                 {paid ? (
                   <PriceEnd points={points} paid={paid} />
-                ) : offer || cats ? null : (
+                ) : cats ? null : (
                   <span className={`flex flex-none flex-col items-end ${lineup ? "min-w-16" : ""}`}>
                     <span className={`type-num text-num leading-none ${held || unplayed || projWhen === "before" ? "text-muted-foreground" : ""}`} data-team-points={held ? "held" : unplayed ? "to come" : points}>
                       {held || unplayed ? "–" : projWhen === "before" ? fmt(proj!) : fmt(points)}
@@ -752,27 +719,16 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                         {`${points >= proj! ? "+" : "−"}${fmt(Math.abs(Math.round((points - proj!) * 10) / 10))} vs proj`}
                       </small>
                     )}
-                    {isCap && cap && !held && projWhen === null && <small className="mt-1 text-detail leading-none text-muted-foreground">{`${timesSay(cap.times)}× as captain`}</small>}
+                    {isCap && cap && !held && oneWeek && !unplayed && projWhen === null && <small className="mt-1 text-detail leading-none text-muted-foreground">{`×${timesSay(cap.times)} as captain`}</small>}
                   </span>
                 )}
-                {benchCol && !offer && !cats && (
+                {benchCol && !cats && (
                   // What they scored while you sat them: lit when it beat what they scored as a starter (a call that cost you).
                   <span className={`type-num w-[4.5rem] flex-none text-right text-num-row leading-none ${bench > points && !held && !best ? "text-foreground" : "text-muted-foreground"}`} data-team-bench={held ? "held" : bench} aria-label={held ? undefined : best ? `${fmt(bench)} that didn't count` : `${fmt(bench)} on the bench`}>
                     {held ? "–" : best && bench === 0 ? "" : fmt(bench)}
                   </span>
                 )}
               </button>
-              {offer && (
-                <button
-                  type="button"
-                  data-make-captain={id}
-                  disabled={!!naming}
-                  onClick={() => void nameCaptain(id)}
-                  className="nd-press inline-flex h-11 flex-none items-center rounded-[3px] px-3 text-body-small font-semibold outline-1 -outline-offset-1 outline-edge disabled:opacity-60"
-                >
-                  {naming === id ? "Naming…" : "Make captain"}
-                </button>
-              )}
             </li>
           );
         })}
@@ -791,13 +747,15 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
           </li>
         )}
       </ul>
+      {!g.over && !held && <CaptainDoor g={g} words={words} like="week" />}
     </section>
   );
 }
 
 // ---------- the matchup sheet's body ----------
 
-type Line = { id: string; points: number; why: string[] };
+type Line = { id: string; points: number; why: string[]; /** Their captain: how many times over (`points` has it in). */ captain?: number };
+type Cap = { id: string; times: number } | null;
 
 /** Who `pid` played in week `n`, and what each side shows: played (each side's lines and bench), locked (who started, who sat),
  *  or still to lock (yours as it stands; theirs their whole team, unsplit, since a split would give the lineup away). Any seat's
@@ -820,8 +778,21 @@ export function matchupOf(g: GameView, pid: string, n: number) {
     if (wk?.locked) return wk.a === id ? wk.locked.a : wk.b === id ? wk.locked.b : null;
     return null;
   };
+  // Each side's captain, wherever its lineup shows (BACKLOG 1186): as it counted, as it locked, or yours as it stands.
+  const capOf = (id: string | null | undefined, w: TableRow["weeks"][number] | null): Cap => {
+    if (w) return w.captain ?? null;
+    const times = g.twists?.captain?.times ?? g.page.facts.captainTimes;
+    if (!id || !times) return null;
+    const named =
+      g.locked?.episode === n && id === g.playerId ? g.locked.captains?.mine
+      : g.locked?.episode === n && pid === g.playerId && id === g.matchups?.next?.opponent ? g.locked.captains?.theirs
+      : wk?.locked?.captains ? (wk.a === id ? wk.locked.captains.a : wk.b === id ? wk.locked.captains.b : null)
+      : id === g.playerId && g.twists?.captain?.episode === n ? g.twists.captain.castawayId
+      : null;
+    return named ? { id: named, times } : null;
+  };
   const stand = next?.stand ?? (wk && !wk.b ? wk.stand : null) ?? (sq?.result?.median ? "median" : null);
-  return { a, b, sq, wa, wb, played, lockA: lockedOf(a?.playerId), lockB: lockedOf(b?.playerId), next, stand, quiet: played && !sq?.result };
+  return { a, b, sq, wa, wb, played, lockA: lockedOf(a?.playerId), lockB: lockedOf(b?.playerId), capA: capOf(a?.playerId, wa), capB: capOf(b?.playerId, wb), next, stand, quiet: played && !sq?.result };
 }
 
 /** A sport's week: each starter at his own game (a lineup with positions). */
@@ -906,9 +877,10 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
   const live = sport && m.a?.you && !m.played && g.weekLive?.episode === n ? g.weekLive : null;
   const counted = m.played || !!live;
   const [lens, setLens] = useState<"proj" | "actual">(counted ? "actual" : "proj");
+  const withCap = (x: SideLines, cap: Cap): SideLines => (cap && x.starters ? { ...x, starters: x.starters.map((l) => (l.id === cap.id ? { ...l, captain: cap.times } : l)) } : x);
   const withLive = (x: SideLines, total: number | null): SideLines => (live && x.starters ? { ...x, starters: x.starters.map((l) => ({ ...l, points: live.players[l.id]?.points ?? 0 })), total } : x);
-  const A = withLive(sideLines(g, m.a, m.wa, m.lockA, n, m.played, m.sq?.result?.us ?? m.sq?.points ?? null), live?.you ?? null);
-  const B0 = withLive(sideLines(g, m.b, m.wb, m.lockB, n, m.played, m.sq?.result?.them ?? null), live?.them ?? null);
+  const A = withCap(withLive(sideLines(g, m.a, m.wa, m.lockA, n, m.played, m.sq?.result?.us ?? m.sq?.points ?? null), live?.you ?? null), m.capA);
+  const B0 = withCap(withLive(sideLines(g, m.b, m.wb, m.lockB, n, m.played, m.sq?.result?.them ?? null), live?.them ?? null), m.capB);
   // Theirs partly secret (lane 6 part 9): no bench, which would hold the starters still to kick off.
   const B = !m.played && g.locked?.episode === n && g.locked.hidden ? { ...B0, bench: null } : B0;
   const all = [A, B].flatMap((s) => [...(s.starters ?? []), ...(s.bench ?? [])]);
@@ -1144,7 +1116,10 @@ function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, la
               <li key={l.id}>
                 <button type="button" data-door-cast={l.id} onClick={() => onFace(l.id)} className={`nd-press flex min-h-11 w-full flex-col justify-center border-t border-border py-1.5 text-left ${dim ? "text-muted-foreground" : ""}`}>
                   <span className="flex w-full items-center gap-1.5">
-                    <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-7 flex-none rounded-[2px] text-[12px]" />
+                    <span className="relative block size-7 flex-none overflow-hidden rounded-[2px]">
+                      <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-7 text-[12px]" />
+                      {l.captain && <CaptainTag times={l.captain} size="small" />}
+                    </span>
                     <span className={`min-w-0 flex-1 ${caps ? `font-semibold ${dim ? "text-detail" : "text-row"}` : "text-body-small font-semibold"}`}>
                       <FitName px={caps ? (dim ? 13 : 15) : 14}>{castName(c, g)}</FitName>
                     </span>
@@ -1162,7 +1137,7 @@ function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, la
                       )}
                     </span>
                   )}
-                  {played && l.why.length > 0 && <span className="mt-1 line-clamp-2 text-[12px] leading-tight text-muted-foreground">{l.why.join(", ")}</span>}
+                  {(l.captain || (played && l.why.length > 0)) && <span className="mt-1 line-clamp-2 text-[12px] leading-tight text-muted-foreground">{[...(l.captain ? ["Captain"] : []), ...(played ? l.why : [])].join(", ")}</span>}
                 </button>
               </li>
             );
@@ -1419,6 +1394,8 @@ export function PersonSeason({ g, r, words, sport, at = null, onMatchup, onWeek,
                         ) : (
                           <span className="text-muted-foreground/50">·</span>
                         )}
+                        {/* Whose points counted double that week, as it's worn on a face. */}
+                        {x?.start && w.captain?.id === id && <CaptainTag times={w.captain.times} size="small" />}
                         {c?.out === w.episode && <i aria-label="went home" className="pointer-events-none absolute right-0.5 top-1 size-1.5 rounded-full bg-live" />}
                       </td>
                     );
@@ -1683,12 +1660,15 @@ function PairRow({ g, p, max, played, onCompare, proj = false, lens = "actual", 
             <span className={`block text-row font-semibold leading-tight [overflow-wrap:anywhere] ${win && win !== k && settled && numbers ? "text-muted-foreground" : ""}`}>{castName(c, g)}</span>
             {p.slot === "Flex" && c?.role && <span className="block text-badge font-bold text-muted-foreground">{slotWord(c.role.toUpperCase())}</span>}
           </span>
-          <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-7 flex-none rounded-[2px] text-[12px]" />
+          <span className="relative block size-7 flex-none overflow-hidden rounded-[2px]">
+            <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-7 text-[12px]" />
+            {l.captain && <CaptainTag times={l.captain} size="small" />}
+          </span>
         </span>
         {/* His number first (the check: "#17 23.7" read as two numbers side by side), then the line, broken only between its parts. */}
-        {(line || c?.number) && (
+        {(line || c?.number || l.captain) && (
           <span className={`mt-0.5 w-full text-[12px] leading-snug text-muted-foreground ${end ? "text-left" : "text-right"}`} data-pair-line={lens}>
-            {[c?.number ? `#${c.number}` : null, ...(line ? line.split(" · ") : [])].filter(Boolean).map((part, i, all) => (
+            {[l.captain ? "Captain" : null, c?.number ? `#${c.number}` : null, ...(line ? line.split(" · ") : [])].filter(Boolean).map((part, i, all) => (
               // Each part kept whole, its dot after it, so a wrapped line never starts with one.
               <span key={i}>
                 <span className="whitespace-nowrap">{`${part}${i < all.length - 1 ? " ·" : ""}`}</span>{" "}

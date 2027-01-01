@@ -16,6 +16,7 @@ import {
   type Viewer,
 } from "@/lib/game/live-results";
 import type { KnownMinute } from "@/lib/game/told-night";
+import { placeFor, placeSql, type Where } from "@/lib/game/two-copies";
 import { LATE_MS } from "@/lib/game/watch-along";
 import type { PoolClient } from "pg";
 import { asKnown } from "./known-rules";
@@ -25,6 +26,7 @@ import { whoIsIn } from "@db/who-is-in.js";
 import { teamThere, toCome } from "./came-in";
 import { sharesSql } from "./guard";
 import { frozenForChecks } from "./request-once";
+import { stampOf } from "./whose-copy";
 
 // Community scoring, the read (docs/PLAN-community-scoring.md; the rules are src/lib/game/live-results.ts; migrations 0457,
 // 0458). Watch along's poll (watch-along.ts watchRead) carries what reaches you when it asks (`rv`): the couch's results (from
@@ -42,6 +44,8 @@ export interface LiveView {
   at: number;
   session: string | null;
   end: number;
+  /** What's known of your copy (two-copies.ts): where on your clock a minute of somebody else's is. */
+  where: Where;
 }
 
 interface TapRow {
@@ -61,6 +65,9 @@ interface TapRow {
   votes: number | null;
   user_id: string;
   runtime_ms: number;
+  copy_ms: number | null;
+  aired_ms: number | null;
+  beside: boolean;
   mode: "stream" | "live";
   confirmed_at: Date;
   taken_back_at: Date | null;
@@ -153,17 +160,18 @@ export async function minutesScored(me: string, seasonId: string, n: number, cou
 /**
  * A couch's results on an episode (none: yours alone), as the rules read them, and who added each by name: the taps you may see,
  * or with `all` every tap on the couch's (the write's agreeing: the same result is one, whoever can see whose taps).
+ * With `where`, somebody else's tap is at its minute on your clock (two-copies.ts placeFor); without, each at its own.
  */
 export async function couchResults(
   seasonId: string,
   n: number,
   couchId: string | null,
   me: string,
-  opts: { db?: Pick<PoolClient, "query">; all?: boolean; session?: string | null } = {}
+  opts: { db?: Pick<PoolClient, "query">; all?: boolean; session?: string | null; where?: Where } = {}
 ): Promise<{ results: LiveResult[]; names: Map<string, string> }> {
   const { rows } = await (opts.db ?? pool).query<TapRow>(
     `SELECT r.id, r.entry, r.kind, r.moment, r.method, r.people, r.segment, r.slot, r.units, r.group_name, r.on_people, r.on_moment, r.member, r.votes,
-            t.user_id, t.runtime_ms, t.mode, t.confirmed_at, t.taken_back_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
+            t.user_id, t.runtime_ms, t.copy_ms, t.aired_ms, ${TAP_TOGETHER} AS beside, t.mode, t.confirmed_at, t.taken_back_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
        FROM live_results r
        JOIN live_result_taps t ON t.result_id = r.id
        -- (A tap of somebody who's deleted their account counts as it did, with no name to it: gone.ts.)
@@ -179,7 +187,8 @@ export async function couchResults(
       id: r.id, entry: r.entry, kind: r.kind, moment: r.moment, method: r.method, people: r.people, segment: r.segment, slot: r.slot, units: r.units,
       group: r.group_name, on: r.on_people, onMoment: r.on_moment, member: r.member, votes: r.votes, taps: [],
     };
-    res.taps.push({ userId: r.user_id, at: r.runtime_ms, mode: r.mode, confirmedAt: new Date(r.confirmed_at).getTime(), takenBack: !!r.taken_back_at });
+    const at = !opts.where || r.user_id === me || r.beside ? r.runtime_ms : placeFor(stampOf(r.runtime_ms, r), opts.where);
+    res.taps.push({ userId: r.user_id, at, ...(at !== r.runtime_ms ? { minute: r.runtime_ms } : {}), mode: r.mode, confirmedAt: new Date(r.confirmed_at).getTime(), takenBack: !!r.taken_back_at });
     byId.set(r.id, res);
   }
   return { results: [...byId.values()], names };
@@ -195,10 +204,10 @@ const MARK_SEEN = `r.season_id = $1 AND r.episode = $2 AND t.user_id <> $4 AND (
  * every couch; only the time crosses): their results as the rules read them, for markTimes. Who marked them isn't read (a tap's
  * person is blank here), so nothing of them can leave the server but a time; a couch's own reach it as the couch's (couchResults).
  */
-export async function markResults(seasonId: string, n: number, couchId: string | null, me: string): Promise<LiveResult[]> {
-  const { rows } = await pool.query<Omit<TapRow, "user_id" | "name">>(
+export async function markResults(seasonId: string, n: number, couchId: string | null, me: string, where: Where): Promise<LiveResult[]> {
+  const { rows } = await pool.query<Omit<TapRow, "user_id" | "name" | "beside">>(
     `SELECT r.id, r.entry, r.kind, r.moment, r.method, r.people, r.segment, r.slot, r.units, r.group_name, r.on_people, r.on_moment, r.member, r.votes,
-            t.runtime_ms, t.mode, t.confirmed_at, t.taken_back_at
+            t.runtime_ms, t.copy_ms, t.aired_ms, t.mode, t.confirmed_at, t.taken_back_at
        FROM live_results r JOIN live_result_taps t ON t.result_id = r.id
       WHERE ${MARK_SEEN} AND t.taken_back_at IS NULL`,
     [seasonId, n, couchId, me]
@@ -209,7 +218,7 @@ export async function markResults(seasonId: string, n: number, couchId: string |
       id: r.id, entry: r.entry, kind: r.kind, moment: r.moment, method: r.method, people: r.people, segment: r.segment, slot: r.slot, units: r.units,
       group: r.group_name, on: r.on_people, onMoment: r.on_moment, member: r.member, votes: r.votes, taps: [],
     };
-    res.taps.push({ userId: "", at: r.runtime_ms, mode: r.mode, confirmedAt: new Date(r.confirmed_at).getTime() });
+    res.taps.push({ userId: "", at: placeFor(stampOf(r.runtime_ms, r), where), mode: r.mode, confirmedAt: new Date(r.confirmed_at).getTime() });
     byId.set(r.id, res);
   }
   return [...byId.values()];
@@ -341,9 +350,9 @@ async function researchSeen(
  * marks from outside your couch where there are any (W6: "Marked at 31:05 by someone", never who).
  */
 export async function liveResultsRead(userId: string, seasonId: string, n: number, couchId: string | null, view: LiveView): Promise<LiveSeen[]> {
-  const [{ results, names }, research] = await Promise.all([couchResults(seasonId, n, couchId, userId, { session: view.session }), researchFacts(seasonId, n)]);
+  const [{ results, names }, research] = await Promise.all([couchResults(seasonId, n, couchId, userId, { session: view.session, where: view.where }), researchFacts(seasonId, n)]);
   if (!results.length && !research?.length) return [];
-  const others = research?.length ? await markResults(seasonId, n, couchId, userId) : [];
+  const others = research?.length ? await markResults(seasonId, n, couchId, userId, view.where) : [];
   const [marks, answered, together, ctx] = await Promise.all([
     results.length
       ? pool.query<{ result_id: string; revealed_at: Date | null; hidden_at: Date | null }>(
@@ -375,24 +384,27 @@ export async function liveResultsRead(userId: string, seasonId: string, n: numbe
  * taken back, and when your clock passes one (each placed result reaches you 30 s past one of their moments).
  */
 export async function liveResultsVersion(userId: string, seasonId: string, n: number, couchId: string | null, view: LiveView): Promise<string> {
+  // A tap's moment on your clock, as the read places it.
+  const theirs = placeSql(view.where, { at: "t.runtime_ms", copy: "t.copy_ms", aired: "t.aired_ms" });
+  const place = `CASE WHEN t.user_id = $4 OR ${TAP_TOGETHER} THEN t.runtime_ms ELSE ${theirs} END`;
   const { rows } = await pool.query<{ taps: string; marks: string; rmarks: string; ends: string; over: boolean; research: string; others: string }>(
     `SELECT
        (SELECT concat_ws(':', count(*), count(DISTINCT r.id),
-                 count(*) FILTER (WHERE t.taken_back_at IS NULL AND t.runtime_ms + CASE WHEN t.user_id = $4 OR ${TAP_TOGETHER} THEN 0 ELSE $7::int END <= $6::int),
+                 count(*) FILTER (WHERE t.taken_back_at IS NULL AND ${place} + CASE WHEN t.user_id = $4 OR ${TAP_TOGETHER} THEN 0 ELSE $7::int END <= $6::int),
                  extract(epoch FROM max(t.confirmed_at)), extract(epoch FROM max(t.taken_back_at)))
           FROM live_results r JOIN live_result_taps t ON t.result_id = r.id WHERE ${ON_EPISODE} AND ${TAP_SEEN}) AS taps,
        (SELECT concat_ws(':', count(*), extract(epoch FROM max(greatest(m.revealed_at, m.hidden_at))))
           FROM live_result_marks m JOIN live_results r ON r.id = m.result_id WHERE m.user_id = $4 AND ${ON_EPISODE}) AS marks,
        (SELECT concat_ws(':', count(*), extract(epoch FROM max(greatest(m.revealed_at, m.hidden_at))))
           FROM live_research_marks m WHERE m.season_id = $1 AND m.episode = $2 AND m.user_id = $4) AS rmarks,
-       (SELECT count(*) FROM (SELECT max(t.runtime_ms) FILTER (WHERE t.taken_back_at IS NULL) AS last
+       (SELECT count(*) FROM (SELECT max(${place}) FILTER (WHERE t.taken_back_at IS NULL) AS last
           FROM live_results r JOIN live_result_taps t ON t.result_id = r.id WHERE ${ON_EPISODE} AND ${TAP_SEEN} AND r.segment IS NOT NULL GROUP BY r.segment) s
          WHERE s.last + $7::int <= $6::int) AS ends,
        ($6::int >= $8::int) AS over,
        (SELECT md5(coalesce(string_agg(concat_ws(':', kind, castaway_name, event_type, method), ';' ORDER BY kind, castaway_name, event_type, method), ''))
           FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND kind IN ('event', 'elimination', 'noexit')) AS research,
        (SELECT concat_ws(':', count(*), count(*) FILTER (WHERE o.last + $7::int <= $6::int), extract(epoch FROM max(o.changed)))
-          FROM (SELECT max(t.runtime_ms) FILTER (WHERE t.taken_back_at IS NULL) AS last, max(greatest(t.confirmed_at, t.taken_back_at)) AS changed
+          FROM (SELECT max(${theirs}) FILTER (WHERE t.taken_back_at IS NULL) AS last, max(greatest(t.confirmed_at, t.taken_back_at)) AS changed
                   FROM live_results r JOIN live_result_taps t ON t.result_id = r.id
                  WHERE ${MARK_SEEN} AND EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = $1 AND d.episode_number = $2 AND d.status = 'accepted'
                          AND d.kind IN ('event', 'elimination', 'noexit'))

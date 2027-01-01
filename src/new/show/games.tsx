@@ -754,7 +754,9 @@ function StartRow({ show }: { show: ShowData }) {
   const h = show.header;
   const over = !!h && (h.status === "completed" || (!!h.episodeCount && show.latestAired >= h.episodeCount && !show.upNext));
   const opts = useStartOptions(h?.seasonId ?? null, show.couch?.id ?? null, null, over);
-  const finished = (show.play ?? []).find((g) => !g.solo);
+  // (One with secret traitors isn't a game to start any more: BACKLOG 1165.)
+  const ours = (show.play ?? []).filter((g) => !g.solo);
+  const finished = ours.find((g) => !g.page?.facts.roles);
   const next = opts.data?.nextSeason ?? null;
   // A season that's over is still a game at your own pace (docs/PLAN-own-pace-games.md), and its next season Play it again.
   if (over) {
@@ -772,7 +774,7 @@ function StartRow({ show }: { show: ShowData }) {
             <small className="block text-detail leading-snug text-muted-foreground">Pick before each episode, reveal after. Anyone on the couch joins from wherever they are.</small>
           </span>
         </button>
-        {next && (
+        {next && (finished || !ours.length) && (
           <button
             type="button"
             data-start-row="again"

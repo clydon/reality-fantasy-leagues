@@ -193,7 +193,7 @@ export interface BoardAsk {
 }
 /** What a part is drawn as, and from what. */
 export type Draw =
-  | { as: "team"; each: number; play: number; best: boolean; priced: boolean; lead: string; beside: Beside | null }
+  | { as: "team"; each: number; play: number; best: boolean; priced: boolean; /** One of them is captain: how many times over they score. */ captain?: number; lead: string; beside: Beside | null }
   | { as: "places"; tiles: { label: string; n: number }[]; start: number; lead: string; beside: Beside[] }
   | { as: "picks"; n: number; ask: string | null; lead: string }
   | { as: "asks"; asks: BoardAsk[]; more: number; bank: { start: number; bonus: number; each: string } | null; n: number; lead: string | null }
@@ -317,7 +317,7 @@ function hold(s: Spec, se: BoardSeason, f: BoardFacts): Cell {
     }
     const lead = best ? "best count" : sit ? `${play === 1 ? "plays" : "play"}${each}` : "on your team";
     const beside = best ? { n: size, says: "on your team" } : sit ? { n: sit, says: sit === 1 ? "sits" : "sit" } : null;
-    return whole("team", { as: "team", each: size, play, best, priced: has(s.get.budget), lead, beside });
+    return whole("team", { as: "team", each: size, play, best, priced: has(s.get.budget), ...(has(s.score?.captain) ? { captain: s.score.captain.times } : {}), lead, beside });
   }
   if (kind === "pick") {
     const n: number = s.get.each ?? 1;
@@ -450,7 +450,6 @@ export function cellsOf(s: Spec, se: BoardSeason, f: BoardFacts = {}): Cell[] {
   const top: Cell[] = [hold(s, se, f), { id: "win", w: 6, over: "To win", name: win.name, draw: win.draw }, { id: "due", w: 6, over: "Due", name: dueSays(s, f), draw: { as: "due" } }];
   const small: Cell[] = [];
   const put = (id: CellId, name: string, draw: Draw, w: 4 | 12 = 4) => small.push({ id, w, name, draw, ...(w === 12 ? { whole: true } : {}) });
-  const eachPart = once(s) ? "" : `, each ${se.part}`;
 
   if (has(st.roles)) put("roles", `${st.roles.count} ${rolesSay(st.roles)}`, { as: "masks", n: Math.min(3, st.roles.count) });
   if (kind === "pick" && st.lives) put("lives", st.lives === 1 ? "One life" : "Lives", { as: "hearts", n: st.lives });
@@ -459,7 +458,7 @@ export function cellsOf(s: Spec, se: BoardSeason, f: BoardFacts = {}): Cell[] {
   if (st.buyback) put("buyback", "Way back in", { as: "back" });
   if (kind === "draft" && has(s.get.budget)) put("cap", s.get.budget.trade ? "Prices move" : s.get.order === "auction" ? "To bid with" : "To spend", s.get.budget.trade ? { as: "prices" } : { as: "money", n: s.get.budget.total ?? 100 });
   if (has(st.bounty)) put("bounty", "Get theirs out", { as: "bounty", points: st.bounty.points });
-  if (has(st.captain)) put("captain", `Captain${eachPart}`, { as: "captain", times: st.captain.times });
+  if (has(st.captain)) put("captain", "Captain", { as: "captain", times: st.captain.times });
   if (has(st.twist)) put("twist", `Twist each ${se.part}`, { as: "twist" });
   const right = allRight(s);
   if (right) put("odds", right.n > 2 ? "All right" : "Both right", { as: "right", ...right });

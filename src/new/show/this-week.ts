@@ -405,7 +405,7 @@ function cardOf(g: GameView, c: WeekContext): WeekCard | null {
       state = "";
       tone = "due";
     } else if (g.lineup && !g.lineup.set) {
-      state = g.lineup.captainless ? "Nobody is your captain" : g.lineup.carried ? "Your lineup isn't set · last week's stands in till then" : "Your lineup isn't set";
+      state = g.lineup.carried ? "Your lineup isn't set · last week's stands in till then" : "Your lineup isn't set";
       tone = due ? "due" : "plain";
     } else if (g.lineup?.set && g.lineup.games && g.lineup.starters.some((id) => g.lineup!.games![id]?.bye)) {
       // Round e3n: a starter whose team has no game this week isn't set: said by name.

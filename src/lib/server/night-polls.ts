@@ -6,6 +6,7 @@ import { canSay, nightPolls, stillAsked, type Given, type NightPoll } from "@/li
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { kindOfShow } from "@/lib/game/sip/own";
 import { LATE_MS, MAX_RUNTIME_MS } from "@/lib/game/watch-along";
+import { tapOf } from "@/lib/sports/late";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { episodeFacts, seasonBook } from "./calls";
 import { SHOWN } from "./came-in";
@@ -16,6 +17,7 @@ import { PERSON_NAME_SQL } from "./person-name";
 import { DEFAULT_RUNTIME_MIN, seasonSchedules } from "./schedule";
 import { heardBy } from "./sip";
 import { watchAccess } from "./watch-along";
+import { keptOf, placeOn, readerOf, stampOf, type Reader } from "./whose-copy";
 
 // The polls a night of a show asks, the server (docs/PLAN-show-nights.md step 1; the questions and when they're due: src/lib/game/night-polls.ts; migration 0545). They come with the
 // watch along's own read of its calls (show-calls.ts callsRead `polls`), so an open one asks for nothing more, and a new answer moves the couch's room as a line does (night.ts).
@@ -113,14 +115,14 @@ export const shutOf = (v: unknown): Set<string> => new Set((typeof v === "string
 /**
  * The night's as this person may see them from where they are (`at`, ms in), and the next moment of theirs somebody's late word reaches them. `couch`: the one they're watching with, or none.
  */
-export async function pollsRead(user: Pick<SessionUser, "id">, seasonId: string, n: number, couch: string | null, q: { at: number; seen: boolean; shut: ReadonlySet<string> }): Promise<PollsRead & { next: number[] }> {
+export async function pollsRead(user: Pick<SessionUser, "id">, seasonId: string, n: number, couch: string | null, q: { at: number; seen: boolean; shut: ReadonlySet<string>; where: Reader }): Promise<PollsRead & { next: number[] }> {
   const polls = await nightFor(seasonId, n);
   if (!polls.length) return { polls: [], people: [], next: [] };
   const [, { rows }] = await Promise.all([
     castFor(seasonId, n),
     // (Somebody watching privately, or who has it off their shows since, is theirs to see alone.)
-    pool.query<{ poll: string; user_id: string; name: string; answer: string; asked_ms: number; at_ms: number }>(
-      `SELECT a.poll, a.user_id, ${PERSON_NAME_SQL("u")} AS name, a.answer, a.asked_ms, a.at_ms FROM night_poll_answers a JOIN "user" u ON u.id = a.user_id
+    pool.query<{ poll: string; user_id: string; name: string; answer: string; asked_ms: number; at_ms: number; copy_ms: number | null; aired_ms: number | null; said_at: Date }>(
+      `SELECT a.poll, a.user_id, ${PERSON_NAME_SQL("u")} AS name, a.answer, a.asked_ms, a.at_ms, a.copy_ms, a.aired_ms, a.said_at FROM night_poll_answers a JOIN "user" u ON u.id = a.user_id
         WHERE a.season_id = $1 AND a.episode = $2 AND (a.user_id = $3 OR (a.couch_id = $4::uuid AND ${followsOpenly("a.user_id", "$1::uuid")} AND a.user_id IN (SELECT user_id FROM couch_members WHERE couch_id = $4::uuid)))
         ORDER BY a.said_at, a.user_id`,
       [seasonId, n, user.id, couch]
@@ -134,8 +136,11 @@ export async function pollsRead(user: Pick<SessionUser, "id">, seasonId: string,
       const mine = all.find((r) => r.user_id === user.id) ?? null;
       const open = !!mine || q.shut.has(p.key);
       const reached = (r: (typeof all)[number]) => {
-        if (r.user_id === user.id || q.seen || r.at_ms - r.asked_ms <= ABOUT_MS || q.at >= r.at_ms + LATE_MS) return true;
-        next.push(r.at_ms + LATE_MS);
+        if (r.user_id === user.id || q.seen) return true;
+        // At its minute on your clock. (Everybody's asked at the same minute of their own: somebody whose copy has no ads has seen more of it by then.)
+        const at = placeOn(q.where, stampOf(r.at_ms, r), r.user_id, r.said_at);
+        if ((at <= r.at_ms && r.at_ms - r.asked_ms <= ABOUT_MS) || q.at >= at + LATE_MS) return true;
+        next.push(at + LATE_MS);
         return false;
       };
       return { ...p, yours: mine ? { answer: mine.answer, asked: mine.asked_ms } : null, given: open ? all.filter(reached).map((r) => ({ userId: r.user_id, name: r.name, you: r.user_id === user.id, answer: r.answer })) : null };
@@ -147,7 +152,7 @@ export async function pollsRead(user: Pick<SessionUser, "id">, seasonId: string,
 /** Yours. Said again it's changed; where the first of it was asked stays. */
 export async function sayPoll(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, body: Record<string, unknown>, now = new Date()): Promise<PollsRead> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  const { n, couch, aired } = await watchAccess(user, seasonId, couchId, nIn, now);
+  const { n, couch, aired, airing } = await watchAccess(user, seasonId, couchId, nIn, now);
   const p = (await nightFor(seasonId, n)).find((x) => x.key === body.poll);
   if (!p) throw new HttpError(404, "That isn't one of tonight's");
   const people = await peopleFor(seasonId, n);
@@ -156,11 +161,13 @@ export async function sayPoll(user: SessionUser, seasonId: string, couchId: stri
   const at = ms(body.at);
   if (at === null) throw new HttpError(400, "at: where you are in it, in ms");
   const to = await heardBy(user.id, seasonId, couch);
+  const ago = now.getTime() - (tapOf(body.tapped, now.getTime()) ?? now.getTime());
+  const kept = keptOf(body, at, airing, ago);
   await pool.query(
-    `INSERT INTO night_poll_answers (user_id, season_id, episode, poll, couch_id, answer, asked_ms, at_ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     ON CONFLICT (user_id, season_id, episode, poll) DO UPDATE SET answer = EXCLUDED.answer, couch_id = EXCLUDED.couch_id, at_ms = EXCLUDED.at_ms, said_at = now()`,
-    [user.id, seasonId, n, p.key, to, body.answer, Math.min(ms(body.asked) ?? at, at), at]
+    `INSERT INTO night_poll_answers (user_id, season_id, episode, poll, couch_id, answer, asked_ms, at_ms, copy_ms, aired_ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     ON CONFLICT (user_id, season_id, episode, poll) DO UPDATE SET answer = EXCLUDED.answer, couch_id = EXCLUDED.couch_id, at_ms = EXCLUDED.at_ms, copy_ms = EXCLUDED.copy_ms, aired_ms = EXCLUDED.aired_ms, said_at = now()`,
+    [user.id, seasonId, n, p.key, to, body.answer, Math.min(ms(body.asked) ?? at, at), at, kept.copy, kept.aired]
   );
-  const { polls, people: faces } = await pollsRead(user, seasonId, n, to, { at, seen: false, shut: shutOf(body.shut) });
+  const { polls, people: faces } = await pollsRead(user, seasonId, n, to, { at, seen: false, shut: shutOf(body.shut), where: await readerOf(user.id, body, at, airing, ago) });
   return { polls, people: faces };
 }

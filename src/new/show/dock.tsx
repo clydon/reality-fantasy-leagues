@@ -9,6 +9,7 @@ import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { Btn } from "../ui/parts";
+import { CaptainPick, captainFaces, CaptainTag, scoresSay } from "../ui/captain";
 import { FitName } from "../ui/fit-line";
 import { BusyBits, secondTap, useAction } from "../ui/busy";
 import { Sheet } from "../ui/sheet";
@@ -20,6 +21,7 @@ import { castName, closeMoves, faceIn, first, openMoves, sheetTabs, useMovesShee
 import { openPick } from "./replace/open";
 import { catchingUpIn, movedIn } from "./pace-plate";
 import { backIn } from "@/lib/game/away";
+import { captainAmong, restingOf, type CaptainRule } from "@/lib/game/captain";
 import { called } from "@/lib/game/cast-name.js";
 import { epName } from "@/lib/game/show-words";
 import { CrowdPick, isCrowd } from "./crowd";
@@ -321,8 +323,8 @@ function MovesBody({
   const [lineups, setLineups] = useState<Record<string, string[]>>(() => Object.fromEntries(play.filter((g) => g.lineup).map((g) => [g.leagueId, [...g.lineup!.starters.filter((id) => !(fills[g.leagueId] ?? []).length || !faceIn(g, id)?.left), ...(fills[g.leagueId] ?? [])]])));
   // Each game's whole pick, in order: one for a pool, up to `each` for a game that picks several.
   const [picks, setPicks] = useState<Record<string, string[]>>(() => Object.fromEntries(play.filter((g) => g.pick).map((g) => [g.leagueId, g.pick!.picks.length ? g.pick!.picks : g.pick!.pick ? [g.pick!.pick] : []])));
-  // Round 5 (B2): each lineup's captain, its group slots changed here, each pool's second pick.
-  const [captains, setCaptains] = useState<Record<string, string | null>>(() => Object.fromEntries(play.filter((g) => g.lineup && g.twists?.captain).map((g) => [g.leagueId, g.twists!.captain!.castawayId])));
+  // Round 5 (B2): each lineup's captain tapped here (until one is, the game's own: whoever was named, else the first pick who starts), its group slots changed here, each pool's second pick.
+  const [captains, setCaptains] = useState<Record<string, string>>({});
   const [slotPicks, setSlotPicks] = useState<Record<string, Record<number, string>>>({});
   const [seconds, setSeconds] = useState<Record<string, string | null>>(() => Object.fromEntries(play.filter((g) => g.pick?.second).map((g) => [g.leagueId, g.pick!.second!.id])));
   const [saving, setSaving] = useState(false);
@@ -349,7 +351,7 @@ function MovesBody({
   const open = (t: SheetTab): boolean => {
     const g = game(t.leagueId);
     if (g && pickup(g.leagueId)) return true;
-    if (t.kind === "lineup") return !!g && lineupOpen(g) && ((lineups[g.leagueId]?.length ?? 0) < g.lineup!.need || (!!g.lineup!.captainless && !captains[g.leagueId]));
+    if (t.kind === "lineup") return !!g && lineupOpen(g) && ((lineups[g.leagueId]?.length ?? 0) < g.lineup!.need);
     if (t.kind === "pool") return !!g && pickOpen(g) && (picks[g.leagueId]?.length ?? 0) < (g.pick?.each ?? 1);
     return false;
   };
@@ -413,9 +415,9 @@ function MovesBody({
     const kinds = new Set<string>();
     for (const g of play) {
       const l = g.lineup;
-      // The captain, when this game has one and it changed (sent with the lineup, as the route takes it).
-      const cap = l && g.twists?.captain ? (captains[g.leagueId] ?? null) : undefined;
-      const capChanged = cap !== undefined && cap !== g.twists?.captain?.castawayId;
+      // The captain, where one was tapped and starts (sent with the lineup, as the route takes it).
+      const cap = l && g.twists?.captain ? captains[g.leagueId] : undefined;
+      const capChanged = !!cap && cap !== g.twists?.captain?.named && (lineups[g.leagueId] ?? []).includes(cap);
       const order = l?.blind ? backupOrder(l.backups ?? [], backups[g.leagueId] ?? [], lineups[g.leagueId] ?? []) : null;
       const backupsChanged = !!order && order.join() !== backupOrder(l!.backups ?? [], l!.backups ?? [], l!.starters).join();
       if (l && lineupOpen(g) && (!sameSet(lineups[g.leagueId] ?? [], l.starters) || capChanged || backupsChanged)) {
@@ -502,11 +504,7 @@ function MovesBody({
         <LineupPanel
           g={g}
           starters={lineups[g.leagueId] ?? []}
-          onStarters={(s) => {
-            setLineups((x) => ({ ...x, [g.leagueId]: s }));
-            // A benched captain isn't captain any more.
-            setCaptains((x) => (x[g.leagueId] && !s.includes(x[g.leagueId]!) ? { ...x, [g.leagueId]: null } : x));
-          }}
+          onStarters={(s) => setLineups((x) => ({ ...x, [g.leagueId]: s }))}
           pickup={pickup(g.leagueId)}
           seasonId={seasonId}
           backups={g.lineup?.blind ? backupOrder(g.lineup.backups ?? [], backups[g.leagueId] ?? [], lineups[g.leagueId] ?? []) : null}
@@ -515,7 +513,7 @@ function MovesBody({
           league={sport ? (show.header?.sportsLeague ?? null) : null}
           filled={fills[g.leagueId] ?? []}
           couchId={show.couch?.id ?? null}
-          pieces={{ captain: captains[g.leagueId] ?? null, onCaptain: (id) => setCaptains((x) => ({ ...x, [g.leagueId]: id })), slots: slotPicks[g.leagueId] ?? {}, onSlot: (slot, id) => setSlotPicks((x) => ({ ...x, [g.leagueId]: { ...(x[g.leagueId] ?? {}), [slot]: id } })) }}
+          pieces={{ captain: g.twists?.captain ? captainAmong(lineups[g.leagueId] ?? [], g.twists.captain, captains[g.leagueId] ?? g.twists.captain.named) : null, onCaptain: (id) => setCaptains((x) => ({ ...x, [g.leagueId]: id })), slots: slotPicks[g.leagueId] ?? {}, onSlot: (slot, id) => setSlotPicks((x) => ({ ...x, [g.leagueId]: { ...(x[g.leagueId] ?? {}), [slot]: id } })) }}
         />
         {aheadRow}
         </>
@@ -606,7 +604,7 @@ function MovesBody({
   // (The only thing in the sheet, whatever else of yours is on this league.)
   const solo = sport && tabs.length === 1 && tabs[0].kind === "lineup" ? (game(tabs[0].leagueId) ?? null) : null;
   const own = solo?.lineup ?? null;
-  const asIs = !!solo && !!own?.games && own.set && !own.captainless && !pickup(solo.leagueId) && sameSet(lineups[solo.leagueId] ?? [], own.starters);
+  const asIs = !!solo && !!own?.games && own.set && !pickup(solo.leagueId) && sameSet(lineups[solo.leagueId] ?? [], own.starters);
   const onAir = !!show.upNext?.live && show.upNext.number === lateEp;
   const resultsIn = lateEp != null && show.episodes?.reveal?.episode === lateEp;
   return (
@@ -869,7 +867,7 @@ function LineupPanel({
   /** A sport's game: its league, for the sport's own numbers on the Stats side (BACKLOG 350). */
   league?: string | null;
   /** Round 5 (B2): the captain and the group slots. */
-  pieces?: { captain: string | null; onCaptain: (id: string | null) => void; slots: Record<number, string>; onSlot: (slot: number, groupId: string) => void } | null;
+  pieces?: { captain: string | null; onCaptain: (id: string) => void; slots: Record<number, string>; onSlot: (slot: number, groupId: string) => void } | null;
 }) {
   const l = g.lineup;
   const [view, setView] = useState<"lineup" | "stats">("lineup");
@@ -954,7 +952,7 @@ function LineupPanel({
             />
           );
         })()}
-        {pieces && cap && <CaptainRow g={g} starters={starters} times={cap.times} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
+        {pieces && cap && <CaptainRow g={g} starters={starters} cap={cap} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
       </>
     );
   if (statLead && view === "stats")
@@ -968,9 +966,9 @@ function LineupPanel({
     return (
       <>
         <LineupSwitch view={view} onView={setView} />
-        <LineupRows g={g} starters={starters} onStarters={onStarters} toggle={toggle} stuck={stuck} filled={filled} slotOf={slotOf} seasonId={seasonId} pickup={pickup} />
+        <LineupRows g={g} starters={starters} captain={pieces && cap && pieces.captain ? { id: pieces.captain, times: cap.times } : null} onStarters={onStarters} toggle={toggle} stuck={stuck} filled={filled} slotOf={slotOf} seasonId={seasonId} pickup={pickup} />
         {backups && onBackups && <BackupRows seasonId={seasonId} g={g} order={backups} onOrder={onBackups} />}
-        {pieces && cap && <CaptainRow g={g} starters={starters} times={cap.times} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
+        {pieces && cap && <CaptainRow g={g} starters={starters} cap={cap} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
         {pieces && (g.twists?.slots ?? []).map((x) => <SlotRow key={x.slot} g={g} slot={x} picked={pieces.slots[x.slot] ?? null} pending={pieces.slots} onPick={(id) => pieces.onSlot(x.slot, id)} />)}
         {pickup && <ReplaceRow pickup={pickup} />}
       </>
@@ -981,7 +979,8 @@ function LineupPanel({
       <>
         {statLead && <LineupSwitch view={view} onView={setView} />}
         {/* Untouched, where it came from: your draft (BACKLOG 469 h), or last week's. */}
-        <SportLineup seasonId={seasonId} g={g} roster={l.roster} starters={starters} onStarters={onStarters} stuck={stuck} ls={ls} games={l.games} league={league} from={!sameSet(starters, l.starters) ? null : l.fromDraft ? "from your draft" : l.carried ? "same as last week" : null} />
+        <SportLineup captain={pieces && cap && pieces.captain ? { id: pieces.captain, times: cap.times } : null} seasonId={seasonId} g={g} roster={l.roster} starters={starters} onStarters={onStarters} stuck={stuck} ls={ls} games={l.games} league={league} from={!sameSet(starters, l.starters) ? null : l.fromDraft ? "from your draft" : l.carried ? "same as last week" : null} />
+        {pieces && cap && <CaptainRow g={g} starters={starters} cap={cap} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
       </>
     );
   return (
@@ -994,6 +993,7 @@ function LineupPanel({
       <div className="grid grid-cols-3 gap-2">
         {roster.map((c) => {
           const on = starters.includes(c.id);
+          const isCap = on && !c.left && !!pieces && !!cap && pieces.captain === c.id;
           const body = (
             <>
               <Face
@@ -1002,13 +1002,14 @@ function LineupPanel({
                 className={`absolute inset-0 -z-[2] size-full text-[40px] ${c.left ? "brightness-50 grayscale" : on ? "" : "brightness-[.7] saturate-[.35]"}`}
               />
               <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,transparent_45%,rgba(10,8,14,.92))]" />
+              {isCap && <CaptainTag times={cap!.times} size="card" />}
               <span
                 data-starter-tag
-                className={`type-caption absolute left-1.5 top-1.5 rounded-[2px] px-1.5 py-0.5 text-[10px] tracking-[0.06em] ${
-                  c.left ? "bg-live text-live-foreground" : on && pieces && cap && pieces.captain === c.id ? "bg-foreground text-background" : on ? "bg-[rgba(16,14,21,.8)] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.7)]" : "bg-[rgba(16,14,21,.8)] text-white/75"
+                className={`type-caption absolute ${isCap ? "left-[46px]" : "left-1.5"} top-1.5 rounded-[2px] px-1.5 py-0.5 text-[10px] tracking-[0.06em] ${
+                  c.left ? "bg-live text-live-foreground" : on ? "bg-[rgba(16,14,21,.8)] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.7)]" : "bg-[rgba(16,14,21,.8)] text-white/75"
                 }`}
               >
-                {c.left ? (pickup ? "Out · replace" : "Out") : on && pieces && cap && pieces.captain === c.id ? `Captain ×${cap.times}` : on ? (slotOf(c.id) ?? "Starting") : "Bench"}
+                {c.left ? (pickup ? "Out · replace" : "Out") : isCap ? "Captain" : on ? (slotOf(c.id) ?? "Starting") : "Bench"}
               </span>
               <b className="type-caption text-row">
                 {castName(c, g)}
@@ -1050,7 +1051,7 @@ function LineupPanel({
           </div>
         ))}
       </div>
-      {pieces && cap && <CaptainRow g={g} starters={starters} times={cap.times} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
+      {pieces && cap && <CaptainRow g={g} starters={starters} cap={cap} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
       {pieces && (g.twists?.slots ?? []).map((x) => <SlotRow key={x.slot} g={g} slot={x} picked={pieces.slots[x.slot] ?? null} pending={pieces.slots} onPick={(id) => pieces.onSlot(x.slot, id)} />)}
       {pickup && <ReplaceRow pickup={pickup} />}
     </>
@@ -1079,7 +1080,7 @@ const LookAt = ({ name, onOpen }: { name: string; onOpen: () => void }) => (
  * mark and his game (its kickoff, on now with its clock, Bye), and one number, large, whose words are at the head. A tap on a row lists who can take that
  * place (only those whose position fits; a starter can also go to the bench); a tap there swaps them. Nobody whose game has kicked off moves.
  */
-function SportLineup({ seasonId, g, roster, starters, onStarters, stuck, ls, games, league, from }: { seasonId: string; g: GameView; roster: string[]; starters: string[]; onStarters: (s: string[]) => void; stuck: Set<string>; ls: Slots; games: SportGames; league: string | null; /** Where a lineup nobody's touched came from ("from your draft"). */ from: string | null }) {
+function SportLineup({ captain, seasonId, g, roster, starters, onStarters, stuck, ls, games, league, from }: { captain: { id: string; times: number } | null; seasonId: string; g: GameView; roster: string[]; starters: string[]; onStarters: (s: string[]) => void; stuck: Set<string>; ls: Slots; games: SportGames; league: string | null; /** Where a lineup nobody's touched came from ("from your draft"). */ from: string | null }) {
   const [open, setOpen] = useState<string | null>(null);
   const [looked, setLooked] = useState<GameView["cast"][number] | null>(null);
   const [looking, setLooking] = useState(false);
@@ -1153,6 +1154,7 @@ function SportLineup({ seasonId, g, roster, starters, onStarters, stuck, ls, gam
           <HurtTag hurt={c?.hurt ? { code: c.hurt, status: hurtWord(c.hurt)?.word ?? c.hurt } : null} />
         </span>
         <span className="mt-1 flex min-w-0 items-center gap-1.5 text-detail leading-tight text-muted-foreground">
+          {captain?.id === id && !brief && <b className="flex-none font-semibold text-foreground">Captain</b>}
           {brief ? <span className="flex-none max-[359px]:hidden">{l.mark}</span> : l.mark}
           <span className="min-w-0 truncate">{l.game}</span>
         </span>
@@ -1191,7 +1193,7 @@ function SportLineup({ seasonId, g, roster, starters, onStarters, stuck, ls, gam
         >
           {/* (On the bench, where he plays: the spots he could take.) */}
           {spot(slot === "BN" ? slotWord(c?.role) : slot, slot === "BN")}
-          {c ? <Face src={c.photo} name={c.name} className={`size-10 rounded-[3px] bg-secondary text-detail ${games[id!]?.bye ? "opacity-60" : ""}`} /> : <span aria-hidden className="grid size-10 place-items-center rounded-[3px] bg-secondary text-muted-foreground"><Plus className="size-5" /></span>}
+          {c ? <span className="relative block size-10 overflow-hidden rounded-[3px]"><Face src={c.photo} name={c.name} className={`size-10 bg-secondary text-detail ${games[id!]?.bye ? "opacity-60" : ""}`} />{captain?.id === id && <CaptainTag times={captain!.times} />}</span> : <span aria-hidden className="grid size-10 place-items-center rounded-[3px] bg-secondary text-muted-foreground"><Plus className="size-5" /></span>}
           {id && c ? who(id) : <span className="type-row text-muted-foreground">{`Nobody at ${slot}`}</span>}
           {id && c ? num(id) : <span aria-hidden />}
           {/* Yours to change, still: the arrows that swap him. Once his game's begun, none. */}
@@ -1425,7 +1427,7 @@ function fillFor(g: GameView): string[] {
  * can start, or that a spot was filled for you); presets (Best lately, Same as the last episode, Clear); then your team, each with their
  * season, the last five episodes as a spark, and a tick that starts or benches them (a tap on the row). Who went home, last, dimmed.
  */
-function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, seasonId, pickup }: { g: GameView; starters: string[]; onStarters: (s: string[]) => void; toggle: (id: string) => void; stuck: Set<string>; filled: string[]; slotOf: (id: string) => string | null; seasonId: string; pickup?: Move }) {
+function LineupRows({ g, starters, captain, onStarters, toggle, stuck, filled, slotOf, seasonId, pickup }: { g: GameView; starters: string[]; /** Who of them scores more. */ captain: { id: string; times: number } | null; onStarters: (s: string[]) => void; toggle: (id: string) => void; stuck: Set<string>; filled: string[]; slotOf: (id: string) => string | null; seasonId: string; pickup?: Move }) {
   const l = g.lineup!;
   const roster = l.roster.map((id) => faceIn(g, id)).filter((c) => !!c);
   const still = roster.filter((c) => !c.left);
@@ -1505,10 +1507,14 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
               onClick={() => toggle(c.id)}
               className={`nd-press grid grid-cols-[44px_minmax(0,1fr)_auto_28px] items-center gap-x-2.5 border-t border-border py-2 text-left ${c.left ? "opacity-45" : ""} ${on ? "-mx-2 w-[calc(100%+16px)] rounded-[6px] bg-foreground/[0.07] px-2" : "w-full"}`}
             >
-              <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-body ${c.left ? "grayscale" : ""}`} />
+              <span className="relative block size-11 overflow-hidden rounded-[8px]">
+                <Face src={c.photo} name={c.name} className={`size-11 text-body ${c.left ? "grayscale" : ""}`} />
+                {captain?.id === c.id && on && <CaptainTag times={captain.times} />}
+              </span>
               <span className="min-w-0">
                 <b className="block text-row leading-snug">{c.name}</b>
                 <small className="text-detail text-muted-foreground">
+                  {captain?.id === c.id && on ? <span className="font-semibold text-foreground">Captain · </span> : null}
                   {c.left ? `Went home${c.out ? ` Ep ${c.out}` : ""}` : stuck.has(c.id) ? "Locked · game on" : !scored ? `Plays Ep ${ep}` : `${c.points ?? 0} ${c.points === 1 ? "point" : "points"} this season`}
                   {!c.left && on && slotOf(c.id) ? ` · ${slotOf(c.id)}` : ""}
                   {filled.includes(c.id) && on ? <span className="text-chyron-line"> · filled for you</span> : null}
@@ -1543,36 +1549,13 @@ function groupPoints(g: GameView, members: string[]): string {
   return `${n} ${n === 1 ? "point" : "points"}`;
 }
 
-/** Round 5 (B2): the lineup's captain, one of the starters by name, in one row however many start (it scrolls sideways). */
-function CaptainRow({ g, starters, times, captain, onCaptain }: { g: GameView; starters: string[]; times: number; captain: string | null; onCaptain: (id: string | null) => void }) {
+/** The lineup's captain, at its foot: your starters' faces, the one who scores more wearing the ×2, a tap on another to change it (src/new/ui/captain.tsx). */
+function CaptainRow({ g, starters, cap, captain, onCaptain }: { g: GameView; starters: string[]; cap: CaptainRule; captain: string | null; onCaptain: (id: string) => void }) {
+  if (!starters.length) return null;
   return (
-    <div data-captain-row className="mt-3.5 border-t border-border pt-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="type-label text-muted-foreground">Captain ×{times}</p>
-        <small className="text-detail text-muted-foreground">{captain ? `${castName(faceIn(g, captain), g)} scores ${times === 2 ? "double" : `×${times}`}` : starters.length ? `Pick who scores ${times === 2 ? "double" : `×${times}`}` : "Start someone first"}</small>
-      </div>
-      {captain && <p className="mt-1 text-detail text-muted-foreground">Carries to the next one unless you change it or bench them.</p>}
-      <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="radiogroup" aria-label="Captain">
-        {starters.map((id) => {
-          const c = faceIn(g, id);
-          const on = captain === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              data-captain={id}
-              onClick={() => onCaptain(on ? null : id)}
-              className={`nd-press flex min-h-11 flex-none items-center gap-2 rounded-[3px] px-3 text-left ${on ? "chosen text-foreground" : "bg-background text-foreground outline-1 -outline-offset-1 outline-border"}`}
-            >
-              {on && <Check className="size-4" strokeWidth={3} aria-hidden />}
-              <b className="type-caption name-gap text-row">{first(c?.name ?? "")}</b>
-              <small className="text-[12px] text-muted-foreground">{c?.points ?? 0} {c?.points === 1 ? "point" : "points"}</small>
-            </button>
-          );
-        })}
-      </div>
+    <div data-captain-row className="mt-5 border-t border-border pt-3.5">
+      <b className="mb-2 block text-row">Your captain {scoresSay(cap.times)}</b>
+      <CaptainPick people={captainFaces(g, starters)} captain={captain} times={cap.times} rests={restingOf(starters, cap)} onPick={onCaptain} />
     </div>
   );
 }
