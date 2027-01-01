@@ -31,7 +31,7 @@ export function Deal({ onSeen }: { onSeen: () => void }) {
   return (
     <main data-at="hat" className="bal-page relative mx-auto flex max-w-[480px] flex-col overflow-hidden bg-background">
       <Wall films={x.all} className="absolute inset-x-0 top-0" />
-      <i aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,9,14,.1),transparent_30%,rgba(6,9,14,.72)_52%,var(--background)_66%)]" />
+      <i aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,9,14,.82),rgba(6,9,14,.3)_12%,transparent_22%,transparent_32%,rgba(6,9,14,.86)_54%,var(--background)_64%)]" />
       <Top back={b.page.night.name} onBack={leave} />
       <div className="relative mt-auto px-4 pb-[max(20px,env(safe-area-inset-bottom,0px))]">
         <h1 className="type-title"><FitLine sizes={[62, 60, 58, 56, 54, 52, 50]} leading={0.9}>{CALLED.hat}</FitLine></h1>

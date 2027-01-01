@@ -38,7 +38,7 @@ export function YourFilms() {
       <div className="flex h-[56px] flex-none items-center gap-0.5 pl-1 pr-1">
         <button type="button" aria-label="Back" onClick={leave} className="nd-press grid size-11 flex-none place-items-center"><ChevronLeft className="size-6" aria-hidden /></button>
         <div className="min-w-0 flex-1 pr-3"><h1 className="type-title"><FitLine sizes={[34, 32, 30, 28, 26, 24, 22]}>{CALLED[x.how]}</FitLine></h1></div>
-        {begun && me?.playing ? <span className="flex items-baseline gap-2"><b className="type-score text-headline-card">{me.points}</b><span className="type-row text-[#c9d1e0]">{told && me.place && playing.length > 1 ? ord(me.place) : me.points === 1 ? "point" : "points"}</span></span> : !!mine.length && <span className="type-row whitespace-nowrap text-[#c9d1e0]">{w.count(mine.length)}</span>}
+        {begun && me?.playing ? <span className="flex items-baseline gap-2"><b className="type-score text-headline-card">{me.points}</b><span className="type-row text-[#c9d1e0]">{told && me.place && playing.length > 1 ? ord(me.place) : me.points === 1 ? "point" : "points"}</span></span> : !!mine.length && x.are !== "both" && <span className="type-row whitespace-nowrap text-[#c9d1e0]">{w.count(mine.length)}</span>}
         <button type="button" aria-label="Options" onClick={menu} className="nd-press grid size-11 flex-none place-items-center"><Ellipsis className="size-5" aria-hidden /></button>
       </div>
       <div className="flex-none pb-2.5 pt-1">
