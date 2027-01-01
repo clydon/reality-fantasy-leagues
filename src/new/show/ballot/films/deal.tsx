@@ -37,7 +37,7 @@ export function Deal({ onSeen }: { onSeen: () => void }) {
         <h1 className="type-title"><FitLine sizes={[62, 60, 58, 56, 54, 52, 50]} leading={0.9}>{CALLED.hat}</FitLine></h1>
         <p className="type-body mt-3 max-w-[330px]">{w.line}</p>
         <div className="mt-5 flex min-h-11 items-center gap-3">
-          <Faces who={people} size={38} max={people.length > 7 ? 5 : 7} lap={6} />
+          <Faces who={people} max={6} {...(people.length > 4 ? { size: 30, lap: 8 } : { size: 38, lap: 6 })} />
           <span className="type-row min-w-0 flex-1 whitespace-nowrap text-[#c9d1e0]">{alone ? "It takes two" : w.each(x.each)}</span>
           {invite && !alone && <Press onClick={invite} className="flex-none !px-3.5"><UserPlus className="size-5" aria-hidden />Invite</Press>}
         </div>

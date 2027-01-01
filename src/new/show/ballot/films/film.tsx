@@ -53,14 +53,14 @@ export function FilmPage({ f }: { f: Film }) {
     <main data-at="film" data-film-page={f.key} className="bal-page relative mx-auto flex max-w-[480px] flex-col overflow-hidden bg-background">
       <div className="bal-fade absolute inset-x-0 bottom-[72px] top-0 overflow-hidden">
         <Large n={f.key} dir={dir}>{(key) => { const y = x.by.get(key); return y && <Art n={y.n} low />; }}</Large>
-        <i aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(6,9,14,.72),rgba(6,9,14,.1)_15%,transparent_30%,rgba(6,9,14,.2)_44%,rgba(6,9,14,.82)_62%,var(--background)_82%)]" />
+        <i aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(6,9,14,.72),rgba(6,9,14,.1)_15%,transparent_30%,rgba(6,9,14,.2)_44%,rgba(6,9,14,.82)_62%,var(--background)_82%)] [@media(max-height:700px)]:bg-[linear-gradient(180deg,rgba(6,9,14,.72),rgba(6,9,14,.2)_16%,rgba(6,9,14,.3)_26%,rgba(6,9,14,.76)_44%,var(--background)_74%)]" />
       </div>
       <div className="relative z-10 flex h-[56px] flex-none items-center justify-between pl-1.5 pr-4">
         <Close onClick={() => back("your-ballot")} label="Close" />
         {!!won && <b data-won={won} className="type-num bg-good py-[5px] pl-3.5 pr-3 text-num-lead text-good-foreground [clip-path:polygon(8px_0,100%_0,100%_100%,0_100%)]">+{won}</b>}
       </div>
       <div className="relative z-10 flex min-h-0 flex-1 flex-col justify-end px-4">
-        {!won && up > 1 && <span key={`t${f.key}`} className="bal-stamp absolute right-4 top-2 flex items-baseline gap-1.5 [text-shadow:0_1px_2px_rgba(0,0,0,.55),0_2px_14px_rgba(0,0,0,.5)]"><span className="type-caption text-row">Up for</span><b className="type-score" style={{ fontSize: 64, lineHeight: 0.82 }}>{up}</b></span>}
+        {!won && up > 1 && <span key={`t${f.key}`} className="bal-stamp absolute right-4 top-2 flex [@media(max-height:700px)]:-top-[42px] items-baseline gap-1.5 [text-shadow:0_1px_2px_rgba(0,0,0,.55),0_2px_14px_rgba(0,0,0,.5)]"><span className="type-caption text-row">Up for</span><b className="type-score" style={{ fontSize: 64, lineHeight: 0.82 }}>{up}</b></span>}
         <div key={f.key} className="bal-in">
           <About n={f.n} />
           <div className="mt-4">

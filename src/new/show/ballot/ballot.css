@@ -105,3 +105,9 @@
     width: 33px;
   }
 }
+@container (max-height: 80px) {
+  .bal-who {
+    height: 34px;
+    width: 26px;
+  }
+}
