@@ -70,6 +70,7 @@ import { providersFor, sportsProviders } from "./sports/index";
 import { momentsOn, seenTo } from "./sports/places";
 import { toldTill } from "./sports/here";
 import { hadAt } from "./sports/reaches";
+import { type Down, heldAfter } from "@/lib/game/chips";
 import { countPairs, pairNights } from "@/lib/game/outlast";
 import { cameIn, LATE_MS, lateWords, tapOf, toldFirst } from "@/lib/sports/late";
 import { lateMoment, tooLate, type Tap } from "./late-pick";
@@ -211,7 +212,7 @@ export interface QuestionView {
   odds: "even" | "pool" | number | null;
   /** A yes or no paying by how likely it is: what each returns, times (bet-times.ts reads it; anybody by name pays `odds`, the same whoever it is). */
   oddsOf?: Record<string, number>;
-  /** A split bet (the user, 2026-12-12: "Can't decide? Pick two."): up to `most` picks sharing the stake evenly, each right one
+  /** A split bet (the user, 2026-12-12: "Can't decide? Pick two."): up to `most` picks sharing the stake, a pile on each, each right one
    *  returning `odds` times its share, at least `least` on each, in `step`s; null when it can't be split. */
   split: { most: number; odds: number; least: number; step: number } | null;
   /** Set by the sheet, never the server: the game has bonus bets each episode and this is one of its bets (its stake says what it wins
@@ -1365,14 +1366,15 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
   // `staking`, the stakes this answer sends.
   let room: { points: number; held: Map<string, number>; covered: Map<number, number> } | null = null;
   const staking = new Map<string, number>();
-  // Step C6: beside a bank every stake is drawn from it; a stake this answer takes back frees what it held, wherever it comes in it.
+  // Step C6: beside a bank every stake is drawn from it; a stake this answer takes back or makes smaller frees what it held, wherever it comes in it: each one's checked
+  // against all of them as they'll be, so chips moved from one question to another go in whichever order.
   const bank = bankOf(h.state);
   for (const [key, value] of Object.entries(body.answers)) {
     const q = qs.find((x) => x.id === key);
-    if (value === null && q && Spec.drawsOnBank(q, bank)) {
-      const at = q.asked === "once" ? 0 : windowFor(r, q, thisWeek);
-      if (at !== null) staking.set(`${q.id}|${at}`, 0);
-    }
+    if (!q || !Spec.drawsOnBank(q, bank)) continue;
+    const stake = value === null ? 0 : (value as { stake?: unknown } | undefined)?.stake;
+    const at = q.asked === "once" ? 0 : windowFor(r, q, thisWeek);
+    if (at !== null && Number.isInteger(stake) && (stake as number) >= 0) staking.set(`${q.id}|${at}`, stake as number);
   }
   const writes: { q: Question; ep: number; value: unknown }[] = [];
   // Step C6 part 2: whether a ticket of yours at a window puts question `id` on it (this answer's ticket, else the one stored).
@@ -1487,7 +1489,6 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
         const inRound = new Set(roundKey(r, ep).map((t) => t.id));
         for (const id of sheet) if (id in before && !(id in given) && inRound.has(id)) given[id] = before[id] as string;
       }
-      if (Spec.drawsOnBank(q, bank)) staking.set(`${q.id}|${ep}`, (value as { stake: number }).stake);
     } else if (ticketOn(q.id, ep)) {
       // Step C6 part 2: a leg a ticket of yours stands on (stored, or given with this answer) isn't taken back while it does.
       throw new HttpError(409, `Your ticket stands on "${q.ask}": take it off your ticket first`);
@@ -1523,6 +1524,17 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      // Your bets on two phones at once: one after the other, the second checked again beside what the first put down.
+      const bets = room ? rows.filter((w) => w.value !== null && Spec.drawsOnBank(w.q, bank)) : [];
+      if (room && bets.length) {
+        await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`bets:${h.game.leagueId}:${h.playerId}`]);
+        const { rows: down } = await client.query("SELECT question, episode, answer FROM game_answers WHERE league_id = $1 AND player_id = $2", [h.game.leagueId, h.playerId]);
+        const held = heldAfter(room.held, r.rows.filter((a) => a.playerId === h.playerId), down as Down[], (id) => qs.some((q) => q.id === id && Spec.drawsOnBank(q, bank)));
+        for (const w of bets) {
+          const { most } = Spec.stakeParts(room.points, held, `${w.q.id}|${w.ep}`, staking, bank, room.covered);
+          if ((w.value as { stake: number }).stake > most) throw new HttpError(409, "That's more than you have left now. Look at your bets again");
+        }
+      }
       for (const w of rows) {
         if (w.value === null) {
           await client.query("DELETE FROM game_answers WHERE league_id = $1 AND player_id = $2 AND question = $3 AND episode = $4", [h.game.leagueId, h.playerId, w.q.id, w.ep]);
@@ -1723,7 +1735,7 @@ function eachGamePicks(open: QuestionView[]): { of: number; picked: number } | n
  */
 export function bankBehindProblem(o: { bonus: number; stake: number; bonusRoom: number; waitOn: number | null; ticket: boolean }): string | null {
   if (!o.bonus || o.ticket || o.waitOn === null || o.stake <= o.bonusRoom) return null;
-  return `Bonus bets only until you've seen Ep ${o.waitOn}: your bank waits`;
+  return `Only your free chips until you've seen Ep ${o.waitOn}: your bank waits`;
 }
 
 /**
@@ -1994,14 +2006,14 @@ export function sheetNightWords(all: GameQuestions, seen: number, outAt: Map<str
 /** A sheet's move in words: a week's picks by its games ("Make your picks (7 games)", "Finish your picks (4 to go)": one move for the
  *  week, never a call a game), else by its questions. The count in brackets is the strip's small line (league-page.tsx MoveStrip).
  *  Lane 5 (C37): the verb and the count ("Answer 4 questions", "Answer 1 more (3 of 4 answered)", "Rank who goes home", "Make your 3
- *  season calls"); a bank's bonus bets in the small line, never the title, so a Games row never cuts ("Place your bets (100 bonus
+ *  season calls"); a bank's free chips in the small line, never the title, so a Games row never cuts ("Place your bets (100 bonus
  *  bets)"). */
 export function sheetMoveText(m: SheetMove): string {
   // With bonus bets (the user, 2026-12-11) the move is theirs to place; the ones still unplaced once some are go beside "Bets placed",
   // never as a second move due.
   if (m.bank?.bonus) {
     const left = m.bank.left ?? Math.max(0, m.bank.bonus - m.bank.staked);
-    return m.answered ? `Bets placed${left > 0 ? ` (${left} bonus bets left)` : ""}` : `Place your bets (${m.bank.bonus} bonus bets)`;
+    return m.answered ? `Bets placed${left > 0 ? ` (${left} free chips left)` : ""}` : `Place your bets (${m.bank.bonus} free chips)`;
   }
   if (m.bank) return m.answered ? `Bets placed (${m.bank.staked.toLocaleString("en-US")} on ${m.episode ? `Ep ${m.episode}` : "these"})` : `Place your bets (bank ${m.bank.balance.toLocaleString("en-US")})`;
   if (m.picks && m.of === 1) {

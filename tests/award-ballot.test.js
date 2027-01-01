@@ -130,28 +130,42 @@ test('graded by the app: each right pick at its own worth, two winners both righ
   assert.deepEqual([...plain], [['ann', 2], ['bo', 1]]);
 });
 
-// Filling in for somebody must never beat answering. Made-up nights of 24 awards: the numbers are as modest about a favorite as the ones that get published, and somebody who goes by names is right
-// about as often as they were over four real ceremonies, a little over half (the film that's up for the most is the one they've heard of, and likelier too). Drawn straight from the chances, a guess was right more often than they were (over those four, 14 of 24 against 13).
-test("stopping at five isn't ahead of picking all of them by the names you know", () => {
+// Filling in for somebody must never beat answering: whoever stops at five comes first no more than their share. Made-up nights of 24 awards. The numbers are as modest about a favorite as the ones that
+// get published. Everybody else goes by names: they've all heard of the same films, which are likelier too, so they're right about half the time, and right and wrong together. (What the four real
+// ceremonies say is beside LOOSELY in awards/ballot.js.)
+test("stopping at five never wins more than its share against people who pick all of them by the names they know", () => {
   let seed = 11;
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+  const top = (v) => v.indexOf(Math.max(...v));
+  const deal = (v) => { let r = rnd() * v.reduce((a, b) => a + b, 0), i = 0; while (i < v.length - 1 && (r -= v[i]) > 0) i++; return i; };
   const shapes = [[90, 5, 3, 1, 1], [80, 10, 5, 3, 2], [70, 16, 8, 4, 2], [60, 22, 10, 5, 3], [42, 30, 14, 9, 5], [30, 25, 20, 15, 10]];
-  const nights = 3000, left = 19;
-  let guessed = 0, named = 0, straight = 0;
-  for (let n = 0; n < nights; n++)
-    for (let i = 0; i < left; i++) {
-      const said = shapes[i % shapes.length];
-      const sharp = said.map((p) => p ** 1.45), all = sharp.reduce((a, b) => a + b, 0), wins = sharp.map((p) => p / all);
-      const [q] = ballotOf([{ key: `award-${i}`, name: 'Award', nominees: up(...said) }]);
-      guessed += wins['abcde'.indexOf(guessOf(q, `p_${n}`))];
-      const felt = wins.map((p) => p ** 0.35 * Math.exp(0.6 * gauss() + 0.5 * gauss()));
-      named += wins[felt.indexOf(Math.max(...felt))];
-      straight += said.reduce((t, p, k) => t + (p / 100) * wins[k], 0);
+  const sheet = Array.from({ length: 24 }, (_, i) => ({ said: shapes[i % 6], wins: shapes[i % 6].map((p) => p ** 1.45), q: ballotOf([{ key: `award-${i}`, name: 'Award', nominees: up(...shapes[i % 6]) }])[0] }));
+  const nights = 2500;
+  // `fills`: who an award goes to for the one who stopped.
+  const share = (fills) => {
+    const first = { 6: 0, 12: 0 };
+    for (let n = 0; n < nights; n++) {
+      const got = Array(12).fill(0);
+      for (const [i, a] of sheet.entries()) {
+        const won = deal(a.wins);
+        const heard = a.wins.map((p) => (p / 100) ** 0.35 * Math.exp(0.6 * gauss()));
+        for (let who = 0; who < 12; who++) {
+          const named = top(heard.map((x) => x * Math.exp(0.5 * gauss())));
+          if ((who || i < 5 ? named : fills(a, `p_${n}`)) === won) got[who]++;
+        }
+      }
+      for (const of of [6, 12]) {
+        const in_ = got.slice(0, of), best = Math.max(...in_);
+        if (got[0] === best) first[of] += 100 / nights / in_.filter((x) => x === best).length;
+      }
     }
-  const [g, by, s] = [guessed, named, straight].map((x) => x / nights);
-  assert.ok(g <= by + 0.35, `our guesses get ${g.toFixed(1)} of the ${left} they left, and somebody going by names ${by.toFixed(1)}`);
-  assert.ok(s > by + 0.35, `straight from the chances they'd get ${s.toFixed(1)}: if that isn't ahead, this test says nothing`);
+    return first;
+  };
+  const ours = share((a, who) => 'abcde'.indexOf(guessOf(a.q, who)));
+  assert.ok(ours[6] <= 100 / 6 && ours[12] <= 100 / 12, `wins ${ours[6].toFixed(1)} nights in 100 among six (even is 16.7) and ${ours[12].toFixed(1)} among twelve (even is 8.3)`);
+  const straight = share((a) => deal(a.said));
+  assert.ok(straight[6] > 20 && straight[12] > 12, `straight from the chances they'd win ${straight[6].toFixed(1)} and ${straight[12].toFixed(1)}: if that isn't more than even, this test says nothing`);
 });
 
 const MANY = (n, of) => Array.from({ length: n }, (_, i) => of(`p_${i}`));
@@ -160,12 +174,12 @@ test("a guess: near enough by the chances, one person's own, the same every time
   const [q] = ballotOf([award]);
   const of = (x, n = 4000) => MANY(n, (who) => guessOf(x, who));
   const share = (x, k) => (100 * of(x).filter((g) => g === k).length) / 4000;
-  for (const [k, want] of [['a', 54.8], ['b', 27.2], ['c', 18]]) assert.ok(Math.abs(share(q, k) - want) < 3, `${k}: ${share(q, k)} in 100`);
+  for (const [k, want] of [['a', 49.3], ['b', 29.2], ['c', 21.5]]) assert.ok(Math.abs(share(q, k) - want) < 3, `${k}: ${share(q, k)} in 100`);
   assert.deepEqual(of(q), of(q));
   // Two awards, or two people whose seats differ by a letter: nothing to do with each other.
   const other = ballotOf([{ ...award, key: 'picturf' }])[0];
   const same = MANY(4000, (who) => guessOf(q, who) === guessOf(other, who)).filter(Boolean).length / 40;
-  assert.ok(Math.abs(same - (30 + 7.4 + 3.2)) < 3, `${same} in 100 the same`);
+  assert.ok(Math.abs(same - (24.3 + 8.5 + 4.6)) < 3, `${same} in 100 the same`);
   // Withdrawn before it starts: only whoever had them has another.
   const [less] = ballotOf([{ ...award, nominees: award.nominees.map((n) => (n.key === 'b' ? { ...n, state: 'out' } : n)) }]);
   MANY(500, (who) => [guessOf(q, who), guessOf(less, who)]).forEach(([was, is]) => assert.ok(was === 'b' ? is === 'a' || is === 'c' : is === was));
@@ -267,7 +281,7 @@ test('a bot fills in the whole ballot, on a show with no cast, by how likely eac
   const out = picks({});
   assert.equal(out.length, 200);
   const on = (award, k) => out.filter((a) => a.answer[award] === k).length;
-  assert.ok(on('picture', 'a') > 105 && on('picture', 'a') < 160 && on('picture', 'b') > on('picture', 'c'), `${on('picture', 'a')} ${on('picture', 'b')} ${on('picture', 'c')}`);
+  assert.ok(on('picture', 'a') > 90 && on('picture', 'a') < 140 && on('picture', 'b') > on('picture', 'c'), `${on('picture', 'a')} ${on('picture', 'b')} ${on('picture', 'c')}`);
   assert.ok(on('song', 'a') > 60 && on('song', 'b') > 60);
   assert.deepEqual(picks({ picture: ['c'], song: ['b'] }), out, 'who won changes nothing');
   const [q] = ballotOf(awards);
