@@ -669,24 +669,32 @@ async function taped() {
     const bank = (b) => b.page.locator("[data-mid-bank]").first().getAttribute("data-mid-bank", { timeout: 15000 }).catch(() => null);
     await watch(alex, w);
     /** An answer given once the play had been run, and before anybody here had heard of it: back once it's heard of, and it says so. */
+    const ups = [];
     const gaveBack = async (b, x, nn, tapped, was) => {
       seen.late++;
       await toMoment(w, x.shutHeard + 500);
       await b.page.waitForTimeout(14_000);
+      // (Another's result may be up over the field's row: past it. The list says it of each.)
+      await goes(b.page, "[data-mid-result]", 15_000);
       await b.page.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 4000 }).catch(() => {});
-      await b.page.waitForTimeout(700);
-      const row = await text(b.page, '[data-wa-row="calls"]');
+      await b.page.locator('[data-wa-door="calls"]').first().click({ timeout: 4000 }).catch(() => {});
+      const own = `[data-call-here="${keyOf(x)}"]`;
+      await there(b.page, own, 5000);
+      const row = await text(b.page, own);
       const now = await bank(b);
-      if (/ back\b/.test(row) && now === was) seen.back++;
+      if (/Too late to count/.test(row) && / back\b/.test(row)) seen.back++;
       else wrong.push(`${b.who} answered ${nn} ${s(tapped - x.shuts)} after the play was run: ${was} before, ${now} after, and it says "${row.slice(0, 160)}"`);
       console.log(`     ${nn} ${b.who} answered ${s(tapped - x.shuts)} after the play was run; once it was heard: ${row.slice(0, 120)}  (${was} before, ${now} after)`);
       await shot(b.page, `tape-${nn}-${b.who}-back`);
+      // (The list's over the questions till it's closed, and this is its page opened again.)
+      if (b === alex) ups.push(...(await alex.page.evaluate(() => window.__up)));
+      await watch(b, w);
     };
     const visits = plan
       .flatMap((x, n) => {
         const up = Math.max(x.heard, x.at + 8_000);
-        // (To be up on a phone that's just opened as the play's run, and the play not heard of yet.)
-        const late = x.shuts != null && x.shuts > up + 20_000 && x.shutHeard > x.shuts + 15_000;
+        // (To be up on a phone that's just opened as the play's run, and the play not heard of yet: and it's a minute and a half after the whistle that whoever's just come is asked.)
+        const late = x.shuts != null && x.shuts > up + 20_000 && x.shutHeard > x.shuts + 15_000 && x.shuts - 40_000 < x.until - 10_000;
         return [
           { k: "ask", at: up, x, n },
           ...(late ? [{ k: "late", at: Math.max(up + 6_000, x.shuts - 40_000), x, n }] : []),
@@ -698,10 +706,12 @@ async function taped() {
     const answered = new Set();
     for (const { k, at, x, n } of visits) {
       const nn = String(n + 1).padStart(2, "0");
+      // (A question's up for its minute by the page's own timers, which don't go on with the clock: a result heard after a jump over that minute would be as old as the jump by the time it's gone.)
+      await goes(alex.page, ASK, Math.max(1, Math.min(65_000, at - 2_000 - nowIn(w))));
       if (k === "ask") {
         await toMoment(w, at - 2_000);
-        // (How the one before came out goes first, a phone asks ESPN every five seconds, and the app gives a break eight.)
-        if (!(await there(alex.page, `${ASK}[data-mid-ask="${keyOf(x)}"][data-mid-phase="ask"]`, 60000).catch(() => false))) {
+        // (How the one before came out goes first, a phone asks ESPN every five seconds, and the app gives a break eight. One at an intermission's end is timed from the period's last play as late as it came.)
+        if (!(await there(alex.page, `${ASK}[data-mid-ask="${keyOf(x)}"][data-mid-phase="ask"]`, x.at > x.heard ? 180_000 : 60_000).catch(() => false))) {
           wrong.push(`alex wasn't asked ${nn} (${t2(nowIn(w))}, ${await alex.page.evaluate(() => document.querySelector("[data-sport-top]")?.innerText.replace(/\s+/g, " ").slice(0, 80))})`);
           await shot(alex.page, `tape-${nn}-unasked`);
           continue;
@@ -750,7 +760,7 @@ async function taped() {
       }
     }
     // A result that took the place of a question that could still be answered.
-    const up = await alex.page.evaluate(() => window.__up);
+    const up = [...ups, ...(await alex.page.evaluate(() => window.__up))];
     for (const [i, u] of up.entries()) {
       const from = up[i - 1];
       if (!u.what?.came || from?.what?.phase !== "ask") continue;
