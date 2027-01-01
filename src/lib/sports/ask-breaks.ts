@@ -141,6 +141,8 @@ export interface BreakSport {
   /** Which kinds go first at a break; the long ones apart. */
   quick: (plays: Play[], s: Stop) => string[];
   long: (plays: Play[], s: Stop) => string[];
+  /** Kinds that one play answers, so never one while another of them's open: who scores first is who scores next till somebody has. Where they're about somebody, only for whoever's in both. */
+  alike?: readonly (readonly string[])[];
   /** The kinds for somebody who comes in while they're playing: none where there's nothing that's fair in the middle of things. */
   walk: string[];
   /** The last break there'll be one at, by the clock alone. */
@@ -289,7 +291,7 @@ export function breakQuestions(sport: BreakSport, g: AskGame): BreakQuestion[] {
     const open = out.filter((q) => sport.came(q.ask, seen.plays, q.i, false).answer == null);
     const all = sport.asks(seen, s);
     const since = (k: string) => out.map((x) => x.kind).lastIndexOf(k);
-    const same = (a: Made, b: Made) => a.kind === b.kind && a.people.join() === b.people.join();
+    const same = (a: Made, b: Made) => (a.kind === b.kind && a.people.join() === b.people.join()) || (!!sport.alike?.some((x) => x.includes(a.kind) && x.includes(b.kind)) && (!b.people.length || b.people.some((id) => a.people.includes(id))));
     const times = (q: Made) => out.filter((u) => u.kind === q.kind && u.people[0] === q.people[0]).length;
     const pick = (kinds: string[], even: number): Made | undefined => {
       // Whichever hasn't been asked for longest, never the last one's again; the list's own order settles a tie.

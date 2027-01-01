@@ -348,6 +348,7 @@ export const HOCKEY: BreakSport = {
     if (ps[s.i].period < 3) return ["race", "next", "man", "total", "point", "saves"];
     return Math.abs(leadOf(ps, s.i, Object.keys(ps[s.i].score)[0])) >= GONE ? [] : ["more", "tie", "race", "total", "saves"];
   },
+  alike: [["opens", "next"], ["race", "two", "man"]],
   walk: ["race", "total", "point", "saves"],
   last: (ps, s) => s.brk === "third" && ps[s.i].period === 3,
   quiet: (ps, s) => s.i >= 0 && (ps[s.i].period > 3 || (ps[s.i].period === 3 && gone(ps[s.i]) > PERIOD - 180)),

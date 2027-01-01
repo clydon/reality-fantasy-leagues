@@ -337,6 +337,7 @@ export const BASEBALL: BreakSport = {
     return ["more", "tie", "next", "ks", "man", "homer", "total"];
   },
   // (In the middle of an inning somebody's on, or two are out, and nothing there's been counted for that.)
+  alike: [["opens", "next"]],
   walk: [],
   last: (ps, s) => s.brk === "inning" && ps[s.i].period === LAST - 1,
   quiet: (ps, s) => s.i >= 0 && ps[s.i].period >= LAST,
