@@ -449,7 +449,7 @@ Limits: up to 12 questions a game; an `id` is letters, digits, `.`, `_` or `-`, 
 | `trivia` | the round's trivia questions (the episode before) | asked each episode |
 | `see` | "What happens next?": an episode's five questions, `{ [question id]: one of its choices }` | asked each episode, on any show that isn't a sport |
 | `calls` | the show's two calls (Weekly Calls) | a game of its own |
-| `ticket` | a ticket (C6): the questions you put on it and a stake, `{ legs: [ids], stake }`, each leg your own answer to it | settled by its `legs` (below); `legs: { min, max }`, `pays`; a stake (`wager`) |
+| `ticket` | a ticket (C6): the questions you put on it and a stake, `{ legs: [ids], stake }`, each leg your own answer to it | settled by its `legs` (below); `legs: { min, max, most }`, `pays`; a stake (`wager`) |
 | `side` | one of a team game's two sides (sports): its team's id, the faces the server's (`sidesFor`); `draw: true` takes a draw too (soccer's three ways) | settled `final` `winner` (L3 part 2c) |
 | `bracket` | a draw's winners round by round, by distance from the final (`{ "7": [...], ..., "1": [the champion] }`), each right pick worth the points, doubling each round (`rounds: 'double'`, the default, or `'same'`) (L4 part 2: `sequence/bracket.js`) | settled `final` `bracket` of a draw (tennis's `MS`, `WS`...); played since L3 part 2e: graded on the server's facts, an answer checked against the draw as listed then (`drawNow`: the kept card once final, else the provider's). Or `of: 'playoffs'`, a league's playoffs (L8 part 1's engine items, part 2: only on a season made of them, a playoffs slate, `asked: 'once'` before they start): each series a bout of the draw (`src/lib/sports/playoffs.ts`: its round from ESPN's note, its winner the side that took a majority of its games, the NFL's a game each; a postseason that isn't one bracket, college's, none), graded on the server's `facts.playoffs`; the NBA's, WNBA's, NHL's, MLB's and NFL's defaults (`bracket`, `on: 'playoffs'`) |
 
@@ -630,7 +630,8 @@ Still refused, in our check's words:
 same window (the server refuses a ticket naming one you haven't answered). Every leg you put on it right: your stake won `pays`
 times for that many legs (by default each leg doubles what rides on it, even money on each: 3 times for two, 7 for three, 15 for
 four); one wrong, or left blank, the stake lost; a leg that doesn't count (off, a void pick) drops out and the ticket rides on the
-rest (one left pays once the stake; none left, the stake back). `legs: { min, max }`: how many it takes (2 to as many as it's built
+rest (one left pays once the stake; none left, the stake back). At `odds: "likely"` its parts' own pay is multiplied instead, `legs.most` times at the most (2 to 10; 10 where it
+doesn't say: a new Betting pool says 8). `legs: { min, max }`: how many it takes (2 to as many as it's built
 from, up to 6; at least 2 by default); `pays: [for 2, for 3, ...]`, each more than 0 and up to 1,000, never less for more legs. Its
 legs: 2 or more of the game's questions, each one answer that's right or wrong (as a parlay's), asked when the ticket is; never
 another ticket. Its stake is a wager's (up to a number, or any of your points or bank), at its own payout (no odds), with no points

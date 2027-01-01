@@ -1,4 +1,5 @@
 import { calledOf } from "@/lib/game/cast-name.js";
+import { askNow, askThen } from "@/lib/game/does-what.js";
 import { momentName } from "@/lib/game/moment-names";
 import { finishOf, placeOf } from "@/lib/game/selectors";
 import StateLogic from "@/lib/game/state-logic.js";
@@ -206,7 +207,7 @@ export interface QuestionView {
   bankCanAdd?: boolean;
   /** Step C6 part 2, a ticket: the questions it's built from, how many legs it takes, and its stake's winnings for each number of
    *  legs right from its least (answered { legs: [question ids], stake }, each leg your own answer to it there); null for any other. */
-  ticket: { of: string[]; min: number; max: number; pays: number[]; /** What its parts pay, multiplied: no `pays` of its own. */ likely?: true } | null;
+  ticket: { of: string[]; min: number; max: number; pays: number[]; /** What its parts pay, multiplied: no `pays` of its own. */ likely?: true; /** At the most, times what's on it. */ most?: number } | null;
   /** Step C7, a line of the game's card (a question on it, asked for each of its lines: `<id>.<n>`): the question it's from, and the
    *  moment it's about this window, in the league's rules' words; null for any other question. */
   /** Step C7 part 2: `waiting`, a card the bot chooses that isn't out yet (its moment and label null till then). */
@@ -372,8 +373,8 @@ export interface BankView {
  *  (step C2 part 4c) take other ids (schema.js), so they're game_answers', as a game of questions' are. */
 const inState = (state: LeagueState, q: Question) => !!StateLogic.finaleOfGame(state) && (q.id === "top3" || q.id === "winner");
 
-/** The questions answered here: the spec's, less Weekly Calls' (Call it's, calls.ts). */
-const questionsOf = (state: LeagueState): Question[] => StateLogic.AnswerLogic.questions(state).filter((q) => !Spec.isCalls(q));
+/** The questions answered here: the spec's, less Weekly Calls' (Call it's, calls.ts), each as it's asked before it's been, whenever its words were made (does-what.js). */
+const questionsOf = (state: LeagueState): Question[] => StateLogic.AnswerLogic.questions(state).flatMap((q) => (Spec.isCalls(q) ? [] : [((ask) => (ask === q.ask ? q : { ...q, ask }))(askNow(q))]));
 
 /** Whether a question's answers name someone still in, or ask about each of them (A6): what you can answer depends on who's still in
  *  (and on what group), so it waits until you've seen the episode before it. */
@@ -725,7 +726,7 @@ const startedNow = (r: Read) =>
 function ticketView(q: Question): QuestionView["ticket"] {
   const t = Spec.ticketOf(q);
   if (!t) return null;
-  return { of: t.of, min: t.min, max: t.max, pays: t.payouts, ...(t.likely ? { likely: true as const } : {}) };
+  return { of: t.of, min: t.min, max: t.max, pays: t.payouts, ...(t.likely ? { likely: true as const, ...(t.most ? { most: t.most } : {}) } : {}) };
 }
 /** What a right stake pays, as the page has it: the question's own, or, by how likely it is, worked out for the episode it's for. */
 function oddsView(r: Read, q: Question, ep: number, v: Verdict | null): Pick<QuestionView, "odds" | "oddsOf" | "split"> {
@@ -1130,7 +1131,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
   return {
     leagueId: h.game.leagueId,
     episode,
-    questions: out.map((q) => ({ ...q, ask: askedOfOne(q.ask, q.asked === "once" ? null : q.episode, said) })),
+    // (Once you've seen what came of it, it's asked as what happened: "Who won the Elimination?".)
+    questions: out.map((q) => ({ ...q, ask: askedOfOne(q.verdict && q.verdict.state !== "waiting" ? askThen({ ...q, own: !!qs.find((x) => x.id === q.id)?.own }) : q.ask, q.asked === "once" ? null : q.episode, said) })),
     points,
     bank: bank ? bankView(bank, points, held, covered, stored, graded.earned, me, StateLogic.SpoilerLogic.latestWithResults(view), episode) : null,
     covered: bank?.bonus ? Object.fromEntries(graded.earned.get(`${Spec.BONUS_LINE}|${episode}`) ?? []) : null,

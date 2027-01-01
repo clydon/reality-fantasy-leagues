@@ -1,4 +1,5 @@
 import { asYouGo, ROLES, swapsAsYouGo, VOCAB, type GameSpec } from "../game-spec/index.js";
+import { askNow } from "../does-what.js";
 import { endOf, startOf } from "../spans";
 import { GRAMMAR, mainOf, type MainBlock, type PlaceKind } from "./grammar";
 
@@ -156,7 +157,7 @@ function questionOf(q: Obj, spec: Obj, stage: string | null): PageQuestion {
   if (pool.where && pool.where !== "stillIn") mods.push("filter");
   return {
     id: String(q.id ?? ""),
-    ask: typeof q.ask === "string" ? q.ask : "",
+    ask: typeof q.ask === "string" ? askNow(q as { ask: string }) : "",
     points: num(q.points),
     control: String(q.answer ?? "choice"),
     pick: num(q.pick) ?? 1,

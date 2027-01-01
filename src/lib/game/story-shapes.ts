@@ -1,4 +1,4 @@
-import { doesNow } from "./does-what";
+import { asAFriend, doesNow } from "./does-what";
 import { sentencesOf } from "./recap-text";
 import { everyNamed } from "./story-told";
 
@@ -252,15 +252,6 @@ function askedAs(p: Past, t: Target, turn: number, had: Set<string>): Asked | nu
   return ways.length ? ways[turn % ways.length]() : null;
 }
 
-/** What a rulebook writes for whoever scores it, as somebody would say it to a friend. Only ever another way to say the same thing, never less or more than it: it's still that moment that settles it. */
-const FRIEND: [RegExp, string][] = [
-  [/^get (?:in|into|involved in) (?:an? )?(?:heated |verbal )?(?:argument|confrontation|altercation|dispute|row)\b/i, "argue"],
-  [/^receive (?:praise|recognition|praise or recognition) from\b/i, "get praised by"],
-  [/^(?:receive an? (?:reprimand or warning|warning or reprimand|reprimand)|get reprimanded) (?:from|by)\b/i, "get told off by"],
-  [/^receive\b/i, "get"],
-  [/ about their (?:work|service|job|performance)$/i, ""],
-];
-export const asAFriend = (does: string): string => FRIEND.reduce((s, [is, to]) => s.replace(is, to), does);
 /** Between its people, or one of them's big moment: a falling out, a falling for, tears, a telling off, somebody walking. What anybody'd want to guess at, before how the show's work gets done. */
 const BETWEEN =
   /\b(?:argue|fight|fall out|feud|kiss|flirt|love|date|propos(?:e|al)|partner|couple|engaged|wedding|marriage|turned down|turn down|dumped|break up|cry|tears|hug|make up|storm|quit|walk out|move out|fired|sacked|told off|secret|lie|lies|betray|blindside|accuse|blame|confess|apologi[sz]e|unmask|sneak|run away|hurt|injured|shouted|trouble)\b/i;

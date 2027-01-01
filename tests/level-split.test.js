@@ -78,3 +78,18 @@ test("the table every view reads carries it", () => {
   assert.deepEqual(rows.map((r) => r.place), [1, 2, 3]);
   assert.deepEqual(rows.map((r) => (r.split ? aheadWords(r.split) : null)), ["C5 is still in", "C4 lasted longer", null]);
 });
+
+test("nobody's in a place before there's anything to be placed by: what they all have, or nothing", () => {
+  const seat = (name, more = {}) => ({ name, place: 1, value: 0, ...more });
+  const on = (x, more = {}) => { const w = leadWords({ seats: ["Alex", "Riley Cho", "Jo"].map((n, i) => seat(n, { ...more, ...(i ? {} : { you: true }) })), ...x }); return [w.line, w.chip, w.fact]; };
+  for (const lead of ["points-race", "weeks-won", "streak", "pool", "race"]) for (const t of on({ lead, raceTo: 50 })) assert.doesNotMatch(t, /1st|[Tt]ied|[Ww]ith Riley|[Ll]evel/, `${lead}: ${t}`);
+  assert.deepEqual(on({ lead: "points-race" }), ["No points yet", "", "No points yet"]);
+  assert.deepEqual(on({ lead: "points-race", once: true }), ["Points at the finale", "", "Points at the finale"]);
+  assert.deepEqual(on({ lead: "points-race", unit: "bank", held: true }, { value: 500 })[0], "Bank 500");
+  assert.match(on({ lead: "pool" }, { lives: 2 })[0], /^Still in . 2 lives left$/);
+  // One point, and there's a place to be in.
+  const two = leadWords({ lead: "points-race", seats: [seat("Alex", { you: true, value: 2 }), seat("Riley Cho", { place: 2 })] });
+  assert.match(two.line, /^1st/);
+  // Level on something they've earned is a tie still.
+  assert.equal(leadWords({ lead: "points-race", seats: [seat("Alex", { you: true, value: 9 }), seat("Riley Cho", { value: 9 })] }).fact, "With Riley");
+});

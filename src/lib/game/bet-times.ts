@@ -5,7 +5,7 @@ export interface Paying {
   odds: "even" | "pool" | number | null;
   /** A yes or no paying by how likely each is. */
   oddsOf?: Record<string, number>;
-  ticket: { min: number; pays: number[]; likely?: true } | null;
+  ticket: { min: number; pays: number[]; likely?: true; /** What that comes to at the most, where the game says. */ most?: number } | null;
 }
 
 /** What a right bet returns, times what's on it: even money 2. By the answer where each pays its own. */
@@ -16,5 +16,5 @@ export const timesOf = (q: Pick<Paying, "odds" | "oddsOf">, answer: unknown): nu
 export function ticketWins(t: NonNullable<Paying["ticket"]>, parts: { q: Pick<Paying, "odds" | "oddsOf">; answer: unknown }[]): number | null {
   if (parts.length < t.min) return null;
   if (!t.likely) return t.pays[parts.length - t.min] ?? null;
-  return Math.round((ticketTimes(parts.map((p) => timesOf(p.q, p.answer) / (Array.isArray(p.answer) ? p.answer.length : 1))) - 1) * 100) / 100;
+  return Math.round((ticketTimes(parts.map((p) => timesOf(p.q, p.answer) / (Array.isArray(p.answer) ? p.answer.length : 1)), t.most) - 1) * 100) / 100;
 }

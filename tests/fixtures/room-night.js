@@ -35,7 +35,7 @@ function night({ mode, starts = 0, now: from, lobby = false, Is = Room }) {
     // What together.ts reads of link.ts, on a phone whose own clock is wrong by `skew`.
     Object.assign(p, {
       time: (t = n.now + skew) => t - skew,
-      hear: (o) => ((p.s = code.told(p.s, o)), p.bytes.push(o), p.version++, (p.heard = n.now), o.all && (p.way = "in")),
+      hear: (o) => ((p.s = p.code.told(p.s, o)), p.bytes.push(o), p.version++, (p.heard = n.now), o.all && (p.way = "in")),
       shut: () => ((p.way = "lost"), n.room.gone(p.id, n.now)),
       send: (m) => p.way === "in" && (n.room.message(p.id, JSON.stringify(m), n.now), true),
       now: () => {},

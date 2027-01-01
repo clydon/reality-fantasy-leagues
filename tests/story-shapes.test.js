@@ -5,8 +5,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { fiveOf, openerOf, asAFriend, rightOf, leftHanging, pointsFor, packed, unpacked, teamName, rateOf } = jiti("../src/lib/game/story-shapes.ts");
-const { doesWhat, doesNow, didThen, baseOf } = jiti("../src/lib/game/does-what.ts");
+const { fiveOf, openerOf, rightOf, leftHanging, pointsFor, packed, unpacked, teamName, rateOf } = jiti("../src/lib/game/story-shapes.ts");
+const { asAFriend, doesWhat, doesNow, didThen, baseOf } = require("../src/lib/game/does-what.js");
 const { pastOf } = jiti("../src/lib/game/story-rules.ts");
 
 const NAMES = ["Rose Quill", "Dev Marsh", "Mo Finch", "Kim Dale", "Sam Vane", "Lou Tran", "Ada Birch", "Ned Cole", "Ivy Holt", "Bo Reed"];

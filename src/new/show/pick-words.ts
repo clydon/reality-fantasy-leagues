@@ -59,10 +59,19 @@ export function moveWords(show: Pick<ShowData, "games">, m: Pick<Move, "kind" | 
   return g ? `${ownName(g)}: ${base.charAt(0).toLowerCase()}${base.slice(1)}` : base;
 }
 
-/** How the moves after the first are said, one line: "Then set your lineup · Lineup League"; past one, how many and whose. */
-export function thenWords(rest: { verb: string; game: string }[]): string | null {
+/**
+ * How the moves after the first are said, one line: "Then set your lineup · Lineup League"; past one, how many games and which, and the names add up to the number: "Then 7 more games: Rivals, Called It and 5 others" (two games of
+ * one name are two). More than one left in the one game is said of that: "Then 3 more in Called It".
+ */
+export function thenWords(all: { verb: string; game: string; leagueId?: string }[], first?: string): string | null {
+  // (Another move in the game the first is in is no more games.)
+  const later = all.filter((r) => !first || r.leagueId !== first), rest = later.length ? later : all;
   if (!rest.length) return null;
   if (rest.length === 1) return `Then ${rest[0].verb.replace(/^./, (c) => c.toLowerCase())}${rest[0].game ? ` · ${rest[0].game}` : ""}`;
-  const games = [...new Set(rest.map((r) => r.game).filter(Boolean))];
-  return `Then ${rest.length} more: ${games.length > 3 ? `${games.slice(0, 2).join(", ")} and ${games.length - 2} others` : `${games.slice(0, -1).join(", ")}${games.length > 1 ? " and " : ""}${games.at(-1) ?? ""}`}`;
+  const games = [...new Map(rest.map((r) => [r.leagueId ?? r.game, r.game])).values()];
+  if (games.length === 1) return `Then ${rest.length} more${games[0] ? ` in ${games[0]}` : ""}`;
+  const names = [...new Set(games.filter(Boolean))], n = games.length;
+  if (names.length === n && n <= 3) return `Then ${n} more games: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  const said = names.slice(0, n > 2 ? 2 : 1), others = n - said.length;
+  return `Then ${n} more games: ${said.join(", ")} and ${others} ${others === 1 ? "other" : "others"}`;
 }

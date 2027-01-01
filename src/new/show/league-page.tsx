@@ -455,7 +455,8 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
       const row = wg.table.find((r) => r.playerId === you.playerId);
       const real = pool.seats.some((x) => x.out != null && x.playerId !== you.playerId) && poolMe.out == null;
       // A pool with lives leads with them (lane 4, A8): the hearts, then where they put you, never the run.
-      if (pool.livesOf && !alone) ({ bold, rest } = livesWords(poolMe, pool.seats, row?.rank ?? String(you.place), (id) => wg.table.find((r) => r.playerId === id)?.rank));
+      if (pool.livesOf && !alone && gl.yet) [bold, rest] = [gl.now.state === "due" && gl.now.title ? gl.now.title : gl.standing, ""];
+      else if (pool.livesOf && !alone) ({ bold, rest } = livesWords(poolMe, pool.seats, row?.rank ?? String(you.place), (id) => wg.table.find((r) => r.playerId === id)?.rank));
       else bold = headerWords(poolMe, pool.of, real ? placeWords(row?.rank ?? String(you.place)) : null, alone);
     }
   } else if (gl.design.measure === "hearts" && wg.coop) {
@@ -478,7 +479,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
     const staked = d.questions.filter((q) => q.status === "open" && q.stakeRoom != null).reduce((n, q) => n + (q.mine && typeof q.mine === "object" && Number.isInteger((q.mine as { stake?: number }).stake) ? (q.mine as { stake: number }).stake : 0), 0);
     const ep = d.episode ? epName(show.words, d.episode, "short") : null;
     // (No place before any result: four seats level on 500 read "T1 of 4".)
-    bold = gl.field.length > 1 && bankV.nights.length ? `${place(you)} of ${gl.field.length} · Bank ${whole(bankV.balance)}` : `Bank ${whole(bankV.balance)}`;
+    bold = gl.field.length > 1 && bankV.nights.length && !gl.yet ? `${place(you)} of ${gl.field.length} · Bank ${whole(bankV.balance)}` : `Bank ${whole(bankV.balance)}`;
     const B = bankV.bonus;
     // Playing together and behind (the user, 2026-12-11: strict stays strict): no bet is yours to place until you've seen the episode
     // before, so the line says what to watch and when the week locks.
@@ -509,6 +510,10 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
             : ep
               ? `Place your bets for ${ep}`
               : "";
+  } else if (you && gl.yet) {
+    // Nobody's in a place yet (glance.ts nothingYet): what there is for you to do, else where it's got to.
+    bold = gl.now.state === "due" && gl.now.title ? gl.now.title : gl.standing;
+    rest = gl.goal;
   } else if (you) {
     const v = gl.design.value;
     bold =
@@ -571,7 +576,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   }, [tiedMany, short, lineKey]);
   return (
     // The white rule only on a seat's own plate (white is yours: a watcher's plate is the leader's, PFD 11).
-    <div data-your-line className={`relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 ${you || (gl.design.measure === "hearts" && wg.you) ? "shadow-[inset_0_3px_0_var(--foreground)]" : ""} [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5`}>
+    <div data-your-line className={`relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 ${you || (gl.design.measure === "hearts" && wg.you) ? "shadow-[inset_0_3px_0_var(--foreground)]" : ""} [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5 ${/* A long season's hearts take the line, and their words go under. */ gl.design.measure === "hearts" ? "flex-wrap content-center gap-y-1" : ""}`}>
       {callFace ? (
         <Face src={callFace.photo} name={callFace.name} out={callFace.left && !callFace.won} className="size-[30px] flex-none rounded-[2px] text-detail" />
       ) : (
@@ -1575,7 +1580,9 @@ function PickEntry(p: LeagueProps) {
       {!P.finale && !pool && <p className="mt-1 text-detail text-muted-foreground">{rule}</p>}
       {usedLine && <p data-used-line className="type-small mt-1 text-muted-foreground">{usedLine}</p>}
       {card && <CardStrip show={show} wg={wg} day={card} />}
-      <MovesInPlace show={show} seasonId={show.header?.seasonId ?? ""} game={wg} />
+      <div className="mt-2.5 empty:hidden">
+        <MovesInPlace show={show} seasonId={show.header?.seasonId ?? ""} game={wg} />
+      </div>
       {/* A pool's used ones are marked on its faces, and its picks so far are Your season's (piece 6): neither said twice. */}
       {!pool && gl.design.value === "streak" && you && you.picks.length > 0 && (
         <>

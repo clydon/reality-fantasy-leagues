@@ -6,11 +6,14 @@
 //   node scripts/dev-test/plays-well.js list                        the games, and what each `+` after one means (outlast+refill, confidence+left ...)
 //   node scripts/dev-test/plays-well.js check [game]                the rules here against the real engine (state-logic.js, game-spec): the same seasons, teams and answers, the same totals
 //   node scripts/dev-test/plays-well.js lead                        what each show here would lead with, by rule, and the facts that say so
+//   node scripts/dev-test/plays-well.js ticket [show] [people]      somebody who puts a ticket on every episode: how many of a hundred they win, by the most one pays and how they go about it
+//   node scripts/dev-test/plays-well.js hearts [show] [people]      All together: how many in a hundred lose with that many hearts, and how many lives.js gives
 //   node scripts/dev-test/plays-well.js people [show]               how well the made-up people guess, which everything else rests on
 //     --games=12   leagues a season      --lean=1,.3,1   how much of a pick is what everybody's seen so far, seeing it coming, and only theirs (each on one scale)
 //     --upto=N   nothing after that episode of any season      --mixed=30   that many made-up seasons for each real one, its episodes dealt again (a show with one season)      --ask=often
 //     --made=30   that many made-up seasons for each real one, in its own shape: as many leave each episode, and each episode's points, but to other people (a show with one season where somebody leaves)
 //                  ("story" for a show: eight made-up episodes of one, for "What happens next?" only)
+//     --long=N   only seasons of at least that many episodes
 //     --left=N   everybody starts with that many episodes to go
 //     --partial   a season that's still on too, as far as it's got (nobody's won it: nothing that rests on the winner means anything there)
 //     --one   just one episode, as a game by itself: who's alone on top of it, and how often nobody is (ties)
@@ -101,6 +104,8 @@ async function load() {
   }
   // What a season's game goes by: the show's last five before it, as the app counts them (show-often.ts).
   for (const S of Object.values(shows)) for (const s of S) s.past = S.filter((x) => x.n < s.n).sort((a, b) => b.n - a.n).slice(0, 5);
+  // (A show with one season: how often things come up on it is what that season says, as it is in the app once some of it's been.)
+  for (const S of Object.values(shows)) for (const s of S) if (s.stays && !s.past.length) s.past = [s];
   return shows;
 }
 /** Where everybody finished: the later the better; on one night whoever went before the end first, then the finalists by their votes, then whoever won, and then as their results came in. */
@@ -489,11 +494,12 @@ const confidence = (o) => (c) => {
 /** How somebody bets, of what they have: a usual person's night is the free hundred spread over the three and a twentieth of their own on two. The rest are tricks. */
 const BETS = {
   usual: (b) => ({ boot: 40 + b * 0.05, imm: 30, idol: 30 + b * 0.05 }),
-  yesonly: () => ({ idol: 100 }), yesall: (b) => ({ idol: 100 + b }), names: (b) => ({ boot: 50 + b * 0.1, imm: 50 + b * 0.1 }), ticket: () => ({ ticket: 100 }), ticketall: (b) => ({ ticket: 100 + b }), nameall: (b) => ({ boot: 100 + b }), nobet: () => ({}),
+  yesonly: () => ({ idol: 100 }), yesall: (b) => ({ idol: 100 + b }), names: (b) => ({ boot: 50 + b * 0.1, imm: 50 + b * 0.1 }), ticket: () => ({ ticket: 100 }), ticketall: (b) => ({ ticket: 100 + b }), extra: (b) => ({ ...BETS.usual(b), ticket: 25 }), deep: (b) => ({ ...BETS.usual(b), ticket: b * 0.1 }), more: (b) => ({ ...BETS.usual(b), boot: 52 + b * 0.05, idol: 43 + b * 0.05 }), deeper: (b) => ({ ...BETS.usual(b), boot: 40 + b * 0.1, idol: 30 + b * 0.1 }), nameall: (b) => ({ boot: 100 + b }), nobet: () => ({}),
 };
 /** How often something's come up in a show's last five seasons, and to how many when it does: what a likely bet's pay is worked out from (never their first nights or their last). */
 const usually = (s, id) => memo(s, `usually${id}`, () => { const n = (s.past || []).flatMap((x) => Array.from({ length: Math.max(0, x.last - 2) }, (_, j) => (id === "boot" ? outs(x, j + 2) : moment(x, j + 2, id)).length)), on = n.filter(Boolean); return n.length ? { share: on.length / n.length, many: on.length ? sum(on) / on.length : 1 } : { share: null, many: 1 }; });
 /** The betting pool: 500, and 100 more each episode that's gone if it isn't bet. o: fair (a name pays by how many are left), each ([boot, imm, idol] payouts). */
+const TOP = require("../../src/lib/game/start-gallery/bases.json").bases.find((b) => b.id === "bank").spec.ask.find((q) => q.answer === "ticket").legs.most;
 const bank = (o) => (c) => {
   const s = c.s, R = open(c), bal = c.who.map(() => 500), flat = { boot: 3, imm: 3, idol: 2 }, ids = ["boot", "imm", "idol"];
   R.net = {};
@@ -512,9 +518,9 @@ const bank = (o) => (c) => {
         const amount = Math.round(o.most ? Math.min(o.most, x) : x);
         if (!amount) continue;
         put += amount;
-        R.log.answers.push({ i, q: id, e, a: id === "ticket" ? { legs: { boot: a.boot, idol: a.idol }, stake: amount } : { answer: a[id], stake: amount } });
+        R.log.answers.push({ i, q: id, e, a: id === "ticket" ? { legs: Object.fromEntries((o.legs || ["boot", "idol"]).map((y) => [y, a[y]])), stake: amount } : { answer: a[id], stake: amount } });
         // (A ticket's answers are kept with their own questions, staked or not.)
-        if (id === "ticket") { for (const y of ["boot", "idol"]) if (!stake[y]) R.log.answers.push({ i, q: y, e, a: { answer: a[y], stake: 0 } }); const legs = ["boot", "idol"].filter((y) => right[y].length); if (!legs.length) continue; if (legs.every((y) => right[y].includes(a[y]))) won += Math.round(amount * (o.app ? ticketTimes(legs.map((y) => payLikely(y, a[y]))) - 1 : legs.length === 2 ? 3 : 1)); else lost += amount; continue; }
+        if (id === "ticket") { for (const y of o.legs || ["boot", "idol"]) if (!stake[y]) R.log.answers.push({ i, q: y, e, a: { answer: a[y], stake: 0 } }); const legs = (o.legs || ["boot", "idol"]).filter((y) => right[y].length); if (!legs.length) continue; if (legs.every((y) => right[y].includes(a[y]))) won += Math.round(amount * (o.app ? ticketTimes(legs.map((y) => payLikely(y, a[y])), o.top ?? TOP) - 1 : legs.length === 2 ? 3 : 1)); else lost += amount; continue; }
         if (!right[id].length) continue;
         const ok = right[id].includes(a[id]), net = ok ? Math.round(amount * (pay(id, a[id]) - 1)) : -amount;
         if (e < s.last) ((R.net[id] ??= {})[k] ??= []).push(net / amount);
@@ -978,6 +984,7 @@ if (require.main === module)
     reseed(11);
     const all = show === "story" ? null : await load(), S = show === "story" ? story(Number(opt("made", 60))) : made(mixed(show.split("|").flatMap((x) => (all[x] || []).filter((y) => y.n >= Number(opt("since", 0)))).slice(0, Number(opt("seasons", 999))), Number(opt("mixed", 0))), Number(opt("made", 0)));
     if (!S.length) throw new Error(`No season of ${show} with whole results here`);
+    if (opt("long")) S.splice(0, S.length, ...S.filter((s) => s.last >= Number(opt("long"))));
     const split = [...S.reduce((m, s) => (s.split ? m.set(s.split, (m.get(s.split) || 0) + 1) : m), new Map())];
     if (what === "people") {
       const N = ["sharp", "casual", "form", "bold", "any"], H = Object.fromEntries(N.map((k) => [k, {}])), two = [];
@@ -989,6 +996,31 @@ if (require.main === module)
       for (const k of N) console.log(`  ${k.padEnd(8)} ${["boot", "imm", "idol"].map((id) => pc(mean(H[k][id] || []))).join(" / ")}`);
       console.log(`  there's an answer, episodes in 100: ${["boot", "imm"].map((id) => pc(mean(S.flatMap((s) => Array.from({ length: s.last - 2 }, (_, j) => (Q[id].right(s, j + 2).length ? 1 : 0)))))).join(" / ")}; the yes or no is yes ${pc(mean(S.flatMap((s) => Array.from({ length: s.last - 2 }, (_, j) => (Q.idol.right(s, j + 2)[0] === "yes" ? 1 : 0)))))}`);
       return console.log(`  two people say the same name ${pc(mean(two))} times in 100`);
+    }
+    // Somebody at the table has a ticket on every episode, as good at it as anybody: with people of every kind, and with people just like them. Even is one in however many there are.
+    if (what === "ticket") {
+      const LEGS = opt("legs", "boot+idol,boot+imm,imm+idol,boot+imm+idol").split(",").map((x) => x.split("+")), HOW = opt("how", "casual,ticket,more,extra,deeper,deep").split(",");
+      console.log(`${show}, ${S.length} seasons. Wins in 100 against an even share of 1, with everybody / with people like them. ticket: the free hundred on it; extra: 25 more beside the usual bets; deep: a tenth of their bank beside them; more, deeper: the same on the bets themselves and no ticket`);
+      for (const n of people.split(",").map(Number)) for (const top of opt("top", "10,8,6").split(",").map(Number)) {
+        const rows = LEGS.map((legs) => {
+          const play = bank({ app: true, top, legs });
+          return [legs.join("+"), ...HOW.map((k) => [KIND, ["casual"]].map((kinds) => { let won = 0, of = 0; reseed(7); for (const s of S) for (let x = 0; x < GAMES; x++) { const who = Array.from({ length: n }, (_, i) => (i ? kinds[(i + x) % kinds.length] : k)), W = tops(play(table(s, who, split)).h.map((h) => h.at(-1))); of++; if (W.includes(0)) won += 1 / W.length; } return ((n * won) / of).toFixed(2); }).join("/"))];
+        });
+        for (const r of rows) console.log(`${String(n).padStart(3)} people, ${String(top).padStart(2)} at most  ${r[0].padEnd(16)} ${HOW.map((k, j) => `${k === "casual" ? "no ticket" : k} ${r[j + 1]}`).join("   ")}`);
+      }
+      return;
+    }
+    if (what === "hearts") {
+      const games = ask({ ask: [["boot", 2]], count: true, third: true, name: 3 });
+      console.log(`${show}, ${S.length} seasons of ${q(S.map((s) => s.last), 0.5)} episodes, usually. Lost in 100, by hearts from 2 to 12; then as many as it gives (from, usually, to) and what's lost with those`);
+      for (const n of people.split(",").map(Number)) {
+        const runs = [];
+        reseed(7);
+        for (const s of S) for (let x = 0; x < GAMES; x++) { const who = Array.from({ length: n }, (_, i) => KIND[(i + x) % 3]), c = table(s, who, split), r = games(c); runs.push({ miss: sum(r.misses || [], (y) => y.miss), gives: evenLives({ people: n, left: inAt(s, c.from).length, nights: s.last - c.from + 1, goes: usually(s, "boot").share }) }); }
+        const g = runs.map((r) => r.gives);
+        console.log(`${String(n).padStart(3)} people  ${Array.from({ length: 11 }, (_, j) => `${j + 2}: ${pc(mean(runs.map((r) => (r.miss >= j + 2 ? 1 : 0)))).padStart(3)}`).join("  ")}   gives ${q(g, 0)}, ${q(g, 0.5)}, ${q(g, 1)}: ${pc(mean(runs.map((r) => (r.miss >= r.gives ? 1 : 0))))}`);
+      }
+      return;
     }
     // One episode's game: each of a season's but the first two and the last, by itself.
     if (flag("one")) S.splice(0, S.length, ...S.flatMap((s) => Array.from({ length: Math.max(0, s.last - 3) }, (_, i) => ({ ...s, memo: undefined, last: i + 3, night: true }))));

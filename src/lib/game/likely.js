@@ -23,7 +23,7 @@ function yesNoTimes(share, yes) {
   const p = Math.min(0.95, Math.max(0.05, yes ? share : 1 - share));
   return said(Math.min(5, 0.95 / p));
 }
-/** A ticket: its parts multiplied. */
-const ticketTimes = (parts) => said(parts.reduce((a, b) => a * b, 1));
+/** A ticket: its parts multiplied, `most` at the most. */
+const ticketTimes = (parts, most = MOST) => Math.min(most, said(parts.reduce((a, b) => a * b, 1)));
 
 module.exports = { nameTimes, yesNoTimes, ticketTimes, LEAST, MOST };

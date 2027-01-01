@@ -18,9 +18,17 @@ test("what follows the first move, in one line", () => {
   const r = (verb, game) => ({ verb, game });
   assert.equal(thenWords([]), null);
   assert.equal(thenWords([r("Set your lineup", "Lineup League")]), "Then set your lineup · Lineup League");
-  assert.equal(thenWords([r("Set your lineup", "Rivals"), r("Answer 4 questions", "Called It")]), "Then 2 more: Rivals and Called It");
-  assert.equal(thenWords(["A", "B", "C"].map((x) => r("Pick", x))), "Then 3 more: A, B and C");
-  assert.equal(thenWords(["A", "B", "C", "D", "D"].map((x) => r("Pick", x))), "Then 5 more: A, B and 2 others");
+  assert.equal(thenWords([r("Set your lineup", "Rivals"), r("Answer 4 questions", "Called It")]), "Then 2 more games: Rivals and Called It");
+  assert.equal(thenWords(["A", "B", "C"].map((x) => r("Pick", x))), "Then 3 more games: A, B and C");
+  // One number of one thing: games, and the names and the others add up to it. Two moves in the one game are one game.
+  assert.equal(thenWords(["A", "B", "C", "D", "D"].map((x) => r("Pick", x))), "Then 4 more games: A, B and 2 others");
+  assert.equal(thenWords([r("Pick", "D"), r("Pick", "D"), r("Pick", "D")]), "Then 3 more in D");
+  // Two games of one name are two.
+  const g = (game, leagueId) => ({ verb: "Pick", game, leagueId });
+  assert.equal(thenWords([g("A", 1), g("A", 2), g("B", 3), g("B", 4), g("C", 5)]), "Then 5 more games: A, B and 3 others");
+  assert.equal(thenWords([g("A", 1), g("A", 2)]), "Then 2 more games: A and 1 other");
+  // And the game the first move is in isn't another.
+  assert.equal(thenWords([g("A", 1), g("B", 2), g("C", 3)], 1), "Then 2 more games: B and C");
 });
 
 test("a night closed with nothing in: what, which game, what's next", () => {
