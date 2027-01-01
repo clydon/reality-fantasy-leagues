@@ -119,7 +119,7 @@ export async function staysIn(seats: { id: string; player_id: string | null }[])
   await Promise.all(
     seats.map(async (s) => {
       const state = states.get(s.id);
-      if (state && s.player_id && !StateLogic.GhostLogic.isCatchingUp(state, s.player_id) && (StateLogic.StageLogic.on(state) || state.draftPicksMade || (await hasPlayed(pool, s.id, state, s.player_id)))) out.add(s.id);
+      if (state && s.player_id && (StateLogic.MatchupLogic.holdsSeat(state, s.player_id) || !StateLogic.GhostLogic.isCatchingUp(state, s.player_id)) && (StateLogic.StageLogic.on(state) || state.draftPicksMade || (await hasPlayed(pool, s.id, state, s.player_id)))) out.add(s.id);
     })
   );
   return out;

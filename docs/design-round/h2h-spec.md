@@ -185,6 +185,7 @@ takes three lines. This is as clear and stays on one, and a sports fan loses not
 - **A head to head league started on a season that's already out never plays a game.** `MatchupLogic.settleSeats` passes over everybody who's
   catching up, so `matchupSeats` is kept as `{}` and nobody has an opponent all season. Seen on Survivor 48 in a test league.
   Worth fixing before any of this is built: those are the people who'd see an empty Matchup tab.
+  Fixed since (1187): everybody there at the start is in from the game's first episode, and somebody who joins later from the first one nobody has seen.
 - **The playoffs can be decided before they're played.** Where people can have the same castaways and somebody who's out is replaced, everybody ends with the same few. In
   seven leagues played to the end of Survivor 51 nearly every playoff game was level, and went to the seed.
 - **The reveal's card has a dashed "Add your GIF" box**, a look that's been dropped everywhere else.

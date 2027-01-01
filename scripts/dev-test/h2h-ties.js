@@ -8,6 +8,8 @@
 //        --through=5 --stay=<file>: stops there and leaves it up, its ids and its person's cookie in the file (h2h-world.js up; its `down` takes it away)
 //        --every=N: every Nth finished season it has, never one named in NEVER; with --part=0 to N-1 (and a --tag of its own) the whole is run N at a time,
 //        and --join=<out>,<out> adds them up
+//        --friend=6: somebody else on the couch joins the game before Episode 6, from Episode 1: when they're first in its matchups, and that no game the
+//        person has seen moved (a friend who joins once the keenest is at the finale: --friend=<its number + 1>)
 //        --captain=2: what a captain counting that many times would do to every game's score, chosen four ways (nobody's lineup changes)
 //   node scripts/dev-test/h2h-ties.js --db=restore_<name> --copied      the copy's own head to head games, each only as far as its people have seen it
 //
@@ -186,15 +188,19 @@ function tell(name, all) {
     const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
     try {
       const id = `${WHO}1`;
-      await q(`INSERT INTO "user" (id, name, username, "displayUsername", email, "emailVerified", "createdAt", "updatedAt") VALUES ($1, 'Jo', $1, $1, $1 || '@example.com', true, now(), now())`, [id]);
+      /** Somebody signed in who follows the season from its start: their cookie. */
+      const person = async (who, name) => {
+        await q(`INSERT INTO "user" (id, name, username, "displayUsername", email, "emailVerified", "createdAt", "updatedAt") VALUES ($1, $2, $1, $1, $1 || '@example.com', true, now(), now())`, [who, name]);
+        await q("INSERT INTO show_follows (user_id, season_id, following, seen_through) VALUES ($1, $2, true, 0)", [who, season.id]);
+        const token = crypto.randomBytes(24).toString("base64url");
+        await q(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '2 hours', now(), now())`, [crypto.randomUUID(), token, who]);
+        return `better-auth.session_token=${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}`;
+      };
+      const cookie = await person(id, "Jo");
       const couch = (await q("INSERT INTO couches (name, created_by) VALUES ($2, $1) RETURNING id", [id, COUCH]))[0].id;
       await q("INSERT INTO couch_members (couch_id, user_id) VALUES ($1, $2)", [couch, id]);
-      await q("INSERT INTO show_follows (user_id, season_id, following, seen_through) VALUES ($1, $2, true, 0)", [id, season.id]);
-      const token = crypto.randomBytes(24).toString("base64url");
-      await q(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '2 hours', now(), now())`, [crypto.randomUUID(), token, id]);
-      const cookie = `better-auth.session_token=${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}`;
-      const ask = async (method, path, body) => {
-        const r = await app.ask(method, path, body, { cookie });
+      const ask = async (method, path, body, as = cookie) => {
+        const r = await app.ask(method, path, body, { cookie: as });
         let json = r.json;
         if (json === undefined || typeof json === "function") try { json = JSON.parse(r.text); } catch { json = { text: r.text }; }
         if (r.status !== 200) throw new Error(`${method} ${path.replace(/[0-9a-f-]{36}/g, "…")} ${r.status} ${json?.error ?? ""}`);
@@ -207,14 +213,31 @@ function tell(name, all) {
       spec.span = { from: 1, to: null };
       const made = await ask("POST", `/api/seasons/${season.id}/start?couch=${couch}`, { spec, name: "Head to head", bots: Number(arg("bots", "5")), level: "normal", tell: false, pace: "own" });
       const league = made.leagueId;
-      // A game started on episodes already out has nobody in its schedule (matchupSeats comes out {}: h2h-spec.md, "What we found"), so it plays no
-      // matchups at all. Everybody's put in from its first episode, as the couch's own game has them.
-      await q("UPDATE leagues SET state = jsonb_set(state, '{matchupSeats}', (SELECT jsonb_object_agg(p->>'id', 1) FROM jsonb_array_elements(state->'players') p)) WHERE id = $1", [league]);
       const total = new Map();
       const views = [];
       const view = async () => (await ask("GET", `/api/seasons/${season.id}/games?only=${league}&couch=${couch}`)).games[0];
       const upTo = Number(arg("through", season.eps));
+      const saved = async () => S.migrateLeagueState((await q("SELECT state FROM leagues WHERE id = $1", [league]))[0].state);
+      const friendJoins = async (n) => {
+        const seen = (s) => {
+          const jo = s.players.find((p) => !p.automated);
+          const w = S.MatchupLogic.run(S.GhostLogic.viewFor(s, jo.id, n - 1));
+          return JSON.stringify([w.weeks, w.seeds, w.rounds, w.champion]);
+        };
+        const before = seen(await saved());
+        const theirs = await person(`${WHO}2`, "Sam");
+        await q("INSERT INTO couch_members (couch_id, user_id) VALUES ($1, $2)", [couch, `${WHO}2`]);
+        const way = `/api/couches/${couch}/games/${league}`;
+        const o = await ask("GET", way, undefined, theirs);
+        const j = await ask("POST", way, { action: "join", start: o.start, team: (o.pool ?? []).slice(0, o.team).map((x) => (typeof x === "string" ? x : x.id)) }, theirs);
+        const s = await saved();
+        const sam = s.players[s.players.length - 1];
+        const last = (S.MatchupLogic.playoffsFrom(s) ?? season.eps + 1) - 1;
+        const next = Array.from({ length: last }, (_, i) => i + 1).find((k) => S.MatchupLogic.seatsAt(s, k).includes(sam.id));
+        log(`  a friend joins before ${n}, playing from Episode ${j.start}: in the matchups from ${next ?? "no episode (the weeks before the playoffs are all seen)"}; what's been seen ${seen(s) === before ? "is the same" : "HAS MOVED"}`);
+      };
       for (let n = 1; n <= upTo; n++) {
+        if (Number(arg("friend")) === n) await friendJoins(n);
         const g = (await ask("GET", `/api/seasons/${season.id}/games?only=${league}&couch=${couch}`)).games[0];
         if (has("say")) log(`  before ${n}: record ${JSON.stringify(g.matchups?.record)}, next ${g.matchups?.next?.episode} ${!!g.matchups?.next?.opponent}, ${g.matchups?.schedule?.length} in the schedule, playoffs ${JSON.stringify(g.matchups?.playoffs)?.slice(0, 90)}, seats ${JSON.stringify((await q("SELECT state->'matchupSeats' AS m FROM leagues WHERE id = $1", [league]))[0].m)}`);
         if (g.over) break;
@@ -235,7 +258,8 @@ function tell(name, all) {
         const reveal = await ask("POST", `/api/seasons/${season.id}/reveal`, { episode: n, couch });
         if (before) views.push({ n, before, after: await view(), reveal });
       }
-      const state = S.migrateLeagueState((await q("SELECT state FROM leagues WHERE id = $1", [league]))[0].state);
+      if (Number(arg("friend")) > upTo) await friendJoins(upTo + 1);
+      const state = await saved();
       const g = gamesOf(state);
       all.push(...g);
       kept.push({ season: `${season.slug}:${season.n}`, games: g });
