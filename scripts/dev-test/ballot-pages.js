@@ -37,9 +37,10 @@ function likelyIn(o, in_ = null, top = o) {
   const token = crypto.randomBytes(24).toString("base64url");
   await db.query(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1,$2,$3,now() + interval '3 hours',now(),now())`, [crypto.randomUUID(), token, arg("as", "zt_bal_you")]);
   await db.end();
-  const { page, close } = await open({ width: W, height: H, touch: true });
+  const { page: first, close } = await open({ width: W, height: H, touch: true });
   const wrong = [];
   let where = "";
+  let page = first;
   page.on("pageerror", (e) => wrong.push(`${where}: page error: ${e.message.slice(0, 240)}`));
   page.on("console", (m) => m.type() === "error" && !/Failed to load resource|favicon/.test(m.text()) && wrong.push(`${where}: console: ${m.text().slice(0, 300)}`));
   page.on("response", async (r) => {
@@ -54,12 +55,14 @@ function likelyIn(o, in_ = null, top = o) {
   });
   const have = new Map(pics ? fs.readdirSync(pics).map((f) => [f, path.join(pics, f)]) : []);
   // A picture of any size is the one there is. Anything else outside isn't asked for.
-  await page.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (route) => {
+  const OUTSIDE = /^https?:\/\/(?!localhost|127\.0\.0\.1)/;
+  const pictures = (route) => {
     const u = new URL(route.request().url());
     const name = path.basename(u.pathname), file = have.get(name);
     if (!file) return route.fulfill({ status: 404, body: "" });
     return route.fulfill({ path: file, headers: { "Access-Control-Allow-Origin": "*", "Content-Type": file.endsWith(".png") ? "image/png" : file.endsWith(".svg") ? "image/svg+xml" : "image/jpeg" } });
-  });
+  };
+  await page.route(OUTSIDE, pictures);
   const value = encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`);
   await page.context().addCookies([{ name: "better-auth.session_token", value, url: BASE }, { name: "gys_tour", value: "off", url: BASE }]);
   const at = `${BASE}/show/${season}/game/${league}`;
@@ -241,6 +244,45 @@ function likelyIn(o, in_ = null, top = o) {
       await go(at);
       const inv = page.getByRole("button", { name: /^Invite/ }).locator("visible=true");
       if (await inv.count()) { await inv.first().click(); await shot("invite", { wait: 1800 }); }
+    },
+    // Somebody in the room with no phone: their name, five picks on this one, and it's handed back.
+    async pass() {
+      await go(`${at}?b=here`);
+      await page.locator("[data-at=pass-who]").waitFor({ timeout: 60000 });
+      await shot("pass-who", { wait: 900 });
+      await page.locator("#pass-name").fill("Walt");
+      await tap("[data-hand-over]");
+      await page.locator("[data-award]").waitFor({ timeout: 30000 });
+      await shot("pass-first", { wait: 1800 });
+      for (let i = 0; i < 5; i++) { await tap("[data-nominee]", { nth: (i * 2) % 5 }); await still(1700); if (!i) await shot("pass-picked"); await named(/^(Next|Done)/); await still(1300); }
+      await page.locator("[data-at=handed]").waitFor({ timeout: 10000 });
+      await shot("pass-back", { wait: 900 });
+      await named(/got it/);
+      await shot("pass-after", { wait: 1800 });
+      await named(/Walt/);
+      await shot("pass-friend", { wait: 1500 });
+      await tap("[data-take-off]");
+      await page.locator("[data-at=ballot-before]").waitFor({ timeout: 10000 });
+    },
+    // Handed a ballot, on a phone nobody's signed in on: the game's own link, a name, and the first award.
+    async guest() {
+      await go(at);
+      await named(/^Invite/);
+      const code = (await page.locator("[data-send-code]").textContent({ timeout: 30000 })).trim();
+      const theirs = await page.context().browser().newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      const mine = page;
+      page = await theirs.newPage();
+      await page.route(OUTSIDE, pictures);
+      page.on("pageerror", (e) => wrong.push(`${where}: ${e.message}`));
+      await go(`${BASE}/join/${code}`);
+      await page.locator("[data-ballot-door]").waitFor({ timeout: 60000 });
+      await shot("guest", { wait: 2500, inside: "body" });
+      await page.locator("#ballot-name").fill(`Joan${String(Date.now()).slice(-3)}`);
+      await tap("[data-by-name-go]");
+      await page.locator("[data-award]").waitFor({ timeout: 90000 });
+      await shot("guest-in", { wait: 2500 });
+      await theirs.close();
+      page = mine;
     },
     // The show's pages around it, and starting one.
     async around() {

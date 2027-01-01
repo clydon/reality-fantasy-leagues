@@ -79,7 +79,7 @@ const text = (req) => new Promise((ok) => { let t = ""; req.on("data", (d) => (t
     const json = (code, o) => say(code, "application/json", JSON.stringify(o));
     try {
       if (u.pathname === "/_again") { made = await build(); return say(200, "text/plain", "built"); }
-      const api = /^\/api\/seasons\/([^/]+)\/(ballot|chat)$/.exec(u.pathname);
+      const api = /^\/api\/seasons\/([^/]+)\/(ballot|ballot\/people|chat)$/.exec(u.pathname);
       if (!api) {
         if (u.pathname.startsWith("/api/")) return json(200, {});
         const league = u.pathname.split("/")[4];
@@ -90,7 +90,8 @@ const text = (req) => new Promise((ok) => { let t = ""; req.on("data", (d) => (t
       if (!user) return json(401, { error: "Sign in" });
       const [, season, what] = api, q = u.searchParams;
       if (what === "chat") { await text(req); return json(200, { message: { id: "1" } }); }
-      if (req.method === "GET") return json(200, q.has("more") ? await B.nomineeMore(user, season, q.get("league"), q.get("award"), q.get("more")) : q.has("with") ? await B.ballotBeside(user, season, q.get("league"), q.get("with")) : await B.ballotPage(user, season, q.get("league")));
+      if (what === "ballot/people") { const o = JSON.parse((await text(req)) || "{}"); return json(200, await (req.method === "DELETE" ? B.dropHere(user, season, o.league, o.seat) : B.addHere(user, season, o.league, o.name))); }
+      if (req.method === "GET") return json(200, q.has("more") ? await B.nomineeMore(user, season, q.get("league"), q.get("award"), q.get("more")) : q.has("with") ? await B.ballotBeside(user, season, q.get("league"), q.get("with")) : await B.ballotPage(user, season, q.get("league"), null, q.get("for")));
       const body = JSON.parse((await text(req)) || "{}");
       const does = { pick: B.pickAward, won: B.sayAward, open: B.openAward, deserved: B.sayDeserved }[body.do];
       return json(200, await does(user, season, body));

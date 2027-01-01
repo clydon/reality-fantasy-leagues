@@ -409,6 +409,13 @@ async function main() {
   p = await page(bo);
   check(p.people.find((x) => x.id === gran.id)?.phone === "Ann" && !p.people.find((x) => x.id === gran.id).yours && p.people.find((x) => x.id === gran.id).picked === 1, "no phone: they're in it, and everybody sees whose phone they're on", p.people);
   check((await refused(pick(bo, actress, nom("Best Actress", "Zoë Hale"), { seat: gran.id }))) === 403 && (await refused(B.dropHere(bo, lan, two.id, gran.id))) === 404 && (await refused(B.addHere(ann, lan, two.id, "gran"))) === 409, "no phone: nobody else picks for them or takes them off, and a name's one person's");
+  // The phone in her hands: the page is hers, her pick and nobody's of theirs she hasn't matched, and no way onto it from any other phone.
+  const hers = await B.ballotPage(ann, lan, two.id, null, gran.id);
+  check(hers.you === gran.id && hers.holder === (await page(ann)).you && hers.awards.find((a) => a.key === actress).pick === nom("Best Actress", "Zoë Hale") && hers.awards.find((a) => a.key === picture).pick === null && hers.awards.find((a) => a.key === picture).on === null, "no phone: with the phone in their hands, the ballot's theirs", hers.people);
+  check((await refused(B.ballotPage(bo, lan, two.id, null, gran.id))) === 404, "no phone: and only on the phone they're on");
+  const again = await pick(ann, picture, nom("Best Picture", "Paper Moons"), { seat: gran.id });
+  check(again.pick === nom("Best Picture", "Paper Moons") && again.on?.[again.pick]?.includes(gran.id), "no phone: what comes back of a pick is theirs", again);
+  await pick(ann, picture, null, { seat: gran.id });
   for (const n of ["Gus", "Flo", "Dot", "Abe"]) await B.addHere(ann, lan, two.id, n);
   check((await refused(B.addHere(ann, lan, two.id, "Una"))) === 409, "no phone: five on one phone is the most");
   await B.dropHere(ann, lan, two.id, (await page(ann)).people.find((x) => x.name === "Abe").id);
