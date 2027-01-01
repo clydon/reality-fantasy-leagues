@@ -727,6 +727,11 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
     if (to) setWait((x) => x ?? at);
     moveTo(to ? putClockAt(clock, to, wall) : clock, 1);
   };
+  const pauseIt = () => {
+    setClock(pause(clock!, Date.now()));
+    // (Undo would put back a clock that's had no pause in it: ahead of theirs by as long as it lasted.)
+    setMoves([]);
+  };
   const undo = () => {
     const was = moves.at(-1);
     if (!was) return;
@@ -994,7 +999,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
             jumps={jumps}
             onWho={clock && !unsure ? () => setWhoOpen(true) : null}
             onTime={clock && started ? openTv : null}
-            onPause={clock && started && !stand ? () => setClock(pause(clock, Date.now())) : null}
+            onPause={clock && started && !stand ? pauseIt : null}
             onLeave={onClose}
             attrs={{ "data-sport-sync": "", "data-sport-where": corner }}
           />
