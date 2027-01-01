@@ -3360,7 +3360,14 @@ function questionProblems(q, at, s, ids, league) {
     if (q.asked !== 'each' || q.over !== undefined) add('asked', "They're about one episode, before you watch it: ask them each episode");
     if (q.wager !== undefined) add('wager', "They're a few questions: nothing to stake on one answer");
     if (q.book !== undefined && q.book !== true) add('book', 'book is true, or leave it out');
-  } else if (q.book !== undefined) add('book', "Only an episode's questions can come out of the book");
+    // docs/PLAN-award-shows.md, section 6: the questions are a ceremony's awards, each answered by who won it.
+    if (q.awards !== undefined && q.awards !== true) add('awards', 'awards is true, or leave it out');
+    if (q.awards && q.book) add('awards', "An award show's awards don't come out of a book");
+    if (q.awards && q.closes !== undefined && q.closes !== 'start') add('closes', 'A ballot closes as the show starts');
+  } else {
+    if (q.book !== undefined) add('book', "Only an episode's questions can come out of the book");
+    if (q.awards !== undefined) add('awards', "Only an episode's questions can be its awards");
+  }
   // The show's calls: Weekly Calls' one question.
   if (q.answer === 'calls') {
     if (!(isObj(s.get) && s.get.by === 'none' && isObj(s.score) && s.score.by === 'answers' && s.ask.length === 1)) add('', "The show's calls are a game of their own: nothing held, scored by them alone");
@@ -3429,7 +3436,7 @@ const KEYS = {
   windows: ['schedule', 'every', 'swaps'],
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
-  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'book', 'opens', 'early', 'since', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
+  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'book', 'awards', 'opens', 'early', 'since', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
   settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about', 'ways', 'points', 'byPosition'],
   beat: ['by', 'none'],
 };

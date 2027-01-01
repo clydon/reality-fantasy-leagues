@@ -435,8 +435,8 @@ function seeVerdict(episode, facts) {
   const key = facts.see.get(episode) || [];
   if (!key.length) return facts.episodes.has(episode) ? off("There was nothing asked about it: it doesn't count either way") : WAITING;
   const each = {};
-  // (Each by its own choices, more than one of them right where two did it; and worth what it was dealt at: story-shapes.ts pointsFor.)
-  for (const t of key) if (Array.isArray(t.right)) each[t.id] = { ...known(t.right), worth: isNum(t.points) ? t.points : 1 };
+  // (Each by its own choices, more than one of them right where two did it; and worth what it was dealt at: story-shapes.ts pointsFor. An award's choices are each worth their own: awards/ballot.js.)
+  for (const t of key) if (Array.isArray(t.right)) each[t.id] = { ...known(t.right), worth: isNum(t.points) ? t.points : 1, ...(isObj(t.worth) ? { worths: t.worth } : {}) };
   if (Object.keys(each).length) return { state: 'known', right: [], each };
   return facts.over ? off("Nobody settled them: they don't count either way") : WAITING;
 }
@@ -1056,7 +1056,12 @@ const triviaNamed = (v, a) => (isObj(a) ? Object.keys(v.each).filter((id) => Obj
 /** A13: which of a trivia answer's questions are right (one of the key's options; an episode's question can have more than one), and what they come to. */
 const roundRight = (v, a) => triviaNamed(v, a).filter((id) => v.each[id].right.includes(a[id]));
 const triviaRight = (v, a) => roundRight(v, a).length;
-const roundWorth = (v, a) => roundRight(v, a).reduce((n, id) => n + (isNum(v.each[id].worth) ? v.each[id].worth : 1), 0);
+const roundWorth = (v, a) =>
+  roundRight(v, a).reduce((n, id) => {
+    const t = v.each[id];
+    const own = isObj(t.worths) ? t.worths[a[id]] : undefined;
+    return n + (isNum(own) ? own : isNum(t.worth) ? t.worth : 1);
+  }, 0);
 
 /** A number the verdict is about (a count), else null. */
 const valueOf = (v) => (v && v.state === 'known' && isNum(v.value) ? v.value : null);

@@ -853,7 +853,14 @@ function answerFor(state, playerId, q0, faces, ep, answered, ctx) {
   // An episode's questions (docs/PLAN-story-games.md): nobody knows yet, so it's a guess, any of the choices as likely as the next. It never reads what was right.
   if (q.answer === "see") {
     const key = ctx && ctx.facts && ctx.facts.see ? ctx.facts.see.get(ep) || [] : [];
-    const choice = (t) => { const keys = (t.options || [{ key: "yes" }, { key: "no" }]).map((o) => o.key); return keys[Math.floor(feel(`see|${t.id}`) * keys.length)]; };
+    const choice = (t) => {
+      const keys = (t.options || [{ key: "yes" }, { key: "no" }]).map((o) => o.key);
+      if (!t.worth) return keys[Math.floor(feel(`see|${t.id}`) * keys.length)];
+      // An award: the likelier, the oftener (what one's worth is one over its chance), as anybody who's read a little about it would.
+      const chance = keys.map((k) => 1 / (t.worth[k] || 1));
+      let at = feel(`see|${t.id}`) * chance.reduce((n, c) => n + c, 0);
+      return keys.find((k, i) => (at -= chance[i]) < 0) ?? keys[keys.length - 1];
+    };
     return key.length ? Object.fromEntries(key.map((t) => [t.id, choice(t)])) : null;
   }
   // A bracket (L3 part 2e): each round's winners from the draw as listed, a winner of each listed match, the rest paired in order,
