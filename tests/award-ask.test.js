@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { nomineesQuestion, readNominees, makeWinners, winnersQuestion, readWinners, chancesQuestion, readChances, wordsWanted, makeWords, wordsQuestion, readWords, WORDS_AT_ONCE, youtubeId, AT_MOST } = require('../src/lib/game/awards/ask.js');
+const { nomineesQuestion, readNominees, makeWinners, winnersQuestion, readWinners, chancesQuestion, readChances, wordsWanted, makeWords, wordsQuestion, readWords, WORDS_AT_ONCE, linesWanted, makeLines, linesQuestion, readLines, LINES_AT_ONCE, youtubeId, AT_MOST } = require('../src/lib/game/awards/ask.js');
 
 const SHOW = { show: 'The 12th Lantern Awards', year: 2027, date: '2027-03-07' };
 const answer = (o = {}) => ({
@@ -138,18 +138,37 @@ test('how likely, asked by itself: a number after each code, however the address
 });
 
 test('the short words: a line each by its code, and one that says too much is left out', () => {
-  const book = makeWords({ awards: [{ key: 'bp', name: 'Best Picture' }, { key: 'sc', name: 'Best Original Score' }], works: [{ key: 'ferry', name: 'The Long Ferry' }, { key: 'salt', name: 'Salt' }], people: [{ key: 'edie', name: 'Edie Frost', for: 'The Long Ferry' }] });
+  const book = makeWords({ awards: [{ key: 'bp', name: 'Best Picture' }, { key: 'sc', name: 'Best Original Score' }, { key: 'hat', name: 'Best Hat' }], people: [{ key: 'edie', name: 'Edie Frost', for: 'The Long Ferry' }], songs: ['tide', 'row', 'hum', 'oar'].map((key) => ({ key, name: `Song ${key}`, for: 'Salt' })) });
   const q = wordsQuestion(book, SHOW);
   const c = (k) => book.of.find((x) => x.key === k).code;
   for (const x of book.of) assert.ok(q.includes(`\n${x.code} ${x.name}`), x.name);
-  assert.doesNotMatch(wordsQuestion(makeWords({ people: [{ key: 'a', name: 'A B' }] }), SHOW), /THE AWARDS|THE FILMS|undefined/);
-  const r = readWords(book, ['```', `${c('bp')} | Best Picture | Picture | The best film of the year. | 4`, `**${c('sc')}** | Best Score | Score | The music written for the film | 2`, `${c('ferry')} | A widow takes a job on a river ferry`, `${c('salt')} | The frontrunner, nominated for nine awards.`, `${c('edie')} | “Low Tide”`, 'ZZZ | nobody', '```'].join('\n'));
+  assert.doesNotMatch(wordsQuestion(makeWords({ people: [{ key: 'a', name: 'A B' }] }), SHOW), /THE AWARDS|THE SONGS|undefined/);
+  const r = readWords(book, ['```', `${c('bp')} | Best Picture | Picture | The best film of the year. | 4`, `**${c('sc')}** | Best Score | Score | The music written for the film | 2`, `${c('hat')} | Best Hat | Hat | Nominated for nine awards | 1`, `${c('tide')} | Jo Vale and Kit Vale`, `${c('row')} | Ida Poe, Al Finn, and Jo Vale`, `${c('hum')} | —`, `${c('oar')} -`, `${c('edie')} | “Low Tide”`, 'ZZZ | nobody', '```'].join('\n'));
   assert.deepEqual(r.awards, { bp: { called: 'Best Picture', short: 'Picture', about: 'The best film of the year', known: 4 }, sc: { called: 'Best Score', short: 'Score', about: 'The music written for the film', known: 2 } });
-  assert.deepEqual([r.works, r.people, r.missing, r.problems.length], [{ ferry: 'A widow takes a job on a river ferry.' }, { edie: 'Low Tide' }, 1, 1]);
+  assert.deepEqual([r.people, r.missing, r.problems.length], [{ edie: 'Low Tide' }, 1, 2]);
+  assert.deepEqual(r.songs, { tide: 'Jo Vale and Kit Vale', row: '', hum: '', oar: '' }, 'three names are its writers, and a dash is nobody: no singer, and an answer all the same');
   // Two awards by one name tell nobody which is which.
   assert.deepEqual(Object.values(readWords(book, `${c('bp')} | Best Film | Film | The film | 4\n${c('sc')} | Best Score | Film | The music | 2`).awards).map((x) => [x.called, x.short]), [['Best Film', ''], ['Best Score', '']]);
   assert.equal(readWords(book, 'Sorry, no.').ok, false);
   assert.equal(makeWords({ people: Array.from({ length: 300 }, (_, i) => ({ key: `k${i}`, name: `N ${i}` })) }).of.length, WORDS_AT_ONCE);
+});
+
+test('a line on each film: sixteen at a time, a dash or a line about nothing is none, and what has happened since is never asked for', () => {
+  const works = ['The Long Ferry', 'Salt', 'Hollow Hill', 'Paper Moons', 'Low Tide', 'Kit'].map((name) => ({ key: name, name, who: name === 'Salt' ? 'with Edie Frost' : 'film' }));
+  const book = makeLines({ works });
+  const q = linesQuestion(book, SHOW);
+  assert.match(q, /nothing that has happened in it since, nobody's death/);
+  const c = (k) => book.of.find((x) => x.key === k).code;
+  assert.ok(q.includes(`\n${c('Salt')} Salt (with Edie Frost)`));
+  const long = `A ferry pilot ${'rows past the lighthouse and '.repeat(7)}home`;
+  const r = readLines(book, [`${c('The Long Ferry')} | A widow takes a job on a river ferry and finds her brother aboard`, '', `**${c('Salt')}** | –`, `${c('Hollow Hill')} | A woman faces troubles in her life.`, `${c('Paper Moons')} | The frontrunner, about a kite maker in Lisbon.`, `${c('Low Tide')} | ${long}`].join('\n'));
+  assert.deepEqual(r.lines, { 'The Long Ferry': 'A widow takes a job on a river ferry and finds her brother aboard.', Salt: '', 'Hollow Hill': '', 'Paper Moons': '', 'Low Tide': '' });
+  assert.deepEqual([r.ok, r.missing, r.problems.length], [true, 1, 4]);
+  // Twenty words and more, whatever it was told: still a line.
+  const words22 = 'A spy who sells harbor maps to a hidden buyer hires an old friend, who is a killer, to row her across the lake.';
+  assert.equal(readLines(book, `${c('Kit')} | ${words22}`).lines.Kit, words22);
+  assert.equal(readLines(book, 'Sorry, no.').ok, false);
+  assert.equal(makeLines({ works: Array.from({ length: 40 }, (_, i) => ({ key: `k${i}`, name: `N ${i}` })) }).of.length, LINES_AT_ONCE);
 });
 
 test('what has no words yet: a person once, a film once with what it is or somebody in it, and nothing said already', () => {
@@ -157,17 +176,21 @@ test('what has no words yet: a person once, a film once with what it is or someb
     { key: 'actress', name: 'Best Actress', kind: 'person', nominees: [{ name: 'Edie Frost', for: 'Salt' }, { name: 'Ana Reyes', for: 'The Long Ferry' }] },
     { key: 'picture', name: 'Best Picture', kind: 'film', nominees: [{ name: 'The Long Ferry' }] },
     { key: 'song', name: 'Best Song', kind: 'song', nominees: [{ name: 'Low Tide', for: 'Salt' }] },
+    { key: 'stage', name: 'Best Stand-Up Comedy', kind: 'person', nominees: [{ name: 'Ana Reyes', for: 'Ana Reyes: Alone' }] },
     { key: 'director', name: 'Best Director', kind: 'person', nominees: [{ name: 'Edie Frost', for: 'The Long Ferry' }] },
   ];
   const w = wordsWanted(list);
-  assert.deepEqual(w.works.map((x) => [x.name, x.who]), [['Salt', 'with Edie Frost'], ['The Long Ferry', 'film']]);
+  const lines = linesWanted(list);
+  assert.deepEqual(lines.map((x) => [x.name, x.who]), [['Salt', 'with Edie Frost'], ['The Long Ferry', 'film']], 'somebody alone on a stage has no story to say');
   assert.deepEqual(w.people.map((x) => x.name), ['Edie Frost', 'Ana Reyes']);
   assert.deepEqual(w.songs.map((x) => [x.name, x.for]), [['Low Tide', 'Salt']], 'who sings it, asked only of a song from a film');
   const sung = makeWords({ songs: w.songs });
   assert.match(wordsQuestion(sung, { show: 'The Lantern Awards', year: 2027 }), /who sings it[\s\S]*Low Tide \(Salt\)/);
   assert.deepEqual(readWords(sung, `${sung.of[0].code} | Jo Vale and Kit Vale`).songs, { 'low tide': 'Jo Vale and Kit Vale' });
   const keys = (of) => of.map((x) => x.key);
-  const left = wordsWanted(list, { awards: keys(w.awards), people: keys(w.people), works: keys(w.works).slice(1) });
-  assert.deepEqual([left.awards.length, left.people.length, left.works.map((x) => x.name)], [0, 0, ['Salt']]);
-  assert.equal(wordsWanted(list, { awards: keys(w.awards), people: keys(w.people), works: keys(w.works), songs: keys(w.songs) }), null);
+  const left = wordsWanted(list, { awards: keys(w.awards), people: keys(w.people) });
+  assert.deepEqual([left.awards.length, left.people.length, left.songs.length], [0, 0, 1]);
+  assert.deepEqual(linesWanted(list, keys(lines).slice(1)).map((x) => x.name), ['Salt']);
+  assert.equal(linesWanted(list, keys(lines)), null);
+  assert.equal(wordsWanted(list, { awards: keys(w.awards), people: keys(w.people), songs: keys(w.songs) }), null);
 });

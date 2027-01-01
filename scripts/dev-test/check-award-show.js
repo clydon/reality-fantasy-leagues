@@ -197,10 +197,11 @@ async function main() {
   bot.asked.length = 0;
   bot.answer = (text) => {
     if (/out of 100/.test(text)) return `Checked it.\n${copied(text)}&a=${coded(text).map(([c], i) => `${c}${[70, 30][i] ?? 0}`).join(",")}`;
-    const [front, rest] = text.split(/^THE FILMS/m);
+    // (Salt's a dash: nothing true to say of it.)
+    if (/Write one line on each/.test(text)) return coded(text).map(([c, what]) => `${c} | ${/^Salt/.test(what) ? "—" : "A widow takes a job on a river ferry."}`).join("\n");
+    const [front, people] = text.split(/^THE PEOPLE/m);
     const [aw, songs] = front.split(/^THE SONGS/m);
-    const [works, people] = (rest ?? "").split(/^THE PEOPLE/m);
-    return [...coded(text, aw).map(([c], i) => `${c} | Long ${i} | Short ${i} | What it is for | ${4 - (i % 4)}`), ...coded(text, songs ?? "").map(([c]) => `${c} | Ira Stone`), ...coded(text, works).map(([c]) => `${c} | Somebody takes a boat.`), ...coded(text, people ?? "").map(([c]) => `${c} | Low Tide`)].join("\n");
+    return [...coded(text, aw).map(([c], i) => `${c} | Long ${i} | Short ${i} | What it is for | ${4 - (i % 4)}`), ...coded(text, songs ?? "").map(([c]) => `${c} | Ira Stone`), ...coded(text, people ?? "").map(([c]) => `${c} | Low Tide`)].join("\n");
   };
   const had = await likely("Best Picture");
   check((await W.awardAskDue())?.ask === "chances", "how likely: asked by itself, for the award that has none", await W.awardAskDue());
@@ -209,7 +210,20 @@ async function main() {
   await fills.runDueFill(o);
   const again = () => q("SELECT facts_at FROM award_nominees WHERE season_id = $1 AND award_key = $2 AND for_what <> ''", [lan, song.key]);
   const words = await W.awardWords(lan);
-  check(words.awards.size === 4 && words.awards.get(list[0].key).known === 4 && words.works.get("long ferry") === "Somebody takes a boat." && words.people.get("edie frost") === "Low Tide", "the short words: an award's, a film's, a person's", [[...words.awards], [...words.works], [...words.people]]);
+  check(words.awards.size === 4 && words.awards.get(list[0].key).known === 4 && words.works.size === 0 && words.people.get("edie frost") === "Low Tide", "the short words: an award's, a person's", [[...words.awards], [...words.works], [...words.people]]);
+  check((await W.awardAskDue())?.ask === "lines", "the films' lines: asked by themselves, after the words", await W.awardAskDue());
+  await fills.runDueFill(o);
+  const lined = (await W.awardWords(lan)).works;
+  const dashes = [...lined].filter(([, x]) => !x).map(([k]) => k);
+  check(lined.get("long ferry") === "A widow takes a job on a river ferry." && dashes.length === 1 && (await W.awardAskDue())?.ask !== "lines", "the films' lines: one each, and a dash isn't asked again tomorrow", [...lined]);
+  const weekOn = () => q("UPDATE award_words SET said_at = now() - interval '8 days' WHERE season_id = $1", [lan]).then(() => q("UPDATE award_reads SET tried_at = now() - interval '8 days' WHERE season_id = $1 AND source = 'lines'", [lan]));
+  await weekOn();
+  const second = await W.awardAskDue();
+  await fills.runDueFill(o);
+  const reasked = bot.asked[bot.asked.length - 1].prompt;
+  check(second?.ask === "lines" && coded(reasked).length === 1, "the films' lines: a week on a dash is asked about once more, by itself", [second, coded(reasked)]);
+  await weekOn();
+  check((await W.awardAskDue())?.ask !== "lines", "the films' lines: and never a third time", await W.awardAskDue());
   const sung = await again();
   check(words.songs.size > 0 && [...words.songs.values()].every((x) => x === "Ira Stone") && sung.length > 0 && sung.every((x) => x.facts_at == null), "who sings a film's song: told, and its picture is looked up again by them", [[...words.songs], sung]);
   const was = (await q("SELECT air_at, runtime_min, title FROM season_episodes WHERE season_id = $1", [lan]))[0];
