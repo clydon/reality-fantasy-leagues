@@ -1036,7 +1036,7 @@ function Stake({ q, answer, stake, disabled, onStake, pays, split = 0 }: { q: Qu
   if (q.bonusBets && !most && !at)
     return (
       <p data-answer-stake data-stake-none className="mt-3 text-detail leading-snug text-muted-foreground">
-        {q.bankCanAdd ? "Your bonus bets are all on your other bets. Lower one, or add from your bank." : "Tonight's stakes are all on your other bets. Lower one to stake here."}
+        {q.bankCanAdd ? "Your free chips are all on your other bets. Lower one, or add from your bank." : "Tonight's stakes are all on your other bets. Lower one to stake here."}
       </p>
     );
   return (
