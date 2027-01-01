@@ -11,6 +11,7 @@ const { BASKETBALL } = jiti("../src/lib/sports/ask-basketball.ts");
 const { HOCKEY } = jiti("../src/lib/sports/ask-hockey.ts");
 const { BASEBALL } = jiti("../src/lib/sports/ask-baseball.ts");
 const { asksOf, asksOnCouch } = jiti("../src/lib/sports/ask-pace.ts");
+const { askNamed } = jiti("../src/lib/sports/ask-words.ts");
 const { hoops, rink, diamond, PEOPLE, SIDES } = require("./fixtures/made-up-games");
 
 const IDS = SIDES.map((s) => s.id);
@@ -161,6 +162,22 @@ test("somebody who comes in while they're playing has one at once, near even: bu
 test("basketball's and hockey's are a room's to ask for; on a couch they're football's only, and nothing's looked for before ours goes up", () => {
   for (const league of ["basketball/nba", "hockey/nhl"]) assert.ok(asksOf(league) && !asksOnCouch(league), league);
   assert.ok(asksOnCouch("football/nfl"));
+});
+
+test("with who asked over it, a question says who it's about by itself", () => {
+  const had = new Set();
+  each((x, qs) => {
+    // (Baseball's to do with its rooms: "Is he back out?" and a batter's first pitch name nobody either.)
+    for (const q of qs.filter((y) => x.sport !== BASEBALL && y.ask.who)) {
+      const s = x.sport.says(q.ask, called, x.g.plays.slice(0, q.i + 1), SIDES);
+      const said = [askNamed(s.ask, [q.ask.who, q.ask.and].filter(Boolean).map((id) => called(id.replace(/^.*:/, ""))).join(" and ")), ...s.answers.map((a) => a.label)].join(" ");
+      for (const id of [q.ask.who, q.ask.and].filter(Boolean)) assert.ok(said.includes(called(id.replace(/^.*:/, ""))), `${x.name} ${q.kind}: ${said}`);
+      had.add(`${x.sport.name}-${q.kind}`);
+    }
+  });
+  for (const k of ["basketball-man", "hockey-man", "hockey-two"]) assert.ok(had.has(k), `${k}: ${[...had]}`);
+  assert.equal(askNamed("Does either get a shot on goal in the next 5 minutes?", "MacKinnon and Nelson"), "Does MacKinnon or Nelson get a shot on goal in the next 5 minutes?");
+  assert.equal(askNamed("Who scores next?", "Capitals"), "Who scores next?");
 });
 
 test("everything somebody could ask at a break: ours is among them", () => {

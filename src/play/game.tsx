@@ -8,6 +8,7 @@ import { resultOf, viewOf, type CallView } from "../lib/sports/call-view";
 import { chipsOf, isDouble, mostOf } from "../lib/sports/call-points";
 import { quickOf } from "../lib/sports/quick";
 import { paceWords } from "../lib/sports/ask-pace";
+import { askNamed } from "../lib/sports/ask-words";
 import { lineOn } from "../lib/sports/quick-football";
 import { knownWhen, soonestOf, waitWords } from "../lib/sports/riding";
 import { byWords, StartWord } from "../lib/sports/make-game";
@@ -352,7 +353,7 @@ function cardOf(g: Alone, a: Asked, now: number, onSkip: () => void, numbers?: {
   const props: TableProps = {
     id: a.q.id,
     lead: by?.lead ?? v.lead,
-    ask: v.ask,
+    ask: by?.lead ? askNamed(v.ask, make.ofName) : v.ask,
     mark: by?.faces?.(40) ?? <Mark v={v} sides={sides} league={league} />,
     asker: by?.faces?.(20),
     aside: open ? numbers?.button : undefined,
