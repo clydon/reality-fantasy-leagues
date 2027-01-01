@@ -21,6 +21,7 @@ import { useShown } from "../../ui/loaded";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import { toast } from "../../ui/toast";
+import { WhenStrip } from "../../ui/when-strip";
 import { openWatching } from "../../watching/sheets";
 import { ListingsCredit } from "../../watching/search";
 import { hides } from "../guide-shows";
@@ -57,28 +58,27 @@ function Art({ src, name, id }: { src: string | null; name: string; id: string }
   );
 }
 
-/** What's done with one, under its picture and never on it: a quiet bar the picture stands on, the same place on every card. */
-const BAR = "flex h-11 w-full items-center justify-center rounded-b-[4px] text-body-small font-bold";
+/** What's done with one, under its picture and never on it: a quiet bar the picture stands on, the same place on every card. (`--bar`: taller beside a card with a strip between the two,
+ *  so that they all end together and the names are in a line.) */
+const BAR = "flex h-[var(--bar,44px)] w-full items-center justify-center rounded-b-[4px] text-body-small font-bold";
 
 /** A poster on its bar, with what's said of it under them. `bar`: Add's, where there's something to add; else what stands in its place. */
-function Card({ id, name, art, href, tag, live, faces, said, add, bar, children }: { bar: ReactNode; /** For whoever hears it: its state and who's on it. */ said?: string; id: string; name: string; art: string | null; href: string | null; tag?: string | null; live?: boolean; faces?: Person[]; add?: (() => void) | null; children: ReactNode }) {
+function Card({ id, name, art, href, tag, live, faces, said, add, bar, level, children }: { /** Another in its day has a strip under its picture. */ level?: boolean; bar: ReactNode; /** For whoever hears it: its state and who's on it. */ said?: string; id: string; name: string; art: string | null; href: string | null; tag?: string | null; live?: boolean; faces?: Person[]; add?: (() => void) | null; children: ReactNode }) {
   const poster = (
     <>
-      <span className="block h-[189px] overflow-hidden rounded-t-[4px] bg-card">
+      <span className="relative block h-[189px] overflow-hidden rounded-t-[4px] bg-card">
         <Art src={art} name={name} id={id} />
+        {!!faces?.length && (
+          <span className="absolute bottom-1.5 left-1.5">
+            <Faces who={faces} size={30} max={2} count={false} />
+          </span>
+        )}
       </span>
-      {(live || tag) && (
-        <span className={`type-caption absolute left-0 top-2 py-1 pl-2 pr-3.5 text-detail [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)] ${live ? "bg-live text-live-foreground" : "bg-[rgba(8,10,16,.86)] text-white"}`}>{live ? "On now" : tag}</span>
-      )}
-      {!!faces?.length && (
-        <span className="absolute bottom-1.5 left-1.5">
-          <Faces who={faces} size={30} max={2} count={false} />
-        </span>
-      )}
+      {(live || tag) && <WhenStrip live={live}>{live ? "On now" : tag}</WhenStrip>}
     </>
   );
   return (
-    <div data-below-card={name} className="w-[126px] flex-none snap-start">
+    <div data-below-card={name} className={`w-[126px] flex-none snap-start ${level && !live && !tag ? "[--bar:64px]" : ""}`}>
       <span className="block">
         {href ? (
           <NavLink href={href} channel aria-label={[name, live ? "on now" : tag && "a season starts", said].filter(Boolean).join(", ")} className="nd-press relative block">
@@ -122,8 +122,10 @@ function useTeamsHere(h: Hub, home: Home, couch: Couch | null) {
   }, [h.sports, h.you, home, couch, follows]);
 }
 
-/** Counted where there's more of the day than its posters. */
-const seeAll = (d: OnDay) => (d.list.length > d.cards.length ? `See all ${d.list.length}` : "See all");
+/** Whether one of its posters has a strip under it ("On now", "Starts"). */
+const stripped = (d: OnDay) => d.cards.some((c) => c.live || c.starts);
+/** Counted where there's more of the day than its posters; with none of those, it's whatever's on. */
+const seeAll = (d: OnDay) => (d.cards.length && d.list.length > d.cards.length ? `See all ${d.list.length}` : "See all");
 const dayName = (d: OnDay) => (d.offset < 2 ? d.title.toLowerCase() : d.title);
 
 /** The week in one row of posters: slid, its title is the day they're on; a day tapped goes there; and a day's row ends in the rest of it. */
@@ -157,7 +159,9 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
     if (!el) return;
     tapped.current = true;
     setDay(offset);
-    box.current?.scrollTo({ left: el.previousElementSibling ? el.offsetLeft + 4 : 0, behavior: still || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    // (Its first card, where the row stops of itself: the day's name before it is for whoever's sliding there.)
+    const first = el.querySelector<HTMLElement>(".snap-start") ?? el;
+    box.current?.scrollTo({ left: el.previousElementSibling ? first.offsetLeft - 16 : 0, behavior: still || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, []);
   /** Picked by keyboard or by ear, the day's own first thing is next. */
   const into = (offset: number) => box.current?.querySelector<HTMLElement>(`[data-guide-day="${offset}"] a, [data-guide-day="${offset}"] button:not([aria-hidden])`)?.focus({ preventScroll: true });
@@ -214,9 +218,16 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
       </div>
       <div ref={box} data-below-week data-guide-reel onScroll={onScroll} onTouchStart={byHand} onWheel={byHand} onPointerDown={byHand} onKeyDown={byHand} className="relative mt-4 flex snap-x scroll-pl-4 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none]">
         {days.map((x, i) => (
-          <div key={x.offset} data-guide-day={x.offset} role="group" aria-label={`${x.title}, ${x.full}`} className={`flex flex-none gap-3 ${i ? "ml-3 border-l border-border pl-5" : ""}`}>
+          <div key={x.offset} data-guide-day={x.offset} role="group" aria-label={`${x.title}, ${x.full}`} className={`flex flex-none gap-3 ${i ? "ml-3 border-l border-border pl-3" : ""}`}>
+            {/* (Beside a short night the next day's posters are in sight already, and they aren't tonight's.) */}
+            {i > 0 && (
+              <span aria-hidden data-day-mark className="flex w-8 flex-none flex-col items-center gap-0.5 pt-1 text-muted-foreground">
+                <span className="text-detail font-semibold leading-none">{x.short}</span>
+                <span className="type-num ch-ep leading-none">{x.date}</span>
+              </span>
+            )}
             {x.cards.map((c) => (
-              <OnTv key={c.key} c={c} home={home} together={couch && couch.members.length > 1 ? couch.id : null} />
+              <OnTv key={c.key} c={c} level={stripped(x)} home={home} together={couch && couch.members.length > 1 ? couch.id : null} />
             ))}
             <Rest d={x} onOpen={() => setOpen(x.offset)} />
           </div>
@@ -227,10 +238,10 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
   );
 }
 
-function OnTv({ c, home, together }: { c: OnCard; home: Home; /** The couch a night of it can be planned with. */ together: string | null }) {
+function OnTv({ c, level, home, together }: { c: OnCard; level: boolean; home: Home; /** The couch a night of it can be planned with. */ together: string | null }) {
   return (
     <span data-guide-card={c.key} className="contents">
-      <Card id={c.w?.id ?? c.key} name={c.name} art={c.art} href={c.w ? paths.show(c.w.id) : null} live={c.live} tag={c.starts ? "Starts" : null} faces={c.who} said={c.who.length ? whoSays(c.who, "watches", "watch") : undefined} add={adding(c, home)} bar={together && (c.plan || canPlan(c)) ? <PlanIt x={c} couchId={together} small /> : <BarNote>On your list</BarNote>}>
+      <Card id={c.w?.id ?? c.key} name={c.name} art={c.art} href={c.w ? paths.show(c.w.id) : null} live={c.live} level={level} tag={c.starts ? "Starts" : null} faces={c.who} said={c.who.length ? whoSays(c.who, "watches", "watch") : undefined} add={adding(c, home)} bar={together && (c.plan || canPlan(c)) ? <PlanIt x={c} couchId={together} small /> : <BarNote>On your list</BarNote>}>
         <Sub>{c.line}</Sub>
         {c.who.length > 0 && <Sub>{whoSays(c.who, "watches", "watch")}{c.yours ? " too" : ""}</Sub>}
       </Card>
@@ -238,14 +249,15 @@ function OnTv({ c, home, together }: { c: OnCard; home: Home; /** The couch a ni
   );
 }
 
-/** Where a day's row ends: that day by the hour, with whatever isn't among its posters. */
+/** Where a day's row ends: that day by the hour, with whatever isn't among its posters. A day with nothing worth a poster is this alone, and says so. */
 function Rest({ d, onOpen }: { d: OnDay; onOpen: () => void }) {
   const more = d.list.length - d.cards.length;
+  const quiet = !d.cards.length;
   return (
-    <button type="button" data-week-rest={d.offset} onClick={onOpen} className="nd-press flex h-[233px] w-[126px] flex-none snap-start flex-col justify-end rounded-[4px] bg-card p-3 text-left">
-      <b className="text-row font-bold leading-tight">{more > 0 ? "The rest of" : "All of"} {dayName(d)}</b>
+    <button type="button" data-week-rest={d.offset} onClick={onOpen} className={`nd-press flex ${stripped(d) ? "h-[253px]" : "h-[233px]"} w-[126px] flex-none snap-start flex-col justify-end rounded-[4px] bg-card p-3 text-left`}>
+      <b className="text-row font-bold leading-tight">{quiet ? `No big shows ${d.offset < 2 ? "" : "on "}` : more > 0 ? "The rest of " : "All of "}{dayName(d)}</b>
       <span className="mt-1 flex items-center gap-0.5 text-detail text-muted-foreground">
-        {more > 0 ? `${more} more` : "By the hour"}
+        {quiet ? "See all" : more > 0 ? `${more} more` : "By the hour"}
         <ChevronRight className="size-4" aria-hidden />
       </span>
     </button>
