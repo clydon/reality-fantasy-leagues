@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
-const { teamNightWords } = jiti("../src/lib/game/episode-view.ts");
+const { benchWon, teamNightWords } = jiti("../src/lib/game/episode-view.ts");
 
 const row = (name, before, after, you = false) => ({ playerId: name, userId: null, name, you, before, after });
 const at = (place, total) => ({ place, rank: String(place), total });
@@ -79,4 +79,23 @@ test("couch teams: your place is your team's, its night's points and the gap to 
   p.table.teams = teams;
   assert.deepEqual(teamNightWords(p, 6, { lead: { module: "teams" } }), { head: "your team's still 2nd", body: "+3.5 points · 0.5 points behind Jordan and Riley" });
   assert.deepEqual(teamNightWords(p, 6, { lead: { module: "teams" }, gone: ["Eric"] }), { head: "Eric went home", body: "Your team's still 2nd · 0.5 points behind Jordan and Riley" });
+});
+
+test("head to head never says where starting somebody would have put you: whether it would have won your matchup, and nothing in a week without one", () => {
+  const bench = { name: "Jenna", points: 9, gain: 3 };
+  const rows = field(row("Alex", at(2, 30), at(3, 38), true)).map((r) => ({ ...r, record: "2–1" }));
+  assert.deepEqual(teamNightWords(part(rows), 6, { bench }), { head: "down to tied 3rd", body: "+8 points · 2 wins, 1 loss" }, "no matchup this week");
+  const lost = (you, them, result = "loss") => ({ words: "You lost to Riley", result, record: "", score: { you, them, vs: "Riley" } });
+  assert.equal(benchWon(lost(8, 10), bench), "Starting Jenna would've won it for you");
+  assert.equal(benchWon(lost(8, 8, "tie"), bench), "Starting Jenna would've won it for you");
+  assert.equal(benchWon(lost(8, 11), bench), null, "level isn't won");
+  assert.equal(benchWon(lost(8, 14), bench), null);
+  assert.equal(benchWon(lost(14, 8, "win"), bench), null, "won already");
+  assert.equal(benchWon(null, bench), null);
+});
+
+test("Knockouts: whoever's been cut is nobody to pass", () => {
+  const p = part(field(row("Alex", at(2, 30), at(2, 38), true)));
+  p.table.outs = ["Jordan Ames"];
+  assert.ok(!/would've/.test(teamNightWords(p, 6, { bench: { name: "Jenna", points: 9, gain: 3 } }).body));
 });

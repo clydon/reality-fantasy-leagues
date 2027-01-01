@@ -105,6 +105,12 @@ export const paths = {
   /** A game's Scoring page, over the game. */
   scoring: (seasonId: string, leagueId: string) => `/show/${seasonId}/game/${leagueId}?page=scoring&game=${leagueId}`,
   /** The show's Tonight with its watch along open (step 13): your next episode, or `ep`; a planned night's, together (`plan`). */
+  /** Of an address: the episode, when it's this show's page before you start watching one, or its watch along (0: the next one, unnamed); else
+   *  null. */
+  watchOf: (address: string | null, seasonId: string): number | null => {
+    const u = address ? new URL(address, "http://x") : null;
+    return u?.pathname === `/show/${seasonId}/tonight` && u.searchParams.get("page") === "watch" ? Number(u.searchParams.get("ep")) || 0 : null;
+  },
   watch: (seasonId: string, ep?: number | null, plan?: string | null) => `/show/${seasonId}/tonight?page=watch${ep ? `&ep=${ep}` : ""}${plan ? `&plan=${plan}` : ""}`,
   /** The show's Tonight with the reveal of episode `ep` open (reveal.tsx reads a link's `ep` first): from anywhere on the show. It asks
    *  first ("Watched all of Ep 4?": every Reveal asks, BACKLOG 524) unless `watched`, the Yes of an ask already answered. */

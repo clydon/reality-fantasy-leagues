@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNod
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
+import { sheetsOnPage } from "./sheet-history";
 
 // A page pushed over the current screen (the mock's .page): How it works, the couch's pages. It slides in
 // from the right over the route you're on, which stays put underneath, and it's in the history (`?page=<key>`),
@@ -53,10 +54,10 @@ export function usePushedPage(key: string, owns: string[] = []) {
       const url = new URL(window.location.href);
       url.searchParams.delete("page");
       for (const k of owns) url.searchParams.delete(k);
-      // Opened by a tap here: going back is closing it.
+      // Opened by a tap here: going back is closing it, past any step inside it (the reveal's cards).
       if (openedHere === key) {
         openedHere = null;
-        window.history.back();
+        window.history.go(-1 - sheetsOnPage());
         return;
       }
       // Opened by a link from the page under it (Tonight's Start watching): back to that page, past any entries of this one

@@ -117,7 +117,7 @@ export function WhoIsInTab({ show, wg, gl, stages, lines, drill }: { show: ShowD
       </div>
       {show.couch && (
         <div className="mt-4">
-          <SendGame couchId={show.couch.id} leagueId={wg.leagueId} show={`${(show.header?.show.name ?? "").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${seasonTail(show.header)}`} tone="optional" />
+          <SendGame couchId={show.couch.id} leagueId={wg.leagueId} show={`${(show.header?.show.name ?? "").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${seasonTail(show.header)}`} tone="optional" door />
         </div>
       )}
       {notIn.length > 0 && (

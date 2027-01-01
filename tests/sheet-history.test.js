@@ -234,3 +234,33 @@ test("a sheet closed by its own button takes its entry with it: no dead Back", a
   await wait(140);
   assert.deepEqual([said, history.at], [[], 0]);
 });
+
+test("steps inside a page (the reveal's cards): Back is one of them at a time, then the page; and its own close goes past them all", async () => {
+  /** The reveal on its third card, opened by a tap on Tonight. `close`: its Close (ui/page.tsx), else the phone's Back pressed `backs` times. */
+  const reveal = async ({ backs = 0, close = false }) => {
+    const history = browser(0);
+    const jiti = require("jiti")(__filename, { alias: { "@": src }, moduleCache: false, virtualModules: { react: hooks, "./busy": { pageLocked: () => false } } });
+    const { hearSteps, sheetsOnPage, useSheetHistory } = jiti("../src/new/ui/sheet-history.ts");
+    window.history.replaceState({ page: 1 }, "", "/show/s1/tonight");
+    hearSteps();
+    const heard = router(history);
+    window.history.pushState({ page: 2 }, "", "/show/s1/tonight?page=reveal");
+    let at = 2;
+    const cards = component((k, back) => useSheetHistory(k > 0, () => {}, back));
+    const draw = () => cards(at, () => (at--, queueMicrotask(draw)));
+    draw();
+    for (let i = 0; i < backs; i++) {
+      history.back();
+      await wait(20);
+    }
+    if (close) history.go(-1 - sheetsOnPage());
+    await wait(20);
+    return { at, now: history.url.replace("https://x.test", ""), heard };
+  };
+  const [here, tonight] = ["/show/s1/tonight?page=reveal", "/show/s1/tonight"];
+  assert.deepEqual(await reveal({ backs: 1 }), { at: 1, now: here, heard: [] });
+  assert.deepEqual(await reveal({ backs: 2 }), { at: 0, now: here, heard: [] });
+  assert.deepEqual(await reveal({ backs: 3 }), { at: 0, now: tonight, heard: [tonight] }, "from the first, it leaves");
+  assert.deepEqual(await reveal({ close: true }), { at: 2, now: tonight, heard: [tonight] }, "closed from the third, in one go");
+  assert.deepEqual(await reveal({ backs: 1, close: true }), { at: 1, now: tonight, heard: [tonight] });
+});

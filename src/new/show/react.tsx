@@ -200,7 +200,7 @@ export function GifTile({ gif, name, you, wide }: { gif: Gif; name?: string; you
 // ---------- where it opens from ----------
 
 /**
- * Your slot in the couch's GIFs for an episode: yours first (a dashed "Your GIF" tile until it's in), then theirs; with nobody's
+ * Your slot in the couch's GIFs for an episode: yours first (a plain "Your GIF" tile until it's in), then theirs; with nobody's
  * yet, one row to add yours. Tonight's Last time, and each recap's end (the user, 2026-11-17: ask for a GIF for each episode you
  * watch, cleanly: your place among the couch's, one tap, nothing to skip). `cols`: 3 on Tonight (two of theirs), 4 at a recap's end
  * (three, smaller, under the beat). Every tile opens React with a GIF for the episode.
@@ -223,7 +223,7 @@ export function EpisodeGifStrip({ target, ep, cols = 3, onCard }: { target: GifT
         data-last-gifs={0}
         data-gif-strip={target.episode}
         onClick={() => openGif(target)}
-        className={`nd-press flex min-h-[64px] w-full items-center gap-3 rounded-[4px] px-3.5 py-2 text-left ${onCard ? "bg-secondary" : "border-2 border-dashed border-edge"}`}
+        className={`nd-press flex min-h-[64px] w-full items-center gap-3 rounded-[4px] px-3.5 py-2 text-left ${onCard ? "bg-secondary" : "bg-card"}`}
       >
         <Plus className="size-5 flex-none" aria-hidden />
         <span className="min-w-0 flex-1">
@@ -246,7 +246,7 @@ export function EpisodeGifStrip({ target, ep, cols = 3, onCard }: { target: GifT
             type="button"
             data-gif-add
             onClick={() => openGif(target)}
-            className={`nd-press flex h-full min-h-[72px] flex-col items-center justify-center gap-0.5 rounded-[4px] text-center ${onCard ? "bg-secondary" : "border-2 border-dashed border-edge"}`}
+            className={`nd-press flex h-full min-h-[72px] flex-col items-center justify-center gap-0.5 rounded-[4px] text-center ${onCard ? "bg-secondary" : "bg-card"}`}
           >
             <Plus className="size-5" aria-hidden />
             <b className="text-body-small leading-tight">Your GIF</b>
@@ -367,7 +367,7 @@ export function GifsBeat({ target }: { target: GifTarget }) {
           {d.mine ? (
             <GifTile gif={d.mine} you wide />
           ) : (
-            <div data-gif-yours-empty className="col-span-2 flex aspect-[3/1] flex-col items-center justify-center gap-1 rounded-[4px] border-2 border-dashed border-input">
+            <div data-gif-yours-empty className="col-span-2 flex aspect-[3/1] flex-col items-center justify-center gap-1 rounded-[4px] bg-card">
               <b className="text-[17px]">Yours goes here</b>
               <small className="text-detail text-muted-foreground">How was it? Any GIF you like</small>
             </div>

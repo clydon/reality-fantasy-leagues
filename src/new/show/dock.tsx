@@ -10,7 +10,7 @@ import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { Btn } from "../ui/parts";
 import { FitName } from "../ui/fit-line";
-import { BusyBits, useAction } from "../ui/busy";
+import { BusyBits, secondTap, useAction } from "../ui/busy";
 import { Sheet } from "../ui/sheet";
 import { SwipePager, type PagerHandle } from "../ui/swipe-pager";
 import { toast } from "../ui/toast";
@@ -47,6 +47,7 @@ import { useLeagueWeek } from "../sports/sheets";
 import { slotWord } from "./slot-words";
 import { Tally } from "../ui/tally";
 import { phaseWord } from "@/lib/game/waiver-sentences";
+import { litPreset, nextToDo } from "./moves-pick";
 import { RunBar, runNotYet, runSaved, runSteps, runStop, startRun } from "./moves-run-store";
 
 // "Your moves": one sheet with a tab per game you play here (Weekly Lineup, Survival Pool, Outlast's team) and Predictions, which
@@ -489,6 +490,8 @@ function MovesBody({
   }, [closeRef]);
 
   const index = Math.max(0, tabs.findIndex((t) => t.key === seg));
+  // Another game still needing you: the yellow goes to it, and saving is the quiet one beside it.
+  const onTo = nextToDo(tabs.map(open), index);
   const panel = (t: SheetTab) => {
     const g = game(t.leagueId);
     // Behind in a game played together, your week locked and a later one open (BACKLOG 460): that one's row under it, as on the game page.
@@ -651,7 +654,7 @@ function MovesBody({
       >
       {tabs.length > 1 && (
         <div ref={bar} className="relative mb-3.5 flex gap-[3px] overflow-x-auto rounded-[3px] bg-background p-[3px] [scrollbar-width:none]" role="tablist">
-          <span ref={lit} data-tabs-lit aria-hidden className="pointer-events-none absolute left-0 top-[3px] h-9 rounded-[2px] bg-foreground" />
+          <span ref={lit} data-tabs-lit aria-hidden className="pointer-events-none absolute left-0 top-[3px] h-9 rounded-[2px] chosen" />
           {tabs.map((t, i) => (
             <button
               key={t.key}
@@ -660,7 +663,7 @@ function MovesBody({
               aria-selected={seg === t.key}
               data-lit={i === index}
               onClick={() => pager.current?.go(i)}
-              className="relative z-[1] h-9 flex-[1_0_auto] whitespace-nowrap rounded-[2px] px-2.5 text-detail font-bold text-muted-foreground transition-colors duration-200 data-[lit=true]:text-background"
+              className="relative z-[1] h-9 flex-[1_0_auto] whitespace-nowrap rounded-[2px] px-2.5 text-detail font-bold text-muted-foreground transition-colors duration-200 data-[lit=true]:text-foreground"
             >
               {game(t.leagueId) && <i aria-hidden className="mr-1.5 inline-block size-1.5 rounded-full align-middle" style={{ background: gameMark(t.leagueId!, "").color }} />}
               {t.label}
@@ -690,9 +693,12 @@ function MovesBody({
       {!(gated || lockedIn || !editable) && place === "sheet" && (
       <div data-moves-save data-toast-floor className="sticky bottom-0 z-[2] -mx-4 mt-1.5 bg-card px-4 pb-1 pt-2 shadow-[0_24px_0_0_var(--card)] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-gradient-to-t before:from-card before:to-transparent">
       {tabs.some((t) => t.kind !== "outlast" || (t.leagueId && pickup(t.leagueId))) && (
-        <Btn tone={asIs ? "optional" : "must"} wide disabled={saving} action={save} busyLabel="Saving…" data-moves-save-go={asIs ? "as-is" : ""}>
+        <div className="flex gap-2">
+        {/* (Save takes Next's place on the last game: the second of a double tap on Next isn't for it.) */}
+        <Btn tone={asIs || onTo != null ? "optional" : "must"} wide={onTo == null} disabled={saving} action={save} busyLabel="Saving…" onClick={(e) => secondTap() && e.preventDefault()} className={onTo == null ? "" : "flex-none px-4"} data-moves-save-go={asIs ? "as-is" : ""}>
           {(() => {
             if (asIs) return "Done";
+            if (onTo != null) return "Save and close";
             // A running count when a spot someone could fill is empty (E3: solo saved 2 of 3 with nothing saying a slot was empty).
             const lg = play.filter((x) => x.lineup && !x.lineup.locked);
             // On the lineup's own tab alone: beside a pick it was another game's news (the walk, 2026-12-23).
@@ -704,6 +710,12 @@ function MovesBody({
             return n < can ? `Save · ${n} of ${l1.slots} starting` : "Save";
           })()}
         </Btn>
+        {onTo != null && (
+          <Btn tone="must" className="min-w-0 flex-1" disabled={saving} data-moves-next={tabs[onTo].leagueId ?? ""} onClick={() => pager.current?.go(onTo)}>
+            Next
+          </Btn>
+        )}
+        </div>
       )}
       {!lockSaid && (
       <p className="mt-2 text-center text-detail text-muted-foreground">
@@ -1430,6 +1442,8 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
     ...(lastWeek && same.length ? ([[`Same as Ep ${lastWeek.episode}`, same]] as [string, string[]][]) : []),
     ["Clear", null],
   ];
+  const [tapped, setTapped] = useState<string | null>(null);
+  const lit = litPreset(presets, starters, tapped);
   return (
     <div data-lineup-rows>
       <p data-lineup-rule className="mt-3 rounded-[10px] bg-background px-3 py-2.5 text-detail leading-snug text-muted-foreground">
@@ -1458,17 +1472,15 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
         ) : null}
       </p>
       <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]" role="group" aria-label="Quick lineups">
-        {presets.map(([w, ids], i) => {
-          // One lit at a time: the first preset your lineup matches (E3: "Best lately" and "Same as Ep 7" both lit).
-          const matches = ([, xs]: [string, string[] | null]) => (xs ? xs.length > 0 && starters.length === xs.length && xs.every((id) => starters.includes(id)) : starters.length === 0);
-          const on = matches([w, ids]) && presets.findIndex(matches) === i;
+        {presets.map(([w, ids]) => {
+          const on = w === lit;
           return (
             <button
               key={w}
               type="button"
               data-lineup-preset={w}
               aria-pressed={on}
-              onClick={() => onStarters(ids ? ids.filter((id) => !stuck.has(id)).concat(starters.filter((id) => stuck.has(id) && !ids.includes(id))).slice(0, l.slots) : starters.filter((id) => stuck.has(id)))}
+              onClick={() => (setTapped(w), onStarters(ids ? ids.filter((id) => !stuck.has(id)).concat(starters.filter((id) => stuck.has(id) && !ids.includes(id))).slice(0, l.slots) : starters.filter((id) => stuck.has(id))))}
               className={`nd-press inline-flex h-[34px] flex-none items-center gap-1 whitespace-nowrap rounded-full px-3 text-[13.5px] font-bold ${on ? "bg-foreground/12 text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : "bg-secondary text-foreground"}`}
             >
               {on && <Check aria-hidden className="size-3.5" strokeWidth={3} />}
