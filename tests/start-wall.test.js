@@ -18,11 +18,38 @@ const ids = (w) => w.kinds.map((k) => k.id);
 
 test("every kind that plays here is on the season's wall, once, and nothing that doesn't", () => {
   const pg = page(5);
-  const plays = C.galleryFor(pg, { from: pg.from, to: null }).filter((v) => ["plays", "small"].includes(v.state)).map((v) => v.id);
+  const plays = C.galleryFor(pg, { from: pg.from, to: null }).filter((v) => ["plays", "small"].includes(v.state) && !v.gone).map((v) => v.id);
   const on = ids(wall());
   assert.equal(new Set(on).size, on.length);
   const all = new Set(M.KIND_GROUPS.flatMap((g) => g.kinds));
   assert.deepEqual([...on].sort(), [...plays.filter((id) => all.has(id)), "own"].sort());
+});
+test("what Start a game has stopped leading with isn't on the wall where somebody goes home, and typing it still finds it", () => {
+  const GONE = ["pool", "norepeat", "h2hpicks", "out", "overunder", "majority", "objectives", "props", "parlay", "pot", "double", "jackpot", "most", "pairs", "split", "seal", "callearly", "race", "spread", "onemoment", "redraft", "bestball"];
+  for (const one of [false, true]) {
+    const w = wall({ one });
+    for (const id of GONE) assert.ok(!ids(w).includes(id), id);
+    assert.ok(!ids(w).includes("bingo"), "the watch along's own");
+  }
+  const w = wall();
+  for (const id of GONE) assert.ok(w.typed.some((k) => k.id === id), id);
+  for (const id of ["teams", "guillotine", "few", "bounty", "halves", "reverse", "solo", "beatbot", "bootorder", "lives", "auction", "calls", "picks"]) assert.ok(ids(w).includes(id), id);
+  const find = (q) => W.findKinds(q, [...w.kinds, ...w.typed], C.BASES).map((k) => k.id);
+  for (const q of ["survival pool", "survivor pool", "one and done", "weekly picks"]) assert.equal(find(q)[0], "picks", q);
+  assert.equal(find("best ball")[0], "bestball");
+  assert.equal(find("parlay")[0], "parlay");
+});
+test("where nobody's voted out the variations are found by typing too; a story keeps reading each other, which needs no answer from the show", () => {
+  const on = (pg) => ((by) => W.showWall({ bases: C.BASES, state: (id) => by.get(id), goes: false, story: pg.ctx.story === true }))(new Map(C.galleryFor(pg, { from: pg.from, to: null }).map((v) => [v.id, v])));
+  const stays = on(nobodyGoes(false));
+  for (const id of ["most", "objectives", "overunder", "bestball", "majority"]) assert.ok(!ids(stays).includes(id) && stays.typed.some((k) => k.id === id), id);
+  for (const id of ["hat", "guillotine", "picks", "sheet", "bank"]) assert.ok(ids(stays).includes(id), id);
+  assert.ok(ids(on(nobodyGoes(true))).includes("majority"));
+});
+test("bingo is on the watch along's own wall", () => {
+  const pg = page(5);
+  const by = new Map(C.galleryFor(pg, { from: pg.from, to: pg.from }).map((v) => [v.id, v]));
+  assert.ok(ids(W.showWall({ bases: C.BASES, state: (id) => by.get(id), one: true, along: true })).includes("bingo"));
 });
 test("the groups' numbers add up to All's, and each group's is what it shows", () => {
   for (const w of [wall(), wall({ one: true })]) {
@@ -42,7 +69,7 @@ test("a story leads with what might happen in it, for the season or one night; a
     const k = story({ one }).kinds[0];
     assert.deepEqual([k.id, k.name, k.line], ["see", "What happens next?", "Five guesses"]);
     const there = ids(wall({ one })).indexOf("see");
-    assert.ok(there > 0 && there < 5, `on a competition it's there, among the first few and never the first: ${there}`);
+    assert.ok(there >= 0 && there < 5, `on a competition it's there, among the first few: ${there}`);
   }
   assert.notEqual(story({ playing: ["see"] }).kinds[0].id, "see", "one the couch has going already isn't the widest");
   assert.equal(C.galleryFor({ ...page(5), ctx: { ...page(5).ctx, story: undefined } }).find((v) => v.id === "see").state, "plays", "a show nobody's said what it is");
@@ -62,29 +89,28 @@ test("nobody goes home in a story: those aren't on its wall, and it says why; wh
     const kinds = W.showWall({ bases: C.BASES, state: (id) => by.get(id), one, own: true, sip: true, story: true, goes: false }).kinds;
     for (const k of kinds) if (!["own", "sip"].includes(k.id)) assert.ok(!C.aboutLeaving(C.baseSpec(C.baseById(k.id), { from: pg.from, to: null }, pg)), k.id);
     assert.deepEqual(kinds.slice(0, 5).map((k) => k.id), ["see", "majority", "trivia", "sip", "own"]);
-    for (const id of ["outlast", "pool", "lives", "hat", "reverse", "norepeat", "h2hpicks", "halves", "redraft"]) assert.deepEqual([by.get(id).state, by.get(id).why], ["off", "Nobody goes home in a story"], id);
+    for (const id of ["outlast", "pool", "lives", "reverse", "norepeat", "h2hpicks", "halves", "redraft"]) assert.deepEqual([by.get(id).state, by.get(id).why], ["off", "Nobody goes home in a story"], id);
     // What they do is no game either, points or questions, till somebody's added things of their own to count.
     for (const id of ["fantasy", "overunder", "calls", "most"]) assert.deepEqual([by.get(id).state, by.get(id).why], ["off", "Nobody in a story is scored by what they do"], id);
     const counts = new Map(C.galleryFor({ ...pg, ctx: { ...pg.ctx, counts: true } }).map((v) => [v.id, v]));
     for (const id of ["fantasy", "overunder", "calls", "most"]) assert.equal(counts.get(id).state, "plays", id);
   }
 });
-test("where nobody's voted out and it's no story, they play, after everything that does something there", () => {
+test("where nobody's voted out, what's about who is isn't offered at all; one with a points way goes by it", () => {
   const pg = nobodyGoes(false);
   const by = new Map(C.galleryFor(pg, { from: pg.from, to: null }).map((v) => [v.id, v]));
   const on = W.showWall({ bases: C.BASES, state: (id) => by.get(id), own: true, goes: false }).kinds.map((k) => k.id);
-  const first = on.findIndex((id) => by.get(id)?.still);
   assert.equal(on[0], "fantasy");
-  assert.ok(first > 10 && on.slice(first).every((id) => by.get(id).still), on.join());
-  for (const id of ["outlast", "pool", "lives", "hat"]) assert.ok(on.indexOf(id) >= first, id);
-  for (const id of ["pot", "coop", "sheet", "bank", "own"]) assert.ok(on.includes(id) && on.indexOf(id) < first, id);
-  assert.ok(![...new Map(C.galleryFor(page(5)).map((v) => [v.id, v])).values()].some((v) => v.still), "never on a show somebody's voted out of");
+  for (const id of ["outlast", "pool", "lives", "reverse", "norepeat", "h2hpicks", "halves", "redraft", "coop", "confidence", "bootorder"]) assert.ok(!on.includes(id) && by.get(id).state === "off", id);
+  for (const id of ["sheet", "bank", "own", "hat", "picks"]) assert.ok(on.includes(id), id);
+  const hat = C.baseSpec(C.baseById("hat"), { from: pg.from, to: null }, pg);
+  assert.deepEqual([hat.score.by, hat.get.order], ["moments", "draw"]);
 });
 test("one episode's: only what the engine plays in one, none of what's only itself over a few, the quickest first", () => {
   const on = ids(wall({ one: true }));
-  assert.equal(on[0], "out");
+  assert.equal(on[0], "see");
   for (const id of ["halves", "redraft", "race", "lives", "norepeat", "guillotine", "market", "seasonpred", "h2h"]) assert.ok(!on.includes(id), id);
-  assert.ok(on.length >= 25, String(on.length));
+  assert.ok(on.length >= 14, String(on.length));
   assert.ok(wall({ one: true }).kinds.every((k) => /^\d+ (sec|min)$/.test(k.often)), "each says how long it takes you");
 });
 test("where nobody's voted out, no kind's line asks who goes home", () => {
@@ -102,9 +128,11 @@ test("every kind says what you do in words that fit two to a row, and how much o
   }
 });
 test("a couch too small for one is still shown it: how many it needs, and the bots that make it up", () => {
-  const h = wall({ couch: 1 }).kinds.find((k) => k.id === "h2h");
-  assert.deepEqual([h.need, h.bots], [2, 1]);
-  assert.ok(wall({ couch: 5 }).kinds.every((k) => k.need === null));
+  const of = (couch, id) => ((k) => [k.need, k.bots])(wall({ couch }).kinds.find((x) => x.id === id));
+  assert.deepEqual(of(1, "h2h"), [2, 1]);
+  assert.deepEqual(of(3, "guillotine"), [6, 3], "one goes each time: it takes six");
+  assert.deepEqual(of(6, "guillotine"), [null, 0]);
+  assert.ok(wall({ couch: 6 }).kinds.every((k) => k.need === null));
 });
 test("the first and widest is never one the couch has going already", () => {
   const [a, b] = ids(wall());
@@ -112,11 +140,12 @@ test("the first and widest is never one the couch has going already", () => {
   assert.deepEqual([...ids(wall({ playing: [a] }))].sort(), [...ids(wall())].sort(), "and it's still there");
 });
 test("a show nobody leaves has no kind about who goes home; nothing plays: an empty wall, not a broken one", () => {
-  assert.deepEqual(W.showWall({ bases: C.BASES, state: () => ({ state: "off" }) }), { groups: [], kinds: [] });
+  assert.deepEqual(W.showWall({ bases: C.BASES, state: () => ({ state: "off" }) }), { groups: [], kinds: [], typed: [] });
 });
 
 test("finding one: by its name, by what it's called elsewhere, by what you do; a word being typed counts; nothing found is nothing", () => {
-  const { kinds } = wall();
+  const w = wall();
+  const kinds = [...w.kinds, ...w.typed];
   const find = (q) => W.findKinds(q, kinds, C.BASES).map((k) => k.id);
   assert.equal(find("best ball")[0], "bestball");
   assert.equal(find("knock")[0], "guillotine");

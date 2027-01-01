@@ -131,6 +131,53 @@ const TEAM_BATTING: Record<string, string> = { plateAppearances: "PA", atBats: "
 // 9.16(i)).
 const TEAM_PITCHING: Record<string, string> = { thirdInnings: "OUTS", hits: "PH", runs: "PR", walks: "PBB", strikeouts: "PK", homeRuns: "PHR", pitchCount: "PC", strikes: "PST" };
 
+/**
+ * Each side's batting order as the plays reach it, for who's due up between innings: the nine who start (the box score's `batOrder`
+ * and `starter`), a place going to whoever takes it the first time a play has him in the game, never before (a game watched later has
+ * its whole box score, and a pinch hitter in the 9th isn't due in the 3rd).
+ */
+function battingOrder(summary: EspnSummary) {
+  const at = new Map<string, { team: string; place: number }>();
+  const place: Record<string, (string | null)[]> = {};
+  const seen = new Set<string>();
+  for (const side of summary.boxscore?.players ?? []) {
+    const team = idOf(side.team?.id);
+    const nine = (place[team] = Array<string | null>(9).fill(null));
+    for (const table of side.statistics ?? [])
+      for (const row of table.athletes ?? []) {
+        const id = idOf(row.athlete?.id);
+        const n = num(row.batOrder);
+        if (!id || n == null || n < 1 || n > 9 || at.has(id)) continue;
+        at.set(id, { team, place: n - 1 });
+        if (row.starter !== true || nine[n - 1]) continue;
+        nine[n - 1] = id;
+        seen.add(id);
+      }
+  }
+  // Whose turn was last, and whether he's had it (an inning that ends on a runner leaves him up first in the next).
+  const last: Record<string, { place: number; done: boolean }> = {};
+  return {
+    sees(ids: string[]) {
+      for (const id of ids) {
+        const x = at.get(id);
+        if (!x || seen.has(id)) continue;
+        seen.add(id);
+        place[x.team][x.place] = id;
+      }
+    },
+    bats(id: string | null, done: boolean) {
+      const x = id ? at.get(id) : undefined;
+      if (x) last[x.team] = { place: x.place, done };
+    },
+    /** The next three up for a side; nobody unless all three are known. */
+    due(team: string): string[] {
+      const from = last[team] ? last[team].place + (last[team].done ? 1 : 0) : 0;
+      const ids = [0, 1, 2].map((n) => place[team]?.[(from + n) % 9] ?? null);
+      return ids.every((id): id is string => !!id) ? ids : [];
+    },
+  };
+}
+
 /** "5.2" innings to outs (17): ESPN writes thirds after the point. */
 export function outsOf(ip: string | number | null | undefined): number | null {
   const m = /^(\d+)(?:\.(\d))?$/.exec(String(ip ?? "").trim());
@@ -563,6 +610,19 @@ export class Baseball extends TeamSport {
     let balls = 0;
     let strikes = 0;
     let hitter: string | null = null;
+    // Between half innings: from the third out, or the half's own start, till its first batter.
+    let between = false;
+    const order = battingOrder(summary);
+    const lastStart = raw.reduce((n, p, i) => (str(p.type?.type) === "start-inning" ? i : n), -1);
+    const over = isFinal(summary);
+    /** The half that's coming after this play, while there is one: never after the game's last out. */
+    const nextHalf = (i: number): { half: "top" | "bottom"; inning: number; due: string[] } | null => {
+      if (!between) return null;
+      if (outs < 3) return { half, inning: period, due: order.due(batting()) };
+      const won = period >= this.periods.regulation && (half === "top" ? score[home] > score[away] : score[home] !== score[away]);
+      if (i >= lastStart && (over || won)) return null;
+      return { half: half === "top" ? "bottom" : "top", inning: half === "top" ? period : period + 1, due: order.due(fielding()) };
+    };
     const runners = new Map<string, Runner>();
     // Who ran for whom: ESPN's at-bat starts (and sometimes its play-results) still show the one a pinch runner replaced.
     const ranFor = new Map<string, string>();
@@ -581,6 +641,9 @@ export class Baseball extends TeamSport {
         const s = addStats({}, d);
         if (who && Object.keys(s).length) clean[who] = s;
       }
+      order.sees((p.participants ?? []).map((x) => idOf(x.athlete?.id)).filter(Boolean));
+      if (outs >= 3) between = true;
+      const next = nextHalf(i);
       out.push({
         id: idOf(p.id) || `${i}`,
         at: str(p.wallclock),
@@ -594,7 +657,7 @@ export class Baseball extends TeamSport {
         people: [...new Set((p.participants ?? []).map((x) => idOf(x.athlete?.id)).filter(Boolean))],
         score: { ...score },
         deltas: clean,
-        spot: { sport: "baseball", bases: [!!bases[0], !!bases[1], !!bases[2]], outs, balls: Math.min(3, balls), strikes: Math.min(2, strikes), pitcher: pitcherOf.get(fielding()) ?? null, batter: hitter },
+        spot: { sport: "baseball", bases: [!!bases[0], !!bases[1], !!bases[2]], outs, balls: Math.min(3, balls), strikes: Math.min(2, strikes), pitcher: pitcherOf.get(fielding()) ?? null, batter: hitter, ...(next ? { next } : {}) },
       });
     };
     const add = (deltas: Record<string, Stats>, who: string | null, d: Stats) => {
@@ -629,6 +692,7 @@ export class Baseball extends TeamSport {
         bases = [null, null, null];
         balls = strikes = 0;
         hitter = null;
+        between = true;
         runners.clear();
         emit(p, i, "inning", {}, batting());
         continue;
@@ -662,6 +726,8 @@ export class Baseball extends TeamSport {
         syncBases(basesOf(p));
         balls = strikes = 0;
         hitter = roleOf(p, "batter");
+        between = false;
+        order.bats(hitter, false);
         emit(p, i, "at-bat", deltas, batting());
         continue;
       }
@@ -686,6 +752,7 @@ export class Baseball extends TeamSport {
         }
         const inPlay = call === "strike" && !/^(?:strike|foul|bunted-foul|missed-bunt|swinging)/.test(type);
         hitter = hitter ?? batter;
+        if (outs < 3) between = false;
         const after = p.resultCount;
         if (after && num(after.balls) != null && num(after.strikes) != null) [balls, strikes] = [num(after.balls)!, num(after.strikes)!];
         else if (call === "ball" || /^automatic-ball/.test(type)) balls++;
@@ -911,6 +978,7 @@ export class Baseball extends TeamSport {
         runners.set(batter, (forced && was.get(forced)) || { pitcher: charged, unearned: missed > 0 });
       }
       bases = outs >= 3 ? [null, null, null] : after;
+      if (batter && outcome) order.bats(batter, true);
       emit(p, i, batter && outcome ? outcome : this.runnerKind(clauses), deltas, batting());
     }
     return inOrder(out);

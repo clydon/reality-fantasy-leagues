@@ -27,12 +27,21 @@ export interface NeedSeat {
   /** Couch teams: the seat's team, with its points. */
   side?: { id: string; points: number } | null;
 }
+export type Saves = "one" | "third" | "most" | "all";
+const COUNT = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+/** How many of you have to be right for a night to cost the couch nothing, said of the `n` of you playing: "Two of you" of six where it's a third. */
+export function savers(saves: Saves, n: number): string {
+  if (saves === "all") return "Everyone";
+  if (saves === "most") return "Most of you";
+  const k = saves === "third" ? Math.max(1, Math.ceil(n / 3)) : 1;
+  return `${COUNT[k] ?? k} of you`;
+}
 export interface NeedIn {
   lead: ModuleId;
   seats: NeedSeat[];
   unit?: "points" | "worth" | "bank";
   raceTo?: number | null;
-  coop?: { lives: number; saves: "one" | "most" | "all" } | null;
+  coop?: { lives: number; saves: Saves } | null;
   /** Head to head's final, with you in it: whom you play, and both sides' points so far. */
   final?: { vs: string; you: number; them: number } | null;
   /** The most anyone can close on you tonight, where the night is bounded (a sheet's open answers, the bets placed); null where it isn't. */
@@ -62,7 +71,7 @@ function needOf(x: NeedIn): { line: string | null; rows: Record<string, string> 
   if (x.coop) {
     if (x.coop.lives <= 0) return none;
     if (x.coop.lives > 1) return { line: `The couch can't lose: one night left, ${x.coop.lives} lives`, rows: {} };
-    return { line: `The couch wins if ${x.coop.saves === "all" ? "everyone is" : x.coop.saves === "most" ? "most of you are" : "one of you is"} right`, rows: {} };
+    return { line: `The couch wins if ${((w) => `${w.charAt(0).toLowerCase()}${w.slice(1)} ${/^(one of|every)/i.test(w) ? "is" : "are"}`)(savers(x.coop.saves, x.seats.length))} right`, rows: {} };
   }
   if (x.lead === "head-to-head") {
     const f = x.final;

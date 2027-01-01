@@ -43,11 +43,13 @@ test("the front deals what plays, the couch's own kinds last, and nothing about 
   const plays = new Map(G.BASES.map((b) => [b.id, { state: b.id === "see" ? "off" : "plays" }]));
   const pg = { couch: 3 };
   const ids = (o = {}) => R.readyGames(G, plays, o.playing ?? new Set(), pg, o.leaves ?? true, o.left ?? 8).map((r) => r.base.id);
-  assert.equal(ids()[0], "pool");
-  assert.equal(ids({ playing: new Set(["pool"]) }).at(-1), "pool");
+  assert.equal(ids()[0], "picks");
+  assert.equal(ids({ playing: new Set(["picks"]) }).at(-1), "picks");
   assert.equal(ids({ left: 2 })[0], "seasonpred", "with two to go, the end is what's left to guess");
-  assert.ok(!ids({ leaves: false }).some((id) => ["pool", "outlast", "hat", "coop"].includes(id)));
+  assert.ok(!ids({ leaves: false }).some((id) => ["pool", "outlast", "lives"].includes(id)));
   assert.ok(ids({ leaves: false }).length >= 3);
+  const gone = new Map([...plays].map(([id, v]) => [id, G.baseById(id).gone ? { ...v, gone: "typed" } : v]));
+  assert.ok(!R.readyGames(G, gone, new Set(), pg, true, 8).some((r) => r.base.gone), "nothing the wall has stopped leading with");
 });
 
 test("a story's first game is its own: one of the next episode's questions, answered by its words", () => {

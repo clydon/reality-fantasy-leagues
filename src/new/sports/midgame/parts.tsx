@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Minus, X } from "lucide-react";
 import { cameLate } from "@/lib/late-words";
-import { sizesOf, TAP, topOf, winOf, type NightRow } from "@/lib/sports/call-points";
+import { sumOf, TAP, topOf, winOf, type NightRow } from "@/lib/sports/call-points";
 import type { CallView, Standing } from "@/lib/sports/call-view";
 import type { MidWho } from "@/lib/server/sports/midgame";
 import { Face } from "../../show/parts";
@@ -211,23 +211,24 @@ export const Wins = ({ n }: { n: number }) => (
   </span>
 );
 
-/** The bet: a chip for half, a tap's and double, the middle one picked as it comes (the points' one control). Tapped onto an answer
- *  (`placed`), its place here is empty till another's picked. `over`: over the row, the Calls chip's height, its words above them. */
-export function Tray({ bet, left, onSize, placed, over = false }: { bet: number; left: number; onSize: (n: number) => void; placed: boolean; over?: boolean }) {
+/** The chips over a question asked in the row (midgame.tsx RowAsks), in the Calls chip's place: each one tapped goes on what's there already, and what's there has a tap to take the last one back. */
+export function Tray({ chips, pile, left, most, onChip, onBack }: { chips: number[]; /** Down on your answer, or in your hand till there's one. */ pile: number[]; left: number; most: number; onChip: (n: number) => void; onBack: () => void }) {
+  const down = sumOf(pile);
+  const room = Math.min(left, most) - down;
   return (
-    <span role="group" aria-label={`Bet ${bet} of ${left}`} data-mid-stake={bet} className={`relative flex flex-none ${over ? "h-12 border-l border-border bg-secondary" : "-ml-1.5 h-11 items-center"}`}>
-      {over && <small aria-hidden className="pointer-events-none absolute inset-x-0 top-[5px] text-center text-badge font-bold uppercase leading-none tracking-[0.02em] text-muted-foreground">Bet, you have {left}</small>}
-      {sizesOf(left).map((n) => {
-        const on = n === bet;
-        const size = over ? (on ? 23 : 21) : on ? 32 : 28;
-        return (
-          <button key={n} type="button" data-mid-size={n} aria-pressed={on} aria-label={`Bet ${n}`} onClick={() => onSize(n)} className={`nd-press group/size flex justify-center focus-visible:outline-none ${over ? "h-12 w-10 items-end" : "h-11 w-11 items-center"}`}>
-            <span className={`grid place-items-center rounded-full group-focus-visible/size:outline-[3px] group-focus-visible/size:outline-foreground ${over ? "mb-1" : ""} ${!on ? "opacity-90" : placed ? "[box-shadow:inset_0_0_0_1.5px_var(--edge)]" : `outline-2 outline-foreground ${over ? "outline-offset-1" : "outline-offset-2"}`}`}>
-              <Chip key={String(on)} n={n} kind={kindOf(n)} size={size} data-chip-home={n} className={on && placed ? "opacity-0" : "motion-safe:animate-[chip-land_.2s_cubic-bezier(.16,1,.3,1)_both]"} />
-            </span>
-          </button>
-        );
-      })}
+    <span role="group" aria-label={`Chips. ${down} of your ${left}`} data-mid-stake={down} className="relative flex h-12 flex-none border-l border-border bg-secondary">
+      <small aria-hidden className="pointer-events-none absolute inset-x-0 top-[5px] text-center text-badge font-bold uppercase leading-none tracking-[0.02em] text-muted-foreground">{down ? (room <= 0 ? "That\u2019s the most" : "Tap to add") : `Bet, you have ${left}`}</small>
+      {chips.map((n, i) => (
+        <button key={n} type="button" data-mid-size={n} aria-label={`Put ${n} on it`} disabled={room <= 0} onClick={() => onChip(n)} className="nd-press group/size flex h-12 w-10 items-end justify-center transition-opacity focus-visible:outline-none disabled:opacity-35">
+          <span className={`mb-1 grid place-items-center rounded-full group-focus-visible/size:outline-[3px] group-focus-visible/size:outline-foreground ${!down && i === 1 ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
+            <Chip n={n} kind={i as ChipKind} size={22} data-chip-home={n} />
+          </span>
+        </button>
+      ))}
+      <button type="button" data-pile-back disabled={!down} aria-label={down ? `${down} on it. Take ${pile[pile.length - 1]} back` : undefined} onClick={onBack} className={`nd-press flex h-12 w-11 items-end justify-center gap-0.5 pb-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${down ? "" : "invisible"}`}>
+        <b className="type-num text-num leading-none">{down}</b>
+        <Minus className="size-3.5 flex-none text-muted-foreground" strokeWidth={3.5} aria-hidden />
+      </button>
     </span>
   );
 }

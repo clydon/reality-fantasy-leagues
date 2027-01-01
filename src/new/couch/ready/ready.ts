@@ -10,7 +10,7 @@ type GM = typeof GalleryModule;
 
 export type FirstAsk =
   /** One person (or a few) who stays, or whose points count, for the first episode. */
-  | { kind: "pick"; n: number; stays: boolean }
+  | { kind: "pick"; n: number; stays: boolean; /** Once you've picked somebody they're used: said before the first. */ spent?: true }
   /** A team anybody can share: how many, how many of them start (0: all of them count), and whether what each has scored so far says anything (not where
    *  lasting is what scores). */
   | { kind: "team"; n: number; starts: number; scored: boolean }
@@ -21,7 +21,8 @@ export type Ahead = Pick<StoryAhead, "question" | "options">;
 
 type Loose = {
   stages?: unknown;
-  get?: { by?: string; each?: number; own?: string; order?: string; budget?: unknown; across?: unknown };
+  span?: { from?: unknown; to?: unknown };
+  get?: { by?: string; repeat?: string; each?: number; own?: string; order?: string; budget?: unknown; across?: unknown };
   count?: { start?: number; best?: number } | null;
   score?: { by?: string };
   ask?: { id?: string; ask?: string; answer?: string; line?: unknown; from?: unknown; each?: unknown; pick?: number; wager?: unknown; asked?: string }[];
@@ -37,7 +38,7 @@ export function firstAsk(gm: GM, spec: Spec, left: number, ahead: Ahead | null =
   const by = s.get?.by;
   if (by === "pick") {
     const n = Math.max(1, s.get?.each ?? 1);
-    return n < left ? { kind: "pick", n, stays: s.score?.by === "survive" } : null;
+    return n < left ? { kind: "pick", n, stays: s.score?.by === "survive", ...(s.get?.repeat === "never" && !(typeof s.span?.from === "number" && s.span.from === s.span.to) ? { spent: true as const } : {}) } : null;
   }
   if (by === "draft") {
     if (s.get?.own !== "shared" || s.get.budget || s.get.across || (s.get.order && s.get.order !== "blind")) return null;
@@ -60,10 +61,10 @@ export const answerOf = (a: Extract<FirstAsk, { kind: "question" }>, value: stri
 /** The order the kinds come in: a story's own, where it's a story (elsewhere it waits its turn: ELSEWHERE); else one face first, then a team, a guess at the end, and ways to play they may not know. Each asks something
  *  the ones before it don't (a pool with two lives is a pool's setting). A kind that can't play here is passed over, so a show where
  *  nobody goes home still opens on a question about its own people. */
-const ORDER = ["see", "pool", "outlast", "seasonpred", "fantasy", "coop", "hat", "most", "bank", "picks", "guillotine", "majority", "sheet", "confidence", "host", "cap", "calls"];
+const ORDER = ["see", "picks", "outlast", "seasonpred", "fantasy", "coop", "hat", "most", "bank", "guillotine", "majority", "sheet", "confidence", "host", "cap", "calls"];
 
 /** Any other show's: who stays and who lasts are what those are watched for, then what else might happen. */
-const ELSEWHERE = ["pool", "outlast", "see", ...ORDER.filter((id) => !["pool", "outlast", "see"].includes(id))];
+const ELSEWHERE = ["picks", "outlast", "see", ...ORDER.filter((id) => !["picks", "outlast", "see"].includes(id))];
 
 /** A draft anybody can join any time: everyone picks from the whole cast, so nobody waits for a turn. The catalog's own draft is each
  *  person's alone, which needs them all there; a game made by one person before anyone's heard of it opens on this. */
@@ -72,7 +73,7 @@ export function sharedDraft(gm: GM, spec: Spec, base: Base): Spec {
   if (s.get?.by !== "draft" || s.get.own === "shared" || s.get.budget || s.get.across || (s.get.order && s.get.order !== "snake")) return spec;
   // As many each as the game's own way has it: only an exclusive draft had to be cut to the cast.
   const each = base.spec ? (gm.expand(base.spec) as Loose).get?.each : null;
-  return { ...spec, get: { ...(s.get as Record<string, unknown>), own: "shared", order: "blind", ...(each ? { each } : {}) } } as Spec;
+  return gm.shareOut({ ...spec, get: { ...(s.get as Record<string, unknown>), ...(each ? { each } : {}) } } as Spec);
 }
 
 /** A kind's one line on a show watched at your own pace: by the episode, never the week ("Pick who stays, once an episode."). */
@@ -89,7 +90,7 @@ export interface Ready {
 
 /** The games to offer already made, best first: what plays here (with computer players where the couch is short of people), the couch's
  *  own kinds here last. `leaves`: somebody's sent home on it; where nobody is, none that's about who goes or who lasts, by the catalogue's own word (aboutLeaving). */
-export function readyGames(gm: Pick<GM, "BASES" | "aboutLeaving">, verdicts: Map<string, { state: string; bots?: number }>, playing: Set<string>, pg: PageFacts, leaves: boolean, left: number | null): Ready[] {
+export function readyGames(gm: Pick<GM, "BASES" | "aboutLeaving">, verdicts: Map<string, { state: string; bots?: number; gone?: string }>, playing: Set<string>, pg: PageFacts, leaves: boolean, left: number | null): Ready[] {
   // Two episodes to go or fewer: the end is what's left to guess.
   const own = pg.ctx?.story === true ? ORDER : ELSEWHERE;
   const order = left != null && left <= 2 ? [...own].sort((a, b) => Number(b === "seasonpred") - Number(a === "seasonpred")) : own;
@@ -98,7 +99,7 @@ export function readyGames(gm: Pick<GM, "BASES" | "aboutLeaving">, verdicts: Map
   for (const id of order) {
     const b = byId.get(id);
     const v = verdicts.get(id);
-    if (!b?.spec || !v || (!leaves && gm.aboutLeaving(b.spec))) continue;
+    if (!b?.spec || !v || v.gone || (!leaves && !b.stays && gm.aboutLeaving(b.spec))) continue;
     if (v.state === "plays") out.push({ base: b, bots: 0 });
     else if (v.state === "small" && v.bots && (pg.couch ?? 1) + v.bots <= 8) out.push({ base: b, bots: v.bots });
   }

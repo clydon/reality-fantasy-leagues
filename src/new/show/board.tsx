@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { Hearts } from "../ui/hearts";
 import { epName, yourTeam } from "@/lib/game/show-words";
-import { glanceOf, nothingIn, num, plural, rec, recordWords, TO_COME, type GlanceM, type GPerson } from "@/lib/game/glance";
+import { glanceOf, nothingIn, num, plural, recordWords, TO_COME, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
 import { amountOf, cardWords, finaleTimesOf, glanceEnd, glanceLead, glanceLife, isSeasonWinner, leadOf, matchOf, placeWords, togetherWords, type LeadIn } from "@/lib/game/modules";
 import { headLine } from "@/lib/game/page-parts";
@@ -177,7 +177,7 @@ function Team({ t, g }: { t: ReturnType<typeof teamFaces>; g: GameView }) {
 }
 
 /** Someone's standing in the game's own measure, bare: "35", "2–1–3", "3 won", "$12". */
-const valueOf = (gl: GlanceM, p: GPerson, bank = false) => (gl.design.value === "record" ? rec(p.record) : gl.design.value === "weeks" ? `${num(p.value)} won` : gl.design.value === "worth" ? `$${num(p.value)}` : bank ? Math.round(p.value).toLocaleString("en-US") : num(p.value));
+const valueOf = (gl: GlanceM, p: GPerson, bank = false) => (gl.design.value === "record" ? `Won ${p.record?.wins ?? 0}` : gl.design.value === "weeks" ? `${num(p.value)} won` : gl.design.value === "worth" ? `$${num(p.value)}` : bank ? Math.round(p.value).toLocaleString("en-US") : num(p.value));
 
 /** The couch on a watcher's card, and who's in a game that hasn't started: their faces and names, each at their total once it counts. */
 function Couch({ gl, g, counted, watcher }: { gl: GlanceM; g: GameView; counted: boolean; watcher: boolean }) {

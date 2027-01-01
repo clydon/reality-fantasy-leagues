@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import type { Often } from "@/lib/sports/ask-pace";
 
-// The mid-game calls' switches, kept on this phone: the calls themselves, the points on them (docs/design-round/calls-points.md), and
+// The mid-game calls' switches, kept on this phone: how often you're asked, the points on them (docs/design-round/calls-points.md), and
 // whether you've ever answered one.
 
 const KEY = "gys-call-prompts";
@@ -40,8 +41,41 @@ function useSwitch(key: string): [boolean, () => void] {
   return [on, toggle];
 }
 
-/** "Calls during the game", and "Points on calls". */
-export const usePromptSwitch = () => useSwitch(KEY);
+/** How often you're asked (the questions' spec, "Fewer, for yourself"): in a room, alone and on a game with your couch alike. "off" is what it said when there were two ways. */
+const oftenNow = (): Often => {
+  try {
+    const was = localStorage.getItem(KEY);
+    return was === "off" ? "none" : was === "big" ? "big" : "all";
+  } catch {
+    return "all";
+  }
+};
+export function setOften(x: Often) {
+  try {
+    if (x === "all") localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, x === "none" ? "off" : x);
+  } catch {
+    // A private window: it stays as it was.
+  }
+  listeners.forEach((l) => l());
+}
+export const useOften = (): Often => useSyncExternalStore(heard, oftenNow, () => "all");
+/** Said on this phone tonight already, whatever's asked after: the offer to be asked less is made once a game. */
+const OFFERED = "gys-call-fewer";
+export function offeredFewer(event: string): boolean {
+  try {
+    return localStorage.getItem(OFFERED) === event;
+  } catch {
+    return false;
+  }
+}
+export function nowOffered(event: string) {
+  try {
+    localStorage.setItem(OFFERED, event);
+  } catch {
+    // A private window: it's offered again.
+  }
+}
 export const usePointsSwitch = () => useSwitch(POINTS_KEY);
 /** You've answered one. */
 export function nowKnown() {

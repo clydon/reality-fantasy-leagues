@@ -44,7 +44,7 @@ test("best first: 1sts, then level with everybody, then by place, then out, then
 
 test("how far apart, in a game's own words and with nobody's name", () => {
   assert.deepEqual(["33 points · 12.5 ahead of Rex", "Bank 900 · 669 ahead of Rex", "29 points · 1 behind 2nd", "32 points · 4 behind Rex in 3rd", "2 lives · 1 life behind 2nd", "4 right calls · 4 ahead of Max"].map(U.apartIn), ["12.5 ahead", "669 ahead", "1 behind", "4 behind", "1 life behind", "4 ahead"]);
-  assert.deepEqual(["2 points · with Max", "6 episodes survived", "1 win, 3 losses, 3 ties · Ivy next", "Your pick to win: Kirby · still in", ""].map(U.apartIn), [null, null, null, null, null]);
+  assert.deepEqual(["2 points · with Max", "6 episodes survived", "Won 1 · Lost 3 · Tied 3 · Ivy next", "Your pick to win: Kirby · still in", ""].map(U.apartIn), [null, null, null, null, null]);
 });
 
 test("how you stand in one of ours, beside its name: whose way, and a bot as what it is", () => {
@@ -52,7 +52,7 @@ test("how you stand in one of ours, beside its name: whose way, and a bot as wha
   assert.deepEqual(["33 points · 12.5 ahead of Riley", "150 points · 4 behind Max", "32 points · 4 behind Riley in 3rd", "29 points · 1 behind 2nd", "2 points · with Riley", "2 points · with Max", "2 points · with Riley and Max"].map((f) => U.apartFrom(f, t)), [
     "12.5 ahead of Riley", "4 behind Max, a bot", "4 behind Riley", "1 behind 2nd", "Level with Riley", "Level with Max, a bot", "Level with Riley and Max",
   ]);
-  assert.deepEqual(["6 episodes survived", "1 win, 3 losses · Ivy next"].map((f) => U.apartFrom(f, t)), [null, null]);
+  assert.deepEqual(["6 episodes survived", "Won 1 · Lost 3 · Ivy next"].map((f) => U.apartFrom(f, t)), [null, null]);
 });
 
 test("how far apart the two of you are, by the game's own measure", () => {

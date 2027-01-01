@@ -245,17 +245,57 @@ function fitCouchWord(s, pg) {
  *  ties (BACKLOG 404's rule for a moment a base names that the season doesn't have; on Survivor it's Individual Immunity, the one
  *  Parlay asks about). */
 const biggestFirst = (pg) => pg.moments.map((m, i) => ({ m, i })).sort((a, b) => worthOf(b.m) - worthOf(a.m) || a.i - b.i).map((x) => x.m);
+/** How often it takes for something to be worth asking about: a third of a show's ordinary episodes. */
+const OFTEN = 1 / 3;
+const WINS = /^(?:won|first|top|best|star|named|earned the (?:top|best|highest)|had the (?:top|best|highest))\b/i;
+/**
+ * The same moments, the ones worth asking somebody about first (note 1221: the biggest is the rarest, so "Who defeated a Mercenary?" hardly ever had an answer): who wins what somebody wins in a third of the
+ * show's ordinary episodes or more, then whatever else comes up as often to a few people, by how often, then by what it's worth. Whether something happens (`take` 'happened') is a question where it does about
+ * every other time. By the show's own seasons (ctx.often: lib/server/show-often.ts); a show with none to go by, by what its rules say is on every episode.
+ */
+function askFirst(pg, take) {
+  const often = pg.ctx && isObj(pg.ctx.often) && isObj(pg.ctx.often.moments) ? pg.ctx.often.moments : null;
+  const team = pg.ctx && pg.ctx.group ? String(pg.ctx.group).toLowerCase() : null;
+  const of = (m) => {
+    const at = often ? often[m.id] : null;
+    const wins = WINS.test(String(m.label || ''));
+    const share = often ? (at ? at.share : 0) : m.each && wins ? 1 : 0;
+    // (Nothing that's counted up ("Each point at the Judges' Total"), nor a whole team's, which is nobody's name.)
+    if (worthOf(m) <= 0 || /^each\b/i.test(String(m.label || '')) || (team && String(m.label || '').toLowerCase().startsWith(`${team} `))) return [-1, 0];
+    if (take === 'happened') return often ? [at ? 1 : 0, -Math.abs(0.5 - share)] : [m.each ? 0 : 1, 0];
+    const few = at ? 1 / (1 + Math.abs(at.many - 1.5)) : 1;
+    return share >= OFTEN ? [few > 0.2 ? (wins ? 3 : 2) : 1, share * few] : [0, often ? share : 0];
+  };
+  return biggestFirst(pg).map((m, i) => ({ m, i, at: of(m) })).sort((a, b) => b.at[0] - a.at[0] || b.at[1] - a.at[1] || a.i - b.i).map((x) => x.m);
+}
 /** What a question about a moment asks, in the engine's words for it (describe.js's card lines: "who does it"). */
-const MOMENT_ASKS = { who: 'Who does it', most: 'Who does it most', first: 'Who does it first', happened: 'Does it happen', count: 'How many times' };
+const MOMENT_ASKS = { who: 'Who does it', most: 'Who does it most', first: 'Who does it first', count: 'How many times' };
+/** Somebody did it, or had it done to them, where the moment doesn't say who. */
+const SOMEBODY = /^(?:quit|withdrew|came|hit|struck|drew|stole|undertook|put|sat|began|kept|chose|hid|threw|fought|spoke|cut)\b/i;
+/** One of something, done: "Hidden idol played", "Idol/advantage found". */
+const ONE_DONE = /^(?!an? |the |each |every |no |not |zero |team |money |\d)\S+(?: \S+){0,3} (?:played|found|used|won|given|awarded|stolen|revealed)\b/i;
+/** Whether a moment happens, as the thing itself and when: "A hidden idol played this episode?", "Somebody got a clue this episode?". Its page says which episode (server/answers.ts). `whom`: the one it's
+ *  asked about; `when`: '' where it's asked of something other than one episode. */
+function happensAsk(label, whom, when) {
+  const what = String(label || 'It').replace(/[.?!]\s*$/, '').trim();
+  const low = /^[A-Z][A-Z]/.test(what) ? what : what[0].toLowerCase() + what.slice(1);
+  const [to, did] = [DONE_TO.test(what), DID.test(what) || SOMEBODY.test(what)];
+  const said = to || did ? `${whom ? whom[0].toUpperCase() + whom.slice(1) : 'Somebody'}${to ? '’s' : ''} ${low}` : `${ONE_DONE.test(what) ? `${/^[aeiou]/i.test(what) ? 'An' : 'A'} ${low}` : what}${whom ? `, by ${whom}${when && ','}` : ''}`;
+  return `${said}${when}?`;
+}
+/** When a question asked each episode is about; a sport's has its own words for its games. */
+const whenAsked = (q, pg) => (q.asked === 'each' && !(pg && pg.sport) ? ' this episode' : '');
+/** Said of somebody it was done to: "Who's nominated for elimination?" */
+const DONE_TO = /^(?:nominated|accused|targeted|eliminated|banished|murdered|chosen|picked|saved|credited|given|sent|recruited|invited|selected|promoted|demoted|fired)\b/i;
 const DID = /^(was|won|lost|got|had|made|found|gave|took|went|left|led|held|told|sent|said|broke|did|ran|became|[a-z]{2,}ed)\b/i;
 /** A question asked about another moment, in that moment's own words, as a card's line says its moment ("<what it asks>: <the
  *  moment>"): "Who does it: Won the Elimination?", an over or under "Won the Elimination: over or under 6.5 times?". Its id stays, so
  *  a parlay's or a ticket's legs still name it. */
-function askAbout(q, m) {
+function askAbout(q, m, pg) {
   const label = String(m.label || m.id).replace(/[.?!]\s*$/, '').trim();
   // A moment that says what somebody did is asked as that ("Who received praise from a charter guest?").
   const did = q.settle.take === 'who' && DID.test(label);
-  const ask = q.answer === 'overUnder' && typeof q.line === 'number' ? `${label}: over or under ${q.line} times?` : did ? `Who ${label[0].toLowerCase()}${label.slice(1)}?` : `${MOMENT_ASKS[q.settle.take] || MOMENT_ASKS.who}: ${label}?`;
+  const ask = q.settle.take === 'happened' ? happensAsk(label, '', whenAsked(q, pg)) : q.answer === 'overUnder' && typeof q.line === 'number' ? `${label}: over or under ${q.line} times?` : did ? `${DONE_TO.test(label) ? 'Who’s' : 'Who'} ${label[0].toLowerCase()}${label.slice(1)}?` : `${MOMENT_ASKS[q.settle.take] || MOMENT_ASKS.who}: ${label}?`;
   return { ...q, ask: ask.slice(0, 200), settle: { ...q.settle, moment: m.id } };
 }
 
@@ -286,7 +326,7 @@ function fitMoments(s, pg, chosen = null) {
   if (Array.isArray(s.stages)) s.stages.forEach((x) => isObj(x.game) && fitMoments(x.game, pg, chosen));
   // A question about a moment this show doesn't have (Survivor's immunity on The Traitors) is asked about the season's own instead
   // (BACKLOG 404, the user's direction of 2026-12-06: a card adapts rather than drops): its biggest moment not already asked about
-  // (biggestFirst), so the Prediction sheet still asks three things and a parlay keeps both legs. One left with no moment to ask about
+  // (askFirst), so the Prediction sheet still asks three things and a parlay keeps both legs. One left with no moment to ask about
   // leaves, and a ticket's legs with it; a ticket left with fewer than two legs goes too (B1: a base written for Survivor carries to
   // every show by its own moments). Unless the game can't play without it (all it asks, or a parlay's leg): then it stays, and
   // unfitWhy says why.
@@ -299,8 +339,12 @@ function fitMoments(s, pg, chosen = null) {
     const swappable = (q) => missing(q) && q.settle.moment !== chosen;
     if (s.ask.some(swappable)) {
       const asked = new Set(s.ask.filter((q) => !missing(q) && isObj(q.settle) && typeof q.settle.moment === 'string').map((q) => q.settle.moment));
-      const free = biggestFirst(pg).filter((m) => !asked.has(m.id));
-      s.ask = s.ask.map((q) => (swappable(q) && free.length ? askAbout(q, free.shift()) : q));
+      const next = (q) => {
+        const m = askFirst(pg, q.settle.take).find((x) => !asked.has(x.id));
+        if (m) asked.add(m.id);
+        return m ? askAbout(q, m, pg) : q;
+      };
+      s.ask = s.ask.map((q) => (swappable(q) ? next(q) : q));
     }
     const kept = s.ask.filter((q) => !missing(q) || needed(q));
     if (kept.length && kept.length < s.ask.length) {
@@ -471,7 +515,7 @@ function fitResults(s, pg) {
   // (What most of you will say needs no results, only a question somebody here could be the answer to.)
   for (const q of asks(s)) if (isObj(q.settle) && q.settle.by === 'players' && q.answer === 'person') q.ask = String(q.ask).replace(/^Who goes home\?/, 'Who has the best episode?');
   const used = new Set(asks(s).map((q) => isObj(q.settle) && q.settle.moment).filter(Boolean));
-  const said = biggestFirst(pg).filter((m) => m.answeredBy === 'research' && m.label && worthOf(m) > 0);
+  const said = askFirst(pg, 'who').filter((m) => m.answeredBy === 'research' && m.label && worthOf(m) > 0);
   if (!said.length) return;
   for (const q of asks(s)) {
     if (!isObj(q.settle) || q.settle.by !== 'results' || q.settle.take !== 'out' || q.asked !== 'each' || q.answer !== 'person') continue;
@@ -481,7 +525,40 @@ function fitResults(s, pg) {
   }
 }
 
-function baseSpec(base, span, pg, moment) {
+/** A kind as it is on this season: where nobody's voted out, one that was about who is goes by what people do (`stays`: its game and its words there). */
+const baseHere = (base, pg) => (!base || !pg || pg.sport ? base : base.stays && !pg.results ? { ...base, ...base.stays } : base.few && picksHere(pg) === 2 ? { ...base, ...base.few } : base);
+/** Whether anything anybody does in an episode scores here: on a story or a talk show nothing does. */
+const scores = (pg) => !!pg && !(pg.ctx && pg.ctx.story === true) && pg.moments.some((m) => worthOf(m) > 0);
+/** Whether Start a game has stopped leading with a kind here (note 1221: played over every season there is, and on every kind of show, another was better at the same thing): it isn't on the wall, and it's
+ *  made still by typing it. 'scored': only where something scores (Read each other needs no answer from the show, which is all there is on a story). 'along': it's one for the watch along, on any show. */
+const goneHere = (base, pg) => (!base || !base.gone || (pg && pg.sport) ? null : base.gone === 'along' ? 'along' : pg && (base.gone !== 'scored' || scores(pg)) ? 'typed' : null);
+/** How many to pick an episode (`few`): one where at least two people in three score in an ordinary one, two where fewer do, so a pick isn't worth nothing half the time; two till there's something to go by. */
+const MOST_SCORE = 2 / 3;
+const picksHere = (pg) => (pg.ctx && isObj(pg.ctx.often) && pg.ctx.often.scoring >= MOST_SCORE ? 1 : 2);
+/** How many episodes a game started on `span` has in it, where the season's length is known. */
+const nightsIn = (span, pg) => {
+  const from = span && isInt(span.from, 1) ? span.from : pg && pg.from;
+  const end = span && isInt(span.to, 1) ? span.to : pg && isInt(pg.left, 1) && isInt(pg.from, 1) ? pg.from + pg.left - 1 : null;
+  return isInt(from, 1) && isInt(end, 1) && end >= from ? end - from + 1 : null;
+};
+/** How many a deal is between: all of you and the computer's, two at the least. */
+const dealtTo = (pg) => Math.max(2, (isInt(pg.couch, 1) ? pg.couch : 1) + (isInt(pg.bots, 1) ? pg.bots : 0));
+/** Everybody dealt out evenly (`deal`): as many each as there are to go round. */
+function dealOut(s, pg) {
+  const people = dealtTo(pg);
+  if (!isInt(pg.pool, 1) || pg.pool < people) return;
+  const best = isObj(s.count) && s.count.best !== undefined;
+  const each = Math.min(best ? S.MAX_STARTERS : S.MAX_TEAM, Math.floor(pg.pool / people));
+  s.get = { ...s.get, each };
+  if (best) s.count = { best: each };
+}
+/** Four misses in a dozen episodes, and as many to the episode in a longer or a shorter season: what makes playing together close to even (measured: scripts/dev-test/plays-well.js, coop). */
+const missesIn = (nights) => (nights === null ? 4 : Math.max(1, Math.min(S.MAX_COOP_LIVES, Math.round(nights * 0.31))));
+/** The stage a season's merge is (everybody on their own from it on, and a jury from then), still to come. */
+const mergeAhead = (pg) => (pg && pg.results && !pg.sport && Array.isArray(pg.later) ? pg.later.find((p) => p.merge) || null : null);
+
+function baseSpec(given, span, pg, moment) {
+  const base = baseHere(given, pg);
   if (!base || !base.spec) return null;
   let s = expand(base.spec);
   const open = base.moment ? moment || (pg && pg.moments[0] && pg.moments[0].id) || null : null;
@@ -492,11 +569,17 @@ function baseSpec(base, span, pg, moment) {
   if (pg) fitMoments(s, pg, open);
   if (pg) fitWays(s, pg);
   // How a draft was fitted to who's left: the screen's note (Your team's line), never part of the game.
+  if (pg && base.deal) dealOut(s, pg);
   const fitted = pg ? fitCouch(s, pg) : null;
+  // All together, where somebody goes home: as many lives as the game's long.
+  if (pg && base.together) s.score = { ...s.score, lives: missesIn(nightsIn(span, pg)) };
+  // Back up to three at the merge, in a game that gets to it.
+  if (pg && base.refill && S.waiversFit(s) && mergeAhead(pg) && !(span && isInt(span.to, 1))) s = refillAt(s, { phase: mergeAhead(pg).id });
   if (pg) s = fitCouchWord(s, pg);
   if (fitted) Object.defineProperty(s, '__fitted', { value: fitted, enumerable: false });
   // No new game has side bets (BACKLOG 607), whatever its preset carried.
   noSideBets(s);
+  S.newTies(s);
   if (Array.isArray(s.stages)) {
     // A game in stages starts its first stage from the span's start.
     const first = s.stages[0];
@@ -549,12 +632,13 @@ function aboutLeaving(spec) {
 const byDeeds = (s) => byMoments(s) || (s.preset === 'weekly-calls' && !asks(s).length) || (asks(s).length > 0 && asks(s).every((q) => isObj(q.settle) && ['moment', 'calls', 'legs'].includes(q.settle.by)));
 
 /** Every base on this page, each as the gallery shows it: plays (its square), why not (left off the page), coming (dashed),
- *  needs (dashed, with what it needs); `still`: it plays, on a show nobody's voted out of, and nothing happens in it. `span` is the stretch a season game starts on (the rest of the season by default). */
+ *  needs (dashed, with what it needs); `gone`: it plays, and isn't led with (goneHere). `span` is the stretch a season game starts on (the rest of the season by default). */
 function galleryFor(page, span) {
   const pg = isObj(page) && page.ctx && page.from ? page : pageFacts(page);
   const season = span || { from: pg.from, to: null };
   const next = { from: pg.from, to: pg.from };
   return BASES.map((b) => {
+    const gone = ((g) => (g ? { gone: g } : {}))(goneHere(b, pg));
     if (b.noScreen) return { id: b.id, state: 'off', why: b.noScreen };
     if (b.coming) return { id: b.id, state: 'coming', why: `Coming: ${b.coming}` };
     if (!b.spec) return { id: b.id, state: 'needs', why: b.needs ? `Needs ${b.needs}` : 'Needs its own setup' };
@@ -562,24 +646,30 @@ function galleryFor(page, span) {
     if (b.id === 'out' && !pg.results && !pg.sport) return { id: b.id, state: 'off', why: 'Nobody goes home each episode here' };
     // (On any show with episodes: what might happen in the next one. A sport's are games.)
     if (b.id === 'see' && pg.sport) return { id: b.id, state: 'off', why: "A sport's games are asked about their own way" };
+    // (With nobody for some of you it would be a pick in private: another game, under this one's name.)
+    if (b.deal && isInt(pg.pool, 1) && pg.pool < dealtTo(pg)) return { id: b.id, state: 'off', why: `There are more of you than people left: ${pg.pool}` };
     const spec = baseSpec(b, b.len === '1 episode' ? next : season, pg);
     // (Nobody in a story is scored by what they did, nor asked about: the few things recaps are sure of make no game of it, and "Began a romance: over or under 6.5 times?" of a children's story is
     //  no question. Unless somebody's added their own to count.)
     // The user, 2026-12-26: "Remember Harry Potter is scripted, so it's not a competition show." One who's killed off is still a story's.
-    const still = !pg.results && !pg.sport && aboutLeaving(spec);
+    // (And all of you together against the show is about who goes home, whatever it could ask in its place: it can't be lost there.)
+    const still = !pg.results && !pg.sport && (aboutLeaving(spec) || b.together === true);
     if (still && pg.ctx && pg.ctx.story === true) return { id: b.id, state: 'off', why: 'Nobody goes home in a story' };
+    // Who stays and who lasts has nothing in it where nobody's voted out.
+    if (still) return { id: b.id, state: 'off', why: 'Nobody’s voted out here' };
     if (pg.ctx && pg.ctx.story === true && !pg.ctx.counts && byDeeds(spec)) return { id: b.id, state: 'off', why: 'Nobody in a story is scored by what they do' };
     // Held off by the couch's size (round e2r): its own state, shown with the need and, where computer players play it and enough of
     // them would make up the count, the way in (`bots`: how many).
-    const small = couchProblem(spec, pg);
+    // (A kind that's no game with fewer says so itself: `people`.)
+    const small = couchProblem(spec, pg) || (isInt(b.people, 2) && couchOf(pg) && couchOf(pg) + (isInt(pg.bots, 1) ? pg.bots : 0) < b.people ? `${b.name} needs ${b.people} or more of you` : null);
     if (small) {
       const need = Number((small.match(/needs (\d+)/) || [])[1]) || 2;
       const short = need - (couchOf(pg) || 1);
       const bots = !botsFit(spec) && short >= 1 && short <= MAX_BOTS ? short : 0;
-      return { id: b.id, state: 'small', why: small, need, bots, ...(still ? { still } : {}) };
+      return { id: b.id, state: 'small', why: small, need, bots, ...gone };
     }
     const v = check(spec, pg);
-    return { id: b.id, state: v.ok ? 'plays' : 'off', why: v.ok ? null : whyOff(spec, v, pg), short: v.short, fitted: spec.__fitted || null, ...(still ? { still } : {}) };
+    return { id: b.id, state: v.ok ? 'plays' : 'off', why: v.ok ? null : whyOff(spec, v, pg), short: v.short, fitted: spec.__fitted || null, ...gone };
   });
 }
 
@@ -824,6 +914,15 @@ const onShow = (s, pg) => (pg ? !pg.sport : S.asYouGo(s));
 const inTurn = (s, pg) => asYouGo(s, pg) && !(pg && pg.ownPace) && S.picksInTurn(s);
 /** Whoever's behind goes first where that's a question, unless they say otherwise (the user, 2026-12-25). */
 const BEHIND = { order: 'leastPoints' };
+/** With nobody ever coming free (an Outlast where anybody can have anybody), nobody's replaced. */
+const freeOr = (s) => (S.waiversFit(s) || !(s.extras && s.extras.waivers) ? s : { ...s, extras: { ...s.extras, waivers: null } });
+/** Anybody can have anybody, each picked in private. */
+const shareOut = (s) => freeOr({ ...s, get: { ...s.get, own: 'shared', order: 'blind' } });
+/** Nobody replaced till then; then everybody fills their team up, and can swap one. */
+const refillAt = (s, from) => ({
+  ...s,
+  extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, from, windows: { ...S.NO_WAIVERS.windows, swaps: 1 }, ...(s.get && s.get.own === 'exclusive' ? BEHIND : {}) } },
+});
 /** A stock market trades by swaps, so it keeps as many as its team however people are replaced (S.marketWaivers); any other game's waivers as they are. */
 const traded = (s, w) => (isObj(s.get) && isObj(s.get.budget) && isObj(s.get.budget.trade) && !(isObj(w.windows) && w.windows.swaps > 0) ? { ...w, windows: S.marketWaivers(s.get.each).windows } : w);
 /** Teams one of a kind, live: who goes first where two of them want the same new person. */
@@ -885,7 +984,7 @@ const bankBonus = (s) => (isObj(s) && isObj(s.score) && isObj(s.score.bank) && i
 /** A bet that can be split between two picks: a stake on a person or group at a fixed payout of more than 1.5 (its split half a times
  *  less, still more than 1). */
 const splittable = (q) => isObj(q) && q.wager !== undefined && ['person', 'group'].includes(q.answer) && (q.pick === undefined || q.pick === 1) && S.oddsTimes(q) !== null && S.oddsTimes(q) - 0.5 > 1;
-const plainRank = (s) => dropRank(s.rank, 'by', 'race', 'cut', 'playoffs', 'odd', 'quiet', 'ties', 'oneLeft', 'allOut');
+const plainRank = (s) => dropRank(s.rank, 'by', 'race', 'cut', 'playoffs', 'odd', 'quiet', 'tie', 'ties', 'oneLeft', 'allOut');
 
 /**
  * Every change. Each: its id, row, name, line (its effect, in plain words), an icon word, whether it fits this game (null, or why
@@ -977,7 +1076,7 @@ const CHANGES = [
       // A final for a game to the season's end (the head-to-head league's), or one four episodes long or more.
       const len = lengthOf(s, pg);
       const long = toEnd(s) || (len && len >= 4);
-      return { ...s, rank: { ...plainRank(s), by: 'matchups', ...(long && (!couchOf(pg) || couchOf(pg) >= 4) ? { playoffs: { teams: 2 } } : {}) } };
+      return { ...s, rank: { ...plainRank(s), by: 'matchups', tie: S.NEW_TIE, ...(long && (!couchOf(pg) || couchOf(pg) >= 4) ? { playoffs: { teams: 2 } } : {}) } };
     },
     controls: [
       chips('playoffs', 'A final at the end', [[0, 'None'], [2, 'Top 2'], [4, 'Top 4'], [6, 'Top 6'], [8, 'Top 8']], { min: 2, max: S.MAX_PLAYOFF_TEAMS }, 0, {
@@ -996,6 +1095,8 @@ const CHANGES = [
       }, true),
       segment('odd', 'An odd number of you', 'rank.odd', [['median', 'Play the middle score', "Whoever's left over plays everyone's middle score"], ['bye', 'A bye', 'They sit the week out']], S.MATCHUPS.odd, { ...field('rank.odd', S.MATCHUPS.odd), when: (s, pg) => !seatsOf(pg) || (isObj(s.rank) && isObj(s.rank.teams) ? s.rank.teams.of : seatsOf(pg)) % 2 === 1 }, true),
       segment('quiet', 'A night nobody scores', 'rank.quiet', [['skip', 'Counts for nobody'], ['tie', 'Everyone ties']], S.MATCHUPS.quiet, field('rank.quiet', S.MATCHUPS.quiet), true),
+      // Said either way: a league that says nothing is one from before the dial, half a win each.
+      segment('tie', 'A tie', 'rank.tie', [['season', 'More this season', 'It goes to whoever has more points this season'], ['half', 'Half a win', 'Half each']], S.NEW_TIE, field('rank.tie', S.MATCHUPS.tie), true),
     ],
   },
   {
@@ -1096,8 +1197,8 @@ const CHANGES = [
     apply: (s) => ({ ...s, score: { ...s.score, lives: 3 }, rank: { by: 'coop' } }),
     off: (s) => ({ ...s, score: Object.fromEntries(Object.entries(s.score || {}).filter(([k]) => !['lives', 'saves'].includes(k))), rank: { by: 'total' } }),
     controls: [
-      stepper('lives', 'Shared lives', [1, S.MAX_LIVES], 3, field('score.lives', 3)),
-      segment('saves', 'A night is saved when', 'score.saves', [['one', 'One of you is right'], ['most', 'Most of you are'], ['all', 'All of you are']], S.COOP.saves, field('score.saves', S.COOP.saves)),
+      stepper('lives', 'Shared lives', [1, S.MAX_COOP_LIVES], 3, field('score.lives', 3)),
+      segment('saves', 'A night is saved when', 'score.saves', [['one', 'One of you is right'], ['third', 'A third of you are'], ['most', 'Most of you are'], ['all', 'All of you are']], S.COOP.saves, field('score.saves', S.COOP.saves)),
     ],
   },
   {
@@ -1320,7 +1421,9 @@ const CHANGES = [
           const each = (s.get && s.get.each) || 3;
           if (byPlace(s)) return { ...s, count: { all: true } };
           if (v === 'all') return { ...s, count: each <= S.MAX_STARTERS ? { best: each } : { all: true } };
-          const n = Math.max(1, Math.min(S.MAX_STARTERS, each - 1));
+          // (As many as played before, where there were some: play three, or your best three.)
+          const was = isObj(s.count) ? s.count.start || s.count.best : null;
+          const n = isInt(was, 1) && was < each ? was : Math.max(1, Math.min(S.MAX_STARTERS, each - 1));
           return { ...s, count: v === 'start' ? { start: n } : { best: n } };
         },
       }),
@@ -1372,7 +1475,7 @@ const CHANGES = [
           const order = s.get.order === 'draw' ? 'draw' : v === 'shared' ? 'blind' : s.get.order === 'blind' ? 'snake' : s.get.order;
           const get = { ...s.get, own: v, order };
           if (s.get.order === 'auction' && order !== 'auction') delete get.budget;
-          return { ...s, get };
+          return freeOr({ ...s, get });
         },
       }),
       segment('order', 'The draft', 'get.order', [['snake', 'By turns'], ['blind', 'In private'], ['draw', 'Out of a hat'], ['auction', 'Bids']], 'snake', {
@@ -1408,7 +1511,7 @@ const CHANGES = [
     // (A game that replaces people already, with no swaps, gets the trades: they're its swaps. Off, they go with it.)
     apply: (s) => {
       const get = { ...s.get, own: 'shared', order: 'blind', budget: { total: S.BUDGET.total, trade: {} } }, w = waiversOf(s);
-      return { ...s, get, rank: { ...plainRank(s), by: 'worth' }, ...(w ? { extras: { ...s.extras, waivers: traded({ get }, w) } } : {}) };
+      return freeOr({ ...s, get, rank: { ...plainRank(s), by: 'worth' }, ...(w ? { extras: { ...s.extras, waivers: traded({ get }, w) } } : {}) });
     },
     off: (s) => {
       const w = waiversOf(s), its = w && JSON.stringify(w.windows) === JSON.stringify(S.marketWaivers(s.get.each).windows);
@@ -1486,14 +1589,11 @@ const CHANGES = [
   {
     // The couch's Survivor 51 Outlast (round e3o; the user, 2026-12-11: "a mid season replenish and optional one drop (swap) ... it
     // helps the game not feel like a lost cause halfway thru"): nothing replaced until a later stage (the merge), whose first episode
-    // refills everyone who's out, with one optional add/drop. Offered, never the default (the user's pick).
+    // refills everyone who's out, with one optional add/drop. How Outlast starts since 2027-01-01 (the user's yes to note 1221: whoever led halfway won two times in three without it).
     id: 'refill', row: 'play', kinds: ['draft'], name: 'Refill at the merge', line: 'Nobody’s replaced till the merge, then everybody fills their team up and can swap one', icon: 'swap',
     fits: (s, pg) => fitsOr(isDraft(s) && S.waiversFit(s) && pg.results && Array.isArray(pg.later) && pg.later.length > 0, 'A refill needs a stage still to come, like the merge'),
     on: (s) => isObj(s.extras) && isObj(s.extras.waivers) && isObj(s.extras.waivers.from),
-    apply: (s, pg) => ({
-      ...s,
-      extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, from: { phase: (pg && pg.later && pg.later[0] && pg.later[0].id) || 'merged' }, windows: { ...S.NO_WAIVERS.windows, swaps: 1 }, ...(s.get && s.get.own === 'exclusive' ? BEHIND : {}) } },
-    }),
+    apply: (s, pg) => refillAt(s, { phase: (pg && pg.later && pg.later[0] && pg.later[0].id) || 'merged' }),
     off: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: S.waiversFit(s) ? { ...S.NO_WAIVERS } : null } }),
     controls: [GOES_FIRST],
   },
@@ -2322,7 +2422,7 @@ function askWords(q, pg) {
   const unit = isVotes(q) ? '' : ' times';
   let words;
   if (q.answer === 'overUnder' && typeof q.line === 'number') words = `${what}${by}: over or under ${q.line}${unit}?`;
-  else if (st.take === 'happened') words = `${MOMENT_ASKS.happened}: ${what}${by}?`;
+  else if (st.take === 'happened') words = isVotes(q) ? `${what}${by}?` : happensAsk(what, whom, whenAsked(q, pg));
   else words = `${isVotes(q) ? 'How many votes' : MOMENT_ASKS.count}: ${what}${by}?`;
   return words.slice(0, 200);
 }
@@ -2932,7 +3032,7 @@ function searchKnown(q, bases) {
 
 module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
-  kindOf, expand, pageFacts, check, baseById, baseSpec, leftOut, galleryFor, aboutLeaving, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets, everybodyPaired,
+  kindOf, expand, pageFacts, check, baseById, baseSpec, leftOut, galleryFor, goneHere, baseHere, shareOut, aboutLeaving, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets, everybodyPaired,
   searchKnown, botsFit, couchOf, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
   limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, canPut, ownQuestion, momentFor, addOwnQuestion, OWN_ANSWERS, bankExample,
 };

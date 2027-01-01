@@ -45,6 +45,18 @@ export interface Base {
   noScreen?: string;
   from?: string;
   moment?: boolean;
+  /** Start a game doesn't lead with it (index.js goneHere); 'along': only the watch along does. */
+  gone?: true | "scored" | "along";
+  /** What it is where nobody's voted out. */
+  stays?: { line: string; about: string; spec: Spec };
+  /** The same with two picks an episode, where fewer than two people in three score in an ordinary one (index.js baseHere). */
+  few?: { plain: string; line: string; about: string; effort: string; spec: Spec };
+  /** The fewest it's a game with. */
+  people?: number;
+  /** Everybody's dealt out evenly; back up to three at the merge; the couch's misses go by how long it is. */
+  deal?: true;
+  refill?: true;
+  together?: true;
   spec: Spec | null;
 }
 
@@ -58,7 +70,7 @@ export interface PageFacts {
   ownPace?: boolean;
   from: number;
   left: number | null;
-  later: { id: string; name: string }[];
+  later: { id: string; name: string; merge?: true }[];
   moments: { id: string; label?: string; answeredBy?: string }[];
   couchWord: string[];
   couch: number | null;
@@ -188,8 +200,14 @@ export function baseById(id: string): Base | null;
 export function leftOut(spec: Spec, pg: PageFacts): { id: string; label?: string }[];
 export function baseSpec(base: Base, span: { from: number | { phase: string }; to: number | { phase: string } | null } | null, pg?: PageFacts, moment?: string): Spec | null;
 /** Whether a game is about who goes home or who's left and nothing else in it moves: of a game as fitted to a season, what happens in it there; of a kind's own, what its words are about. */
+/** Whether Start a game has stopped leading with a kind on this season: still found by typing it, or only in the watch along. */
+export function goneHere(base: Base | null | undefined, pg: Pick<PageFacts, "moments" | "sport"> | null): "typed" | "along" | null;
+/** The same draft where anybody can have anybody, each picked in private. */
+export function shareOut(spec: Spec): Spec;
+/** A kind as it is on this season. */
+export function baseHere(base: Base, pg: PageFacts | null): Base;
 export function aboutLeaving(spec: Spec | undefined | null): boolean;
-export function galleryFor(page: PageFacts, span?: { from: number; to: null }): { id: string; state: "plays" | "off" | "coming" | "needs" | "small"; why: string | null; short?: Verdict["short"]; need?: number; bots?: number; /** It plays where nobody's voted out, and nothing happens in it. */ still?: true; fitted?: { each: number; to: number | "shared"; pool: number; people: number } | null }[];
+export function galleryFor(page: PageFacts, span?: { from: number; to: null }): { id: string; state: "plays" | "off" | "coming" | "needs" | "small"; why: string | null; short?: Verdict["short"]; need?: number; bots?: number; /** It plays, and Start a game doesn't lead with it here (goneHere). */ gone?: "typed" | "along"; fitted?: { each: number; to: number | "shared"; pool: number; people: number } | null }[];
 export function playRow(spec: Spec): { name: string; headline: boolean };
 export function changeStates(spec: Spec, row: string, pg: PageFacts): ChangeState[];
 /** Whether a change could be put in: this game hasn't got it, and with it, it's a game that works. */

@@ -188,10 +188,12 @@ export function nextOf(line: Pick<PointLine, "v">, dir: 1 | -1): number | null {
 }
 
 /** What the block's told of this game: the season's own facts, and what its spec says of it. */
-export function factsOf(on: Pick<StartBoard, "season" | "facts" | "worth" | "saved">, g: Making): BoardFacts {
+export function factsOf(on: Pick<StartBoard, "people" | "cast" | "season" | "facts" | "worth" | "saved">, g: Making): BoardFacts {
   const s = g.spec;
   const sport = on.facts.sport ?? null;
-  if (!sport) return { ...on.facts, strict: g.run.pace === "strict", points: pointsOf(on.worth, s, on.saved, g.saved) };
+  // (Nobody shares in a hat: whoever's over, once they've gone round, is nobody's.)
+  const hat = s.get?.by === "draft" && s.get.order === "draw" && s.get.own !== "shared" ? Math.max(0, on.cast.length - Number(s.get.each ?? 1) * Math.max(2, seatsOf(on, g).length)) : null;
+  if (!sport) return { ...on.facts, hat, strict: g.run.pace === "strict", points: pointsOf(on.worth, s, on.saved, g.saved) };
   const short = (k: string) => sportOf(sport)?.stats.find((x) => x.key === k)?.short ?? k;
   // (One won by its players' stats ends a week sooner, where its league's own final does: that's its regular season.)
   const runs = on.facts.runs ? { ...on.facts.runs, regular: endUsual(on.season, s) ?? on.facts.runs.regular } : on.facts.runs;

@@ -84,7 +84,7 @@ test("couch teams: your place is your team's, its night's points and the gap to 
 test("head to head never says where starting somebody would have put you: whether it would have won your matchup, and nothing in a week without one", () => {
   const bench = { name: "Jenna", points: 9, gain: 3 };
   const rows = field(row("Alex", at(2, 30), at(3, 38), true)).map((r) => ({ ...r, record: "2–1" }));
-  assert.deepEqual(teamNightWords(part(rows), 6, { bench }), { head: "down to tied 3rd", body: "+8 points · 2 wins, 1 loss" }, "no matchup this week");
+  assert.deepEqual(teamNightWords(part(rows), 6, { bench }), { head: "down to tied 3rd", body: "+8 points · Won 2 · Lost 1" }, "no matchup this week");
   const lost = (you, them, result = "loss") => ({ words: "You lost to Riley", result, record: "", score: { you, them, vs: "Riley" } });
   assert.equal(benchWon(lost(8, 10), bench), "Starting Jenna would've won it for you");
   assert.equal(benchWon(lost(8, 8, "tie"), bench), "Starting Jenna would've won it for you");

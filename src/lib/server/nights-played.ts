@@ -3,6 +3,7 @@ import type { About, Night } from "../../../rooms/src/night";
 import { standingOf } from "@/lib/sports/call-view";
 import { keptPlays } from "@/lib/sports/final";
 import type { MakeAsk } from "@/lib/sports/make-game";
+import { playOf } from "@/lib/sports/call-fair";
 import type { Play } from "@/lib/sports/sport";
 import { HttpError } from "./http-error";
 import { roomsAddress } from "./lobbies";
@@ -31,15 +32,17 @@ export async function nightsPlayed(): Promise<Night[]> {
 function makeOf(a: About, upTo: Play[], play: Play): MakeAsk {
   const of = a.of?.map((id) => ({ id: `espn:${id}`, name: id }));
   const [from, to] = [
-    a.from[0] === "period" ? { kind: "period", period: a.from[1]! } : a.from[0] === "next-unit" ? { kind: "next-unit", after: keptPlays(upTo).at(-1)?.id ?? play.id } : { kind: "moment", at: Date.parse(play.at ?? "") + 1, after: play.id },
+    a.from[0] === "start" ? { kind: "start" } : a.from[0] === "period" ? { kind: "period", period: a.from[1]! } : a.from[0] === "next-unit" ? { kind: "next-unit", after: keptPlays(upTo).at(-1)?.id ?? play.id } : { kind: "moment", at: Date.parse(play.at ?? "") + 1, after: play.id },
     a.to[0] === "period" ? { kind: "period", period: a.to[1]! } : { kind: a.to[0] },
   ];
-  const asks = a.asks && { kind: a.asks, ...(a.side && { team: a.side }), ...(a.stat && { stat: a.stat }), ...(a.reach !== undefined && { to: a.reach }), ...(a.least !== undefined && { least: a.least }), ...(of && { of: a.asks === "more" ? of : of[0].id }) };
+  const quick = a.asks === "quick" && { kind: "quick", of: a.kind, ...(a.side && { team: a.side }), ...(of && { who: of[0].id }), ...(a.line !== undefined && { line: a.line }), ...(a.home && { home: a.home }) };
+  const asks = quick || a.asks && { kind: a.asks, ...(a.side && { team: a.side }), ...(a.stat && { stat: a.stat }), ...(a.reach !== undefined && { to: a.reach }), ...(a.least !== undefined && { least: a.least }), ...(of && { of: a.asks === "more" ? of : of[0].id }) };
   return { kind: "call", stat: "", call: a.call, part: { from, to, ...(asks && { asks }) } as MakeAsk["part"], words: { label: "", in: "", the: "", closes: "" } };
 }
 /** What the room never knew of a question, from the whole game's own plays: the score and the clock it came at, and which of its two choices came of it (null: neither, and everybody's chips went back). */
 export function wentOf(q: Night["asked"][number], plays: Play[]): { period: number; clock: string | null; score: Record<string, number>; came: 0 | 1 | null } | null {
-  const i = plays.findIndex((p) => p.id === q.play);
+  // (The one before the kickoff has no play of its own.)
+  const i = q.about.from[0] === "start" ? 0 : plays.findIndex((p) => p.id === playOf(q.play));
   if (i < 0) return null;
   const { period, clock, score } = plays[i];
   const answer = q.off ? null : standingOf(makeOf(q.about, plays.slice(0, i + 1), plays[i]), plays, true).answer;

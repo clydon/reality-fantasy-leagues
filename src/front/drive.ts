@@ -4,6 +4,7 @@
 import { Alone, fresh, type Asked, type Saved } from "../play/alone";
 import type { Facts } from "../play/facts";
 import CARD from "../play/kept-card.json";
+import { TAP } from "../lib/sports/call-points";
 import type { ProjectedPlayer } from "../lib/sports/projections";
 
 /** The play it's asked after (the two-minute warning), and the one that settles it. scripts/play/pick-drive.js picked both. */
@@ -48,6 +49,8 @@ export class Drive {
   }
 
   choose(answer: string): Moment {
+    // What the page says is on it: a twenty, in hand before the answer's tapped.
+    if (!this.g.pile.length) this.g.chip(TAP, this.t);
     this.g.choose(answer, this.t);
     this.beat = "mine";
     return { beat: "mine", ms: 600 };

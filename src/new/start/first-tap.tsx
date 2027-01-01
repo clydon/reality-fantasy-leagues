@@ -16,7 +16,7 @@ export interface TapAnswer {
   /** Drawn in place of a face: a team's mark, a number. */
   art?: ReactNode;
 }
-export function FirstTap({ question, answers, faces, busy, off, onTap }: { question: string; answers: TapAnswer[]; /** People, a face each; else a few big buttons. */ faces: boolean; busy: boolean; /** Why it can't start: nothing here takes a tap. */ off: boolean; onTap: (a: TapAnswer) => void }) {
+export function FirstTap({ question, answers, faces, busy, off, spent = false, onTap }: { question: string; answers: TapAnswer[]; /** People, a face each; else a few big buttons. */ faces: boolean; busy: boolean; /** Why it can't start: nothing here takes a tap. */ off: boolean; /** Once it's picked, it's used. */ spent?: boolean; onTap: (a: TapAnswer) => void }) {
   const [tapped, setTapped] = useState<string | null>(null);
   const tap = (a: TapAnswer) => {
     if (busy || off) return;
@@ -28,7 +28,7 @@ export function FirstTap({ question, answers, faces, busy, off, onTap }: { quest
   return (
     <section data-first-tap={answers.length} aria-label={question} className="mb-6">
       <h2 className="type-head text-balance">{question}</h2>
-      <p role="status" className="mb-2.5 mt-0.5 text-body-small font-semibold text-muted-foreground">{busy && tapped ? "Starting…" : "Tap one and it’s started"}</p>
+      <p role="status" className="mb-2.5 mt-0.5 text-body-small font-semibold text-muted-foreground">{busy && tapped ? "Starting…" : spent ? "Tap one and it’s started. You can’t pick them again." : "Tap one and it’s started"}</p>
       {crowd ? (
         <CrowdPick people={answers.map((a) => ({ id: a.id, name: a.says }))} chosen={tapped ? [tapped] : []} onTap={(id) => tap(answers.find((a) => a.id === id)!)} attrs={(id) => ({ "data-tap": id })} label={question} />
       ) : faces ? (

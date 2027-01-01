@@ -203,10 +203,13 @@ export type Spot =
   /** Football: who has the ball for the next snap, where (yards from the home side's goal line), its down and distance (none
    *  for a kickoff or a try), and the drive's start; and the flag on the play, if one was thrown (the one that counted). */
   | { sport: "football"; ball: string | null; yardLine: number | null; down: number | null; distance: number | null; driveFrom: number | null; drivePlays: number; flag?: Flag }
-  /** Baseball: who's on (first, second, third), the outs, the count after the pitch, and who's pitching to whom. */
-  | { sport: "baseball"; bases: [boolean, boolean, boolean]; outs: number; balls: number; strikes: number; pitcher: string | null; batter: string | null }
-  /** Basketball: who has the ball after it (null while it's loose), and the shot's place if it was one. */
-  | { sport: "basketball"; ball: string | null; shot: ShotAt | null }
+  /** Baseball: who's on (first, second, third), the outs, the count after the pitch, and who's pitching to whom. Between half
+   *  innings (`next`: from the third out to the next batter), the half that's coming and who's due up in it, by their ids in order
+   *  (nobody where the box score has no batting order). */
+  | { sport: "baseball"; bases: [boolean, boolean, boolean]; outs: number; balls: number; strikes: number; pitcher: string | null; batter: string | null; next?: { half: "top" | "bottom"; inning: number; due: string[] } }
+  /** Basketball: who has the ball after it (null while it's loose; absent: the plays don't say, so nothing's said), and the shot's
+   *  place if it was one. */
+  | { sport: "basketball"; ball?: string | null; shot: ShotAt | null }
   /** Hockey: the side on a power play (null at even strength; absent: the play didn't say), and the shot's place if it was one
    *  on goal or a goal. */
   | { sport: "hockey"; powerPlay?: string | null; shot: ShotAt | null };

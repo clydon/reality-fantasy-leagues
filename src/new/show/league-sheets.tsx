@@ -2,7 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 import { epName } from "@/lib/game/show-words";
-import { firstName, glanceOf, num, playsOf, plural, signed, versusOf } from "@/lib/game/glance";
+import { firstName, glanceOf, num, playsOf, plural, recordWords, signed, versusOf } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
 import type { ShowData } from "../screens/show-space";
 import { CaptainTag } from "../ui/captain";
@@ -29,7 +29,8 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
   const gap = Math.abs(you.value - them.value);
   const lead = you.value > them.value ? "You lead" : you.value < them.value ? `${them.first} leads` : "Tied";
   const amount = (n: number) => (gl.design.value === "streak" ? num(n) : gl.amount(n));
-  const valueOf = (p: typeof you) => (gl.design.value === "record" ? `${p.record?.wins ?? 0}–${p.record?.losses ?? 0}` : num(p.value));
+  const valueOf = (p: typeof you) => (gl.design.value === "record" ? recordWords(p.record) : num(p.value));
+  const big = gl.design.value === "record" ? "text-row" : "type-num text-headline-card";
   const maxAbs = Math.max(1, ...v.series.flatMap((x) => [Math.abs(x.a ?? 0), Math.abs(x.b ?? 0)]));
   const ep = gl.through;
   const rows = playsOf(gl, g, ep);
@@ -57,7 +58,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
       <div className="grid grid-cols-[1fr_auto_1fr] items-center pb-3 pt-1 text-center">
         <span className="grid justify-items-center gap-1">
           <PersonTile id={you.userId ?? you.playerId} name={you.name} size={44} you />
-          <b className="type-num text-[30px]">{valueOf(you)}</b>
+          <b className={big}>{valueOf(you)}</b>
           <small className="text-detail text-muted-foreground">You</small>
         </span>
         <span className="grid justify-items-center gap-0.5">
@@ -66,7 +67,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
         </span>
         <span className="grid justify-items-center gap-1">
           <PersonTile id={them.userId ?? them.playerId} name={them.name} size={44} bot={them.bot} />
-          <b className="type-num text-[30px]">{valueOf(them)}</b>
+          <b className={big}>{valueOf(them)}</b>
           <small className="text-detail text-muted-foreground">{them.first}</small>
         </span>
       </div>

@@ -64,6 +64,7 @@ export function factsNow(g: LiveGame, sides: Side[]): Facts {
 export const inputOf = (f: Facts, plays: Play[], averages: ProjectedPlayer[], calls: PromptIn["calls"]): PromptIn => ({
   league: LEAGUE,
   plays,
+  starts: f.starts,
   sides: f.sides.map((s) => ({ id: s.id, short: s.short, abbr: s.abbr })),
   total: f.total,
   homeBy: f.homeBy,

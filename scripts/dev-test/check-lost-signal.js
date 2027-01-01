@@ -506,7 +506,7 @@ async function game() {
   const live = require("./sport-live-fixture");
   const fixture = require("./new-fixture");
   const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
-  const { promptsOf } = jiti("../../src/lib/sports/call-prompt.ts");
+  const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
   const { sportOf, windowOpenedAt } = jiti("../../src/lib/sports/index.ts");
   const GAME = "nfl-401872958.json";
   const w = await live.up(pool, { into: 20, speed: 1, seasons: ["slate"], game: GAME });
@@ -521,7 +521,7 @@ async function game() {
     const plays = sport.timeline(s).filter((x) => !x.final);
     const sides = [w.away, w.home].map((t) => ({ id: t.id, short: t.short, abbr: t.abbreviation }));
     const pc = s.pickcenter?.[0];
-    const plan = promptsOf({ league: w.league, plays, sides, total: read?.line?.total ?? pc?.overUnder ?? null, homeBy: pc?.spread != null ? -pc.spread : null, projections: read?.players ?? [], people: Object.values(sport.readBox(s).people), injuries: [], calls: [] });
+    const plan = questionsOf({ league: w.league, plays, sides, total: read?.line?.total ?? pc?.overUnder ?? null, homeBy: pc?.spread != null ? -pc.spread : null, projections: read?.players ?? [], people: Object.values(sport.readBox(s).people), injuries: [], calls: [], starts: Date.parse(s.header.competitions[0].date) });
     const answers = async (x) => (await pool.query("SELECT a.answer, a.bet, a.late_at IS NOT NULL AS late FROM midgame_call_answers a JOIN midgame_calls c ON c.id = a.call_id WHERE c.couch_id = $1 AND c.play = $2 AND a.user_id = $3", [w.couchId, x.id, me])).rows;
     const to = (at) => {
       w.replay.set(at);
@@ -596,9 +596,9 @@ async function game() {
     await p.screenshot({ path: path.join(OUT, "game-waiting.png") });
     // The game goes on without them: the play that shuts it reaches the server, by way of riley.
     w.replay.set(windowOpenedAt(plays, x.make.part) + 40_000);
-    await reader.call("GET", `/api/sports/midgame?couch=${w.couchId}&league=${encodeURIComponent(w.league)}&event=${w.event}`);
+    await reader.call("GET", `/api/sports/midgame?couch=${w.couchId}&league=${encodeURIComponent(w.league)}&event=${w.event}&v=2`);
     await wait(50_000);
-    await reader.call("GET", `/api/sports/midgame?couch=${w.couchId}&league=${encodeURIComponent(w.league)}&event=${w.event}`);
+    await reader.call("GET", `/api/sports/midgame?couch=${w.couchId}&league=${encodeURIComponent(w.league)}&event=${w.event}&v=2`);
     await back(p);
     check(await until(async () => !(await kept(p)).length, 15_000), "game 4: back: it's all sent", await kept(p));
     const a = await answers(x);

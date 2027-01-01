@@ -48,9 +48,9 @@ test("head to head: its shape, defaults, words and settings; what's refused", ()
   assert.equal(G.flagsOf(G.fullSpec({ preset: "weekly-lineup" })).hasMatchups, false);
   // A rank that says only its playoffs is head to head; the defaults (the user's to set) are read, never filled in.
   assert.deepEqual(G.fullSpec({ preset: "weekly-lineup", rank: { playoffs: { teams: 4 } } }).rank, { playoffs: { teams: 4 }, by: "matchups" });
-  assert.deepEqual(G.MATCHUPS, { odd: "median", quiet: "skip" });
-  assert.deepEqual(G.matchupParts(G.fullSpec(WIN_H2H)), { odd: "median", quiet: "skip", playoffs: { teams: 4, rounds: 2, from: null } });
-  assert.deepEqual(G.matchupParts(G.fullSpec(outlast)), { odd: "bye", quiet: "tie", playoffs: { teams: 3, rounds: 2, from: null } });
+  assert.deepEqual(G.MATCHUPS, { odd: "median", quiet: "skip", tie: "half" });
+  assert.deepEqual(G.matchupParts(G.fullSpec(WIN_H2H)), { odd: "median", quiet: "skip", tie: "half", playoffs: { teams: 4, rounds: 2, from: null } });
+  assert.deepEqual(G.matchupParts(G.fullSpec(outlast)), { odd: "bye", quiet: "tie", tie: "half", playoffs: { teams: 3, rounds: 2, from: null } });
   assert.deepEqual([2, 3, 4, 5, 8].map(G.playoffRounds), [1, 2, 2, 3, 3]);
   assert.equal(G.matchupParts(G.fullSpec({ preset: "weekly-lineup" })), null);
   // Its settings: draftRank 'matchups', and what it says beyond that in rankMatchups.
@@ -196,6 +196,43 @@ test("matchups: more points that episode wins, the same is a tie; the standings 
   points(plain, 1, { ann: 5 });
   assert.ok(rows(plain).every((x) => !("matchups" in x)));
   assert.equal(tableOf(plain, "ann", () => null)[0].record, null);
+});
+
+test("a tie: half a win each where a league says nothing, as every one made before the dial; to whoever has more points this season where it says so", () => {
+  const play = (rank) => {
+    const s = league(h2h({ playoffs: { teams: 2 }, ...rank }, { span: { from: 1, to: 4 } }));
+    points(s, 1, { ann: 5, di: 2, bo: 3, cy: 3 });
+    points(s, 2, { ann: 3, cy: 3, di: 2, bo: 2 });
+    points(s, 3, { ann: 2, bo: 3 });
+    return s;
+  };
+  // Said or not, half a win each: nothing anybody has seen moves.
+  for (const rank of [{}, { tie: "half" }]) {
+    const s = play(rank);
+    assert.deepEqual(record(s), { ann: "1-1-1", di: "0-1-2", bo: "1-0-2", cy: "0-0-3" }, JSON.stringify(rank));
+    assert.ok(M.run(s).weeks.every((w) => w.games.every((g) => !("level" in g))));
+  }
+  const s = play({ tie: "season" });
+  const games = (n) => M.run(s).weeks.find((w) => w.number === n).games.map((g) => [g.a, g.b, g.result, !!g.level]);
+  // Episode 1 has no season before it: level is a tie. Episode 2: ann had more than cy, bo more than di. Episode 3: cy and di on 0, cy with more.
+  assert.deepEqual(games(1).find((g) => g.includes("bo")), ["bo", "cy", "tie", false]);
+  assert.deepEqual(games(2).map((g) => [g[g[2] === "a" ? 0 : 1], g[3]]).sort(), [["ann", true], ["bo", true]]);
+  assert.deepEqual(games(3).find((g) => g.includes("cy")).slice(3), [true]);
+  assert.deepEqual(record(s), { ann: "2-1-0", di: "0-3-0", bo: "2-0-1", cy: "1-1-1" });
+  // The final: bo's the better seed, and ann has more points this season, so a level final is hers. Without the dial it's the better seed's.
+  for (const [rank, champion] of [[{ tie: "season" }, "ann"], [{}, "bo"]]) {
+    const f = play(rank);
+    assert.deepEqual(M.run(f).seeds, ["bo", "ann"]);
+    points(f, 4, { ann: 3, bo: 3 });
+    assert.equal(M.run(f).champion, champion, JSON.stringify(rank));
+  }
+  // A new game says it, and one that's there is never given it.
+  assert.equal(G.newTies(h2h()).rank.tie, G.NEW_TIE);
+  assert.equal(G.newTies(h2h({ tie: "half" })).rank.tie, "half");
+  assert.equal(G.newTies({ preset: "weekly-lineup", rank: { by: "total" } }).rank.tie, undefined);
+  assert.equal(G.specOf(G.withSpec(S.defaultState().settings, h2h())).rank.tie, undefined, "a league's settings never fill it in");
+  assert.deepEqual(ats(G.specProblems(h2h({ tie: "coin" }), CTX)), ["rank.tie"]);
+  assert.match(G.describeSpec(h2h({ tie: "season" }), { castaway: "castaway" }).rules.join(" "), /the same points goes to whoever has more points this season/);
 });
 
 test("an odd number of you: the median of everyone else, or a bye; a night nobody scores counts for nobody, or ties everyone", () => {

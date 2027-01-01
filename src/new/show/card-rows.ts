@@ -1,5 +1,5 @@
 import type { GameView } from "../data";
-import { awardsOf, firstName, num, plural, playsOf, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
+import { awardsOf, firstName, num, plural, playsOf, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
 import { episodesWon } from "@/lib/game/page-parts";
 import { someNamed, teamNamed } from "@/lib/game/people-named";
 import { aheadWords } from "@/lib/game/level-split";
@@ -82,13 +82,14 @@ export function valueHead(gl: Pick<GlanceM, "design">, g: Pick<GameView, "page" 
   if (g.coop) return "Right";
   if (gl.design.goal === "alive" && g.page.facts.lives) return "Lives";
   if (g.page.facts.bank != null) return "Bank";
-  return v === "weeks" ? "Won" : v === "record" ? "W–L–T" : v === "streak" ? "In a row" : v === "worth" ? "Worth" : v === "lines" ? "Lines" : v === "calls" ? "Right" : "Points";
+  return v === "weeks" ? "Won" : v === "record" ? "Won" : v === "streak" ? "In a row" : v === "worth" ? "Worth" : v === "lines" ? "Lines" : v === "calls" ? "Right" : "Points";
 }
 
 /** Someone's standing in the last column. */
 export function valueText(gl: Pick<GlanceM, "design">, g: Pick<GameView, "page">, p: GPerson): string {
   const v = gl.design.value;
-  if (v === "record") return rec(p.record);
+  // (The games won are what orders it; who's lost and tied is on the page.)
+  if (v === "record") return `${p.record?.wins ?? 0}`;
   if (v === "worth") return money(p.value);
   // A bank is whole, as the line over it says it ("Bank 1,047").
   if (g.page.facts.bank != null) return Math.round(p.value).toLocaleString("en-US");
@@ -228,9 +229,10 @@ export function cardList({ whole, wholeGl, played, playedGl, n, ep, over, watche
       const nights = (whole.coop.nights ?? []).map((x) => ({ n: x.episode, a: x.answers.find((a) => a.seat === p.playerId) }));
       const settled = nights.filter((x) => x.a && x.a.right !== null);
       const here = nights.find((x) => x.n === n)?.a ?? null;
-      const id = typeof here?.answer === "string" ? here.answer : null;
+      const ids = (Array.isArray(here?.answer) ? here.answer : [here?.answer]).filter((x): x is string => typeof x === "string" && !!cast(x));
       row.value = `${settled.filter((x) => x.a!.right).length} of ${settled.length}`;
-      if (id && cast(id)) row.plays = [play(id, { gone: false, word: here!.right == null ? null : here!.right ? "right" : "wrong" })];
+      // (Of several named, the word is the night's, on the first: which of them it was isn't known here.)
+      if (ids.length) row.plays = ids.map((id, i) => play(id, { gone: false, word: i || here!.right == null ? null : here!.right ? "right" : "wrong" }));
       else row.words = here ? (here.right ? "right" : "wrong") : "no answer";
       return row;
     }

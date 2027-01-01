@@ -45,15 +45,17 @@ const cid = (s, i) => s.castaways[i].id;
 const scored = (id, moment, i) => ({ id, covered: false, counts: true, verdict: null, result: { kind: "event", moment, method: null, people: [`Danny C${i}`], units: null, group: null, on: [], onMoment: null, member: null, votes: null, slot: null } });
 
 /** ann's cards on `episode` for these games ({ id, name, state, stageOf?, key? }), each query answered from them. */
-async function cards(t, games, episode, seen = []) {
+async function cards(t, games, episode, seen = [], marks = null) {
   t.mock.method(pool, "query", async (sql, args) => {
     const has = (re) => re.test(sql);
     if (has(/SELECT l\.id, l\.name, m\.player_id/)) return { rows: games.map((g) => ({ id: g.id, name: g.name, player_id: "ann" })) };
-    if (has(/SELECT id, updated_at::text/)) return { rows: games.map((g) => ({ id: g.id, updated: "1" })) };
-    if (has(/SELECT id, state, updated_at::text/)) return { rows: games.map((g) => ({ id: g.id, state: g.state, updated: "1" })) };
+    if (has(/SELECT id, updated_at::text/)) return { rows: games.map((g) => ({ id: g.id, updated: g.updated ?? "1" })) };
+    if (has(/SELECT id, state, updated_at::text/)) return { rows: games.map((g) => ({ id: g.id, state: g.state, updated: g.updated ?? "1" })) };
     if (has(/stage_key/)) return { rows: games.filter((g) => g.stageOf === args[0]).map((g) => ({ id: g.id, stage_key: g.key, state: g.state })) };
     if (has(/SELECT league_id, player_id, user_id/)) return { rows: games.flatMap((g) => SEATS.map((p) => ({ league_id: g.id, player_id: p, user_id: p }))) };
     if (has(/FROM season_cast/)) return { rows: games[0].state.castaways.map((c) => ({ id: c.id, name: c.name })) };
+    if (marks && has(/SELECT m\.player_id, m\.user_id, ss\.id AS season_id/)) return { rows: SEATS.map((p) => ({ player_id: p, user_id: p, season_id: "season" })) };
+    if (marks && has(/seen_through/)) return { rows: [{ mark: marks[args[0]] }] };
     return { rows: [] };
   });
   return liveGames("ann", "season", episode, "couch", seen);
@@ -95,4 +97,40 @@ test("a game with no episode yet still has its card", async (t) => {
   s.episodes = [];
   const { games } = await cards(t, [{ id: "zt-none", name: "Fresh", state: s }], 1);
   assert.equal(games.length, 1);
+});
+
+test("who somebody else starts tonight isn't sent before it locks: as it airs, and head to head till both have started watching", async (t) => {
+  const day = 86_400_000;
+  const game = (rank, airs, started = []) => {
+    const s = league({ preset: "weekly-lineup", get: { by: "draft", each: 4, own: "shared", order: "blind" }, count: { start: 2 }, score: { by: "moments", points: null }, rank }, { type: "active-roster" });
+    S.GhostLogic.paceAll(s, 1);
+    for (const e of s.episodes) e.airsAt = new Date(Date.now() + (e.number - 1) * 7 * day + airs).toISOString();
+    ep(s, 1).lineups = { ann: [cid(s, 0), cid(s, 2)], bo: [cid(s, 5), cid(s, 7)] };
+    if (started.length) ep(s, 1).lockedIn = Object.fromEntries(started.map((id) => [id, new Date().toISOString()]));
+    return s;
+  };
+  let reads = 0; // (A league read once is kept until it's written again.)
+  const read = async (state) => {
+    const r = await cards(t, [{ id: "zt-h2h", name: "Two", state, updated: String(++reads) }], 1, [scored("r1", "individualImmunity", 0), scored("r2", "idolFound", 5)], { ann: 0, bo: 0 });
+    t.mock.restoreAll();
+    return r;
+  };
+  const shown = (r) => r.games[0].picture.players.map((p) => p.playerId).sort();
+  const by = { by: "matchups" };
+  for (const [what, state, who] of [
+    ["to air tonight, points", game({ by: "total" }, day), ["ann"]],
+    ["to air tonight, head to head", game(by, day), ["ann"]],
+    ["on, nobody's started", game(by, -60_000), ["ann"]],
+    ["on, ann's started", game(by, -60_000, ["ann"]), ["ann"]],
+    ["on, both have", game(by, -60_000, ["ann", "bo"]), ["ann", "bo"]],
+  ]) {
+    const r = await read(state);
+    assert.deepEqual(shown(r), who, what);
+    const so = r.games[0].door?.tonight?.score ?? null;
+    assert.deepEqual(so && [so.you > 0, so.them > 0], who.length === 2 ? [true, true] : null, `${what}: how the two of them stand`);
+    const other = structuredClone(state);
+    ep(other, 1).lineups.bo = [cid(other, 1), cid(other, 3)];
+    const same = JSON.stringify(await read(other)) === JSON.stringify(r);
+    assert.equal(same, who.length === 1, `${what}: ${who.length === 1 ? "the same whoever bo starts" : "bo's are bo's"}`);
+  }
 });
