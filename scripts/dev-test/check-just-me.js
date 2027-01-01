@@ -547,7 +547,7 @@ const WORDS = Object.values(SAID).join("|");
       await him.shot("12-episode-just-you");
       check((await nowOn()) === "", "who's on now: nobody", await nowOn());
       await nothing(was, "sam", "an episode, and a line on it");
-      check((await him.p.locator("[data-wa-chip]").count()) > 0, "his own games are still there");
+      check((await him.p.locator("[data-night]").count()) > 0, "his own night is still there");
       let list = await listed("sam");
       check(!/episode/i.test(list.on ?? "") && !list.lines.some((t) => /Episode 4|watch along on|^An episode$/.test(t)), "the admin's list: nothing of it", list);
       await him.couch("on");

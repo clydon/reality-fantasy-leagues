@@ -18,6 +18,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const { ensureSeasonRulebook } = require("../../db/rulebooks.js");
 
 const args = process.argv.slice(2);
 const arg = (k, d = "") => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
@@ -113,6 +114,8 @@ async function main() {
   const kept = (min, ago, { running = true, mode = "stream" } = {}) => ({ at: min * MIN, savedAt: Date.now() - ago * MIN, mode, clock: { at: min * MIN, since: running ? Date.now() - ago * MIN : null }, spot: { told: min * MIN, taps: [], back: 0, soon: 0, slowed: 0, still: 0 }, runtimeMs: 66 * MIN, told: true });
   try {
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg', listing = coalesce(listing, '{}') || '{"network":"CBS"}' WHERE slug = 'zt-nd-survivor'`);
+    // (Scoring at its foot goes by the season's rulebook.)
+    await ensureSeasonRulebook(pool, fx.seasonId);
     const sam = await person("sam"), { p, go, tap, clock, slide, seen } = sam;
     for (const n of [2, 6, 12]) {
       if (!wants(...["-start", "", "-who", "-paused"].map((x) => `people-${n}${x}`))) continue;
