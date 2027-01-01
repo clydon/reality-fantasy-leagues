@@ -171,6 +171,13 @@ async function main() {
   check(row.fact?.name === "Row Me Over", "the facts: a song has its cover", row);
   check((await F.factsDue()) === null, "the facts: looked up once, and not again a minute later");
 
+  // ---- what its night's called ----
+  {
+    const named = (await (await lib("lib/server/sports/game-names.ts")).sportsGameNames([lan])).get(lan)?.[1];
+    const [{ name }] = await q("SELECT s.name FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE ss.id = $1", [lan]);
+    check(named?.long === name, "its night goes by the show's own name, never Episode 1", named);
+  }
+
   // ---- what it's offered ----
   const [couch] = await q("INSERT INTO couches (name, created_by) VALUES ('ZT Porch', $1) RETURNING id", [ann.id]);
   await q("INSERT INTO couch_members (couch_id, user_id) VALUES ($1, $2)", [couch.id, ann.id]);

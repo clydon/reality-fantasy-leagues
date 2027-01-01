@@ -22,6 +22,7 @@ import { overPages, turning, useSlides } from "./beside";
 import { FixButton } from "./fixing";
 import { usePickedEpisode } from "./pick";
 import { seasonTail } from "@/lib/game/season-name.js";
+import { epName } from "@/lib/game/show-words";
 
 /** The episode the tab is on, for the header and the page alike: your last one to begin with, or before you've seen any, the first out. Until the
  *  show's own reads are in (no `lab`), by your mark as Home has it: which episode to ask for beside them (ahead.ts). And the last with a page. */
@@ -90,12 +91,10 @@ function EpisodeTitle({ show, lab, n, at }: { show: ShowData; lab: Lab; n: numbe
   // Past your mark it has no title here, so its number is said once.
   const name = (n <= lab.mark && lab.titles[n]) || null;
   const words = useEpisodeLine(show, n, !!name);
-  // (An award show is its one night: it goes by its own name, never "Episode 1".)
-  const own = show.header?.show.kind === "awards" && n === 1 && show.header.episodeCount === 1 ? show.header.show.name : null;
   const H = at ? "p" : "h1";
   return (
     <div data-title={n} aria-hidden={at !== 0 || undefined} inert={at !== 0} style={standAt(at)} className="px-4 pt-5">
-      <H tabIndex={at ? undefined : -1} className="type-title text-headline-card outline-none [text-wrap:balance]">{name ?? own ?? `Episode ${n}`}</H>
+      <H tabIndex={at ? undefined : -1} className="type-title text-headline-card outline-none [text-wrap:balance]">{name ?? epName(show.words, n, "long")}</H>
       <div className="mt-1.5 flex min-h-11 items-center gap-3">
         <p className="type-row min-w-0 flex-1 font-medium text-white/85">{words}</p>
         {/* Results you've seen, on your own couch: anyone may say one's wrong. */}
