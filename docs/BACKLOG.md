@@ -154,7 +154,7 @@ What the user sends from December 28 on, in their words, written down and not lo
   (3) The Matchup tab says the other lineup "shows when it locks", though it's already showing. Goes with the drawing's first question.
   (4) Playoffs mostly end level where people are shared, and go to the better seed. Goes with the drawing's second question.
   (5) The game's data keeps only the three biggest reasons for somebody's points, so a page can't show them all. Goes with the build.
-- **1193** **Head to head's drawing: line the scores up, and show them better.** The user, December 31, of two pictures in head to head's drawing (the reveal's card "beat you by 8", and somebody's season): "I these two can be improved, score alignment and better score visualization".
+- **1193** _Redrawn December 31, 9:36 PM, and on the same page (the drawing: branch h2h-redraw, parts.tsx and section 2 of h2h-spec.md): one bar from a middle line toward whoever came out ahead, as long as the difference; scores sit under each other; the same row everywhere. Waits for the user's yes with the page's three questions, then it's built._ **Head to head's drawing: line the scores up, and show them better.** The user, December 31, of two pictures in head to head's drawing (the reveal's card "beat you by 8", and somebody's season): "I these two can be improved, score alignment and better score visualization".
   
   What's wrong: the big score isn't the same distance from the middle on both sides; -5 has a longer bar than 3, so the worse score looks better; the points beside each reason don't line up; whoever both started has the same number twice; and a season is ten strings ("8 to -3") to read and subtract, with nothing to show which were close.
   
