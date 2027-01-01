@@ -5,6 +5,7 @@
 //   wayOf      how one game's ballot goes: a plain count or long shots paying more, and who an award somebody leaves goes to
 //   worths     where long shots pay more: what each nominee of one award is worth, and who's the favorite
 //   guessOf    one person's guess at an award they left, by the chances; drawOf, what it's drawn from
+//   expectedOf  who most critics expected to win one, for when it's been uncovered; favoritesOf, how the favorites did once it all has
 //   likeliest  an award's favorite, where that's who it goes to for whoever leaves it
 //   withLeft   somebody's ballot once it's shut: what they picked, and what was filled in where they left one
 //   ballotOf   the awards as questions, in the order people care about, with what won where that's known to whoever's asking
@@ -66,6 +67,27 @@ function worths(nominees) {
   // (Two at the top are nobody's favorite.)
   const favorite = top[0][1] >= FAVORITE_FROM && !(top[1] && top[1][1] === top[0][1]) ? top[0][0] : null;
   return { worth, favorite };
+}
+/**
+ * Who most critics expected to win one award, as it stood when it shut: the favorite, at 40 in 100 or more. Null where nobody was, where nobody's said how likely any of them is, or where it was somebody
+ * who's since been taken out. Only for somebody that award's been uncovered for: before that it's the answer four times in five.
+ * @param {{ key: string, likely?: number | null, state?: string, late?: boolean }[]} nominees
+ * @returns {string | null} */
+function expectedOf(nominees) {
+  const { favorite } = worths(nominees.filter((n) => isIn(n) || n.late));
+  return favorite && nominees.some((n) => n.key === favorite && isIn(n)) ? favorite : null;
+}
+/**
+ * How the favorites did, once the night's all uncovered: of the awards that had one, how many they won, and whoever had more of those same ones right (the most first). Null where none had.
+ * @param {{ key: string, winners: string[], favorite: string | null }[]} given
+ * @param {{ id: string, had: Record<string, string> }[]} people
+ * @returns {{ right: number, of: number, beat: { id: string, right: number }[] } | null} */
+function favoritesOf(given, people) {
+  const on = given.filter((a) => a.favorite);
+  if (!on.length) return null;
+  const right = on.filter((a) => a.winners.includes(a.favorite)).length;
+  const beat = people.map((p) => ({ id: p.id, right: on.filter((a) => a.winners.includes(p.had[a.key])).length })).filter((p) => p.right > right);
+  return { right, of: on.length, beat: beat.sort((a, b) => b.right - a.right) };
 }
 /** A plain count: a point each, whoever it is. @param {{ key: string }[]} nominees @returns {Record<string, number>} */
 const plainly = (nominees) => Object.fromEntries(nominees.map((n) => [n.key, 1]));
@@ -232,4 +254,4 @@ function sheetOrder(awards, known = new Map()) {
   return [...first.sort((a, b) => rank(a) - rank(b) || all.indexOf(a) - all.indexOf(b)), ...all.slice(FIRST)];
 }
 
-module.exports = { FIRST, sheetOrder, MOST, FAVORITE_FROM, settleChances, worths, likeliest, drawOf, guessOf, leftTo, withLeft, wayOf, ballotOf, levelBy };
+module.exports = { FIRST, sheetOrder, MOST, FAVORITE_FROM, settleChances, worths, expectedOf, favoritesOf, likeliest, drawOf, guessOf, leftTo, withLeft, wayOf, ballotOf, levelBy };

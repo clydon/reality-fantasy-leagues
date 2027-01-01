@@ -298,7 +298,7 @@ export async function nomineeFaces(seasonId: string, most = 24): Promise<{ name:
     `SELECT name, photo FROM (
        SELECT DISTINCT ON (f.key) n.name, f.data->>'picture' AS photo, a.kind = 'person' AS person, a.position, (SELECT count(*) FROM award_nominees x WHERE x.season_id = n.season_id AND x.award_key = n.award_key AND x.key < n.key) AS turn
          FROM award_nominees n JOIN season_awards a ON a.season_id = n.season_id AND a.key = n.award_key AND a.state = 'in' JOIN award_facts f ON f.key = n.fact
-        WHERE n.season_id = $1 AND n.state = 'in' AND f.data->>'picture' IS NOT NULL
+        WHERE n.season_id = $1 AND n.state = 'in' AND n.out_at IS NULL AND f.data->>'picture' IS NOT NULL
         ORDER BY f.key, a.position) p
       ORDER BY person DESC, turn, position LIMIT $2`,
     [seasonId, most]

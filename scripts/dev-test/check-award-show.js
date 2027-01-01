@@ -175,9 +175,9 @@ async function main() {
   {
     const named = (await (await lib("lib/server/sports/game-names.ts")).sportsGameNames([lan])).get(lan)?.[1];
     const [{ name }] = await q("SELECT s.name FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE ss.id = $1", [lan]);
-    check(named?.long === name, "its night goes by the show's own name, never Episode 1", named);
+    check(named?.long === "the show" && named.of === name, "its night is the show, of its own name, never Episode 1", named);
     const head = (await (await lib("lib/server/show-space.ts")).seasonHeaders([lan])).get(lan);
-    check(head?.awards === 4 && head.gameNames?.[1]?.long === name, "and its page knows both: its name, and that its awards are in", [head?.awards, head?.gameNames]);
+    check(head?.awards === 4 && head.gameNames?.[1]?.of === name, "and its page knows both: its name, and that its awards are in", [head?.awards, head?.gameNames]);
   }
 
   // ---- what it's offered ----
@@ -438,6 +438,67 @@ async function main() {
   await way({});
   const count = await page(bo);
   check(!count.longShots && count.leaves === "guess" && inAll(count, (n) => n.worth === 1 && !n.favorite) && count.awards.every((a) => a.flat) && !/likely|draw|chance/.test(JSON.stringify(count)), "a plain count: a point each, no favorite, and nothing of who's likely", [count.longShots, count.leaves]);
+  // Who's likely never reaches a phone before that award's uncovered on it: everything a phone can ask for, with the chances turned upside down, comes back letter for letter the same. (What's been guessed
+  // for somebody is drawn by the chances, so it's left out of this: one draw apiece says nothing of who's ahead.)
+  const QA = lib("lib/server/answers.ts");
+  const GUESSED = new Set(["guess", "guesses", "leftOn", "left", "filled"]);
+  const everything = async (u, friend, k = []) => {
+    const all = await page(u);
+    const out = { all, beside: await two2(u, friend), questions: await QA.gameQuestions(u, lan, two.id).catch((e) => e.message), more: [] };
+    for (const a of all.awards) for (const n of a.nominees) out.more.push(await B.nomineeMore(u, lan, two.id, a.key, n.key));
+    for (const a of k) out.more.push(await pick(u, a, all.awards.find((x) => x.key === a).pick).catch((e) => e.message));
+    return JSON.stringify(out, (key, v) => (GUESSED.has(key) ? undefined : v));
+  };
+  const turned = async (but, f) => {
+    const was = await q("SELECT award_key, key, likely FROM award_nominees WHERE season_id = $1 AND likely IS NOT NULL AND NOT (award_key = ANY($2))", [lan, but]);
+    for (const a of new Set(was.map((n) => n.award_key))) {
+      const of = was.filter((n) => n.award_key === a).sort((x, y) => x.likely - y.likely);
+      for (const [i, n] of of.entries()) await q("UPDATE award_nominees SET likely = $4 WHERE season_id = $1 AND award_key = $2 AND key = $3", [lan, a, n.key, of[of.length - 1 - i].likely]);
+    }
+    const r = await f();
+    for (const n of was) await q("UPDATE award_nominees SET likely = $4 WHERE season_id = $1 AND award_key = $2 AND key = $3", [lan, n.award_key, n.key, n.likely]);
+    return r;
+  };
+  const apartAt = (x, y) => (x === y ? null : ((i) => [x.slice(Math.max(0, i - 60), i + 60), y.slice(Math.max(0, i - 60), i + 60)])([...x].findIndex((c, i) => c !== y[i])));
+  const silent = async (u, friend, k, but = []) => ((x) => apartAt(x[0], x[1]))([await everything(u, friend, k), await turned(but, () => everything(u, friend, k))]);
+  check((await silent(bo, "p-ann", [])) === null, "who's likely: with picks shut, nothing that reaches a phone says", await silent(bo, "p-ann", []));
+  await q("UPDATE season_episodes SET air_at = now() + interval '1 hour' WHERE season_id = $1", [lan]);
+  check((await silent(ann, "p-bo", [actress, picture])) === null && (await silent(bo, "p-ann", [actress])) === null, "who's likely: with picks open, nothing that reaches a phone says", await silent(ann, "p-bo", [actress, picture]));
+  await way({ longShots: true });
+  check((await silent(ann, "p-bo", [])) !== null, "who's likely: where long shots pay more it does say, so the check above would notice");
+  await way({});
+  await q("UPDATE season_episodes SET air_at = now() - interval '20 minutes' WHERE season_id = $1", [lan]);
+  // At the results: one that's uncovered says whether the favorite had it, to whoever's uncovered it and nobody else.
+  const favoriteIs = async (k) => (await q("SELECT key FROM award_nominees WHERE season_id = $1 AND award_key = $2 AND state = 'in' ORDER BY likely DESC LIMIT 1", [lan, k]))[0].key;
+  const [starFav, filmFav] = [await favoriteIs(actress), await favoriteIs(picture)];
+  const notThem = (x, k, not) => x.awards.find((a) => a.key === k).nominees.find((n) => n.key !== not).key;
+  const upset = notThem(count, picture, filmFav);
+  check(!/"favorites?":(?!false|null)/.test(JSON.stringify(count)), "the favorite, at the results: nothing of it while nothing's uncovered");
+  const nightA = await B.sayAward(ann, lan, { league: two.id, award: actress, winners: [starFav] });
+  const nightB = await B.sayAward(ann, lan, { league: two.id, award: picture, winners: [upset] });
+  check(nightA.awards[0].won.favorite === starFav && nightB.awards[0].won.favorite === filmFav && (await award(ann, picture)).won.favorite === filmFav, "the favorite, at the results: it says who most expected, whether they won it or not", [nightA.awards[0].won, nightB.awards[0].won]);
+  check(nightB.favorites === null && (await page(ann)).favorites === null, "the favorites' count: not till the last one's uncovered");
+  await q("UPDATE award_voices SET since = since - interval '2 minutes' WHERE season_id = $1", [lan]);
+  check((await award(bo, actress)).covered && (await silent(bo, "p-ann", [])) === null, "the favorite: a winner that's in and still covered says nothing of it", await silent(bo, "p-ann", []));
+  await B.openAward(bo, lan, { league: two.id, award: actress });
+  check((await award(bo, actress)).won.favorite === starFav && (await silent(bo, "p-ann", [], [actress])) === null, "the favorite: uncovering one says nothing of the others'", await silent(bo, "p-ann", [], [actress]));
+  // Nobody at 40, and nobody's chances known: nothing's said of a favorite.
+  const starred = await q("SELECT key, likely FROM award_nominees WHERE season_id = $1 AND award_key = $2", [lan, actress]);
+  await q("UPDATE award_nominees SET likely = 30 WHERE season_id = $1 AND award_key = $2", [lan, actress]);
+  check((await award(ann, actress)).won.favorite === null, "the favorite: where nobody was at 40, nothing's said of one");
+  await q("UPDATE award_nominees SET likely = NULL WHERE season_id = $1 AND award_key = $2", [lan, actress]);
+  check((await award(ann, actress)).won.favorite === null, "the favorite: where nobody said how likely, nothing's said of one");
+  for (const n of starred) await q("UPDATE award_nominees SET likely = $4 WHERE season_id = $1 AND award_key = $2 AND key = $3", [lan, actress, n.key, n.likely]);
+  // Every one uncovered: how the favorites did, and whoever had more of the same ones right.
+  const rest = count.awards.filter((a) => ![actress, picture].includes(a.key)).map((a) => a.key);
+  for (const k of rest) await B.sayAward(ann, lan, { league: two.id, award: k, winners: [await favoriteIs(k)] });
+  const ended = await page(ann);
+  const hadOne = ended.awards.filter((a) => a.won.favorite);
+  check(ended.ended && ended.favorites && ended.favorites.of === hadOne.length && ended.favorites.right === hadOne.filter((a) => a.won.winners.includes(a.won.favorite)).length, "the favorites' count, once every one's uncovered: how many they had, of those that had one", [ended.ended, ended.favorites]);
+  check(ended.favorites.beat.every(({ id }) => ended.people.some((x) => x.id === id && x.playing)) && (await page(bo)).favorites === null, "the favorites' count: whoever beat them is in the game, and a friend who hasn't uncovered them all isn't told", ended.favorites);
+  for (const k of count.awards.map((a) => a.key)) await B.sayAward(ann, lan, { league: two.id, award: k, winners: [] });
+  await q("DELETE FROM award_told WHERE season_id = $1", [lan]);
+  await q("DELETE FROM award_voices WHERE season_id = $1", [lan]);
   const said2 = lib("lib/server/outside-numbers.ts").chancesSaid;
   const were = await q("SELECT award_key, key, likely FROM award_nominees WHERE season_id = $1", [lan]);
   const withThem = await said2(lan);

@@ -259,3 +259,31 @@ test('the order of a ballot: the five most people know, faces first and the one 
   assert.deepEqual(sheetOrder(list.slice(0, 2)).map((a) => a.key), ['director', 'picture']);
   assert.equal(FIRST, 5);
 });
+
+test('who most expected: the favorite at 40 or more, and nobody otherwise', () => {
+  const { expectedOf } = require('../src/lib/game/awards/ballot.js');
+  const n = (key, likely, more = {}) => ({ key, likely, ...more });
+  assert.equal(expectedOf([n('a', 62), n('b', 30), n('c', 8)]), 'a');
+  assert.equal(expectedOf([n('a', 39), n('b', 31), n('c', 30)]), null);
+  assert.equal(expectedOf([n('a', 50), n('b', 50)]), null);
+  assert.equal(expectedOf([n('a', null), n('b', null)]), null);
+  // Taken out once it had begun: whoever's left wasn't who anybody expected.
+  assert.equal(expectedOf([n('a', 62, { state: 'out', late: true }), n('b', 30), n('c', 8)]), null);
+});
+
+test('how the favorites did: of the awards that had one, and only those same ones for anybody set beside them', () => {
+  const { favoritesOf } = require('../src/lib/game/awards/ballot.js');
+  const given = [
+    { key: 'one', winners: ['x'], favorite: 'x' },
+    { key: 'two', winners: ['y'], favorite: 'z' },
+    { key: 'open', winners: ['q'], favorite: null },
+    { key: 'tie', winners: ['m', 'n'], favorite: 'n' },
+  ];
+  const people = [
+    { id: 'all', had: { one: 'x', two: 'y', open: 'q', tie: 'm' } },
+    // Two of the three that had a favorite, as the favorites did: the one nobody called doesn't put them ahead.
+    { id: 'same', had: { one: 'x', two: 'z', open: 'q', tie: 'n' } },
+  ];
+  assert.deepEqual(favoritesOf(given, people), { right: 2, of: 3, beat: [{ id: 'all', right: 3 }] });
+  assert.equal(favoritesOf([given[2]], people), null);
+});
