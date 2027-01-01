@@ -3,6 +3,7 @@
 import { kindOf } from "@/lib/game/spans";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight, Clock3, Gamepad2, Send, X } from "lucide-react";
+import { canPick, halfAfter, halvesOffered, newestSaid, periodsOffered } from "@/lib/sports/offered";
 import { behind, clockAtMoment, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
 import { fullLines } from "@/lib/sports/full-lines";
 import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
@@ -690,10 +691,12 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   // Baseball watching on: the next half-inning after yours, once it has begun live, is one tap at its first pitch.
   const nextHalf = (() => {
     if (!baseball || clock?.mode !== "synced" || !last?.half) return null;
-    const n = last.half === "top" ? { inning: last.period, half: "bottom" as const } : { inning: last.period + 1, half: "top" as const };
-    return momentAtHalf(game.plays, n.inning, n.half) != null ? n : null;
+    return halfAfter(game.plays, reg, m);
   })();
   const pitch = waitHalf ?? nextHalf;
+  // Where it is live, said to somebody who isn't: nothing once that's how it's gone ("OT 3:12 now").
+  const newest = newestSaid(game.plays, reg);
+  const liveSaid = newest ? whenOf(league, newest) : null;
 
   // Behind live on your own clock, each game as it stands at your moment (lane 6 part 33, the NFL live test's bug 3).
   const yourGames = yourGamesLive.map((g) => {
@@ -1051,10 +1054,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
             firstMoment={firstMoment}
             over={over}
             held={heldAsk}
-            liveWhere={(() => {
-              const newest = [...game.plays].reverse().find((p) => !p.final);
-              return newest ? whenOf(league, newest) : null;
-            })()}
+            liveWhere={liveSaid}
             waiting={{
               said: whoSaid(room, event),
               subs: [...new Set((reddit.read?.threads ?? []).map((t) => t.sub))],
@@ -1167,10 +1167,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
           back={away.left.words ?? gameTimeAt(league, game.plays, away.left.moment ?? 0) ?? "Where you were"}
           carry={
             clock.mode === "live"
-              ? { title: "Carry on live", line: `${(() => {
-                  const newest = [...game.plays].reverse().find((p) => !p.final);
-                  return newest ? `${whenOf(league, newest)} now · ` : "";
-                })()}shows the score` }
+              ? { title: "Carry on live", line: liveSaid ? `${liveSaid} now · shows the score` : "Shows the score" }
               : { title: `Carry on at ${here ?? "your clock"}`, line: "Your clock kept running while you were away" }
           }
           onBack={() => {
@@ -1183,6 +1180,8 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
       <SyncSheet
         open={sync}
         at={last?.period ?? null}
+        moment={clock ? m : null}
+        over={over}
         onOpenChange={setSync}
         league={league}
         game={game}
@@ -1283,6 +1282,9 @@ function SyncSheet(p: {
   hidden: boolean;
   /** The period you're in: the one it opens on. (It opened on the newest: somebody in the 1st quarter was asked for a time in the 4th.) */
   at: number | null;
+  /** Your moment, which says what's offered past the regular ones (offered.ts), and whether the game's over, whatever it is to you. */
+  moment: number | null;
+  over: boolean;
   onLive: () => void;
   onStart: (() => void) | null;
   onAt: (at: number) => void;
@@ -1290,7 +1292,6 @@ function SyncSheet(p: {
   onPause: (() => void) | null;
 }) {
   const plays = p.game.plays.filter((x) => !x.final);
-  const periods = [...new Set(plays.map((x) => x.period))];
   const reg = p.game.sport.periods.regulation;
   const [period, setPeriod] = useState<number | null>(null);
   const [text, setText] = useState("");
@@ -1299,9 +1300,11 @@ function SyncSheet(p: {
   // three buttons sit side by side, so Pause → Skip is an easy slip.
   const [skipAsk, setSkipAsk] = useState(false);
   const behindNow = p.clock?.mode === "synced";
-  const shownPeriod = period ?? p.at ?? periods[periods.length - 1] ?? 1;
-  const halves: { inning: number; half: "top" | "bottom" }[] = [];
-  for (const x of plays) if (x.half && !halves.some((h) => h.inning === x.period && h.half === x.half)) halves.push({ inning: x.period, half: x.half });
+  const shownPeriod = period ?? p.at ?? 1;
+  const halves = p.baseball ? halvesOffered(plays, reg, p.moment, p.over) : [];
+  // Nine of them, the newest first, round the one you're in. (It was the last nine played: somebody in the 2nd of a game that's over couldn't pick the 3rd, and the first of them said whether the 9th had a bottom.)
+  const mine = p.at === null ? -1 : halves.findLastIndex((h) => h.inning <= p.at!);
+  const most = mine < 0 && !behindNow && !p.over ? halves.length : Math.min(halves.length, Math.max(9, mine + 5));
   const set = () => {
     // Hockey: what's typed is TV's time left; ESPN's plays count the time gone.
     const typed = clockSecs(text.trim());
@@ -1316,12 +1319,15 @@ function SyncSheet(p: {
       <div data-sport-sync-sheet className="flex flex-col gap-3 pb-1">
         {p.baseball ? (
           <div className="flex flex-col gap-1.5">
-            <p className="text-detail text-muted-foreground">Pick the one coming up on your screen, then tap at its first pitch.</p>
-            {[...halves]
+            {/* (In the one line: nothing under a thumb moves for it.) */}
+            <p data-sport-sync-why={why ? true : undefined} role={why ? "alert" : undefined} className="text-detail text-muted-foreground">
+              {why ?? "Pick the one coming up on your screen, then tap at its first pitch."}
+            </p>
+            {halves
+              .slice(Math.max(0, most - 9), most)
               .reverse()
-              .slice(0, 9)
               .map((h) => (
-                <button key={`${h.inning}${h.half}`} type="button" data-sport-half={`${h.half}-${h.inning}`} onClick={() => p.onHalf(h.inning, h.half)} className="nd-press flex h-12 items-center rounded-[4px] bg-card px-3.5 text-row font-semibold">
+                <button key={`${h.inning}${h.half}`} type="button" data-sport-half={`${h.half}-${h.inning}`} onClick={() => (momentAtHalf(plays, h.inning, h.half) == null ? setWhy("That half hasn’t been played yet. Check the inning on your screen.") : p.onHalf(h.inning, h.half))} className="nd-press flex h-12 items-center rounded-[4px] bg-card px-3.5 text-row font-semibold">
                   {halfName(h.inning, h.half)}
                 </button>
               ))}
@@ -1329,14 +1335,14 @@ function SyncSheet(p: {
         ) : (
           <>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Period">
-              {Array.from({ length: Math.max(reg, ...periods) }, (_, i) => i + 1).map((n) => (
+              {Array.from({ length: periodsOffered(plays, reg, p.moment) }, (_, i) => i + 1).map((n) => (
                 <button
                   key={n}
                   type="button"
                   role="radio"
                   aria-checked={shownPeriod === n}
                   data-sport-period={n}
-                  disabled={!periods.includes(n)}
+                  disabled={!canPick(plays, n, p.over)}
                   onClick={() => setPeriod(n)}
                   className={`h-11 min-w-12 rounded-[4px] px-3 text-row font-bold disabled:opacity-35 ${shownPeriod === n ? "chosen" : "outline-1 -outline-offset-1 outline-border"}`}
                 >
