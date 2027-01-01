@@ -870,6 +870,10 @@ const MIN = 60_000;
       await started(rp, rp.locator('[data-start="stream"]'));
       await setTime(R, "2:20");
       check(await until(async () => (await serverClock("riley", 4)) >= 140), "riley starts Episode 4 and sets 2:20: her clock is kept on the server", String(await serverClock("riley", 4)));
+      // (He was in Episode 4 a moment ago, which goes straight back in: here he's somebody who hasn't started it.)
+      await pg.goto(`${BASE}/offline.html`);
+      await pg.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("gys-watch") || k === "gys.in-hand").forEach((k) => localStorage.removeItem(k)));
+      await pool.query("DELETE FROM watch_sessions WHERE started_by = $1 AND season_id = $2", [U.sam, sid]);
       await pg.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
       if (await cardEl.waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
         await pg.waitForTimeout(800);

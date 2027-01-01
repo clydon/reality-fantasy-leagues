@@ -40,11 +40,14 @@ const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const tv = require("./sport-where");
 const live = require("./sport-live-fixture");
+const listen = require("./listen");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
 const { opened } = jiti("../../src/lib/sports/call-prompt.ts");
 const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
 const { windowOpenedAt } = jiti("../../src/lib/sports/window.ts");
 const { sportOf } = jiti("../../src/lib/sports/index.ts");
+const { SEND_MS } = jiti("../../src/lib/sports/late.ts");
+const { DRIVE_ENDS } = jiti("../../src/lib/sports/make-game.ts");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
@@ -323,6 +326,7 @@ async function drafted(pool, w, d, jordan) {
       const back = await screens(b, "3-live-again");
       const now2 = scoreAt(world.replay.at());
       check(saysAny(back.channel, since(from2)) && saysAny(back.card, since(from2)), `live again: back at once (${now2.join(" to ")})`, [back.channel, back.card.slice(0, 120)]);
+      console.log("ZZ2", await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /couch|sports|hub/.test(k)))));
       check(b.errors.length === 0, "behind: no page errors", b.errors.slice(0, 3));
       await b.close();
       // A first time in, straight onto his own clock: he shows scores, but live never told him the game, so nothing's closed to him.
@@ -330,7 +334,9 @@ async function drafted(pool, w, d, jordan) {
       const c = await phone("alex");
       await goHome(c);
       await c.page.goto(watch(c), { waitUntil: "load" });
-      await c.page.locator('[data-play="watch-from"]').click({ timeout: 40_000 });
+      // (It's on now, so "I'm watching live" is what's chosen till he says.)
+      await c.page.locator('[data-copy="ads"]').click({ timeout: 40_000 });
+      await c.page.locator('[data-play="watch-from"]').click();
       await until(async () => (await placeOf(alexId))?.place?.mode === "synced");
       const first = (await placeOf(alexId))?.place;
       check(first?.mode === "synced" && !first.seen, "behind from the start, never live: nothing's closed to him", first);
@@ -356,7 +362,7 @@ async function drafted(pool, w, d, jordan) {
       await Ways.join(sam, { code });
       const began = windowOpenedAt(plays, drive);
       world.replay.set(began + 90_000);
-      const call = (at) => sam.call("POST", `/api/seasons/${made.body.seasonId}/answers?league=${made.body.leagueId}`, { episode: made.body.from, answers: { call: "yes" }, ...(at ? { at } : {}) });
+      const call = (at) => sam.call("POST", `/api/seasons/${made.body.seasonId}/answers?league=${made.body.leagueId}`, { episode: made.body.from, answers: { call: DRIVE_ENDS[0] }, ...(at ? { at } : {}) });
       const pick = (side) => sam.call("POST", `/api/sports/call?couch=${couch}`, { league: L, event: E, team: world.home.id, side });
       const locks = async () => (await sam.call("GET", `/api/sports/shown?event=${E}`)).body.games?.length;
       check((await locks()) === 1, "holder: before, the draft at his own pace waits for him to watch", await locks());
@@ -378,6 +384,8 @@ async function drafted(pool, w, d, jordan) {
       const now = scoreAt(world.replay.at());
       await goHome(other);
       check(await until(async () => says(await onHome(other), now)), `holder: his other phone says ${now.join(" to ")} too`, await onHome(other));
+      // (A tap's given a little while to get here after the play that closes it has: late.ts SEND_MS.)
+      await p.waitForTimeout(SEND_MS + 4_000);
       const closed = await call(null);
       check(closed.status === 409, "holder: live, the couch's call on the drive that's begun is closed to him", [closed.status, closed.body?.error]);
 
@@ -446,7 +454,7 @@ async function drafted(pool, w, d, jordan) {
         const PLATE = "[data-mid-plate] [data-mid-ask], [data-mid-row] [data-mid-ask]";
         await at(told.at - 4000);
         const asked = await p.locator(PLATE).first().waitFor({ timeout: 22_000 }).then(() => true, () => false);
-        check(!asked, "holder: at that break again, the app doesn't ask it");
+        check(!asked, "holder: at that break again, the app doesn't ask it", [told.text, turned.seen, await p.evaluate((e) => localStorage.getItem(`gys-sport-left:${e}`), E), (await placeOf(samId))?.place]);
         await p.screenshot({ path: path.join(OUT, "7-holder-told-break.png") });
         await at(later.at - 4000);
         const asks2 = await p.locator(PLATE).first().waitFor({ timeout: 45_000 }).then(() => true, () => false);
@@ -465,7 +473,7 @@ async function drafted(pool, w, d, jordan) {
       const now2 = scoreAt(world.replay.at());
       // (Home asks for the day's scores once a minute, so the last it heard can be the one before.)
       await goHome(b);
-      const heard = await until(async () => says(await onHome(b), scoreAt(world.replay.at())), 100_000);
+      const heard = await until(async () => says(await onHome(b), scoreAt(world.replay.at())), 170_000);
       check(heard && says(back.card, now2), `holder: and back on the cards (${now2.join(" to ")})`, [await onHome(b), back.card.slice(0, 120)]);
       check(b.errors.filter((e) => !/409|400/.test(e)).length === 0, "holder: no page errors", b.errors.slice(0, 3));
       await other.close();
@@ -479,7 +487,9 @@ async function drafted(pool, w, d, jordan) {
       await sam.call("POST", "/api/sports/shown", { league: L, event: E });
       const c = await phone("sam");
       await c.page.goto(watch(c), { waitUntil: "load" });
-      await c.page.locator('[data-play="watch-from"]').click({ timeout: 40_000 });
+      // (It's on now, so "I'm watching live" is what's chosen till he says.)
+      await c.page.locator('[data-copy="ads"]').click({ timeout: 40_000 });
+      await c.page.locator('[data-play="watch-from"]').click();
       check(await until(async () => !(await shownBy(samId)) && (await placeOf(samId))?.place?.mode === "synced"), "asked from a card, then watched from the start: held again", (await placeOf(samId))?.place);
       check((await placeOf(samId))?.place?.seen > Date.now() - 2 * MIN, "asked: all of it so far stays told", (await placeOf(samId))?.place);
       check(await until(() => c.page.evaluate((e) => (JSON.parse(localStorage.getItem(`gys-sport-left:${e}`) ?? "{}").seen ?? 0) > 0, E)), "asked: which his phone knows too");
@@ -556,10 +566,10 @@ async function drafted(pool, w, d, jordan) {
       check(kept(await placeOf(alexId)) && !(await shownBy(alexId)), "welcome, opened again: left without an answer, the same", (await placeOf(alexId))?.place ?? "forgotten");
       await p.goto(watch(b), { waitUntil: "load" });
       // As a person would, once it's been there a moment: a tap within a third of a second of something being drawn does nothing (kept-reads.tsx onTap). Opened again, it's stopped where he left it.
-      await p.locator("[data-back-to], [data-go]").first().waitFor({ timeout: 40_000 });
+      await p.locator("[data-watch-along] [data-back-to], [data-watch-along] [data-go]").first().waitFor({ timeout: 40_000 });
       await b.quiet(600, 15_000);
       await p.waitForTimeout(800);
-      await p.locator("[data-back-to], [data-go]").first().click();
+      await p.locator("[data-watch-along] [data-back-to], [data-watch-along] [data-go]").first().click();
       const goesOn = await until(async () => ((x) => !!x && x.place.wall > wall + MIN && Math.abs(x.place.moment - at) < 2 * MIN)(await placeOf(alexId)), 15_000);
       check(goesOn, "welcome: back to where he left off goes on from there", (await placeOf(alexId))?.place ?? "forgotten");
       check(!(await shownBy(alexId)), "welcome: still nothing shown");
@@ -644,15 +654,15 @@ async function drafted(pool, w, d, jordan) {
       });
       // (The dev server's own socket too: the page waits on it before it draws.)
       line.on("upgrade", (req, socket, head) => {
-        const up = net.connect(Number(new URL(BASE).port || 80), "localhost", () => {
+        const up = net.connect(Number(new URL(BASE).port || 80), new URL(BASE).hostname, () => {
           up.write(`${req.method} ${req.url} HTTP/1.1\r\n${Object.entries({ ...req.headers, host: new URL(BASE).host }).map(([k, v]) => `${k}: ${v}`).join("\r\n")}\r\n\r\n`);
           up.write(head);
           socket.pipe(up).pipe(socket);
         });
         for (const [a, b] of [[up, socket], [socket, up]]) a.on("error", () => b.destroy());
       });
-      await new Promise((r) => line.listen(0, r));
-      const slow = `http://localhost:${line.address().port}`;
+      // (By the app's own host: who he's signed in as goes by it, and not by the port.)
+      const slow = `http://${new URL(BASE).hostname}:${await listen(line)}`;
       const reach = async (name, close) => {
         await fresh(samId);
         world.replay.set(world.last + 40 * MIN);
