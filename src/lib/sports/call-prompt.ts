@@ -262,7 +262,7 @@ export type Made = Omit<CallPrompt, "id" | "at" | "until" | "text"> & { chances:
 export type Used = Pick<CallPrompt, "kind" | "team" | "people">[];
 
 /** The odds are the NFL's own (a check's stand-in league replays its games). */
-export const saysOdds = (league: string) => /^(football\/(nfl|zt-)|basketball\/(nba$|zt-))/.test(league);
+export const saysOdds = (league: string) => /^(football\/(nfl|zt-)|basketball\/(nba$|zt-)|hockey\/(nhl$|zt-))/.test(league);
 const oddsIn = (o: PromptIn) => saysOdds(o.league);
 const lineOf = (o: PromptIn) => ({ homeBy: o.homeBy ?? null, total: o.total });
 const nearest = (xs: number[], p: (x: number) => number) => xs.reduce((a, b) => (Math.abs(p(b) - 0.5) < Math.abs(p(a) - 0.5) - 0.005 ? b : a));
@@ -506,6 +506,8 @@ const FEED_LEAST_MS = 15_000;
 export interface NextCall {
   /** At a break, whenever that is; at the half's own; in the 2nd half, with the half's asked already; or there are no more. */
   k: "break" | "half" | "second" | "none";
+  /** Which part that's after, or in ("1st", "2nd"), in a game with more than one long rest. */
+  part?: string;
   /** The soonest it can be, on the game's timeline, where there's a wait first. */
   at?: number;
 }

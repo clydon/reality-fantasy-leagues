@@ -130,7 +130,7 @@ test("as they're read, by the clock that's on the screen", () => {
   const read = (ask) => ((s) => `${s.lead}. ${s.ask} We'll know ${S.when(ask, t.plays)}.`)(S.says(ask, called, t.plays, SIDES));
   assert.equal(read({ of: "hockey-goal", period: 2, clock: 670 }), "13:50 left in the 2nd. Does anybody score in the next 5 minutes? We'll know with 8:50 left in the 2nd.");
   assert.equal(read({ of: "hockey-man", team: A, who: `espn:${alder}`, period: 2, clock: 1200 }), "Alder has 1 shot. Does he get a shot on goal before the 2nd ends? We'll know when the 2nd ends.");
-  assert.equal(read({ of: "hockey-race", who: `espn:${alder}`, and: `espn:${alderson}` }), "Shots: Alder 1, Alderson 1. Who gets a shot on goal first? We'll know on his next shot.");
+  assert.equal(read({ of: "hockey-race", who: `espn:${alder}`, and: `espn:${alderson}` }), "Shots: Alder 1, Alderson 1. Who gets a shot on goal first? We'll know when either gets one.");
   assert.equal(read({ of: "hockey-saves", team: A, who: `espn:${keeperA}`, to: 20 }), "Juniper has 1 save. Does he get to 20 by the end? We'll know by the end.");
   const race = S.says({ of: "hockey-race", who: `espn:${alder}`, and: `espn:${alderson}` }, called, t.plays, SIDES).answers;
   assert.deepEqual(race.map((a) => [a.label, a.team, a.person]), [["Alder", A, alder], ["Alderson", B, alderson]]);
