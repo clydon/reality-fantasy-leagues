@@ -127,6 +127,8 @@ export interface BreakSport {
   /** What goes in front, and its leagues'. */
   name: string;
   league: string;
+  /** What it reads of somebody's season (`AskGame.avg`), by the league's own leaders' keys (leaders.ts). */
+  reads?: readonly string[];
   of: readonly string[];
   /** Which of them are about the next few minutes, and not one of the big ones. */
   soon: ReadonlySet<string>;
@@ -145,16 +147,22 @@ export interface BreakSport {
   quiet: (plays: Play[], s: Stop) => boolean;
   /** Whether chips are double for one that's asked after this play. */
   late: (plays: Play[], i: number) => boolean;
+  /** What's next after these plays, by where the game is: another break, halftime's own, the 2nd half's, or there are no more. `done`: whether the break they end at has had its question. */
+  ahead?: (plays: Play[], done: boolean) => "break" | "half" | "second" | "none";
   /** A play that's played and not only written down: nobody has anything on anybody till the first of these. */
   snap: (p: Play) => boolean;
   /** Whether one's as this sport makes them: nothing missing, and nothing there that shouldn't be. For one that comes from somebody else's phone. */
   fine: (a: BreakAsk, sides: string[]) => boolean;
   /** `called`: how somebody's said (`Called`). `seen`: the plays there were as it was asked. */
   says: (a: BreakAsk, called: Called, seen: Play[], sides: [AskSide, AskSide]) => Says;
+  /** The question whole, by itself, for anywhere that has no game beside it: who it's about, what, and by when. `side`: whose it is. */
+  text?: (a: BreakAsk, called: Called, side: string) => string;
   /** When it'll be known: what comes after "We'll know". */
   when: (a: BreakAsk, seen: Play[]) => string;
   /** What came of it, in a line. */
   result: (a: BreakAsk, called: Called, answer: string, sides: [AskSide, AskSide]) => string;
+  /** The play that settled one, in a word or two: "Halftime", "4:32". */
+  fact?: (p: Play) => string;
   /** How a number's getting on. */
   standing: (a: BreakAsk, plays: Play[]) => Standing | null;
   /** What's come of one that was asked after the play at `i` (-1: before any). `over`: that's all the plays there'll be. */
@@ -163,8 +171,8 @@ export interface BreakSport {
   about: (a: BreakAsk) => "score" | "player" | "play";
   /** How far off knowing is: 0 the next play, 1 the next few minutes, 2 whenever it comes, 9 the end. */
   far: (a: BreakAsk) => 0 | 1 | 2 | 9;
-  /** How it's said: where they come, about how many a game there are and how many of them are big ones, and the last part of the game. */
-  words: { every: string; all: number; big: number; late: string };
+  /** How it's said: where they come, about how many a game there are and how many of them are big ones, the last part of the game, and an answer that came once they'd started again. */
+  words: { every: string; all: number; big: number; late: string; began?: string };
 }
 export interface Standing {
   now: number;

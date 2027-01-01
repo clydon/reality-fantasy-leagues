@@ -200,6 +200,24 @@ function says(a: BreakAsk, called: Called, seen: Play[], sides: [AskSide, AskSid
       return { lead: `${side} down ${apart}`, ask: "Do they get the lead before it\u2019s over?", short: `${side} get the lead?`, title: `${side} get the lead`, chip: `${side} get the lead`, answers: YES_NO };
   }
 }
+/** The question whole. Two phones that ask the same thing say it the same (server/sports/midgame.ts), so there's nothing in it that hangs on the plays. */
+function text(a: BreakAsk, called: Called, side: string): string {
+  const name = a.who ? called(bare(a.who)) : "";
+  const until = a.by === "period" ? `before the ${ord(a.period!)} quarter ends` : "before the next timeout";
+  switch (a.of.slice("basketball-".length)) {
+    case "opens": return "Who scores first?";
+    case "man": return `Does ${name} score ${until}?`;
+    case "trip": return `Do the ${side} score this time down the floor?`;
+    case "three": return "Who hits the next three?";
+    case "first": return "Is the next shot a two or a three?";
+    case "run": return `Who scores more ${until}?`;
+    case "player": return `Does ${name} get to ${a.to} points by ${a.by === "half" ? "halftime" : "the end of the game"}?`;
+    case "quarter": return `Who wins the ${ord(a.period!)} quarter?`;
+    case "half": return "Who wins the 2nd half?";
+    case "margin": return `Do the ${side} win by ${a.to} or more?`;
+    default: return `Do the ${side} get the lead before it\u2019s over?`;
+  }
+}
 function when(a: BreakAsk, seen: Play[]): string {
   const of = a.of.slice("basketball-".length);
   if (of === "man" || of === "run") return a.by === "period" ? `by the end of the ${ord(a.period!)}` : first(seen) ? "by the first timeout" : "by the next timeout";
@@ -308,6 +326,7 @@ function came(a: BreakAsk, ps: Play[], i0: number, over: boolean): Came {
 export const BASKETBALL: BreakSport = {
   name: "basketball",
   league: "basketball/nba",
+  reads: ["PTS", "FGA", "3PA", "3PM"],
   of: KINDS,
   soon: new Set(["opens", "man", "trip", "three", "first", "run"]),
   stops,
@@ -327,15 +346,24 @@ export const BASKETBALL: BreakSport = {
   walk: ["player", "margin", "back"],
   last: (ps, s) => s.brk === "second" && ps[s.i].period === 4,
   quiet: (ps, s) => s.i >= 0 && ps[s.i].period >= 4 && (ends(ps[s.i]) || ps[s.i].period > 4 || clockS(ps[s.i].clock) < 120),
+  ahead(ps, done) {
+    const p = ps[ps.length - 1];
+    // Two of its timeouts are television's. The last of them, or a quarter's end, can still be about to ask.
+    const spent = ps.filter((x) => x.period === p.period && x.kind === "timeout").length >= 2 && (done || p.kind !== "timeout");
+    if (p.period > 4 || (p.period === 4 && (ends(p) || clockS(p.clock) < 120 || spent))) return "none";
+    return p.period !== 2 ? "break" : ends(p) ? (done ? "second" : "break") : spent ? "half" : "break";
+  },
   late: (ps, i) => i >= 0 && (ps[i].period >= 4 || (ps[i].period === 3 && ends(ps[i]))),
   snap: (p) => PLAYED.has(p.kind),
   fine,
   says,
+  text,
   when,
   result,
+  fact: (p) => (ends(p) ? (p.period === 2 ? "Halftime" : p.period < 4 ? `End of the ${ord(p.period)}` : "At the end") : `${(p.clock ?? "").replace(/^0(?=\d:)/, "")} left`),
   standing: (a, ps) => (a.of === "basketball-player" ? { now: sumStat(ps, 0, ps.length - 1, bare(a.who), "PTS"), to: a.to!, unit: "points" } : null),
   came,
   about: (a) => (/-(man|player)$/.test(a.of) ? "player" : /-(trip|first|three)$/.test(a.of) ? "play" : "score"),
   far: (a) => (a.of === "basketball-trip" || a.of === "basketball-first" ? 0 : a.by === "end" || /-(half|margin|back)$/.test(a.of) ? 9 : /-(player|quarter)$/.test(a.of) ? 2 : 1),
-  words: { every: "Every break", all: 13, big: 4, late: "4th quarter" },
+  words: { every: "Every break", all: 13, big: 4, late: "4th quarter", began: "Too late to count" },
 };
