@@ -257,7 +257,7 @@ function Laid(p: TableProps) {
         <div data-tray={soon ? "soon" : "open"} className="relative z-[1] -mt-3 overflow-hidden">
           <div className="tb-tray relative" style={{ transform: soon ? "translateY(-13px)" : undefined }}>
             <i aria-hidden className="absolute inset-0 bg-secondary" style={{ clipPath: FOOT }} />
-            <div className={`relative flex items-center gap-1 pl-2.5 pr-1 pt-2 ${tight ? "min-h-[58px]" : "min-h-[68px]"}`}>
+            <div className={`relative flex items-center gap-1 pl-2.5 pt-2 ${phase === "ask" && p.onSkip ? "pr-1" : "pr-3.5"} ${tight ? "min-h-[58px]" : "min-h-[68px]"}`}>
               {sizes.length > 0 && (
                 <span role="group" aria-label={`Chips. ${bet} of your ${left}`} data-mid-stake={bet} className="flex flex-none">
                   {sizes.map((n) => (

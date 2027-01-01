@@ -19,6 +19,7 @@ import { MidChip } from "../../sports/midgame/midgame";
 import { Climb, headshotOf, Mark } from "../../sports/midgame/parts";
 import { SizesContext, Table, type OnTable } from "../../sports/midgame/table";
 import type { Question } from "./picker";
+import { StartWord } from "@/lib/sports/make-game";
 import { CAST, labelOf, nameOf, PEOPLE, PLAYS, rightOf, rowsOf, SIDES, standingAt, viewFor, winFor, yardsTo, YOU } from "./night";
 
 const NO_CHANGES = {};
@@ -414,7 +415,7 @@ const plainly = (x: string) =>
     .replace(/ (?:punts|kicks) (\d+ yards).*$/, ", $1")
     .replace(/\s*\(.*$/, "")
     .replace(/\.$/, "");
-const TYPE: Record<string, string> = { rush: "Run", catch: "Pass", incomplete: "No catch", timeout: "Timeout", punt: "Punt", kickoff: "Kickoff", interception: "Intercepted", sack: "Sack", "field-goal": "Field goal" };
+const TYPE: Record<string, string> = { rush: "Run", catch: "Pass", incomplete: "No catch", timeout: "Timeout", punt: "Punt", kickoff: StartWord("football/nfl"), interception: "Intercepted", sack: "Sack", "field-goal": "Field goal" };
 function PlayLine({ p }: { p: Play }) {
   const side = SIDES.find((s) => (p.kind === "timeout" ? p.text.includes(` by ${s.abbr} `) : s.id === p.team));
   const y = /for (-?\d+) yards?/.exec(p.text)?.[1];

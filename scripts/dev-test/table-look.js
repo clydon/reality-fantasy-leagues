@@ -141,7 +141,7 @@ const COLOURS = ["#e86f9a", "#f2804b", "#8db85e", "#a78bea", "#42b7a4", "#d8a24a
     for (let t = a, i = 0; t < z; t += 1 / 30) {
       if (!has("whole") && !parts.slice(-3).some(([x, y]) => t >= x && t <= y)) continue;
       while (i + 1 < frames.length && frames[i + 1].t <= t) i++; list.push(frames[i].b); }
-    const x = spawnSync(ffmpeg, ["-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-r", "30", "-i", "pipe:0", "-y", "-an", "-c:v", "libvpx", "-b:v", "1600k", "-crf", "12", path.join(out, "film.webm")], { input: Buffer.concat(list), maxBuffer: 1 << 29 });
+    const x = spawnSync(ffmpeg, ["-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-r", "30", "-i", "pipe:0", "-y", "-an", "-pix_fmt", "yuv420p", "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "34", "-deadline", "realtime", "-cpu-used", "6", "-row-mt", "1", "-threads", "4", path.join(out, "film.webm")], { input: Buffer.concat(list), maxBuffer: 1 << 29 });
     console.log(x.status === 0 ? `film: ${(z - a).toFixed(0)} s, ${frames.length} frames` : String(x.stderr));
   }
   if (o.errors.length) console.log(o.errors.filter((e) => !/ERR_FAILED/.test(e)).slice(0, 8).join("\n"));
