@@ -85,7 +85,7 @@ test("left for twenty minutes it's covered: no score, no play, till they say whe
   assert.equal(bea.game.stand, "away");
   assert.equal(Math.round(bea.game.behind), 20 * 60 + 6, "stopped where they left it");
   n.run(1_000);
-  assert.equal(n.room.s.who.find((x) => x.id === bea.s.me).away != null || bea.game.hiddenAt != null, true, "and they're away to everybody");
+  assert.equal(w.sam.s.who.find((x) => x.name === "Bea").line, "away", "and they're away to everybody");
   // "I'm still live": it goes on as if it had never stopped.
   bea.game.go(n.now, true);
   assert.equal(bea.game.behind, 0);
@@ -108,7 +108,7 @@ test("covered, then back to where they were: it waits there for their television
   assert.ok(w.plays().length > was.length, "and on");
   assert.deepEqual(w.early, []);
   // The room's told no more than it takes, and everything here still waits the whole of it.
-  assert.equal(n.room.s.who.find((x) => x.id === bea.s.me).behind, 600);
+  assert.equal(w.sam.s.who.find((x) => x.name === "Bea").behind, 600);
 });
 
 test("a recording left for a few minutes asks where it would go on, and shows nothing past where they left it", () => {

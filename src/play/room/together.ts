@@ -125,7 +125,7 @@ export class Together extends Alone {
     return t;
   }
   /** The same for anything else somebody did at `t`: `theirs` is how far behind they were. */
-  reachedAt = (t: number, theirs = 0) => (this.quiet(t, theirs) ? Math.max(t, this.upAt(this.halfAll!.id)) : t + (Math.max(0, this.behind - theirs) + this.lag) * 1_000);
+  reachedAt = (t: number, theirs = 0) => (this.quiet(t, theirs) ? Math.max(t, this.upAt(this.halfAll!.id)) : t + (Math.max(0, this.behind - theirs) + this.onPurpose) * 1_000);
   /** What a fan's said on Reddit: from when it's on this screen, and where it goes in the column. Never before the play it was said after is up here, whatever the feed made of either; and
    *  after that play, though the comment was typed before the play had got to anybody's phone. */
   fan(c: { at: number; sub?: string; text?: string }): { from: number; t: number } {
@@ -256,10 +256,10 @@ export class Together extends Alone {
 
   /** Whether something a person did at `t` (the room's time) has, on your television's time. `theirs`: how far behind they were. */
   shown(t: number, now: number, theirs = 0): boolean {
-    return this.at(now) >= t + (Math.max(0, this.behind - theirs) + this.lag) * 1_000;
+    return this.at(now) >= t + (Math.max(0, this.behind - theirs) + this.onPurpose) * 1_000;
   }
   /** On a recording what anybody said comes a minute late, on purpose: theirs runs when they play it and ours is a guess. */
-  private get lag() {
+  private get onPurpose() {
     return this.mine?.copy ? 60 : 0;
   }
   /** Half-time by every play there is, and by those this television's got to: kept for as long as the plays are the same. */
