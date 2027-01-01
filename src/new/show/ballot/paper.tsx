@@ -71,7 +71,7 @@ function Cell({ a, n: has, pic, mark, won, size, onTap, i, calm, fresh, theirs, 
     </>
   );
   const label = `${a.called}: ${mark === "held" ? "covered till you\u2019ve picked yours" : n ? (left ? `our guess, ${n.name}` : n.name) : "not picked"}${mark === "right" ? ", right" : mark === "wrong" ? `, ${listed(won.map((x) => x.name))} won` : mark === "covered" ? ", it\u2019s in" : ""}`;
-  const cls = `${calm ? "" : "bal-cell"} bal-tile relative block min-w-0 flex-1 overflow-hidden bg-[#161d2b] text-left`, style = { animationDelay: `${i * 18}ms` };
+  const cls = `${calm ? "" : "bal-cell"} bal-place relative block min-w-0 flex-1 overflow-hidden bg-[#161d2b] text-left`, style = { animationDelay: `${i * 18}ms` };
   return onTap ? <button type="button" data-award={a.key} data-mark={mark} data-guess={left || undefined} aria-label={label} onClick={onTap} className={`${cls} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground`} style={style}>{inside}</button> : <span role="img" aria-label={label} className={cls} style={style}>{inside}</span>;
 }
 

@@ -84,7 +84,7 @@
 @media (prefers-reduced-motion: reduce) { [data-ballot] *, [data-ballot] *::before, [data-ballot] *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; } }
 
 /* A place on a ballot, on a short phone: whoever won is smaller beside what's written there, and dark at the foot where the words cross it. */
-.bal-tile {
+.bal-place {
   container-type: size;
 }
 @container (max-height: 66px) {
