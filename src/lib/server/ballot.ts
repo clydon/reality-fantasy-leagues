@@ -206,7 +206,7 @@ export interface BallotPage {
   films: BallotFilms | null;
   awards: BallotAward[];
   people: BallotPerson[];
-  /** The award that put one of two level people ahead, once it's all in. */
+  /** The award that put one of two level people ahead, by its key, once it's all in. */
   settledBy: string | null;
   /** They're all in and you've uncovered them; or the night's gone by, and nothing that's in is covered. */
   ended: boolean;
@@ -393,7 +393,7 @@ function peopleOf(r: Read, picks: Map<string, Record<string, string>>, t: Told, 
   rows.forEach((x, i) => (x.row.place = !x.row.playing ? null : i && !sort(rows[i - 1], x) ? rows[i - 1].row.place : i + 1));
   const at = rows[1] && rows[0].row.points > 0 && rows[0].row.points === rows[1].row.points ? apart(rows[0], rows[1]) : -1;
   const favorites = ended && !r.way.films ? favoritesOf(awards.filter((a) => t.won.has(a.key)).map((a) => ({ key: a.key, winners: t.won.get(a.key)!.winners, favorite: expectedOf(a.nominees) })), rows.filter((x) => x.row.playing).map((x) => ({ id: x.row.id, had: x.had }))) : null;
-  return { people: rows.map((x) => x.row), settledBy: at >= 0 ? (level!.on[at] ?? null) : null, ended, favorites };
+  return { people: rows.map((x) => x.row), settledBy: at >= 0 ? (level!.awards[at] ?? null) : null, ended, favorites };
 }
 const sharesOf = (r: Read, picks: Map<string, Record<string, string>>, award: string, up: string[], mine: string | null, closed: boolean) => {
   const had = seats(r).flatMap((p) => ((n) => (n && up.includes(n) ? [[p.id, n] as const] : []))(picks.get(p.id)?.[award]));

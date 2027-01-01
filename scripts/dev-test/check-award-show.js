@@ -647,6 +647,10 @@ async function main() {
   check(seen1?.episode === 1 && !(seen1.out ?? []).length && (await N.toldTo(bo.id, lan)) === "all" && (await N.toldTo(ann.id, lan)) !== "all", "I've seen it: told everything, and only them", seen1?.message ?? seen1);
   await N.answerSaid(lan, "desk", Object.fromEntries((await A.askableAwards(lan)).map((a) => [a.key, [a.nominees[0].key]])), ann.id);
   check((await stamped()).over, "every award has a winner: the ballot's over", await stamped());
+  {
+    const end = await page(bo);
+    check(end.ended && (end.settledBy === null || end.awards.some((x) => x.key === end.settledBy)), "ended: what settled it is one of the awards, by its key", [end.ended, end.settledBy]);
+  }
   // ---- a party: in by the game's link with only a name ----
   await q("UPDATE season_episodes SET air_at = now() + interval '1 hour' WHERE season_id = $1", [lan]);
   const G = lib("lib/server/game-guest.ts");

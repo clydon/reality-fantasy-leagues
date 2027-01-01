@@ -254,10 +254,10 @@ function ballotOf(awards, won = {}, given = {}, way = wayOf(null)) {
  * way share the place. Null till everything's been given: nobody's put behind anybody in the middle of the night over which award came last.
  *   ballot   ballotOf's, as whoever's looking has been told it
  *   over     the night's gone by: an award nobody ever said stays out of it
- * -> { on: the awards' names, the last given first, key: (their picks, one an award or several: a hat's films) -> what each of those came to for them, to be compared in order }
+ * -> { on: the awards' names, the last given first, awards: their keys, key: (their picks, one an award or several: a hat's films) -> what each of those came to for them, to be compared in order }
  * @param {{ question?: string, right: string[] | null, worth?: Record<string, number>, id: string, given?: number | null }[]} ballot
  * @param {boolean} [over]
- * @returns {{ on: string[], key: (picks: Record<string, string | string[]> | null | undefined) => number[] } | null}
+ * @returns {{ on: string[], awards: string[], key: (picks: Record<string, string | string[]> | null | undefined) => number[] } | null}
  */
 function levelBy(ballot, over = false) {
   const given = ballot.map((a, i) => ({ a, i })).filter(({ a }) => a.right && a.right.length);
@@ -266,6 +266,7 @@ function levelBy(ballot, over = false) {
   const back = given.sort((x, y) => (y.a.given || 0) - (x.a.given || 0) || x.i - y.i).map(({ a }) => a);
   return {
     on: back.map((a) => a.question || ''),
+    awards: back.map((a) => a.id),
     key: (picks) => back.map((a) => Math.max(0, ...[((picks && picks[a.id]) || [])].flat().map((p) => (a.right.includes(p) ? (a.worth && a.worth[p]) || 1 : 0)))),
   };
 }
