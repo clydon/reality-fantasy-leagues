@@ -141,7 +141,7 @@ test("its words: the stake beside a share, the pool's odds, the bank", () => {
   assert.ok(on.rules.includes("Most points wins."));
   // A parlay's staked leg.
   const parlay = d(game([{ ...BOOT, wager: 5 }, IDOL], { parlays: [{ of: ["boot", "idol"], times: 2 }] }));
-  assert.ok(parlay.rules.includes('A parlay: right on "Who goes home?" and "An idol found?" together, and your points on them are double. A stake you win on them is too.'), parlay.rules.join("\n"));
+  assert.ok(parlay.rules.includes('A parlay: right on "Who goes home?" and "Is an idol found?" together, and your points on them are double. A stake you win on them is too.'), parlay.rules.join("\n"));
   // A wager alone reads as it always did.
   const alone = d(game([{ ...BOOT, wager: 5 }]));
   assert.match(alone.sentence, /10 points for each right answer\. Stake up to 5 points on it: double or nothing\.$/);
@@ -297,8 +297,8 @@ test("a ticket: its shape, its defaults, what's refused, its words", () => {
   assert.equal(G.draftPlayable(TICKET), false);
   // Its words.
   const d = G.describeSpec(G.fullSpec(sheet()), { ...WORDS, moments: T_CTX.moments });
-  assert.match(d.sentence, /everyone answers three questions before each episode: who goes home, who wins immunity and an idol found, all season\. A point for each right answer\. Build a ticket from who goes home, who wins immunity and an idol found: put two to three of your calls on it and stake any of your bank; all of them right wins 3 times your stake for two, 7 for three\. Everyone starts with a bank of 100 points\.$/);
-  assert.ok(d.rules.includes(`Before each episode: Build a ticket: from "Who goes home?", "Who wins immunity?" and "An idol found?", put two to three of your answers on it and stake any of your bank on all of them being right. All right, you win 3 times your stake for two, 7 for three; one wrong, or left blank, you lose your stake. A leg that doesn't count drops out and the ticket rides on the rest (none left: your stake back).`), d.rules.join("\n"));
+  assert.match(d.sentence, /everyone answers three questions before each episode: who goes home, who wins immunity and whether an idol is found, all season\. A point for each right answer\. Build a ticket from who goes home, who wins immunity and whether an idol is found: put two to three of your calls on it and stake any of your bank; all of them right wins 3 times your stake for two, 7 for three\. Everyone starts with a bank of 100 points\.$/);
+  assert.ok(d.rules.includes(`Before each episode: Build a ticket: from "Who goes home?", "Who wins immunity?" and "Is an idol found?", put two to three of your answers on it and stake any of your bank on all of them being right. All right, you win 3 times your stake for two, 7 for three; one wrong, or left blank, you lose your stake. A leg that doesn't count drops out and the ticket rides on the rest (none left: your stake back).`), d.rules.join("\n"));
   // Answered as { legs, stake }.
   const q = G.fullQuestion(TICKET);
   assert.equal(G.answerProblem(q, { legs: ["boot", "idol"], stake: 10 }, null, { most: 100 }), null);
@@ -797,11 +797,11 @@ test("round e3b, the limit and the grade agree: staking the most every episode a
 test("round e3b, its words: what a bet pays, the bonus bets, the limit, what a losing bet costs; a bank without them as it was", () => {
   const d = (spec) => G.describeSpec(G.fullSpec(spec), { ...WORDS, moments: T_CTX.moments });
   const p = d(pool());
-  assert.match(p.sentence, /Bet on each: right pays ×3 on who goes home and who wins immunity, ×2 on an idol found; wrong, you lose your stake\. Build a ticket from who goes home, who wins immunity and an idol found: put two to three of your calls on it; all of them right pays ×4 for two, ×5 for three\. Everyone starts with a bank of 500 points and gets 100 bonus bets each episode: use them or lose them\. You can add up to 100 from your bank each episode\.$/);
+  assert.match(p.sentence, /Bet on each: right pays ×3 on who goes home and who wins immunity, ×2 on whether an idol is found; wrong, you lose your stake\. Build a ticket from who goes home, who wins immunity and whether an idol is found: put two to three of your calls on it; all of them right pays ×4 for two, ×5 for three\. Everyone starts with a bank of 500 points and gets 100 bonus bets each episode: use them or lose them\. You can add up to 100 from your bank each episode\.$/);
   for (const rule of [
     "Before each episode: Who goes home? Bet on it: right pays ×3, so you win 2 times your stake; wrong, you lose your stake.",
-    "Before each episode: An idol found? Bet on it: right pays ×2, so you win your stake; wrong, you lose your stake.",
-    `Before each episode: Build a ticket: from "Who goes home?", "Who wins immunity?" and "An idol found?", put two to three of your answers on it and bet on all of them being right. All right, it pays ×4 for two, ×5 for three; one wrong, or left blank, you lose your stake. A leg that doesn't count drops out and the ticket rides on the rest (none left: your stake back).`,
+    "Before each episode: Is an idol found? Bet on it: right pays ×2, so you win your stake; wrong, you lose your stake.",
+    `Before each episode: Build a ticket: from "Who goes home?", "Who wins immunity?" and "Is an idol found?", put two to three of your answers on it and bet on all of them being right. All right, it pays ×4 for two, ×5 for three; one wrong, or left blank, you lose your stake. A leg that doesn't count drops out and the ticket rides on the rest (none left: your stake back).`,
     "Everyone starts with a bank of 500 points and gets 100 bonus bets each episode: use them or lose them.",
     "A bet uses your bonus bets first, then your bank: up to 100 from your bank each episode.",
     "A losing bet costs your bonus bets first: each episode, your bank only loses what you lost past them. A right bet wins the same either way.",
@@ -829,7 +829,7 @@ test("round e3b, its words: what a bet pays, the bonus bets, the limit, what a l
   assert.ok(fixed.rules.includes("Before each episode: Who goes home? 10 points if you're right. Bet up to 5 points on it: right pays ×2.5, so you win 1.5 times your stake; wrong, you lose your stake."), fixed.rules.join("\n"));
   // The same sheet on a bank with neither, at even money: every word as it was.
   const was = d(game([{ ...BOOT, points: 0, wager: "total" }, { ...IMM, points: 0, wager: "total" }, { ...IDOL, points: 0, wager: "total" }, TICKET], { bank: { start: 500 } }));
-  assert.match(was.sentence, /Stake any of your bank on each: double or nothing\. Build a ticket from who goes home, who wins immunity and an idol found: put two to three of your calls on it and stake any of your bank; all of them right wins 3 times your stake for two, 7 for three\. Everyone starts with a bank of 500 points\.$/);
+  assert.match(was.sentence, /Stake any of your bank on each: double or nothing\. Build a ticket from who goes home, who wins immunity and whether an idol is found: put two to three of your calls on it and stake any of your bank; all of them right wins 3 times your stake for two, 7 for three\. Everyone starts with a bank of 500 points\.$/);
   assert.ok(was.rules.includes("Before each episode: Who goes home? 0 points if you're right. Stake any of your bank on it: right, you win them too; wrong, you lose them."));
   assert.ok(was.rules.includes("Everyone starts with a bank of 500 points, and every stake comes out of it: you can't stake more than you have left, less what's still riding on answers to be settled. Run out and you can still answer, with nothing to stake."));
   assert.equal(was.short.line.includes("bonus"), false);

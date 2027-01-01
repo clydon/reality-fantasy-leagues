@@ -68,7 +68,7 @@ export interface StripState {
    *  that offers the strip's move (the reveal's end, round e3f). */
   act?: string;
   /** The move alone, and what's due after it, for the Games tab, where the strip is open with its button (ToDo). */
-  todo?: { verb: string; game: string; leagueId: string; /** What the open plate says over its button, where the strip's own line doesn't say which game. */ line?: string; rest: { verb: string; game: string }[]; out?: Out[] };
+  todo?: { verb: string; game: string; leagueId: string; /** What the open plate says over its button, where the strip's own line doesn't say which game. */ line?: string; rest: { verb: string; game: string; leagueId: string }[]; out?: Out[] };
   /** Whoever it asks somebody new for, struck out beside the button on the Games tab (replace/faces.tsx). */
   out?: Out[];
   /** The plate's: by when what's on it is yours ("by 8 PM tonight"). */
@@ -210,13 +210,13 @@ function todoOf(show: ShowData, ms: Move[]): StripState["todo"] {
   return { ...first, leagueId: lead.leagueId, rest, out: outsOf(show.play?.find((x) => x.leagueId === lead.leagueId), ms[all.indexOf(lead)]) };
 }
 /** Due moves, each by its verb and its game. */
-const restOf = (show: ShowData, ms: Move[]) => dueMoves(show, ms).map((m) => ({ verb: dueTitle(m.title), game: ownName(show.games.find((g) => g.leagueId === m.leagueId) ?? { name: "", gameName: "" }) }));
+const restOf = (show: ShowData, ms: Move[]) => dueMoves(show, ms).map((m) => ({ verb: dueTitle(m.title), leagueId: m.leagueId, game: ownName(show.games.find((g) => g.leagueId === m.leagueId) ?? { name: "", gameName: "" }) }));
 /** What a game at your own pace asks of you for the episode you're on, in Home's words for it where Home has it. */
-function paceSay(show: ShowData, g: GameView): { verb: string; game: string } {
+function paceSay(show: ShowData, g: GameView): { verb: string; game: string; leagueId: string } {
   const m = show.moves.find((x) => x.leagueId === g.leagueId && isRequired(x) && x.kind !== "pickup");
   if (m) return restOf(show, [m])[0];
   const w = moveWordOf(g);
-  return { verb: w === "bets" ? "Place your bets" : w === "answers" ? (sheetAsk(g.sheet, g.sheet?.of ?? 0, g.sheet?.answered ?? 0) ?? "Answer your questions") : w === "calls" ? "Make your calls" : g.lineup && !g.pick ? "Set your lineup" : "Pick who stays", game: ownName(g) };
+  return { verb: w === "bets" ? "Place your bets" : w === "answers" ? (sheetAsk(g.sheet, g.sheet?.of ?? 0, g.sheet?.answered ?? 0) ?? "Answer your questions") : w === "calls" ? "Make your calls" : g.lineup && !g.pick ? "Set your lineup" : "Pick who stays", game: ownName(g), leagueId: g.leagueId };
 }
 
 /** A night closed to you with nothing of yours in: what happened, which game, and what's next. No blame, and nothing to tap that can't be done. */
@@ -310,7 +310,7 @@ export function stripState(show: ShowData): StripState | null {
         leagueId: g.leagueId,
         out: outsOf(g, picks[0]),
         ...(playing.filter((x) => !x.over).length > 1 ? { line: `${say.game} · until you start watching` } : {}),
-        rest: [...others, ...unset.map((x) => paceSay(show, x)), ...restOf(show, open), ...paceDue.map((x) => ({ verb: dueTitle(x.m.title), game: ownName(x.g) }))],
+        rest: [...others, ...unset.map((x) => paceSay(show, x)), ...restOf(show, open), ...paceDue.map((x) => ({ verb: dueTitle(x.m.title), game: ownName(x.g), leagueId: x.g.leagueId }))],
       },
     };
   }
@@ -332,7 +332,7 @@ export function stripState(show: ShowData): StripState | null {
       tag: epName(show.words, g.catchUp!.week, "tag"),
       title: `${say.verb}${moreIn(show, more)}`,
       // Open, on the Games tab: which game, and what follows it (it said "Pick who stays, until you start watching" with four due, and no name).
-      ...(isSport(show) ? {} : { todo: { ...say, leagueId: g.leagueId, ...(playing.filter((x) => !x.over).length > 1 ? { line: `${say.game} · until you start watching` } : {}), rest: [...mine.slice(1).map((x) => paceSay(show, x)), ...restOf(show, open), ...paceDue.map((x) => ({ verb: dueTitle(x.m.title), game: ownName(x.g) }))] } }),
+      ...(isSport(show) ? {} : { todo: { ...say, leagueId: g.leagueId, ...(playing.filter((x) => !x.over).length > 1 ? { line: `${say.game} · until you start watching` } : {}), rest: [...mine.slice(1).map((x) => paceSay(show, x)), ...restOf(show, open), ...paceDue.map((x) => ({ verb: dueTitle(x.m.title), game: ownName(x.g), leagueId: x.g.leagueId }))] } }),
       // One lock phrase everywhere (round e3r §8): revealing it is starting to watch it.
       line: moreLine(show, "Until you start watching", more),
       ...(sheetMove ? {} : { open: { tab: lineup ? "lineup" : "pool", leagueId: g.leagueId } }),
@@ -580,7 +580,7 @@ function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night
  *  game and by when, then one button that says the move and opens it, then what follows it. The yellow is the button's, so the tag is quiet. */
 function ToDo({ s, go }: { s: StripState; go: () => void }) {
   const verb = s.todo?.verb ?? s.title.replace(/ · \d+ more moves?$/, "");
-  const then = thenWords(s.todo?.rest ?? []);
+  const then = thenWords(s.todo?.rest ?? [], s.todo?.leagueId);
   const out = s.todo ? s.todo.out : s.out;
   // A move that waits for you to start watching has its count in the line: the button and what follows say that.
   const cap = / · locks (.*)$/.exec(s.title)?.[1].replace(/ /g, " ");

@@ -21,6 +21,7 @@
 const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, betsFit, poolParts, poolWays, budgetParts, paidOf, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, lastedQuestion, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
 const { PLAYOFFS } = require('../sequence/bracket.js');
 const { timesOf } = require('./answers.js');
+const { askNow, doesNow } = require('../does-what.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -247,7 +248,7 @@ function statScoreWords(sc, w) {
 }
 
 /** A question's words, or its id while it has none yet. */
-const askOf = (q) => String(q.ask || q.id || 'A question').trim();
+const askOf = (q) => String((q.ask && askNow(q)) || q.id || 'A question').trim();
 /** A moment by its words, as the show calls it (its id when the context doesn't say). */
 const momentWord = (w) => (id) => {
   const m = Array.isArray(w && w.moments) ? w.moments.find((x) => x && x.id === id) : null;
@@ -318,7 +319,12 @@ function questionPhrase(q) {
   const lower = /^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
   // G3 part 3 (impeccable clarify): the majority's question asked back as a reported one, "who will most of you say goes home" as
   // "who most of you will say goes home".
-  const reported = lower.replace(/^(who|what|which) will ((?:most|fewest) of (?:you|us)) (say|pick|guess)\b/, '$1 $2 will $3');
+  // (And whether something happens, asked back: "is an idol found" as "whether an idol is found", "does anyone get a clue" as "whether anyone gets a clue".)
+  const asked = q.answer !== 'yesNo' || !isObj(q.settle) || q.settle.by !== 'moment' || q.own ? lower : lower
+    .replace(/^does anyone (.+)$/, (_, does) => `whether anyone ${doesNow(does)}`)
+    .replace(/^is anyone (.+)$/, 'whether anyone is $1')
+    .replace(/^is (an? .+?) ((?:[a-z]+ed|found|won|given|stolen|drawn)\b.*)$/, 'whether $1 is $2');
+  const reported = asked.replace(/^(who|what|which) will ((?:most|fewest) of (?:you|us)) (say|pick|guess)\b/, '$1 $2 will $3');
   // Asked of each game of the episode (each: 'game'): "who wins each game", any other "(each game)".
   const phrase = q.each === 'game' ? (/^who wins$/.test(reported) ? 'who wins each game' : `${reported} (each game)`) : reported;
   // A person answer naming several: how many ("pick 3").
@@ -1135,7 +1141,7 @@ function coopRules(s, a, w) {
 function livesAsks(s, a) {
   const all = s.ask.filter(lifeRides).map((q) => q.id);
   if (a.on.length === all.length && a.on.every((id) => all.includes(id))) return null;
-  const asks = a.on.map((id) => s.ask.find((q) => q.id === id)).filter(Boolean).map((q) => `"${q.ask}"`);
+  const asks = a.on.map((id) => s.ask.find((q) => q.id === id)).filter(Boolean).map((q) => `"${askOf(q)}"`);
   return asks.length ? asks : null;
 }
 /** Which questions a life rides on, as a phrase (A11 part 2b): "" when it's every one asked each episode, else ' to "Who wins the
@@ -1934,7 +1940,7 @@ function rulesOf(s, w) {
     for (const p of parlaysOf(s.score)) {
       const legs = p.of.map((id) => s.ask.find((q) => q.id === id)).filter(Boolean);
       const times = { 2: 'double', 3: 'triple', 4: 'quadruple' }[p.times] || `${p.times} times`;
-      rules.push(`A parlay: right on ${listOf(legs.map((q) => `"${q.ask}"`))} together, and your points on them are ${times}.${legs.some((q) => q.share === 'split') ? " On a split pot, it's your share that is." : ''}${legs.some((q) => q.wager !== undefined) ? ' A stake you win on them is too.' : ''}`);
+      rules.push(`A parlay: right on ${listOf(legs.map((q) => `"${askOf(q)}"`))} together, and your points on them are ${times}.${legs.some((q) => q.share === 'split') ? " On a split pot, it's your share that is." : ''}${legs.some((q) => q.wager !== undefined) ? ' A stake you win on them is too.' : ''}`);
     }
     // C6: a bank, every stake drawn from it.
     if (bank) at('start');

@@ -291,7 +291,8 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
     const colour = new Map(((stats?.groups ?? []) as { name: string; colour: string }[]).map((g) => [g.name, g.colour]));
     return ((stats?.cast ?? []) as CastStats["cast"]).filter((c) => rewatch || c.out == null).map((c) => ({ name: c.name, first: c.first, photo: c.photo, colour: c.group ? (colour.get(c.group) ?? null) : null }));
   }, [stats, rewatch]);
-  const nobody = !input.sport && !input.aired && !!stats && !people.length;
+  // (An award show has no cast to wait for: its nominees are kept with its awards.)
+  const nobody = !input.sport && !input.aired && !!stats && !people.length && here?.show.kind !== "awards";
   const marks0 = useTeamMarks(sport, o.wizard?.scope?.team ?? null);
   const [today] = useState(() => Date.now());
   const soon = useLeagueWeek(sport?.league ?? "", eastDay(today, 0), eastDay(today, 9), !!sport).games;

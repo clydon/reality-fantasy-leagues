@@ -1,4 +1,5 @@
 import { calledOf } from "@/lib/game/cast-name.js";
+import { askNow, askThen } from "@/lib/game/does-what.js";
 import { momentName } from "@/lib/game/moment-names";
 import { finishOf, placeOf } from "@/lib/game/selectors";
 import StateLogic from "@/lib/game/state-logic.js";
@@ -372,8 +373,8 @@ export interface BankView {
  *  (step C2 part 4c) take other ids (schema.js), so they're game_answers', as a game of questions' are. */
 const inState = (state: LeagueState, q: Question) => !!StateLogic.finaleOfGame(state) && (q.id === "top3" || q.id === "winner");
 
-/** The questions answered here: the spec's, less Weekly Calls' (Call it's, calls.ts). */
-const questionsOf = (state: LeagueState): Question[] => StateLogic.AnswerLogic.questions(state).filter((q) => !Spec.isCalls(q));
+/** The questions answered here: the spec's, less Weekly Calls' (Call it's, calls.ts), each as it's asked before it's been, whenever its words were made (does-what.js). */
+const questionsOf = (state: LeagueState): Question[] => StateLogic.AnswerLogic.questions(state).flatMap((q) => (Spec.isCalls(q) ? [] : [((ask) => (ask === q.ask ? q : { ...q, ask }))(askNow(q))]));
 
 /** Whether a question's answers name someone still in, or ask about each of them (A6): what you can answer depends on who's still in
  *  (and on what group), so it waits until you've seen the episode before it. */
@@ -1130,7 +1131,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
   return {
     leagueId: h.game.leagueId,
     episode,
-    questions: out.map((q) => ({ ...q, ask: askedOfOne(q.ask, q.asked === "once" ? null : q.episode, said) })),
+    // (Once you've seen what came of it, it's asked as what happened: "Who won the Elimination?".)
+    questions: out.map((q) => ({ ...q, ask: askedOfOne(q.verdict && q.verdict.state !== "waiting" ? askThen({ ...q, own: !!qs.find((x) => x.id === q.id)?.own }) : q.ask, q.asked === "once" ? null : q.episode, said) })),
     points,
     bank: bank ? bankView(bank, points, held, covered, stored, graded.earned, me, StateLogic.SpoilerLogic.latestWithResults(view), episode) : null,
     covered: bank?.bonus ? Object.fromEntries(graded.earned.get(`${Spec.BONUS_LINE}|${episode}`) ?? []) : null,

@@ -6,6 +6,7 @@
 // (tests/game-board.test.js holds every kind there is to it). Nothing here explains anything.
 
 import type { BotLevel } from "./computer-players";
+import { askNow } from "./does-what.js";
 import type { SetKey } from "./scoring-worth";
 import { endOf, startOf } from "./spans";
 
@@ -267,7 +268,7 @@ const SHORT: [RegExp, string][] = [
   [/^Who wins\? Rank your picks.*$/i, "Who wins? Surest first"],
   [/^The boot order$/i, "Who goes, in order"],
 ];
-const askSays = (q: any): string => SHORT.reduce((t, [was, now]) => t.replace(was, now), String(q.ask ?? ""));
+const askSays = (q: any): string => SHORT.reduce((t, [was, now]) => t.replace(was, now), String(askNow(q) ?? ""));
 /** (Pick a few adds up what they do: nobody's right, so it's worth no number of its own.) */
 const worthOf = (q: any): string => (q.settle?.by === "stat" && q.settle.take === "sum" ? "" : typeof q.odds === "number" ? `×${q.odds}` : q.odds === "pool" ? "Pot" : q.odds === "likely" ? "Odds" : q.wager !== undefined ? "×2" : q.answer === "confidence" && q.pick > 1 ? `${q.pick * (q.points ?? 1)}–${q.points ?? 1}` : `+${q.points ?? 1}`);
 /** One of a game's questions, as its settings say it. `s`: the game, where nobody's points are counted in it (together against the show), so it's worth no number. */
