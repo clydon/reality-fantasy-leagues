@@ -932,7 +932,8 @@ declare const StateLogic: {
     scoredEvents(state: LeagueState, events: ScoringEvent[], episode?: number): { castawayId: string; points: number }[];
     /** L3 part 2: an episode's moments as step 2 reads them (a stats game's stat lines), or null when it has none yet. */
     episodeScored(state: LeagueState, ep: Episode, events?: ScoringEvent[]): { castawayId: string; points: number }[] | null;
-    activeSlots(state: LeagueState): number;
+    /** How many start: in episode `number`, never more than half of who's left where the game says so (count.upTo). */
+    activeSlots(state: LeagueState, number?: number): number;
     benchSlots(state: LeagueState): number;
     /** This episode's lineup, or (if never set for it) the most recent earlier one, still-owned and capped. */
     lineupFor(state: LeagueState, epId: string, playerId: string): string[];
@@ -1783,7 +1784,9 @@ declare const StateLogic: {
     /** Who goes into an episode, from the ones before it: how many people, and how many teams they're in. */
     goingInto(state: LeagueState, episode: number): { of: number; teams: number };
     /** What a bet paying by how likely it is goes by, for an episode still to come (Spec.timesOf's `could`). */
-    couldBe(state: LeagueState, q: Question, episode: number, finale: number | null): { of: number; last: boolean };
+    couldBe(state: LeagueState, q: Question, episode: number, finale: number | null): { of: number; last: boolean; best?: number };
+    /** How likely the likeliest person is to do what a question's about again, from the season's episodes before this one (0: nothing to go by). */
+    likeliest(state: LeagueState, q: Question, episode: number): number;
     windowAt(state: LeagueState, q: Question, episode: number | null, seen?: number | null): number | null;
     closesAt(state: LeagueState, q: Question, episode: number, finale?: number | null): number | null;
     /** A question open only for the last episodes before the finale (`opens: { last }`): the episode to have seen first, or null. */

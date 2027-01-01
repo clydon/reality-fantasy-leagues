@@ -214,16 +214,21 @@ Together is what makes a hundred work. One at a time, six in ten who ask in a fu
 
 - **A few seconds behind** (another stream): as today. It comes up for them when their own screen gets to the break, with their own minute. They ask from
   where they are, and theirs goes up at the room's next break.
-- **Hours behind, at their own pace** (the group's only): theirs comes up at *their* next drive, for them, and for anybody who reaches that moment after
-  them. It takes nobody's turn who's ahead. Whoever's ahead sees one quiet line in the talk ("Hank asked one at the 2nd quarter"), never to answer: they
-  know how it came out. Nobody behind is shown a question asked ahead of them until they get there, and the line that says who's next only ever says what
-  was waiting at their moment.
+- **Twenty minutes behind, or a day, at their own pace** (the group's only). There's one question a break, and it's the same one for everybody whenever they get to that break. So theirs goes to
+  **the first break after where they were that nobody's been asked anything at yet**, and it comes up for whoever gets there first. Nobody else is further on: that's their own next drive. Friends
+  are further on, and have had the next few: it's whoever's in front who's asked it next, "Hank asks", and Hank meets it when he gets there.
+  (Drawn as coming up at *his* next drive and taking nobody's turn. It can't: that drive's question is one his friends have answered already, and his would push it out, points and all.)
+- **Nobody's told anything from later than where they are**: not a question, not whose it was, how many want it, who's next, nor an answer. Our server doesn't send it, so a page can't show it by
+  mistake. That goes for his own: once his has come up for the others, he's told only that it's still to come.
+- **What he's told** is that his friends are further on, and it comes after the ones they've had. Never how many that is: it'd say how much game there is to go.
+- **Where it can't be asked in time for anybody, there's no Ask.** The game's over, the others have had theirs further on, and nobody's still watching further on: that's whoever starts tomorrow.
+  It's there if nobody else watched it, or once he's past the last one they had.
 
 ## 5. What each place shows
 
 | | Public rooms and parties | The group's own watch along |
 |---|---|---|
-| Who's next, and yours | The clock at the end of your line, under the score | The Calls chip ("Yours: up next", "2 before yours") |
+| Who's next, and yours | The clock at the end of your line, under the score | The Calls chip ("Yours next", "Yours 3rd", "Yours later", "Theo asks") |
 | What you have riding | Two rows under the field, and "1 more" | The same two rows, in the Calls shelf |
 | The line that was asked about | On the grass, in the asker's color, their face at its foot | The same |
 | Ask | Beside "Say something" | Beside "Tell your friends" |
@@ -251,12 +256,14 @@ Words that are fixed: *asks*, *Up next*, *2 before it*, *Ask it with*, *Your que
 - A swap: what came up is another kind than was asked for. The room sees that for itself, and tells only whoever asked.
 - It says it can do this (`meta.asks`), on a live game only. A page shows no Ask without it, so the site can go out before the rooms do, or the rooms be put back.
 
-**The group's** (`src/lib/server/sports/midgame.ts`, `/api/sports/midgame`, one migration):
+**The group's** is built (`src/lib/server/sports/midgame.ts`, `/api/sports/midgame`, migration 0580; who's next is `src/lib/sports/ask-couch.ts`, which has nothing of football in it):
 
-- `midgame_asks (id, couch_id, league, event_id, user_id, kind, person, side, asked_at, moment, play, gone_at)`, one with no `play` a person a game.
-- `GET` adds `asks`: who's waiting *at your moment*, and whose each question was. `POST { ask }` and `POST { unask }`.
-- Every phone works out the question from the same plays already; now from the same queue too, which is everything asked before the break's own time. The
-  first answer makes the row, and the row's `make` wins, as today. `make.by` is written by the server from the queue, never taken from a phone.
+- `midgame_asks (id, couch_id, league, event_id, user_id, kind, man, moment, asked_at, call_id, gone_at)`: one waiting a person a game. `moment` is where in the game they were; `call_id` is the question
+  it came up as.
+- `GET` adds `asks`: what's waiting *at your moment*, in order, yours, and whether there's any asking; and each question says whose it was. `POST { ask }`, `{ unask }`, and `{ come }`: the first phone
+  to get to the break says what it came to, and that's the break's question from then on, answered or not.
+- **Whose it was is written by the server** from what's been asked, never taken from a phone. So is who's gone, by who it's heard from in the last two minutes.
+- Each phone reads again as a break comes, before it puts anything up (two and a half seconds at the most), so two phones a second apart ask the same thing.
 - Nothing of it reaches the group's feed, the bell, or a push.
 
 **Cost.** Rooms: a message when somebody asks and one to everybody when the queue changes, about 11 of each a game in a middling room. Six more
@@ -267,7 +274,7 @@ on a real drive, with a punt, a fumble, a safety, a half that cuts it short; the
 a break named by phones that heard of an ask at different times opens once; nobody behind is told who asked later.
 
 **In what order.** (1) The picker, the kinds and the chips, in both places: built. (2) Ask, in rooms: built.
-(3) Ask, in the group's, with own pace. Each can go live by itself.
+(3) Ask, in the group's, with own pace: built. Each can go live by itself.
 
 ## 7. What was wrong today, found on the way
 
@@ -294,7 +301,8 @@ Basketball, baseball and hockey: the queue would be the same, and the breaks and
 | `ask-line.ts` | Who's next in the line of people asking. The rooms' Worker reads it as well |
 | `ask-pace.ts` `PaceAsks`, `theirTurn` | What a sport has to say for people to ask in it, and what comes up at a break with somebody waiting |
 | `ask-words.ts` | Every word about who asked, by name or by how many |
-| `new/sports/midgame/ask.tsx` | The list in Ask, and yours while it's waiting: a room's and the group's |
+| `new/sports/midgame/ask.tsx`, `asking.tsx` | Ask's button and its sheet, yours while it's waiting, and whose a question is: a room's and the group's from the same files |
+| `ask-couch.ts`, `new/sports/midgame/asks.ts`, `couch-ask.tsx` | The group's own: its line for people at different places in the game, and that on its page |
 
 **Football's own:**
 
@@ -338,6 +346,32 @@ saved by.
 - Looked at with 2, 6, 12, 40 and 100 in it: `scripts/dev-test/ask-look.js`. Checked: `tests/rooms-ask.test.js` (the line, and everything somebody could do to it), `tests/ask-anybody.test.js` (what a phone
   makes of it), `tests/rooms-ask-night.test.js` (whole games).
 
+**Asking, as built on a couch**
+
+- The button, the sheet and every word of it are the room's. It's beside "Tell your friends", as wide as in a room.
+- **The chip** was "2 before yours", edge to edge. It's "Yours next", "Yours 3rd", "Yours later"; with none of yours waiting, "Theo asks" where the name's eight letters or fewer, and otherwise what it
+  said before. How long you've left on one that's open comes before any of them.
+- **One person there**: theirs is next, always, and the two bots answer it. **Two, an hour apart**: each one's comes up once, for whichever gets to the break first, and the other meets it there.
+- **Whoever asked has gone**: shut it, or not been heard from in two minutes. Theirs waits out of the line and is where it was if they're back. Others who wanted the same one still have it. One that's
+  come up already stays.
+- Up to twelve there it's names and faces. Past that it's how many, as in a room, with three faces where three or more want it.
+- There's none in *Just me*, for somebody who's only looking at the couch or came by a game's letters, before the kickoff, or in a sport that hasn't said what can be asked in it.
+- The quiet line to whoever's ahead ("Hank asked one at the 2nd quarter") isn't built. They're asked his, with his name on it, and there'd be nothing to do about a line.
+- Looked at with 2, 6, 12 and 14 on it, one of them twenty minutes behind: `scripts/dev-test/couch-ask-look.js`. Checked: `tests/couch-asks.test.js` (one live, one twenty minutes behind, one who
+  starts tomorrow).
+
+### Putting a couch's asking out, and putting it back
+
+**Out:** the database first (migration 0580: one new table, nothing that was there is touched), then the site. A release does it in that order by itself.
+
+| The page | The site | What happens |
+|---|---|---|
+| Yesterday's | New | The night it had yesterday, and no Ask. One that a friend asked for comes up on it as any question does, without the face, and its answer counts. If it gets to a break first and answers ours there, that's the break's question, and the friend's waits for the next |
+| Today's | Yesterday's | No Ask, and nothing said of one |
+
+**Back:** the site, by `rollback.sh`. The table can stay: nothing from before reads it. What's been asked and answered stays right. One thing: a question that somebody asked for can lean to 75, and the
+site before takes none past 67, so one that's open at that very moment can't be answered by anybody who hasn't yet.
+
 ### Putting people asking out, and putting it back
 
 **Out:** the rooms' Worker first, then the site. No migration.
@@ -376,5 +410,5 @@ Their answers go with them; that couch's night keeps its other questions and the
 
 ## Seen in the pictures, for the build
 
-- The couch's "2 BEFORE YOURS" touches both edges of its chip, at every width: "2 TO GO", or smaller.
+- The couch's "2 BEFORE YOURS" touched both edges of its chip, at every width. Mended: "YOURS 3RD".
 - At 360 "Whoever's gone longest without one goes next" left "next" alone on a second line. Mended: a sheet's line breaks evenly.

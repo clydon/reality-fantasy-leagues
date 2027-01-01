@@ -1,7 +1,7 @@
 "use client";
 
 import { noteCalled } from "@/lib/game/cast-name.js";
-import { hashKey, keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { hashKey, keepPreviousData, notifyManager, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
@@ -639,6 +639,18 @@ export function useSpace(seasonId: string, couchId: string | null, enabled = tru
   });
   noteCalled(q.data?.called);
   return q;
+}
+
+const notAsked = () => () => {};
+/** Where you are on a show is still what this phone kept (kept-reads.tsx), and the server hasn't said since: what it says may be from before the last thing you did. `null` asks nothing. */
+export function useSpaceKept(seasonId: string | null): boolean {
+  const cache = useQueryClient().getQueryCache();
+  return useSyncExternalStore(
+    // (Batched, as the library's own are: the cache speaks while something else is being drawn.)
+    seasonId ? (l) => cache.subscribe(notifyManager.batchCalls(l)) : notAsked,
+    () => !!seasonId && cache.findAll({ queryKey: ["new-design", "space", seasonId] }).some((q) => q.state.isInvalidated && q.state.status === "success" && q.getObserversCount() > 0),
+    () => false
+  );
 }
 
 /** Your games on a show that are on (GET /api/seasons/[id]/games?running=1): moves, tables, rules and cast, as far as you've seen.
@@ -1932,7 +1944,9 @@ const couchListeners = new Set<() => void>();
 
 function readCouch(): string | null {
   try {
-    return localStorage.getItem(COUCH_KEY);
+    const kept = localStorage.getItem(COUCH_KEY);
+    // ("1" is no couch: for a week of December the rooms' "is there a couch" was kept under this name too, lobbies.ts.)
+    return kept === "1" ? null : kept;
   } catch {
     return null;
   }
@@ -3973,6 +3987,7 @@ export type { MakeOptions, MakePlayer, MakeAgain, MakeLineGame } from "@/lib/ser
 import type { MakeOptions, MakeLineGame } from "@/lib/server/sports/make";
 import type { MakeAsk } from "@/lib/sports/make-game";
 import type { MidCall } from "@/lib/server/sports/midgame";
+import type { CouchAsks } from "@/lib/sports/ask-couch";
 export type { MidCall } from "@/lib/server/sports/midgame";
 
 /** Make a game's options (docs/PLAN-make-a-game.md step 4): the two teams' players with their averages, and the couch's Again. */
@@ -4430,19 +4445,38 @@ export function useWatching(couchId: string | null, league: string) {
 }
 
 /** The calls the app asks while the couch watches a game (server/sports/midgame.ts), as you may see them at your moment (`at()`: ms, null
- *  live, read as it asks). `every`: asked again that often (ms), or not. */
+ *  live, read as it asks), and what they've asked each other for. `every`: asked again that often (ms), or not. */
 export function useMidCalls(couchId: string | null, league: string, event: string, o: { at?: () => number | null; every?: number | false; on?: boolean } = {}) {
   const { at } = o;
   return useQuery({
     queryKey: midKey(couchId, league, event),
     queryFn: () => {
       const m = at?.() ?? null;
-      return get<{ calls: MidCall[] }>(`/api/sports/midgame?couch=${couchId}&league=${encodeURIComponent(league)}&event=${encodeURIComponent(event)}${m != null ? `&at=${Math.round(m)}` : ""}&v=2`);
+      return get<MidRead>(`/api/sports/midgame?couch=${couchId}&league=${encodeURIComponent(league)}&event=${encodeURIComponent(event)}${m != null ? `&at=${Math.round(m)}` : ""}&v=${MID_PAGE}`);
     },
     enabled: !!couchId && o.on !== false,
     staleTime: 10_000,
     refetchInterval: o.every ?? false,
   });
+}
+type MidRead = { calls: MidCall[]; /** (Not where nobody can ask: a sport that hasn't it, a server from before.) */ asks?: CouchAsks };
+/** What this page has of it (server/sports/midgame.ts PAGE, ASKS). */
+const MID_PAGE = 3;
+/** Ask the couch one, take yours back, or say that one of theirs has come up here. What there is then comes back, and stands in the read. */
+export type MidAsk = { ask: { kind: string; man?: string } } | { unask: true } | { come: { play: string; at: number; make: MakeAsk; want: string } };
+export function useMidAsk(couchId: string | null, league: string, event: string) {
+  const client = useQueryClient();
+  return useCallback(
+    async (what: MidAsk, moment: number | null): Promise<MidRead> => {
+      // (Where they are is their account's to say: told first where it hasn't heard.)
+      for (const f of moment == null ? [] : placeFirst(event)) await post(f.url, f.body);
+      const r = await post<MidRead>(`/api/sports/midgame?couch=${couchId}`, { league, event, v: MID_PAGE, ...what, ...(moment != null && { moment: Math.round(moment) }) });
+      await client.cancelQueries({ queryKey: midKey(couchId, league, event) });
+      client.setQueryData<MidRead>(midKey(couchId, league, event), r);
+      return r;
+    },
+    [client, couchId, league, event]
+  );
 }
 const midKey = (couchId: string | null, league: string, event: string) => ["new-design", "midgame", couchId, league, event];
 export interface MidAnswer {
@@ -4455,6 +4489,8 @@ export interface MidAnswer {
   alone?: boolean;
   /** Watching it live: when the call closed is the server's to say, not this phone's. */
   live?: boolean;
+  /** What it was asked for as, where it's somebody's (ask-couch.ts askId): whose it was goes with the first answer, if nobody's phone has got through to say so. */
+  want?: string;
 }
 /** Answer one, by way of what's kept till it's answered (src/new/outbox.ts): a tap in a dead zone, or just before the watch along's left, still
  *  counts. Its call as it stands goes in the read as it's in. */
@@ -4462,14 +4498,14 @@ export function useAnswerMidgame(couchId: string | null, league: string, event: 
   const client = useQueryClient();
   return useCallback(
     (body: MidAnswer, o: { ago?: number; had?: boolean } = {}): { key: string; done: Promise<MidCall> } => {
-      const { key, done } = outbox.put({ kind: "mid", slot: `mid:${couchId}:${event}:${body.play}`, url: `/api/sports/midgame?couch=${couchId}`, body: { league, event, v: 2, ...body, ...(!body.live && placeWaits(event) ? { stopped: true } : {}) }, first: body.live ? null : placeFirst(event), stands: !!o.had, ago: o.ago, note: { couchId, event, bet: body.bet ?? null } });
+      const { key, done } = outbox.put({ kind: "mid", slot: `mid:${couchId}:${event}:${body.play}`, url: `/api/sports/midgame?couch=${couchId}`, body: { league, event, v: MID_PAGE, ...body, ...(!body.live && placeWaits(event) ? { stopped: true } : {}) }, first: body.live ? null : placeFirst(event), stands: !!o.had, ago: o.ago, note: { couchId, event, bet: body.bet ?? null } });
       return {
         key,
         done: done.then((r) => {
           const call = r.call as MidCall | undefined;
           // (Another tab sent it: the next read has it.)
           if (!call) throw new Error("");
-          client.setQueryData<{ calls: MidCall[] }>(midKey(couchId, league, event), (was) => ({ calls: [...(was?.calls ?? []).filter((c) => c.id !== call.id), call].sort((a, b) => a.at - b.at) }));
+          client.setQueryData<MidRead>(midKey(couchId, league, event), (was) => ({ ...was, calls: [...(was?.calls ?? []).filter((c) => c.id !== call.id), call].sort((a, b) => a.at - b.at) }));
           return call;
         }),
       };

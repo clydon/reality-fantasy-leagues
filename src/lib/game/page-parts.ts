@@ -1,7 +1,7 @@
 import { leadOf } from "./modules";
 import { finaleNeed, type NeedSeat } from "./finale-need";
 import { has } from "./game-page/compile";
-import type { GameView } from "./game-view";
+import type { GameView, LineupMove } from "./game-view";
 import { askLine, firstName, num, plural, type GlanceM } from "./glance";
 import type { StageStep } from "./slide-rows";
 import { inShowWords, isOneNight, yourTeam } from "./show-words";
@@ -13,6 +13,14 @@ import { inShowWords, isOneNight, yourTeam } from "./show-words";
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const COUNT = ["no", "one", "two", "three", "four", "five", "six"];
 const andThen = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")}, then ${xs[xs.length - 1]}`);
+
+/** Fewer start in this one than usually do, never more than half of who's left (the spec's count.upTo): said where you set yours. `carried`: nobody's touched it, and its first ones play. `people`: what
+ *  the show calls them ("castaways"). */
+export function fewerWords(l: Pick<LineupMove, "slots" | "fewer">, carried: boolean, people: string): string | null {
+  if (!l.fewer) return null;
+  const says = (n: number) => COUNT[n] ?? num(n), one = l.slots === 1;
+  return `${says(l.slots).replace(/^./, (c) => c.toUpperCase())} start${one ? "s" : ""} tonight: only ${says(l.fewer.left)} ${people} are left.${carried ? ` ${one ? "Your first one plays" : `Your first ${says(l.slots)} play`} unless you change it.` : ""}`;
+}
 
 /** The line under a game's name: what you do, then how you win ("Start 3 each episode · first to 85 wins"), in every state. `slots`: how
  *  many your lineup starts, where the game's own number isn't known. `words`: the show's for its people and its groups. */

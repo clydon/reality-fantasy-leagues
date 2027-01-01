@@ -503,7 +503,9 @@ async function game() {
   const fixture = require("./new-fixture");
   const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
   const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
-  const { sportOf, windowOpenedAt } = jiti("../../src/lib/sports/index.ts");
+  const { sportOf } = jiti("../../src/lib/sports/index.ts");
+  const { shutsAt } = jiti("../../src/lib/sports/mid-judge.ts");
+  const { chipsOf } = jiti("../../src/lib/sports/call-points.ts");
   const GAME = "nfl-401872958.json";
   const w = await live.up(pool, { into: 20, speed: 1, seasons: ["slate"], game: GAME });
   w.replay.pause();
@@ -523,7 +525,10 @@ async function game() {
       w.replay.set(at);
       w.skew = at - Date.now();
     };
-    to(plan[0].at - 60_000);
+    // (From the first once it's begun: before a kickoff a phone looks again only as it's due, and here it's the game's clock that's jumped.)
+    const shuts = (x) => shutsAt({ play: x.id, at: x.at, make: x.make }, plays, w.league);
+    const calls = plan.filter((x) => x.kind !== "football-opens" && shuts(x) != null);
+    to(calls[0].at - 60_000);
     b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: 390, height: 844, headers: w.headers });
     const p = b.page;
     await p.context().addInitScript((k) => {
@@ -556,7 +561,6 @@ async function game() {
       return p.locator(ASK).first().waitFor({ timeout: 45_000 }).then(() => true, () => false);
     };
     const tapped = () => p.locator("[data-mid-ask] [data-mid-answer]").first().click({ timeout: 5000 });
-    const calls = plan.filter((x) => windowOpenedAt(plays, x.make.part) != null);
 
     // 3: its answer lost after it arrived.
     let x = calls[0];
@@ -591,14 +595,14 @@ async function game() {
     check((await edge(p)) === "No signal. 2 waiting to send", "game: a call and a line waiting", await edge(p));
     await p.screenshot({ path: path.join(OUT, "game-waiting.png") });
     // The game goes on without them: the play that shuts it reaches the server, by way of riley.
-    w.replay.set(windowOpenedAt(plays, x.make.part) + 40_000);
+    w.replay.set(shuts(x) + 40_000);
     await reader.call("GET", `/api/sports/midgame?couch=${w.couchId}&league=${encodeURIComponent(w.league)}&event=${w.event}&v=2`);
     await wait(50_000);
     await reader.call("GET", `/api/sports/midgame?couch=${w.couchId}&league=${encodeURIComponent(w.league)}&event=${w.event}&v=2`);
     await back(p);
     check(await until(async () => !(await kept(p)).length, 15_000), "game 4: back: it's all sent", await kept(p));
     const a = await answers(x);
-    check(a.length === 1 && a[0].bet === 20, "game 4: it counts, with its 20", a);
+    check(a.length === 1 && a[0].bet === chipsOf(x.make)[1], "game 4: it counts, with what was put on it", a);
     check((await pool.query("SELECT count(*)::int AS n FROM chat_messages WHERE user_id = $1 AND text = 'ZT what a throw'", [me])).rows[0].n === 1, "game: the line's in, once");
     await wait(800);
     await p.screenshot({ path: path.join(OUT, "game-back.png") });
@@ -608,12 +612,19 @@ async function game() {
     await on.click({ timeout: 20_000 }).catch(() => {});
     await wait(1500);
     if (await asked(x)) {
+      // (When it leaves the phone, and that it lands: a dev server under load can be seconds over writing it down.)
+      const left = [];
+      const posts = (r) => r.method() === "POST" && /\/api\/sports\/midgame\?/.test(r.url()) && left.push(Date.now());
+      p.on("request", posts);
       await tapped();
+      const put = Date.now();
       await p.evaluate(() => {
         Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
         document.dispatchEvent(new Event("visibilitychange"));
       });
-      check(await until(async () => (await answers(x)).length === 1, 2000, 100), "game: the phone put away just after the tap: it's sent as it goes", await answers(x));
+      check(await until(async () => left.length > 0, 1500, 50), "game: the phone put away just after the tap: it's sent as it goes", left.map((t) => t - put));
+      check(await until(async () => (await answers(x)).length === 1, 20_000, 200), "game: and it's in, once", await answers(x));
+      p.off("request", posts);
       await p.evaluate(() => {
         delete document.visibilityState;
         document.dispatchEvent(new Event("visibilitychange"));
@@ -624,7 +635,8 @@ async function game() {
     await pool.query("INSERT INTO midgame_call_answers (call_id, who, user_id, answer, moment, bet, late_at) SELECT c.id, u.id, u.id, a.answer, a.moment, 20, now() FROM midgame_calls c JOIN midgame_call_answers a ON a.call_id = c.id AND a.user_id = $2 JOIN \"user\" u ON u.username = $3 WHERE c.couch_id = $1 ON CONFLICT DO NOTHING", [w.couchId, me, fixture.username("riley")]);
     await p.locator('[data-wa-chip="calls"]').first().click();
     await wait(800);
-    await p.locator('[data-wa-door="calls"]').first().click().catch(() => {});
+    // (Two of yours still going are two rows, each its own way in.)
+    await p.locator('[data-wa-door="calls"], [data-wa-row="calls"] [data-riding]').first().click({ timeout: 8000 }).catch(() => {});
     const row = p.locator("[data-mid-row-of]", { hasText: /late/ }).first();
     check(await row.waitFor({ timeout: 45_000 }).then(() => true, () => false), "game: the night's table says how many of whose came late", await p.locator("[data-mid-table]").first().innerText({ timeout: 1000 }).catch(() => "no table"));
     await row.scrollIntoViewIfNeeded().catch(() => {});

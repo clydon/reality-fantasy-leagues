@@ -3668,6 +3668,10 @@ async function revealIn(p, r, k, dir, tag) {
   return { ok: beats.length > 0, beats, words, episode: k, via, ...(beats.length ? {} : { opened: (await textOf(p, "[role=dialog]:visible")).slice(0, 200) || null }) };
 }
 
+/** The reveal is on its last page: a slide that says so, or one of the night's own pages with the end's buttons under it. */
+const revealEnds = async (p) =>
+  (await p.locator('[aria-label="The reveal"] [data-night] [data-end]').count()) > 0 || /(: the last one|^Show every game)$/.test((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) || "");
+
 /** The reveal's beats as they play, each shot (`<prefix>-<i>-<beat>.jpg`), tapping on to the last: the beats' names, in order; each
  *  beat's words into `words` (by its name: the finale's checks read what a beat says). */
 async function stepBeats(p, dir, prefix, words = {}) {
@@ -3687,10 +3691,9 @@ async function stepBeats(p, dir, prefix, words = {}) {
     // The whole reveal's words, not only the beat's: own pace's reveal ends on a line under the stage ("Still 2nd of 4 · …").
     words[beat] = ((await textOf(p, '[aria-label="The reveal"]:visible')) || (await textOf(p, "[data-beat]"))).replace(/\s+/g, " ").trim();
     await E2E.shot(p, path.join(dir, `${prefix}-${i + 1}-${beat}.jpg`));
-    const stage = p.locator('[aria-label="The reveal"] [data-stage]');
-    if (/(: the last one|^Show every game)$/.test((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) || "")) break;
+    if (await revealEnds(p)) break;
     prev = beat;
-    await require("./browser").tapStage(stage).catch(() => {});
+    await require("./browser").tapStage(p.locator('[aria-label="The reveal"] [data-stage]')).catch(() => {});
   }
   return beats;
 }
@@ -3927,7 +3930,7 @@ function finaleChecks(r, add, eng, rv) {
   add("the finale's reveal plays", (rv.beats || []).length > 0, (rv.beats || []).join(" › ") || rv.why || "nothing played", "its beats");
   const words = rv.words || {};
   // (Its slide is left out where its winner's slide says it all: docs/design-round/your-night-spec.md.)
-  const game = Object.entries(words).find(([k]) => k === `slide-${r.leagueId}` || k.startsWith(`game-${r.leagueId}`));
+  const game = Object.entries(words).find(([k]) => k === `card-${r.leagueId}` || k === `slide-${r.leagueId}` || k.startsWith(`game-${r.leagueId}`));
   if (game) {
     const [, w] = game;
     // The night the winner is crowned everyone left goes out with a place: a team's best finisher heads the beat ("Aubry won it all",
@@ -3937,7 +3940,7 @@ function finaleChecks(r, add, eng, rv) {
     add("the finale's Outlast beat: your team's end, the winner no loss", best ? new RegExp(`${best.first}\\s+(won it all|finished ${best.place})`, "i").test(w) && !/\b0 of \d+ still in\b/i.test(w) : /\b0 of \d+ still in\b|went before the finale/i.test(w), said, best ? `${best.first} ${best.place === "1st" ? "won it all" : `finished ${best.place}`}` : `nobody of theirs in the finale (round e3o: "All ${eng.myTeam.length} went before the finale")`);
     add("the finale's Outlast beat: never \"Nobody else lost anyone\" the night it ended", !/Nobody else lost anyone/i.test(w), (/Nobody else lost anyone|[^.]{0,20}'s \w+ (won it all|finished \d+\w\w)[^.]{0,60}/i.exec(w) || [w.slice(0, 80)])[0], "each other seat's best finisher");
     if (eng.winnerOnTeam) add("the finale's Outlast beat: your castaway won it all", /won it all|\bWon\b/i.test(w), said, `${eng.winner} won it all`);
-  } else add("the finale's reveal has the Outlast game's beat", !!words[`winner-${r.leagueId}`], Object.keys(words).join(" › "), `a slide for the game, or its winner's (slide-${r.leagueId}, winner-${r.leagueId})`);
+  } else add("the finale's reveal has the Outlast game's beat", !!words[`winner-${r.leagueId}`], Object.keys(words).join(" › "), `a card for the game, or its winner's (card-${r.leagueId}, winner-${r.leagueId})`);
   const all = Object.values(words).join(" | ");
   // ("Tinkerer won", and under it "You were 4th · 52 points"; or "You won". In capitals, as it's drawn.)
   const [won, mine] = (eng.ending || "").split(" · "), nth = /\d+\w\w/.exec(mine || "")?.[0];
@@ -4642,7 +4645,7 @@ async function openExtras(r, dir) {
       await p.goto(`${BASE}/show/${r.season.seasonId}/tonight?page=reveal&ep=${k}`, { waitUntil: "domcontentloaded" });
       await settle(p, "[data-beat]", { timeout: 15000 });
       for (let i = 0; i < 12; i++) {
-        if (/(: the last one|^Show every game)$/.test((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) || "")) break;
+        if (await revealEnds(p)) break;
         await require("./browser").tapStage(p.locator('[aria-label="The reveal"] [data-stage]')).catch(() => {});
         await settle(p, null, { quiet: 300, max: 2000 });
       }

@@ -132,7 +132,7 @@ export const stageLinesOf = (show: ShowData, stages: GameView[]) =>
   stages.map((x, i) => ({
     key: x.leagueId,
     name: x.name.split(" · ").slice(-1)[0],
-    line: `${i && x.page.get === "draft" ? "Everyone drafts again · " : ""}${headLine(x, show.words.episode, x.lineup?.slots ?? null, { people: show.words.people.toLowerCase(), group: "group" }).replace(/^./, (c) => (i && x.page.get === "draft" ? c.toLowerCase() : c))}`,
+    line: `${i && x.page.get === "draft" ? "Everyone drafts again · " : ""}${headLine(x, show.words.episode, x.lineup?.fewer?.usual ?? x.lineup?.slots ?? null, { people: show.words.people.toLowerCase(), group: "group" }).replace(/^./, (c) => (i && x.page.get === "draft" ? c.toLowerCase() : c))}`,
   }));
 
 export function StagesPart({ steps, lines = [] }: { steps: StageStep[]; /** Before it's over: what each part is. */ lines?: { key: string; name: string; line: string }[] }) {

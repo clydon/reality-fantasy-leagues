@@ -25,13 +25,17 @@ import { seasonFor } from "./said-out";
 import { DEFAULT_RUNTIME_MIN, finalAtOf, seasonSchedules } from "./schedule";
 import type { ReadOnly } from "./read-only";
 import { archivedOf, gamesHere, listedOnly, viewWithCalls, wantsHere, type ArchivedGame, type GameHere, type GamesVia } from "./season-games";
-import { paceMarks, type MarkMemo } from "./own-pace-seats";
+import type { MarkMemo } from "./own-pace-seats";
 import { seasonFactsFor } from "./season-stats";
 import { accountsOn, stillToWatch } from "./still-to-watch";
 import { keepsAnswers, leagueAnswers, sheetNights, storedAnswers } from "./answer-points";
 import { remember } from "./sports/held";
 import { revealAnswers } from "./answers";
-import { leagueBingo } from "./bingo";
+import type { AskedNight, RevealFacts } from "@/lib/game/reveal-facts";
+import { callsOn, type NightCalls } from "./night-calls";
+import { cardsOf, stoodIn, watchedIn, type Stood, type ToldGame, type Watched } from "./reveal-cards";
+import { episodeBingo, leagueBingo } from "./bingo";
+import { FREE_KEY } from "@/lib/game/bingo";
 import { episodeCalls, leagueCalls } from "./calls";
 
 // A season's episodes and its one reveal, for the new design's show space (docs/PLAN-new-design.md step 2):
@@ -101,7 +105,7 @@ const catchingUpIn = (h: GameHere) => StateLogic.GhostLogic.isCatchingUp(h.state
 
 /** A Prediction Sheet's points around episode n and its nights, for the reveal (step A4 part 2); step C2 part 4c, a draft's own
  *  questions' lines around it (its table adds them); undefined for any other game. */
-async function revealSheet(h: GameHere, n: number): Promise<RevealSheet | undefined> {
+async function revealSheet(h: GameHere, n: number, late: Watched["late"]): Promise<RevealSheet | undefined> {
   if (!keepsAnswers(h.state)) return undefined;
   try {
     const o = { leagueId: h.game.leagueId, state: h.state, playerId: h.playerId, rows: h.answers ?? (await storedAnswers(h.game.leagueId)) };
@@ -111,8 +115,8 @@ async function revealSheet(h: GameHere, n: number): Promise<RevealSheet | undefi
     // The seat's own calls asked once (Outlast's "Who wins?"), so the finale's beat says how its call went (round e3o).
     const called = Object.fromEntries(o.rows.filter((r) => r.playerId === h.playerId && r.episode === 0 && typeof r.answer === "string").map((r) => [r.question, r.answer as string]));
     // Lane 5 (C39): a game of questions' answers that episode, for its slide (never a draft's own questions: its slide is its team's).
-    const answers = sheet && h.game.seasonId && !StateLogic.piecesOf(h.state).hasRoster && !StateLogic.piecesOf(h.state).hasActiveRoster ? await revealAnswers(h, h.game.seasonId, n).catch(() => undefined) : undefined;
-    return { was, now, nights, called, ...(answers?.answers.length ? { answers: answers.answers } : {}), ...(answers?.news ? { news: answers.news } : {}), ...(answers?.note ? { note: answers.note } : {}) };
+    const answers = sheet && h.game.seasonId && !StateLogic.piecesOf(h.state).hasRoster && !StateLogic.piecesOf(h.state).hasActiveRoster ? await revealAnswers(h, h.game.seasonId, n, late).catch(() => undefined) : undefined;
+    return { was, now, nights, called, ...(answers?.answers.length ? { answers: answers.answers } : {}), ...(answers?.news ? { news: answers.news } : {}), ...(answers?.note ? { note: answers.note } : {}), ...(answers?.asked ? { asked: answers.asked } : {}) };
   } catch (e) {
     // The mark has moved already: the reveal goes on without the sheet's points rather than failing.
     console.error(`[season-episodes] reveal sheet ${h.game.leagueId}:`, e);
@@ -120,25 +124,35 @@ async function revealSheet(h: GameHere, n: number): Promise<RevealSheet | undefi
   }
 }
 
-/** A game scored by the show's calls or by bingo lines (lane 5): its reads before and after the episode (outside its state), as its page
- *  reads them (season-games.ts viewWithCalls), so its slide's table counts them. */
-async function outsideSheet(user: SessionUser, seasonId: string, couchId: string | null, h: GameHere, n: number): Promise<RevealSheet | undefined> {
+/** Scored by the show's calls or by bingo lines, outside its own state. */
+function scoredOutside(h: GameHere): boolean {
   const p = StateLogic.piecesOf(h.state);
-  const calls = p.hasCalls && !StateLogic.pickEmCallsOn(h.state);
-  if (!p.hasBingo && !calls) return undefined;
+  return p.hasBingo || (p.hasCalls && !StateLogic.pickEmCallsOn(h.state));
+}
+/** One of those as it stood at a mark. */
+function outsideAt(user: SessionUser, seasonId: string, couchId: string | null, h: GameHere, mark: number) {
   // The game's own couch, as its page reads it (season-games.ts): the link's was often none, and with nobody to agree with your own
   // ticks settled alone, so the slide said 28 lines and the page 21 (lane 8 part 1).
-  const couch = h.game.couchId ?? couchId;
-  const at = (mark: number) => {
-    const o = { state: h.state, couchId: couch, seasonId, playerId: h.playerId, userId: user.id, mark, userOf: h.userOf };
-    return (p.hasBingo ? leagueBingo(o) : leagueCalls(o)).catch(() => null);
-  };
-  const [was, now, said] = await Promise.all([at(n - 1), at(n), calls ? callsSaid(user, seasonId, couch, n, h).catch(() => null) : null]);
+  const o = { state: h.state, couchId: h.game.couchId ?? couchId, seasonId, playerId: h.playerId, userId: user.id, mark, userOf: h.userOf };
+  return StateLogic.piecesOf(h.state).hasBingo ? leagueBingo(o) : leagueCalls(o);
+}
+
+/** A game scored by the show's calls or by bingo lines (lane 5): its reads before and after the episode (outside its state), as its page
+ *  reads them (season-games.ts viewWithCalls), so its slide's table counts them. */
+async function outsideSheet(user: SessionUser, seasonId: string, couchId: string | null, h: GameHere, n: number, late: Watched["late"]): Promise<RevealSheet | undefined> {
+  if (!scoredOutside(h)) return undefined;
+  const at = (mark: number) => outsideAt(user, seasonId, couchId, h, mark).catch(() => null);
+  const bingo = StateLogic.piecesOf(h.state).hasBingo, on = h.game.couchId ?? couchId;
+  const [was, now, said] = await Promise.all([
+    at(n - 1),
+    at(n),
+    (bingo ? episodeBingo(user, seasonId, on, n).then((b) => (b.squares.length ? { card: { words: b.squares.map((s) => (s.key === FREE_KEY ? "Free" : s.label)), waits: b.truth ? b.lines.waiting : 0 } } : null)) : callsSaid(user, seasonId, on, n, h, late)).catch(() => null),
+  ]);
   return now ? { was, now, nights: new Map(), ...(said ?? {}) } : undefined;
 }
 
 /** One game's part in the reveal of episode `n`, its last night saying who won only once everyone in it has watched (still-to-watch.ts). */
-async function partOf(h: GameHere, n: number, sheet: RevealSheet | undefined): Promise<RevealPart | null> {
+async function partOf(h: GameHere, n: number, sheet: RevealSheet | undefined, { marks, late }: Watched, { held }: Stood): Promise<RevealPart | null> {
   const view = StateLogic.spanView(StateLogic.GhostLogic.viewFor(h.state, h.playerId, n));
   const over = StateLogic.piecesOf(h.state).hasBingo ? !!sheet?.now?.ended : StateLogic.gameOver(view);
   const waits = !over
@@ -147,8 +161,31 @@ async function partOf(h: GameHere, n: number, sheet: RevealSheet | undefined): P
       ? sheet.now.waiting.length > 0
       : (await stillToWatch({ full: h.state, view, through: n, seasonId: h.game.seasonId, accounts: () => accountsOn(h.game.leagueId) }).catch(() => [])).length > 0;
   // Head to head: a game isn't a win until both have watched it. (Marks that can't be read: nothing's said to wait, and who somebody starts stays theirs.)
-  const marks = StateLogic.MatchupLogic.on(h.state) ? await paceMarks(h.game.leagueId, h.state).catch(() => null) : null;
-  return revealIn(h.ref, h.state, h.playerId, n, h.userOf, sheet, waits, marks);
+  return revealIn(h.ref, h.state, h.playerId, n, h.userOf, sheet, waits, StateLogic.MatchupLogic.on(h.state) ? marks : null, late, held);
+}
+
+/** Your calls of the night, which the reveal goes on without when they can't be read. */
+const called = (user: SessionUser, seasonId: string, couchId: string | null, n: number, told: ToldGame[]) =>
+  callsOn(user, seasonId, couchId, n, told).catch((e) => {
+    console.error(`[reveal] calls ${seasonId} ${n}:`, e);
+    return null;
+  });
+
+/** One of your games that night, with who in it has watched it, for its part and its card (reveal-cards.ts). Null with nothing of it to tell. */
+async function toldOf(user: SessionUser, seasonId: string, couchId: string | null, h: GameHere, n: number, memo?: MarkMemo): Promise<ToldGame | null> {
+  const watched = await watchedIn(h, n, memo);
+  const at = async (mark: number) =>
+    keepsAnswers(h.state) ? leagueAnswers({ leagueId: h.game.leagueId, state: h.state, playerId: h.playerId, rows: h.answers ?? (await storedAnswers(h.game.leagueId)), mark }) : scoredOutside(h) ? outsideAt(user, seasonId, couchId, h, mark) : undefined;
+  const [sheet, stood] = await Promise.all([
+    revealSheet(h, n, watched.late).then((s) => s ?? outsideSheet(user, seasonId, couchId, h, n, watched.late)),
+    // (Where they've got to can't be read: where they stood before tonight, and nothing said of how far.)
+    stoodIn(h, n, watched.late, at).catch((e): Stood => {
+      console.error(`[reveal] standing ${h.game.leagueId}:`, e);
+      return { held: new Map(), told: new Set() };
+    }),
+  ]);
+  const part = await partOf(h, n, sheet, watched, stood);
+  return part && { h, part, sheet, watched, stood };
 }
 
 /** One of your games' part in the reveal of an episode you've seen, for the bell (push-events.ts; lane 7 part 14): the slide's own read, your
@@ -157,15 +194,15 @@ export async function nightPart(user: SessionUser, seasonId: string, leagueId: s
   const { here } = await gamesHere(user, seasonId, null, null, leagueId);
   const h = here.find((x) => x.game.leagueId === leagueId);
   if (!h || (h.mark !== null && h.mark < n)) return null;
-  const part = await partOf(h, n, (await revealSheet(h, n)) ?? (await outsideSheet(user, seasonId, null, h, n)));
-  return part && { part, view: StateLogic.GhostLogic.viewFor(h.state, h.playerId, n), playerId: h.playerId };
+  const told = await toldOf(user, seasonId, null, h, n);
+  return told && { part: told.part, view: StateLogic.GhostLogic.viewFor(h.state, h.playerId, n), playerId: h.playerId };
 }
 
 /** Your calls on an episode for its slide (lane 8 part 1: Weekly Calls showed a table and not one of your calls): what each asked, what you
  *  said, right or not, who else said the same, and the night's news ("2 of 2 right"). Null when you made none. */
-async function callsSaid(user: SessionUser, seasonId: string, couchId: string | null, n: number, h: GameHere): Promise<Pick<RevealSheet, "answers" | "news"> | null> {
+async function callsSaid(user: SessionUser, seasonId: string, couchId: string | null, n: number, h: GameHere, late: Watched["late"]): Promise<Pick<RevealSheet, "answers" | "news" | "asked"> | null> {
   const d = await episodeCalls(user, seasonId, couchId, n);
-  const seats = new Set(h.state.players.map((p) => h.userOf(p.id)).filter(Boolean));
+  const seats = new Set(h.state.players.filter((p) => !late.has(p.id)).map((p) => h.userOf(p.id)).filter(Boolean));
   const short = (o: { label: string; goesBy?: string }) => calledOf({ name: o.label, goesBy: o.goesBy });
   const answers = d.questions.flatMap((q) => {
     const mine = d.mine[q.key];
@@ -179,10 +216,23 @@ async function callsSaid(user: SessionUser, seasonId: string, couchId: string | 
     const rule = mark === "wrong" ? was : mark === "off" ? (v as { why: string }).why : mark === "open" ? "Still to settle" : null;
     return [{ ask: q.what ? `${q.what}?` : q.lead, said: q.kind === "yesno" ? (said?.label ?? mine) : said ? short(said) : "Answered", photo: said?.photo ?? null, mark, payoff: mark === "right" ? "+1" : "", amount: mark === "right" ? "+1" : null, ...(rule ? { rule } : {}), ...(also.length ? { also } : {}) }];
   });
-  if (!answers.length) return null;
+  // Everybody's, for its card: what each said, and nothing of whoever hasn't watched.
+  const asked: AskedNight = { asks: [], by: {}, guessed: [], cast: {}, covered: {} }, seatOf = new Map(h.state.players.map((p) => [h.userOf(p.id), p.id]));
+  const outAt = (id: string) => { const c = h.state.castaways.find((x) => x.id === id), e = c?.status === "eliminated" ? h.state.episodes.find((x) => x.id === c.exitEpisodeId)?.number : undefined; return e !== undefined && e <= n ? e : undefined; };
+  for (const q of d.questions) {
+    const v = d.verdicts?.[q.key] ?? null, say = (x: string) => { const o = q.options.find((y) => y.key === x), key = q.kind === "yesno" ? x : `${x}`, out = outAt(x); asked.cast[key] ??= { name: o ? (q.kind === "yesno" ? o.label : short(o)) : x, photo: o?.photo ?? null, ...(out !== undefined ? { out } : {}) }; return key; };
+    asked.asks.push({ id: q.key, ask: q.what ? `${q.what}?` : q.lead, was: v?.state === "known" ? v.right.map(say) : null, ...(v?.state === "off" ? { off: true as const } : {}) });
+    for (const p of [{ userId: user.id, calls: d.mine }, ...d.people.filter((x) => x.userId !== user.id && seats.has(x.userId))]) {
+      const seat = seatOf.get(p.userId), x = p.calls[q.key];
+      if (!seat || !x) continue;
+      const right = v?.state === "known" ? v.right.includes(x) : null;
+      (asked.by[seat] ??= []).push({ ask: q.key, ids: [say(x)], right, net: right ? 1 : 0 });
+    }
+  }
+  if (!answers.length) return asked.asks.length ? { asked } : null;
   const known = answers.filter((a) => a.mark === "right" || a.mark === "wrong");
   const right = known.filter((a) => a.mark === "right").length;
-  return { answers, ...(known.length ? { news: { head: known.length === d.questions.length ? `${right} of ${known.length} right` : `${right} right` } } : {}) };
+  return { answers, asked, ...(known.length ? { news: { head: known.length === d.questions.length ? `${right} of ${known.length} right` : `${right} right` } } : {}) };
 }
 
 /** What the episodes read takes of one of your games here: today's from the game read in full (todayItem), cards' from its card
@@ -518,6 +568,11 @@ export interface SeasonReveal {
   /** A slide a game (episode-view.ts slidesOf): each game's own lineup, part and table, in the page's order. Absent on a reveal kept
    *  from before (the reveal then draws its old beats). */
   slides?: RevealSlide[];
+  /** What everybody did in each of your games that night, for its card (reveal-facts.ts), in the same order: nothing of anybody's who hasn't watched it. A sport's games have none. Absent on a
+   *  reveal kept from before. */
+  cards?: RevealFacts[];
+  /** What you called while you watched, and how many of them everybody else who's watched had right (night-calls.ts); absent with none of yours. */
+  calls?: NightCalls | null;
   /** Each game of yours it's emptied a place in, to pick someone new for on the spot (replace.ts picksAfter): the slides after the games' own. */
   picks?: PickToMake[];
   /** Another episode whose results are in past this one. */
@@ -629,15 +684,16 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
   const told = nightTold(revealNight(user, seasonId, couchId, n));
   // The beats, from each game as it stands now (at the new mark): only games that have reached episode n.
   const { here } = await gamesHere(user, seasonId, couchId);
-  const parts = (await Promise.all(here.filter((h) => h.mark === null || h.mark >= n).map(async (h: GameHere) => partOf(h, n, (await revealSheet(h, n)) ?? (await outsideSheet(user, seasonId, couchId, h, n)))))).filter((p) => !!p);
+  // One marks memo across the night's games (each account's mark read once, as the archive's read does: the branch review).
+  const memo: MarkMemo = new Map();
+  const tales = (await Promise.all(here.filter((h) => h.mark === null || h.mark >= n).map((h: GameHere) => toldOf(user, seasonId, couchId, h, n, memo)))).filter((p) => !!p);
+  const parts = tales.map((t) => t.part), cards = cardsOf(tales, n), calling = called(user, seasonId, couchId, n, tales);
   if (!parts.length) throw new HttpError(400, "Nothing to reveal for that episode yet");
   const beats = revealAcross(parts);
   const stage = beats.stage;
   // Round 3: the night's games, the one-episode games that ended on n, as the archive keeps them.
   const once = here.filter((h) => (h.mark === null || h.mark >= n) && StateLogic.startEpisode(h.state) === n && StateLogic.lastEpisode(h.state) === n);
   const nights: ArchivedGame[] = [];
-  // One marks memo across the night's games (each account's mark read once, as the archive's read does: the branch review).
-  const memo: MarkMemo = new Map();
   for (const h of once) {
     try {
       const view = await viewWithCalls(user, seasonId, h, memo);
@@ -676,7 +732,7 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
     for (const e of evs) await remember(user.id, e.league as string, String(e.event_id)).catch(() => {});
   }
   const nextUp = latestIn(states) > n ? n + 1 : null;
-  const [schedules, summary, night] = await Promise.all([seasonSchedules([seasonId]), recapOf(seasonId, n), told]);
+  const [schedules, summary, night, calls] = await Promise.all([seasonSchedules([seasonId]), recapOf(seasonId, n), told, calling]);
   const schedule = schedules.get(seasonId);
   const finalAt = finalAtOf(schedule)(n);
   const aired = schedule?.episodes.find((e) => e.number === n);
@@ -694,6 +750,8 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
     games: beats.games,
     predictions: beats.predictions,
     slides: beats.slides,
+    cards,
+    ...(calls ? { calls } : {}),
     ...(replay ? {} : { picks: picksAfter(here, n) }),
     nights,
     table,
@@ -834,7 +892,7 @@ export async function catchUpReveal(user: SessionUser, seasonId: string, couchId
   // Its view still short of it, someone on your seat behind: said, never a success the control then offers again. Short of it for
   // where you are on the show (teamBehind) is no refusal.
   if (after.mark !== null && after.mark < n && (await teamBehind(user, after, n))) throw new HttpError(409, TEAM_BEHIND);
-  const part = await partOf(after, n, await revealSheet(after, n));
+  const part = (await toldOf(user, seasonId, couchId, after, n))?.part;
   const still = StateLogic.GhostLogic.isCatchingUp(after.state, after.playerId);
   return { episode: n, leagueId: h.game.leagueId, out: part?.out ?? [], game: part?.game ?? null, lineup: part?.lineup ?? null, next: still ? n + 1 : null };
 }
@@ -849,12 +907,12 @@ export interface CatchUpMany {
    *  slide with its opponent, its why and its table. Null when none moved. */
   night: PaceNight | null;
 }
-export type PaceNight = Pick<SeasonReveal, "title" | "airAt" | "stage" | "out" | "happened" | "lineup" | "games" | "predictions" | "table" | "slides" | "picks" | "summary">;
+export type PaceNight = Pick<SeasonReveal, "title" | "airAt" | "stage" | "out" | "happened" | "lineup" | "games" | "predictions" | "table" | "slides" | "cards" | "calls" | "picks" | "summary">;
 
-async function paceNight(seasonId: string, n: number, parts: RevealPart[], picks: PickToMake[]): Promise<PaceNight> {
-  const [schedules, summary] = await Promise.all([seasonSchedules([seasonId]), recapOf(seasonId, n)]);
+async function paceNight(user: SessionUser, seasonId: string, couchId: string | null, n: number, told: ToldGame[], picks: PickToMake[]): Promise<PaceNight> {
+  const [schedules, summary, calls] = await Promise.all([seasonSchedules([seasonId]), recapOf(seasonId, n), called(user, seasonId, couchId, n, told)]);
   const aired = schedules.get(seasonId)?.episodes.find((e) => e.number === n);
-  return { title: aired?.title ?? null, airAt: aired?.airAt ?? null, ...revealAcross(parts), picks, summary };
+  return { title: aired?.title ?? null, airAt: aired?.airAt ?? null, ...revealAcross(told.map((t) => t.part)), cards: cardsOf(told, n), ...(calls ? { calls } : {}), picks, summary };
 }
 
 /**
@@ -926,7 +984,8 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
   tellReveal(user.id, tell, n);
   const after = await gamesHere(user, seasonId, couchId);
   const reveals: CatchUpReveal[] = [];
-  const parts = new Map<string, RevealPart>();
+  const parts = new Map<string, ToldGame>();
+  const memo: MarkMemo = new Map();
   for (const id of ids) {
     if (failed.some((f) => f.leagueId === id)) continue;
     const a = after.here.find((x) => x.game.leagueId === id);
@@ -941,12 +1000,13 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
       failed.push({ leagueId: id, error: TEAM_BEHIND, retry: false });
       continue;
     }
-    const part = await partOf(a, n, (await revealSheet(a, n)) ?? (await outsideSheet(user, seasonId, couchId, a, n)));
-    if (part) parts.set(id, part);
+    const told = await toldOf(user, seasonId, couchId, a, n, memo);
+    const part = told?.part;
+    if (told) parts.set(id, told);
     const still = StateLogic.GhostLogic.isCatchingUp(a.state, a.playerId);
     reveals.push({ episode: n, leagueId: id, out: part?.out ?? [], game: part?.game ?? null, lineup: part?.lineup ?? null, next: still ? n + 1 : null });
   }
   // In the page's order, as the show's reveal has them.
   const inOrder = after.here.flatMap((h) => parts.get(h.game.leagueId) ?? []);
-  return { reveals, failed, night: inOrder.length ? await paceNight(seasonId, n, inOrder, picksAfter(after.here.filter((h) => parts.has(h.game.leagueId)), n)) : null };
+  return { reveals, failed, night: inOrder.length ? await paceNight(user, seasonId, couchId, n, inOrder, picksAfter(after.here.filter((h) => parts.has(h.game.leagueId)), n)) : null };
 }

@@ -428,7 +428,7 @@ function PicksHere({ ask, worth, answers }: { ask: string; worth: number; answer
 export function CallSwitches({ mid, league }: { mid: Midgame; league: string }) {
   return (
     <>
-      <OftenPick at={mid.often} league={league} onPick={setOften} />
+      <OftenPick at={mid.often} league={league} own={!!mid.asking} onPick={setOften} />
       {mid.priced && mid.asks && <FilterSwitch data="points" label="Points on calls" line={mid.counts ? "200 each game, and chips that add up" : "Off for you · you still answer, for the count"} on={mid.counts} onToggle={mid.togglePoints} />}
     </>
   );

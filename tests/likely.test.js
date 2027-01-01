@@ -3,7 +3,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { nameTimes, yesNoTimes, ticketTimes } = require("../src/lib/game/likely.js");
+const { nameTimes, likeliest, yesNoTimes, ticketTimes } = require("../src/lib/game/likely.js");
 
 test("a name pays by how many it could be", () => {
   assert.deepEqual([18, 13, 9, 6, 4, 3].map((of) => nameTimes({ of })), [9, 7, 4.5, 3, 2, 1.5]);
@@ -14,6 +14,18 @@ test("a name pays by how many it could be", () => {
   assert.deepEqual([5, 3, 2].map((of) => nameTimes({ of, last: true })), [1.3, 1.5, 2]);
   // A team out of two or three.
   assert.deepEqual([2, 3].map((of) => nameTimes({ of, team: true })), [1.9, 3]);
+});
+test("somebody who keeps doing it is less to name, and never more than how many it could be", () => {
+  const of = 14, pay = (times, seen, usual = 1) => nameTimes({ of, usual, best: likeliest({ times, seen, of, usual }) });
+  // Nothing to go by, or nobody twice: what it's always paid.
+  assert.equal(pay([], 0), 7);
+  assert.equal(pay([1, 1, 1, 0], 3), 7);
+  // Twice in three says a little; five of seven says a lot; nine of ten is nearly everybody's.
+  assert.deepEqual([pay([2, 1, 0], 3), pay([5, 2, 0], 7), pay([9, 1, 0], 10)], [5, 2.5, 1.7]);
+  // The more episodes say so, the surer: the same half of them.
+  assert.ok(pay([1, 1], 2) > pay([4, 4], 8) && pay([4, 4], 8) > pay([9, 9], 18));
+  assert.equal(nameTimes({ of: 3, best: 0.1 }), 1.5, "a record never pays more");
+  assert.equal(nameTimes({ of: 14, best: 2 }), 1.1, "nothing under 1.1");
 });
 test("a yes or no pays by how often it's happened", () => {
   assert.equal(yesNoTimes(0.5, true), 1.9);

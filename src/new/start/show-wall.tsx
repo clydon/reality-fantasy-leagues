@@ -62,7 +62,7 @@ export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFac
       lengths.flatMap((l) => {
         if (l.id !== len.id && !every) return [];
         const by = l.span.to === null ? verdicts : new Map(gm.galleryFor(pg, l.span as never).map((v) => [v.id, v as Verdict]));
-        const w = showWall({ bases, state: (id) => (forYou ? forYou(id, by.get(id), l.span) : by.get(id)), one: l.id === "next", each, own, playing, goes: pg.results, sip, story: pg.ctx.story === true });
+        const w = showWall({ bases, state: (id) => (forYou ? forYou(id, by.get(id), l.span) : by.get(id)), leads: gm.leadsHere(pg, l.span as never, input.ep), one: l.id === "next", each, own, playing, goes: pg.results, sip, story: pg.ctx.story === true });
         const words = (t: string) => say(t, input.nouns, true);
         const said = (ks: WallKind[]) => ks.map((k) => ({ ...k, name: words(k.name), line: words(k.line) }));
         return [[l.id, { ...w, kinds: said(w.kinds), typed: said(w.typed ?? []) }] as const];

@@ -68,7 +68,13 @@ async function goLive(p, w, clock = null) {
   await db.query("DELETE FROM sports_places WHERE league = $1", [w.league]);
   await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
   await p.evaluate(([k, c]) => (c ? localStorage.setItem(k, JSON.stringify(c)) : localStorage.removeItem(k)), [`gys-sport-clock:${w.league}:${w.event}`, clock]);
-  await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`, { waitUntil: "load" });
+  const to = `${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`;
+  // (A dev server that's still making the page drops the first ask for it.)
+  await p.goto(to, { waitUntil: "load", timeout: 90000 }).catch(async (e) => {
+    if (!/ERR_ABORTED/.test(e.message)) throw e;
+    await p.waitForTimeout(5000);
+    await p.goto(to, { waitUntil: "load", timeout: 90000 });
+  });
   const ready = p.locator("[data-sport-chat-input]");
   const pick = p.locator('[data-watch-other="live"]');
   // The view opens as a game to come until its first read says it's on.

@@ -300,7 +300,7 @@ function familyOf(g: GameView): Picture | null {
 function weekOf(w: LineupWeek, slots: number | null): PicWeek {
   const played = w.started.map((x): PicPerson => ({ id: x.id, points: x.points, ...(w.captain?.id === x.id ? { times: w.captain.times } : {}) }));
   const sat = w.bench.map((x): PicPerson => ({ id: x.id, points: x.points }));
-  const best = slots == null ? null : [...played, ...sat].map((x) => x.points).sort((a, b) => b - a).slice(0, Math.max(slots, played.length));
+  const best = slots == null ? null : [...played, ...sat].map((x) => x.points).sort((a, b) => b - a).slice(0, Math.max(w.plays ?? slots, played.length));
   const made = played.reduce((t, x) => t + x.points, 0);
   return { played, sat, total: w.total, left: best && sat.length ? Math.max(0, Math.round((best.reduce((t, x) => t + x, 0) - made) * 100) / 100) : 0, times: w.times ?? 1 };
 }

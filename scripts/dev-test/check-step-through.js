@@ -124,22 +124,31 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
   /** The slide on screen: its head, which it is, its words and the buttons under it; null with no reveal up. */
   const slide = (p) =>
     p.evaluate(() => {
-      const d = [...document.querySelectorAll('[role="dialog"]:not([aria-hidden="true"])')].find((x) => x.querySelector("[data-stage]"));
+      const d = [...document.querySelectorAll('[role="dialog"]:not([aria-hidden="true"])')].find((x) => x.querySelector("[data-stage], [data-night]"));
       if (!d) return null;
       const words = (e) => e?.innerText.replace(/\s+/g, " ").trim() ?? "";
       return {
-        head: words(d.querySelector("[data-reveal-head]")),
+        head: words(d.querySelector("[data-reveal-head], [data-night-head]")),
         beat: d.querySelector("[data-beat]")?.dataset.beat,
         busy: !!d.querySelector("[data-beat][aria-busy]"),
-        text: words(d.querySelector("[data-stage]")),
-        buttons: [...d.querySelectorAll("button:not([data-stage]):not([data-night-line])")].map(words).filter(Boolean),
+        text: words(d.querySelector("[data-stage], [data-night]")),
+        buttons: [...d.querySelectorAll("button:not([data-stage]):not([data-row-of]):not([data-col]):not([data-next]):not([data-back])")].map(words).filter(Boolean),
       };
     });
   /** The buttons that lead somewhere: without the bar's own and your GIF. */
   const ways = (x) => x.buttons.filter((b) => !/^(Skip|Skip all|Close)$|GIF|^Episode \d+$/.test(b));
   const epOf = (x) => Number(/EPISODE (\d+)/i.exec(x.head)?.[1]);
-  /** A tap at `x` of the slide's width, as a thumb's: at its top, clear of Your night's lines (each opens its own game's slide). */
+  /** A tap at `x` of the slide's width, as a thumb's: at its top. On one of the night's own pages it's Next, or Back. */
   const tap = async (p, x = 0.7) => {
+    if (await count(p, `${sheet} [data-night]`)) {
+      const by = p.locator(`${sheet} [data-night] ${x < 0.3 ? "[data-back]" : "[data-next]"}`).last();
+      // (Its last has the end's buttons: Reveal the next one where several were asked for, and nothing else here goes on by itself.)
+      const more = p.locator(`${sheet} [data-night]:not(:has([data-reveal-move])) [data-reveal-next]`);
+      if (await by.count()) await by.click();
+      else if (x >= 0.3 && (await more.count())) await more.first().click();
+      await p.waitForTimeout(550);
+      return;
+    }
     const b = await p.locator(stage).first().boundingBox();
     await p.mouse.click(b.x + b.width * x, b.y + 8);
     await p.waitForTimeout(550);
@@ -493,7 +502,7 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
       Y = (await fixture()).yachtSeasonId;
       let s = await tonight("sam", ids.survivorSeasonId);
       await inTurn(s.page, 5);
-      await through(s.page, 40, (x) => /2 of 2$/.test(x.head) && x.buttons.some((b) => /^Back to /.test(b)));
+      await through(s.page, 40, (x) => /2 of 2\b/i.test(x.head) && x.buttons.some((b) => /^Back to /.test(b)));
       await s.page.waitForTimeout(1500);
       const last = (await slide(s.page)).buttons.filter((b) => !/^Skip/.test(b));
       await shot(s.page, "end-last");
@@ -682,12 +691,12 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
         const x = await slide(p);
         all.push(x);
         asked += await count(p, "[data-watched-sheet]");
-        if (/2 of 2$/.test(x.head) && x.buttons.some((b) => /^Back to /.test(b))) break;
+        if (/2 of 2\b/i.test(x.head) && x.buttons.some((b) => /^Back to /.test(b))) break;
         await tap(p);
       }
-      check(all.every((x) => /EPISODE [45] [12] of 2$/i.test(x.head)), "play-2: every slide says which episode, and which of 2", all.map((x) => x.head));
+      check(all.every((x) => /EPISODE [45],? [12] of 2\b/i.test(x.head)), "play-2: every slide says which episode, and which of 2", all.map((x) => x.head));
       check(asked === 0 && s.reads.join() === "4,5" && (await follow("sam", ids.survivorSeasonId)).seen_through === 5, "play-2: on from Ep 4 to Ep 5 with a tap, nothing asked again, each written once", { asked, reads: s.reads });
-      const mid = all.find((x) => /1 of 2$/.test(x.head) && x.buttons.some((b) => /^Back to /.test(b)));
+      const mid = all.find((x) => /1 of 2\b/i.test(x.head) && x.buttons.some((b) => /^Back to /.test(b)));
       check(!!mid && mid.buttons.includes("Share") && mid.buttons.includes("Reveal Episode 5"), "play-2: Ep 4's end keeps Share and the way on", mid?.buttons);
       check(ways(all.at(-1)).filter((b) => !/Share/.test(b)).join() === "Back to ZT Survivor", "play-2: the last one ends on Back: Episode 6 is still to air", all.at(-1).buttons);
       check(errors(s).length === 0, "play-2: no page errors", errors(s).slice(0, 2));

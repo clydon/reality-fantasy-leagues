@@ -13,8 +13,10 @@ import { Chip } from "../../ui/chip";
 import type { Side } from "../live-strip";
 import { backWords, factOf, whyWords } from "./fact";
 import { surname } from "@/lib/sports/matchup-game";
+import { useAsker } from "./couch-ask";
 import { Fewer, RideRow } from "./night-parts";
 import { paceWords } from "@/lib/sports/ask-pace";
+import { howMany } from "@/lib/sports/ask-words";
 import { answersOn, Climb, Mark, NightTable, Plate, ShirtsContext, toChange } from "./parts";
 import { Table, type OnTable } from "./table";
 import { HOME_MS } from "./told";
@@ -66,7 +68,7 @@ export function MidPlate({ mid, sides, league, onCalls }: Shown & { onCalls: () 
       {shown && fewer && (
         <section aria-label={label} className="contents">
           <div className={`pointer-events-auto relative -ml-4 max-w-[560px] ${shown.leaving ? "tb-gone" : "motion-safe:animate-[mid-in_.42s_cubic-bezier(.16,1,.3,1)_both]"}`}>
-            <Fewer done={shown.phase === "fewest"} league={league} onLess={mid.askLess} onUndo={mid.askAll} />
+            <Fewer done={shown.phase === "fewest"} league={league} where={mid.asking ? "Ask" : undefined} onLess={mid.askLess} onUndo={mid.askAll} />
           </div>
         </section>
       )}
@@ -94,6 +96,8 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
   const told = phase === "result";
   const s = mid.standing;
   const shirts = useContext(ShirtsContext);
+  // One of the app's that somebody asked for: it's them over it, and their face where its picture would be.
+  const asker = useAsker(item, mid.meId);
   // Your bank has what it did once its chips are home, or gone (use-midgame.ts bank).
   useEffect(() => {
     if (!told) return;
@@ -120,9 +124,10 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
     <div {...(told ? { "data-mid-result": r?.right == null ? "off" : r.right ? "right" : "wrong" } : { "data-mid-ask": item.key, "data-mid-phase": phase, ...(by && { "data-mid-person": true }) })}>
       <Table
         id={item.key}
-        lead={by ? `${by.name}\u2019s call` : v.lead}
+        lead={by ? `${by.name}\u2019s call` : (asker?.lead ?? v.lead)}
         ask={by ? item.text : v.ask}
-        mark={<span ref={face} className="block">{by ? <Avatar id={by.id} name={by.name} size={40} /> : <Mark v={v} sides={sides} league={league} />}</span>}
+        mark={<span ref={face} className="block">{by ? <Avatar id={by.id} name={by.name} size={40} /> : (asker?.faces?.(40) ?? <Mark v={v} sides={sides} league={league} />)}</span>}
+        asker={asker?.faces?.(20)}
         middle={told && (v.track || s.both) ? <Climb v={v} s={s} league={league} mine={mine} tall /> : undefined}
         league={league}
         answers={answersOn(v, { odds: item.odds, sides, league, shirts })}
@@ -228,12 +233,20 @@ const yourSide = (w: MidStand) => {
   return a?.person || a?.team ? { ...w.item.view, person: a.person ?? null, and: undefined, team: a.team ?? null } : w.item.view;
 };
 
+/** The longest name there's room for on your night's line, with "asks the next one". */
+const NAME_MOST = 14;
 const minutes = (ms: number) => ((s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`)(Math.max(0, Math.ceil(ms / 1_000)));
-/** When to look back: how long the one that's up has, the soonest the next can come, and then only that it's at a break. */
+/** When to look back: how long the one that's up has; one of yours that's waiting, and where it is in the line; whose is next; the soonest the next can come, and then only that it's at a break. */
 export function nextWords(mid: Midgame): string | null {
   const n = mid.next;
+  // What's open comes first; then one of yours that's waiting, and where it is in the line.
+  const yours = mid.asking && mid.asking.shut !== "over" ? mid.asking.mine : null;
+  if (yours && n?.k !== "open") return yours.later ? "Yours comes up further on" : yours.ahead.length ? `Yours has ${howMany(yours.ahead.length)}` : "Yours is next";
   if (!n) return null;
   if (n.k === "open") return n.ms == null ? "A call’s open" : `${minutes(n.ms)} to answer`;
+  // Whose is next, by a name there's room for: never cut.
+  const who = mid.nextAsks?.names[0];
+  if (who && who.length <= NAME_MOST && (n.k === "at" || n.k === "break")) return `${who} asks the next one`;
   if (n.k === "at") return `Next call in ${minutes(n.ms)}`;
   // (A sport with two long rests says which.)
   if (n.part && n.k !== "none") return n.k === "half" ? `Next call after the ${n.part}` : `Next call in the ${n.part}`;
@@ -284,11 +297,12 @@ export function Riding({ mid, sides, league, onOpen }: Shown & { onOpen: () => v
 /** One of yours still going: what it is, how near or when it's known, and what's on it. */
 function Rides({ w, mid, sides, league, more, onOpen }: { w: MidStand; mid: Midgame; sides: Side[]; league: string; more: number; onOpen: () => void }) {
   const v = w.item.view;
+  const asker = useAsker(w.item, mid.meId);
   return (
     <RideRow
       flat
       id={w.item.key}
-      mark={<Mark v={yourSide(w)} sides={sides} league={league} size={32} />}
+      mark={asker?.faces?.(32) ?? <Mark v={yourSide(w)} sides={sides} league={league} size={32} />}
       title={v.title}
       climb={v.track || w.s.both ? <Climb v={v} s={w.s} league={league} mine={w.mine} /> : undefined}
       when={w.unsent ? "Waiting to send" : w.item.make ? waitWords(w.item.make, mid.plays) : v.short}

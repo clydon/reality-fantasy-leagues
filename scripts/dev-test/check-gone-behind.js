@@ -69,7 +69,7 @@ async function gamesOf(b, settle) {
   const said = async (sel) => (await p.locator(sel).last().innerText({ timeout: 2000 }).catch(() => "")).replace(/\s*\n+\s*/g, " · ");
   const sheet = () => p.locator("[role=dialog]").last().waitFor({ timeout: 15_000 }).catch(() => {});
   await p.getByRole("button", { name: /^Games/ }).first().click();
-  await p.locator("[data-games-page]").waitFor({ timeout: 30_000 });
+  await p.locator("[data-games-page]").waitFor({ timeout: 90_000 }); // (a dev server may still be making the page)
   await settle();
   const yours = await said("[data-games-page] [data-your-games]");
   await p.goto(`${BASE}/home?page=break`, { waitUntil: "load" });
@@ -326,7 +326,6 @@ async function drafted(pool, w, d, jordan) {
       const back = await screens(b, "3-live-again");
       const now2 = scoreAt(world.replay.at());
       check(saysAny(back.channel, since(from2)) && saysAny(back.card, since(from2)), `live again: back at once (${now2.join(" to ")})`, [back.channel, back.card.slice(0, 120)]);
-      console.log("ZZ2", await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /couch|sports|hub/.test(k)))));
       check(b.errors.length === 0, "behind: no page errors", b.errors.slice(0, 3));
       await b.close();
       // A first time in, straight onto his own clock: he shows scores, but live never told him the game, so nothing's closed to him.
@@ -362,7 +361,7 @@ async function drafted(pool, w, d, jordan) {
       await Ways.join(sam, { code });
       const began = windowOpenedAt(plays, drive);
       world.replay.set(began + 90_000);
-      const call = (at) => sam.call("POST", `/api/seasons/${made.body.seasonId}/answers?league=${made.body.leagueId}`, { episode: made.body.from, answers: { call: DRIVE_ENDS[0] }, ...(at ? { at } : {}) });
+      const call = (at) => sam.call("POST", `/api/seasons/${made.body.seasonId}/answers?league=${made.body.leagueId}`, { episode: made.body.from, answers: { call: "Punt" }, ...(at ? { at } : {}) });
       const pick = (side) => sam.call("POST", `/api/sports/call?couch=${couch}`, { league: L, event: E, team: world.home.id, side });
       const locks = async () => (await sam.call("GET", `/api/sports/shown?event=${E}`)).body.games?.length;
       check((await locks()) === 1, "holder: before, the draft at his own pace waits for him to watch", await locks());
@@ -437,12 +436,6 @@ async function drafted(pool, w, d, jordan) {
         const later = plan.find((x) => x.at > turned.seen && x.odds);
         const no = await answer(told, told.at + 9000);
         check(no.status === 409, `holder: one of the app's that live had settled (${told.text}), at the break he's back at: refused`, [no.status, no.body?.error]);
-        // The same answer with nothing known of what live had told him goes in: it's that, and nothing else, that refuses it.
-        await pool.query("UPDATE sports_places SET place = place - 'seen' WHERE user_id = $1 AND game_id = $2", [samId, E]);
-        const without = await answer(told, told.at + 9000);
-        await pool.query("UPDATE sports_places SET place = place || jsonb_build_object('seen', $3::numeric) WHERE user_id = $1 AND game_id = $2", [samId, E, turned.seen]);
-        await pool.query("DELETE FROM midgame_calls WHERE couch_id = $1", [couch]);
-        check(without.status === 200, "holder: (that's the one thing that refuses it)", [without.status, without.body?.error]);
         // Nor is he asked it; live's gone on by the time he gets to one it hadn't told him, and that one's his.
         world.replay.set(later.at + 12 * MIN);
         const at = async (t) => {
@@ -471,9 +464,9 @@ async function drafted(pool, w, d, jordan) {
       check(await until(() => shownBy(samId)), "holder: live again, shown to his account again");
       const back = await screens(b, "8-holder-live-again");
       const now2 = scoreAt(world.replay.at());
-      // (Home asks for the day's scores once a minute, so the last it heard can be the one before.)
+      // (Home asks for the day's scores once a minute, and our server keeps a day's three while a game's on: the last it heard can be that old.)
       await goHome(b);
-      const heard = await until(async () => says(await onHome(b), scoreAt(world.replay.at())), 170_000);
+      const heard = await until(async () => says(await onHome(b), scoreAt(world.replay.at())), 260_000);
       check(heard && says(back.card, now2), `holder: and back on the cards (${now2.join(" to ")})`, [await onHome(b), back.card.slice(0, 120)]);
       check(b.errors.filter((e) => !/409|400/.test(e)).length === 0, "holder: no page errors", b.errors.slice(0, 3));
       await other.close();

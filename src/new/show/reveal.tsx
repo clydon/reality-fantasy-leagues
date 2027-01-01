@@ -6,7 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
 import { gifGoes } from "@/lib/game/told-night";
 import { useGameDrill } from "./game-sheets";
-import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, type CatchUpReveal, type PaceNight, type PickToMake, type SeasonReveal } from "../data";
+import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, useSpaceKept, type CatchUpReveal, type PaceNight, type PickToMake, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
 import type { GameView } from "@/lib/game/game-view";
@@ -34,6 +34,10 @@ import { FateTag, Wedge } from "../ui/plate-parts";
 import { CaptainTag } from "../ui/captain";
 import { useStepEnd } from "./step-through";
 import { boxTitle } from "./tonight/words";
+import { nightOf as tellNight } from "@/lib/game/reveal-cards";
+import { gameMark } from "../ui/fold";
+import { NightPages } from "./night/night";
+import { duelSaid } from "./matchup/reveal-card";
 import { secondTap } from "../ui/busy";
 import { sentencesOf } from "@/lib/game/recap-text";
 import { resultWords, WinnerFaces } from "./whats-on";
@@ -270,7 +274,9 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
   // Nothing to play: back to the show under it, never a black screen with no way out. (Not on the server's own draw, which can't know what was
   // asked for: a page loaded again closed on that.)
   const mounted = useSyncExternalStore(noop, () => true, () => false);
-  const lost = mounted && page.open && (n == null || (keptAsk && whereKnown && !past));
+  // (What this phone kept of the show may be from just before you opened this: it closes on the server's word only.)
+  const keptYet = useSpaceKept(keptAsk ? seasonId : null);
+  const lost = mounted && page.open && (n == null || (keptAsk && whereKnown && !past && !keptYet));
   useEffect(() => {
     if (lost) page.close();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `page` is made anew each time it's drawn
@@ -700,7 +706,8 @@ function Beats({
   // The tap a swipe ends in is the swipe's, not a Next.
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
-  useEpisodeBingo(cards?.seasonId ?? null, cards?.couchId ?? null, r?.episode ?? null, !!cards?.leagues.size);
+  // (A reveal that carries its games' cards has your squares in them.)
+  useEpisodeBingo(cards?.seasonId ?? null, cards?.couchId ?? null, r?.episode ?? null, !!cards?.leagues.size && !r?.cards);
   const nights = (r?.nights ?? []).filter((a) => !stories?.all.includes(a.leagueId));
   const nightIds = new Set(nights.map((a) => a.leagueId));
   const open = stories?.open ?? [];
@@ -710,7 +717,7 @@ function Beats({
   // The picks it ends on, and the ones done with: picked, or left for later.
   const [came] = useState(() => Date.now());
   const [picked, setPicked] = useState<string[]>([]);
-  type Beat = { key: string; node: ReactNode; action?: ReactNode; pick?: PickToMake; duel?: boolean };
+  type Beat = { key: string; node: ReactNode; action?: ReactNode; pick?: PickToMake; duel?: boolean; /** One of the night's own pages (night/night.tsx): "list", "guesses", or a game's. */ page?: string };
   const finale = !!r?.out.some((o) => finishedAs(o));
   const night: Beat[] = r
     ? [
@@ -753,6 +760,20 @@ function Beats({
   const inAll = together && !league && !podiums.length ? runLines(together.nights) : [];
   // Where the lines are, and a tap on one.
   const linesAt = night.length + (r && gifs && !noGifs ? 1 : 0) + (nights.length ? 1 : 0);
+  // A show's: a list of your games, each one's card where something happened in it, and your guesses in one place (docs/design-round/reveal-and-bets-spec.md; the user's yes, 2027-01-01). A sport's keeps its slides.
+  const facts = league ? [] : (r?.cards ?? []).filter((c) => !nightIds.has(c.leagueId) && !open.includes(c.leagueId));
+  const duels = new Map(facts.length ? (r?.slides ?? []).flatMap((s) => (s.duel ? [[s.leagueId, duelSaid(s.duel)] as const] : [])) : []);
+  const tale = facts.length ? tellNight(facts, { n, episode, colour: (id, name) => gameMark(id, name).color, said: Object.fromEntries(duels), calls: r?.calls }) : null;
+  const games = tale && tale.cards.length > 1;
+  const turns: Beat[] = !tale
+    ? []
+    : [...(games ? ["list"] : []), ...tale.cards.filter((c) => c.news || !games || c.id === opened).map((c) => c.id)].map((page) => ({ key: page === "list" ? "list" : `card-${page}`, page, node: null }));
+  // (A game with a picture of its own: head to head's two sides.)
+  const own = Object.fromEntries(
+    (tale ? (r?.slides ?? []) : [])
+      .filter((s) => duels.has(s.leagueId))
+      .map((s) => [s.leagueId, <GameSlide key={s.leagueId} s={s} n={n} ends={over.has(s.leagueId)} />])
+  );
   const openLine = (id: string) => {
     if (swiped.current || secondTap()) return;
     setOpened(id);
@@ -760,6 +781,15 @@ function Beats({
   };
   const yours: Beat[] = !r
     ? []
+    : tale
+      ? [
+          ...(nights.length ? [{ key: "nights", node: <NightBeat r={{ ...r, nights }} episode={episodeName} /> }] : []),
+          ...turns,
+          ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
+          ...(inAll.length ? [{ key: "together", node: <YourNight run lines={inAll} title={`Episodes ${together!.from} to ${n}`} onOpen={null} /> }] : []),
+          ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} ended={podiums[0].ep(n)} all={allGames} /> }] : []),
+          ...asked.map((s) => ({ key: `asked-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} open /> })),
+        ]
     : hasSlides(r)
           ? [
               // Round 3: the night's one-episode games, ended tonight, one beat between them.
@@ -791,7 +821,11 @@ function Beats({
   const picks: Beat[] = !picking
     ? []
     : (r?.picks ?? []).map((p) => ({ key: `pick-${p.leagueId}`, pick: p, node: <PickBeat p={p} read={came} {...picking} tail={episode} done={atEnd || picked.includes(p.leagueId)} /> }));
-  const beats: Beat[] = [...night, ...(r && gifs && !noGifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []), ...yours, ...picks];
+  const before: Beat[] = [...night, ...(r && gifs && !noGifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []), ...yours, ...picks];
+  // It ends on your guesses; with none, on the list again, or on your one game's own card.
+  const beats: Beat[] = !tale ? before : tale.guesses.length && (games || tale.called) ? [...before, { key: "guesses", page: "guesses", node: null }] : before.at(-1)?.page && games ? [...before, { key: "list-end", page: "list", node: null }] : before;
+  const named = (b: Beat | undefined): string | null =>
+    !b ? null : b.page === "list" ? "All games" : b.page === "guesses" ? "Your guesses" : b.page ? (tale?.cards.find((c) => c.id === b.page)?.game ?? null) : b.pick ? "Somebody new" : b.key.startsWith("winner") ? "Who won" : b.key === "season" ? "Your season" : b.key === "together" ? `Episodes ${together!.from} to ${n}` : "What you said";
   const last = k >= beats.length - 1;
   const at = Math.min(k, beats.length - 1);
   if (going && r) {
@@ -809,8 +843,14 @@ function Beats({
   };
   const back = () => {
     if (going) return setGoing(null);
+    // From one of the night's pages, back to the list of them.
+    const list = beats.findIndex((b) => b.key === "list");
+    if (beats[at].page && beats[at].page !== "list" && list >= 0) {
+      setOpened(null);
+      setK(list);
+    }
     // From a slide its line opened, back to the lines.
-    if (opened && beats[at].key === `slide-${opened}`) {
+    else if (opened && beats[at].key === `slide-${opened}`) {
       setOpened(null);
       setK(linesAt);
     } else if (at > 0) setK(at - 1);
@@ -829,6 +869,8 @@ function Beats({
     // (Nothing to go on to until it's here: taps while it loaded used to skip the slides they never saw.)
     if (!r) return;
     if (pick) pickDone();
+    // (A quiet game opened from the list goes back there.)
+    else if (opened && beats[at].page === opened && !tale?.cards.find((c) => c.id === opened)?.news) back();
     else if (!last) setK(at + 1);
     else if (onNext) onNext();
     // The end's tap opens the rest of your games where the list was cut to the screen.
@@ -863,6 +905,16 @@ function Beats({
     if (cameOn) stage.current?.focus({ preventScroll: true });
   }, [cameOn]);
 
+  // One of the night's own pages: it has the whole screen, and its own way back and on.
+  const page = beats[at].page ?? null;
+  const openCard = (id: string) => {
+    if (secondTap()) return;
+    if (id === "guesses") return setK(beats.findIndex((b) => b.key === "guesses"));
+    const quiet = !tale?.cards.find((c) => c.id === id)?.news;
+    // (Its turn, or a place made for it among them: where they stand in the night is where they stand in `cards`.)
+    setOpened(quiet ? id : null);
+    setK(beats.findIndex((b) => b.key === "list") + 1 + (tale?.cards ?? []).filter((c) => c.news || c.id === id).findIndex((c) => c.id === id));
+  };
   const opening = beats[at].key === "open" && !going && !!art?.artUrl;
   // (A head to head's slide is longer than a screen and has its own to open, so it scrolls; a tap anywhere else on it still goes on.)
   const duel = !!beats[at].duel;
@@ -877,6 +929,34 @@ function Beats({
   useEffect(() => {
     if (stage.current) stage.current.scrollTop = 0;
   }, [at]);
+  if (page && tale)
+    return (
+      <div
+        data-beat={beats[at].key}
+        className="nd-beat min-h-0 flex-1"
+        onClickCapture={(e) => (e.target as Element).closest("[data-next], [data-back], [data-skip], [data-row-of], [data-end]") && secondTap() && (e.preventDefault(), e.stopPropagation())}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          if (e.key === "ArrowLeft") back();
+          else if (!last || onNext) on();
+        }}
+      >
+        <NightPages
+          // (Which episode this is, on every page, and which of how many in turn.)
+          night={run && run.of > 1 ? { ...tale, episode: `${tale.episode}, ${run.at} of ${run.of}` } : tale}
+          at={page}
+          own={own}
+          next={(p) => named(beats[beats.findIndex((b) => b.page === p) + 1])}
+          before={at > 0 || !!onPrev}
+          end={last ? <div data-end data-toast-floor className="flex flex-none flex-col gap-2.5 bg-background px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))] pt-3">{end}</div> : null}
+          onOpen={openCard}
+          onNext={on}
+          onBack={back}
+          onSkip={() => setK(beats.length - 1)}
+        />
+      </div>
+    );
   return (
     <>
       {art?.artUrl && (

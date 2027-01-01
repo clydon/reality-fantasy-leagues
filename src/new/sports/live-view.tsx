@@ -68,7 +68,7 @@ import { tableOf, topOf, type NightRow } from "@/lib/sports/call-points";
 import { lineOn } from "@/lib/sports/quick-football";
 import { PlayersCard, playersAt, playersSaid } from "./live-players";
 import { MidPlate, nextWords, Riding } from "./midgame/midgame";
-import { LineAt } from "./midgame/field-line";
+import { AskedLine, CouchAsk } from "./midgame/couch-ask";
 import { ShirtsContext, shirtsOf } from "./midgame/parts";
 import { midAnswers, nightOf, pointOf, useMidgame, type Midgame } from "./midgame/use-midgame";
 import { openMakeGame } from "./make-open";
@@ -856,9 +856,8 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const ranked = night.filter((r) => r.place != null).length;
   // Never ahead of your bank: a win still on its way up to it would say so by the place.
   const place = byPoints && ranked > 1 && you?.place && (you.bank == null || you.bank === mid.bank) ? ordinalOf(you.place) : null;
-  const callsNext = nextWords(mid);
   /** A line on the grass you've something on. */
-  const askedLine = mid.running.map((w) => (w.item.make ? lineOn(w.item.make, sides[1]?.id) : null)).find((x) => x != null);
+  const askedLine = mid.running.flatMap((w) => ((yard) => (yard == null ? [] : [{ item: w.item, yard }]))(w.item.make ? lineOn(w.item.make, sides[1]?.id) : null))[0];
   const picked = pickedSides(model);
   const playsCount = seenPlays.filter((p) => !p.final && p.text).length;
   const on = started && clock?.mode === "live" && !atEnd, inIt = !pass && !ended;
@@ -1056,7 +1055,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
             field={
               <div className="relative">
                 <SpotStrip sides={sides} plays={goes ? seenPlays.slice(0, seenPlays.findLastIndex((p) => !isStop(p)) + 1) : seenPlays} lines={st.lines} people={game.people} onField={setField} rest={{ sport: sportId, words: restWords, matchup: name }} />
-                {askedLine != null && seenPlays.length > 0 && <LineAt yard={askedLine} />}
+                {askedLine && seenPlays.length > 0 && <AskedLine {...askedLine} meId={mid.meId} />}
               </div>
             }
             end={null}
@@ -1580,6 +1579,8 @@ function LiveChat(p: {
           <EmojiButton input={sayBox} disabled={!says} onSay={(x) => say(x)} onGif={!p.just && !p.onLeave && room?.gifs ? () => setGifs(true) : undefined} onOpen={p.mid.setPanel} />
         )}
         </span>
+        {/* One of your own, for everybody here at the next break that's anybody's. */}
+        <CouchAsk mid={p.mid} league={p.league} />
         {(!p.onLeave || threads.length > 0) && <RedditButton threads={threads} open={panel !== null} onOpen={() => openPanel(panel ? null : "main")} />}
       </form>
     </>
