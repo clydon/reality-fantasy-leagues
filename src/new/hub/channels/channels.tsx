@@ -94,15 +94,15 @@ function OneGame({ one, h, home, hub }: { one: One; h: Hub; home: Home; hub: Cou
   return c ? <Page h={its} home={home} couch={null} hub={hub} sure waiting={false} /> : <ChannelsLoading />;
 }
 
-/** The football game that's on with company in it (sports/lobbies.tsx): your couch's, your team's, else the fullest. `room`: its place is kept till that's known. */
+/** The game that's on with company in it (sports/lobbies.tsx, lib/sports/lobbies.ts bandOf): your couch's, your team's, else the fullest. `room`: its place is kept till that's known. */
 type Band = { x: On | null; room: boolean; closed: boolean };
 const NO_BAND: Band = { x: null, room: false, closed: false };
 const NOBODY_IN: CouchHub["watching"] = [];
 const NO_MATCHES: Match[] = [];
 function useBand(sports: Sports | null, hub: CouchHub | undefined, now: number, me: string): Band {
   const mine = useMemo(() => new Set((sports?.teams ?? []).map((t) => `${t.league}|${t.id}`)), [sports]);
-  const { on, room, closed } = useOnNow(sports?.matches ?? NO_MATCHES, now, hub?.watching ?? NOBODY_IN, mine, me);
-  const x = on[0] ?? null;
+  const { band, closed } = useOnNow(sports?.matches ?? NO_MATCHES, now, hub?.watching ?? NOBODY_IN, mine, me);
+  const { x, room } = band;
   return useMemo(() => ({ x, room, closed }), [x, room, closed]);
 }
 
