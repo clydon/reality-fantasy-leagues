@@ -198,8 +198,9 @@ export function useMidgame(o: {
     if (on && over && couchId) void refetch();
   }, [on, over, couchId, refetch]);
   const input = usePromptInput({ league, game, plays, sides, matchup: o.matchup, calls: made.calls });
-  /** The game as live had told it by then. */
-  const toldPlays = useMemo(() => (toldTo && !live ? (game?.plays ?? []).filter((p) => !p.final && (playMoment(p) ?? Infinity) <= toldTo) : []), [toldTo, live, game]);
+  /** The game as live had told it by then. (By its plays, not the game: that's the one object from before it's read.) */
+  const toldOf = game?.plays;
+  const toldPlays = useMemo(() => (toldTo && !live ? (toldOf ?? []).filter((p) => !p.final && (playMoment(p) ?? Infinity) <= toldTo) : []), [toldTo, live, toldOf]);
   const all = useMemo(() => (on && !over ? questionsOf(input) : []), [on, over, input]);
 
   // ---- the clock it all runs on: a tick a second while the game does ----

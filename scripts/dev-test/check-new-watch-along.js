@@ -679,6 +679,12 @@ const MIN = 60_000;
         await pg.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 5000 });
       };
       const setTime = (b, value) => along.set(b.pg, value);
+      /** Nowhere in any episode of it, on the phone and on the server: opened again in the same hour, one goes straight back in. */
+      const afresh = async (pg, id, season) => {
+        await pg.goto(`${BASE}/offline.html`);
+        await pg.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("gys-watch") || k === "gys.in-hand").forEach((k) => localStorage.removeItem(k)));
+        await pool.query("DELETE FROM watch_sessions WHERE started_by = $1 AND season_id = $2", [id, season]);
+      };
       // Who's with them, in the head's line; and in its sheet, each with where they are.
       const withLine = async (pg) => (await pg.locator("[data-watch-head] [data-who]").innerText()).replace(/\s+/g, " ");
       const withWho = async (pg, name) => {
@@ -870,6 +876,8 @@ const MIN = 60_000;
       await started(rp, rp.locator('[data-start="stream"]'));
       await setTime(R, "2:20");
       check(await until(async () => (await serverClock("riley", 4)) >= 140), "riley starts Episode 4 and sets 2:20: her clock is kept on the server", String(await serverClock("riley", 4)));
+      // (He was in Episode 4 a moment ago, which goes straight back in: here he's somebody who hasn't started it.)
+      await afresh(pg, U.sam, sid);
       await pg.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
       if (await cardEl.waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
         await pg.waitForTimeout(800);
@@ -901,6 +909,11 @@ const MIN = 60_000;
       await pg.locator('[data-go-to="zt_nd_riley"]').click();
       await pg.waitForTimeout(600);
       if (await pg.locator("[data-with]").count()) await shut(pg);
+      // His television first: put where she is, and then on.
+      const putIt = (await pg.locator("[data-stopped]").innerText().catch(() => "")).replace(/\s+/g, " ");
+      check(/Put your TV at/i.test(putIt), "Go back: where to put his TV, and it waits for him", putIt);
+      await pg.waitForTimeout(700);
+      await pg.locator(`${layer} [data-go]`).click();
       const caught = Math.abs((await clockOf(pg)) - (await serverClock("riley", 4)));
       check(caught <= 15 && (await until(async () => /with you/i.test(await withLine(pg)))), "Go back: his clock to hers, with him", `${caught}s apart · ${await withLine(pg)}`);
       check(await until(async () => Math.abs((await serverClock("sam", 4)) - (await serverClock("riley", 4))) <= 15), "and the server keeps his where hers is");
@@ -1009,10 +1022,11 @@ const MIN = 60_000;
         await poWatch.scrollIntoViewIfNeeded();
         await X1.shot("previously-on");
         await poWatch.click();
-        await xp.locator(`${layer} [data-watch-start]`).waitFor({ timeout: 20_000 });
-        check(/page=watch/.test(xp.url()), "and it opens the watch along");
+        await xp.locator(`${layer} [data-watch-head]`).waitFor({ timeout: 20_000 });
+        check(/page=watch/.test(xp.url()), "and it opens the watch along, where he was in it");
       }
       // riley moves to the Traitors (a show alex doesn't follow): its own poster on Home says so.
+      await afresh(rp, U.riley, tsid);
       await rp.goto(`${BASE}/show/${tsid}/tonight?page=watch&ep=3`, { waitUntil: "load" });
       await started(rp, rp.locator('[data-start="stream"]'));
       check(await until(async () => (await pool.query("SELECT 1 FROM watch_sessions WHERE started_by = $1 AND season_id = $2", [U.riley, tsid])).rowCount === 1), "riley opens the Traitors' Episode 3");
