@@ -101,6 +101,8 @@ export interface PageFacts {
   scoreBy?: string | null;
   /** An Outlast in reverse (score.reverse): the earlier yours go home, the more they score. */
   reverse?: boolean;
+  /** Nobody picked twice (get.repeat cycle or never): said before the first pick, not once one's spent. Absent otherwise. */
+  fresh?: true;
   /** A game of questions' parlays (score.parlays, A9): each its questions and what being right on all of them multiplies (slice 6). */
   parlays?: { of: string[]; times: number }[] | null;
   /** Bounties (score.bounty): the points one vote-out moves, for the bounty block's head; null without bounties. */
@@ -312,6 +314,7 @@ export function compileGame(spec: Obj): GamePage {
       times: timesOf(sc.times),
       scoreBy: typeof sc.by === "string" ? sc.by : null,
       reverse: sc.reverse === true,
+      ...(gt.by === "pick" && (gt.repeat === "cycle" || gt.repeat === "never") ? { fresh: true as const } : {}),
       parlays: Array.isArray(sc.parlays) ? (sc.parlays as { of?: unknown; times?: unknown }[]).filter((x) => Array.isArray(x?.of)).map((x) => ({ of: (x.of as unknown[]).filter((y): y is string => typeof y === "string"), times: typeof x.times === "number" ? x.times : 2 })) : null,
       bounty: isObj(sc.bounty) && typeof sc.bounty.points === "number" ? { points: sc.bounty.points } : null,
       ...(isObj(sc.roles) ? { roles: { name: typeof sc.roles.name === "string" ? sc.roles.name : ROLES.name, count: num(sc.roles.count) ?? ROLES.count } } : {}),

@@ -1524,8 +1524,8 @@ function PickEntry(p: LeagueProps) {
   const gl = glanceOf(wg, { next: show.upNext?.number ?? null });
   const n = gl.now;
   const P = wg.pick!;
-  // The cycle said once under the head (A5, A23): never twice, or everyone back once you've used them all; nothing when nothing's used.
-  const usedLine = !P.blocked.length || P.finale ? null : P.blocked.some((b) => b.reason === "used") ? "Used ones can't be picked again" : P.blocked.some((b) => b.reason === "cycle") ? `${P.available.length} you haven't used · then everyone's back` : null;
+  // The cycle said once under the head (A5, A23): never twice, or everyone back once you've used them all; before the first, that they're spent.
+  const usedLine = P.finale ? null : !P.blocked.length ? (wg.page.facts.fresh && gl.main !== "ladder" ? "Once you've picked somebody, you can't pick them again." : null) : P.blocked.some((b) => b.reason === "used") ? "Used ones can't be picked again" : P.blocked.some((b) => b.reason === "cycle") ? `${P.available.length} you haven't used · then everyone's back` : null;
   // A game played on a card (objectives, weeks won): the card says what scores (docs/design-round/objectives-page.md).
   const card = wg.card?.next && wg.card.next.episode === P.episode ? wg.card.next : null;
   const rule = gl.main === "ladder" ? `Pick someone who ${wg.page.facts.waysOut ? `won't be ${wg.page.facts.waysOut}` : "stays"}. You can't repeat until you've used everyone: ${P.available.length} left this time round.` : card ? `${gl.design.value === "weeks" ? "Most goals wins the episode" : "Each goal counts once"} · pick ${P.each === 1 ? "who'll hit them" : `the ${P.each} who'll hit them`}` : P.each > 1 && !P.picks.length && n.state === "due" && !P.finale ? `They score what they do in ${epName(show.words, P.episode, "short")}.` : `Pick ${P.each === 1 ? "one" : P.each}. They score what they do in ${epName(show.words, P.episode, "short")}.`;

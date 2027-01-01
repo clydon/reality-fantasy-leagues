@@ -73,8 +73,8 @@ function headWords(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "teams">>
   const does =
     page.get === "pick"
       ? (f.each ?? 1) === 1
-        ? `Pick ${f.scoreBy === "survive" ? "who stays" : "someone"} ${each}`
-        : `Pick ${num(f.each!)} ${words.people} ${each}`
+        ? `Pick ${f.scoreBy === "survive" ? "who stays" : f.fresh ? "someone new" : "someone"} ${each}`
+        : `Pick ${num(f.each!)} ${f.fresh ? "new " : ""}${words.people} ${each}`
       : f.best && f.best !== f.each
         ? `Your best ${num(f.best)} count ${each}`
         : (slots ?? f.start)

@@ -47,6 +47,7 @@ async function people(pool, n, couch, season, through) {
 async function up(pool, app) {
   const { syncSeasonLeagues } = app.load("src/lib/server/season-decisions.ts");
   const { contextOf } = app.load("src/lib/game/question-choices.ts");
+  const { oftenOn } = app.load("src/lib/server/show-often.ts");
   const answers = app.load("src/lib/server/answers.ts");
   const world = JSON.parse(fs.readFileSync(".ui-atlas/every-show/world.json", "utf8"));
   for (const key of arg("on", "survivor").split(",")) {
@@ -56,7 +57,7 @@ async function up(pool, app) {
     const book = await answers.questionBook(w.seasonId, null, w.through);
     for (const n of arg("people", "6").split(",").map(Number)) {
       const who = await people(pool, n, w.couchId, w.seasonId, w.through);
-      const ctx = contextOf(book);
+      const ctx = { ...contextOf(book), often: await oftenOn(w.seasonId, w.through) };
       const pg = C.pageFacts({ ctx: { ...ctx, show: w.name, couch: n }, pack: { cast: cast.map((c) => ({ id: c.id, name: c.name })), stillIn: cast.length, episodes: { aired: from - 1, next: { number: from }, total: w.episodes } } });
       for (const kind of arg("kinds", "picks").split(",")) {
         const base = C.baseById(kind), spec = C.baseSpec(base, { from, to: null }, pg);
