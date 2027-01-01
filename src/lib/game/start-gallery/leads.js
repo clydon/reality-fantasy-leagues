@@ -20,6 +20,9 @@ const CUTS = 6;
 const AFTER_GOES = ['see', 'fantasy', 'h2h', 'draft', 'sheet', 'teams', 'lives', 'halves', 'confidence', 'coop', 'bank', 'seasonpred', 'guillotine', 'hat', 'bootorder', 'few', 'bounty', 'reverse', 'auction', 'cap', 'calls', 'solo', 'beatbot'];
 const AFTER_STAYS = ['see', 'fantasy', 'draft', 'teams', 'sheet', 'hat', 'guillotine', 'few', 'auction', 'seasonpred', 'bank', 'cap', 'solo', 'beatbot'];
 
+/** One night's, or two: the quickest first. */
+const NIGHT_ORDER = ['see', 'draft', 'few', 'picks', 'sheet', 'sip', 'bank', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
+
 /** Who each is for, in the few words under its name. */
 const FOR = {
   outlast: 'Pick once and forget it',
@@ -50,10 +53,10 @@ function leadsOf({ scores = true, goes = 1, most = true, pool = null, people = 2
   // (Nobody's counted them: as if there are enough.)
   const round = pool === null || pool >= EACH * people;
   const sides = people >= SIDES ? ['teams'] : [];
-  if (short) return { leads: [...(round ? [place('draft')] : sides.length ? [place('teams')] : []), place('see')], order };
+  if (short) return { leads: [...(round ? [place('draft')] : sides.length ? [place('teams')] : []), place('see')], order: NIGHT_ORDER };
   const late = nights !== null && nights <= LATE;
   const first = out && !late ? place('outlast', 'draft', 'few') : round || late ? place('draft', 'few', 'hat') : place(...sides, 'few', 'hat');
   return { leads: [first, place('picks'), late || !most ? place('h2h', 'fantasy') : place('fantasy', 'h2h')], order };
 }
 
-module.exports = { leadsOf, GOES };
+module.exports = { leadsOf, GOES, NIGHT_ORDER };

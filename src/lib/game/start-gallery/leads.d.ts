@@ -10,3 +10,4 @@ export interface Leads {
 }
 export function leadsOf(o: { scores?: boolean; goes?: number; most?: boolean; pool?: number | null; people?: number; nights?: number | null; picks?: 1 | 2; part?: string }): Leads;
 export const GOES: number;
+export const NIGHT_ORDER: string[];

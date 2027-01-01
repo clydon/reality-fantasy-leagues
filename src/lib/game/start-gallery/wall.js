@@ -4,6 +4,7 @@
 'use strict';
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ../game-spec/schema.js */
 const { KIND_GROUPS, KIND_LINES } = require('./menu.js');
+const { NIGHT_ORDER } = require('./leads.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 /** What people reach for first; the rest follow by group. ("What happens next?" is any show's, and a story's first: STORY_ORDER.) */
@@ -18,7 +19,6 @@ const NIGHT = {
   twist: { majority: ['1 min', 'Say what they’ll say'], coop: ['1 min', 'You vs the show'], host: ['3 min', 'You ask'], teams: ['5 min', 'Split into sides'], h2hpicks: ['10 sec', 'Pick vs pick'], bounty: ['5 min', 'Vote theirs out'] },
 };
 const NIGHT_GROUPS = [['quick', 'Quick'], ['team', 'Pick people'], ['bets', 'Bets'], ['twist', 'Twists']];
-const NIGHT_ORDER = ['see', 'draft', 'few', 'picks', 'sheet', 'sip', 'bank', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
 /** Room for a word or two more than under a small picture (menu.js KIND_LINES). */
 const LINES = { calls: 'Who goes, who’s safe', split: 'How the jury votes', majority: 'Say what they’ll say', bank: 'Bet on anything', few: 'Fantasy points', own: 'Ask anything' };
 /** A story's: what somebody can say of an episode nobody's written up yet, then whatever goes by the things somebody's added to count on it. (Trivia is on Tonight for every other show; here it's a game too, with so
