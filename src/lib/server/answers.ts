@@ -207,7 +207,7 @@ export interface QuestionView {
   bankCanAdd?: boolean;
   /** Step C6 part 2, a ticket: the questions it's built from, how many legs it takes, and its stake's winnings for each number of
    *  legs right from its least (answered { legs: [question ids], stake }, each leg your own answer to it there); null for any other. */
-  ticket: { of: string[]; min: number; max: number; pays: number[]; /** What its parts pay, multiplied: no `pays` of its own. */ likely?: true } | null;
+  ticket: { of: string[]; min: number; max: number; pays: number[]; /** What its parts pay, multiplied: no `pays` of its own. */ likely?: true; /** At the most, times what's on it. */ most?: number } | null;
   /** Step C7, a line of the game's card (a question on it, asked for each of its lines: `<id>.<n>`): the question it's from, and the
    *  moment it's about this window, in the league's rules' words; null for any other question. */
   /** Step C7 part 2: `waiting`, a card the bot chooses that isn't out yet (its moment and label null till then). */
@@ -726,7 +726,7 @@ const startedNow = (r: Read) =>
 function ticketView(q: Question): QuestionView["ticket"] {
   const t = Spec.ticketOf(q);
   if (!t) return null;
-  return { of: t.of, min: t.min, max: t.max, pays: t.payouts, ...(t.likely ? { likely: true as const } : {}) };
+  return { of: t.of, min: t.min, max: t.max, pays: t.payouts, ...(t.likely ? { likely: true as const, ...(t.most ? { most: t.most } : {}) } : {}) };
 }
 /** What a right stake pays, as the page has it: the question's own, or, by how likely it is, worked out for the episode it's for. */
 function oddsView(r: Read, q: Question, ep: number, v: Verdict | null): Pick<QuestionView, "odds" | "oddsOf" | "split"> {

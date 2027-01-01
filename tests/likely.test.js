@@ -24,4 +24,6 @@ test("a yes or no pays by how often it's happened", () => {
 test("a ticket pays its parts multiplied, ten times at most", () => {
   assert.equal(ticketTimes([3, 1.5]), 4.5);
   assert.equal(ticketTimes([9, 7]), 10);
+  // A game says its own most; one made before did not, and pays as it did.
+  assert.deepEqual([ticketTimes([9, 7], 8), ticketTimes([3, 1.5], 8), ticketTimes([9, 7], undefined)], [8, 4.5, 10]);
 });

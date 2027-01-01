@@ -324,7 +324,7 @@ export interface SpecQuestion {
   /** As askOf makes one of those: which episodes it's asked in. */
   when?: "teams" | "alone";
   /** C6 part 2, a ticket: the legs it takes (2 to the most it's built from), and its stake's winnings for each number of legs from 2. */
-  legs?: { min?: number; max?: number };
+  legs?: { min?: number; max?: number; /** Paying its parts multiplied (odds 'likely'): the most that comes to, times what's on it. Left out: as much as any bet (likely.js MOST). */ most?: number };
   pays?: number[];
   /** C7: true, a question on the game's card: asked for each of its lines, each line's moment settling it that episode (askOf makes
    *  them `<id>.1` to `<id>.<each>`). As askOf makes a line: its card's list and lines a week, its line (from 0), the question it's from. */
@@ -1066,10 +1066,10 @@ export function gameStarted(g: SportsGameFacts | null | undefined, now: number):
 export function ticketVerdict(q: Question, legs: { q: Question; v: Verdict | undefined; answers: { playerId: string; answer: unknown }[] }[], answers: { playerId: string; answer: unknown }[], facts?: AnswerFacts): Verdict;
 /** C6 part 2: a ticket a player builds from the game's other questions; its parts; its limits and defaults. */
 export function isTicket(q: unknown): boolean;
-export function ticketOf(q: Question): { of: string[]; min: number; max: number; pays: (n: number) => number; payouts: number[]; likely?: true } | null;
+export function ticketOf(q: Question): { of: string[]; min: number; max: number; pays: (n: number) => number; payouts: number[]; likely?: true; most?: number } | null;
 /** What a right bet returns, times what's on it (null: the pool's), and a ticket's with these parts (answers.js). */
 export function timesOf(q: Question, could: { of: number; last: boolean } | null | undefined, answer: unknown): number | null;
-export function ticketTimes(parts: { q: Question; could?: { of: number; last: boolean } | null; answer: unknown }[]): number;
+export function ticketTimes(parts: { q: Question; could?: { of: number; last: boolean } | null; answer: unknown }[], most?: number): number;
 export const MAX_TICKET_LEGS: number;
 export const MAX_PAYS: number;
 export const TICKET: { min: number };

@@ -63,7 +63,7 @@ test("All together: three names each, a third of you, and misses by how long it 
   const s = at(14);
   assert.deepEqual([s.ask[0].pick, s.score.saves], [3, "third"]);
   const lives = [8, 10, 14, 24].map((n) => at(n).score.lives);
-  assert.ok(lives.every((n, i) => n >= 2 && n <= 6 && (!i || n >= lives[i - 1])) && lives[3] > lives[0], `longer, more: ${lives}`);
+  assert.ok(lives.every((n, i) => n >= 2 && n <= 8 && (!i || n >= lives[i - 1])) && lives[3] > lives[0], `longer, more: ${lives}`);
   // On your own you miss more than a table does between you.
   assert.ok(made("coop", page({ couch: 1 })).score.lives >= made("coop", page({ couch: 6 })).score.lives);
   assert.equal(at(14, { from: 1, to: 1 }).score.lives, 1, "one night's can be lost");
@@ -97,7 +97,7 @@ test("a setting of Fantasy league: no lineups, your best three count", () => {
 test("a season twice as long has as many lives as there are, for the couch together alone", () => {
   const pg = page({ total: 26 });
   const s = made("coop", pg);
-  assert.equal(s.score.lives, 6, "never more hearts than fit a line");
+  assert.deepEqual([1, 2, 3, 4, 6, 12].map((couch) => made("coop", page({ total: 26, cast: 26, couch })).score.lives), [9, 9, 8, 8, 9, 9], "as many as make it about even, and never more hearts than fit a line");
   assert.ok(!C.check({ ...s, score: { ...s.score, lives: 11 } }, pg).ok);
 });
 

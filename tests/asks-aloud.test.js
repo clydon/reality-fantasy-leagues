@@ -15,7 +15,7 @@ test("who does it, as it's still to come, and as it was", () => {
     ["Won the Daily Challenge", "Who wins the Daily Challenge?", "Who won the Daily Challenge?"],
     ["Nominated for the Arena", "Who gets nominated for the Arena?", "Who got nominated for the Arena?"],
     ["First in the Technical Challenge", "Who comes first in the Technical Challenge?", "Who came first in the Technical Challenge?"],
-    ["Won the Star Baker", "Who is Star Baker?", "Who was Star Baker?"],
+    ["Won the Star Baker", "Who's Star Baker?", "Who was Star Baker?"],
     ["Dropped a bake", "Who drops a bake?", "Who dropped a bake?"],
     ["Accused at the Round Table and survived", "Who gets accused at the Round Table and survives?", "Who got accused at the Round Table and survived?"],
     ["Team won the Dinner Service", "Which team wins the Dinner Service?", "Which team won the Dinner Service?"],
@@ -32,7 +32,7 @@ test("a scorer's words as a friend would say them, by the words and never the sh
   const who = (label) => askOfMoment(label, "who");
   assert.deepEqual(
     ["Received praise from a charter guest", "Accompanied charter guests on an excursion", "Performed an entertainment act for charter guests", "Served as team captain", "Was promoted or appointed to a leadership position", "Received a reprimand or warning from the captain", "Was late reporting for an assigned duty", "Zero votes at Round Table", "Undertook a secret mission"].map(who),
-    ["Who gets praised by a guest?", "Who goes with the guests on an excursion?", "Who performs for the guests?", "Who is team captain?", "Who gets promoted?", "Who gets told off by the captain?", "Who is late for a shift?", "Who gets no votes at the Round Table?", "Who goes on a secret mission?"]
+    ["Who gets praised by a guest?", "Who goes with the guests on an excursion?", "Who performs for the guests?", "Who's team captain?", "Who gets promoted?", "Who gets told off by the captain?", "Who's late for a shift?", "Who gets no votes at the Round Table?", "Who goes on a secret mission?"]
   );
 });
 
@@ -102,7 +102,7 @@ test("an episode's yes or no is anybody's guess, and something they'd talk about
 test("nothing worth a yes or no: who it is, where there's always somebody; else there are two", () => {
   const RARE = M("rare", "Saved by a shield", 6);
   for (const id of ["bank", "sheet"]) {
-    for (const often of [null, { daily: 1, captain: 0.95 }]) assert.deepEqual(asks([DAILY, CAPTAIN], often, id), ["Who goes home?", "Who wins the Daily?", "Who is team captain?"]);
+    for (const often of [null, { daily: 1, captain: 0.95 }]) assert.deepEqual(asks([DAILY, CAPTAIN], often, id), ["Who goes home?", "Who wins the Daily?", "Who's team captain?"]);
     assert.deepEqual(asks([DAILY], null, id), ["Who goes home?", "Who wins the Daily?"]);
   }
   assert.deepEqual(asks([DAILY, RARE], { daily: 1, rare: 0.1 }), ["Who goes home?", "Who wins the Daily?"], "never who does what's hardly ever done");
