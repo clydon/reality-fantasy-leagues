@@ -6,6 +6,7 @@ import type { RevealSlide } from "@/lib/game/episode-view";
 import type { GoalRow, StageStep } from "@/lib/game/slide-rows";
 import { signed } from "@/lib/game/glance";
 import { Avatar } from "../ui/bars";
+import { CaptainTag } from "../ui/captain";
 import { Face } from "./parts";
 import { usePeopleLook } from "./people-look";
 
@@ -17,11 +18,14 @@ const first = called;
 export type Person = { id: string; name: string };
 
 /** A row's tile, 40 px: a face, else a word ("Yes"), else empty; `mark` a tick or a cross on its corner, landing in turn. */
-export function Tile({ photo, name, word = null, out = false, mark = null, at = 0, colour = null }: { photo?: string | null; name?: string | null; word?: React.ReactNode; out?: boolean; mark?: "right" | "wrong" | null; at?: number; colour?: string | null }) {
+export function Tile({ photo, name, word = null, out = false, mark = null, at = 0, colour = null, captain = null }: { /** Your captain: how many times over. */ captain?: number | null; photo?: string | null; name?: string | null; word?: React.ReactNode; out?: boolean; mark?: "right" | "wrong" | null; at?: number; colour?: string | null }) {
   return (
     <span className="relative size-10 flex-none">
       {name ? (
-        <Face src={photo ?? null} name={name} className={`size-10 rounded-[3px] ${out ? "grayscale" : ""}`} />
+        <span className="relative block size-10 overflow-hidden rounded-[3px]">
+          <Face src={photo ?? null} name={name} className={`size-10 ${out ? "grayscale" : ""}`} />
+          {captain && <CaptainTag times={captain} />}
+        </span>
       ) : (
         <b className="type-row grid size-10 place-items-center rounded-[3px] bg-secondary" style={colour ? { background: colour, color: "#0b0a10" } : undefined}>
           {word}

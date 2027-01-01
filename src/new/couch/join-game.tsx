@@ -15,6 +15,7 @@ import { Avatar } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { Btn, BtnLink } from "../ui/parts";
 import { BusyBits, useAction, type ActionState } from "../ui/busy";
+import { captainFirst, CaptainTray } from "../ui/captain";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face } from "../show/parts";
@@ -489,9 +490,21 @@ export function JoinStart({ door, game, inPlace, onJoined, noPlaying = false, la
             })}
           </div>
         )}
-        <Btn tone="must" wide className="sticky bottom-3 mt-4" data-join-confirm disabled={!need || team.length !== need} action={() => joinNow(start, team)} fail="That didn't go through. Try again." busyLabel="Joining…">
-          {team.length === need ? `Join with these ${need}` : `Pick ${need - team.length} more to join`}
-        </Btn>
+        {/* (On its own ground, over the faces' own buttons as they pass under it. In a page's card its sides are 14 px, a sheet's 16.) */}
+        <div data-join-foot className={`sticky bottom-0 z-[3] mt-4 bg-card pb-3 pt-2.5 ${inPlace ? "[--side:14px]" : ""}`}>
+          {!!o.captain && need > 1 && (
+            <CaptainTray
+              of={need}
+              times={o.captain}
+              captain={team[0] ?? null}
+              people={team.flatMap((id) => ((c) => (c ? [{ id, name: first(c.name), photo: c.photo }] : []))(o.pool.find((c) => c.id === id)))}
+              onPick={(id) => setTeam((t) => captainFirst(t, id))}
+            />
+          )}
+          <Btn tone="must" wide data-join-confirm disabled={!need || team.length !== need} action={() => joinNow(start, team)} fail="That didn't go through. Try again." busyLabel="Joining…">
+            {team.length === need ? `Join with these ${need}` : `Pick ${need - team.length} more to join`}
+          </Btn>
+        </div>
       </div>
     );
 

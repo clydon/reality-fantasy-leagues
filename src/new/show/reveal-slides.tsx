@@ -357,7 +357,7 @@ function Yours({ l, passes, moved = [] }: { l: NonNullable<RevealSlide["lineup"]
     <ul data-reveal-yours="rows" className="mt-5 grid gap-3 px-2.5">
       {people.length > 0 && <AlsoHead>{verb}</AlsoHead>}
       {l.starters.map((x) => (
-        <NightRow key={x.name} data="yours" tile={<Tile photo={x.photo} name={x.name} out={x.out} />} name={x.name} tag={x.tag} also={{ people: x.also ?? [], colour: look.colour }} verb={`${verb} by`} amount={signed(x.points)} tone={toneOf(x.points)}>
+        <NightRow key={x.name} data="yours" tile={<Tile photo={x.photo} name={x.name} out={x.out} captain={x.captain} />} name={x.name} tag={x.tag} also={{ people: x.also ?? [], colour: look.colour }} verb={`${verb} by`} amount={signed(x.points)} tone={toneOf(x.points)}>
           <Why items={x.items} most={most} />
         </NightRow>
       ))}

@@ -15,6 +15,7 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { isTabOf, useShow, type ShowData } from "./use-show";
 import { Avatar, useNow } from "../ui/bars";
+import { captainFirst, CaptainTag, scoresSay, useBackToStart } from "../ui/captain";
 import { FitLine, FitName } from "../ui/fit-line";
 import { Btn, BtnLink, EmptyState } from "../ui/parts";
 import { Recommended } from "../ui/recommended";
@@ -318,8 +319,9 @@ function YourSlots({ game, ids, needs, onFace, small = false }: { game: DraftGam
           {Array.from({ length: Math.max(game.size, ids.length) }, (_, k) => {
             const c = faces.get(ids[k]);
             return c ? (
-              <button key={k} type="button" data-slot-filled={c.id} data-door-cast={c.name} aria-label={`${c.name}: their season`} disabled={!onFace} onClick={() => onFace?.(c)} className="nd-press focus-visible:outline-2 focus-visible:outline-foreground">
-                <Face src={c.photo} name={c.name} title={c.name} className="size-11 rounded-[3px] bg-secondary text-xs" />
+              <button key={k} type="button" data-slot-filled={c.id} data-door-cast={c.name} aria-label={`${c.name}: their season`} disabled={!onFace} onClick={() => onFace?.(c)} className="nd-press relative overflow-hidden rounded-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
+                <Face src={c.photo} name={c.name} title={c.name} className="size-11 bg-secondary text-xs" />
+                {!!game.captain && k === 0 && <CaptainTag times={game.captain} />}
               </button>
             ) : (
               <span key={k} aria-hidden className="type-num grid size-11 place-items-center rounded-[3px] bg-card text-num-row text-muted-foreground">
@@ -346,7 +348,10 @@ function YourSlots({ game, ids, needs, onFace, small = false }: { game: DraftGam
           const c = faces.get(ids[k]);
           return c ? (
             <button key={k} type="button" className="nd-press min-w-0 text-left" data-slot-filled={c.id} data-door-cast={c.name} aria-label={`${c.name}: their season`} disabled={!onFace} onClick={() => onFace?.(c)}>
-              <Face src={c.photo} name={c.name} title={c.name} className="aspect-square w-full rounded-[3px] text-xs" />
+              <span className="relative block overflow-hidden rounded-[3px]">
+                <Face src={c.photo} name={c.name} title={c.name} className="aspect-square w-full text-xs" />
+                {!!game.captain && k === 0 && <CaptainTag times={game.captain} size={many ? "small" : "row"} />}
+              </span>
               {!many && (
                 <small className="mt-0.5 block text-badge text-muted-foreground">
                   <FitName px={11}>{nm.name(c.name)}</FitName>
@@ -1334,6 +1339,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
   const acting = forWho ?? game.you;
   const lockedHere = !forWho && youLocked;
   const shown = lockedHere ? (game.mine ?? []) : team;
+  const teamRow = useBackToStart<HTMLDivElement>(shown[0] ?? null);
   const faces = new Map(game.cast.map((c) => [c.id, c]));
   const waiting = game.seats.filter((s) => !game.locked.includes(s.playerId));
   // Whoever isn't in, you aside: past three of them, picking for one is a button and a list (l7-p18-twelve-shape.md T13).
@@ -1416,26 +1422,31 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
       )}
 
       {live && (
-        <div data-my-team className={`grid gap-[7px] px-4 pt-3 ${need > 5 ? "grid-cols-5" : need === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
+        // (More than five: one line that swipes, the sixth cut in half by the edge, as the captain's row is: ../ui/captain.tsx.)
+        <div ref={teamRow} data-my-team className={`gap-[7px] px-4 pt-3 ${need > 5 ? "flex snap-x scroll-px-4 overflow-x-auto overscroll-x-contain [scrollbar-width:none] *:flex-[0_0_calc((100%_-_19px)/5.5)] *:snap-start" : need === 5 ? "grid grid-cols-5" : "grid grid-cols-4"}`}>
           {Array.from({ length: need }, (_, i) => {
             const c = faces.get(shown[i]);
+            // The first is your captain (1186); a tap on another makes them it, and a tap on the captain is their card, as anybody's is in a game with none.
+            const makes = !!game.captain && !lockedHere && i > 0;
             return c ? (
               <button
                 key={i}
                 type="button"
                 data-slot={c.id}
-                data-door-cast={c.name}
-                onClick={() => setLooking(c)}
-                aria-label={c.name}
+                data-door-cast={makes ? undefined : c.name}
+                data-makes-captain={makes || undefined}
+                onClick={() => (makes ? setTeam(captainFirst(team, c.id)) : setLooking(c))}
+                aria-label={makes ? `Make ${nm.name(c.name)} your captain` : c.name}
                 className="relative isolate flex aspect-square items-end overflow-hidden rounded-[3px] p-1 text-white"
               >
                 <Face src={c.photo} name={c.name} className="absolute inset-0 -z-10 size-full" />
+                {!!game.captain && i === 0 && <CaptainTag times={game.captain} />}
                 <b className="type-caption w-full min-w-0 text-[12px] [text-shadow:0_1px_4px_#000]">
                   <FitName px={12}>{nm.name(c.name)}</FitName>
                 </b>
               </button>
             ) : (
-              <span key={i} className="type-num grid aspect-square place-items-center rounded-[3px] text-num text-muted-foreground outline-2 -outline-offset-2 outline-dashed outline-input">
+              <span key={i} className="type-num grid aspect-square place-items-center rounded-[3px] text-num text-muted-foreground outline-1 -outline-offset-1 outline-input">
                 {i + 1}
               </span>
             );
@@ -1443,6 +1454,13 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
         </div>
       )}
 
+      {live && !!game.captain && need > 1 && (
+        <p data-captain-says className="px-4 pt-2 text-row font-semibold">
+          {shown.length ? nm.name(faces.get(shown[0])?.name ?? "") : "Your first pick"} {scoresSay(game.captain)}
+          {/* (Two lines from the start, so the list under them stays where it is as the second's picked.) */}
+          <span className="block text-detail font-normal text-muted-foreground">{lockedHere || shown.length < 2 ? "That’s your captain" : "Tap another to change captain"}</span>
+        </p>
+      )}
       <p className="px-4 pt-3 text-detail text-muted-foreground">The same {show.words.person.toLowerCase()} can be on several teams.</p>
       {sport ? (
         <DraftList league={show.header?.sportsLeague ?? null} scoring={game.scoring} list={game.cast} selected={(c) => shown.includes(c.id)} onTap={setLooking} />
@@ -2098,6 +2116,8 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
                         </b>
                         {paid.has(id) && <span className={given.has(id) ? "absolute right-0 top-0 rounded-[2px] bg-background px-1 py-0.5 text-badge font-semibold text-muted-foreground" : "type-num absolute right-0 top-0 rounded-[2px] bg-background px-1.5 py-0.5 text-num-row text-foreground"}>{given.has(id) ? "given" : cash(paid.get(id)!)}</span>}
                         {c && <button type="button" data-door-cast={c.name} aria-label={`${c.name}: their season`} onClick={() => setLooking(c)} className="absolute inset-0" />}
+                        {/* (Yours alone: who somebody else's captain is stays theirs, as their lineup does.) */}
+                        {!!game.captain && s?.you && k === 0 && <CaptainTag times={game.captain} />}
                         {n > 1 && <span className="absolute right-1 top-1 rounded-[2px] bg-background px-[5px] py-0.5 text-badge font-extrabold text-foreground">On {n} teams</span>}
                       </div>
                       <div className="nd-flip-back" aria-hidden />

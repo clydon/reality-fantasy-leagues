@@ -1,5 +1,6 @@
 import { personName } from "./person-name";
 import { after } from "next/server";
+import { noScreen } from "@/lib/game/start-gallery/no-screen.js";
 import Bots from "@/lib/game/bot-logic.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
@@ -123,6 +124,8 @@ async function againSpecOf(leagueId: string, canAsk: string[] | null, seen: numb
   if (!state) return null;
   const spec = structuredClone(StateLogic.gameOf(state)) as unknown as Record<string, unknown>;
   delete spec.span;
+  // (A kind no new game can be made of any more opens on everything that can.)
+  if (noScreen(spec)) return null;
   // What it gives a moment the show sprang in an episode they haven't seen isn't theirs to know of (told.js): the new game has it from the rules.
   const score = spec.score as { points?: Record<string, number>; only?: unknown } | undefined;
   for (const id of untoldMoments(state.settings.rulebook?.data, seen)) {

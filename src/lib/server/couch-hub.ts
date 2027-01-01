@@ -5,7 +5,7 @@ import { asItStands } from "./answer-points";
 import type { AirTime } from "@/lib/game/chat-fold";
 import { accoladesOf, fieldOf, rankingsOf, wonAgain, yourNumbers, type Accolade, type GameStanding, type Person, type Rankings, type YourNumbers } from "@/lib/game/couch-standings";
 import { wonOf, type Won } from "@/lib/game/whos-won";
-import { gameKind } from "@/lib/game/game-kind";
+import { canStart, gameKind } from "@/lib/game/game-kind";
 import { raceOf, type RaceSeat } from "@/lib/game/game-race";
 import { talkOf, type CouchTalk } from "@/lib/game/couch-talk";
 import type { SessionUser } from "./auth-helpers";
@@ -500,7 +500,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
       };
     });
 
-  const finished = standings.filter((g) => g.ended && yours.some((y) => y.leagueId === g.leagueId));
+  const finished = standings.filter((g) => g.ended && yours.some((y) => y.leagueId === g.leagueId && canStart(y.kind)));
   sw.mark("rank");
   const [accolades, talk, again, watching, lined, notes, chatUnread] = await Promise.all([
     accoladesRead.then((of) => of(standings)),

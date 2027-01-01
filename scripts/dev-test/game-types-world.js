@@ -43,7 +43,7 @@
 // (draft-fixture.js `auction`), so Home and the Games row show a budget still to spend (check-auction.js plays
 // the rest of it through the app).
 // --trivia (lane 7 part 17; every state but the draft): W24 Quiz Night, Start a game's Trivia (a round before each episode about the one
-// before it), its questions written from the season's results. --captainless: alex's captain in W20 has gone home, none named since.
+// before it), its questions written from the season's results.
 // --lines (lane 7 part 15; every state but the draft): W23 Over or Under, Start a game's one season question ("Idols played this
 // season: over or under 6.5?"), alex and sam over, riley and jordan under, on the season's own moments.
 // --people=12 (lane 7 part 18): every game's four seats made that many (more-people.js), for each view's look with twelve.
@@ -575,7 +575,7 @@ async function ruleWitnesses(pool, made, leagues, through, before = false) {
   });
 }
 
-async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, goals = false, short = false, rules = false, eve = false, auction = false, lines = false, trivia = false, captainless = false, through: at = null, real = null } = {}) {
+async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, goals = false, short = false, rules = false, eve = false, auction = false, lines = false, trivia = false, through: at = null, real = null } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
   // `--through=N` (the Impeccable-only Tonight pass, 2026-12-21): the mid state stopped after another episode (2 to 11), the season's
@@ -732,12 +732,6 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       if (problems.length) throw new Error(`W20: ${JSON.stringify(problems)}`);
       const first = [...s.episodes].sort((a, b) => a.number - b.number)[0];
       first.captains = Object.fromEntries(s.players.map((p) => [p.id, first.lineups?.[p.id]?.[0]]).filter(([, c]) => c));
-      // --captainless (lane 7 part 17): alex's went home, so nobody of theirs counts double until they name another.
-      if (captainless) {
-        const alex = s.players.find((p) => p.name.toLowerCase().startsWith("alex")).id;
-        const out = s.castaways.filter((c) => c.status === "eliminated" && s.episodes.some((e) => e.lineups?.[alex]?.includes(c.id))).at(-1);
-        first.captains[alex] = out?.id ?? null;
-      }
     });
     Object.assign(leagues, await redraftStages(pool, through, { from: state === "before" ? through + 1 : 1, to: short && state === "mid" ? through : null }));
   }
@@ -1265,7 +1259,7 @@ if (require.main === module) {
   const cmd = args[0];
   (async () => {
     if (cmd === "up") {
-      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), goals: args.includes("--goals"), short: args.includes("--short"), rules: args.includes("--rules"), eve: args.includes("--eve"), auction: args.includes("--auction"), lines: args.includes("--lines"), trivia: args.includes("--trivia"), captainless: args.includes("--captainless"), real: realSeason(args.includes("--real")), through: arg("through", null) == null ? null : Number(arg("through", null)) });
+      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), goals: args.includes("--goals"), short: args.includes("--short"), rules: args.includes("--rules"), eve: args.includes("--eve"), auction: args.includes("--auction"), lines: args.includes("--lines"), trivia: args.includes("--trivia"), real: realSeason(args.includes("--real")), through: arg("through", null) == null ? null : Number(arg("through", null)) });
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS, as the rest of the file
       if (arg("people", null) === "1") console.log(`[game-types] alone in ${(await require("./more-people").alone(pool, w)).join(", ")}`);
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS, as the rest of the file

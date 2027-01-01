@@ -12,6 +12,7 @@ import { TOLD_LATER, TOLD_LATER_KEY } from "@/lib/game/told-later";
 import type { FixesRead, FixView, ScoreIt } from "../../data";
 import type { ShowData } from "../../screens/show-space";
 import { colourField } from "../../sports/team-field";
+import { CaptainTag } from "../../ui/captain";
 import { FitLine } from "../../ui/fit-line";
 import { EASE, EASE_IN_OUT, T } from "../tonight/motion";
 import { Tag, useShowField } from "../tonight/parts";
@@ -492,6 +493,7 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.88))]" />
         {came?.yours && <i data-yours aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-white shadow-[0_2px_4px_rgba(0,0,0,.6)]" />}
         {gone && <Tag tone="live" className="absolute left-0 top-2">{wayOf(gone)}</Tag>}
+        {came?.captain && <span className={`absolute left-0 ${gone ? "top-9" : "top-[3px]"}`}><CaptainTag times={came.times} /></span>}
         <span className="absolute inset-x-1.5 bottom-1.5 flex items-end justify-between gap-1 text-white">
           <b className="type-caption min-w-0 flex-1 text-body leading-none">
             <FitLine two="first" leading={1} className="name-gap" sizes={[16, 15, 14, 13, 12, 11]}>{called}</FitLine>
@@ -534,7 +536,7 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
         {/* A captain, or a night that counts double: the number is theirs times this. */}
         {came && came.times !== 1 && (
           <span className="flex items-baseline justify-between gap-1 text-detail font-medium leading-[1.2]">
-            <span className="min-w-0">Counted for you</span>
+            <span className="min-w-0">{came.captain ? "Your captain" : "Counted for you"}</span>
             <b className="type-num flex-none text-detail">×{came.times}</b>
           </span>
         )}

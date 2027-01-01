@@ -871,6 +871,12 @@ declare const StateLogic: {
     byEpisode(state: LeagueState): { episode: number; totals: Record<string, number> }[];
     apply<R extends { playerId: string; total: number }>(state: LeagueState, rows: R[]): R[];
   };
+  /** The order a seat picked its team in (BACKLOG 1186): kept as a team lands (keep), whom it drafted (drafted), and everyone since (of). */
+  PickOrder: {
+    keep(state: LeagueState, playerId: string, ids: string[]): void;
+    drafted(state: LeagueState, playerId: string): string[];
+    of(state: LeagueState, playerId: string): string[];
+  };
   ActiveRosterLogic: {
     /** C7: `episode`, the one it's scored in (only its card's moments count there: score.only 'card'). */
     pointsFor(state: LeagueState, type: string, episode?: number): number;
@@ -910,12 +916,16 @@ declare const StateLogic: {
      *  plainly; what an episode's points multiply by (1: plainly). */
     bestOf(state: LeagueState): number;
     captainTimes(state: LeagueState): number;
-    combines(state: LeagueState): boolean;
+    combines(state: LeagueState, but?: "captain"): boolean;
     timesFor(state: LeagueState, number: number): number;
-    /** The captain who counts for a player in an episode (named for it, else carried from the last they named), or null. */
-    captainFor(state: LeagueState, epId: string, playerId: string): string | null;
-    /** Whether a seat's lineup has nobody as captain while it could: a move of its own. */
-    captainNeeded(state: LeagueState, epId: string, playerId: string): boolean;
+    /** The captain who counts for a player in an episode: whoever they last named, while they're playing it; else the first they
+     *  picked who is (BACKLOG 1186: there's always one). Null: this game has none, or nobody of theirs is playing. */
+    captainFor(state: LeagueState, epId: string, playerId: string, memo?: Map<string, string | null>): string | null;
+    /** Whether an episode has a captain: every one, or from the one a captain was put in from (score.captain.from). */
+    captainIn(state: LeagueState, number: number): boolean;
+    /** Who their captain can be for an episode, first picked first; `rests`: last time's, where nobody is twice in a row. */
+    captainChoices(state: LeagueState, ep: Episode, playerId: string, lineup?: string[], memo?: Map<string, string | null>): { castawayId: string; rests: boolean }[];
+    captainBefore(state: LeagueState, ep: Episode, playerId: string, memo?: Map<string, string | null>): string | null;
     validateCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null, lineup?: string[], now?: number): string | null;
     setCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null): boolean;
     /** A sport's one-game draft that picks who plays: each seat's first lineup from its picks once the draft's done (BACKLOG 471). */
@@ -931,7 +941,7 @@ declare const StateLogic: {
       state: LeagueState,
       ep: Episode,
       playerId: string,
-      pre?: { events?: ScoringEvent[]; times?: number; scored?: { castawayId: string; points: number }[]; slots?: GroupSlotIndex }
+      pre?: { events?: ScoringEvent[]; times?: number; scored?: { castawayId: string; points: number }[]; slots?: GroupSlotIndex; captains?: Map<string, string | null> }
     ): { total: number; lines: { castawayId: string; points: number; counted: boolean; captain: boolean }[]; captain: string | null; times: number; slots: GroupSlotLine[] };
     lockLineups(state: LeagueState, epId: string): boolean;
     unlockLineups(state: LeagueState, epId: string): boolean;

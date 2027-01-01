@@ -837,9 +837,10 @@ function pairedGroups(session, doc, actions, statuses) {
 // (the captain as the episode keeps it, ActiveRosterLogic.captainFor: named, carried, and only while a starter).
 function pairedCaptain(session, doc, actions, statuses) {
   // (Not a game with the top scorer's twist: a captain changes who scores most, so who chooses the twist; the twin can't replay it.
+  // Nor best ball: doubled first, then the best few count, so who counts can change.
   // Nor one with a cut or a race, 2026-11-14: a captain's points change who's cut or when it's won, so what the next action is
   // answered.)
-  const caps = doc.games.filter(g => g.spec.score?.captain && !g.spec.score.twist && !g.spec.rank?.cut && !g.spec.rank?.race);
+  const caps = doc.games.filter(g => g.spec.score?.captain && !g.spec.score.twist && !g.spec.count?.best && !g.spec.rank?.cut && !g.spec.rank?.race);
   if (!caps.length) return;
   const S = require('../../../src/lib/game/state-logic');
   const twin = R.open({ ...doc, games: doc.games.map(g => caps.includes(g) ? { ...g, spec: { ...g.spec, score: Object.fromEntries(Object.entries(g.spec.score).filter(([k]) => k !== 'captain')) } } : g) });

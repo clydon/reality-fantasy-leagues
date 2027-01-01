@@ -21,7 +21,7 @@
 //             you win, whether a team changes, teams or everyone for themselves, and at most one extra
 //   a pick    what a pick is (stays, scores, their points), picking the same one again, how you win, teams, one extra
 //   guesses   what kind of guess, how you win, how it's bet on, teams, one extra
-// An extra: a captain, bounties, secret traitors, the finale counting double, one from each tribe, a guess beside your team, finale picks, only
+// An extra: a captain, bounties, the finale counting double, one from each tribe, a guess beside your team, finale picks, only
 // some of the moments scoring; a second pick; a new sheet each episode, guessing what most of you say, beating the bot, worth more early,
 // locked before the finale.
 // Two games with the same parts are one game, and so are two the app describes in the same words once the numbers are taken out.
@@ -37,7 +37,7 @@
 //     sharing a team; playing alone or with computer players; who can join; the draft's clock; waiver order; one half of the cast only;
 //   seasons in parts (a redraft or two halves is one game each, not a copy of every draft; trivia alongside isn't counted);
 //   what has no screen yet (keepers, a rotating host), what's coming, what needs another season, what the gallery moved out (bingo, trivia,
-//     the title quote, live calls: they're played elsewhere in the app) or dropped (twist of the week), and every sport.
+//     the title quote, live calls: they're played elsewhere in the app) or dropped (twist of the week, secret traitors), and every sport.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the engine */
 const fs = require("fs");
 const path = require("path");
@@ -82,7 +82,7 @@ const off = (...ids) => (s) => ids.reduce((x, id) => (C.changeById(id).on(x, pg)
 const asIs = (s) => s;
 
 const EXTRAS = {
-  draft: { only: "only some moments score", captain: "a captain", bounty: "bounties on the vote", traitors: "secret traitors", times: "the finale counts double", spread: "one from each tribe", bootcall: "a guess at who goes home too", finalepicks: "finale picks" },
+  draft: { only: "only some moments score", captain: "a captain", bounty: "bounties on the vote", times: "the finale counts double", spread: "one from each tribe", bootcall: "a guess at who goes home too", finalepicks: "finale picks" },
   pick: { only: "only some moments score", second: "a second pick when two go", times: "the finale counts double" },
   questions: { card: "a new sheet each episode", majority: "a guess at what most of you say", beatbot: "beat the bot", early: "worth more early", callearly: "locked before the finale" },
 };

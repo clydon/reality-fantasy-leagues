@@ -40,7 +40,9 @@ test("the engine places its rules: a draft's draft before it starts, the lineup 
   assert.deepEqual(read.win, ["Most points wins."]);
   assert.ok(read.odd.some((r) => /^Scoring starts at/.test(r)));
   // Secret roles are dealt before it starts; a stock market's worth is how it's won, its trades each episode.
-  assert.ok(E.readOf(byId("traitors").v).start.some((r) => /^Secret roles/.test(r)));
+  // (No new game has them: one that's going does.)
+  const roles = C.baseSpec(C.baseById("traitors"), { from: pg.from, to: null }, pg);
+  assert.ok(E.readOf(C.check(roles, { ...pg, had: roles })).start.some((r) => /^Secret roles/.test(r)));
   const market = E.readOf(byId("market").v);
   assert.ok(market.win.some((r) => /^Most worth wins/.test(r)));
   assert.ok(market.each.some((r) => /sell one of yours/.test(r)));
@@ -71,7 +73,7 @@ test("the glance: a lineup repeats under the bracket; an Outlast's watch is Just
 
 test("Like X, plus Y comes from the engine's short title: a variant names its plain kin, a plain game none", () => {
   assert.deepEqual(E.likeOf(byId("lives"), show), { like: "Survival pool", plus: "2 lives · Buyback" });
-  assert.deepEqual(E.likeOf(byId("traitors"), show), { like: "Outlast", plus: "2 secret Traitors" });
+  assert.deepEqual(E.likeOf(byId("bounty"), show), { like: "Outlast", plus: "Bounties" });
   assert.equal(E.likeOf(byId("fantasy"), show), null);
   assert.equal(E.likeOf(byId("outlast"), show), null);
   // Sheets of different questions aren't each other's kin.

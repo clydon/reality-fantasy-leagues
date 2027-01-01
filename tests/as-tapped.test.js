@@ -7,7 +7,7 @@ const { tappedOf, asTapped, doneWith } = jiti("../src/lib/as-tapped.ts");
 
 const put = (url, body, method = "PUT") => tappedOf({ kind: "pick", url, method, body });
 const pool = { leagueId: "L", pick: { epId: "e6", pick: null, picks: [], available: ["a", "b"], second: { id: null, always: true } }, lineup: null, twists: { captain: null }, sheet: null };
-const team = { leagueId: "L", pick: null, lineup: { epId: "e6", slots: 2, need: 2, starters: ["a", "b"], roster: ["a", "b", "c"], set: false, carried: true, locked: false }, twists: { captain: { castawayId: "a", times: 2 } }, sheet: null };
+const team = { leagueId: "L", pick: null, lineup: { epId: "e6", slots: 2, need: 2, starters: ["a", "b"], roster: ["a", "b", "c"], set: false, carried: true, locked: false }, twists: { captain: { castawayId: "a", named: "a", among: ["a", "b"], order: ["c", "b", "a"], rests: null, times: 2 } }, sheet: null };
 
 test("what a waiting move is", () => {
   assert.deepEqual(put("/api/leagues/L/episodes/e6/picks", { playerId: "p", castawayId: "a" }), { leagueId: "L", kind: "pick", epId: "e6", ids: ["a"], second: false });
@@ -30,11 +30,11 @@ test("a pick is yours, in its game and its episode alone", () => {
   assert.equal(asTapped(pool, { ...t, second: true, ids: ["b"] }).pick.second.id, "b");
 });
 
-test("a lineup is set when it's full and has its captain", () => {
+test("a lineup is set when it's full, and there's always a captain in it", () => {
   const full = put("/api/leagues/L/episodes/e6/lineups/p", { castawayIds: ["a", "c"] });
   assert.deepEqual([asTapped(team, full).lineup.starters, asTapped(team, full).lineup.set, asTapped(team, full).lineup.carried], [["a", "c"], true, false]);
   const without = put("/api/leagues/L/episodes/e6/lineups/p", { castawayIds: ["b", "c"] });
-  assert.deepEqual([asTapped(team, without).lineup.set, asTapped(team, without).lineup.captainless], [false, true], "its captain's on the bench now");
+  assert.deepEqual([asTapped(team, without).lineup.set, asTapped(team, without).twists.captain.castawayId], [true, "c"], "its captain's on the bench now: the first pick who's in it");
   assert.equal(asTapped(team, put("/api/leagues/L/episodes/e6/lineups/p", { castawayIds: ["b", "c"], captainId: "c" })).lineup.set, true);
   assert.equal(asTapped(team, put("/api/leagues/L/episodes/e6/lineups/p", { castawayIds: ["a"] })).lineup.set, false);
 });

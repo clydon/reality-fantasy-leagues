@@ -76,7 +76,7 @@ tw('before', 'Your team', [
   ['spread', 'Spread your picks', 'Nobody holds too many of the same group'],
 ]);
 tw('each', 'Each episode', [
-  ['captain', 'A captain', 'One starter scores double'],
+  ['captain', 'A captain', 'One of yours counts twice'],
   ['boot-call', 'Call the boot too', 'Also say who goes home'],
   ['first-double', 'First episode counts double', ''],
   ['finale-double', 'Finale counts double', ''],
@@ -93,7 +93,6 @@ tw('each', 'Each episode', [
   ['rollover', 'Rollover jackpot', 'Nobody right? The points roll over'],
 ]);
 tw('win', 'With friends', [
-  ['roles', 'A secret Traitor', 'One of you secretly scores off the others'],
   ['bounty', 'Bounties on the vote', 'Points move when your people vote someone out'],
   ['teams', 'Play in 2 teams', 'The couch splits into two sides'],
   ['finale-picks', 'Finale picks', 'Call the final three and the winner'],

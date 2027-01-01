@@ -284,8 +284,6 @@ export interface Move {
   leagueName: string;
   episode?: number;
   deadline?: string | null;
-  /** "lineup": everyone's in, and nobody is the captain (action-items.js). */
-  captain?: boolean;
   /** "twist": why it's yours ("You scored most in Ep 8"). */
   detail?: string;
   /** For an episode that's aired, open to you because you play at your own pace (docs/PLAN-own-pace-games.md) until you've

@@ -139,6 +139,8 @@ export interface DraftGame extends GameRefIn {
   /** A game scored by a sport's stats: what each stat is worth (its spec's score.points, by the sport's keys), so the room's list
    *  leads with points a game in this game's scoring (BACKLOG 350); null for any other game. */
   scoring: Record<string, number> | null;
+  /** What a team's captain scores, times over, in a game with one (the first of a team picked, until they choose: BACKLOG 1186); null without. */
+  captain: number | null;
   /** The draft's settings (the order, the start, the timer) are a Commissioner's. */
   commissioner: boolean;
   phase: DraftPhase;
@@ -301,6 +303,8 @@ export function draftView(
   // By seat and castaway: in a shared draw the same castaway is dealt to several (step A10 part 3).
   const pickedAt = new Map(log.map((e) => [`${e.playerId}|${e.castawayId}`, e.n]));
   const places = new Map(listed(view).map((c, i) => [c.id, i]));
+  // Yours as you picked it, whatever way that was: the first is your captain (BACKLOG 1186). Nobody else's private picks say their order: who their captain is stays theirs.
+  const yours = new Map(playerId ? StateLogic.PickOrder.drafted(full, playerId).map((id, i) => [id, i]) : []);
   const teams =
     phase === "waiting"
       ? []
@@ -309,7 +313,7 @@ export function draftView(
             playerId: p.id,
             castawayIds: StateLogic.originalDraftPicks(full, p.id)
               .map((c) => c.id)
-              .sort((a, b) => (pickedAt.get(`${p.id}|${a}`) ?? 1e9) - (pickedAt.get(`${p.id}|${b}`) ?? 1e9) || (places.get(a) ?? 1e9) - (places.get(b) ?? 1e9)),
+              .sort((a, b) => (p.id === playerId ? (yours.get(a) ?? 1e9) - (yours.get(b) ?? 1e9) : 0) || (pickedAt.get(`${p.id}|${a}`) ?? 1e9) - (pickedAt.get(`${p.id}|${b}`) ?? 1e9) || (places.get(a) ?? 1e9) - (places.get(b) ?? 1e9)),
           }))
           .filter((t) => t.castawayIds.length);
   const onTeams = new Set(teams.flatMap((t) => t.castawayIds));
@@ -333,6 +337,7 @@ export function draftView(
     scheduledAt: full.settings.draftScheduledAt ?? null,
     ...((soon) => ({ startDue: !!soon?.startDue && role === "commissioner", waits: soon?.waits ?? null, runBy: soon?.runBy ?? null, late: soon?.late ?? null, startNeeds: soon?.needs ?? null }))(phase === "waiting" ? draftSoonOf(full, game.runnerIds) : null),
     castReady: view.castaways.some((c) => c.status === "active"),
+    captain: StateLogic.ActiveRosterLogic.captainTimes(full) || null,
     scoring: ((sc) => (sc?.by === "stats" && sc.points && Object.keys(sc.points).length ? sc.points : null))(StateLogic.gameOf(full).score as { by?: string; points?: Record<string, number> } | undefined),
     size,
     cast,

@@ -70,7 +70,7 @@ export function picturesOf(view: LeagueState, me: string | null, userOf: (player
   const some = (free.length ? free : someIn).filter((c) => !o.sport || !!publicMediaSrc(c.photoUrl));
   const swap = lastSwap(view, me);
   const left = [...mine.filter(gone), ...view.castaways.filter((c) => gone(c) && !ownedBy(c, me))].sort((a, b) => Number(ownedBy(b, me)) - Number(ownedBy(a, me)) || last(b) - last(a))[0];
-  const captain = me && ep && pieces.hasActiveRoster && A.captainTimes(view) ? A.captainFor(view, ep.id, me) : null;
+  const captain = me && ep && A.captainTimes(view) ? A.captainFor(view, ep.id, me) : null;
   // Somebody else's who's gone: the last to go of all who were on another team and never on yours.
   const seats = new Set(people.map((p) => p.id));
   const theirs = view.castaways.filter((c) => gone(c) && !ownedBy(c, me) && (c.ownerIds ?? []).some((x) => seats.has(x))).sort((a, b) => last(b) - last(a))[0];

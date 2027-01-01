@@ -145,11 +145,11 @@ test("a roll fits what the page can have: no phase still to come, a season's len
   const late = pageOf({ ...PAGES[1], next: 12 });
   for (let seed = 1; seed <= 200; seed++) assert.ok(!["outlast", "pool"].includes(R.rollSpec(late, {}, seed).base), `seed ${seed}`);
   assert.equal(R.rollSpec(late, { base: "pool" }, 1).base, "pool");
-  // A locked twist rolls a base it goes on: a captain is a lineup's.
+  // A locked twist rolls a base it goes on: a captain is a team's that wins on points.
   const survivor = pageOf(PAGES[0]);
   for (let seed = 1; seed <= 60; seed++) {
     const r = R.rollSpec(survivor, { twists: ["captain"] }, seed);
-    assert.ok(r.ok && r.base === "lineup" && r.spec.score.captain, `seed ${seed}: ${r.base} ${r.why}`);
+    assert.ok(r.ok && ["lineup", "best-ball"].includes(r.base) && r.spec.score.captain, `seed ${seed}: ${r.base} ${r.why}`);
   }
   // The length a roll reports is the one it chose, so locking it keeps it.
   for (let seed = 1; seed <= 100; seed++) {

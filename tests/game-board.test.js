@@ -243,6 +243,8 @@ test("what a game could still have is only what it can take", () => {
   const could = extrasOf(C, league, pg);
   assert.ok(could.includes("captain") && could.includes("bot"));
   assert.ok(!extrasOf(C, base("h2h", { put: "captain" }).spec, pg).includes("captain"));
+  // The block's own picture of the team has the ×2 on one of them once it's in, and none without.
+  assert.deepEqual([base("h2h", { put: "captain" }).spec, league].map((s) => cellsOf(s, SHOW, facts)[0].draw.captain), [2, undefined]);
   for (const id of could) if (id !== "bot") assert.ok(C.check(tapped(C, { spec: league, run, offered: [] }, { put: id }, pg).spec, pg).ok, id);
   assert.deepEqual(extrasOf(C, base("halves").spec, pg), []);
 });

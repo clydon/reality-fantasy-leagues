@@ -364,9 +364,9 @@ export function paidOf(m: Moment, night: RecordNight | null | undefined, facts: 
   return sum(m.units.flatMap((u) => u.people).filter((n) => mine.has(n)).map((n) => pointsFor(m, night, n, facts) * mine.get(n)!));
 }
 /** What someone's night came to in your game: what they brought you if they were in, else what they'd have scored. */
-export function broughtBy(night: RecordNight, name: string): { points: number; yours: boolean; times: number } {
+export function broughtBy(night: RecordNight, name: string): { points: number; yours: boolean; times: number; /** They were your captain. */ captain?: true } {
   const y = night.yours.find(([n]) => n === name);
-  return y ? { points: y[1], yours: true, times: night.times * (y[2] ? night.captainTimes : 1) } : { points: nightOf(night, name), yours: false, times: 1 };
+  return y ? { points: y[1], yours: true, times: night.times * (y[2] ? night.captainTimes : 1), ...(y[2] ? { captain: true as const } : {}) } : { points: nightOf(night, name), yours: false, times: 1 };
 }
 
 export type { RecordFact, RecordNight, ResultsRecord };
