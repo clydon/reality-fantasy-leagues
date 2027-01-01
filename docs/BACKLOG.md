@@ -162,6 +162,13 @@ What the user sends from December 28 on, in their words, written down and not lo
   White blocks for what's chosen: the desk's tabs and filters almost everywhere, the archive's episode in join-game, a show chosen on the couch's pages (hub/couch-pages.tsx).
   
   One look for an empty place (a plain darker fill with its plus or its words) and one for chosen (lighter grey, a white line on top) as shared parts, then each of these takes them. The pages people use first, the desk after. [M · polish, in two sittings]
+- **1195** **Left by Salary cap's and Take a sip's drawing.** Found while drawing Salary cap and Take a sip (docs/design-round/salary-cap-spec.md, take-a-sip-list-spec.md), none of it in the user's words. They go with that build.
+  
+  (1) A new "On a budget" game never fills the place of somebody who goes home: the team plays on with one fewer. The drawing has them buy somebody new.
+  (2) Its tile in Start a game says "On a budget" while the user, and the game's own page, say Salary cap. One name, the user's.
+  (3) Take a sip's page says "Anything in the glass. Cocoa counts." (src/new/sip/deal-page.tsx): cute, and it explains nothing. It goes.
+  (4) Football's list for it has only two rare things (src/lib/game/sip/lists.ts); it wants three or four more, each something the picture shows plainly.
+  (5) Sports have no salary cap yet, and fantasy sports people would look for it. Its own piece, after the show's.
 <!-- thursday: new ones go above this line -->
 
 ---
