@@ -77,6 +77,20 @@ export function CodeSheet({ code, teams, open, onClose, hid, onHide }: { code: s
   );
 }
 
+/** A public room's, over who's in it: sent from there. */
+export function Letters({ code, teams }: { code: string; teams: string }) {
+  const { sent, send } = useSend(code, teams);
+  return (
+    <div data-letters={code} className="mb-3 flex items-center gap-3 rounded-[4px] bg-background py-2 pl-3.5 pr-2">
+      <span className="min-w-0 flex-1">
+        <b className="block text-row font-bold leading-tight">Bring somebody</b>
+        <span className="type-num mt-1 block text-num tracking-[.06em]">{code}</span>
+      </span>
+      <button type="button" data-btn="send-letters" onClick={send} className="nd-press h-12 flex-none rounded-[3px] bg-secondary px-4 text-row font-bold focus-visible:outline-2 focus-visible:outline-foreground">{sent ? "Copied" : "Send them"}</button>
+    </div>
+  );
+}
+
 export function Btn({ children, onClick, red = false, data, disabled = false }: { children: ReactNode; onClick?: () => void; red?: boolean; data?: string; disabled?: boolean }) {
   return (
     <button type="button" data-btn={data} disabled={disabled} onClick={onClick} className={`nd-press min-h-12 min-w-0 flex-1 rounded-[3px] px-3 py-1 text-row font-bold leading-tight outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground disabled:opacity-45 ${red ? "text-live" : ""}`}>

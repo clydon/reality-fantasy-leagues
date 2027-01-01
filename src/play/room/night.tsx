@@ -19,6 +19,7 @@ import { Pet } from "../pet";
 import { Table } from "../table";
 import { askedBy } from "./asking";
 import { onlyEmoji } from "./emoji";
+import { plainly } from "./plainly";
 import { hears, hearsSub, keyOf, onAll, woven, type Fans, type Woven } from "./fans";
 import { FansMark, Words } from "./foot";
 import type { CrownLine } from "./half";
@@ -31,16 +32,6 @@ import type { Together } from "./together";
 
 // ---- what's happening, and what everyone says about it ----
 
-/** The feed's own asides, which a line has no room for. */
-const plainly = (x: string) =>
-  x
-    .replace(/^.*(reported in as eligible|Direct snap to [^.]*\.[^.]*)\.\s*/, "")
-    .replace(/^(\S+) pass (short|deep) (left|middle|right) (?:intended )?for (\S+) INTERCEPTED by (\S+).*$/, "$1 for $4, picked off by $5")
-    .replace(/ (to|at|ob at|pushed ob at|ran ob at) [A-Z]{2,3} \d+ for .*$/, "")
-    .replace(/^(\S+) pass (short|deep) (left|middle|right) to (.+)$/, "$1 to $4, $2 $3")
-    .replace(/ intended for /, " for ")
-    .replace(/ for -?\d+ yards?, TOUCHDOWN.*$/, "")
-    .replace(/\.(,|$)/g, "$1");
 const signed = (y: number) => (y > 0 ? `+${y}` : y < 0 ? `−${-y}` : "0");
 /** The ball gone over, or a kick that missed: said as that, whoever's it was. */
 const turned = (r: LogPlay) => (!r.noteBad || r.scored ? null : r.note === "intercepted" ? "Intercepted" : r.note === "no good" ? "Missed" : "Fumbled away");
@@ -258,7 +249,7 @@ export function Column({ g, now, names, lines, joined, unsaid, taps, crowned, fa
         .slice(-PLAYS)
         .flatMap((r): Item[] => (r.kind === "play" ? (r.play.id === landing ? [] : [{ k: "play", r, t: g.upAt(r.play.id), key: r.play.id }]) : /^(End of|Halftime)/.test(r.words) ? [{ k: "part", words: r.words, t: g.upAt(r.play.id), key: `p${r.play.id}` }] : [])),
       ...lines.map((l): Item => ({ k: "line", l, t: g.lineAt(l), key: `l${l.id}` })),
-      ...joined.map((j): Item => ({ k: "joined", j, t: g.reachedAt(j.t, j.who[0].behind), key: j.key })),
+      ...joined.map((j): Item => ({ k: "joined", j, t: g.joinedAt(j.key, j.t, j.who[0].behind), key: j.key })),
       ...(told ? told.split(",") : []).map((id): Item => ({ k: "came", id, t: g.toldAt(id), key: `c${id}` })).filter((x) => x.t > 0),
       ...(late ? late.split(",") : []).map((x): Item => (([id, who, t]) => ({ k: "late", id, who, t: Number(t), key: `w${id}${who}` }))(x.split("/"))),
       ...(missed ? missed.split(",") : []).map((x): Item => (([id, t, snap]) => ({ k: "toolate", id, t: Number(t), snap: !!snap, key: `m${id}` }))(x.split("/"))),
@@ -492,7 +483,7 @@ export function HostBar({ here, lost, asks, g, onPeople }: { here: number; lost:
 }
 
 export type Tab = "points" | "here";
-export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, fresh, onOne, onId, onOutAll, onEnd, onWatching, along, elsewhere }: { /** The other ways to watch it. */ elsewhere?: ReactNode; /** Somebody on the table, you and the computers too. */ onId: (id: string) => void; /** What you're playing along with, and how it's going. */ along?: ReactNode; open: boolean; tab: Tab; onTab: (t: Tab) => void; onClose: () => void; g: Together; now: number; me: Me | null; room: Room; host: boolean; fresh: Who[]; onOne: (w: Who) => void; onOutAll: () => void; onEnd: () => void; /** Live: how far behind your television is. */ onWatching?: () => void }) {
+export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, fresh, onOne, onId, onOutAll, onEnd, onWatching, onStats, letters, along, elsewhere }: { /** The two teams side by side. */ onStats?: () => void; /** Over who's here: the way to bring somebody. */ letters?: ReactNode; /** The other ways to watch it. */ elsewhere?: ReactNode; /** Somebody on the table, you and the computers too. */ onId: (id: string) => void; /** What you're playing along with, and how it's going. */ along?: ReactNode; open: boolean; tab: Tab; onTab: (t: Tab) => void; onClose: () => void; g: Together; now: number; me: Me | null; room: Room; host: boolean; fresh: Who[]; onOne: (w: Who) => void; onOutAll: () => void; onEnd: () => void; /** Live: how far behind your television is. */ onWatching?: () => void }) {
   const [ending, setEnding] = useState(false);
   const m = g.link.s.meta!;
   const seen = new Map(room.who.map((w) => [w.id, seenOf(w, room.at)]));
@@ -520,6 +511,15 @@ export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, 
           <Table rows={rows} me={me} room notes={notes} moved={movedOf(all, inIt, rows)} onOne={onId} />
           {along}
           <Yours g={g} now={now} />
+          {onStats && (
+            <button type="button" data-stats-row onClick={onStats} className="nd-press mt-4 flex min-h-[56px] w-full items-center gap-3 rounded-[4px] bg-background px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-foreground">
+              <span className="min-w-0 flex-1">
+                <b className="type-head block">Stats</b>
+                <span className="mt-0.5 block text-body-small text-muted-foreground">Both teams, side by side</span>
+              </span>
+              <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+            </button>
+          )}
           {onWatching && (
             <button type="button" data-watching-row onClick={onWatching} className="nd-press mt-4 flex min-h-[56px] w-full items-center gap-3 rounded-[4px] bg-background px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-foreground">
               <span className="min-w-0 flex-1">
@@ -539,6 +539,7 @@ export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, 
               </Rules>
             </div>
           )}
+          {letters}
           <Everyone room={room} fresh={fresh} onOne={onOne} onOutAll={host ? onOutAll : undefined} />
           {elsewhere}
           {host &&

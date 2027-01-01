@@ -36,6 +36,7 @@ import { Table as Standings } from "./table";
 import { Team } from "./team";
 import { YouRow, type Clock } from "./you-row";
 import type { Asker } from "./room/asking";
+import type { AtTop } from "./room/where";
 import type { Trouble } from "./use-game";
 
 /** What a game of it begins with, where the clock would be. */
@@ -82,6 +83,15 @@ export function Landing({ card, gone, late }: { card: Pick<Card, "teams">; gone:
 
 /** What a room has round the same game (room/night.tsx): its letters, everybody in place of the plays alone, what you say, and what's said to all. */
 export interface RoomParts {
+  /** The top, in place of the game's own: where you are in it (room/where.tsx). */
+  at?: (x: AtTop) => ReactNode;
+  /** Stopped, the field's put away: the top says where, and the last play. */
+  still?: boolean;
+  /** Just over the talk, and where it would go on. */
+  late?: ReactNode;
+  gone?: ReactNode;
+  /** Nobody's touched it for a while: the phone may go dark. */
+  idle?: boolean;
   /** Over all of it, and none of it the room's: a game of your own (room/couch-line.tsx). */
   top?: ReactNode;
   /** Beside the clock. */
@@ -117,7 +127,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
   const [open, setOpen] = useState(false);
   /** How tall the graphic is: what's under it starts below it, whatever it has to say. */
   const [tall, setTall] = useState(0);
-  useWakeLock(!g.finished, { maxMs: Infinity });
+  useWakeLock(!g.finished && !room?.idle, { maxMs: Infinity });
   const { sides } = g.facts;
   const [away, home] = sides;
   const plays = g.plays;
@@ -160,35 +170,39 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
   return (
     <div data-watch-along data-play={up?.phase ?? "watch"} data-mode={g.mode} data-question={asked} data-reached={plays.length} className="dark absolute inset-0 flex flex-col overflow-hidden bg-[#0b0a10] text-foreground">
       {room?.top && <div className="peer flex-none empty:hidden">{room.top}</div>}
-      <header className="grid grid-cols-[44px_1fr_auto] items-center gap-2 px-4 pt-[calc(10px+env(safe-area-inset-top,0px))] peer-[:not(:empty)]:pt-2">
-        <button type="button" data-leave aria-label="Leave the game" onClick={onLeave} className="nd-press grid size-11 place-items-center rounded-full bg-card focus-visible:outline-2 focus-visible:outline-foreground">
-          <X className="size-5" aria-hidden />
-        </button>
-        <button type="button" disabled={!room?.onScore} onClick={room?.onScore} className={`nd-press flex min-h-11 items-center gap-1.5 justify-self-start max-[379px]:gap-1 ${STEP} ${old ? OLD : ""} focus-visible:outline-2 focus-visible:outline-foreground`} aria-label={`${away.short} ${a}, ${home.short} ${h}${room?.onScore ? ". The two teams side by side" : ""}`} data-score={`${a}-${h}`}>
-          <MarkWithBall id={away.id} field={field}>
-            <Team side={away} size="sm" tonight />
-          </MarkWithBall>
-          <b className={`type-num gl-30 w-8 text-center leading-none max-[379px]:w-7 ${a >= h ? "" : "text-muted-foreground"}`}>{a}</b>
-          <b className={`type-num gl-30 w-8 text-center leading-none max-[379px]:w-7 ${h >= a ? "" : "text-muted-foreground"}`}>{h}</b>
-          <MarkWithBall id={home.id} field={field}>
-            <Team side={home} size="sm" tonight />
-          </MarkWithBall>
-        </button>
-        <ScoreClock
-          down={old || g.ended ? null : downOf(field, sides)}
-          old={old && !ahead}
-          beside={room?.code}
-          where={clock}
-          tag={{ "data-signal": live || (room && trouble) ? (trouble ?? "live") : "back" }}
-          state={
-            <>
-              {live && !g.ended && !old && <i aria-hidden className={`size-2 flex-none rounded-full ${trouble ? "bg-edge" : "bg-live"}`} />}
-              {/* Old, it isn't live, and the down's place has said what's up. How far behind your television is stays: it's yours to change. */}
-              {old ? (room && g.behind ? room.behind : "\u00a0") : trouble === "signal" && (live || room) && !g.ended ? "No signal" : !live ? "Replay" : g.ended ? "" : trouble ? "Waiting" : (room?.behind ?? "Live")}
-            </>
-          }
-        />
-      </header>
+      {room?.at ? (
+        room.at({ score: { [away.id]: a, [home.id]: h }, down: old || g.finished ? null : downOf(field, sides), old: old && !ahead, signal: trouble === "signal", ahead: ahead ? `${aheadQ} ${ahead.between ? "0:00" : ahead.clock}` : null, half: ahead ? ahead.between === "half" : last?.kind === "end-of-half" && last.period === 2 })
+      ) : (
+        <header className="grid grid-cols-[44px_1fr_auto] items-center gap-2 px-4 pt-[calc(10px+env(safe-area-inset-top,0px))] peer-[:not(:empty)]:pt-2">
+          <button type="button" data-leave aria-label="Leave the game" onClick={onLeave} className="nd-press grid size-11 place-items-center rounded-full bg-card focus-visible:outline-2 focus-visible:outline-foreground">
+            <X className="size-5" aria-hidden />
+          </button>
+          <button type="button" disabled={!room?.onScore} onClick={room?.onScore} className={`nd-press flex min-h-11 items-center gap-1.5 justify-self-start max-[379px]:gap-1 ${STEP} ${old ? OLD : ""} focus-visible:outline-2 focus-visible:outline-foreground`} aria-label={`${away.short} ${a}, ${home.short} ${h}${room?.onScore ? ". The two teams side by side" : ""}`} data-score={`${a}-${h}`}>
+            <MarkWithBall id={away.id} field={field}>
+              <Team side={away} size="sm" tonight />
+            </MarkWithBall>
+            <b className={`type-num gl-30 w-8 text-center leading-none max-[379px]:w-7 ${a >= h ? "" : "text-muted-foreground"}`}>{a}</b>
+            <b className={`type-num gl-30 w-8 text-center leading-none max-[379px]:w-7 ${h >= a ? "" : "text-muted-foreground"}`}>{h}</b>
+            <MarkWithBall id={home.id} field={field}>
+              <Team side={home} size="sm" tonight />
+            </MarkWithBall>
+          </button>
+          <ScoreClock
+            down={old || g.ended ? null : downOf(field, sides)}
+            old={old && !ahead}
+            beside={room?.code}
+            where={clock}
+            tag={{ "data-signal": live || (room && trouble) ? (trouble ?? "live") : "back" }}
+            state={
+              <>
+                {live && !g.ended && !old && <i aria-hidden className={`size-2 flex-none rounded-full ${trouble ? "bg-edge" : "bg-live"}`} />}
+                {/* Old, it isn't live, and the down's place has said what's up. How far behind your television is stays: it's yours to change. */}
+                {old ? (room && g.behind ? room.behind : "\u00a0") : trouble === "signal" && (live || room) && !g.ended ? "No signal" : !live ? "Replay" : g.ended ? "" : trouble ? "Waiting" : (room?.behind ?? "Live")}
+              </>
+            }
+          />
+        </header>
+      )}
 
       {room?.bar}
       {/* You: your points, your place, and the way to everything of yours. */}
@@ -200,7 +214,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
 
       {/* Read out in its turn: the question, then its answers (the pair's own labels), then the chips. */}
       <div className="flex min-h-0 flex-1 flex-col">
-        <div data-old={old || undefined} className={`relative mt-1.5 flex-none [&>section]:mt-0 ${STEP} ${old ? OLD : ""}`}>
+        <div data-old={old || undefined} hidden={room?.still} className={`relative mt-1.5 flex-none [&>section]:mt-0 ${STEP} ${old ? OLD : ""}`}>
           <SpotStrip sides={sides} plays={plays} lines={{}} people={g.facts.people} onField={setField} rest={{ sport: "football", words: START }} />
           {line != null && plays.length > 0 && <LineAt yard={line} color={room?.by?.(lined!)?.colour} />}
         </div>
@@ -234,11 +248,13 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
             {/* The room's own graphic goes over it: nothing's riding on that, and the talk has the height. */}
             {!tile && !up && riding.slice(0, 2).map((a, i, shown) => <Riding key={a.q.id} g={g} a={a} more={i === shown.length - 1 ? riding.length - shown.length : 0} now={now} by={room?.by?.(a)} onOpen={() => setOpen(true)} />)}
             {room?.row}
+            {room?.late}
             {(room && <LandingContext value={(field?.hold && last?.id) || null}>{room.column}</LandingContext>) ?? (
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]" tabIndex={0} role="region" aria-label="The plays, newest first">
                 {plays.length > 0 && <FootballLog plays={plays} sides={sides} league={LEAGUE} scoresOnly={false} live={live && !g.ended} />}
               </div>
             )}
+            {room?.gone}
           </div>
           {room?.card}
         </div>
