@@ -4,7 +4,7 @@
 //   BASE=http://localhost:3079 node scripts/dev-test/couch-score.js [--sport=nfl|mlb|nba|nhl] [--out=.ui-atlas/couch-score] [--look] [--logos=real|made|none] [--only=live,rec] [--widths=412,390,360]
 //
 //   --look: pictures alone, nothing checked    --logos: the couch's pictures: ESPN's own, fetched to look at and never kept in the repo (the default); made up here; or none
-//   States, in order: start start-board live tv tv-board rec next late paused away gone half final
+//   States, in order: start start-board live tv tv-board rec next late paused away gone half | final (a world of its own: --only=final)
 //
 // Needs the dev server (BASE) running this checkout on the same local database as AUTH_DATABASE_URL here. Rows: sport-live-fixture.js's, taken out after. Exits 1 with what was wrong.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
@@ -90,10 +90,12 @@ async function main() {
   const A = AT[SPORT], LEAGUES = { nfl: ["football/nfl", "nfl-401872958.json"], mlb: ["baseball/mlb", "mlb-401907924.json"], nba: ["basketball/nba", "nba-401909093.json"], nhl: ["hockey/nhl", "nhl-401892547.json"] };
   const sport = jiti("../../src/lib/sports/index.ts").sportOf(LEAGUES[SPORT][0]), kept = require(`../../tests/fixtures/espn/${LEAGUES[SPORT][1]}`);
   const was = sport.timeline(kept).filter((x) => x.at), when = (list, re) => Date.parse(list.find((x) => re.test(x.text ?? "")).at);
-  const on = Date.now() - (A.now ? when(was, A.now) : Date.parse(was[Math.floor(was.length * A.part)].at));
+  // (Over is a world of its own, its last play five minutes ago: nobody's clock can be past now, so this one's end can't be reached in it.)
+  const OVER = ONLY.length === 1 && ONLY[0] === "final";
+  const on = OVER ? Date.now() - 5 * MIN - Date.parse(was.at(-1).at) : Date.now() - (A.now ? when(was, A.now) : Date.parse(was[Math.floor(was.length * A.part)].at));
   const today = JSON.parse(JSON.stringify(kept).replace(/"(20\d\d-\d\d-\d\dT[\d:.]+Z)"/g, (_, t) => `"${new Date(Date.parse(t) + on).toISOString()}"`));
   const all = sport.timeline(today);
-  const world = await live.up(pool, { sport: SPORT, summary: today, into: Math.round((Date.now() - Date.parse(all[0].at)) / MIN), speed: 1, seasons: ["matchup"] });
+  const world = await live.up(pool, { sport: SPORT, summary: today, ...(OVER ? { over: 5 } : { into: Math.round((Date.now() - Date.parse(all[0].at)) / MIN) }), speed: 1, seasons: ["matchup"] });
   world.replay.pause();
   const NOW = world.replay.at();
   let b = null;
@@ -180,15 +182,13 @@ async function main() {
       await tv.start(p, "live");
       await look(p, "half");
     }
-    if (wants("final")) {
-      world.replay.set(world.replay.end + 5 * MIN);
-      await new Promise((r) => setTimeout(r, 14_000));
-      await go({ mode: "synced", at: world.replay.end - MIN / 2, wall: Date.now(), running: true, copy: "rec" });
-      // (The world's jumped here, and the page may have read the game as it was a moment before: it hears the rest as it asks again.)
-      await p.waitForFunction(() => /final/i.test(document.querySelector("[data-sport-live-top]")?.textContent ?? ""), null, { timeout: 3 * MIN }).catch(() => ok(false, "over: the top says Final"));
-      await p.waitForTimeout(14_000);
+    if (OVER) {
+      const end = Date.parse(all.at(-1).at);
+      await go({ mode: "synced", at: end - MIN / 4, wall: Date.now(), running: true, copy: "rec" });
+      await p.waitForFunction(() => /final/i.test(document.querySelector("[data-sport-live-top]")?.textContent ?? ""), null, { timeout: 2 * MIN }).catch(() => ok(false, "over: the top says Final"));
+      await p.waitForTimeout(4_000);
       await look(p, "final");
-    }
+    } else if (ONLY.includes("final")) console.log("final: ask for it on its own (--only=final)");
   } catch (e) {
     await b?.page.screenshot({ path: path.join(OUT, "stopped-here.png") }).catch(() => {});
     throw e;
