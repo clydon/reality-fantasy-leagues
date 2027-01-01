@@ -128,7 +128,7 @@ import { useUncover, useWatching } from "../last-page";
 import { useWentBack } from "../ui/page";
 import { EmojiButton } from "../ui/emoji-button";
 import { useHand, useInHand } from "../in-hand";
-import { rootFor } from "@/lib/game/your-night";
+import { rootFor } from "@/lib/game/night-stand";
 import { openBingo } from "./bingo";
 import { CastCard, castCount, momentsOf } from "./live-cast-card";
 import { carriedOn, carryingOn, endWatching, reopened, writeWatching } from "./watch-return";

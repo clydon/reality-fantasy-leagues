@@ -1,13 +1,13 @@
 "use client";
 
 // Your night and Your games (docs/design-round/watch-along-one-spec.md): one row that says how you stand in everything you have on this and who to root for, and behind it a line a game. What's true of all
-// of them is how many you're winning, never one number (lib/game/your-night.ts). Worked out from what you've said yourself, so it never knows more than you.
+// of them is how many you're winning, never one number (lib/game/night-stand.ts). Worked out from what you've said yourself, so it never knows more than you.
 import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { called } from "@/lib/game/cast-name.js";
 import { fullLines } from "@/lib/game/bingo";
 import { momentMark } from "@/lib/game/watch-line";
-import { gapOf, heldIn, inOrder, isOver, needOf, pairOf, th, tonightIn, yourNight, type YourNight } from "@/lib/game/your-night";
+import { gapOf, heldIn, inOrder, isOver, needOf, pairOf, th, tonightIn, yourNight, type YourNight } from "@/lib/game/night-stand";
 import { useEpisodeBingo, useEpisodeCalls, useGameQuestions, type LiveGames, type LiveSeen, type ScoreIt } from "../data";
 import { Avatar } from "../ui/bars";
 import { FitFirst, FitLine } from "../ui/fit-line";

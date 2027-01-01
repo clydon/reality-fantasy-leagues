@@ -172,7 +172,7 @@ export interface LiveGame {
   life: { state: LifeState; line: string; chip: string } | null;
   /** The season's places (a lineup game's; the others' `rows` are the season's already). */
   season: LiveGameRow[];
-  /** Your place as tonight began, and whether anybody was behind you then: what "Up from 2 tonight" counts from (lib/game/your-night.ts). */
+  /** Your place as tonight began, and whether anybody was behind you then: what "Up from 2 tonight" counts from (lib/game/night-stand.ts). */
   began?: { place: number; leads: boolean } | null;
   /** The door's ladder (lane 7 part 4); absent where the card draws as before. */
   door?: LiveDoor;
