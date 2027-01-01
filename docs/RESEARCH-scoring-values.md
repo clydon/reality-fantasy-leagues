@@ -310,7 +310,8 @@ Side effects:
 **Done, 2026-12-31:** every show's points are ×2 (`src/lib/game/formats/scale.js`), with the side bets,
 questions and the rest a game pays in fixed points doubled beside them, so nothing counts for half.
 The finish is Survivor's own since the same day: 3 for the final three, 3 more for winning, 1 a jury vote
-whoever gets it (the winner too), nothing off for none (`survivor.blocks.js`).
+whoever gets it (the winner too), nothing off for none. And so is everything else: Season 51's numbers, one each
+however a castaway is held, on the default and every season (`survivor.blocks.js` CHOSEN, migration 0560).
 
 ---
 

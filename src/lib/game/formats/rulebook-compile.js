@@ -885,8 +885,11 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
       beside.events.splice(beside.events.indexOf(ev(m.instead)), 0, eid);
       continue;
     }
+    // With the rest of its own twist, where the base has those in a group of theirs ("Journeys & Exile").
+    const kin = legacy && m.from.twist && categories.find((x) => x.events.some((e) => momentOf.get(e)?.from.twist === m.from.twist));
     let c;
-    if (m.from.segment) c = category(`segment ${m.from.segment}`, segById.get(m.from.segment).name);
+    if (kin) c = kin;
+    else if (m.from.segment) c = category(`segment ${m.from.segment}`, segById.get(m.from.segment).name);
     else if (m.from.twist) c = category(`twist ${m.from.twist}`, twistName(m.from.twist));
     else if (m.from.wayOut) c = ['out', 'outForOne'].includes(wayOf.get(m.from.wayOut).means)
       ? category('leaving', blockLabel(b, 'waysOut') || 'Leaving the game')

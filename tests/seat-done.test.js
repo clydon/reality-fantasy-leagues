@@ -10,6 +10,7 @@ const { seatDone, askedToPick } = require("../src/lib/game/seat-done.js");
 const { actionItems } = require("../src/lib/game/action-items.js");
 const WP = require("../src/lib/server/waiver-pushes.js");
 const { withWeeks } = require("./helpers/keeps-weeks.js");
+const { steady } = require("./fixtures/steady-points.js");
 const { gameView } = jiti("../src/lib/game/game-view.ts");
 const { glanceOf } = jiti("../src/lib/game/glance.ts");
 const { revealIn } = jiti("../src/lib/game/episode-view.ts");
@@ -29,7 +30,7 @@ function league(spec) {
   assert.deepEqual(S.setGame(s, spec, { ctx: CTX }), []);
   s.castaways.forEach((c, i) => (c.ownerIds = PLAYERS[Math.floor(i / 3)] ? [PLAYERS[Math.floor(i / 3)]] : []));
   for (let n = 1; n <= 6; n++) S.ensureEpisodeNumber(s, n, false);
-  return s;
+  return steady(s);
 }
 /** Episode n's immunity to each of `winners`' first castaway, started that night. */
 function night(s, n, winners) {

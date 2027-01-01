@@ -299,7 +299,7 @@ test("How it works reads like the mock for Survivor", () => {
   assert.match(v.waysOut.end, /jury votes for a winner from the final three/);
   assert.deepEqual(v.twists.items.map((t) => t.name), ["Idols and advantages", "Journeys", "Exile"]);
   const tribal = v.points.groups.find((g) => g.id === "tribal");
-  assert.deepEqual(tribal.items.find((i) => i.id === "votedOut"), { id: "votedOut", momentId: "votedOut", label: "Voted out", points: -6, defaultPoints: -6, auto: true, league: false });
+  assert.deepEqual(tribal.items.find((i) => i.id === "votedOut"), { id: "votedOut", momentId: "votedOut", label: "Voted out", points: -4, defaultPoints: -4, auto: true, league: false });
   assert.deepEqual(v.jump.map((j) => j.label), ["Each episode", "The season", "Who's playing", "What scores"]);
   assert.deepEqual(v.games.map((g) => g.name), ["Survival Pool", "Weekly Lineup", "Outlast"]);
 });
@@ -350,12 +350,12 @@ test("spoiler-safe: what a later rule change adds or retires waits for its episo
   assert.ok(!listed(8).includes("satOut"));
 });
 
-test("a league's own points, and shared ownership's defaults", () => {
+test("a league's own points, and Survivor's the same however they're held", () => {
   const r = BUILT_IN_BLOCKS.survivor;
   const item = (opts, id) => D.pointGroups(r.blocks, { compiled: Formats.FORMATS.survivor.data, aliases: r.aliases, ...opts }).flatMap((g) => g.items).find((i) => i.id === id);
   assert.equal(item({}, "individualImmunity").points, 6);
-  assert.equal(item({ ownership: "shared" }, "individualImmunity").points, 8);
-  assert.equal(item({ points: { individualImmunity: 6 } }, "individualImmunity").points, 6);
+  assert.equal(item({ ownership: "shared" }, "individualImmunity").points, 6);
+  assert.equal(item({ points: { individualImmunity: 9 } }, "individualImmunity").points, 9);
   assert.equal(D.howItWorks(r.blocks, { points: { individualImmunity: 6 } }).points.aside, "This game's points");
 });
 

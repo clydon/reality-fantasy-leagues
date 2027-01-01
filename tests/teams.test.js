@@ -13,6 +13,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const S = require("../src/lib/game/state-logic.js");
 const G = require("../src/lib/game/game-spec/index.js");
+const { steady } = require("./fixtures/steady-points.js");
 
 const T = S.TeamLogic;
 const ats = (problems) => problems.map((p) => p.at);
@@ -137,7 +138,7 @@ function league(spec, players = PLAYERS) {
   assert.deepEqual(S.setGame(s, spec, { ctx: CTX }), []);
   s.castaways.forEach((c, i) => { c.ownerIds = players[Math.floor(i / 3)] ? [players[Math.floor(i / 3)]] : []; });
   for (let n = 1; n <= 10; n++) S.ensureEpisodeNumber(s, n, false);
-  return s;
+  return steady(s);
 }
 const ep = (s, n) => s.episodes.find((e) => e.number === n);
 const cid = (s, i) => s.castaways[i].id;
@@ -205,6 +206,7 @@ test("the draw: balanced, seeded, the same on every read until the game starts, 
   const late = league(best(undefined));
   points(late, 1, { ann: 5, bo: 3 });
   assert.deepEqual(S.setGame(late, best({ of: 2 }), { ctx: CTX }), []);
+  steady(late);
   T.settle(late);
   assert.ok(Object.values(late.teamSeats).every((sp) => sp[0].from === 1));
   assert.equal(T.standings(late, rows(late)).reduce((a, t) => a + t.points, 0), 8, "Episode 1's 8 points in two teams of two: 4 between their means");

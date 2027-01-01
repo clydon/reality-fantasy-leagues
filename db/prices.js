@@ -33,7 +33,11 @@ const BY_KIND = new Date("2026-12-30T00:00:00Z");
 /** What the moments a vote by role makes started at before 2026-12-30's second pass: a game made with the whole table has them. */
 const STARTED_AT = { CaughtAt: 3, FooledAt: 1, TurnedAt: 0, Recruited: 3 };
 /** What a built-in's own event started at before 5.67, where that isn't what it does now in steps: a game made with the whole table has it. */
-const FORMATS_HAD = { idolPlayed: 1, finalist: { exclusive: 2, shared: 3 }, soleSurvivor: { exclusive: 1, shared: 3 }, juryVote: { exclusive: 0.5, shared: 1 }, zeroJuryVotes: { exclusive: -2, shared: -3 } };
+const FORMATS_HAD = {
+  idolPlayed: 1, idolFound: 2, wentOnJourney: 1, individualImmunity: { exclusive: 3, shared: 4 }, challengeRunnerUp: { exclusive: 1.5, shared: 2 }, challengeThird: 1, rewardWin: { exclusive: 1, shared: 1.5 },
+  votedWithMajority: { exclusive: 0.5, shared: 1 }, zeroVotesSafe: { exclusive: 0.5, shared: 1 }, survivedVotes: 1.5, advantageTargeted: -0.5, votedAgainstMajority: 0, votedOut: -3, quit: -5, wonFireMaking: 2, lostFireMaking: -1,
+  finalist: { exclusive: 2, shared: 3 }, soleSurvivor: { exclusive: 1, shared: 3 }, juryVote: { exclusive: 0.5, shared: 1 }, zeroJuryVotes: { exclusive: -2, shared: -3 },
+};
 /** Chosen by a person, for good (rulebook-schema.js momentNotes.fixed). */
 const isFixed = (blocks, id) => !!(isObj(blocks.momentNotes) && blocks.momentNotes[id] && blocks.momentNotes[id].fixed);
 /** Every how-often a built moment can have been counted at when it was priced: nobody kept what the counts were that day. */
