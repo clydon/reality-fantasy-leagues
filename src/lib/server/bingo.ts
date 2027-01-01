@@ -13,7 +13,8 @@ import { endedThrough, episodeFacts, openEpisode, OPEN, othersSharing, saysOn, s
 import { HttpError, pool } from "./db";
 import { refuseTestPlayer } from "./test-players";
 import { sharedIsnt } from "./newcomers";
-import { EVERYTHING, seenThrough } from "./guard";
+import { EVERYTHING, keepsTo, seenThrough } from "./guard";
+import { whoHears } from "./who-hears";
 import { latestAired, seasonSchedules, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { stillToWatch } from "./still-to-watch";
@@ -541,7 +542,7 @@ export async function tickBingo(user: SessionUser, seasonId: string, couchId: st
  * a bank, from airtime. Only a called line counts; calling one tells the couch (notifyBingoCall), once per episode. Calling a line
  * already called changes nothing.
  */
-export async function callBingo(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, body: { call?: unknown }, now = new Date()): Promise<EpisodeBingo> {
+export async function callBingo(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, body: { call?: unknown }, now = new Date()): Promise<EpisodeBingo & { tells?: string[] }> {
   const n = episodeNumber(nIn);
   const ctx = await context(user, seasonId, couchId, n, now);
   if (!ctx.aired) throw new HttpError(409, `Your card opens when Episode ${n} starts`);
@@ -557,8 +558,14 @@ export async function callBingo(user: SessionUser, seasonId: string, couchId: st
       WHERE id = $1 AND NOT called_lines @> jsonb_build_array(jsonb_build_object('line', $2::int))`,
     [card.id, line]
   );
-  if (rowCount && ctx.couch) notifyBingoCall({ seasonId, episode: n, couchId: ctx.couch, caller: user.id });
-  return readBingo(user, seasonId, n, ctx);
+  if (!rowCount || !ctx.couch) return readBingo(user, seasonId, n, ctx);
+  // (One already told of a line of yours tonight isn't told again.)
+  const [told, open] = await Promise.all([
+    card.called.length ? null : whoHears({ couchId: ctx.couch, seasonId, by: user.id, seen: n }),
+    keepsTo(user.id, seasonId),
+  ]);
+  notifyBingoCall({ seasonId, episode: n, couchId: ctx.couch, caller: user.id });
+  return { ...(await readBingo(user, seasonId, n, ctx)), tells: open ? [] : (told?.named ?? []).map((p) => p.name) };
 }
 
 /**

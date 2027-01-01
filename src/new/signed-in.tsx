@@ -23,6 +23,7 @@ import { OutboxHost } from "./outbox";
 import { PicksSending } from "./ui/sending";
 import { PartyWord } from "./party/left-word";
 import { Whereabouts } from "./whereabouts";
+import { PhoneSignUp } from "./phone-sign-up";
 import { KeepApp } from "./kept-app/keep";
 
 // Everything round a signed-in page: the signed-in layout's (app/(new)/(in)/layout.tsx), which asks the server who it is, and the kept app's (kept-app/app.tsx), which has it from the phone. Not a
@@ -46,6 +47,8 @@ export function SignedIn({ me, who, hidden, rooms, children }: { me: Me; /** Who
       <PartyWord />
       {/* Roughly where this phone is and what it's set to, once a visit, for the site's admins (lib/say-where.ts). */}
       <Whereabouts id={me.impersonating || rooms === undefined ? null : me.id} rooms={rooms ?? null} />
+      {/* This phone's notifications, signed up again if its sign-up is from before our keys changed (lib/push-client.ts). */}
+      <PhoneSignUp id={me.impersonating || me.viewingAs ? null : me.id} />
       {/* Home's and a show's reads kept on this phone between visits, put back as it opens (new/kept-reads.tsx); the sheets inside, so
           one that can't draw something kept draws again too. An admin's hour as someone keeps and shows nothing. */}
       <KeptReads who={who} hidden={hidden}>

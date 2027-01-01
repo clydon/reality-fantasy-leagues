@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronRight, DoorOpen, Plus } from "lucide-react";
+import { useOneTap } from "../couch-sees";
 import { Switch } from "../settings/controls";
 import { Avatar } from "./bars";
 import type { CouchDoor } from "./here";
@@ -8,7 +9,7 @@ import { MustPlate } from "./must-plate";
 import { Sheet } from "./sheet";
 import { toast } from "./toast";
 
-// Who can come in to a watch along of the couch's (docs/design-round/one-room-shape.md): the couch, by its switch (just-me.ts), and anyone with its four letters
+// Who can join a watch along of the couch's (docs/design-round/one-room-shape.md): the couch, by its switch (just-me.ts), and anyone with its four letters
 // (server/letters.ts), on a game. Beside your face is a way to ask somebody in, or the letters once they're out; the sheet has both switches, and the letters
 // large enough to read out across a room.
 
@@ -24,7 +25,7 @@ export function ComeInChip({ on, onOpen }: { on: LettersOn; onOpen: () => void }
       data-invite={out ? "letters" : "ask"}
       data-whole=""
       aria-haspopup="dialog"
-      aria-label={out ? `The letters are ${on.letters!.split("").join(" ")}. Who can come in` : "Invite somebody"}
+      aria-label={out ? `The letters are ${on.letters!.split("").join(" ")}. Who can join` : "Invite somebody"}
       onClick={() => {
         if (!on.open) on.turn(true);
         onOpen();
@@ -45,11 +46,11 @@ export function ComeInChip({ on, onOpen }: { on: LettersOn; onOpen: () => void }
 
 const ROW = "nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0";
 
-/** The couch: their faces, lit while they can come in, what the switch does in a few words, and the switch; or, where it isn't turned here, the way there. */
-export function CouchRow({ door, onElsewhere, className = "" }: { door: CouchDoor; onElsewhere?: () => void; className?: string }) {
-  const { turn } = door;
-  const inside = (
-    <>
+/** The couch: their faces, lit while they can join you, which it is in a few words, and the switch. */
+export function CouchRow({ door, className = "" }: { door: CouchDoor; className?: string }) {
+  const once = useOneTap();
+  return (
+    <button type="button" role="switch" aria-checked={door.on} data-couch-switch={door.on ? "on" : "off"} onClick={() => once() && door.turn(!door.on)} className={`${ROW} ${className}`}>
       <span className={`flex flex-none transition-opacity ${door.on ? "" : "opacity-40 grayscale"}`}>
         {door.who.slice(0, 3).map((w, i) => (
           <span key={w.id} className={`relative rounded-[3px] outline-2 outline-card ${i ? "-ml-3" : ""}`} style={{ zIndex: 4 - i }}>
@@ -63,16 +64,7 @@ export function CouchRow({ door, onElsewhere, className = "" }: { door: CouchDoo
           {door.line}
         </small>
       </span>
-      {turn ? <Switch on={door.on} /> : <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
-    </>
-  );
-  return turn ? (
-    <button type="button" role="switch" aria-checked={door.on} data-couch-switch={door.on ? "on" : "off"} onClick={() => turn(!door.on)} className={`${ROW} ${className}`}>
-      {inside}
-    </button>
-  ) : (
-    <button type="button" data-couch-elsewhere onClick={onElsewhere} className={`${ROW} ${className}`}>
-      {inside}
+      <Switch on={door.on} />
     </button>
   );
 }
@@ -82,7 +74,7 @@ export function WhoCan({ door, on, onOpen, className }: { door: CouchDoor | null
   const letters = on.can && on.open ? on.letters : null;
   return (
     <button type="button" data-come-in-open onClick={onOpen} className={className}>
-      <b className="flex-none text-row font-semibold">Who can come in</b>
+      <b className="flex-none text-row font-semibold">Who can join</b>
       <span className="flex min-w-0 flex-1 items-baseline justify-end gap-1.5 text-detail text-muted-foreground">
         {(door?.on || !letters) && <span className="min-w-0 truncate">{door?.on ? `${door.name}${letters ? "," : ""}` : "Nobody"}</span>}
         {letters && <b className="type-num flex-none text-row leading-none tracking-[.05em] text-foreground">{letters}</b>}
@@ -113,7 +105,7 @@ export function ComeInSheet({ open, onOpenChange, door, on }: { open: boolean; o
     }
   };
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Who can come in">
+    <Sheet open={open} onOpenChange={onOpenChange} title="Who can join">
       <div data-come-in={lit ? "letters" : door?.on ? "couch" : "nobody"} className="pb-4">
         {door && <CouchRow door={door} />}
         <button type="button" role="switch" aria-checked={lit} data-letters-switch={lit ? "on" : "off"} disabled={!on.can} onClick={() => on.turn(!on.open)} className={ROW}>
@@ -125,7 +117,7 @@ export function ComeInSheet({ open, onOpenChange, door, on }: { open: boolean; o
           </span>
           <span className="min-w-0 flex-1">
             <b className="block text-row font-semibold">Anyone with the letters</b>
-            {!on.can && <small className="block text-detail leading-snug text-muted-foreground">Needs the couch on</small>}
+            {!on.can && <small className="block text-detail leading-snug text-muted-foreground">Let your friends join first</small>}
           </span>
           <Switch on={lit} />
         </button>

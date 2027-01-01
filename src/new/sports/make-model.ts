@@ -8,6 +8,7 @@ import { momentOf, playMoment } from "@/lib/sports/clock";
 import { keptPlays } from "@/lib/sports/final";
 import type { LiveGame } from "@/lib/sports/live";
 import * as MG from "@/lib/sports/make-game";
+import { doneAndTells } from "@/lib/who-hears";
 import { clockKey, readClock, useLiveGame, useSides } from "./live-game";
 
 // Make a game's model (docs/PLAN-make-a-game.md step 4; docs/PLAN-create-a-game.md B5): what a game can be made of at your moment, and
@@ -224,7 +225,7 @@ export function useMakeModel(league: string, event: string, d: Draft | null) {
   // five taps made five Pick'ems, 2026-12-03; state alone can miss a tap that lands before the button redraws as busy).
   const [busy, setBusy] = useState(false);
   const going = useRef(false);
-  /** Make it: the couch hears after the 10-second Undo (a call goes in the chat). `onMade` gets the game made; `onUndone` its Undo. */
+  /** Make it: they're told after the 10-second Undo (a call goes in the chat). `onMade` gets the game made; `onUndone` its Undo. */
   async function start(x: Draft, o: { onMade: (r: SportStarted, ask: MG.MakeAsk) => void; onUndone?: () => void; another?: boolean; /** The maker's own pick, made with it. */ first?: FirstMove | null }) {
     if (busy || going.current) return;
     if (!couch) return toast.quiet("Start or join a couch first: a game is played on one");
@@ -244,8 +245,8 @@ export function useMakeModel(league: string, event: string, d: Draft | null) {
         toast(`${r.name} is on your couch already`, { label: "Start another", undo: () => void start(x, { ...o, another: true }) });
         return;
       }
-      // A call goes in the chat (it tells nobody by push: BACKLOG 308); any other game, the couch hears.
-      toast(`Made${x.kind === "call" || r.told ? ` · ${x.kind === "call" ? "in the chat" : "the couch hears"} in ${Math.round((r.holdMs ?? 10_000) / 1000)} s` : ""}`, {
+      // A call goes in the chat (it tells nobody by push: BACKLOG 308); any other game, whoever it tells hears.
+      toast(x.kind === "call" ? `Made. In the chat in ${Math.round((r.holdMs ?? 10_000) / 1000)} seconds` : doneAndTells("Made", r.tells ?? [], r.holdMs ?? 10_000), {
         ms: r.holdMs,
         undo: () => {
           wizardApi.undo(r.seasonId, couch.id, r.leagueId).then(

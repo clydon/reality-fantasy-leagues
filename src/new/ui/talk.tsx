@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronUp, Loader, X } from "lucide-react";
-import { countWords, foldTalk, footFor, isQuiet, nextNow, readNext, standsFor, topOf, TWO_LINES, type Count, type Placed, type Stretch } from "@/lib/talk";
+import { countWords, foldTalk, footFor, isQuiet, nextNow, plainSince, readNext, standsFor, tallOf, topOf, TWO_LINES, type Count, type Placed, type Stretch } from "@/lib/talk";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { RedditWindow } from "../data";
 import { inkOf } from "../games";
@@ -15,9 +15,10 @@ import type { Finder } from "./reddit-find";
 import { AMOUNTS, RedditPanel, useAmount, useSilenced, type PanelThread } from "./reddit-panel";
 
 // The watch along's talk (docs/PLAN-watch-along-talk.md): one conversation, and people always win. A show's watch along and a game's draw
-// it alike. What friends say keeps its place, on a plate with a face; Reddit between two of them is one row that opens where it is; what
-// Reddit's saying now is the list's last row, two lines while people talk and most of the chat once they've been quiet. The rules are
-// src/lib/talk.ts; this draws them and holds the list still: at the newest while you're there, and where you left it when you aren't.
+// it alike, as one list in order of time. What friends say keeps its place, on a plate with a face; Reddit between two of them is one row that
+// opens where it is; since the last of them it's plain lines, as many as leave their words in sight, over a row that opens the rest. With no
+// friends there it's plain lines all the way back, and a poll or a result is one more of them (1142, 1175). The rules are src/lib/talk.ts; this draws
+// them and holds the list still: at the newest while you're there, and where you left it when you aren't.
 
 export type TalkLine = {
   key: string;
@@ -139,10 +140,10 @@ function PersonLine({ k, p, when, fresh, tight }: { k: string; p: NonNullable<Ta
 
 /** A comment. `two`: no more than two lines of it, on its own under your friends' words, so it says whose it is (the cold read took it for
  *  one of theirs). A tap opens it: whole, with the way to answer it on Reddit. */
-function Comment({ c, text, cover, fresh, two, open, onOpen }: { c: RedditComment; fresh?: boolean; two?: boolean; open: boolean; onOpen: () => void } & Words) {
+const Comment = memo(function Comment({ c, text, cover, fresh, two, open, onOpen }: { c: RedditComment; fresh?: boolean; two?: boolean; open: boolean; onOpen: (id: string) => void } & Words) {
   const down = useContext(TakeDown);
   return (
-    <div data-reddit-id={c.id} data-reddit-sub={c.sub} data-reddit-at={c.at} onClick={onOpen} className={`flex flex-none gap-2 ${fresh ? "motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both]" : ""}`}>
+    <div data-reddit-id={c.id} data-reddit-sub={c.sub} data-reddit-at={c.at} onClick={() => onOpen(c.id)} className={`flex flex-none gap-2 ${fresh ? "motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both]" : ""}`}>
       <Dot sub={c.sub} className="mt-1.5" />
       <span className="min-w-0 flex-1 text-body-small leading-[1.4] text-foreground/75 [overflow-wrap:anywhere]">
         <span className={two && !open ? "line-clamp-2" : ""}>
@@ -184,23 +185,25 @@ function Comment({ c, text, cover, fresh, two, open, onOpen }: { c: RedditCommen
       )}
     </div>
   );
-}
+  // (The list's drawn with every tick of the clock, and each read brings the same comments as new things: the same words are left alone.)
+}, (a, b) => a.c.id === b.c.id && a.c.score === b.c.score && a.c.body === b.c.body && a.text === b.text && a.cover === b.cover && a.two === b.two && a.open === b.open && a.onOpen === b.onOpen);
 
 /** The best of a stretch shown first... */
 const FIRST = 6;
 
-/** A stretch of Reddit between two people: how many, and one of them. A tap opens it in place, six of it first, then all of it, a read's
- *  worth at a time. `not`: the one at the list's foot, so it's never said twice. */
-function StretchRow({ s, reddit, off, not, open, onToggle, ...words }: { s: Stretch; reddit: TalkReddit; off: string[]; not: string | null; open: boolean; onToggle: () => void } & Words) {
+/** A stretch of Reddit's under somebody's words: how many, and one of them. A tap opens it in place, six of it first, then all of it, a read's
+ *  worth at a time. */
+function StretchRow({ s, reddit, off, open, onToggle, ...words }: { s: Stretch; reddit: TalkReddit; off: string[]; open: boolean; onToggle: () => void } & Words) {
   const mine = useContext(Dots).mine;
   const [held, setHeld] = useState<string | null>(null);
+  const hold = useCallback((id: string) => setHeld((x) => (x === id ? null : id)), []);
   // All of it, as far as it's been read (`to`, the thread's own time); null: the best of it alone.
   const [whole, setWhole] = useState<{ cs: Placed[]; to: number } | null>(null);
   const [state, setState] = useState<"reading" | "failed" | null>(null);
   const to = Math.min(s.to, reddit.end);
   const counted = reddit.count(s.from, to);
   const count: Count = { ...counted, n: Math.max(counted.n, s.cs.length) };
-  const one = standsFor(s.cs, mine, not)!;
+  const one = standsFor(s.cs, mine)!;
   if (!open)
     return (
       <li data-k={s.key}>
@@ -244,14 +247,14 @@ function StretchRow({ s, reddit, off, not, open, onToggle, ...words }: { s: Stre
     setWhole((w) => ({ cs: [...(w?.cs ?? []), ...got], to: win.to }));
   };
   return (
-    <li data-k={s.key} data-talk-stretch-open={known.length} className="rounded-[4px] outline-1 -outline-offset-1 outline-border">
-      <button type="button" aria-expanded onClick={onToggle} className="flex h-11 w-full items-center gap-2 px-2.5 text-detail font-bold text-muted-foreground">
+    <li data-k={s.key} data-talk-stretch-open={known.length}>
+      <button type="button" aria-expanded onClick={onToggle} className="flex h-11 w-full items-center gap-2 text-detail font-bold text-muted-foreground">
         {whole || known.length >= count.n ? `${countWords(done ? { n: known.length, more: false } : count)} from Reddit` : `${known.length} of ${countWords(count)} from Reddit`}
         <ChevronUp className="ml-auto size-4" aria-hidden />
       </button>
-      <div className="flex flex-col gap-2 px-2.5 pb-2.5">
+      <div className="flex flex-col gap-2.5">
         {known.map((c) => (
-          <Comment key={c.id} c={c} {...words} open={held === c.id} onOpen={() => setHeld((x) => (x === c.id ? null : c.id))} />
+          <Comment key={c.id} c={c} {...words} open={held === c.id} onOpen={hold} />
         ))}
         {more && (
           <button type="button" data-talk-all disabled={state === "reading"} onClick={readOn} className="flex h-11 items-center gap-2 self-start text-detail font-bold">
@@ -264,48 +267,32 @@ function StretchRow({ s, reddit, off, not, open, onToggle, ...words }: { s: Stre
   );
 }
 
-const RUN_MS = 3 * 60_000;
-/** What Reddit's saying now, at "A few": one of what's come since someone last spoke, held long enough to read, then the next. `hold`:
- *  one you've opened stays until you close it. */
-function useOneAtATime(cs: Placed[], keep: number, on: boolean, mine: string | null, hold: boolean) {
-  const [shown, setShown] = useState<Placed[]>([]);
-  const ref = useRef({ cs, keep, mine, hold });
+const NOBODY: ReadonlySet<string> = new Set();
+/** Which of Reddit's are said, at "A few" (lib/talk.ts nextNow): what's there already at once, then one at a time, each there from then on.
+ *  `hold`: one you've opened, or you're paused: nothing new till that's over. */
+function useAFew(cs: Placed[], on: boolean, mine: string | null, hold: boolean): ReadonlySet<string> {
+  const [chosen, setChosen] = useState(NOBODY);
+  const ref = useRef({ cs, mine, hold });
   useEffect(() => {
-    ref.current = { cs, keep, mine, hold };
+    ref.current = { cs, mine, hold };
   });
+  const any = cs.length > 0;
+  const kept = useRef({ seen: new Set<string>(), chosen: new Set<string>() });
   useEffect(() => {
-    if (!on) return;
-    const seen = new Set<string>();
+    if (!on || !any) return;
     let t = 0;
     const next = () => {
-      const { cs, keep, mine, hold } = ref.current;
-      const got = hold ? null : nextNow(cs, seen, mine, keep);
-      // A run of one time: what was up before a jump of your clock (or a long lull) goes as the next comes.
-      if (got) setShown((s) => [...s.filter((x) => Math.abs(x.at - got.show[0].at) < RUN_MS && !got.show.some((y) => y.id === x.id)), ...got.show].slice(-keep));
+      const { cs, mine, hold } = ref.current;
+      const { seen, chosen } = kept.current;
+      const got = nextNow(cs, seen, chosen, mine, hold);
+      for (const c of got?.show ?? []) chosen.add(c.id);
+      if (got?.show.length) setChosen(new Set(chosen));
       t = window.setTimeout(next, got?.wait ?? 1200);
     };
-    t = window.setTimeout(next, 600);
+    t = window.setTimeout(next, 0);
     return () => window.clearTimeout(t);
-  }, [on]);
-  const from = cs[0]?.place ?? Infinity;
-  return shown.filter((c) => c.place >= from && cs.some((x) => x.id === c.id));
-}
-
-/** A run of what's being said now, the newest at its foot, fading out at its top when there's more than fits. */
-function Run({ cs, height, open, onOpen, ...words }: { cs: Placed[]; height: number; open: string | null; onOpen: (id: string | null) => void } & Words) {
-  const box = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = box.current;
-    const first = el?.firstElementChild as HTMLElement | null;
-    if (el) el.style.maskImage = first && first.offsetTop < 0 ? "linear-gradient(transparent, #000 28px)" : "";
-  });
-  return (
-    <div ref={box} style={{ height }} className="relative flex flex-col justify-end gap-[9px] overflow-hidden">
-      {cs.map((c) => (
-        <Comment key={c.id} c={c} {...words} fresh open={open === c.id} onOpen={() => onOpen(open === c.id ? null : c.id)} />
-      ))}
-    </div>
-  );
+  }, [on, any]);
+  return chosen;
 }
 
 /** Whether the talk's gone quiet: by its clock (`here`), and by yours since the last message came. */
@@ -341,8 +328,8 @@ function AmountWord({ amount, none, open, onOpen }: { amount: (typeof AMOUNTS)[n
   );
 }
 
-/** The most of what's being said now that's drawn: a tall row's worth, at A few and at All. */
-const [FEW_MOST, ALL_MOST] = [14, 40];
+/** The rows drawn: this many, the newest, and this many more each time you've read nearly back to the first of them. */
+const [DRAWN, MORE] = [140, 120];
 
 /** A line of the talk and how far over the list's foot it stood: the words keep their place on the phone from there, whatever the top's height. */
 type ReadTo = { k: string; up: number };
@@ -408,6 +395,7 @@ export function Talk({
   const words: Words = { text, cover };
 
   const [room, setRoom] = useState(0);
+  const [wide, setWide] = useState(412);
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = body.current;
@@ -417,9 +405,13 @@ export function Talk({
     let t: number | undefined;
     const ro = new ResizeObserver(() => {
       window.clearTimeout(t);
-      t = window.setTimeout(() => setRoom(el.clientHeight), 70);
+      t = window.setTimeout(size, 70);
     });
-    setRoom(el.clientHeight);
+    const size = () => {
+      setRoom(el.clientHeight);
+      setWide(el.clientWidth);
+    };
+    size();
     ro.observe(el);
     return () => {
       window.clearTimeout(t);
@@ -428,34 +420,32 @@ export function Talk({
   }, []);
 
   const said = amount === "off" ? NONE : reddit.said;
-  const { rows, now } = useMemo(() => foldTalk(lines.map((l) => ({ ...l, person: !!l.person, of: l })), said), [lines, said]);
+  const placed = lines.map((l) => ({ key: l.key, place: l.place, when: l.when, fresh: l.fresh, person: !!l.person, of: l }));
   const people = lines.filter((l) => l.person);
   const latest = people[people.length - 1] ?? null;
   const quiet = useQuiet(here, latest && { key: latest.key, place: latest.place, fresh: latest.fresh });
-  const alone = !rows.length;
-  // A comment of what's being said now, opened: it stays, whole, until it's closed.
+  const alone = !latest;
+  // A comment you've opened: it stays, whole, until it's closed.
   const [held, setHeld] = useState<string | null>(null);
-  const few = useOneAtATime(now.cs, FEW_MOST, amount === "few" && !hidden, mine, held != null || still);
-  // With the room to itself, the best of what was said just before the first of those tops it up, so it opens full.
-  const shown = useMemo(() => {
-    if (amount === "all") return now.cs.slice(-ALL_MOST);
-    if (!quiet && !alone) return few;
-    // (Each pick is the best of what's new, so they aren't in the order they were said.)
-    const first = Math.min(...few.map((c) => c.place));
-    const earlier = few.length ? now.cs.filter((c) => c.place < first) : now.cs;
-    return [...topOf(earlier.slice(-60), Math.max(0, FEW_MOST - few.length), mine), ...few];
-  }, [amount, now, few, quiet, alone, mine]);
+  const hold = useCallback((id: string) => setHeld((x) => (x === id ? null : id)), []);
+  const chosen = useAFew(said, amount === "few" && !hidden, mine, held != null || still);
+  const picked = useCallback((c: Placed) => amount !== "few" || chosen.has(c.id), [amount, chosen]);
 
   // ---- one list, kept to its newest until you scroll back ----
   // Where you'd read back to, when the phone closed the app in the middle (in-hand.ts): that line, put back where it was as soon as it's here.
-  const wasOn = useRef(inHand.read<ReadTo>("read", isReadTo));
+  const [wasAt, setWasAt] = useState(() => inHand.read<ReadTo>("read", isReadTo));
+  const wasOn = useRef(wasAt);
   const readTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(readTimer.current), []);
   const pinned = useRef(true);
   const topWas = useRef(0);
   const touching = useRef(false);
   const tops = useRef(new Map<string, number>());
-  const [away, setAway] = useState({ below: 0, above: false });
+  const [away, setAway] = useState({ below: 0, above: false, back: false });
+  // At the newest, with no finger on it: only then does anything fold, or go off the top.
+  const [atNow, setAtNow] = useState(true);
+  const tell = useCallback(() => setAtNow(pinned.current && !touching.current), []);
+  const more = useRef<() => void>(() => {});
   const mark = useCallback(() => {
     const el = list.current;
     const m = new Map<string, number>();
@@ -469,29 +459,32 @@ export function Talk({
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 30) pinned.current = true;
     else if (el.scrollTop < topWas.current - 1) pinned.current = false;
     topWas.current = el.scrollTop;
+    tell();
     mark();
     const box = el.getBoundingClientRect();
     const at = [...el.querySelectorAll<HTMLElement>("[data-talk-person]")].map((r) => r.getBoundingClientRect());
-    const next = pinned.current ? { below: 0, above: false } : { below: at.filter((r) => r.top > box.bottom - 24).length, above: at.some((r) => r.bottom < box.top + 8) };
-    setAway((x) => (x.below === next.below && x.above === next.above ? x : next));
-    if (wasOn.current) return;
+    const next = pinned.current ? { below: 0, above: false, back: false } : { back: el.scrollHeight - el.scrollTop - el.clientHeight > 90, below: at.filter((r) => r.top > box.bottom - 24).length, above: at.some((r) => r.bottom < box.top + 8) };
+    setAway((x) => (x.below === next.below && x.above === next.above && x.back === next.back ? x : next));
     window.clearTimeout(readTimer.current);
     readTimer.current = window.setTimeout(() => {
+      more.current();
+      if (wasOn.current) return;
       // Somebody's own words, where one's in view: Reddit's rows are folded together anew each time.
       const seen = pinned.current ? [] : [...tops.current].filter(([, y]) => y >= 0 && y < el.clientHeight);
       const [k, y] = seen.find(([key]) => key.startsWith("c:")) ?? seen[0] ?? [];
       inHand.put("read", k === undefined ? null : { k, up: el.clientHeight - y });
     }, 300);
-  }, [list, mark]);
+  }, [list, mark, tell]);
   const settle = useCallback(() => {
     const el = list.current;
     if (el && pinned.current && !touching.current) el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
   }, [list]);
 
-  // Reddit's room at the foot of the list. It keeps its two lines in the moment after someone speaks, before anyone on Reddit has; it
-  // never changes with a finger on the talk.
+  // Reddit's plain lines' room, under what friends last said. They keep their two lines in the moment after someone speaks, before anyone on Reddit
+  // has; it never changes with a finger on the talk.
   const lately = said.length > 0 && said[said.length - 1].place > here - 90_000;
-  const want = footFor({ room, amount, alone, quiet, any: now.cs.length > 0 || lately, since: now.cs.length > 0 });
+  const since = alone ? said.length > 0 : plainSince(placed, said, 1, () => 1, picked) < Infinity;
+  const want = footFor({ room, amount, alone, quiet, any: since || lately, since });
   const [foot, setFoot] = useState(want);
   useEffect(() => {
     if (want === foot) return;
@@ -499,12 +492,39 @@ export function Talk({
     return () => window.clearInterval(t);
   }, [want, foot]);
 
+  const small = !alone && foot <= TWO_LINES;
+  // Where the plain lines start, and the first row that's drawn. At the newest both move on by themselves; read back, they stay where they were, so
+  // nothing you're reading folds or goes: it does once you're back.
+  const [edge, setEdge] = useState<{ from: number; first: string | null }>({ from: Infinity, first: null });
+  const from = atNow ? plainSince(placed, said, small ? Math.min(foot, 1) : foot, (c) => tallOf(c, wide), picked) : edge.from;
+  const rows = foldTalk(placed, said, from, picked);
+  const at = (key: string | null | undefined) => (key == null ? -1 : rows.findIndex((r) => r.key === key));
+  const newestOf = Math.max(0, rows.length - DRAWN);
+  const backTo = at(atNow ? wasAt?.k : edge.first);
+  const start = backTo < 0 ? newestOf : Math.min(backTo, newestOf);
+  const first = rows[start]?.key ?? null;
+  if (atNow && (edge.from !== from || edge.first !== first)) setEdge({ from, first });
+  const drawn = rows.slice(start);
+  useEffect(() => {
+    more.current = () => {
+      const el = list.current;
+      if (el && start > 0 && !pinned.current && !touching.current && el.scrollTop < 3 * el.clientHeight) setEdge((e) => ({ ...e, first: rows[Math.max(0, start - MORE)].key }));
+    };
+  });
+  // One that comes while you're here rises in.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setSettled(true), 1500);
+    return () => window.clearTimeout(t);
+  }, []);
+  const newest = drawn.findLast((r) => r.said)?.key;
+
   // What's yours, just said: to the newest, wherever you'd read back to.
   const mineLast = latest?.person?.mine && latest.fresh ? latest.key : null;
   const mineWas = useRef(mineLast);
   const [openAt, setOpenAt] = useState<string | null>(null);
   // Only a change in what's drawn moves anything: the clock's own ticks draw the same rows.
-  const sig = rows.map((r) => r.key + (r.stretch ? "" : r.tight ? "*" : "")).join(" ");
+  const sig = drawn.map((r) => r.key + (r.line && r.tight ? "*" : "")).join(" ");
   useLayoutEffect(() => {
     if (mineLast && mineLast !== mineWas.current) pinned.current = true;
     mineWas.current = mineLast;
@@ -516,6 +536,7 @@ export function Talk({
       el.scrollTo({ top: line.offsetTop - (el.clientHeight - wasOn.current!.up), behavior: "instant" });
       topWas.current = el.scrollTop;
       wasOn.current = null;
+      setWasAt(null);
       return look();
     }
     const was = tops.current;
@@ -534,9 +555,9 @@ export function Talk({
     for (const row of el.querySelectorAll<HTMLElement>("[data-k]")) {
       const from = was.get(row.dataset.k!);
       const d = from == null ? 0 : from - tops.current.get(row.dataset.k!)!;
-      if (Math.abs(d) > 1 && Math.abs(d) < 900) row.animate([{ transform: `translateY(${d}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.16,1,.3,1)" });
+      if (Math.abs(d) > 1 && Math.abs(d) < 900 && from! < el.clientHeight && from! + row.offsetHeight > 0) row.animate([{ transform: `translateY(${d}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.16,1,.3,1)" });
     }
-  }, [settle, look, list, sig, room, foot, amount, held, openAt, mineLast]);
+  }, [settle, look, list, sig, room, foot, amount, held, openAt, mineLast, atNow]);
   useEffect(() => {
     const el = list.current;
     if (!el) return;
@@ -557,10 +578,18 @@ export function Talk({
   const press = () => {
     touching.current = true;
     wasOn.current = null;
+    setWasAt(null);
+    tell();
   };
   const lift = () => {
     touching.current = false;
-    window.setTimeout(settle, 80);
+    window.setTimeout(() => (settle(), tell()), 80);
+  };
+  const toNow = () => {
+    pinned.current = true;
+    tell();
+    settle();
+    look();
   };
   /** Between people, one at a time: up to the message before, down to the next, and at the end back to now. */
   const go = (dir: 1 | -1) => {
@@ -571,30 +600,14 @@ export function Talk({
     const all = [...el.querySelectorAll<HTMLElement>("[data-talk-person]")];
     const to = dir > 0 ? all.find((r) => r.getBoundingClientRect().top > box.bottom - 24) : all.reverse().find((r) => r.getBoundingClientRect().bottom < box.top + 8);
     if (to) el.scrollBy({ top: to.getBoundingClientRect().top - box.top - 40, behavior });
-    else if (dir > 0) el.scrollTo({ top: el.scrollHeight, behavior });
+    else if (dir > 0) toNow();
   };
 
-  const small = foot <= TWO_LINES;
-  // How many there have been, where there's room for a line of it.
-  const head = !alone && foot >= 140;
-  const atFoot = small ? (shown.find((c) => c.id === held) ?? shown[shown.length - 1] ?? null) : null;
   const none = reddit.ready && !reddit.threads.length;
   const footEl =
-    foot > 0 ? (
-      small ? (
-        <li data-talk-now="two" style={{ minHeight: TWO_LINES }} className="flex-none">
-          {atFoot && <Comment key={atFoot.id} c={atFoot} {...words} fresh two open={held === atFoot.id} onOpen={() => setHeld((x) => (x === atFoot.id ? null : atFoot.id))} />}
-        </li>
-      ) : (
-        <li data-talk-now="tall" style={{ height: foot - (alone ? 8 : 0) }} className={`flex flex-none flex-col ${alone ? "" : "border-t border-border pt-1"}`}>
-          {head && (
-            <p data-talk-count className="flex h-7 flex-none items-center text-detail text-muted-foreground">
-              {countWords((({ n, more }) => ({ n: Math.max(n, now.cs.length), more }))(reddit.count(now.from, reddit.end)))} from Reddit
-            </p>
-          )}
-          <Run cs={shown} height={foot - (alone ? 8 : 5) - (head ? 28 : 0) - 8} {...words} open={held} onOpen={setHeld} />
-        </li>
-      )
+    foot > 0 && (since || lately) ? (
+      // (Its two lines held for whoever on Reddit's next, so nothing moves as they come.)
+      small && !since && <li data-talk-now="two" aria-hidden style={{ minHeight: TWO_LINES }} className="flex-none" />
     ) : amount !== "off" && reddit.failed ? (
       <li data-talk-none="failed" className="flex h-11 flex-none items-center gap-2 text-body-small text-muted-foreground">
         <Loader className="size-3.5" aria-hidden />
@@ -639,21 +652,25 @@ export function Talk({
             onTouchEnd={lift}
             onTouchCancel={lift}
             aria-label="Chat"
-            className="relative flex h-full flex-col gap-2.5 overflow-y-auto px-4 pb-2 [overflow-anchor:none] [&>:first-child]:mt-auto"
+            className="relative flex h-full flex-col gap-2.5 overflow-y-auto overscroll-contain px-4 pb-2 [overflow-anchor:none] [&>:first-child]:mt-auto"
           >
             {before}
-            {rows.map((r) =>
-              r.stretch ? (
+            {drawn.map((r, i) =>
+              r.said ? (
+                <li key={r.key} data-k={r.key} data-talk-now={r.key !== newest ? undefined : small ? "two" : "plain"} style={small && r.key === newest ? { minHeight: TWO_LINES } : undefined} className="flex-none">
+                  <Comment c={r.said} {...words} fresh={settled && i >= drawn.length - 3} two={small && r.key === newest} open={held === r.said.id} onOpen={hold} />
+                </li>
+              ) : r.stretch ? (
                 <StretchRow
                   key={r.key}
                   s={r.stretch}
                   reddit={reddit}
                   off={silenced}
-                  not={atFoot?.id ?? null}
                   {...words}
                   open={openAt === r.key}
                   onToggle={() => {
                     pinned.current = false;
+                    tell();
                     setOpenAt((x) => (x === r.key ? null : r.key));
                   }}
                 />
@@ -661,14 +678,14 @@ export function Talk({
                 <PersonLine key={r.key} k={r.key} p={r.line.of.person} when={r.line.when} fresh={r.line.fresh} tight={r.tight} />
               ) : (
                 <li key={r.key} data-k={r.key}>
-                  <ul className="flex flex-col gap-2.5">{r.line.node}</ul>
+                  <ul className="flex flex-col gap-2.5">{r.line.of.node}</ul>
                 </li>
               )
             )}
-            {alone && !foot && empty}
+            {!rows.length && !since && empty}
             {footEl}
           </ol>
-          {(away.below > 0 || away.above) && (
+          {(away.below > 0 || away.above || away.back) && (
             <div className="absolute inset-x-0 bottom-2 z-[2] flex justify-center">
               <span className="flex h-11 items-stretch overflow-hidden rounded-full bg-plate text-detail font-bold text-plate-foreground shadow-[0_8px_20px_rgba(0,0,0,.45)]">
                 {away.above && (

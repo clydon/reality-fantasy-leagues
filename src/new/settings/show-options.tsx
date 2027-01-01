@@ -5,6 +5,7 @@ import { BookOpen, CalendarClock, History, KeyRound, ListChecks, LogOut, Tv, Use
 import { gameAdmin, useAfterReveal, useAfterWatching, useProfile, useSeasonDraft, useShowNotify, watching, type DraftGame, type KeepUp, type OutPreview } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { openPlan, PlanIcon } from "../couch/watch-plans";
+import { useOneTap, useSaySees, type Sees } from "../couch-sees";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { draftNeedsYou, openWhere, useBackstageNeeds, useShow, type ShowData } from "../show/use-show";
@@ -84,6 +85,8 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
   const [bell, setBell] = useState(false);
   const [leave, setLeave] = useState<OutPreview | null | false>(false);
   const how = usePushedPage("how-it-works");
+  const saySees = useSaySees();
+  const once = useOneTap();
   const h = show.header;
   if (!h) return null;
 
@@ -131,6 +134,17 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
           }
         },
       });
+    } catch (e) {
+      toast.quiet((e as Error).message);
+    }
+  };
+
+  // Who can see you: it moves as it's tapped, and is what the server has (couch-sees.ts).
+  const shared = show.following && !show.watchingPrivately;
+  const share = async (to: Sees, said: string, undo: Sees) => {
+    try {
+      await saySees(seasonId, to);
+      toast(said, { undo: () => void saySees(seasonId, undo).catch((e) => toast.quiet((e as Error).message)) });
     } catch (e) {
       toast.quiet((e as Error).message);
     }
@@ -227,10 +241,10 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
           {onCouch && (show.following || show.plays) && (
             <ToggleRow
               data="shared"
-              mark={<EyeMark shut={show.watchingPrivately} />}
+              mark={<EyeMark shut={!shared} />}
               title="My couch can see I watch it"
-              on={!show.watchingPrivately}
-              onChange={(on) => void save({ following: true, private: !on }, on ? `${name}: your couch sees it` : `${name}: only you see it`, { following: true, private: on })}
+              on={shared}
+              onChange={(on) => once() && void share({ following: true, private: !on }, on ? `${name}: your couch sees it` : `${name}: only you see it`, { following: show.following, private: show.watchingPrivately })}
             />
           )}
         </Rows>

@@ -10,10 +10,11 @@ import { nameCover, type NameCover } from "./name-cover";
 const SWEARS = /\b(motherf\w*|f+u+c+k+\w*|sh+i+t+\w*|bitch\w*|cunts?|assholes?|dickheads?|bastards?|piss(ed)?)\b/gi;
 export const masked = (t: string) => t.replace(SWEARS, (w) => w[0] + "•".repeat(Math.max(1, w.length - 1)));
 
+const asWritten = (t: string) => t;
 /** Reddit's text as you've chosen to see it: swearing masked (the default), or as written (Profile.redditSwearing, migration 0463). */
 export function useRedditText(): (t: string) => string {
   const shown = useProfile().data?.redditSwearing === true;
-  return shown ? (t) => t : masked;
+  return shown ? asWritten : masked;
 }
 
 /** Names covered in Reddit's comments when you've chosen it (Settings: Hide names in Reddit comments, Profile.redditNamesHidden,

@@ -14,6 +14,7 @@ import { sendPush, type PushMessage, type PushReader } from "./push-core";
 import { groupLeagueIds } from "./league-groups";
 import { hiddenFromGroup } from "./late-join";
 import { EVERYTHING, seenThrough, shares } from "./guard";
+import { whoHears } from "./who-hears";
 import { gameReaders, lineToTell, seasonReader } from "./said";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { finalAtOf, seasonSchedules } from "./schedule";
@@ -1259,7 +1260,7 @@ export function notifyCouchJoined(couchId: string, joinerUserId: string, joinerN
 
 // ---------- the couch's own moments (step 15 part 2) ----------
 
-/** Tell the couch (Start a game): everyone else on it hears, with a link to the show's Games tab, where they join. */
+/** Tell the couch (Start a game): whoever on it follows the show hears (`userIds`: who-hears.ts), with a link to its Games tab, where they join. */
 export function notifyGameStarted(o: {
   userIds: string[];
   seasonId: string;
@@ -1268,6 +1269,8 @@ export function notifyGameStarted(o: {
   /** The game's own name. */
   gameName: string;
   label: string;
+  /** The episode it starts with: which, and `from` and `span`, are said to nobody who's behind it. Null: not known yet. */
+  episode: number | null;
   from: string;
   span?: string | null;
   /** Start a game's Undo (U1): wait `ms`, then send only if `still()` says the game wasn't taken back meanwhile. */
@@ -1287,17 +1290,17 @@ export function notifyGameStarted(o: {
     return {
       userIds: o.userIds,
       seasonId: o.seasonId,
-      message: {
+      message: async (reader: PushReader) => ({
         // By its own name; where to join it is where the tap goes, and the bell's row has Join on it.
         title: said?.title ?? `${o.starter} started ${o.gameName}`,
         // A game over a span says which ("for Games 4–6"); else where it starts.
-        body: said?.body ?? `${o.label}, ${o.span ? `for ${o.span}` : `from ${o.from}`}.`,
+        body: said?.body ?? ((await seenThrough(reader.userId, o.seasonId)) < (o.episode ?? 0) - 1 ? `${o.label}.` : `${o.label}, ${o.span ? `for ${o.span}` : `from ${o.from}`}.`),
         // A sport's game: its own page (decisions.md 2026-11-30); a show's, its Games tab.
         next: sport ? `/show/${o.seasonId}/game/${o.leagueId}` : `/show/${o.seasonId}/games`,
         tag: `started-${o.leagueId}`,
         key: `started:${o.leagueId}`,
         seasonId: o.seasonId,
-      },
+      }),
     };
   });
 }
@@ -1369,33 +1372,26 @@ export function notifyPlanOff(o: { planId: string; byUserId: string; byName: str
   });
 }
 
-/** A poll started (step 12 part 2): the couch's people who may see it (they've seen the episode before it) hear. */
+/** A poll started (step 12 part 2): whoever on the couch follows the show and may see it (they've seen the episode before it) hears (who-hears.ts). */
 export function notifyPoll(o: { pollId: string; couchId: string; seasonId: string; episode: number; question: string; byUserId: string; byName: string }) {
   notifyAfter("poll", async () => {
     const info = await seasonInfo(o.seasonId);
     if (!info) return null;
-    const { rows } = await pool.query(
-      `SELECT cm.user_id FROM couch_members cm JOIN show_follows f ON f.user_id = cm.user_id AND f.season_id = $2 AND f.following
-        WHERE cm.couch_id = $1 AND cm.user_id <> $3`,
-      [o.couchId, o.seasonId, o.byUserId]
-    );
-    if (!rows.length) return null;
+    const { userIds } = await whoHears({ couchId: o.couchId, seasonId: o.seasonId, by: o.byUserId, seen: o.episode - 1 });
+    if (!userIds.length) return null;
     const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode);
     return {
-      userIds: rows.map((r) => r.user_id as string),
+      userIds,
       seasonId: o.seasonId,
-      message: async (reader: PushReader) =>
-        (await seenThrough(reader.userId, o.seasonId)) >= o.episode - 1
-          ? {
-              title: `${o.byName} started a poll`,
-              body: truncate(`${info.label} · ${ep}: ${o.question}`),
-              // The poll itself, up over the tab its row is on (show/polls.tsx PollSheets): Tonight, where this went, has no polls.
-              next: `/show/${o.seasonId}/games?poll=${o.pollId}&couch=${o.couchId}`,
-              tag: `poll-${o.pollId}`,
-              key: `poll:${o.pollId}`,
-              seasonId: o.seasonId,
-            }
-          : null,
+      message: {
+        title: `${o.byName} started a poll`,
+        body: truncate(`${info.label} · ${ep}: ${o.question}`),
+        // The poll itself, up over the tab its row is on (show/polls.tsx PollSheets): Tonight, where this went, has no polls.
+        next: `/show/${o.seasonId}/games?poll=${o.pollId}&couch=${o.couchId}`,
+        tag: `poll-${o.pollId}`,
+        key: `poll:${o.pollId}`,
+        seasonId: o.seasonId,
+      },
     };
   });
 }
@@ -1483,20 +1479,17 @@ export function notifyBingoCall(o: { seasonId: string; episode: number; couchId:
   notifyAfter("bingoLine", async () => {
     const info = await seasonInfo(o.seasonId);
     if (!info) return null;
-    const { rows } = await pool.query(
-      `SELECT m.user_id, (SELECT name FROM "user" WHERE id = $3) AS caller_name, (SELECT username FROM "user" WHERE id = $3) AS caller_username
-         FROM couch_members m JOIN show_follows f ON f.user_id = m.user_id AND f.season_id = $1 AND f.following
-        WHERE m.couch_id = $2 AND m.user_id <> $3
-          AND f.seen_through >= $4`,
-      [o.seasonId, o.couchId, o.caller, o.episode]
-    );
-    if (!rows.length) return null;
+    const [{ userIds }, { rows }] = await Promise.all([
+      whoHears({ couchId: o.couchId, seasonId: o.seasonId, by: o.caller, seen: o.episode }),
+      pool.query('SELECT name AS caller_name, username AS caller_username FROM "user" WHERE id = $1', [o.caller]),
+    ]);
+    if (!userIds.length || !rows.length) return null;
     // The caller as the app names a person (their first name, else their username), never the username first ("zt_nd_sam got a line").
     const name = personName({ name: rows[0].caller_name as string | null, username: rows[0].caller_username as string | null });
     const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode);
     const key = `bingo:${o.seasonId}:${o.episode}:${o.caller}`;
     return {
-      userIds: rows.map((r) => r.user_id as string),
+      userIds,
       seasonId: o.seasonId,
       message: async (reader: PushReader) => {
         if (!(await shares(reader.userId, o.caller, { kind: "play", seasonId: o.seasonId }))) return null;
@@ -1847,8 +1840,8 @@ export async function pushLiveCall(o: { couchId: string; league: string; event: 
 
 /**
  * A show call made on an episode (docs/PLAN-show-calls.md step 5): once its 10-second Undo has passed and it's still there, the
- * couch's people who follow the show, aren't its maker, aren't in the episode's watch along right now (they see it on its feed),
- * and are no more than this episode behind. A question made from what's offered names nothing after the episode before, so it's said, with how
+ * couch's people who follow the show and are no more than this episode behind (who-hears.ts), and aren't in the episode's watch along right now
+ * (they see it on its feed). A question made from what's offered names nothing after the episode before, so it's said, with how
  * long it's open. One its maker typed (`question` null) may say anything: only who asked, and on which episode. Either opens the watch along,
  * where the call meets them at its moment.
  */
@@ -1859,30 +1852,27 @@ export function notifyShowCall(o: { callId: string; couchId: string; seasonId: s
     if (!still.length) return null;
     const info = await seasonInfo(o.seasonId);
     if (!info) return null;
-    const { rows } = await pool.query(
-      `SELECT cm.user_id FROM couch_members cm JOIN show_follows f ON f.user_id = cm.user_id AND f.season_id = $2 AND f.following
-        WHERE cm.couch_id = $1 AND cm.user_id <> $3
-          AND NOT EXISTS (SELECT 1 FROM watch_session_people p JOIN watch_sessions w ON w.id = p.session_id
-                           WHERE p.user_id = cm.user_id AND w.season_id = $2 AND w.episode = $4 AND p.left_at IS NULL AND p.seen_at > now() - interval '90 seconds')`,
-      [o.couchId, o.seasonId, o.byUserId, o.episode]
+    const { userIds } = await whoHears({ couchId: o.couchId, seasonId: o.seasonId, by: o.byUserId, seen: o.episode - 1 });
+    const { rows: inIt } = await pool.query<{ user_id: string }>(
+      `SELECT p.user_id FROM watch_session_people p JOIN watch_sessions w ON w.id = p.session_id
+        WHERE p.user_id = ANY($1::text[]) AND w.season_id = $2 AND w.episode = $3 AND p.left_at IS NULL AND p.seen_at > now() - interval '90 seconds'`,
+      [userIds, o.seasonId, o.episode]
     );
-    if (!rows.length) return null;
+    const out = userIds.filter((id) => !inIt.some((r) => r.user_id === id));
+    if (!out.length) return null;
     const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode);
     return {
-      userIds: rows.map((r) => r.user_id as string),
+      userIds: out,
       seasonId: o.seasonId,
       couchId: o.couchId,
-      message: async (reader: PushReader) =>
-        (await seenThrough(reader.userId, o.seasonId)) >= o.episode - 1
-          ? {
-              title: o.question ? `${o.byName}'s call` : `${o.byName} asked something`,
-              body: truncate(`${info.label} · ${ep}: ${o.question ? `${o.question} Closes ${o.spanMin} min after it's asked, at your own point.` : "you'll hear it as you get there."}`),
-              next: `/show/${o.seasonId}/tonight?page=watch&ep=${o.episode}`,
-              tag: `show-call-${o.callId}`,
-              key: `show-call:${o.callId}`,
-              seasonId: o.seasonId,
-            }
-          : null,
+      message: {
+        title: o.question ? `${o.byName}'s call` : `${o.byName} asked something`,
+        body: truncate(`${info.label} · ${ep}: ${o.question ? `${o.question} Closes ${o.spanMin} min after it's asked, at your own point.` : "you'll hear it as you get there."}`),
+        next: `/show/${o.seasonId}/tonight?page=watch&ep=${o.episode}`,
+        tag: `show-call-${o.callId}`,
+        key: `show-call:${o.callId}`,
+        seasonId: o.seasonId,
+      },
     };
   });
 }

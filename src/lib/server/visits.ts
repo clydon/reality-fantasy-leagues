@@ -12,7 +12,7 @@ import { personName } from "./person-name";
 // what every request says of itself, and both done after the answer:
 //   - an arrival (came): back after an hour away, a new account (as it's made: new-accounts.ts), or signed in on something new. A push to site admins, never kept in the bell.
 //   - where they are (step): the page a request came from (its Referer), a row in user_steps (0505) as they go somewhere different. While they watch
-//     something by themselves (src/new/just-me.ts: "Nobody can see you"), nothing's kept at all: no page, no arrival, and the page they chose it on goes.
+//     something by themselves (src/new/just-me.ts: "Watching alone"), nothing's kept at all: no page, no arrival, and the page they chose it on goes.
 //
 // What it costs the live server: nothing a visitor waits for, and no trip of its own for a request. A request is a look in a map here; a row waits
 // up to 5 seconds and goes with everybody else's in one statement (a trip of 16 ms), at most one a minute for people who stay where they are. An

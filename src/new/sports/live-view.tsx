@@ -571,7 +571,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const playersNow = playersAt(game, seenPlays, st.lines, sides);
   const started = game.status !== "pre";
   /** The couch's switch, before you're in (Watch from) and once you are (who's here). */
-  const door = couchDoor({ couch: ours, many: (home?.couches.length ?? 0) > 1, me: self.id, told: home?.user.shareWhere !== false, just, of: "game", turn: (on) => turn(on, game.status === "in") });
+  const door = couchDoor({ couch: ours, many: (home?.couches.length ?? 0) > 1, me: self.id, told: home?.user.shareWhere !== false, just, turn: (on) => turn(on, game.status === "in") });
   const left = game.plays.filter((p) => !p.final).length - seenPlays.filter((p) => !p.final).length;
   const atEnd = (game.final || game.status === "post") && !!clock && left <= 0;
   const behindMs = clock ? (behind(clock, now) ?? 0) : 0;

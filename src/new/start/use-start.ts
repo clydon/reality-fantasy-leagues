@@ -10,6 +10,7 @@ import { nameAlone } from "@/lib/game/spans";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { failWords } from "../ui/busy";
+import { doneAndTells } from "@/lib/who-hears";
 import { toast } from "../ui/toast";
 import { nameSaid, spanOf, type On, type Setting } from "./setting";
 
@@ -37,10 +38,9 @@ export function useStart({ again, door, onGone }: { again: string | null; door: 
   /** Seen all of it: a game here starts the season over, and their place goes back with it, so that's asked first. */
   const [ask, setAsk] = useState<(() => void) | null>(null);
 
-  const arrived = (r: Pick<SpecStarted, "leagueId" | "name" | "told" | "holdMs"> & { from?: number | null; to?: number | null }, o: { seasonId: string; couchId: string | null; says?: string | null }) => {
-    const secs = Math.round(r.holdMs / 1000);
+  const arrived = (r: Pick<SpecStarted, "leagueId" | "name" | "told" | "tells" | "holdMs"> & { from?: number | null; to?: number | null }, o: { seasonId: string; couchId: string | null; says?: string | null }) => {
     const name = nameAlone({ name: r.name, from: r.from ?? null, to: r.to ?? null });
-    toast(`${o.says ? `${o.says}’s your pick` : `${name} started`}${r.told ? `. The couch hears in ${secs} seconds` : ""}`, {
+    toast(doneAndTells(o.says ? `${o.says}’s your pick` : `${name} started`, r.tells ?? [], r.holdMs), {
       ms: r.holdMs,
       undo: () => {
         wizardApi.undo(o.seasonId, o.couchId, r.leagueId).then(
