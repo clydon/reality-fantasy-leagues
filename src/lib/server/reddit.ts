@@ -10,7 +10,7 @@
 // request's x-gys-reddit header (redditFor).
 
 import { seenFrom } from "@/lib/game/day-only";
-import { gameThread, liveThreads, threadQueries, type ThreadGame } from "@/lib/sports/game-threads";
+import { gameThread, liveThreads, pregameThread, threadQueries, UNFIT, type ThreadGame } from "@/lib/sports/game-threads";
 import type { PoolClient } from "pg";
 import { isUsable } from "../reddit-added";
 import { pool } from "./db";
@@ -107,9 +107,9 @@ type Post = { id?: string; title?: string; created_utc?: number; permalink?: str
 type Comment = { id?: string; body?: string; created_utc?: number; /** When it was last changed, in seconds; false where it never was. */ edited?: number | boolean; score?: number; permalink?: string; subreddit?: string; author?: string };
 
 /** What a look for a place's live thread came to. `away`: Reddit didn't answer, so whether there's one isn't known. */
-type Look = { thread: RedditThread | null; away?: true };
+type Look = { thread: RedditThread | null; away?: true; /** Its thread for the hours before (note 1200), seen on the same look. */ before?: RedditThread | null };
 /** ...and what it's told to whoever asks for more than the thread. */
-export type Heard = { away?: boolean };
+export type Heard = { away?: boolean; before?: RedditThread[] };
 const threads = new Map<string, Look & { until: number; looking?: Promise<Look> }>();
 /** A thread due another look is still the one to open on for this long: whoever comes in has its comments, not the second a look takes (note 1199). */
 const STANDS_MS = 6 * 3_600_000;
@@ -120,16 +120,18 @@ async function lookedFor(key: string, heard: Heard | undefined, look: (had: Redd
   const had = threads.get(key);
   const say = (x: Look) => {
     if (heard && x.away) heard.away = true;
+    if (heard && x.before) (heard.before ??= []).push(x.before);
     return x.thread;
   };
   if (had && had.until > Date.now()) return say(had);
   let looking = had?.looking;
   if (!looking) {
     looking = look(had?.thread ?? null).then((x) => (threads.set(key, x), x));
-    threads.set(key, { thread: had?.thread ?? null, until: had?.until ?? 0, looking });
-    looking.catch(() => threads.set(key, { thread: had?.thread ?? null, until: had?.until ?? 0 }));
+    const was = { thread: had?.thread ?? null, before: had?.before, until: had?.until ?? 0 };
+    threads.set(key, { ...was, looking });
+    looking.catch(() => threads.set(key, was));
   }
-  return had?.thread && Date.now() < had.until + STANDS_MS ? had.thread : say(await looking);
+  return had?.thread && Date.now() < had.until + STANDS_MS ? say(had) : say(await looking);
 }
 
 /** A subreddit's front page (hot, its pinned posts first): a live or game thread is pinned while it runs, and the front page has it the
@@ -180,7 +182,8 @@ async function lookForThread(sub: string, game: ThreadGame, had: RedditThread | 
   }
   const thread = found ? asThread(found.post.post, sub) : got.every(Boolean) ? null : had;
   const away = !thread && !got[0];
-  return { thread, ...(away && { away }), until: Date.now() + (away ? AWAY_MS : !found?.sure ? NONE_MS : ago > 86_400_000 ? 6 * 3_600_000 : THREAD_MS) };
+  const before = pregameThread(postsOf(got), game);
+  return { thread, ...(away && { away }), before: before && asThread(before.post, sub), until: Date.now() + (away ? AWAY_MS : !found?.sure ? NONE_MS : ago > 86_400_000 ? 6 * 3_600_000 : THREAD_MS) };
 }
 
 /** A thread offered to someone adding one by hand: when it was posted, and its comments. */
@@ -555,6 +558,21 @@ export async function openComments(t: RedditThread, { upto, begins, pace, whole,
   const away = !list.length && !comments.length && (readFailedLately(t) || !!newestAway(t, base));
   return { history: list, counts, comments, filling, next: quiet && !filling && !away ? await firstAfter(t, Math.max(upto, begins), base) : null, away };
 }
+/** What people said in the hours before it, in the thread a subreddit puts up for them (note 1200): as it stood at `cut` (ms), before anybody could have seen any of it. */
+export async function beforeComments(t: RedditThread, cut: number, base?: string): Promise<{ history: RedditComment[]; counts: RedditCounts }> {
+  const from = cut - 6 * 3_600_000;
+  await readFor(t, from, cut, base, 2);
+  const history = (await keptBetween(t, from, cut - 1)).slice(-BEFORE_MOST);
+  // (Those that are here are what's counted: the thread's hundreds from the afternoon aren't this.)
+  const start = Math.floor((history[0]?.at ?? cut) / COUNTS_EVERY_MS);
+  const n: number[] = Array.from({ length: history.length ? Math.floor(history[history.length - 1].at / COUNTS_EVERY_MS) - start + 1 : 0 }, () => 0);
+  for (const c of history) n[Math.floor(c.at / COUNTS_EVERY_MS) - start]++;
+  return { history, counts: { sub: t.sub, from: start * COUNTS_EVERY_MS, every: COUNTS_EVERY_MS, n } };
+}
+const BEFORE_MOST = 60;
+/** A thread of its own with this many from before it began has the talk from then already. */
+export const BEFORE_ENOUGH = 20;
+
 const newestAway = (t: RedditThread, base?: string) => comments.get(`${base ?? ""}${t.id}`)?.away;
 
 /** When the first comment from `after` on was posted, or null: none yet. One Reddit's only told us the id of is read first (it may be a bot's, or gone). */
@@ -706,11 +724,15 @@ const namesDate = (title: string, dates: { month: number; day: number }[]) =>
 /** A discussion or live thread, not one about the episode after it (or a survey, an exit interview, a season's hub). */
 const isDiscussion = (title: string) =>
   /\b(discussion|live|thread|chat)\b/i.test(title) &&
-  !/\b(post[- ]?(episode|show|game)|day after|survey|megathread|preview|predictions?|rankings?|exit interviews?|hub|recap|voting)\b/i.test(title);
+  !/\b((post|pre)[- ]?(episode|show|game)|day after|survey|megathread|preview|predictions?|rankings?|exit interviews?|hub|recap|voting)\b/i.test(title);
 
 /** Whether `title` is episode `ask.n`'s thread for this show: 0 no, 1 yes, 2 yes and it names our edition. */
 export function episodeFit(title: string, ask: EpisodeAsk): 0 | 1 | 2 {
-  if (!isDiscussion(title)) return 0;
+  return isDiscussion(title) ? namesIt(title, ask) : 0;
+}
+/** ...and its thread for the hours before (note 1200): a discussion, never of leaks, guesses or who goes. */
+export const beforeFit = (title: string, ask: EpisodeAsk): 0 | 1 | 2 => (/\bpre[- ]?(episode|show|air|premiere)\b/i.test(title) && /\b(discussion|thread|chat|talk)\b/i.test(title) && !UNFIT.test(title) ? namesIt(title, ask) : 0);
+function namesIt(title: string, ask: EpisodeAsk): 0 | 1 | 2 {
   // Its number, its "Premiere" or "Finale", or (a show whose threads go by the day: "Big Brother 28 - Episode Discussion - September
   // 27, 2026") an episode thread's date.
   if (!namesEpisode(title, ask.n, ask.finale) && !(/\bepisode\b/i.test(title) && ask.airAt && namesDate(title, airDates(ask.airAt, ask.tz)))) return 0;
@@ -799,7 +821,13 @@ async function lookForEpisode(sub: string, a: EpisodeAsk, base?: string): Promis
   if (!best && !away) best = pick([await search(airDates(airAt, a.tz).map((d) => `title:"${MONTHS[d.month]} ${d.day}"`).join(" OR "))]);
   const thread = best ? { ...asThread(best.p, sub), at: best.at } : null;
   const old = ago > 86_400_000;
-  return { thread, ...(away && { away }), until: Date.now() + (away ? AWAY_MS : thread ? (old ? 6 * 3_600_000 : THREAD_MS) : old ? 30 * 60_000 : NONE_MS) };
+  // (Put up in the week before it, never since.)
+  const before = postsOf(first)
+    .filter((x) => x.at < airAt && x.at > airAt - 7 * 86_400_000)
+    .map((x) => ({ ...x, fit: beforeFit(x.title, a) }))
+    .filter((x) => x.fit > 0)
+    .sort((x, y) => y.fit - x.fit || y.comments - x.comments)[0];
+  return { thread, ...(away && { away }), before: before ? asThread(before.post, sub) : null, until: Date.now() + (away ? AWAY_MS : thread ? (old ? 6 * 3_600_000 : THREAD_MS) : old ? 30 * 60_000 : NONE_MS) };
 }
 
 /** The subreddits a show's desk names, one or more ("TheTraitors, TheTraitorsAustralia"), three at most. */

@@ -7,7 +7,7 @@ import { requireCouch } from "./couches";
 import { pool } from "./db";
 import { HttpError } from "./http-error";
 import { nightOfThreads } from "./lines-down";
-import { episodeKey, findEpisodeThread, findThread, gameKey, redditOn, subredditsFor, subsOf, type Heard, type RedditThread } from "./reddit";
+import { beforeComments, BEFORE_ENOUGH, episodeKey, findEpisodeThread, findThread, gameKey, redditOn, subredditsFor, subsOf, type Heard, type Opened, type RedditComment, type RedditCounts, type RedditThread } from "./reddit";
 import { seasonSchedules } from "./schedule";
 
 // Where Reddit's threads are for (docs/PLAN-watch-along-talk.md, slice 3): an episode or a game, the subreddits the app reads for it, the
@@ -45,6 +45,8 @@ export type PlaceRead = {
   subs: string[];
   /** The finder's thread in each that has one. */
   found: Found[];
+  /** The threads put up for the hours before it (note 1200), where it's known to the minute when it began. */
+  before?: RedditThread[];
   /** Reddit didn't answer, so whether there's a thread isn't known. */
   away?: boolean;
   /** Which episode it is, where it's one. */
@@ -119,6 +121,21 @@ export function openingOf(q: URLSearchParams, at: number | null, now = Date.now(
   // (Somebody waiting for it to start has what there is by now.)
   return { upto: Math.min(upto, now), pace: p === "all" ? "all" : Number.isInteger(n) && n >= 1 && n <= 60 ? n : 5, again: q.has("more") };
 }
+/** How far into it somebody can be and still open on what was said before it. */
+const BEFORE_FOR_MS = 10 * 60_000;
+/**
+ * What's added under somebody who's there as it begins, or waiting for it (note 1200): what people said before it, out of each subreddit's thread for that, where the live one of
+ * the same subreddit hasn't enough of its own. `began`: before then nobody had seen any of it.
+ */
+export async function beforeIt(place: PlaceRead, threads: RedditThread[], reads: Pick<Opened, "history">[], open: Opening, began: number, base?: string): Promise<{ threads: RedditThread[]; history: RedditComment[]; counts: RedditCounts[] }> {
+  const wanted = open.upto > began + BEFORE_FOR_MS ? [] : (place.before ?? []).filter((b) => {
+    const i = threads.findIndex((t) => t.sub.toLowerCase() === b.sub.toLowerCase());
+    return !threads.some((t) => t.id === b.id) && (i < 0 || reads[i].history.filter((c) => c.at < began).length < BEFORE_ENOUGH);
+  });
+  const got = await Promise.all(wanted.map((t) => beforeComments(t, Math.min(began, open.upto + 60_000), base).catch(() => null)));
+  return { threads: wanted.filter((_, i) => got[i]?.history.length), history: got.flatMap((g) => g?.history ?? []), counts: got.flatMap((g) => (g?.history.length ? [g.counts] : [])) };
+}
+
 /** How long an opening is kept at the edge: a moment while there's more of it to come, a little while near the live moment (more may be said there yet). */
 export const openingKept = (o: { upto: number; filling: boolean; away: boolean }, now = Date.now()) =>
   o.filling || o.away ? "public, s-maxage=3" : o.upto > now - 10 * 60_000 ? "public, s-maxage=20, stale-while-revalidate=60" : "public, s-maxage=300, stale-while-revalidate=600";

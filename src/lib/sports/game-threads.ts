@@ -186,6 +186,17 @@ export function gameThread<P extends ThreadPost>(posts: P[], game: ThreadGame): 
   return best ? { post: best.post, sure: left.length === 1 } : null;
 }
 
+const PREGAME = /\bpre[\s-]?game\b/i;
+/** A thread somebody who hasn't seen it mustn't open, or that isn't people talking: leaks, guesses, bets and polls. */
+export const UNFIT = /(?<!un)(?<!\bno )(?<!\bnon[- ])spoil(?!ers?[- ]free)|(?<!\bno )\bleak|\bpredict|\bboot\b|\bedgic\b|\b(?:power )?rankings?\b|\bbett?(?:s|ing)?\b|\bodds\b|\bparlays?\b|\bdraft\b|\bfantasy\b|\bpolls?\b|\bvot(?:e|ing)\b|\bsurvey\b|\bcasting\b/i;
+/** The thread a subreddit puts up for the hours before this game ("Pregame Thread", "Pre-Game Discussion"), by the live one's own rules but for its words (note 1200). */
+export function pregameThread<P extends ThreadPost>(posts: P[], game: ThreadGame): P | null {
+  const as = posts
+    .filter((p) => PREGAME.test(p.title) && /\b(?:thread|talk|chat|discussion)\b/i.test(p.title) && !UNFIT.test(p.title) && p.at < game.startsAt)
+    .map((of) => ({ title: `Game Thread: ${of.title.replace(PREGAME, " ").replace(/\bgame[\s-]?thread\b/gi, " ")}`, at: of.at, comments: of.comments, of }));
+  return gameThread(as, game)?.post.of ?? null;
+}
+
 /** A subreddit's likely live threads for a game (or an episode: `also`, a show's own test of a title), the busiest first: for someone
  *  choosing one by hand when the finder has none, or the wrong one. Whoever it names, posted about when this one's would be and not
  *  dated another day. */

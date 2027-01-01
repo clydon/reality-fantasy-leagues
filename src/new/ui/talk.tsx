@@ -94,6 +94,13 @@ function OneLine({ body, text, cover }: { body: string } & Words) {
   );
 }
 
+/** Where it starts, in a line across the talk: what's over it was said before anybody had seen any of it. */
+export const Begins = ({ children }: { children: React.ReactNode }) => (
+  <li data-talk-begins className="flex items-center gap-3 py-1 text-detail font-bold text-foreground before:h-px before:flex-1 before:bg-edge/50 before:content-[''] after:h-px after:flex-1 after:bg-edge/50 after:content-['']">
+    {children}
+  </li>
+);
+
 // ---- on its way ----
 
 /** How wide each one's words are, in turn: as uneven as talk is. */
@@ -636,7 +643,8 @@ export function Talk({
     else if (dir > 0) toNow();
   };
 
-  const none = reddit.ready && !reddit.threads.length;
+  // (Its own thread isn't up yet, and what's said before it is here: nothing's missing.)
+  const none = reddit.ready && !reddit.threads.length && !(reddit.said.length && reddit.said[reddit.said.length - 1].place < here);
   const on = amount !== "off" && !allOff;
   // On its way: with nothing of it here (or not drawn yet: At a few are chosen a moment after they're in), the room it will have; else a line or two under what's here already.
   const coming = on && !reddit.failed && (reddit.coming || (amount === "few" && said.length > 0 && !chosen.size));

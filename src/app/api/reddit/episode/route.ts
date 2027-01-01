@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
+import { seenFrom } from "@/lib/game/day-only";
 import { apiRoute } from "@/lib/server/api-route";
 import { pool } from "@/lib/server/db";
 import { HttpError } from "@/lib/server/http-error";
 import { newestComments, openComments, redditFor, redditOn, windowComments, type RedditComment, type RedditThread } from "@/lib/server/reddit";
-import { askedPlace, openingKept, openingOf, readPlace, threadsOf } from "@/lib/server/reddit-place";
+import { askedPlace, beforeIt, openingKept, openingOf, readPlace, threadsOf } from "@/lib/server/reddit-place";
 
 // An episode's Reddit thread and its newest comments, for a show's watch along (docs/PLAN-live-view.md, Reddit for shows; the reader:
 // src/lib/server/reddit.ts). GET `?season=&n=`: the show's subreddits (shows.subreddit, set on the desk, one or more; none set, the
@@ -34,12 +35,16 @@ export const GET = apiRoute(async (req) => {
   const none = { threads: [] as RedditThread[], comments: [] as RedditComment[], subs, airAt, ...(place.away && { away: true }) };
   if (airAt == null || !redditOn(base)) return NextResponse.json(none, { headers: { "Cache-Control": "public, s-maxage=60" } });
   const threads = await threadsOf(place, q.get("t"));
-  if (!threads.length) return NextResponse.json(none, { headers: { "Cache-Control": `public, s-maxage=${place.away ? 5 : 60}` } });
+  // (Its thread isn't up yet: somebody waiting for it has what's being said in the one before it.)
+  const only = !threads.length && !!place.before?.length && !!openingOf(q, airAt);
+  if (!threads.length && !only) return NextResponse.json(none, { headers: { "Cache-Control": `public, s-maxage=${place.away ? 5 : 60}` } });
   // A thread posted hours before the schedule's airtime (a streaming drop at 3 AM kept at a placeholder noon): its comments timed from
   // when it was posted, which is before the episode began, so none comes earlier than it was said. One posted hours after keeps the
   // airtime (timed from there, they only come later).
+  // (Its day alone known, whenever its thread went up that day was before it began, for anybody in it.)
   const posted = found[0]?.at;
-  const at = posted != null && posted < airAt - 3 * 3_600_000 ? posted : airAt;
+  const dayAlone = seenFrom(airAt) !== airAt;
+  const at = posted != null && posted < airAt - (dayAlone ? 0 : 3 * 3_600_000) ? posted : airAt;
   const subsNow = [...new Set([...threads.map((t) => t.sub), ...subs])];
   // The season's cast by name, for Hide names (Settings): names alone, everyone the season has had, so nothing says who's still in.
   const { rows: castRows } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY name", [asked.season]);
@@ -49,17 +54,20 @@ export const GET = apiRoute(async (req) => {
   if (open) {
     const reads = await Promise.all(threads.map((t) => openComments(t, { ...open, begins: at, whole: true }, base)));
     const filling = reads.some((r) => r.filling);
-    const away = reads.every((r) => r.away);
+    const away = !only && reads.every((r) => r.away);
+    // What people said before it (note 1200), where it's known when that ended: one out somewhere else first has only its own thread.
+    const before = at === airAt && !dayAlone ? await beforeIt(place, threads, reads, open, at, base) : null;
     // `upto` and `counts` (ten seconds at a time, every comment): what a folded stretch of the talk says it holds.
     return NextResponse.json(
       {
         threads,
-        history: reads.flatMap((r) => r.history).sort((x, y) => x.at - y.at),
+        before: before?.threads,
+        history: [...reads.flatMap((r) => r.history), ...(before?.history ?? [])].sort((x, y) => x.at - y.at),
         comments: reads.flatMap((r) => r.comments).sort((x, y) => x.at - y.at),
         next: reads.flatMap((r, i) => (r.next == null ? [] : [{ sub: threads[i].sub, at: r.next }])),
         filling,
         upto: open.upto,
-        counts: reads.map((r) => r.counts),
+        counts: [...reads.map((r) => r.counts), ...(before?.counts ?? [])],
         ...(away && { away }),
         subs: subsNow,
         airAt: at,

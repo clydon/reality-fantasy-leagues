@@ -10,6 +10,8 @@
 //   rejoin   left at 24:00 and Rejoin tapped on Tonight, the app loaded afresh
 //   jump     on to 41:00 from the clock's sheet
 //   friend   a friend spoke at 23:10 (theirs wait half a minute): their words stay, Reddit's folded
+//   waiting  an episode on in twelve minutes: what's being said before it, and no line across it till it starts
+//   lobby    the same watch along come to from a lobby, its clock started already (nothing of a couch's in it)
 //   none     no thread at all · away: Reddit doesn't answer
 //   game, on sport-live-fixture.js's recorded game:
 //   live     come to at the half, live · behind: on your own clock, 20 minutes behind · start: at its first play
@@ -26,7 +28,7 @@ const fakeReddit = require("./fake-reddit");
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 const OUT = path.resolve(args.find((a) => !a.startsWith("--")) ?? ".ui-atlas/talk-join");
-const PARTS = opt("parts", "quiet,before,middle,rejoin,jump,friend,none,away,live,behind,start").split(",");
+const PARTS = opt("parts", "quiet,before,middle,rejoin,jump,friend,lobby,none,away,waiting,live,behind,start").split(",");
 const [W, H] = opt("size", "412x760").split("x").map(Number);
 const NAME = opt("name", "after");
 const SLOW = Number(opt("slow", "700"));
@@ -89,7 +91,7 @@ async function show() {
     const w = await night.up({ n: 3, episode: EP, minutes: 90, into: 2 * 1440 });
     await pool.query("DELETE FROM watch_sessions WHERE season_id = $1", [w.season]);
     await pool.query("UPDATE shows SET subreddit = $2 WHERE id = (SELECT show_id FROM show_seasons WHERE id = $1)", [w.season, SUB]);
-    const airAt = new Date((await pool.query("SELECT air_at FROM season_episodes WHERE season_id = $1 AND number = $2", [w.season, EP])).rows[0].air_at).getTime();
+    let airAt = new Date((await pool.query("SELECT air_at FROM season_episodes WHERE season_id = $1 AND number = $2", [w.season, EP])).rows[0].air_at).getTime();
     reddit = await fakeReddit.start({ threads: [], comments: {}, upTo: () => Date.now(), slow: SLOW });
     // (Nothing said in the first 54 seconds, as on a real one; then every few.)
     const body = () => [54, 66, 204, ...Array.from({ length: 900 }, (_, i) => 240 + i * 7)].map((s, i) => ({ at: airAt + s * 1000, score: ((i * 7) % 40) + 1, body: line(i) }));
@@ -122,11 +124,11 @@ async function show() {
     const url = `${BASE}/show/${w.season}/tonight?page=watch&ep=${EP}`;
     const saved = (v) => p.evaluate(([key, x]) => (Object.keys(localStorage).filter((y) => /^gys-(watch|in-hand|talk)/.test(y)).forEach((y) => localStorage.removeItem(y)), x && localStorage.setItem(key, JSON.stringify(x))), [`gys-watch:${w.season}:${EP}`, v]);
     /** In at a time: pictures as it opens, at a second and once it's settled. */
-    const come = async (part, { at = 0, wait = 500 } = {}) => {
+    const come = async (part, { at = 0, wait = 500, soon = false } = {}) => {
       await p.goto(`${BASE}/show/${w.season}/cast`, { waitUntil: "load" });
       await saved(at ? { at, mode: "stream", savedAt: Date.now(), runtimeMs: 90 * MIN } : null);
       await p.goto(url, { waitUntil: "load", timeout: 180_000 });
-      const go = at ? p.locator('[data-start="pick"] button[type=submit]') : p.locator('[data-start="stream"], [data-start="set"]').first();
+      const go = soon ? p.locator('[data-start="soon"]') : at ? p.locator('[data-start="pick"] button[type=submit]') : p.locator('[data-start="stream"], [data-start="set"]').first();
       await go.waitFor();
       // (As long as somebody takes to find the button.)
       await p.waitForTimeout(wait);
@@ -235,6 +237,26 @@ async function show() {
       ok(re.test((await p.locator("[data-talk]").innerText()) ?? ""), part === "none" ? "no thread: it says so" : "Reddit doesn't answer: it says so", r.words.join(" / "));
       ok(r.blank < 300, "never empty", words(r));
     }
+    if (PARTS.includes("lobby")) {
+      await fresh("quiet");
+      await saved(null);
+      await p.addInitScript(watch);
+      await p.goto(`${url}&lobby=00000000-0000-4000-8000-000000000000&only=1&go=1`, { waitUntil: "load", timeout: 180_000 });
+      await p.locator("[data-talk]").waitFor();
+      await p.waitForTimeout(5000);
+      await shot("lobby");
+      const r = told(await seen(p));
+      ok(r.blank < 300 && r.words.some((x) => /First comment at 1:54/.test(x)), "from a lobby: the same, lines on their way and when the first comes", words(r));
+    }
+    if (PARTS.includes("waiting")) {
+      airAt = Math.ceil((Date.now() + 12 * MIN) / MIN) * MIN;
+      await pool.query("UPDATE season_episodes SET air_at = to_timestamp($3 / 1000.0) WHERE season_id = $1 AND number = $2", [w.season, EP, airAt]);
+      await fresh("before");
+      const r = await come("waiting", { soon: true });
+      const text = await p.locator("[data-talk]").innerText();
+      ok(/ZTown|ZTpre/.test(text) && !/ZTLATE|ZTLEAK|No Reddit thread/.test(text), "waiting for it to start: what's being said now", text.slice(-300));
+      ok((await p.locator("[data-talk-begins]").count()) === 0 && r.blank < 300, "and nothing says it's started", words(r));
+    }
     ok(!b.errors.filter((x) => !/Failed to load resource/.test(x)).length, "no page errors", b.errors.slice(0, 3).join(" | "));
   } finally {
     await b?.page.screenshot({ path: path.join(OUT, `last-${NAME}.png`) }).catch(() => {});
@@ -304,7 +326,13 @@ async function game() {
       ok(r.blank < 300, `game, ${part}: never an empty list with no word of it`, words(r));
       if (part !== "start") ok(back >= 45, `game, ${part}: what was said before you came, back over the game (${back} min)`, `${ats.length} over ${back} min`);
       if (part !== "live") ok(Math.max(...ats, 0) <= at + 12_000 - MIN + 15_000, `game, ${part}: nothing from after your moment`, (Math.max(...ats) - at) / 1000);
-      if (part === "start") ok((await p.locator("[data-talk-begins]").count()) === 1, "game, start: what was said before it, over where it starts");
+      if (part === "start") {
+        ok(ats.length >= 12, `game, start: what was said before it (${ats.length})`);
+        // (Its first play is a little after the recording's first time: the line's there as that reaches them, and not before.)
+        await p.locator("[data-talk-begins]").waitFor({ timeout: 100_000 }).catch(() => {});
+        ok((await p.locator("[data-talk-begins]").count()) === 1, "game, start: and where it starts, under that, as it does");
+        await shot("start-4-begun");
+      }
       await b.close();
       reddit.close();
     }

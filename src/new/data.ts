@@ -4150,6 +4150,8 @@ export type ThreadOpened = ThreadRead & {
   counts?: import("@/lib/server/reddit").RedditCounts[];
   filling?: boolean;
   next?: { sub: string; at: number }[];
+  /** The threads put up for the hours before it, whose words are in `history` too (1200). */
+  before?: ThreadInUse[];
   upto?: number;
 };
 /** Up to where: so far into an episode's airing (its phone needn't know when that was), or a moment of the thread's own. Whole minutes, shared at the edge. */
@@ -4250,14 +4252,14 @@ const keptTalk = {
   },
 };
 /** ...as it's left, the phone's put away, and now and then while it's up. `said`: what's reached them. */
-export function useKeepTalk(place: RedditPlace, theirs: string, read: ThreadRead | undefined, said: import("@/lib/server/reddit").RedditComment[], on: boolean) {
+export function useKeepTalk(place: RedditPlace, theirs: string, read: ThreadRead | undefined, before: ThreadInUse[] | undefined, said: import("@/lib/server/reddit").RedditComment[], on: boolean) {
   const now = useRef<() => void>(() => {});
   const key = placeKey(place);
   useEffect(() => {
     now.current = () => {
-      if (!on || !read?.threads.length || !said.length) return;
+      if (!on || !read || !said.length) return;
       const history = said.slice(-250).map(({ id, sub, at, score, body, url }) => ({ id, sub, at, score, body, url }));
-      keptTalk.put({ of: key, at: Date.now(), theirs, read: { of: key, threads: read.threads, comments: [], subs: read.subs, airAt: read.airAt, names: read.names, history } });
+      keptTalk.put({ of: key, at: Date.now(), theirs, read: { of: key, threads: read.threads, before, comments: [], subs: read.subs, airAt: read.airAt, names: read.names, history } });
     };
   });
   useEffect(() => {

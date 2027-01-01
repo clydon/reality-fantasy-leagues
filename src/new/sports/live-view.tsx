@@ -22,7 +22,7 @@ import { FilterSwitch, Seam, useStops } from "../ui/live-chat";
 import { ShelfPanels, UNDER, useShelf, useShelfLayout } from "../ui/shelf";
 import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
-import { Talk, type TalkLine } from "../ui/talk";
+import { Begins, Talk, type TalkLine } from "../ui/talk";
 import { Here, lastHeard, type CouchDoor, type InIt } from "../ui/here";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { lobbyTime, useElsewhere } from "./lobbies";
@@ -553,21 +553,22 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const [openAt, setOpenAt] = useState<OpenAt | null>(null);
   const threadOn = !!game && !!redditPlace.at && redditPlace.teams.length > 0 && !!clock && !away && !sync;
   const isLive = clock?.mode === "live";
+  const firstPlay = game?.plays.map(playMoment).find((x): x is number => x != null) ?? (game?.startsAt ? new Date(game.startsAt).getTime() : null);
   const begun = !!game && game.status !== "pre" && !!redditPlace.at && redditPlace.teams.length > 0;
-  const clockNow = useRef(clock);
+  const clockNow = useRef({ clock, firstPlay });
   useEffect(() => {
-    clockNow.current = clock;
+    clockNow.current = { clock, firstPlay };
   });
   useEffect(() => {
     if (!threadOn) return;
     stoodAt.current = null;
     const look = () => {
-      const c = clockNow.current;
+      const { clock: c, firstPlay: first } = clockNow.current;
       if (!c) return;
       const wall = Date.now();
       const stood = { moment: isLive ? wall : momentOf(c, wall), wall };
       const late = redditDelay(isLive);
-      if (cameIn(stoodAt.current, stood)) setOpenAt(isLive ? { upto: Math.floor(wall / 60_000) * 60_000, live: true } : { upto: Math.ceil((stood.moment - late) / 60_000) * 60_000 });
+      if (cameIn(stoodAt.current, stood)) setOpenAt(isLive ? { upto: Math.floor(wall / 60_000) * 60_000, live: true } : { upto: Math.ceil(Math.max(stood.moment - late, first != null && stood.moment >= first ? first : 0) / 60_000) * 60_000 });
       stoodAt.current = stood;
     };
     look();
@@ -1107,6 +1108,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
           league={league}
           event={event}
           eventAt={game.startsAt ? new Date(game.startsAt).toISOString() : null}
+          startsAt={firstPlay}
           name={name}
           couchId={couchId}
           room={roomId}
@@ -1120,6 +1122,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
           place={redditPlace}
           added={redditAdded}
           live={clock.mode === "live"}
+          started={started}
           running={clock.mode === "live" || (clock.mode === "synced" && clock.running)}
           moment={m}
           momentAt={(pool, wall) => {
@@ -2085,6 +2088,8 @@ function LiveChat(p: {
   league: string;
   event: string;
   eventAt: string | null;
+  /** Its first play's moment, else its start (ms). */
+  startsAt: number | null;
   name: string;
   couchId: string | null;
   /** Whose talk this is: your couch's, or somebody else's you came to by its letters (pass.ts). */
@@ -2104,6 +2109,8 @@ function LiveChat(p: {
   place: RedditPlace;
   added: ReturnType<typeof useRedditAdded>;
   live: boolean;
+  /** It's begun. */
+  started: boolean;
   /** Your clock's running (live, always). */
   running: boolean;
   /** Your moment now (Infinity live). */
@@ -2225,9 +2232,10 @@ function LiveChat(p: {
   const thread = p.reddit.read;
   const came = useRedditPacer({ pool: !thread || off || p.paused ? NO_COMMENTS : thread.comments, live: p.live, moment: p.momentAt, delay: redditDelay(p.live), catchUp: REDDIT_BACK });
   // One that came while you were live is out of sight once you've set your place earlier in the game, a minute short of there.
-  const end = p.live ? Infinity : p.moment - redditDelay(false) + 1000;
-  const reached = useRedditTalk({ came, before: off ? null : p.reddit.opened, placeOf: itself, end, off: silenced, threads: (thread?.threads ?? []).map((t) => t.id) });
-  useKeepTalk(p.place, p.added.ids, thread, reached.said, !off && !p.paused && p.reddit.answered);
+  // (What was said before it started waits for nothing once it has.)
+  const end = p.live ? Infinity : Math.max(p.moment - redditDelay(false) + 1000, p.startsAt != null && p.moment >= p.startsAt ? p.startsAt : -Infinity);
+  const reached = useRedditTalk({ came, before: off ? null : p.reddit.opened, placeOf: itself, end, off: silenced, threads: [...(thread?.threads ?? []), ...(p.reddit.opened?.before ?? [])].map((t) => t.id) });
+  useKeepTalk(p.place, p.added.ids, thread, p.reddit.opened?.before, reached.said, !off && !p.paused && p.reddit.answered);
   // None yet since it began: how long till the first, by your clock (never by the game's, which would say how far on it gets).
   const begins = p.eventAt ? Date.parse(p.eventAt) : 0;
   const first = p.live ? null : firstOf({ next: p.reddit.opened?.next ?? [], pool: thread?.comments ?? NO_COMMENTS, begins, off: silenced });
@@ -2272,6 +2280,9 @@ function LiveChat(p: {
     if (lines.some((l) => l.person?.mine && (said.gif ? typeof l.person.body !== "string" : l.person.body === said.text) && l.place >= at - 2000)) continue;
     lines.push({ key: `say:${e.key}`, place: at, when: waiting.some((w) => w.key === e.key) ? "Waiting to send" : (p.stamp(at) ?? "Pre"), fresh: true, person: { id: you.id, name: you.name, mine: true, body: said.gif ? <SaidGif g={said.gif} /> : said.text, onTakeBack: () => void outbox.takeOut(e.key) } });
   }
+  // Where it starts, under what people said before it (1200).
+  const startsAt = p.startsAt;
+  if (startsAt != null && p.started && (p.live || p.moment >= startsAt) && reached.said.length && reached.said[0].place < startsAt) lines.push({ key: "begins", place: startsAt, when: "", fresh: false, node: <Begins>{StartWord(p.league)}</Begins> });
   lines.sort((a, b) => a.place - b.place);
   // Whose thread a comment's from: its team's colour, and your own team's a little ahead.
   const tints = Object.fromEntries(p.sides.flatMap((x) => ((s) => (s ? [[s.toLowerCase(), x.color]] : []))(subredditOf(p.league, x.abbr))));

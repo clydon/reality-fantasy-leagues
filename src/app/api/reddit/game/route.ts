@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { HttpError } from "@/lib/server/http-error";
 import { bestComments, newestComments, openComments, redditFor, redditOn, windowComments, type RedditComment, type RedditThread } from "@/lib/server/reddit";
-import { askedPlace, openingKept, openingOf, readPlace, threadsOf } from "@/lib/server/reddit-place";
+import { askedPlace, beforeIt, openingKept, openingOf, readPlace, threadsOf } from "@/lib/server/reddit-place";
 
 // A game's Reddit threads and their newest comments, for the live view's line and room (docs/PLAN-live-view.md slices 3-4; the
 // reader: src/lib/server/reddit.ts). GET `?league=&teams=ABBR,ABBR&names=Short,Short&at=<the game's start, ISO>`: each team's subreddit's game thread
@@ -54,19 +54,22 @@ export const GET = apiRoute(async (req) => {
     return NextResponse.json({ threads, best, subs }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" } });
   }
   if (open) {
-    if (!threads.length) return NextResponse.json({ threads, history: [], comments: [], subs, ...(place.away && { away: true }) }, { headers: { "Cache-Control": `public, s-maxage=${place.away ? 5 : 20}` } });
+    if (!threads.length && !place.before?.length) return NextResponse.json({ threads, history: [], comments: [], subs, ...(place.away && { away: true }) }, { headers: { "Cache-Control": `public, s-maxage=${place.away ? 5 : 20}` } });
     const reads = await Promise.all(threads.map((t) => openComments(t, { ...open, begins: place.at ?? 0, whole: false }, base)));
     const filling = reads.some((r) => r.filling);
-    const away = reads.every((r) => r.away);
+    const away = !!reads.length && reads.every((r) => r.away);
+    // What people said before it (note 1200).
+    const before = await beforeIt(place, threads, reads, open, place.at ?? 0, base);
     return NextResponse.json(
       {
         threads,
-        history: reads.flatMap((r) => r.history).sort((x, y) => x.at - y.at),
+        before: before.threads,
+        history: [...reads.flatMap((r) => r.history), ...before.history].sort((x, y) => x.at - y.at),
         comments: reads.flatMap((r) => r.comments).sort((x, y) => x.at - y.at),
         next: reads.flatMap((r, i) => (r.next == null ? [] : [{ sub: threads[i].sub, at: r.next }])),
         filling,
         upto: open.upto,
-        counts: reads.map((r) => r.counts),
+        counts: [...reads.map((r) => r.counts), ...before.counts],
         ...(away && { away }),
         subs,
       },
