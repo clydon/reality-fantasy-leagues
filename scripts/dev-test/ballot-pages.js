@@ -3,7 +3,8 @@
 //
 // Needs a server on a throwaway database with ballot-copy.js's ceremony and game in it, and a folder of the pictures its nominees have (by their own file names): nothing outside is asked for one.
 //   BASE=http://localhost:3294 DB=<its address> BETTER_AUTH_SECRET=<its secret> node scripts/dev-test/ballot-pages.js --season=<id> --league=<id> --pics=<folder> --out=<folder>
-//     [--width=412] [--height=760] [--tag=6] [--as=zt_bal_you] [--scenes=fill,ballot,sheets,friend,menu,start,around] and, with winners in (ballot-copy.js night, told), [--scenes=night,tell,end,covered,send]
+//     [--width=412] [--height=760] [--tag=6] [--as=zt_bal_you] [--scenes=fill,ballot,sheets,friend,menu,start,around] and, with winners in (ballot-copy.js night, told), [--scenes=night,tell,end,covered,send,taken];
+//     `night` wants some of them uncovered first (told --opened=3), or it opens them one at a time from "Don't look yet" itself. `taken`: somebody else (--by=<user>) takes back the one you're looking at
 //     a game played with films (ballot-copy.js --way=hat; --films=1, where who's likely is said from the start): [--scenes=hatstart,deal,films] and with winners in, [--scenes=filmnight,filmend]
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 const crypto = require("crypto");
@@ -159,6 +160,7 @@ function likelyIn(o, in_ = null, top = o) {
       await page.goBack();
       await named("Close");
       await page.locator("[data-hand]").waitFor();
+      await still(500);
       await tap("button[data-who]");
       await page.locator("[data-at=friend]").waitFor();
       await shot("films-friend", { wait: 1200 });
@@ -256,7 +258,8 @@ function likelyIn(o, in_ = null, top = o) {
       await go(at);
       await page.locator("[data-ballot] main").waitFor({ timeout: 60000 });
       await shot("night", { wait: 2200 });
-      await tap("[data-is-in]");
+      if (await page.locator("[data-at=covered]").count()) await named("One at a time");
+      else await tap("[data-is-in]");
       await page.locator("[data-at=winner]").waitFor({ timeout: 20000 });
       await page.waitForTimeout(500);
       await page.screenshot({ path: path.join(out, `${tag}-${W}-winner-opening.png`) });
@@ -284,9 +287,13 @@ function likelyIn(o, in_ = null, top = o) {
       await tap("[data-nominee]", { nth: 1 });
       await page.locator("[data-at=winner]").waitFor({ timeout: 20000 });
       await shot("told", { wait: 2400 });
+      // (Straight to "Who won?", with no other page on the way.)
+      await page.evaluate(() => { const seen = (window.__ats = []); new MutationObserver(() => { const at = document.querySelector("[data-ballot] main")?.dataset.at; if (at && at !== seen.at(-1)) seen.push(at); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-at"] }); });
       await named(/^That.s wrong/);
       await page.locator("[data-at=tell]").waitFor({ timeout: 20000 });
       await shot("taken-back", { wait: 900 });
+      const went = await page.evaluate(() => window.__ats);
+      if (went.some((x) => x !== "winner" && x !== "tell") || went.at(-1) !== "tell") wrong.push(`taken-back: went by ${went.join(", ")}`);
       await named(/^It was a tie/);
       await tap("[data-nominee]");
       await tap("[data-nominee]", { nth: 2 });
@@ -294,6 +301,27 @@ function likelyIn(o, in_ = null, top = o) {
       await shot("told-tie", { wait: 2400 });
       await named(/^That.s wrong/);
       await page.locator("[data-at=tell]").waitFor({ timeout: 20000 });
+    },
+    // You're looking at a winner somebody else has said, and they take it back.
+    async taken() {
+      const { Client: C } = require("pg"), two = new C({ connectionString: process.env.DB }), by = arg("by", "zt_bal_kim"), secret = crypto.randomBytes(24).toString("base64url");
+      await two.connect();
+      await two.query(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1,$2,$3,now() + interval '1 hour',now(),now())`, [crypto.randomUUID(), secret, by]);
+      const signed = encodeURIComponent(`${secret}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(secret).digest("base64")}`);
+      const post = (body) => fetch(`${BASE}/api/seasons/${season}/ballot`, { method: "POST", headers: { "content-type": "application/json", origin: BASE, cookie: `better-auth.session_token=${signed}` }, body: JSON.stringify({ league, ...body }) }).then(async (r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status} ${await r.text()}`))));
+      await go(`${at}?b=your-ballot`);
+      const award = await page.locator("[data-award][data-mark=open]").first().getAttribute("data-award");
+      const ballot = await page.evaluate((u) => fetch(u).then((r) => r.json()), `/api/seasons/${season}/ballot?league=${league}`);
+      await post({ do: "won", award, winners: [ballot.awards.find((a) => a.key === award).nominees[0].key] });
+      // (Somebody's own clock is half a minute behind it: it's been longer.)
+      await two.query("UPDATE award_voices SET since = since - interval '2 minutes' WHERE season_id = $1 AND award_key = $2", [season, award]);
+      await two.end();
+      await page.evaluate(([u, a]) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: a }), [`/api/seasons/${season}/ballot`, JSON.stringify({ do: "open", league, award })]);
+      await go(`${at}?b=winner.${award}`);
+      await page.locator("[data-at=winner]").waitFor({ timeout: 20000 });
+      await post({ do: "won", award, winners: [] });
+      await page.locator("[data-at=ballot-night],[data-at=films-night]").first().waitFor({ timeout: 60000 });
+      await shot("taken-by-them", { wait: 300 });
     },
     async covered() {
       await go(at);

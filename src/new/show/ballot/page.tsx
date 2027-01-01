@@ -1,7 +1,7 @@
 "use client";
 
 // A ballot's own pages, over the whole screen in place of a game's page (show/game-page.tsx): one award at a time, your ballot, and the stop after five (docs/design-round/award-shows-spec.md).
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { useAfterBallot } from "../../data";
 import { BallotHere, type BallotApp } from "./app";
@@ -22,6 +22,7 @@ import { Covered, fresh, Tell, Winner } from "./night";
 import { Press } from "./parts";
 import { settling, usePlace } from "./place";
 import { BusyBits, useAction } from "../../ui/busy";
+import { toast } from "../../ui/toast";
 import { YoureIn, YourBallot } from "./yours";
 
 const noop = () => () => {};
@@ -101,6 +102,12 @@ export function BallotGame({ seasonId, leagueId, onBack, onMenu, onInvite, couch
   const films = b && filmsIn(b);
   const [to, id] = [at?.at, at?.id], here = place?.at === to && place?.id === id;
   useEffect(() => { if (to && !here) instead(to, id); }, [to, id, here, instead]);
+  // The winner they were looking at has been taken back by somebody else: it's their ballot again, and they're told why.
+  const looking = useRef<string | null>(null), gone = place?.at === "winner" && !!b && !!place.id && !b.byKey[place.id]?.won ? place.id : null;
+  useEffect(() => {
+    if (gone && looking.current === gone) toast.quiet("That one’s been taken back");
+    looking.current = to === "winner" ? (id ?? null) : null;
+  }, [gone, to, id]);
 
   if (!mounted) return null;
   return createPortal(

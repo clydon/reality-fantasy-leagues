@@ -683,6 +683,7 @@ async function main() {
     await q("DELETE FROM award_told WHERE season_id = $1", [lan]);
     await q("DELETE FROM award_voices WHERE season_id = $1", [lan]);
     await q("DELETE FROM award_deserved WHERE season_id = $1", [lan]);
+    await q("UPDATE show_follows SET seen_through = 0 WHERE season_id = $1", [lan]);
     const alone = await hat("zt-hat0", "ZTHAT0", 1);
     check((await refused(B.dealHands(ann, lan, alone))) === 409, "out of a hat: it takes two");
     const game = await hat("zt-hat1", "ZTHAT1");
