@@ -115,6 +115,35 @@ test("a night always adds up to what the game says it came to", () => {
   assert.match(c.counts[0].nights[2].moments[0].label, /own rules$/);
 });
 
+// Survivor's last night (1171): nine jury votes are nine results, and each was a line with all nine votes' points on it.
+test("a moment that happened many times in a night is one line, with that night's points once", () => {
+  const s = season({ did: { "Ann Moss": [[1, "won", 2, 1], [1, "won", 2, 1], ...Array.from({ length: 9 }, () => [3, "jury", 2, 1])], "Cy Kim": [[3, "jury", 2, 1]] } });
+  s.stats.stats.push({ key: "jury", name: "Each jury vote received", unit: "times", points: 2 });
+  const weeks = { episodes: [1, 2, 3], points: { c0: [4, 0, 43], c2: [0, 0, 2] }, moments: { labels: ["Won the challenge", "Each jury vote received"], keys: ["won", "jury"], of: { c0: [[[0, 4, 2]], [], [[1, 18, 9]]], c2: [[], [], [[1, 2, 1]]] } } };
+  const said = (name, games) => castCard({ ...s, games, name }).counts[0].nights.map((n) => [n.moments.map((m) => [m.label, m.times, m.points]), n.total]);
+  const g = [game([47, 0, 2, 0], { castWeeks: weeks })];
+  assert.deepEqual(said("Ann Moss", g), [[[["Won the challenge", 2, 4]], 4], [[], 0], [[["Lineup League’s own rules", 1, 25], ["9 jury votes", 9, 18]], 43]]);
+  assert.deepEqual(said("Cy Kim", g)[2][0], [["1 jury vote", 1, 2]]);
+  // For somebody who only watches, how many of them there were, once.
+  assert.deepEqual(said("Ann Moss", [])[2], [[["9 jury votes", 9, null]], null]);
+  assert.equal(castCard({ ...s, games: [], name: "Ann Moss" }).counts[0].nights[2].top, "9");
+  assert.match(castCard({ ...s, games: [], name: "Ann Moss" }).story.nights[0].words, /^9 jury votes$/);
+  // Every night, for everybody: no moment twice, and the lines come to the number over them.
+  for (const name of ["Ann Moss", "Cy Kim"])
+    for (const n of castCard({ ...s, games: g, name }).counts[0].nights) {
+      assert.equal(new Set(n.moments.map((m) => m.type)).size, n.moments.length);
+      assert.equal(n.moments.reduce((t, m) => t + m.points, 0), n.total);
+    }
+});
+
+test("nobody still has an idol once it's over", () => {
+  const holds = { "Ann Moss": { holds: ["idol · Ep 2"] } };
+  const at = (more) => { const c = card({ more }, "Ann Moss"); return [c.about, c.story.about.some((x) => /idol/i.test(x))]; };
+  assert.deepEqual(at(holds), [["Idol."], true]);
+  assert.deepEqual(at({ "Ann Moss": { ...holds["Ann Moss"], finish: "won" } }), [[], false]);
+  assert.deepEqual(at({ ...holds, "Bo Lund": { finish: "won" } }), [[], false], "whoever had it, once anybody's won");
+});
+
 const COLS = [
   { id: "GP", short: "GP", label: "Games played", of: { GP: 1 }, better: "higher", digits: 0 },
   { id: "YDS", short: "YDS", label: "Rushing yards", of: { RYDS: 1 }, better: "higher", digits: 0 },

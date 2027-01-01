@@ -295,8 +295,8 @@ export function ScoreSpark({ weeks, label }: { weeks: ({ plus: number; minus: nu
       <i aria-hidden className="absolute inset-x-0 top-[16px] h-px bg-border" />
       {weeks.map((w, i) => (
         <span key={i} className="relative">
-          {w && w.plus > 0 && <i className="absolute bottom-[10px] left-0 w-[6px] -skew-x-[14deg] bg-good" style={{ height: up(w.plus) }} />}
-          {w && w.minus < 0 && <i data-spark-minus className="absolute left-0 top-[17px] w-[6px] -skew-x-[14deg] bg-chart-1" style={{ height: down(w.minus) }} />}
+          {w && w.plus > 0 && <i className="absolute bottom-[10px] left-0 w-[6px] bg-good" style={{ height: up(w.plus) }} />}
+          {w && w.minus < 0 && <i data-spark-minus className="absolute left-0 top-[17px] w-[6px] bg-chart-1" style={{ height: down(w.minus) }} />}
           {w && w.plus <= 0 && w.minus >= 0 && <i className="absolute left-[1.5px] top-[15px] size-[3px] rounded-full bg-muted-foreground" />}
         </span>
       ))}

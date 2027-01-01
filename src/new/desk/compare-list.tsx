@@ -12,7 +12,8 @@ import { Face } from "../show/parts";
 //   - a tick means it counts, whichever answer it came from: never "add" on one row and "take out" on the next;
 //   - what won't count is crossed out, as it's ticked and unticked: the list always reads as it will be once it's saved;
 //   - two answers to one thing are two lines to pick from, each saying whose it is.
-// Nobody's answer is called wrong: a new one may only have missed something, so what only the old one has starts ticked.
+// Nobody's answer is called wrong: a new one may only have missed something, so what only the old one has starts ticked. And what's settled
+// stays until somebody picks the other (the user, 2026-12-31: a wrong answer came back with every line ticked): a conflict always starts on Old.
 // And no explaining (the user, the same day: "if the UI needs a lot of words to explain then it isn't a good UI"): a line is what
 // happened and its tick, under a heading that says why it's here (the user: "sections of conflicting results, new results, did not come
 // up in new results"). Old and New are said only where the two sit side by side.
@@ -30,9 +31,11 @@ function Words({ gone, children }: { gone: boolean; children: ReactNode }) {
   return gone ? <s className="text-muted-foreground decoration-foreground/70 decoration-2">{children}</s> : <>{children}</>;
 }
 
-/** Whose it is: what's there now, the new answer's, or something the new answer says both ways. */
-type Tag = "Old" | "New" | "Not sure";
-const tagOf = (m: CompareMoment): Tag => (m.clash ? "Not sure" : m.inGames ? "Old" : "New");
+/** Whose it is: what's there now (or a person put there), the new answer's, or something the new answer says both ways. Nothing where both have it. */
+type Tag = "Old" | "New" | "Not sure" | "By hand" | "Taken out";
+const tagOf = (m: CompareMoment): Tag | undefined => (m.clash ? "Not sure" : m.inGames && m.locked ? "By hand" : m.inGames ? (m.mark === "ok" ? undefined : "Old") : m.struck ? "Taken out" : "New");
+/** What a row is called aloud: whose it is after what it says. */
+const aloud = (words: string, m: CompareMoment) => [words, tagOf(m)].filter(Boolean).join(", ");
 
 /** One line to tick (a box) or to pick (a circle): what it says, whose it is, and crossed out when it won't count. */
 function Line({ on, round, what, tag, plain, face, onClick, name, k }: { /** Whose it is, where the row stands alone: their face and their name over what happened. */ face?: { src: string | null; name: string }; on: boolean; round?: boolean; what: ReactNode; tag?: Tag; /** A long text isn't crossed out: it dims. */ plain?: boolean; onClick: () => void; name: string; k: string }) {
@@ -122,16 +125,29 @@ export function CompareList({
 }) {
   const photo = (name: string) => data.people.find((p) => lower(p.name) === lower(name))?.photo ?? null;
   const own = all.filter((m) => !m.byHand);
-  // Who left, when the two name different people: one question, everyone's name in it.
-  const left = own.filter((m) => m.exits && isExit(m));
+  // Who left, when the two name different people: one question, everyone's name in it once. (How somebody both have out went is its own, below.)
+  const left = own.filter((m) => m.exits && isExit(m) && m.mark !== "differs");
   // Opposites (picked, not picked): the old one stands for the two, its other beside it.
   const twin = (m: CompareMoment) => own.find((x) => x.key === m.pair);
-  const torn = own.filter((m) => m.mark === "differs" || m.clash || (!!m.pair && m.inGames));
+  // One question the two answer with different people (who won it, who came second), or that can't be so together: everyone in it.
+  const inAsk = (m: CompareMoment) => !!m.ask && !m.pair && !m.exits && !m.clash && m.mark !== "differs";
+  const asks = [...new Set(own.filter(inAsk).map((m) => m.ask!))].map((ask) => ({ ask, list: own.filter((m) => inAsk(m) && m.ask === ask).sort((a, b) => Number(b.inGames) - Number(a.inGames)) }));
+  const torn = own.filter((m) => m.mark === "differs" || (m.clash && !left.includes(m)) || (!!m.pair && m.inGames));
   const unsure = (name: string) => !torn.some((m) => lower(m.name) === lower(name) && m.mark === "differs");
-  const fresh = [...own.filter((m) => m.mark === "missed" && !m.exits && !m.pair), ...all.filter((m) => m.byHand)];
+  const fresh = [...own.filter((m) => m.mark === "missed" && !m.exits && !m.pair && !inAsk(m)), ...all.filter((m) => m.byHand)];
   // Only the old answer has it, and the new one says it didn't happen. What it couldn't tell, or was never asked, isn't a difference.
-  const gone = own.filter((m) => m.mark === "wrong" && !m.exits && !m.pair);
+  const gone = own.filter((m) => m.mark === "wrong" && !m.exits && !m.pair && !inAsk(m));
   const recap = data.recap;
+  const leaving = left.length > 0 && (
+    <Panel data-compare-left>
+      <About>{left.some((m) => m.inGames) ? "Who left?" : "Who else left?"}</About>
+      {left.map((m) => (
+        <div key={m.key} className="border-t border-background/70">
+          <Line k={m.key} on={stands(m)} face={m.kind === "noexit" ? undefined : { src: photo(m.name), name: m.name }} what={m.kind === "noexit" ? "Nobody" : short(m.label)} tag={tagOf(m)} name={aloud(m.kind === "noexit" ? "Nobody left" : `${m.name}, ${m.label}`, m)} onClick={() => setStands(m, !stands(m))} />
+        </div>
+      ))}
+    </Panel>
+  );
   if (hide)
     return (
       <div data-check-hidden className="pt-1">
@@ -143,18 +159,19 @@ export function CompareList({
     );
   return (
     <div data-compare>
-      {(left.length > 0 || torn.length > 0 || !!recap?.was) && (
+      {(left.length > 0 || asks.length > 0 || torn.length > 0 || !!recap?.was) && (
         <Section id="conflicting" title="Conflicting results">
-          {left.length > 0 && (
-            <Panel data-compare-left>
-              <About>Who left?</About>
-              {left.map((m) => (
+          {left.some((m) => m.inGames) && leaving}
+          {asks.map(({ ask, list }) => (
+            <Panel key={ask} data-compare-ask={ask}>
+              <About>{ask}</About>
+              {list.map((m) => (
                 <div key={m.key} className="border-t border-background/70">
-                  <Line k={m.key} on={stands(m)} face={m.kind === "noexit" ? undefined : { src: photo(m.name), name: m.name }} what={m.kind === "noexit" ? "Nobody" : short(m.label)} tag={tagOf(m)} name={`${m.kind === "noexit" ? "Nobody left" : `${m.name}, ${m.label}`}, ${tagOf(m)}`} onClick={() => setStands(m, !stands(m))} />
+                  <Line k={m.key} on={stands(m)} face={{ src: photo(m.name), name: m.name }} what={short(m.label)} tag={tagOf(m)} name={aloud(`${m.name}, ${m.label}`, m)} onClick={() => setStands(m, !stands(m))} />
                 </div>
               ))}
             </Panel>
-          )}
+          ))}
           {data.people
             .filter((p) => torn.some((m) => lower(m.name) === lower(p.name)))
             // Two answers to pick from first; the ones the new answer isn't sure of after.
@@ -175,7 +192,7 @@ export function CompareList({
                             on={stands(x)}
                             what={short(x.label)}
                             tag={tagOf(x)}
-                            name={`${x.name}, ${x.label}, ${tagOf(x)}`}
+                            name={aloud(`${x.name}, ${x.label}`, x)}
                             onClick={() => {
                               setStands(x, true);
                               setStands(x === m ? twin(m)! : m, false);
@@ -187,12 +204,13 @@ export function CompareList({
                       <Pick key={m.key} m={m} on={takesNew(m)} set={(on) => pickNew(m, on)} />
                     ) : (
                       <div key={m.key} className="border-t border-background/70">
-                        <Line k={m.key} on={stands(m)} what={short(m.label)} tag={tagOf(m)} name={`${m.name}, ${m.label}, ${tagOf(m)}`} onClick={() => setStands(m, !stands(m))} />
+                        <Line k={m.key} on={stands(m)} what={short(m.label)} tag={tagOf(m)} name={aloud(`${m.name}, ${m.label}`, m)} onClick={() => setStands(m, !stands(m))} />
                       </div>
                     )
                   )}
               </Panel>
             ))}
+          {!left.some((m) => m.inGames) && leaving}
           {recap?.was && (
             <Panel data-compare-recap>
               <About>What happened</About>
@@ -234,7 +252,7 @@ function Rows({ list, photo, stands, setStands }: { list: CompareMoment[]; photo
   return (
     <>
       {[...by].map(([what, ms]) => {
-        const each = ms.map((m) => <Line key={m.key} k={m.key} on={stands(m)} face={{ src: photo(m.name), name: m.name }} what={what} name={`${m.name}, ${what}`} onClick={() => setStands(m, !stands(m))} />);
+        const each = ms.map((m) => <Line key={m.key} k={m.key} on={stands(m)} face={{ src: photo(m.name), name: m.name }} what={what} tag={m.struck ? "Taken out" : undefined} name={`${m.name}, ${what}`} onClick={() => setStands(m, !stands(m))} />);
         if (ms.length < BUNCH || open.includes(what)) return each;
         const on = ms.every(stands);
         return (

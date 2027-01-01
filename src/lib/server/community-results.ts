@@ -5,12 +5,14 @@ import type { PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 import { researchItems, researchSilence } from "@db/episode-research.js";
 import { canonicalName, OF_A_FIX, seasonCastState } from "@db/season-decisions.js";
-import { goneResults, stillCounted } from "@db/rulebooks.js";
+import { goneResults, seasonRulebook, stillCounted } from "@db/rulebooks.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
 import { firstDecided, hadResultsBy, isExitKind, settleEpisode, sourcesLine, type Covers, type Decided, type DecisionChange, type FactInput, type FactOutcome, type FactStatus, type Flag, type Submission } from "@/lib/game/fact-status";
 import type { LeagueState } from "@/lib/game/types";
 import { questionsGame } from "@/lib/game/game-spec/schema.js";
 import { saysNobodyLeft } from "@/lib/game/formats/answer-says.js";
+import { toHold } from "@/lib/game/results-sanity.js";
+import { sanityRules } from "@/lib/game/results-sanity-rules.js";
 import { isReturn, outOfTurn } from "@/lib/game/stints.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { logChange } from "./change-log";
@@ -551,6 +553,24 @@ export async function turnExits(seasonId: string, names: string[], client?: Pool
   }
 }
 
+/** Results about to go in by themselves that can't be so beside what's in already, or beside each other (lib/game/results-sanity.js): no votes, and
+ *  votes; first and second; another winner on one answer's word. They wait as a disputed result does, for another look or for a person. */
+async function oddOnes(client: PoolClient, seasonId: string, episode: number, facts: FactRow[], outcomes: FactOutcome[]): Promise<Set<string>> {
+  const at = new Map(facts.map((f) => [f.id, f]));
+  const as = (f: FactRow, o?: FactOutcome) => ({ id: f.id, kind: f.kind, name: f.castaway_name, eventType: f.event_type, method: o?.method || f.method, agreed: o?.factStatus === "confirmed" });
+  const coming = outcomes.filter((o) => o.live && at.get(o.id)!.status !== "accepted").map((o) => as(at.get(o.id)!, o));
+  if (!coming.length) return new Set();
+  const book = await seasonRulebook(client, seasonId);
+  if (!book?.blocks) return new Set();
+  const { rows: decided } = await client.query<FactRow>(
+    `SELECT id, kind, COALESCE(applied->>'castawayName', castaway_name) AS castaway_name, COALESCE(applied->>'eventType', event_type) AS event_type, COALESCE(applied->>'method', method) AS method
+       FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND NOT (id = ANY($3::uuid[]))`,
+    [seasonId, episode, outcomes.map((o) => o.id)]
+  );
+  const standing = [...decided.map((f) => as(f)), ...outcomes.filter((o) => o.live && at.get(o.id)!.status === "accepted").map((o) => as(at.get(o.id)!, o))];
+  return new Set(toHold(coming, standing, sanityRules(book.blocks, book.aliases)).map((m) => m.id));
+}
+
 /** Settles one episode's facts again from their sources and flags, and writes what moved. Inside the caller's transaction. `only`: these facts and
  *  nothing else of the episode's (a fix's Undo). */
 async function settle(client: PoolClient, seasonId: string, key: { showId: string; season: number }, episode: number, only?: ReadonlySet<string>): Promise<Settled> {
@@ -563,10 +583,12 @@ async function settle(client: PoolClient, seasonId: string, key: { showId: strin
     return isPlace(f.kind, f.event_type) && o.live !== (f.status === "accepted") ? [f.castaway_name.toLowerCase()] : [];
   });
   const turns = moving.length ? await exitsInTurn(client, seasonId, key, new Set(moving), new Map(outcomes.map((o) => [o.id, o]))) : null;
+  const odd = await oddOnes(client, seasonId, episode, facts, outcomes);
   for (const o of outcomes) {
     const f = facts.find((x) => x.id === o.id)!;
-    const held = !!turns?.held.has(o.id);
-    const factStatus: FactStatus = held && o.factStatus === "confirmed" ? "reported" : o.factStatus;
+    const cant = odd.has(o.id);
+    const held = cant || !!turns?.held.has(o.id);
+    const factStatus: FactStatus = cant ? "disputed" : held && o.factStatus === "confirmed" ? "reported" : o.factStatus;
     const status = o.live && !held ? "accepted" : factStatus === "removed" ? "rejected" : "pending";
     const method = o.method ?? f.method;
     if (status === f.status && factStatus === f.fact_status && method === f.method) continue;

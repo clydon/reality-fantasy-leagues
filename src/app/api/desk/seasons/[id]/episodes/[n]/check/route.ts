@@ -8,8 +8,9 @@ import { siteOf } from "@/lib/server/site";
 // missed and what's wrong, by person (nothing written); with `?ai=1` our bot is also asked what no source answers (minutes,
 // not seconds); with `?ask=<run>` the answer someone carried home from ChatGPT is part of it; `?asked=<run>` only says whether
 // that answer is back yet. POST `{ ask: true }` makes the question to carry (`{ run, code }`: the brief is at /b/<code>).
-// POST `{ add: [{ kind, name, eventType | method, units? }], remove: [result ids], tell }` fixes it in one go:
-// `{ changeId, text }` for the toast's Undo. `tell: false` sends no "results changed" notice.
+// POST `{ add: [{ kind, name, eventType | method, units? }], remove: [result ids], tell, sure }` fixes it in one go:
+// `{ changeId, text }` for the toast's Undo. Only `tell: true` sends the "results changed" notice. What can't be so (lib/game/results-sanity.js: first and
+// second at once, a second winner) is refused with a 422 and why; what only looks odd is refused till `sure: true` says a person has seen it.
 // An episode looked up again (episode-ask.ts): `?again=round:<id>` compares the answer that came home by link with what's in,
 // `?again=bot` has our bot look now (minutes) and compares that; POST `{ again, take: [keys], remove, add, recap }` applies what was
 // chosen, `{ again, keep: true }` leaves everything as it is.

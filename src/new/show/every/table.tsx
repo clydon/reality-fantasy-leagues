@@ -41,7 +41,8 @@ export function TablePage({ ctx }: { ctx: Ctx }) {
   const starts = new Set(parts.map((p) => p.stats[0].key));
   const edge = (s: Stat) => (starts.has(s.key) ? "border-l" : "");
   return (
-    <section data-every-stat="table" className="flex h-[calc(100svh-66px-env(safe-area-inset-bottom,0px))] flex-col">
+    // (Its foot's the tab bar's top, or the top of the way back into a watch along: that stood on a row here, which nothing scrolled clear of it.)
+    <section data-every-stat="table" className="flex h-[calc(100svh-66px-var(--return-bar,0px)-env(safe-area-inset-bottom,0px))] flex-col">
       <SubBar ctx={ctx} />
       <h1 className="sr-only">Every stat, everyone</h1>
       <button type="button" data-stat-picker aria-haspopup="dialog" onClick={() => setPicking(true)} className={`${press} flex min-h-12 flex-none items-center gap-2 border-b border-border px-4`}>
@@ -103,7 +104,7 @@ export function TablePage({ ctx }: { ctx: Ctx }) {
                         onClick={() => openFace(seasonId, p.name, isPoints(s) ? { game: s.key.slice("points:".length) } : { stat: s.key })}
                         className={`type-num flex h-full w-full items-center justify-end px-2 text-row ${r ? (lead ? "" : "font-normal text-foreground/70") : "text-muted-foreground/50"} ${lead ? "bg-secondary" : ""}`}
                       >
-                        {r ? (s.unit === "share" ? `${r.v}/${r.tries}` : numberOf(s, r)) : "·"}
+                        {r ? numberOf(s, r).replace(" of ", "/") : "·"}
                       </button>
                     </td>
                   );

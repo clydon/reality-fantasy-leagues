@@ -110,7 +110,7 @@ test("layOver: an answer's definite values replace the held ones, a yes with a n
 
 // An episode looked up again (docs/design-round/look-again-shape.md; the user, 2026-12-15): the new answer alone, every kind of
 // result, and one both have but tell differently.
-test("looked up again: missed, wrong, differs and not mentioned, each kind of result; nothing an admin decided is ticked", () => {
+test("looked up again: missed, wrong, differs and not mentioned, each kind of result; what's settled is never changed by itself", () => {
   const f = (kind, name, o = {}) => ({ kind, name, eventType: null, method: null, units: null, juryVotes: null, postMerge: false, ...o });
   const out = f("elimination", "Fay", { method: "Murdered" }), shield = (n) => f("event", n, { eventType: "shield" }), votes = (n) => f("event", "Ivy", { eventType: "votes", units: n });
   const live = [out, shield("Kip"), shield("Ivy"), votes(2), f("role", "Ana", { method: "Traitor" })].map((x, i) => ({ ...x, id: `f${i}` }));
@@ -119,9 +119,9 @@ test("looked up again: missed, wrong, differs and not mentioned, each kind of re
   const run = (l) => new Map(checkFacts({ live: l, held: live, sources: [{ id: "again", own, onHeld, onOthers: {} }], again: true }).map((m) => [`${m.name} ${m.kind} ${m.eventType ?? ""}`.trim(), m]));
   const got = run(live);
   const is = (k) => [got.get(k).mark, got.get(k).pick];
-  assert.deepEqual(is("Fay elimination"), ["differs", true]);
+  assert.deepEqual(is("Fay elimination"), ["differs", false]);
   assert.equal(got.get("Fay elimination").theirMethod, "Banished");
-  assert.deepEqual([...is("Ivy event votes"), got.get("Ivy event votes").theirUnits], ["differs", true, 3]);
+  assert.deepEqual([...is("Ivy event votes"), got.get("Ivy event votes").theirUnits], ["differs", false, 3]);
   assert.deepEqual(is("Lena event shield"), ["missed", true]);
   assert.deepEqual(is("Kip event shield"), ["wrong", false], "only in the old answer: it may have been missed, so it stays");
   assert.deepEqual(is("Ivy event shield"), ["unchecked", false]);
@@ -137,13 +137,13 @@ test("looked up again: missed, wrong, differs and not mentioned, each kind of re
   assert.equal(desk.some((m) => m.kind === "role"), false);
 });
 
-test("looked up again: picked and not picked are one choice, the new answer's taken unless an admin set the old", () => {
+test("looked up again: picked and not picked are one choice, and what's in the games stands till a person says otherwise", () => {
   const f = (name, eventType) => ({ kind: "event", name, eventType, method: null, units: null, juryVotes: null, postMerge: false });
   const go = (locked) => checkFacts({ live: [{ ...f("Alex", "turretPicked"), id: "f1", locked }], held: [f("Alex", "turretPicked")], sources: [{ id: "again", own: [f("Alex", "turretNotPicked"), f("Bo", "turretNotPicked")], onHeld: [f("Alex", "turretNotPicked")], onOthers: {} }], again: true });
   const by = (l, n, e) => l.find((m) => m.name === n && m.eventType === e);
   const free = go(false);
   assert.equal(by(free, "Alex", "turretPicked").pair, by(free, "Alex", "turretNotPicked").key);
-  assert.deepEqual([by(free, "Alex", "turretPicked").pick, by(free, "Alex", "turretNotPicked").pick], [true, true]);
+  assert.deepEqual([by(free, "Alex", "turretPicked").pick, by(free, "Alex", "turretNotPicked").pick], [false, false]);
   assert.equal(by(free, "Bo", "turretNotPicked").pair, undefined);
   const set = go(true);
   assert.deepEqual([by(set, "Alex", "turretPicked").pick, by(set, "Alex", "turretNotPicked").pick], [false, false]);
