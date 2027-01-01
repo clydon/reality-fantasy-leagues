@@ -7,11 +7,13 @@ import { Avatar } from "../../ui/bars";
 import { BusyBits, useAction } from "../../ui/busy";
 import { asksStory, openStory } from "./open";
 import { answerLine, calledAs } from "./words";
+import { useSay } from "../say";
 
 // "Rose is asking" (docs/PLAN-story-games.md; docs/design-round/scripted-games-shape.md, "Getting the answers" 5): somebody in your game wants to know what you saw, on Tonight, over what's
 // yours to do. One of its choices or not sure, answered where it is with one tap, one at a time; what came of it takes the buttons' place, so nothing under it moves. A wall of faces has a page for that.
 
 export function StoryAsks({ show }: { show: ShowData }) {
+  const named = useSay();
   const seasonId = show.header?.seasonId ?? null;
   const read = useStoryAsks(seasonId, !show.readOnly && (show.play ?? []).some((g) => g.you && asksStory(g)));
   /** The one just answered, and what came of it, till it's put away. */
@@ -38,7 +40,7 @@ export function StoryAsks({ show }: { show: ShowData }) {
   // (Up to three of them, two words or so each, and not sure: any more, or anybody's face, wants the room.)
   const here = ask.choices.length <= 3 && !ask.choices.some((c) => c.person);
   return (
-    <section data-story-asked={ask.id} aria-label={`${ask.by?.name ?? "Somebody"} is asking about Episode ${ask.episode}`} className="stp-asked mx-4 mt-3 overflow-hidden rounded-[6px] bg-card">
+    <section data-story-asked={ask.id} aria-label={`${ask.by?.name ?? "Somebody"} is asking about ${named.ep(ask.episode)}`} className="stp-asked mx-4 mt-3 overflow-hidden rounded-[6px] bg-card">
       <div className="relative isolate flex min-h-[124px] flex-col justify-between gap-3 p-3.5">
         {ask.photo && (
           // eslint-disable-next-line @next/next/no-img-element -- the cast's own photo
@@ -47,7 +49,7 @@ export function StoryAsks({ show }: { show: ShowData }) {
         <span className="flex items-center gap-2">
           <Avatar id={ask.by?.id ?? ask.id} name={ask.by?.name ?? "Somebody"} size={26} />
           <b className="type-row">{ask.by?.name ?? "Somebody"} is asking</b>
-          <span className="type-small text-white/80">Ep {ask.episode}</span>
+          <span className="type-small text-white/80">{named.Ep(ask.episode, "short")}</span>
         </span>
         <h2 className="max-w-[62%] text-num font-bold leading-[1.1] tracking-[-.01em] [text-wrap:balance]">{ask.past}</h2>
       </div>

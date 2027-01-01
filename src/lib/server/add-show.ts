@@ -20,7 +20,7 @@ import {
   type TvSeason,
   type TvShow,
 } from "@/lib/game/listing";
-import { episodeWordFromTitles } from "@/lib/game/show-words";
+import { episodeWordFromTitles, ONE_NIGHT } from "@/lib/game/show-words";
 import { writeListed } from "./air-hours";
 import { pool, HttpError } from "./db";
 import { setFollow } from "./follows";
@@ -68,7 +68,7 @@ export const termsOf = (kind: ShowKind) =>
     : kind === "sport"
       ? { castaway: "Player", tribe: "Team", episode: "Event" }
       : kind === "awards"
-        ? { castaway: "Nominee", tribe: "Group", episode: "Episode" }
+        ? { castaway: "Nominee", tribe: "Group", episode: ONE_NIGHT }
       : { castaway: "Cast member", tribe: "Group", episode: "Episode" };
 
 async function newSlug(db: Db, name: string): Promise<string> {

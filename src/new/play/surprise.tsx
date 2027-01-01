@@ -102,7 +102,7 @@ export function Surprise({ show, couchId, couch, mine, hear, onKnown, door = "ga
   const all = useMemo(() => (list?.kinds ?? []).map((k) => k.id).filter((id) => !(nobodyGoes ? GOING.has(id) : !LEADS.has(id)) && !failed.includes(id) && (left === null || left > 2 || !LONG_KINDS.has(id))), [list, left, nobodyGoes, failed]);
   const leads = useMemo(() => {
     const top: { id: string; why: string }[] = [];
-    for (const place of start ? start.gm.leadsHere(start.input.pg, { from: start.input.from, to: null }, start.input.ep).leads : []) {
+    for (const place of start ? start.gm.leadsHere(start.input.pg, { from: start.input.from, to: null }, start.input.ep)?.leads ?? [] : []) {
       const x = place.find((y) => all.includes(y.id) && !top.some((t) => t.id === y.id));
       if (x) top.push(x);
     }

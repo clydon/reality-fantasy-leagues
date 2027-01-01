@@ -492,7 +492,7 @@ export function openOf(s: LeagueState, o: OpenWith): Open {
   // Teams nobody shares, at your own pace: whoever's in when the draft starts is who's in. Played together, anybody walks in till then (joinMode), and somebody lets them in after.
   // (Once somebody's out of it for good, or its stages take nobody more, it takes nobody, whatever it's set to: nothing to choose. What its stages say is only on a copy that has read them.)
   if (!G.draftsTogether(s) && !G.someoneOut(s) && !(StateLogic.StageLogic.walkOf(s) && StateLogic.StageLogic.closed(s))) open["join.join"] = { only: [...(G.sharedJoin(s) || !drafted ? ["open"] : []), "ask", "locked"] };
-  if (!o.sport && !o.stage && G.pace(s) !== "own") open.pace = { only: ["live", "strict"] };
+  if (!o.sport && !o.stage && G.pace(s) !== "own" && !G.isBallot(s)) open.pace = { only: ["live", "strict"] };
   // One game of a sport is that game: it ends at the final, so a season is never cut down to one (there'd be no way back). A game in stages runs from its first stage to its last.
   const one = (o.sport && o.span.from !== null && o.span.from === o.span.to) || StateLogic.StageLogic.on(s);
   // Head to head, its last ones are its playoffs. An end so near that they'd begin in one that's been played would make that one of theirs, and everybody's record with it: it isn't offered, nor a stage

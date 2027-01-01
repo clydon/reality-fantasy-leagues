@@ -11,6 +11,7 @@ import { toast } from "../ui/toast";
 import { airedAt } from "../clock";
 import { first } from "./moves";
 import { Face } from "./parts";
+import { useSay } from "./say";
 
 // Results from everyone, as players see it (docs/PLAN-new-design.md step 6b; the mock's community.js): the corrections the
 // shared check made sit on the episode's page only, closed by default just above "Something wrong?" ("9 corrections to
@@ -162,6 +163,7 @@ export function SomethingWrong({ seasonId, couchId, episode }: { seasonId: strin
 
 /** The flag, three steps in one sheet: who → which result (or something missing) → why. */
 function DisputeSheet({ seasonId, couchId, episode, onClose }: { seasonId: string; couchId: string; episode: number; onClose: () => void }) {
+  const say = useSay();
   const q = useEpisodeResults(seasonId, couchId, episode);
   const refresh = useAfterResults();
   const [who, setWho] = useState<string | null>(null);
@@ -177,13 +179,13 @@ function DisputeSheet({ seasonId, couchId, episode, onClose }: { seasonId: strin
   const missing = what === "+";
   const step = !who ? "who" : !what ? "what" : "why";
 
-  const title = step === "who" ? `Something wrong in Episode ${episode}?` : step === "what" ? (person ? `${first(person.name)} · Episode ${episode}` : `Episode ${episode}`) : missing ? `Missing from Episode ${episode}` : `${first(person?.name ?? "")} · ${result?.label ?? ""}`;
+  const title = step === "who" ? `Something wrong in ${say.ep(episode)}?` : step === "what" ? (person ? `${first(person.name)} · ${say.Ep(episode)}` : `${say.Ep(episode)}`) : missing ? `Missing from ${say.ep(episode)}` : `${first(person?.name ?? "")} · ${result?.label ?? ""}`;
   const subtitle =
     step === "who"
       ? "Who is it about? Your flag goes to a shared check; nothing changes until it's settled."
       : step === "what"
         ? "Which result is wrong?"
-        : `Episode ${episode} · flags from anyone who's seen it are checked against the next answer`;
+        : `${say.Ep(episode)} · flags from anyone who's seen it are checked against the next answer`;
 
   const send = async () => {
     setBusy(true);

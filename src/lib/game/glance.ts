@@ -148,9 +148,10 @@ export function askLine(page: Pick<GamePage, "main" | "rank" | "get" | "facts" |
   const f = page.facts;
   if (page.get === "card") return "A bingo card an episode";
   if (page.get !== "none") return kindOf(page);
-  if (f.bank != null) return f.bankBonus ? `Bet from your bank · ${num(f.bankBonus)} bonus bets an episode` : "Bet from your bank";
+  if (f.bank != null) return f.bankBonus ? `Bet from your bank · ${num(f.bankBonus)} free chips an episode` : "Bet from your bank";
   const qs = page.questions ?? [];
   if (!qs.length) return kindOf(page);
+  if (qs.some((q) => q.control === "ballot")) return "Pick who wins each award";
   const calls = qs.find((q) => q.control === "calls");
   if (calls) {
     const n = WORD_NUMBERS[(/^(\w+) calls/i.exec(calls.ask)?.[1] ?? "").toLowerCase()] ?? 2;
@@ -602,7 +603,7 @@ const calm = (now: NowM, g: GameView): NowM => (g.done && now.state === "due" ? 
 /** What a sheet asks where it's more than some questions, in the words every view of it says: "Rank who goes home", "Play the trivia", "Make your 2
  *  season calls". Null for plain ones. */
 export const sheetAsk = (s: Pick<NonNullable<GameView["sheet"]>, "rank" | "once" | "trivia" | "see" | "pairs"> | null | undefined, of: number, answered: number): string | null =>
-  s?.rank ? "Rank who goes home" : s?.trivia ? "Play the trivia" : s?.see ? (s.see.said ? `Answer ${s.see.of - s.see.said} more` : `Answer ${s.see.of} questions`) : s?.pairs && !answered ? (s.pairs.picked ? `Pick ${s.pairs.of - s.pairs.picked} more` : "Say who outlasts whom") : s?.once ? (answered ? `Make ${of - answered} more` : of === 1 ? "Make your season call" : `Make your ${of} season calls`) : null;
+  s?.rank ? "Rank who goes home" : s?.trivia ? "Play the trivia" : s?.see ? (s.see.ballot ? (s.see.said ? `Pick the other ${s.see.of - s.see.said}` : "Make your picks") : s.see.said ? `Answer ${s.see.of - s.see.said} more` : `Answer ${s.see.of} questions`) : s?.pairs && !answered ? (s.pairs.picked ? `Pick ${s.pairs.of - s.pairs.picked} more` : "Say who outlasts whom") : s?.once ? (answered ? `Make ${of - answered} more` : of === 1 ? "Make your season call" : `Make your ${of} season calls`) : null;
 
 /** This episode: your state and your move (the editor it opens). */
 function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: boolean, ctx: GlanceCtx): NowM {
@@ -697,7 +698,7 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
       now.state = answered ? "set" : "due";
       now.title = answered ? "Bets placed" : "Place your bets";
       // With bonus bets (the user, 2026-12-11): the move is theirs to place, and the ones still unplaced are said beside "placed".
-      now.sub = S.bank.bonus ? (answered ? ((S.bank.left ?? S.bank.bonus - S.bank.staked) > 0 ? `${S.bank.left ?? S.bank.bonus - S.bank.staked} bonus bets left` : "All bonus bets placed") : `${S.bank.bonus} bonus bets`) : answered ? `${S.bank.staked} on these` : `Bank ${S.bank.balance}`;
+      now.sub = S.bank.bonus ? (answered ? ((S.bank.left ?? S.bank.bonus - S.bank.staked) > 0 ? `${S.bank.left ?? S.bank.bonus - S.bank.staked} free chips left` : "All your free chips are down") : `${S.bank.bonus} free chips`) : answered ? `${S.bank.staked} on these` : `Bank ${S.bank.balance}`;
       return now;
     }
     if (answered < of) {
@@ -707,7 +708,7 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
       now.sub = design.measure === "hearts" && g.coop?.lives === 1 ? "The couch's last life rides on it" : answered ? `${answered} of ${of} ${S?.once ? "made" : "answered"}` : "";
     } else {
       now.state = "set";
-      now.title = "Answered";
+      now.title = S?.see?.ballot ? (S.see.said < S.see.of ? `${S.see.said} of ${S.see.of} picked` : `All ${S.see.of} picked`) : "Answered";
       now.sub = "";
     }
     return now;

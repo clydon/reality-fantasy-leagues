@@ -214,7 +214,7 @@ export function shareOut(spec: Spec): Spec;
 /** A kind as it is on this season. */
 export function baseHere(base: Base, pg: PageFacts | null): Base;
 /** What this show leads with for a game on `span`, and the order of the rest (leads.js). `part`: what an episode's called there. */
-export function leadsHere(pg: PageFacts, span: { from: number; to: number | { phase: string } | null }, part?: string): import("./leads.js").Leads;
+export function leadsHere(pg: PageFacts, span: { from: number; to: number | { phase: string } | null }, part?: string): import("./leads.js").Leads | null;
 export function aboutLeaving(spec: Spec | undefined | null): boolean;
 export function galleryFor(page: PageFacts, span?: { from: number; to: null }): { id: string; state: "plays" | "off" | "coming" | "needs" | "small"; why: string | null; short?: Verdict["short"]; need?: number; bots?: number; /** It plays, and Start a game doesn't lead with it here (goneHere). */ gone?: "typed" | "along"; fitted?: { each: number; to: number | "shared"; pool: number; people: number } | null }[];
 export function playRow(spec: Spec): { name: string; headline: boolean };

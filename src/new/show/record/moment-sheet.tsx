@@ -27,6 +27,7 @@ import { anotherFix, checkFix, keptOf, labelOf, momentFix, movedWords, newsOf, p
 import { eventOf, listed, partName, signed, sitesOf, whoOf, worthOf, type Moment, type Unit } from "./moments";
 import { Pic, Plate, UnitPic, type Ctx } from "./pieces";
 import { Door, WhoSaysSo } from "./sheets";
+import { useSay } from "../say";
 
 // ---------- what a fix does ----------
 
@@ -456,6 +457,7 @@ type Step =
 
 /** One moment. `who`: opened from one person's night, so it's about them and nothing asks which one. */
 export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onNight, onClose }: { ctx: Ctx; moment: Moment; who?: string; asked?: OpinionView | null; onBack?: () => void; /** To someone's whole night, from a moment opened on the page. */ onNight?: (name: string) => void; onClose: () => void }) {
+  const say = useSay();
   const { sc, show, call, facts } = ctx;
   const me = useMe();
   const nav = useNav();
@@ -511,7 +513,7 @@ export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onNi
     outcome: step.k === "outcome" ? outcomeTitle(step.fix, ctx) : "",
     ask: "A second opinion",
   };
-  const sub = step.k === "main" ? `Episode ${mo.ep}` : step.k === "outcome" ? mo.label : step.k === "where" || step.k === "choose" ? names : `${step.k === "what" || step.k === "note" ? whoOf(step.units, call) : names} · ${mo.label}`;
+  const sub = step.k === "main" ? `${say.Ep(mo.ep)}` : step.k === "outcome" ? mo.label : step.k === "where" || step.k === "choose" ? names : `${step.k === "what" || step.k === "note" ? whoOf(step.units, call) : names} · ${mo.label}`;
   const back = steps.length > 1 ? { label: "Back", onClick: () => { if (step.k === "choose" || step.k === "where") setOnly(null); setSteps((x) => x.slice(0, -1)); } } : onBack ? { label: "Back", onClick: onBack } : undefined;
   const typesOf = (n: string) => [...new Set(facts.filter((x) => x.ep === mo.ep && x.name === n && x.kind === "event").map((x) => x.type))];
   const choices = (
@@ -685,6 +687,7 @@ function CountHere({ ctx, mo, units, game, onDone }: { ctx: Ctx; mo: Moment; uni
 
 /** Where a fix stands: who said what, what the check said, what it moves, and what you can still do about it. */
 export function Stands({ ctx, f, onDone }: { ctx: Ctx; f: FixView; onDone: () => void }) {
+  const say = useSay();
   const refresh = useAfterResults();
   const stands = useAfterFix();
   const s = saysOf(f, ctx.sc, ctx.call);
@@ -729,8 +732,8 @@ export function Stands({ ctx, f, onDone }: { ctx: Ctx; f: FixView; onDone: () =>
       <div className="mt-1 flex flex-wrap items-center gap-x-5 empty:hidden">
         {waiting && <AskChatGpt ctx={ctx} f={f} />}
         {f.state === "checking" && mine && <TakeBack ctx={ctx} f={f} className="min-h-11 text-row decoration-input" onDone={onDone} />}
-        {hand && f.verb !== "check" && f.state === "checking" && <Quiet flush attr="settle" run={overrule("fixed", `Episode ${f.ep} fixed`)}>{hand === "everyone" ? "Fix it now" : "Fix it in your games"}</Quiet>}
-        {hand && f.verb !== "check" && f.state === "kept" && <Quiet flush attr="overrule" run={overrule("fixed", `Episode ${f.ep} fixed`)}>{hand === "everyone" ? "Fix it anyway" : "Fix it in your games anyway"}</Quiet>}
+        {hand && f.verb !== "check" && f.state === "checking" && <Quiet flush attr="settle" run={overrule("fixed", `${say.Ep(f.ep)} fixed`)}>{hand === "everyone" ? "Fix it now" : "Fix it in your games"}</Quiet>}
+        {hand && f.verb !== "check" && f.state === "kept" && <Quiet flush attr="overrule" run={overrule("fixed", `${say.Ep(f.ep)} fixed`)}>{hand === "everyone" ? "Fix it anyway" : "Fix it in your games anyway"}</Quiet>}
         {f.later ? (
           <span data-later className="type-row flex min-h-11 items-center font-normal text-muted-foreground">Changed again since</span>
         ) : (
@@ -747,6 +750,7 @@ export const settledWords = (f: FixView) =>
 // ---------- a second opinion ----------
 
 function SecondOpinion({ ctx, mo, units, me, onAsked, onClose }: { ctx: Ctx; mo: Moment; units: Unit[]; me: string; onAsked: () => void; onClose: () => void }) {
+  const say = useSay();
   const refresh = useAfterResults();
   const setOn = useFixing((s) => s.setOn);
   const about = units[0];
@@ -788,7 +792,7 @@ function SecondOpinion({ ctx, mo, units, me, onAsked, onClose }: { ctx: Ctx; mo:
                   key={p.userId}
                   p={{ id: p.userId, name: n }}
                   // Someone behind can't be asked: the question itself would spoil it.
-                  behind={p.seen == null || p.seen < mo.ep ? (p.seen ? `on Ep ${p.seen}` : "not started") : null}
+                  behind={p.seen == null || p.seen < mo.ep ? (p.seen ? `on ${say.ep(p.seen, "short")}` : "not started") : null}
                   ask={async () => {
                     await resultFixes.ask(ctx.seasonId, ctx.couchId, { episode: mo.ep, type: mo.type, name: about.name, of: p.userId });
                     await refresh();

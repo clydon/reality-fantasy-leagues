@@ -56,6 +56,8 @@ export interface StandingRow {
 }
 
 export interface GameStanding {
+  /** An award show's: one night, so its words say the show and never an episode or a finale. */
+  oneNight?: true;
   /** The episode it starts counting with, or null while it waits for its phase (couch-hub.ts: no place before it). */
   from?: number | null;
   leagueId: string;

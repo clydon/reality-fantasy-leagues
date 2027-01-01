@@ -7,7 +7,7 @@ import { OptionsButton } from "../ui/options";
 import { Hearts } from "../ui/hearts";
 import { CaptainDoor, CaptainTag } from "../ui/captain";
 import { FitLine, FitName } from "../ui/fit-line";
-import { epName, yourTeam } from "@/lib/game/show-words";
+import { epName, inShowWords, yourTeam, epTitle } from "@/lib/game/show-words";
 import { FORGET, missedMove, WE_GUESSED } from "@/lib/game/due-words.js";
 import { chipsOf, type PageModel, type StripM } from "@/lib/game/game-page/model";
 import { has } from "@/lib/game/game-page/compile";
@@ -39,9 +39,8 @@ import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
 import { EpisodeGames, waiverLine, WeekGames } from "./game-week";
 import { openMove } from "./moves";
-import { BetFlow } from "./bet-flow";
 import { savers } from "@/lib/game/finale-need";
-import { answerWords, CallsBoard, idsOf, rankingOf, RankingRows, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, StillInPlay, verdictLine, verdictWords } from "./questions";
+import { answerWords, CallsBoard, idsOf, QuestionsBody, rankingOf, RankingRows, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, StillInPlay, verdictLine, verdictWords } from "./questions";
 import { CallResultLine, CallRows, CallsSaid, type CallTarget } from "./calls";
 import { Face } from "./parts";
 import { YourAnswers } from "./your-answers";
@@ -370,7 +369,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           line={line}
           steps={LEAGUE_STEPS}
           // The game's sentence while it hasn't scored for you yet (the spec's "until your first move").
-          sentence={p.firstVisit && g.sentence && !wg.cap ? g.sentence : null}
+          sentence={p.firstVisit && g.sentence && !wg.cap ? inShowWords(g.sentence, show.words) : null}
           onAway={p.onAway}
           tag={isBookGame(wg) ? <BookTag /> : null}
         />
@@ -393,7 +392,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
       ) : (
         <>
           {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
-          {p.lifeCard === "before" || p.lifeCard === "end" || wg.cap ? null : p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} soloLine={!isAlone(wg) ? null : wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : glanceLead(gl, wg).line} bank={typeof wg.page.facts.bank === "number"} after={typeof wg.page.facts.bank === "number" && wg.you ? <NeverBet show={show} wg={wg} /> : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over && wg.page.facts.bank == null ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
+          {p.lifeCard === "before" || p.lifeCard === "end" || wg.cap ? null : p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epTitle(show.words, wg.from ?? wg.through, "short") : null} soloLine={!isAlone(wg) ? null : wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : glanceLead(gl, wg).line} bank={typeof wg.page.facts.bank === "number"} after={typeof wg.page.facts.bank === "number" && wg.you ? <NeverBet show={show} wg={wg} /> : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over && wg.page.facts.bank == null ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
         </>
       )}
       {g.stageOf && <OverallLink show={show} g={g} />}
@@ -522,11 +521,11 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
             : ""
           : !staked
             ? // The gap, never the bonus bets again (lane 5's end: My bets' head says them a line below, and "Ep 6" wrapped alone).
-              gl.goal || `${whole(B.each)} bonus bets for ${ep}`
+              gl.goal || `${whole(B.each)} free chips for ${ep}`
             : bankV.fromBank > 0
               ? `Bets placed · ${whole(bankV.fromBank)} of your bank on ${ep}`
               : B.left > 0
-                ? `${whole(B.left)} bonus bets still to place`
+                ? `${whole(B.left)} free chips still to bet`
                 : `Bets placed on ${ep}`
       : bankV.balance <= 0 && bankV.onLine <= 0
         ? "Bank empty"
@@ -849,9 +848,9 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         </div>
       </Panel>
     ) : bankRows ? (
-      // A bank's bets, one at a time (bet-flow.tsx): the same flow as the moves sheet's.
+      // A bank's bets, a row each: the sheet they open is the moves' own (bets.tsx).
       <Panel due={n.state === "due"} data="bets">
-        <BetFlow place="page" target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }} d={bankRows} onDone={() => void runOn(show, wg.leagueId)} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />
+        <QuestionsBody place="page" target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }} d={bankRows} onDone={() => void runOn(show, wg.leagueId)} />
       </Panel>
     ) : ranking ? (
       // Lane 5, C31: a ranking, the rule its head, filled with the likely order, saved when you say.
@@ -886,7 +885,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <StoryInline key={gl.through} seasonId={seasonId} leagueId={wg.leagueId} />
     ) : n.editor === "answers" && m.inPlace === "questions" ? (
       <Panel due={n.state === "due"} data="answers">
-        <MineHead title={`${epName(show.words, n.ep, "short")} · ${parlay ? `${parlay.of.length === 2 ? "two" : parlay.of.length} questions, one parlay` : n.title && n.state === "due" ? n.title : wg.page.facts.bank != null ? "your bets" : "your answers"}`} lock={lockWords(p)} due={n.state === "due"} />
+        <MineHead title={`${epTitle(show.words, n.ep, "short")} · ${parlay ? `${parlay.of.length === 2 ? "two" : parlay.of.length} questions, one parlay` : n.title && n.state === "due" ? n.title : wg.page.facts.bank != null ? "your bets" : "your answers"}`} lock={lockWords(p)} due={n.state === "due"} />
         {/* A parlay (slice 6): what being right on all of it does, then its questions inside one bracket. */}
         {parlay && (
           <p data-parlay className="mt-2.5 flex items-center gap-2.5">
@@ -1159,7 +1158,7 @@ function LineupEntry(p: LeagueProps) {
   const gone = roster.filter((c) => c.left && !toFill.some((x) => x.out.id === c.id));
   // The episode's started with nobody in it: closed, and said as that (due-words.js), never places to fill.
   const started = wg.watching != null && wg.watching === L.episode;
-  const missed = started && !starters.length && !wg.done ? missedMove({ kind: "lineup", ep: epName(show.words, L.episode, "short"), by: "watching", last: !!show.header?.episodeCount && L.episode >= show.header.episodeCount }) : null;
+  const missed = started && !starters.length && !wg.done ? missedMove({ kind: "lineup", ep: epTitle(show.words, L.episode, "short"), by: "watching", last: !!show.header?.episodeCount && L.episode >= show.header.episodeCount }) : null;
   const open = missed ? 0 : Math.max(0, L.slots - starters.length);
   // Spots the bench can fill, and the rest nobody can (round e3r §3: one line, never three identical empty rows).
   const fillable = Math.min(open, bench.length);
@@ -1285,7 +1284,7 @@ function LineupEntry(p: LeagueProps) {
     <Panel due={n.state === "due"} data="lineup">
       {/* Set says it's done in the ink ("All set", PFD 7 and the cold read: "Set" read as a button); the lock stays muted. */}
       <MineHead
-        title={wg.done ? "Your team" : missed ? missed.title : `${epName(show.words, L.episode, "short")} · your lineup${n.opponent ? ` · vs ${n.opponent}` : ""}`}
+        title={wg.done ? "Your team" : missed ? missed.title : `${epTitle(show.words, L.episode, "short")} · your lineup${n.opponent ? ` · vs ${n.opponent}` : ""}`}
         lock={
           missed ? null :
           // A group slot still to fill is a move (BACKLOG 578.4: "All set" over "No group yet"): "1 to do" until it's picked.
@@ -1317,7 +1316,7 @@ function LineupEntry(p: LeagueProps) {
       {tw && !twLater && !tw.next!.youChoose && (
         <p data-twist-line className="mt-1.5 text-detail leading-snug text-muted-foreground">
           <b className="text-row text-foreground">
-            {tw.next!.choice ? `${tw.twist.of.find((o) => o.id === tw.next!.choice)?.name ?? "A twist"} for ${epName(show.words, tw.next!.episode, "short")}` : times > 1 ? `${epName(show.words, tw.next!.episode, "short")} counts ×${num(times)} · ${chooser}'s twist makes it ${tw.twist.of.map((o) => `×${num(o.times * times)}`).join(" or ")}` : `${chooser}'s twist could make ${epName(show.words, tw.next!.episode, "short")} ${tw.twist.of.map((o) => `×${num(o.times)}`).join(" or ")}`}
+            {tw.next!.choice ? `${tw.twist.of.find((o) => o.id === tw.next!.choice)?.name ?? "A twist"} for ${epName(show.words, tw.next!.episode, "short")}` : times > 1 ? `${epTitle(show.words, tw.next!.episode, "short")} counts ×${num(times)} · ${chooser}'s twist makes it ${tw.twist.of.map((o) => `×${num(o.times * times)}`).join(" or ")}` : `${chooser}'s twist could make ${epName(show.words, tw.next!.episode, "short")} ${tw.twist.of.map((o) => `×${num(o.times)}`).join(" or ")}`}
           </b>
           <br />
           {twistWhy(tw.twist, tw.next!.episode - 1, chooser, tw.next!.tied)}{tw.next!.tied ? "," : ""} and chooses for everyone{tw.next!.closesAt ? ` · no choice by ${lockTime(Date.parse(tw.next!.closesAt))}, no twist` : ""}
@@ -1534,7 +1533,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
       {outlast && callBefore && (
         <p data-call-later className="mt-3 text-detail leading-snug text-muted-foreground">
           <b className="font-semibold text-foreground">The finale call</b> · {callBefore.ask} · +{num(callBefore.points)} · opens once you&apos;ve seen{" "}
-          {epName(show.words, episodesOf(show) - 1, "short")}
+          {epTitle(show.words, episodesOf(show) - 1, "short")}
           {wg.ownPace ? "" : ", before the finale airs"}
         </p>
       )}
@@ -1697,7 +1696,7 @@ function YourSeason({ show, wg, drill, news }: LeagueProps & { gl: GlanceM }) {
         <>
           <Spark points={weeks.slice(-6).map((w) => w.total)} />
           <span className="text-detail text-muted-foreground">
-            <b className="type-num text-num-row text-foreground">{signed(last.total)}</b> {epName(show.words, last.episode, "short")}
+            <b className="type-num text-num-row text-foreground">{signed(last.total)}</b> {epTitle(show.words, last.episode, "short")}
           </span>
         </>
       ) : pick ? (
@@ -1709,7 +1708,7 @@ function YourSeason({ show, wg, drill, news }: LeagueProps & { gl: GlanceM }) {
           </span>
           {/* The face with its name (faces always with names). */}
           <span>
-            <b className="font-bold text-foreground">{firstName(face?.name)}</b> · {guessedAt(wg, you.playerId, pick.episode) ? "our guess, " : ""}{epName(show.words, pick.episode, "short")}
+            <b className="font-bold text-foreground">{firstName(face?.name)}</b> · {guessedAt(wg, you.playerId, pick.episode) ? `our guess, ${epName(show.words, pick.episode, "short")}` : epTitle(show.words, pick.episode, "short")}
           </span>
         </span>
       ) : null}
@@ -1732,7 +1731,7 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
   const guessed = guessedAt(wg, gl.you?.playerId, L.ep);
   const what = night
     ? // With bonus bets: a night they covered says so, and a night with no bets that they lapsed.
-      `${night.staked ? (night.net === 0 && night.covered > 0 ? `bonus bets covered ${whole(night.covered)}` : signed(night.net)) : night.lapsed > 0 ? "no bets, bonus bets lapsed" : "no bets"} · bank ${whole(night.after)}`
+      `${night.staked ? (night.net === 0 && night.covered > 0 ? `your free chips covered ${whole(night.covered)}` : signed(night.net)) : night.lapsed > 0 ? "no bets, your free chips went unused" : "no bets"} · bank ${whole(night.after)}`
     : gl.design.last === "result"
       ? `${({ W: "beat", L: "lost to", T: "tied" } as Record<string, string>)[L.words] ?? L.words} ${L.vs ?? ""}${L.score ? `, ${L.score}` : ""}`
       : gl.design.last === "night"
@@ -1747,7 +1746,7 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
       <span className="min-w-0">
         <b className="flex items-center gap-2 text-row">
           {news && <span className="type-kicker rounded-[2px] bg-good px-1.5 text-good-foreground">New</span>}
-          {epName(show.words, L.ep, "short")}: {wasOut ? "you were out" : what}
+          {epTitle(show.words, L.ep, "short")}: {wasOut ? "you were out" : what}
           {where}
         </b>
         <small className="text-detail text-muted-foreground">
@@ -1769,7 +1768,7 @@ function EpHead({ show, ep, eps, onStep, title, chip, merge = false, times = nul
       <button type="button" aria-label="The episode before" data-ep-prev disabled={at <= 0} onClick={() => onStep(eps[at - 1])} className="nd-press grid size-9 place-items-center rounded-full disabled:opacity-30">
         <ChevronLeft className="size-5" aria-hidden />
       </button>
-      <b className={`text-body ${chip ? "flex-none whitespace-nowrap" : ""}`}>{title ?? epName(show.words, ep, "short")}</b>
+      <b className={`text-body ${chip ? "flex-none whitespace-nowrap" : ""}`}>{title ?? epTitle(show.words, ep, "short")}</b>
       <button type="button" aria-label="The episode after" data-ep-next disabled={at < 0 || at >= eps.length - 1} onClick={() => onStep(eps[at + 1])} className="nd-press grid size-9 place-items-center rounded-full disabled:opacity-30">
         <ChevronRight className="size-5" aria-hidden />
       </button>
@@ -1833,7 +1832,7 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <section data-results={p.kind} className="rounded-[4px] bg-card p-3.5">
-        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} lock={ep === ahead ? lockWords(p) || "Not locked yet" : null} title={ep === ahead ? epName(show.words, ep, "short") : p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank != null ? "answers and stakes" : byCalls ? "who called what" : "who said what"}` : undefined} chip={chip} merge={wg.merge === ep} times={!chip && wg.plays.times?.[ep] ? timesWords(wg.plays.times[ep]) : null} />
+        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} lock={ep === ahead ? lockWords(p) || "Not locked yet" : null} title={ep === ahead ? epTitle(show.words, ep, "short") : p.kind === "picks" ? `${epTitle(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epTitle(show.words, ep, "short")}: ${wg.page.facts.bank != null ? "answers and stakes" : byCalls ? "who called what" : "who said what"}` : undefined} chip={chip} merge={wg.merge === ep} times={!chip && wg.plays.times?.[ep] ? timesWords(wg.plays.times[ep]) : null} />
         {byCalls ? <CallsSaid key={ep} target={{ seasonId: show.header!.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: show.header!.show.name, solo: !show.couch }} /> : ep === ahead ? <NextPicks {...p} ep={ep} onMine={p.onMine} said={p.kind === "answers"} /> : p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? (onlyStory(wg) ? null : <SaidBody {...p} ep={ep} />) : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : gl.main === "card" && show.header ? <BingoNight key={ep} target={{ seasonId: show.header.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: wg.name, solo: !show.couch }} nameOf={(uid, n) => { const r = wg.table.find((x) => x.userId === uid); return r ? r.name.split(" ")[0] : n; }} cards /> : wg.season?.worth ? <MarketNight wg={wg} gl={gl} ep={ep} drill={p.drill} /> : <BoxBody {...p} ep={ep} />}
       </section>
       {/* "What happened in Episode 4": who said what and how each came out, with the ways to settle what's open (story/page.tsx). */}
@@ -2034,7 +2033,7 @@ function SplitLine({ total, weeks, words }: { total: number; weeks: ReturnType<t
           {" · "}
           {last.plus > 0 && <b className="font-semibold text-good">+{num(last.plus)}</b>}
           {last.plus > 0 && last.minus < 0 && " "}
-          {last.minus < 0 && <b className="font-semibold text-chart-1">−{num(-last.minus)}</b>} {epName(words, last.episode, "short")}
+          {last.minus < 0 && <b className="font-semibold text-chart-1">−{num(-last.minus)}</b>} {epTitle(words, last.episode, "short")}
         </>
       )}
     </span>
@@ -2159,7 +2158,7 @@ function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
       {none.length > 0 && groups.length > 0 && <p className="mt-2.5 text-detail text-muted-foreground">No pick for it: {none.map((q) => (q.you ? "you" : q.first)).join(", ")}</p>}
       {wg.plays.next && !compact && (
         <p className="mt-2.5 text-detail text-muted-foreground">
-          <b className="text-foreground">{epName(show.words, wg.plays.next.episode, "short")}:</b> {next} of {gl.field.length} have picked · Picks show when it locks
+          <b className="text-foreground">{epTitle(show.words, wg.plays.next.episode, "short")}:</b> {next} of {gl.field.length} have picked · Picks show when it locks
         </p>
       )}
     </>
@@ -2355,7 +2354,7 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
                         <small className="text-detail text-muted-foreground">
                           {two ? two.map((id) => firstName(nameOf(id))).join(" or ") : f ? firstName(f.name) : said1(a) || "No answer"}
                           {st && x.answer !== "ticket" ? ` · ${whole(st)}` : ""}
-                          {e < 0 && (d.covered?.[pp.playerId] ?? 0) > 0 ? " · from bonus bets" : ""}
+                          {e < 0 && (d.covered?.[pp.playerId] ?? 0) > 0 ? " · from free chips" : ""}
                         </small>
                       </span>
                       {f ? <Face src={f.photo} name={f.name} out={pp.right === true} className={`size-11 rounded-[8px] ${pp.right ? "grayscale" : ""}`} /> : <span />}
@@ -2592,7 +2591,7 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       {l && me && them ? (
         <section data-results="matchup" className="rounded-[14px] bg-card p-3.5">
-          <EpHead show={show} ep={l.episode} eps={[l.episode]} onStep={() => {}} title={`${epName(show.words, l.episode, "short")} · You and ${them.person.first}`} />
+          <EpHead show={show} ep={l.episode} eps={[l.episode]} onStep={() => {}} title={`${epTitle(show.words, l.episode, "short")} · You and ${them.person.first}`} />
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
             <span className="flex items-center gap-2">
               <PersonTile id={me.person.userId ?? me.person.playerId} name={me.person.name} size={34} you />
@@ -2639,7 +2638,7 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
         !gl.you && gl.through > 0 ? (
           // Someone who only watches has no pair of their own: the episode's matchups, all of them (the census, 2026-12-02).
           <section data-results="matchups" className="rounded-[14px] bg-card p-3.5">
-            <EpHead show={show} ep={gl.through} eps={[gl.through]} onStep={() => {}} title={`${epName(show.words, gl.through, "short")}: the matchups`} />
+            <EpHead show={show} ep={gl.through} eps={[gl.through]} onStep={() => {}} title={`${epTitle(show.words, gl.through, "short")}: the matchups`} />
             <EpisodeGames g={wg} episode={gl.through} unit={show.words.episode.toLowerCase()} onOpen={(pid) => drill.open({ kind: "matchup", playerId: pid, episode: gl.through })} />
           </section>
         ) : null
@@ -2650,7 +2649,7 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
       {gl.now.opponent && (
         <Panel>
           <b className="type-head block">
-            {epName(show.words, gl.now.ep, "short")} · You and {gl.now.opponent}
+            {epTitle(show.words, gl.now.ep, "short")} · You and {gl.now.opponent}
           </b>
           <small className="text-detail text-muted-foreground">
             {gl.now.state === "set" ? (wg.pick ? "Your pick's in" : "Your lineup's set") : gl.now.title} · {gl.now.opponent}&apos;s shows when it locks
@@ -2687,7 +2686,7 @@ function Schedule({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM 
           const isNext = w.episode === next;
           return (
             <div key={w.episode} data-schedule-week={w.episode} className={`grid min-h-[48px] grid-cols-[48px_28px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-border px-3 py-1.5 last:border-b-0 ${isNext ? "chosen" : ""}`}>
-              <span className="type-num text-num-row text-muted-foreground">{epName(show.words, w.episode, "short")}</span>
+              <span className="type-num text-num-row text-muted-foreground">{epTitle(show.words, w.episode, "short")}</span>
               {o ? <PersonTile id={o.userId ?? o.playerId} name={o.name} size={28} bot={o.bot} /> : <span />}
               <span className="min-w-0 truncate text-row font-semibold">
                 {o ? o.first : <span className="font-normal text-muted-foreground">{w.stand === "bye" ? (w.played ? "You sat out" : "You sit out") : "The middle of everyone"}</span>}
@@ -2710,7 +2709,7 @@ function Schedule({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM 
                 <div key={ep} data-schedule-playoff={ep} className="border-b border-border px-3 py-2 last:border-b-0">
                   <span className="flex items-baseline justify-between gap-3">
                     <b className="text-row font-semibold">
-                      {epName(show.words, ep, "short")} · {name}
+                      {epTitle(show.words, ep, "short")} · {name}
                     </b>
                     <span className="text-detail text-muted-foreground">{line}</span>
                   </span>
@@ -2772,7 +2771,7 @@ function CouchTab({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
             <li key={n.episode} data-couch-night={n.episode} className="border-t border-border py-2.5">
               <div className="flex items-baseline justify-between gap-2">
                 <b className="min-w-0 truncate text-row">
-                  {epName(show.words, n.episode, "short")}
+                  {epTitle(show.words, n.episode, "short")}
                   {n.question && n.answers.length && !one ? <span className="font-normal text-muted-foreground"> · {n.question}</span> : null}
                 </b>
                 <span className={`flex-none text-detail font-semibold ${n.saved ? "text-foreground" : "text-muted-foreground"}`}>{word}</span>
@@ -2903,7 +2902,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
             <small className="text-detail text-muted-foreground">{recordWords(gl.you.record)}</small>
           </span>
           <span className="type-label leading-tight text-muted-foreground">
-            {epName(show.words, gl.now.ep, "short")}
+            {epTitle(show.words, gl.now.ep, "short")}
             <br />
             next
           </span>
@@ -3340,7 +3339,7 @@ function BenchSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glanc
                   {weeks.map((w) => (
                     <li key={w.episode} className="flex items-baseline justify-between gap-3">
                       <span className="min-w-0">
-                        <b className="font-semibold text-foreground">{epName(show.words, w.episode, "short")}</b> · {w.sat.map((q) => `${nameOf(q.id)} ${signed(q.pts)}`).join(", ")} sat for {w.off.map((q) => `${nameOf(q.id)} ${q.pts ? signed(q.pts) : "0"}`).join(", ")}
+                        <b className="font-semibold text-foreground">{epTitle(show.words, w.episode, "short")}</b> · {w.sat.map((q) => `${nameOf(q.id)} ${signed(q.pts)}`).join(", ")} sat for {w.off.map((q) => `${nameOf(q.id)} ${q.pts ? signed(q.pts) : "0"}`).join(", ")}
                       </span>
                       <span className="type-num flex-none text-num-row text-foreground">{signed(w.gain)}</span>
                     </li>

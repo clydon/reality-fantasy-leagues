@@ -14,6 +14,7 @@ import { has } from "@/lib/game/game-page/compile";
 import type { ShowData } from "../screens/show-space";
 import { BankHero, Pic, PicBracket, PicCaptain, PicCoop, PicKnock, PicLives, PicParlay, PicProvider, PicRace, PicTeams, PicTimes, PicTraitors, SEAT_COLOURS, type PicCtx } from "../couch/gallery-bold/pictures";
 import { PersonTile } from "./people-look";
+import { useSay } from "./say";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -64,7 +65,7 @@ export function rulePicsOf(wg: GameView, roles: { name: string; count: number } 
   if (f.teams) out.push({ key: "teams", node: <PicTeams of={f.teams} made="draw" score="mean" /> });
   if (has(wg.page, "badge", "role")) out.push({ key: "roles", node: <PicTraitors count={roles?.count ?? 1} name={roles?.name ?? "Traitor"} mates /> });
   // (With bonus bets each episode the bank is where you start, never all you bet with: the review of 2026-12-12.)
-  if (f.bank != null && (f.bank || f.bankBonus)) out.push({ key: "bank", node: <BankHero n={f.bank} line={f.bankBonus ? `to start, and ${f.bankBonus} bonus bets each episode` : "to bet with, all season"} /> });
+  if (f.bank != null && (f.bank || f.bankBonus)) out.push({ key: "bank", node: <BankHero n={f.bank} line={f.bankBonus ? `to start, and ${f.bankBonus} free chips each episode` : "to bet with, all season"} /> });
   if (f.parlays?.length) out.push({ key: "parlay", node: <PicParlay times={f.parlays[0].times ?? 2} /> });
   if (f.times) out.push({ key: "times", node: <PicTimes when={f.times.phase ? "phase" : f.times.episode ? "episode" : "finale"} x={f.times.times} at={f.times.episode ?? null} /> });
   if (f.captainTimes) out.push({ key: "captain", node: <PicCaptain times={f.captainTimes} /> });
@@ -145,6 +146,7 @@ export function soloTarget(wg: GameView): string {
  * dashed and named; the count says people and computer players apart. Alone, "Just you" and the score you're playing for.
  */
 export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
+  const say = useSay();
   const rows = wg.table;
   const bots = rows.filter((r) => r.bot);
   const people = rows.filter((r) => !r.bot);
@@ -162,14 +164,14 @@ export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
       ? `${people.length + bots.length} playing`
       : `${people.length} of ${people.length + notIn.length} in`;
   const rest = alone
-    ? soloTarget(wg)
+    ? say.as(soloTarget(wg))
     : bots.length && !notIn.length
       ? `${plural(people.length, "person", "people")} and ${plural(bots.length, "bot")}`
       : notIn.length
       ? `${names(notIn.map((p) => first(p.name)).slice(0, 3))}${notIn.length > 3 ? ` and ${notIn.length - 3} more` : ""} ${notIn.length === 1 ? "hasn't" : "haven't"} joined`
       : wg.through >= Math.max(1, wg.from ?? 1)
         ? "Everyone's in"
-        : `Everyone's in · scoring starts with Ep ${Math.max(1, wg.from ?? 1)}`;
+        : `Everyone's in · scoring starts with ${say.ep(Math.max(1, wg.from ?? 1), "short")}`;
   return (
     <div data-your-line data-who-is-in={alone ? "alone" : "couch"} className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3 py-2.5">
       <span className="flex flex-none items-center">

@@ -4,6 +4,7 @@
 // yours stays on the phone. Which game you're in is in the address (#401873137), so Back leaves it, a reload comes back to it and a link opens it.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { ShirtsContext, shirtsOf } from "../new/sports/midgame/parts";
 import { startWord } from "../lib/sports/make-game";
 import { gameDay, gameOf, hourOf, nextOn, onNow, playable, playedBack, soonOf, tonightOf, weeksOf, type Board, type Card } from "./board";
 import { useCode } from "./code";
@@ -540,7 +541,11 @@ function Playing({ event, card, me, onPlay, onLeave, onRetry }: { onRetry: () =>
   if (failed) return <Missing early={failed === "early"} event={event} starts={card?.starts || null} own={event === KEPT} onOwn={() => onPlay(ours(), true)} onRetry={onRetry} onLeave={onLeave} />;
   return (
     <div ref={top} data-playing={event} className="relative h-[100dvh] min-h-[520px] overflow-hidden">
-      {game && !done && <Game game={game} now={now} me={me} trouble={trouble} day={gameDay(game.facts.starts ?? now, now)} onLeave={onLeave} />}
+      {game && !done && (
+        <ShirtsContext value={shirtsOf(game.facts.sides, game.facts.people)}>
+          <Game game={game} now={now} me={me} trouble={trouble} day={gameDay(game.facts.starts ?? now, now)} onLeave={onLeave} />
+        </ShirtsContext>
+      )}
       {game && done && <End game={game} now={now} me={me} next={next} onAgain={(c) => onPlay(c, true)} onDoor={onLeave} />}
       <Landing card={{ teams }} gone={landed && !!game} late={late && !game} />
     </div>

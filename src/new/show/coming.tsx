@@ -11,8 +11,12 @@ import { useFinalWhen } from "../final-words";
 import type { ShowData } from "../screens/show-space";
 import { useShowColour } from "../tune-in";
 import { Btn } from "../ui/parts";
+import { isBallotGame } from "./ballot/open";
 import { openEpisodeAsk } from "./episode-ask";
 import { Slate } from "./slate";
+
+/** Whether what happened on it is looked up at all. An award show's isn't for its ballot: who won is its news, an award at a time, and nothing else is to come. Its bingo does wait on what happened. */
+export const looksUp = (show: ShowData) => show.header?.show.kind !== "awards" || !!show.play?.some((g) => !isBallotGame(g));
 
 /** The frame: its name, its slates, a line, and what to do about it. `data`: which one it is, for the checks. */
 export function ReadyCard({ title, seasonId, art, children, note = "You don’t have to wait. We’ll tell you when it’s in.", foot, className = "pt-8", data }: { title: string; seasonId: string; art: string | null; children: ReactNode; note?: ReactNode; foot?: ReactNode; className?: string; data?: Record<`data-${string}`, string | number | undefined> }) {
@@ -33,6 +37,7 @@ export function ReadyCard({ title, seasonId, art, children, note = "You don’t 
 export function ResultsComing({ show, n, stage, airAt, finalAt, ask, className }: { show: ShowData; n: number; stage: "waiting" | "early"; airAt: string | null; finalAt: string | null; ask: boolean; className?: string }) {
   const h = show.header!;
   const when = useFinalWhen(finalAt);
+  if (!looksUp(show)) return null;
   // Said as who left only on a show people leave.
   const leaves = h.show.kind === "competition" || !!show.episodes?.episodes.some((e) => e.out?.length);
   return (

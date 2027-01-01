@@ -6,10 +6,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import type { Along, Picks } from "../../../rooms/src/protocol";
 import type { Side } from "../../new/sports/live-strip";
-import { headshotOf } from "../../new/sports/midgame/parts";
+import { headshotOf, Shot } from "../../new/sports/midgame/parts";
 import { Team } from "../team";
 import { teamField } from "../../new/sports/team-field";
-import { Face } from "../../new/show/parts";
 import { startWord } from "../../lib/sports/make-game";
 import { surname } from "../../lib/sports/matchup-game";
 import type { Facts } from "../facts";
@@ -31,7 +30,7 @@ const Tick = ({ size = 22, right = false }: { size?: number; /** It came true. *
 /** Somebody on their team's colour. */
 const Head = ({ id, name, side, className = "", style }: { id: string; name: string; side: Side; className?: string; style?: React.CSSProperties }) => (
   <span className={`block overflow-hidden ${className}`} style={{ background: teamField(side.color, "lit"), ...style }}>
-    <Face src={headshotOf(LEAGUE, id)} name={name} alt="" className="block size-full" />
+    <Shot src={headshotOf(LEAGUE, id)} who={id} name={name} alt="" className="block size-full" />
   </span>
 );
 

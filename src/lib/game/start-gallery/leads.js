@@ -21,7 +21,7 @@ const AFTER_GOES = ['see', 'fantasy', 'h2h', 'draft', 'sheet', 'teams', 'lives',
 const AFTER_STAYS = ['see', 'fantasy', 'draft', 'teams', 'sheet', 'hat', 'guillotine', 'few', 'auction', 'seasonpred', 'bank', 'cap', 'solo', 'beatbot'];
 
 /** One night's, or two: the quickest first. */
-const NIGHT_ORDER = ['see', 'draft', 'few', 'picks', 'sheet', 'sip', 'bank', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
+const NIGHT_ORDER = ['winners', 'see', 'draft', 'few', 'picks', 'sheet', 'sip', 'bank', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
 
 /** Who each is for, in the few words under its name. */
 const FOR = {

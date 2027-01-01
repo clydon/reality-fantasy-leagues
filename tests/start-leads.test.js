@@ -106,3 +106,9 @@ test("one the couch has going already isn't the first of them, and one that can'
   const w = W.showWall({ bases: C.BASES, state: (id) => (id === "outlast" ? { state: "off" } : id === "draft" ? { state: "small", need: 2, bots: 1 } : { state: "plays" }), leads });
   assert.deepEqual(on(w).slice(0, 3), ["few", "picks", "fantasy"], "one that plays as it is before one bots would make up");
 });
+test("an award show's one night keeps its own first: who wins each award", () => {
+  const pg = page({ often: undefined });
+  const night = { ...pg, results: false, ctx: { ...pg.ctx, awards: true, nominees: true } };
+  assert.equal(C.leadsHere(night, { from: 1, to: null }), null);
+  for (const one of [false, true]) assert.equal(on(wallOf(night, { one }))[0], "winners");
+});

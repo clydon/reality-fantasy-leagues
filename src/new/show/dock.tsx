@@ -23,7 +23,7 @@ import { catchingUpIn, movedIn } from "./pace-plate";
 import { backIn } from "@/lib/game/away";
 import { captainAmong, restingOf, type CaptainRule } from "@/lib/game/captain";
 import { called } from "@/lib/game/cast-name.js";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 import { CrowdPick, isCrowd } from "./crowd";
 import { dueTitle } from "@/lib/game/due-words.js";
 import { Face, IconBox } from "./parts";
@@ -52,6 +52,7 @@ import { fewerWords } from "@/lib/game/page-parts";
 import { phaseWord } from "@/lib/game/waiver-sentences";
 import { litPreset, nextToDo } from "./moves-pick";
 import { RunBar, runNotYet, runSaved, runSteps, runStop, startRun } from "./moves-run-store";
+import { useSay } from "./say";
 
 // "Your moves": one sheet with a tab per game you play here (Weekly Lineup, Survival Pool, Outlast's team) and Predictions, which
 // saves through the league routes the classic app uses (lineups, picks). The games swipe by as a Weekly Lineup
@@ -62,6 +63,7 @@ import { RunBar, runNotYet, runSaved, runSteps, runStop, startRun } from "./move
 // ---------- the "Your moves" sheet ----------
 
 export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: string }) {
+  const say = useSay();
   const { open, tab, leagueId, only } = useMovesSheet();
   const nav = useNav();
   // One game's move (openMove): its own sheet, titled by the move.
@@ -127,15 +129,15 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
   const moving = (show.play ?? []).filter((g) => g.lineup || g.pick);
   // A sport's sheet says its week ("Week 12"), never "Episode 12" (lane 6 part 58).
   const sport = show.header?.show.kind === "sport";
-  const epWords = (n: number) => (sport ? epName(show.words, n) : `Episode ${n}`);
+  const epWords = (n: number) => (sport ? epName(show.words, n) : say.Ep(n));
   const shut = (g: GameView) => (g.lineup ? g.lineup.locked : !g.pick?.open);
   const ahead = moving.length > 0 && moving.every(shut) ? (moving.find((g) => g.ahead && !g.over)?.ahead ?? null) : null;
   const subtitle = !settable
     ? undefined
     : inWindow
-    ? `Episode ${night} · ${up?.live && up.number === night ? "on now" : "aired"}`
+    ? `${say.Ep(night)} · ${up?.live && up.number === night ? "on now" : "aired"}`
     : lockedIn
-      ? `Episode ${watching} · locked in`
+      ? `${say.Ep(watching)} · locked in`
     : lockedNow && !byGame
       ? `${epWords(up!.number)} · ${sport ? "locked at the start" : "locked at airtime"}`
     : sportOne && byGame && yours.length === 1 && !ahead
@@ -305,6 +307,7 @@ function MovesBody({
    *  again (the sports lane's part 27, for shows and sports alike). */
   lockSaid?: boolean;
 }) {
+  const say = useSay();
   const tabs = sheetTabs(play);
   // Every Reveal asks first (BACKLOG 524): the started gate's Yes with results in, and Reveal Episode N first, ask as the airing reveal
   // does; Yes closes the sheet and plays it on Tonight (from a game's own page too, which has no reveal of its own).
@@ -396,7 +399,7 @@ function MovesBody({
     try {
       await write.second(g.leagueId, p.epId, g.playerId, id);
       await after();
-      toast(id ? `${name(id)} also stays · ${epName(show.words, p.episode, "short")}` : "Second pick taken out", {
+      toast(id ? `${name(id)} also stays · ${epTitle(show.words, p.episode, "short")}` : "Second pick taken out", {
         label: "Undo",
         undo: () => {
           setSeconds((x) => ({ ...x, [g.leagueId]: was }));
@@ -611,7 +614,7 @@ function MovesBody({
   return (
     <RevealFirstAsk.Provider value={{ show, ask: revealAsk.ask }}>
       {lockedIn ? (
-        <Note>Locked in for Episode {inEp}. You said you&rsquo;re watching it.</Note>
+        <Note>Locked in for {say.ep(inEp)}. You said you&rsquo;re watching it.</Note>
       ) : gated ? (
         <StartedGate
           episode={lateEp}
@@ -622,20 +625,20 @@ function MovesBody({
               label: "Not yet, lock in my moves",
               run: () => {
                 closeMoves();
-                void lock(lateEp, `Locked in for Episode ${lateEp}. Enjoy the rest of it.`);
+                void lock(lateEp, `Locked in for ${say.ep(lateEp)}. Enjoy the rest of it.`);
               },
             })
           }
           onNotYet={() => setNotYet(true)}
           onWatching={() => {
             closeMoves();
-            void lock(lateEp, `Locked in for Episode ${lateEp}. ${onAir ? "Enjoy the episode." : "Results when they're in."}`);
+            void lock(lateEp, `Locked in for ${say.ep(lateEp)}. ${onAir ? say.as("Enjoy the episode.") : "Results when they're in."}`);
           }}
         />
       ) : (
         lateEp != null && !quiet && (
           <p data-not-started className="mb-3 text-detail leading-snug text-muted-foreground">
-            Not started Episode {lateEp} · change anything until you do.
+            Not started {say.ep(lateEp)} · change anything until you do.
           </p>
         )
       )}
@@ -790,9 +793,10 @@ function PlaceSave({ play, picks, seconds, saving, onSave }: { play: GameView[];
  * Yes opens the reveal, which locks them; its Not yet locks them without revealing (BACKLOG 537).
  */
 function StartedGate({ episode, resultsIn, onResults, onNotYet, onWatching }: { episode: number; resultsIn: boolean; onResults: () => void; onNotYet: () => void; onWatching: () => void }) {
+  const say = useSay();
   return (
     <div data-started-gate={episode} className="mb-3 rounded-[4px] bg-background p-3.5 outline-1 -outline-offset-1 outline-border">
-      <b className="block text-body leading-tight">Have you started watching Episode {episode}?</b>
+      <b className="block text-body leading-tight">Have you started watching {say.ep(episode)}?</b>
       <small className="mt-1 block text-detail leading-snug text-muted-foreground">Your moves lock when you start, so the couch plays fair.</small>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Btn data-gate-not-yet onClick={onNotYet} className="h-auto min-h-12 flex-col gap-0 py-1.5 leading-tight">
@@ -827,7 +831,7 @@ function RevealFirst({ episode, what }: { episode: number; what: string }) {
   if (!show) return null;
   return (
     <div className="rounded-[4px] bg-background p-4 outline-1 -outline-offset-1 outline-border">
-      <b className="type-caption block text-[22px] leading-none">{epName(show.words, episode)} comes first</b>
+      <b className="type-caption block text-[22px] leading-none">{epTitle(show.words, episode)} comes first</b>
       <small className="mt-1.5 block text-sm leading-snug text-muted-foreground">Who left decides {what}.</small>
       <WatchOrSeen show={show} n={episode} yellow={false} className="mt-3" before={closeMoves} seen={{ "data-reveal-first": episode }} onSeen={() => ask(episode)} />
     </div>
@@ -870,6 +874,7 @@ function LineupPanel({
   /** Round 5 (B2): the captain and the group slots. */
   pieces?: { captain: string | null; onCaptain: (id: string) => void; slots: Record<number, string>; onSlot: (slot: number, groupId: string) => void } | null;
 }) {
+  const say = useSay();
   const l = g.lineup;
   const [view, setView] = useState<"lineup" | "stats">("lineup");
   // The Stats side's number: the server's lead; a sport's game without one, its own points a game (then the sport's chips: every list
@@ -891,7 +896,7 @@ function LineupPanel({
     // Who started as the episode scored them (a carried lineup or a backup in), else as chosen (E3: "nobody started" while two had).
     const ran = g.you?.weeks.find((w) => w.episode === l.episode)?.started.map((x) => x.id) ?? l.starters;
     const who = (ran.length ? ran : l.starters).map((id) => castName(faceIn(g, id), g)).filter(Boolean);
-    return <Note>{who.length ? `Locked for Episode ${l.episode}: ${who.join(", ")} ${who.length === 1 ? "starts" : "start"}.` : `Locked for Episode ${l.episode}: your last lineup stands.`}</Note>;
+    return <Note>{who.length ? `Locked for ${say.ep(l.episode)}: ${who.join(", ")} ${who.length === 1 ? "starts" : "start"}.` : `Locked for ${say.ep(l.episode)}: your last lineup stands.`}</Note>;
   }
   const stillIn = roster.filter((c) => !c.left).length;
   // (Game by game: whoever's game has started stays where they are until the day's over; a tap says so rather than build a save
@@ -949,7 +954,7 @@ function LineupPanel({
               who={c ? { name: c.name, photo: c.photo } : null}
               open={!!openedName && opening}
               onOpenChange={(o) => !o && setOpening(false)}
-              choose={mine ? { label: on ? `Bench ${first(c!.name)}` : `Start ${first(c!.name)}`, note: `${g.name} · Ep ${l.episode}`, quiet: on, onChoose: () => (toggle(c!.id), setOpening(false)) } : undefined}
+              choose={mine ? { label: on ? `Bench ${first(c!.name)}` : `Start ${first(c!.name)}`, note: `${g.name} · ${say.Ep(l.episode, "short")}`, quiet: on, onChoose: () => (toggle(c!.id), setOpening(false)) } : undefined}
             />
           );
         })()}
@@ -1017,7 +1022,7 @@ function LineupPanel({
                 {c.number ? <span className="ml-1 opacity-75">#{c.number}</span> : null}
               </b>
               <small className={`text-badge ${c.left ? "text-chyron-line" : "opacity-85"}`}>
-                {c.left ? (pickup ? "Tap to replace" : c.out ? `Out · Ep ${c.out}` : "Out") : stuck.has(c.id) ? "Locked · game on" : c.projected != null && !c.points ? `${Math.round(c.projected * 10) / 10} proj` : `${backIn(c, g.through) ? "Back in · " : ""}${c.points ?? 0} ${c.points === 1 ? "point" : "points"}`}
+                {c.left ? (pickup ? "Tap to replace" : c.out ? `Out · ${say.Ep(c.out, "short")}` : "Out") : stuck.has(c.id) ? "Locked · game on" : c.projected != null && !c.points ? `${Math.round(c.projected * 10) / 10} proj` : `${backIn(c, g.through) ? "Back in · " : ""}${c.points ?? 0} ${c.points === 1 ? "point" : "points"}`}
               </small>
             </>
           );
@@ -1429,6 +1434,7 @@ function fillFor(g: GameView): string[] {
  * season, the last five episodes as a spark, and a tick that starts or benches them (a tap on the row). Who went home, last, dimmed.
  */
 function LineupRows({ g, starters, captain, onStarters, toggle, stuck, filled, slotOf, seasonId, pickup }: { g: GameView; starters: string[]; /** Who of them scores more. */ captain: { id: string; times: number } | null; onStarters: (s: string[]) => void; toggle: (id: string) => void; stuck: Set<string>; filled: string[]; slotOf: (id: string) => string | null; seasonId: string; pickup?: Move }) {
+  const say = useSay();
   const l = g.lineup!;
   const roster = l.roster.map((id) => faceIn(g, id)).filter((c) => !!c);
   const still = roster.filter((c) => !c.left);
@@ -1442,7 +1448,7 @@ function LineupRows({ g, starters, captain, onStarters, toggle, stuck, filled, s
   const scored = g.through >= Math.max(1, g.from ?? 1);
   const presets: [string, string[] | null][] = [
     ...(scored ? ([["Best lately", best]] as [string, string[] | null][]) : []),
-    ...(lastWeek && same.length ? ([[`Same as Ep ${lastWeek.episode}`, same]] as [string, string[]][]) : []),
+    ...(lastWeek && same.length ? ([[`Same as ${say.ep(lastWeek.episode, "short")}`, same]] as [string, string[]][]) : []),
     ["Clear", null],
   ];
   const [tapped, setTapped] = useState<string | null>(null);
@@ -1452,7 +1458,7 @@ function LineupRows({ g, starters, captain, onStarters, toggle, stuck, filled, s
       <p data-lineup-rule className="mt-3 rounded-[10px] bg-background px-3 py-2.5 text-detail leading-snug text-muted-foreground">
         {fewerWords(l, false) && <b className="text-foreground">{fewerWords(l, false)} </b>}
         Start <b className="text-foreground">{l.slots} of your {roster.length}</b>
-        {l.lineupSlots ? `: ${l.lineupSlots.summary}` : ""}. Whoever starts scores what they do in Ep {ep}.{" "}
+        {l.lineupSlots ? `: ${l.lineupSlots.summary}` : ""}. Whoever starts scores what they do in {say.ep(ep, "short")}.{" "}
         {still.length < l.slots ? (
           <>
             {goneNames.length > 0 && <b className="text-foreground">{goneNames.join(", ")}</b>}
@@ -1517,7 +1523,7 @@ function LineupRows({ g, starters, captain, onStarters, toggle, stuck, filled, s
                 <b className="block text-row leading-snug">{c.name}</b>
                 <small className="text-detail text-muted-foreground">
                   {captain?.id === c.id && on ? <span className="font-semibold text-foreground">Captain · </span> : null}
-                  {c.left ? `Went home${c.out ? ` Ep ${c.out}` : ""}` : stuck.has(c.id) ? "Locked · game on" : !scored ? `Plays Ep ${ep}` : `${c.points ?? 0} ${c.points === 1 ? "point" : "points"} this season`}
+                  {c.left ? `Went home${c.out ? ` ${say.Ep(c.out, "short")}` : ""}` : stuck.has(c.id) ? "Locked · game on" : !scored ? `Plays ${say.ep(ep, "short")}` : `${c.points ?? 0} ${c.points === 1 ? "point" : "points"} this season`}
                   {!c.left && on && slotOf(c.id) ? ` · ${slotOf(c.id)}` : ""}
                   {filled.includes(c.id) && on ? <span className="text-chyron-line"> · filled for you</span> : null}
                 </small>
@@ -1564,6 +1570,7 @@ function CaptainRow({ g, starters, cap, captain, onCaptain }: { g: GameView; sta
 
 /** Round 5 (B2): a group slot in the lineup: what it holds now, or (open) the groups on offer going into the episode, opened in place. */
 function SlotRow({ g, slot, picked, pending, onPick }: { g: GameView; slot: NonNullable<GameView["twists"]["slots"]>[number]; picked: string | null; pending: Record<number, string>; onPick: (groupId: string) => void }) {
+  const say = useSay();
   const [open, setOpen] = useState(false);
   const offered = g.twists?.offered?.groups ?? [];
   const canPick = (slot.status === "empty" || slot.status === "dropped") && offered.length > 0;
@@ -1580,9 +1587,9 @@ function SlotRow({ g, slot, picked, pending, onPick }: { g: GameView; slot: NonN
       : slot.status === "void"
         ? `Void this episode${slot.why?.[0] ? `: ${slot.why[0].toLowerCase()}` : ""}`
         : slot.status === "dropped"
-          ? `Dropped: the show re-formed its groups${slot.endedAt ? ` after Ep ${slot.endedAt}` : ""}`
+          ? `Dropped: the show re-formed its groups${slot.endedAt ? ` after ${say.ep(slot.endedAt, "short")}` : ""}`
           : slot.status === "waiting"
-            ? `Riding into Ep ${g.lineup?.episode}: it scores if they stay together`
+            ? `Riding into ${say.ep(g.lineup?.episode, "short")}: it scores if they stay together`
             : "Empty";
   const head = (
     <>
@@ -1681,6 +1688,7 @@ function ReplaceRow({ pickup }: { pickup: Move }) {
 }
 
 function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null, where = "sheet" }: { g: GameView; chosen: string[]; onPick: (id: string) => void; pieces?: { second: string | null; onSecond: (id: string | null) => void } | null; seasonId: string; couchId: string | null; league?: string | null; where?: "sheet" | "page" }) {
+  const say = useSay();
   const p = g.pick;
   // Round 5 (B2): which of the two places a face tap fills (a pool with a second pick).
   const [place, setPlace] = useState<"first" | "second">("first");
@@ -1688,9 +1696,9 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
   if (!p) return <Note>{g.blocked ? `${g.blocked}: nothing to pick.` : "No episode to pick for yet."}</Note>;
   if (!p.open) {
     const names = (p.picks.length ? p.picks : p.pick ? [p.pick] : []).map((id) => faceIn(g, id)?.name).filter((n): n is string => !!n).map(first);
-    return <Note>Picks are closed for Episode {p.episode}{names.length ? `: you picked ${names.join(", ")}` : ""}.</Note>;
+    return <Note>Picks are closed for {say.ep(p.episode)}{names.length ? `: you picked ${names.join(", ")}` : ""}.</Note>;
   }
-  if (!p.available.length) return <Note>Nobody&rsquo;s left you can pick for Episode {p.episode}.</Note>;
+  if (!p.available.length) return <Note>Nobody&rsquo;s left you can pick for {say.ep(p.episode)}.</Note>;
   const blocked = new Map(p.blocked.map((b) => [b.id, b]));
   const choices = g.cast.filter((c) => p.available.includes(c.id) || blocked.has(c.id));
   const two = !!pieces && !!p.second && p.each === 1;
@@ -1731,7 +1739,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
       {(where === "sheet" || p.finale) && <p className="mb-2.5 text-detail text-muted-foreground">
         {p.each > 1 ? (
           <>
-            Pick {p.each} for Episode {p.episode} · {chosen.length} of {p.each} chosen.
+            Pick {p.each} for {say.ep(p.episode)} · {chosen.length} of {p.each} chosen.
           </>
         ) : p.finale ? (
           // BACKLOG 115: on the finale only the winner survives (the engine's nightOf), in How it plays' own words.
@@ -1740,7 +1748,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
           </span>
         ) : (
           <>
-            {g.page.facts.waysOut ? `Who won't be ${g.page.facts.waysOut} in Episode ${p.episode}?` : league ? `Who survives Episode ${p.episode}?` : ""} {p.streak ? `Your streak is ${p.streak}. ` : ""}Not someone you&rsquo;ve used.
+            {g.page.facts.waysOut ? `Who won't be ${g.page.facts.waysOut} in ${say.ep(p.episode)}?` : league ? `Who survives ${say.ep(p.episode)}?` : ""} {p.streak ? `Your streak is ${p.streak}. ` : ""}Not someone you&rsquo;ve used.
           </>
         )}
       </p>}
@@ -1751,13 +1759,13 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
           league={league}
           cast={choices.map((c) => {
             const no = blocked.get(c.id);
-            return { id: c.id, name: c.name, team: c.tribe?.name ?? null, photo: c.photo, out: no ? `Used Ep ${no.episode}` : null };
+            return { id: c.id, name: c.name, team: c.tribe?.name ?? null, photo: c.photo, out: no ? `Used ${say.ep(no.episode, "short")}` : null };
           })}
           points={g.lead?.of ?? headlinePoints(league)}
           likely={[]}
           picked={two && pieces!.second ? [...chosen, pieces!.second] : chosen}
           onToggle={tap}
-          poolName={`${g.name} · Ep ${p.episode}`}
+          poolName={`${g.name} · ${say.Ep(p.episode, "short")}`}
         />
       ) : where === "page" && (tapSaves(g) || two) ? (
         <PageFaces seasonId={seasonId} g={g} choices={choices} blocked={blocked} chosen={chosen} second={two ? pieces!.second : null} onTap={tap} />
@@ -1773,10 +1781,10 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
         // Who stays is a feeling before it's a number (the main session on Josie, 2026-12-23: "nine zeros say nothing"): faces and names, and
         // the counts on the Stats side. A pick scored in points keeps them, since they're what it's for.
         plain={!!g.lead && !/^pts/i.test(g.lead.short)}
-        pickName={`${g.name} · Ep ${p.episode}`}
+        pickName={`${g.name} · ${say.Ep(p.episode, "short")}`}
         choices={choices.map((c) => {
           const no = blocked.get(c.id);
-          return { id: c.id, name: c.name, photo: c.photo, group: c.tribe ? { name: c.tribe.name, color: c.tribe.colour ?? null } : null, why: no ? `Used Ep ${no.episode}` : null };
+          return { id: c.id, name: c.name, photo: c.photo, group: c.tribe ? { name: c.tribe.name, color: c.tribe.colour ?? null } : null, why: no ? `Used ${say.ep(no.episode, "short")}` : null };
         })}
         plates={
       <div className="grid grid-cols-4 gap-2 pb-1">
@@ -1805,10 +1813,10 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
                   <b className="type-caption block text-body-small">
                     <FitName px={14}>{castName(c, g)}</FitName>
                   </b>
-                  <small className="block truncate text-badge text-plate-muted">{no ? `Used Ep ${no.episode}` : (c.tribe?.name ?? "Still in")}</small>
+                  <small className="block truncate text-badge text-plate-muted">{no ? `Used ${say.ep(no.episode, "short")}` : (c.tribe?.name ?? "Still in")}</small>
                 </span>
               </button>
-              <Peek seasonId={seasonId} who={c} called={castName(c, g)} game={g.leagueId} choose={no ? { label: `Used Ep ${no.episode}`, off: true } : { label: on ? "Your pick" : `Pick ${castName(c, g)}`, off: on, onChoose: () => tap(c.id) }} />
+              <Peek seasonId={seasonId} who={c} called={castName(c, g)} game={g.leagueId} choose={no ? { label: `Used ${say.ep(no.episode, "short")}`, off: true } : { label: on ? "Your pick" : `Pick ${castName(c, g)}`, off: on, onChoose: () => tap(c.id) }} />
             </div>
           );
         })}
@@ -1823,13 +1831,14 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
 
 /** A pool's extras at My pick's foot (lane 4, l4-shape.md A10: "Your extras"): each one's state in a row, never the rule. */
 function PoolExtras({ g }: { g: GameView }) {
+  const say = useSay();
   const t = g.twists?.pool;
   if (!t) return null;
   const pt = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
   const last = (g.you?.picks ?? []).filter((k) => k.forgiven).at(-1) ?? null;
   const on = last?.castawayId ? faceIn(g, last.castawayId) : null;
   const rows: [string, string][] = [];
-  if (t.mulligansOf) rows.push(["Mulligan", t.mulligans ? "ready" : last ? `used Ep ${last.episode}${on ? ` on ${first(on.name)}` : ""}` : "used"]);
+  if (t.mulligansOf) rows.push(["Mulligan", t.mulligans ? "ready" : last ? `used ${say.ep(last.episode, "short")}${on ? ` on ${first(on.name)}` : ""}` : "used"]);
   if (t.buybacks) rows.push(["Buyback", t.buybacks.left && t.buybacks.open !== false ? `ready · costs ${pt(t.buybacks.cost)}` : t.buybacks.left ? "closed" : `used · −${pt(t.buybacks.cost)}`]);
   if (!rows.length) return null;
   return (
@@ -1853,6 +1862,7 @@ function PoolExtras({ g }: { g: GameView }) {
  * Castaways, the rule behind Rules.
  */
 function PageFaces({ seasonId, g, choices, blocked, chosen, second = null, onTap }: { seasonId: string; g: GameView; choices: GameView["cast"]; blocked: Map<string, { reason?: string; episode: number }>; chosen: string[]; second?: string | null; onTap: (id: string) => void }) {
+  const say = useSay();
   const groups: { name: string | null; colour: string | null; cast: GameView["cast"] }[] = [];
   for (const c of choices) {
     const name = c.tribe?.name ?? null;
@@ -1865,7 +1875,7 @@ function PageFaces({ seasonId, g, choices, blocked, chosen, second = null, onTap
     return (
       <div data-page-faces>
         <CrowdPick
-          people={choices.map((c) => ({ id: c.id, name: c.name, line: second === c.id ? "Also stays" : chosen.includes(c.id) ? "Your pick" : headed ? (c.tribe?.name ?? null) : null, off: blocked.has(c.id) ? `Used Ep ${blocked.get(c.id)!.episode}` : null }))}
+          people={choices.map((c) => ({ id: c.id, name: c.name, line: second === c.id ? "Also stays" : chosen.includes(c.id) ? "Your pick" : headed ? (c.tribe?.name ?? null) : null, off: blocked.has(c.id) ? `Used ${say.ep(blocked.get(c.id)!.episode, "short")}` : null }))}
           chosen={second ? [...chosen, second] : chosen}
           onTap={onTap}
           attrs={(id, name) => ({ "data-pick": id, "data-answer-face": id, "data-answer-name": name })}
@@ -1888,7 +1898,7 @@ function PageFaces({ seasonId, g, choices, blocked, chosen, second = null, onTap
               const no = blocked.get(c.id);
               const isSecond = second === c.id;
               const on = chosen.includes(c.id) || isSecond;
-              const used = no ? `Used Ep ${no.episode}` : null;
+              const used = no ? `Used ${say.ep(no.episode, "short")}` : null;
               return (
                 <div key={c.id} className="relative min-w-0">
                   <button
@@ -1988,6 +1998,7 @@ function PickPlaces({ g, first: one, second, place, onPlace, onClear, always, li
 }
 
 function OutlastPanel({ g, pickup }: { g: GameView; pickup: Move | undefined }) {
+  const say = useSay();
   const team = (g.you?.team ?? []).map((id) => faceIn(g, id)).filter((c) => !!c);
   if (!team.length) return <Note>Your team shows here once the draft&rsquo;s done.</Note>;
   return (
@@ -2001,7 +2012,7 @@ function OutlastPanel({ g, pickup }: { g: GameView; pickup: Move | undefined }) 
           <span className="min-w-0 flex-1">
             <b className="block text-row font-semibold">{c.name}</b>
             <small className={`block text-detail ${c.knocked ? "text-foreground/85" : "text-muted-foreground"}`}>
-              {c.left ? `Out${c.out ? ` · Episode ${c.out}` : ""}${c.place ? ` · finished ${ordinal(c.place)}` : ""}` : "Still in"}
+              {c.left ? `Out${c.out ? ` · ${say.Ep(c.out)}` : ""}${c.place ? ` · finished ${ordinal(c.place)}` : ""}` : "Still in"}
             </small>
           </span>
           <b className="type-num text-num">{c.points ?? 0}</b>

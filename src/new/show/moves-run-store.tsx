@@ -117,8 +117,8 @@ export function runBack(leagueId: string) {
   else if (step.kind === "calls") closers.calls();
 }
 
-/** Whether a move is still being made in `g`, as its own page sees it: due, or a pool's second pick not in yet. A bank's bets are placed one
- *  at a time, so their flow says when they're done (bet-flow.tsx `onDone`), not this. */
+/** Whether a move is still being made in `g`, as its own page sees it: due, or a pool's second pick not in yet. A bank's bets are
+ *  changed till they close, so their sheet's Done says when they're done (bets.tsx), not this. */
 export const stillMaking = (show: ShowData, g: GameView): boolean => !g.sheet?.bank && (runSteps(show).some((s) => s.leagueId === g.leagueId) || (!!g.pick?.open && !!g.pick.second && !g.pick.second.id));
 
 /** An editor's save went through: true when a run is on (it says "Saved" itself, so the editor's own toast stays quiet). */

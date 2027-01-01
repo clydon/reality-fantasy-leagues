@@ -14,6 +14,7 @@ import { useNav } from "../nav";
 import { JobRow, RUNNER_JOBS } from "../manage/jobs";
 import { GameSettingsPage, useGameSettingsPage } from "../manage/settings-page";
 import { paths, type BackstagePage } from "../routes";
+import { isOneNight } from "@/lib/game/show-words";
 import { openStartGame } from "../couch/start-game";
 import { Rows } from "../settings/rows";
 import { Btn, EmptyState } from "../ui/parts";
@@ -92,7 +93,7 @@ export function BackstageScreen({ seasonId, page }: { seasonId: string; page?: B
     const back = fromGame ? { label: "Settings", to: paths.backstage(seasonId), accepts: () => true } : toGames;
     return (
       <>
-        {bar(TITLES[page], back)}
+        {bar(page === "rules" && isOneNight(show.words) ? "This show's rules" : TITLES[page], back)}
         <Page seasonId={seasonId} show={show} />
         <GameSettingsPage seasonId={seasonId} show={show} />
       </>

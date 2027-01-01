@@ -37,7 +37,7 @@ const NOT_SET = {
   "extras.lateLock": "retired: how a game's paced says it", "extras.lateLock.hours": "retired: how a game's paced says it", "extras.bets": "side bets were dropped", "extras.bets.points": "side bets were dropped", "extras.lockedDown": "a freeze, for every game of the season at once (This season's rules)", "extras.calls": "the calls it's made with",
   "rank.playoffs.from": "a game's over once its playoffs are, so where they start is where it ends: its span",
   // What a kind of question is made with.
-  "ask[].card": "made with it", "ask[].draw": "made with it", "ask[].confidence": "made with it", "ask[].shown": "made with it", "ask[].awards": "made with it: an award show's ballot",
+  "ask[].card": "made with it", "ask[].draw": "made with it", "ask[].confidence": "made with it", "ask[].shown": "made with it", "ask[].awards": "made with it: an award show's ballot", "ask[].left": "one value is all anybody's offered: an award left is guessed",
   "ask[].settle.role": "the show's own secret role", "ask[].settle.source": "the one place outside the show it's looked up", "ask[].settle.after": "how long it's looked for",
   "ask[].since": "written by the server where a question's put into a game that's on: it's asked from the next one (game-safe.ts)",
   "ask[].unit": "goes with those", "ask[].pays": "what a ticket pays, by how many are on it", "ask[].legs.most": "how big a long shot a ticket can be: measured, so nobody wins by always playing one",

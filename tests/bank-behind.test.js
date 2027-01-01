@@ -13,8 +13,8 @@ const base = { bonus: 100, stake: 50, bonusRoom: 100, waitOn: 5, ticket: false }
 test("behind: a stake within the bonus bets stands; past them it's refused in the page's words", () => {
   assert.equal(bankBehindProblem(base), null);
   assert.equal(bankBehindProblem({ ...base, stake: 100 }), null, "all the bonus bets");
-  assert.equal(bankBehindProblem({ ...base, stake: 150 }), "Bonus bets only until you've seen Ep 5: your bank waits");
-  assert.equal(bankBehindProblem({ ...base, stake: 60, bonusRoom: 40 }), "Bonus bets only until you've seen Ep 5: your bank waits", "the rest of the bonus bets placed elsewhere");
+  assert.equal(bankBehindProblem({ ...base, stake: 150 }), "Only your free chips until you've seen Ep 5: your bank waits");
+  assert.equal(bankBehindProblem({ ...base, stake: 60, bonusRoom: 40 }), "Only your free chips until you've seen Ep 5: your bank waits", "the rest of the bonus bets placed elsewhere");
 });
 
 test("caught up, a bank without bonus bets, or a ticket: the bank's own limits only", () => {

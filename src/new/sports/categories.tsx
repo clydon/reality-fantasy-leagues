@@ -15,7 +15,7 @@ import { catValue, nowFor, weekFor, type CategoriesView } from "@/lib/sports/cat
 import type { GameView } from "../data";
 import { first } from "../show/moves";
 import { ordinal } from "@/lib/sports/team-season";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle } from "@/lib/game/show-words";
 
 type Words = Parameters<typeof epName>[0];
 
@@ -120,7 +120,7 @@ function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; l
   const stats = Object.fromEntries(v.stats.map((k) => [k, statOf(league, k, v)]));
   return (
     <section data-categories="h2h" className="mx-4 mt-4 rounded-[8px] bg-card px-3.5 pb-1 pt-3">
-      <p className="text-detail text-muted-foreground">{`${epName(words, latest, "long")}${now ? " so far" : ""}, category by category`}</p>
+      <p className="text-detail text-muted-foreground">{`${epTitle(words, latest, "long")}${now ? " so far" : ""}, category by category`}</p>
       {/* While it's played the count and the strip are under the score at the top of the page: this is each category's numbers. */}
       {!now && (
         <b className="mt-0.5 block text-[18px] font-semibold leading-snug" data-cat-lead>

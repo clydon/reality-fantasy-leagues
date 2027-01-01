@@ -1,7 +1,7 @@
 "use client";
 
 import { dayOnly } from "@/lib/game/day-only";
-import { allOutWords, epName } from "@/lib/game/show-words";
+import { allOutWords, epName, epTitle } from "@/lib/game/show-words";
 import { cap } from "@/lib/hub/words";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { ChevronRight } from "lucide-react";
@@ -80,9 +80,9 @@ export function progressWords(show: ShowData, now: number): ProgressWords {
   else if (up?.live && !(seen != null && seen >= up.number)) next = night ? "On now" : `${epName(show.words, up.number, "tag")} · ${sport ? "on air now" : "on now"}`;
   else if (total > 0 && seen != null && seen >= total && seen >= aired) next = over;
   // (Results in are news once it's the newest one: further behind it's the next one to watch, below.)
-  else if (show.plays && show.episodes?.reveal && (sport || seen == null || seen >= aired - 1)) next = `${epName(show.words, show.episodes.reveal.episode, "short")} ${show.episodes.reveal.stage === "early" ? "early results are in" : "results are in"}`;
+  else if (show.plays && show.episodes?.reveal && (sport || seen == null || seen >= aired - 1)) next = night ? "The winners are in" : `${epName(show.words, show.episodes.reveal.episode, "short")} ${show.episodes.reveal.stage === "early" ? "early results are in" : "results are in"}`;
   // Only once they're up to it: somebody on Episode 6 is told what's next for them, never that 11 has aired.
-  else if (show.plays && show.episodes?.waiting && (seen == null || seen >= show.episodes.waiting.episode - 1)) next = `${epName(show.words, show.episodes.waiting.episode, "short")} ${justAired(show.episodes.waiting.airAt) ? "just aired" : "aired"} · results soon`;
+  else if (show.plays && show.episodes?.waiting && (seen == null || seen >= show.episodes.waiting.episode - 1)) next = night ? "It’s been on" : `${epName(show.words, show.episodes.waiting.episode, "short")} ${justAired(show.episodes.waiting.airAt) ? "just aired" : "aired"} · results soon`;
   // Some out you haven't seen: the next one for you, never that they're out (the user, 2026-12-22, at their own pace: "I know"). A sport says its own.
   else if (seen != null && seen < aired) next = night ? null : !sport ? `Up next: ${epName(show.words, seen + 1, "short")}` : aired - seen === 1 ? `${epName(show.words, aired, "short")} is out` : aired - seen === 2 ? `${ep} ${seen + 1} and ${aired} are out` : `${ep} ${seen + 1} to ${aired} are out`;
   // (Watched while it's still on: nothing more to say about it.)
@@ -251,7 +251,7 @@ export function ProgressControl({
         </SmallButton>
       ) : action?.kind === "reveal" ? (
         <SmallButton primary={action.primary} data-progress-reveal={action.n} onClick={() => setConfirm(true)}>
-          {revealWord} {epName(show.words, action.n, "short")}
+          {revealWord} {epTitle(show.words, action.n, "short")}
         </SmallButton>
       ) : action?.kind === "watched" ? (
         <SmallButton data-progress-watched={action.n} onClick={() => setConfirm(true)}>
@@ -337,7 +337,7 @@ export function ProgressControl({
           </GroundButton>
         ) : action.kind === "reveal" ? (
           <GroundButton primary={action.primary} data-progress-reveal={action.n} onClick={() => setConfirm(true)}>
-            {revealWord} {epName(show.words, action.n, "short")}
+            {revealWord} {epTitle(show.words, action.n, "short")}
             <small className="font-semibold opacity-75">every game</small>
           </GroundButton>
         ) : action.kind === "watched" ? (
@@ -472,7 +472,7 @@ export function ProgressControl({
         <div className="mt-3 flex gap-2">
           {action.kind === "reveal" ? (
             <PlateButton primary={action.primary} fill={!moveFirst} data-progress-reveal={action.n} onClick={() => setConfirm(true)}>
-              {revealWord} {epName(show.words, action.n, "short")}
+              {revealWord} {epTitle(show.words, action.n, "short")}
               <small className="font-semibold opacity-75">every game</small>
             </PlateButton>
           ) : action.kind === "pace" && pace ? (
@@ -667,7 +667,7 @@ function Ruler({
   const label = [
     you ? `You're through ${epName(words, you.seen, "short")}` : null,
     mine != null && mine < aired ? `${aired - mine} out to watch` : null,
-    next != null ? `${epName(words, next, "short")} airs ${nextDay === "Today" ? "today" : (nextDay ?? "next")}` : null,
+    next != null ? `${epTitle(words, next, "short")} airs ${nextDay === "Today" ? "today" : (nextDay ?? "next")}` : null,
     ...known.filter((w) => !w.you).map((w) => (on(w) != null ? `${w.name} watching ${epName(words, on(w)!, "short")} now` : `${w.name} ${w.seen}`)),
     quietCount ? `${quietCount} not sharing` : null,
   ]
@@ -798,7 +798,7 @@ function Ruler({
               type="button"
               data-ruler-door={d.to}
               onClick={() => goToChapter(d.to, onOpen)}
-              aria-label={`${epName(words, d.n, "tag")}, ${d.to === "you" ? "you last watched" : live === d.n ? "on now" : "up next"}: go to it`}
+              aria-label={`${epTitle(words, d.n, "tag")}, ${d.to === "you" ? "you last watched" : live === d.n ? "on now" : "up next"}: go to it`}
               className="pointer-events-auto absolute rounded-[4px]"
               style={{ left: d.left, top: face + lift - 8, height: 40, width: d.width }}
             />

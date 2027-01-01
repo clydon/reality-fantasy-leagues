@@ -1,7 +1,7 @@
 "use client";
 
 import { LookProvider, usePeopleLook } from "./people-look";
-import { epName } from "@/lib/game/show-words";
+import { epName, epTitle, isOneNight } from "@/lib/game/show-words";
 import { andList } from "@/lib/game/modules";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
@@ -42,6 +42,7 @@ import { LaunchRow, WhatsOn } from "./whats-on";
 import { countedYet, latestSeen, lengthOf, lineFor, yourLine } from "./night";
 import { nightRowOf } from "@/lib/game/night-rows";
 import { UsTab } from "./us/tab";
+import { oneNightStarts, useSay } from "./say";
 import { PlayHere } from "./us/play-here-waiting";
 import { anyShared } from "@/lib/game/show-us";
 import { seasonTail } from "@/lib/game/season-name.js";
@@ -266,7 +267,7 @@ function LongRow({ show, g, name, move, draft }: { show: ShowData; g: GameView; 
   const href = draft ? `${paths.showPage(seasonId, draft.kind === "blind" ? "blind" : "draft")}?game=${g.leagueId}` : paths.gamePage(seasonId, g.leagueId);
   const ds = draft ? draftState(draft, E) : null;
   const s = draft || d.faces === "none" ? null : glanceShape(g, move, show.words);
-  const length = starts ? (g.from === null ? `When ${g.phase ?? "its phase"} starts` : `Starts ${epName(show.words, g.from, "short")}`) : lengthOf(g, show, latestSeen(show) ?? show.latestAired);
+  const length = starts ? (g.from === null ? `When ${g.phase ?? "its phase"} starts` : isOneNight(show.words) ? oneNightStarts(show) : `Starts ${epName(show.words, g.from, "short")}`) : lengthOf(g, show, latestSeen(show) ?? show.latestAired);
   // A draft's own due move (yours to start, as whoever runs it) is the strip's too: the dot, and its words.
   const due = ds ? ds.up || !!move?.due : !!move?.due;
   const words = ds
@@ -384,7 +385,7 @@ function glanceShape(g: GameView, m: YourMove | null, words: ShowData["words"]):
       kind: "team",
       faces: ids.map((id) => {
         const c = faceIn(g, id);
-        return { id, out: !!c?.knocked, sub: c?.knocked ? (c.out ? `Out · ${epName(words, c.out, "tag")}` : "Out") : "Still in" };
+        return { id, out: !!c?.knocked, sub: c?.knocked ? (c.out ? `Out · ${epTitle(words, c.out, "tag")}` : "Out") : "Still in" };
       }),
       gaps: [],
       note: null,
@@ -666,13 +667,14 @@ function RulesSheet({ game, onGame }: { game: GameView | null; onGame: (g: GameV
   const [last, setLast] = useState(game);
   if (game && game !== last) setLast(game);
   const shown = game ?? last;
+  const say = useSay();
   return (
     <Sheet open={!!game} onOpenChange={(o) => !o && onGame(null)} title={shown?.gameName ?? ""} subtitle={shown ? (shown.gameName === shown.name ? lineOf(shown) : shown.name) : undefined}>
       {shown && (
         <div className="mt-3 pb-2">
           <ol className="flex list-decimal flex-col gap-2.5 pl-5 text-row leading-normal marker:font-bold marker:text-muted-foreground">
             {shown.rules.map((r) => (
-              <li key={r}>{r}</li>
+              <li key={r}>{say.as(r)}</li>
             ))}
           </ol>
         </div>

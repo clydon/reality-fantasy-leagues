@@ -12,7 +12,7 @@ test("the move is an action; what's missing goes on the quiet line", () => {
   assert.deepEqual([dueTitle("Set your episode 12 lineup (2 empty slots)"), dueNote("Set your episode 12 lineup (2 empty slots)")], ["Set your lineup", "2 places empty"]);
   assert.deepEqual([dueTitle("Pick who stays"), dueNote("Pick who stays")], ["Pick who stays", null]);
   assert.deepEqual([dueTitle("Answer 1 more (3 of 4 answered)"), dueNote("Answer 1 more (3 of 4 answered)")], ["Answer 1 more", "3 of 4 answered"]);
-  assert.equal(dueNote("Place your bets (100 bonus bets)"), "100 bonus bets");
+  assert.equal(dueNote("Place your bets (100 free chips)"), "100 free chips");
 });
 
 test("one question is what you do about it, and a turn in a draft is the pick: the same on a sport's row and its strip as in a push", () => {

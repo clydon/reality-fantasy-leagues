@@ -21,8 +21,10 @@ import type { ShowData } from "../../screens/show-space";
 import type { Lab } from "./data";
 import { Head } from "./parts";
 import { agoWords } from "./words";
+import { useSay } from "../say";
 
 export function OnTheCouch({ show, lab, bingo = false }: { show: ShowData; lab: Lab; bingo?: boolean }) {
+  const say = useSay();
   const seasonId = show.header!.seasonId;
   const couchId = show.couch?.id ?? null;
   const n = lab.last!.number;
@@ -30,7 +32,7 @@ export function OnTheCouch({ show, lab, bingo = false }: { show: ShowData; lab: 
   const target = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, goes: gifGoes(show), name: show.words.names?.[n]?.short };
   return (
     <section className="mt-7 px-4" data-a2-on-couch={n}>
-      <Head aside={lab.stage === "complete" ? "The finale" : agoWords(lab.last!.airAt, now)}>{`Episode ${n} on the couch`}</Head>
+      <Head aside={lab.stage === "complete" && !say.one ? "The finale" : agoWords(lab.last!.airAt, now)}>{`${say.Ep(n)} on the couch`}</Head>
       <div className="mt-3 rounded-[4px] bg-card px-3.5">
         {!show.readOnly && <Night show={show} lab={lab} n={n} />}
         <div className="py-3.5">
@@ -49,6 +51,7 @@ export function OnTheCouch({ show, lab, bingo = false }: { show: ShowData; lab: 
 
 /** What was said on it: two lines that stand for the rest, and the way in to all of them. */
 function Night({ show, lab, n }: { show: ShowData; lab: Lab; n: number }) {
+  const say = useSay();
   const me = useMe();
   const talk = useEpisodeTalk(show.header!.seasonId, show.couch?.id ?? null, n);
   const { two, left, minutes } = useMemo(() => {
@@ -68,7 +71,7 @@ function Night({ show, lab, n }: { show: ShowData; lab: Lab; n: number }) {
       <NavLink href={href} data-night-talk={0} className="nd-press flex min-h-[56px] items-center gap-3 border-b border-border">
         <MessageCircle className="size-5 flex-none text-muted-foreground" aria-hidden />
         <span className="min-w-0 flex-1 py-2">
-          <span className="type-row block">Say something about Episode {n}</span>
+          <span className="type-row block">Say something about {say.ep(n)}</span>
           {hears && <span className="type-small block text-balance text-muted-foreground">{hears}</span>}
         </span>
         <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -92,7 +95,7 @@ function Night({ show, lab, n }: { show: ShowData; lab: Lab; n: number }) {
       })}
       {/* The way in, said by what's in it. */}
       <span className="flex min-h-11 items-center gap-1 text-body-small font-bold">
-        {left > 0 ? `${left} more on Episode ${n}’s page` : `Episode ${n}’s page`}
+        {left > 0 ? `${left} more on ${say.ep(n)}’s page` : `${say.Ep(n)}’s page`}
         <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
       </span>
     </NavLink>

@@ -4,7 +4,7 @@ import { has } from "./game-page/compile";
 import type { GameView, LineupMove } from "./game-view";
 import { askLine, firstName, num, plural, type GlanceM } from "./glance";
 import type { StageStep } from "./slide-rows";
-import { yourTeam } from "./show-words";
+import { inShowWords, isOneNight, yourTeam } from "./show-words";
 
 // What a game's page reads of its own rule from the game's view (lane 8, part 4; docs/design-round/l8-p4-page-shape.md): the line under its
 // name, who won each episode, when a race was won, how a guillotine's season is cut, what makes you win at the finale. Pure, for the tests;
@@ -24,7 +24,8 @@ export function fewerWords(l: Pick<LineupMove, "slots" | "fewer">, carried: bool
 /** The line under a game's name: what you do, then how you win ("Start 3 each episode · first to 85 wins"), in every state. `slots`: how
  *  many your lineup starts, where the game's own number isn't known. `words`: the show's for its people and its groups. */
 export function headLine(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "teams" | "table">>, episode: string, slots: number | null = null, words: { people: string; group: string } = { people: "people", group: "group" }): string {
-  const line = headWords(wg, episode, slots, words);
+  const one = { episode, episodes: episode };
+  const line = isOneNight(one) ? inShowWords(headWords(wg, "Episode", slots, words), one) : headWords(wg, episode, slots, words);
   // Nobody else in it (lane 7 part 19): what you do, and no winning over anyone.
   if (wg.table?.length !== 1) return line;
   return line

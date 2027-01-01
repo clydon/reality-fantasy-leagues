@@ -8,7 +8,7 @@ import { addBot, MAX_BOTS, type BotLevel } from "@/lib/game/computer-players";
 import { gameLine, gamesFor, noFitLine } from "@/lib/game/formats/rulebook-fits.js";
 import type { GameFit, SeasonGameKey } from "@/lib/game/formats/rulebook-fits";
 import type { RulebookBlocks, RulebookKind } from "@/lib/game/formats/rulebook-schema";
-import { showWords } from "@/lib/game/show-words";
+import { isOneNight, namedAfter, showWords } from "@/lib/game/show-words";
 import { kindOf, locksByGame, nextSpan, spanChoices, spanEnds, spanName, type SpanChoice, type SpanEpisode } from "@/lib/game/spans";
 
 export { locksByGame };
@@ -595,6 +595,8 @@ export function gameName(
   // Play it again brings the old game's name, its episode with it ("Prediction sheet · Episode 20"): that ending goes before the new one
   // (the branch review, 2026-11-19), as the archive reads a kind (spans.ts kindOf).
   if (!typed) want = kindOf(want);
+  // An award show is on once: its bingo isn't a weekly one, and there's no other night for its name to tell it from.
+  if (!typed && isOneNight({ episode: one.word })) return freeName(want.replace(/^Weekly (?=\S)/, "").replace(/^./, (c) => c.toUpperCase()), here);
   // A team's game by its name ("Prop sheet · Week 11 at Bengals"), else the show's word and number.
   const suffix = ` · ${one.label ?? `${one.word} ${one.episode}`}`;
   const taken = here.some((g) => g.name.toLowerCase() === want.toLowerCase());
@@ -732,7 +734,7 @@ export async function startGame(
   const couch = opts.couch.id ?? (await ownCouch(user));
   const here = await couchGamesOn(user, couch, seasonId);
   const part = opts.part.singular.replace(/^./, (c) => c.toUpperCase());
-  const label = to !== null && to === opts.from ? ((await sportsGameNames([seasonId])).get(seasonId)?.[opts.from]?.long ?? null) : null;
+  const label = to !== null && to === opts.from ? namedAfter((await sportsGameNames([seasonId])).get(seasonId)?.[opts.from]) : null;
   const starter = personName(user);
   const name = gameName(opts.again && opts.again.key === choice.key ? opts.again.name : choice.name, here, to !== null && to === opts.from ? { episode: opts.from, word: part, label } : null, false, { userId: user.id, name: starter });
   const { rows: seasonRow } = await pool.query("SELECT ss.season_number, s.slug FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);

@@ -7,7 +7,7 @@ import { ArrowLeftRight, ArrowLeft, ArrowRight, Bot, Check, ChevronRight, EyeOff
 import { useGameSettingsPage } from "../manage/settings-page";
 import type { DraftFace, DraftGame } from "@/lib/game/draft-view";
 import type { WaiverMove, WaiverWeek } from "@/lib/game/waiver-view";
-import { epName } from "@/lib/game/show-words";
+import { epName, isOneNight } from "@/lib/game/show-words";
 import { LEVEL_WORDS } from "@/lib/game/playoff-runs";
 import type { GameView } from "@/lib/game/game-view";
 import { firstName, glanceOf, num, ord, playsOf, plural, recordWords, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
@@ -39,6 +39,7 @@ import { seasonRace, seasonRaceOf } from "@/lib/sports/race";
 import { howTheyWon, ledFrom, ledSince, totalsByEpisode } from "./season-story";
 import { episodesWon, reachedAt, reachLeft } from "@/lib/game/page-parts";
 import { AloneSeason, isAlone } from "./alone-season";
+import { useSay } from "./say";
 
 // The season's lifecycle on the league page (Lane B round 1, docs/design-round/game-page-lifecycle.md; show-games-build.md slice 4;
 // the mock's state-finale and state-over-* frames): the finale's picks leading My team while they're due, and Final, the first tab
@@ -194,7 +195,7 @@ export function OneEpLine({ show, wg }: { show: ShowData; wg: GameView }) {
   return (
     <div data-your-line data-oneep-line className="relative mx-4 mt-2 flex min-h-[52px] items-center rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3.5 py-2.5 text-[14.5px] leading-[1.3] text-muted-foreground">
       <span className="min-w-0 text-pretty">
-        <b className="text-row text-foreground">One episode · {ep}</b> · it&apos;s over when {ep} is
+        <b className="text-row text-foreground">{isOneNight(show.words) ? "One night" : `One episode · ${ep}`}</b> · it&apos;s over when {ep} is
       </span>
     </div>
   );
@@ -243,6 +244,7 @@ export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = nu
 
 /** Final, the first tab once the game is over: the podium, your season as a picture, the season's best, your season picks. */
 export function FinalTab({ show, wg, gl, drill, again, recap = null, standings = null }: { show: ShowData; wg: GameView; gl: GlanceM; drill: DrillState; again: ReactNode; recap?: ReactNode; /** The end card is above the tabs (lane 1 part 5): Final is how they won, the final standings (this node) and your season picks. */ standings?: ReactNode }) {
+  const say = useSay();
   const champs = championsOf(wg, gl);
   // A game of season calls: everyone's calls are in the standings (league-page.tsx), yours among them.
   const onceOnly = wg.page.get === "none" && wg.page.facts.bank == null && wg.page.questions.length > 0 && wg.page.questions.every((q) => q.section === "once");
@@ -276,7 +278,7 @@ export function FinalTab({ show, wg, gl, drill, again, recap = null, standings =
       <div data-final-tab="solo">
         <section data-solo-season className="rounded-[14px] bg-card p-3.5">
           <b className="block text-[22px] leading-tight">{lastedWords(me, episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase())}</b>
-          <p className="mt-1 text-detail text-muted-foreground">{[standingWords(me), me.best ? `best streak ${me.best}` : null, me.boughtBack != null ? `bought back Ep ${me.boughtBack}` : null].filter(Boolean).join(" · ")}</p>
+          <p className="mt-1 text-detail text-muted-foreground">{[standingWords(me), me.best ? `best streak ${me.best}` : null, me.boughtBack != null ? `bought back ${say.ep(me.boughtBack, "short")}` : null].filter(Boolean).join(" · ")}</p>
         </section>
         <YourSeason show={show} wg={wg} gl={gl} />
         <div className="mt-4">{again}</div>
@@ -434,6 +436,7 @@ function Podium({ podium, onPerson }: { podium: [number, GPerson[], string][]; o
 /** Your season as a picture: a points game's running total after each episode (everyone's faint, yours in your colour, the best and worst
  *  nights marked); head to head's points each episode and where your playoff ended; a pool's picks as faces. */
 export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show: ShowData; wg: GameView; gl: GlanceM; /** Whose season (a watcher's look-in: the winner's); yours by default. */ who?: GPerson | null; /** Inside the end card (lane 1 part 5): no box of its own. */ inCard?: boolean }) {
+  const say = useSay();
   const look = useLook();
   // The line lit on the race graph (a face at a line's end lights it; again, off). At the end the winner's starts lit in their colour:
   // the check's cold read couldn't find it under yours, and a watcher's graph had no line lit at all.
@@ -483,7 +486,7 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
     return (
       <section data-your-season className={box}>
         {me
-          ? head(N > 1 ? `${whose} · ${standingWords(me)} · lasted ${me.lasted} of ${of}` : `Your picks`, [me.made ? `right on ${me.right} of ${me.made} picks` : null, me.best ? `best streak ${me.best}` : null, me.boughtBack != null ? `bought back Ep ${me.boughtBack}` : null].filter(Boolean).join(" · "))
+          ? head(N > 1 ? `${whose} · ${standingWords(me)} · lasted ${me.lasted} of ${of}` : `Your picks`, [me.made ? `right on ${me.right} of ${me.made} picks` : null, me.best ? `best streak ${me.best}` : null, me.boughtBack != null ? `bought back ${say.ep(me.boughtBack, "short")}` : null].filter(Boolean).join(" · "))
           : head(`${whose} · ${placeWords(you)} · ${num(you.value)} in a row`, `${you.you ? "Your" : `${you.first}'s`} picks · ${you.picks.filter((k) => k.correct).length} of ${you.you ? "your" : "their"} ${you.picks.length} stayed`)}
         <div className="mt-2.5 grid gap-1" style={{ gridTemplateColumns: `repeat(${inCard ? 7 : Math.max(6, Math.min(12, picks.length))}, minmax(0,1fr))`, ...(inCard ? { gap: 8 } : {}) }}>
           {picks.map((k) => {
@@ -1221,6 +1224,7 @@ export function AuctionDraftTab({ show, d }: { show: ShowData; d: DraftGame }) {
 }
 
 export function BlindDraftTab({ show, wg, d, prev = null }: { show: ShowData; wg: GameView; d: DraftGame; prev?: GameView | null }) {
+  const say = useSay();
   const seasonId = show.header?.seasonId ?? "";
   const write = useDraftWrite(seasonId);
   const me = d.you;
@@ -1319,7 +1323,7 @@ export function BlindDraftTab({ show, wg, d, prev = null }: { show: ShowData; wg
       {span ? (
         <>
           <p className="mb-2 mt-4 text-[14.5px] text-muted-foreground">
-            Ranked by what each did in {span[0] === span[1] ? epName(show.words, span[0], "short") : `Ep ${span[0]}–${span[1]}`}
+            Ranked by what each did in {span[0] === span[1] ? epName(show.words, span[0], "short") : `${say.Ep(span[0], "short")}–${span[1]}`}
             {prev ? ` (${stageName(prev)})` : ", the season so far"}.
           </p>
           <StatTable
@@ -1758,15 +1762,16 @@ export const wentHome = (c: Pick<OFace, "left" | "won" | "finish">) => c.left &&
 
 /** One castaway in a team's strip: face over first name, gone home greyed with its episode (the name always goes with the face). */
 function OutlastChip({ c, size = 40, place = null, onTap }: { c: OFace; size?: number; /** One from each: the tribe whose place they fill. */ place?: { word: string; colour?: string | null } | null; onTap: () => void }) {
+  const say = useSay();
   const gone = wentHome(c);
   return (
-    <button type="button" data-outlast-face={c.won ? "won" : gone ? "out" : "in"} onClick={onTap} aria-label={`${c.name}${c.won ? ", won it all" : gone ? `, went home Ep ${c.out ?? ""}` : ", still in"}`} className="flex flex-col items-center text-center" style={{ width: size + 12 }}>
+    <button type="button" data-outlast-face={c.won ? "won" : gone ? "out" : "in"} onClick={onTap} aria-label={`${c.name}${c.won ? ", won it all" : gone ? `, went home ${say.ep(c.out, "short")}` : ", still in"}`} className="flex flex-col items-center text-center" style={{ width: size + 12 }}>
       <Face src={c.photo} name={c.name} className={`rounded-[8px] ${gone ? "opacity-40 grayscale" : ""}`} style={{ width: size, height: size }} />
       <b className={`mt-0.5 max-w-full text-[11.5px] leading-tight ${gone ? "font-semibold text-muted-foreground" : ""}`}>
         <FitName px={11.5}>{firstName(c.name)}</FitName>
       </b>
       {place && <GroupTag word={place.word} colour={place.colour} />}
-      {c.won ? <small className="text-[10.5px] font-bold leading-tight text-good">Won</small> : gone && <small className="text-[10.5px] leading-tight text-muted-foreground">{finalist(c) ? (c.place ? ord(c.place) : "Finished") : `Ep ${c.out ?? "?"}`}</small>}
+      {c.won ? <small className="text-[10.5px] font-bold leading-tight text-good">Won</small> : gone && <small className="text-[10.5px] leading-tight text-muted-foreground">{finalist(c) ? (c.place ? ord(c.place) : "Finished") : `${say.Ep(c.out ?? "?", "short")}`}</small>}
     </button>
   );
 }

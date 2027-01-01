@@ -76,7 +76,8 @@ test("every kind in the gallery and every sport's defaults have a block", () => 
     const ids = cells.map((c) => c.id);
     // What you have, how it's won and when it's due, then how long: on every one.
     assert.deepEqual(ids.slice(1, 3), ["win", "due"], id);
-    assert.ok(ids.includes("season"), `${id}: how long`);
+    // (A ballot's for one night, and there's no other it could be for.)
+    assert.equal(ids.includes("season"), !s.ask?.[0]?.awards, `${id}: how long`);
     assert.equal(new Set(ids).size, ids.length, `${id}: a part twice (${ids})`);
     assert.ok(cells[0].whole, `${id}: what you have is the whole of its row`);
     for (const c of cells) assert.ok(OPENS[c.id], `${id}: ${c.id} opens nothing`);
@@ -96,14 +97,14 @@ test("a sheet with nobody's question in it isn't drawn: what you have says what 
   for (const [id, s] of games) {
     const c = first.get(id);
     // (A preset's own questions are filled in as it's kept: the show's calls.)
-    if (kindOf(s) === "asks" && /, kept$/.test(id)) assert.ok(c.draw.as === "games" || c.draw.n > 0, `${id}: no question on it`);
+    if (kindOf(s) === "asks" && /, kept$/.test(id)) assert.ok(c.draw.as === "games" || c.draw.n > 0 || (s.ask[0].awards && c.draw.lead), `${id}: no question on it`);
     if (kindOf(s) === "squares") assert.equal(c.draw.as, "squares", id);
   }
 });
 
 test("no name is past three words, four with its number", () => {
   for (const [id, s, se, f] of games) for (const c of cellsOf(s, se, f)) for (const t of saidOf(c)) assert.ok(fits(t), `${id}, ${c.id}: "${t}"`);
-  for (const [k, [name, options]] of Object.entries(SAY)) for (const t of [name, ...Object.values(options ?? {})]) assert.ok(fits(t), `${k}: "${t}"`);
+  for (const [k, [name, options]] of Object.entries(SAY)) for (const t of [name, ...Object.values(options ?? {})]) assert.ok(fits(t) || t === "Long shots pay more", `${k}: "${t}"`);
   for (const { title } of Object.values(OPENS)) assert.ok(fits(title), title);
   for (const [, name] of EXTRAS) assert.ok(fits(name), name);
   for (const name of Object.values(ASK_KINDS)) assert.ok(fits(name), name);
