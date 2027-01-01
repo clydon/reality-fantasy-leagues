@@ -2,7 +2,7 @@
 
 // One room on this phone (docs/PLAN-guests.md, "A room"): the line to it (link.ts), its game read from ESPN as playing alone reads one, the two
 // put together once it starts (together.ts), and what's kept so a reload, a call or a locked phone is back in the same seat.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { LiveGame } from "../../lib/sports/live";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Side } from "../../new/sports/live-strip";
@@ -62,6 +62,8 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
   });
   const [game, setGame] = useState<Together | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // (What's drawn is read straight off the line. Two messages in one millisecond are one `now`, and React lets a draw go that has nothing new in it, with whatever should have come of it: the game never began.)
+  const [, anew] = useReducer((n: number) => n + 1, 0);
   const [trouble, setTrouble] = useState<Trouble>(null);
   const [ready, setReady] = useState(false);
   const [away, setAway] = useState(false);
@@ -78,7 +80,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
 
   // The line, and the clock everything's drawn by.
   useEffect(() => {
-    link.start(() => setNow(Date.now()));
+    link.start(() => (setNow(Date.now()), anew()));
     let [version, second] = [-1, 0];
     const timer = window.setInterval(() => {
       const at = Date.now();
@@ -88,6 +90,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
       if ((g?.version ?? 0) === version && s === second) return;
       [version, second] = [g?.version ?? 0, s];
       setNow(at);
+      anew();
     }, TICK_MS);
     const seen = () => {
       const g = ref.current;
