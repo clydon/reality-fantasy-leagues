@@ -4,6 +4,7 @@
 //   BASE=http://localhost:3079 node scripts/dev-test/watch-where-look.js [--out=.ui-atlas/watch-where] [--widths=412,390,360] [--height=760] [--look] [--only=start,paused] [--cast=<file of pictures>]
 //
 //   sam, Episode 4 on his own copy: start start-open start-typing start-slip start-part | first late rec-twice where where-past paused asleep asleep-where gone ended
+//   and scoring at its foot (src/new/watch/score.tsx): card scored any them again name phrase rec-right
 //   alex, Episode 6 on the air: start-live live where-live live-moved live-late
 //   --look: pictures alone, nothing checked
 //
@@ -149,6 +150,96 @@ async function main() {
     await go(4, kept(65.8, 0), { copy: "stream", lengths: {}, counts: false });
     await p.waitForTimeout(16_000);
     await look(p, "ended");
+    if (wants("card", "scored", "any", "them", "again", "name", "phrase", "rec-right")) {
+      await go(4, kept(24, 0), { copy: "rec", lengths: {}, counts: false });
+      await seen("[data-cast] [data-pick]").first().waitFor({ timeout: 30_000 });
+      const first = await seen("[data-cast] [data-pick]").first().getAttribute("data-pick"), order = () => p.locator("[data-cast] [data-pick]").evaluateAll((l) => l.map((e) => e.dataset.pick).join());
+      const was = await order(), says = (sel) => seen(sel).first().innerText().then((t) => t.replace(/\s+/g, " ").trim());
+      const mine = () => pool.query("SELECT r.id, r.entry, r.moment, r.people, t.runtime_ms FROM live_results r JOIN live_result_taps t ON t.result_id = r.id WHERE r.season_id = $1 AND r.episode = 4 AND t.user_id = (SELECT id FROM \"user\" WHERE username = $2) AND t.taken_back_at IS NULL ORDER BY t.confirmed_at DESC", [fx.seasonId, fixture.username("sam")]).then((x) => x.rows);
+      const had = (await mine()).length;
+      await tap(`[data-pick="${first}"]`, 700);
+      await look(p, "card");
+      const at = await clock();
+      await p.waitForTimeout(4000);
+      // (Two taps quickly: once.)
+      await seen("[data-score-card] [data-moment]").first().dblclick({ timeout: 10_000 }).catch(() => {});
+      await seen("[data-scored] [data-undo]").waitFor({ timeout: 15_000 });
+      await p.waitForTimeout(700);
+      await look(p, "scored");
+      const one = await mine();
+      ok(one.length === had + 1, "one tap, or two on it, scores it once", [had, one.length]);
+      ok(Math.abs(one[0].runtime_ms - at) < 3500, "at the time the face was tapped, not the time it was found", [one[0].runtime_ms, at]);
+      ok((await order()) === was, "the row keeps its order");
+      // The same part of the night for somebody else: which is it?
+      const second = await seen("[data-cast] [data-pick]").nth(1).getAttribute("data-pick");
+      await tap(`[data-pick="${second}"]`, 700);
+      if (await seen(`[data-score-card] [data-moment="${one[0].entry}"]`).count()) {
+        await tap(`[data-score-card] [data-moment="${one[0].entry}"]`, 700);
+        if (await seen('[data-score-card="ask"]').count()) {
+          await look(p, "again");
+          await tap("[data-read-fix]", 1500);
+          await seen("[data-scored] [data-undo]").waitFor({ timeout: 15_000 });
+          const now = await mine();
+          ok(now.length === had + 1 && now[0].people.join() === second, "a mistake put right is one answer, theirs", now.map((x) => x.people.join()));
+          await tap("[data-undo]", 1800);
+          const back = await mine();
+          ok(back.length === had + 1 && back[0].people.join() === first, "and put back, it's what it was", back.map((x) => x.people.join()));
+        }
+      }
+      await p.keyboard.press("Escape").catch(() => {});
+      await tap("[data-score-it]", 700);
+      await look(p, "any");
+      // One that can be several people's.
+      const several = seen("[data-score-card=any] [data-moment]"), n = await several.count();
+      let whom = false;
+      for (let i = 0; i < n && !whom; i++) {
+        await several.nth(i).click();
+        await p.waitForTimeout(500);
+        if ((await seen("[data-whose]").count()) > 2 && /everybody/.test(await p.locator("[role=dialog]").last().innerText())) whom = true;
+        else if (await seen("[data-whose]").count()) { await p.locator("[role=dialog] button[aria-label*=Back], [role=dialog] [data-sheet-back]").first().click(); await p.waitForTimeout(400); }
+        else break;
+      }
+      if (whom) {
+        for (const i of [0, 2, 3]) await seen("[data-whose]").nth(i).click();
+        await p.waitForTimeout(300);
+        await look(p, "them");
+        const before = (await mine()).length;
+        await tap("[data-score-them]", 2500);
+        ok((await mine()).length > before, "scored for all of them");
+        await seen("[data-undo]").waitFor({ timeout: 15_000 });
+        await tap("[data-undo]", 2500);
+        ok((await mine()).length === before, "and one Undo takes all of it back", [before, (await mine()).length]);
+      } else ok(false, "something several people can have done");
+      const short = await says(`[data-pick="${second}"]`).then((t) => t.replace(/^[+−]?\d+(\.\d)?\s*/, ""));
+      await p.locator("[data-watch-say]").fill(short);
+      await p.waitForTimeout(500);
+      await look(p, "name");
+      ok(await seen("[data-typed] [data-moments]").count(), `"${short}" alone is them, and what they did`);
+      await p.locator("[data-watch-say]").fill(`${short} found an idol`);
+      await p.waitForTimeout(500);
+      await look(p, "phrase");
+      ok(await seen("[data-typed] [data-moment]").count(), `"${short} found an idol" is one tap`);
+      await p.locator("[data-watch-say]").fill(`${short} looks so tired tonight`);
+      await p.waitForTimeout(500);
+      ok(!(await seen("[data-typed]").count()) && (await seen("[data-cast]").count()), "and talk is talk");
+      await p.locator("[data-watch-say]").fill("");
+      // Somebody whose clock is sure had the same thing later on: theirs is put right, and one Undo takes back both.
+      await go(4, kept(24, 0), { copy: "rec", lengths: {}, counts: false });
+      const third = await seen("[data-cast] [data-pick]").nth(2).getAttribute("data-pick");
+      const score = async () => { await tap(`[data-pick="${third}"]`, 700); await seen("[data-score-card] [data-moment]:not([data-moment^=tribalCouncil])").last().click(); await seen("[data-undo]").waitFor({ timeout: 15_000 }); await p.waitForTimeout(1200); };
+      await score();
+      const [it] = await mine();
+      await tap("[data-undo]", 1800);
+      await pool.query("INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode, aired_ms) SELECT $1, id, $3, 'live', $3 FROM \"user\" WHERE username = $2", [it.id, fixture.username("jordan"), 29 * MIN]);
+      const from = await clock();
+      await score();
+      const to = await clock();
+      await look(p, "rec-right");
+      ok(to - from > 3 * MIN && to < 29.5 * MIN, "what they scored puts a recording's clock right", [from / MIN, to / MIN]);
+      ok(/Clock moved on/.test(await says("[data-clock-on]")), "and its line says so");
+      await tap("[data-undo]", 2000);
+      ok((await clock()) < from + MIN, "one Undo takes back both", [(await clock()) / MIN]);
+    }
     if (!wants("start-live", "live", "where-live", "live-moved", "live-late")) return;
     await pool.query(`UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '12 minutes')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '12 minutes')::time WHERE id = $1`, [fx.seasonId]);
     const alex = await person("alex");

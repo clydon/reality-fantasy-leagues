@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import type { Entry } from "@/lib/game/formats/rulebook-entry.js";
-import { addOrFix, anotherOf, landmarks, nthOf, ordinal, otherMoments, stageMark, stagesOf, timesSeen, type Landing, type Stage } from "@/lib/game/score-stages";
+import { addOrFix, anotherOf, landmarks, nthOf, ordinal, otherMoments, stagesOf, timesSeen, type Landing, type Stage } from "@/lib/game/score-stages";
 import { runtimeText } from "@/lib/game/watch-along";
 import type { LiveSeen, ScoreAdd, ScoreIt, StageRead } from "../data";
 import { HoldToSee } from "../ui/hold";
@@ -38,94 +38,6 @@ export interface StageActions {
 export type StageOpen = { k: "stage"; stage: Stage; add?: boolean } | { k: "other" };
 
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
-
-// ---- the stages, above the bar ----
-
-/** The stages as chips (the next one outlined, a seen one ticked with its time), then Other moments; a call waiting under them. The
- *  stages row's, and Score it, typed's before anything's typed. A stage seen twice tonight has a tile a time ("Immunity 2nd ✓"); on a
- *  finale this show has had two of (`twice`, BACKLOG 569), the 2nd's tile waits outlined once the 1st is seen. */
-export function StageChips({ stages, results, next, waiting, twice = [], onPick, onOther, onWaiting }: { stages: Stage[]; results: LiveSeen[]; next: Stage | null; waiting: number; twice?: string[]; onPick: (s: Stage, add?: boolean) => void; onOther: () => void; onWaiting: () => void }) {
-  const tile = "nd-press flex min-h-[48px] flex-col justify-center rounded-[3px] bg-card px-2 text-left";
-  const later = (s: Stage) => {
-    const seen = timesSeen(s, results);
-    const n = Math.max(seen.length, s.outcome && twice.includes(s.outcome.key) && seen.length === 1 ? 2 : 0);
-    return Array.from({ length: Math.max(0, n - 1) }, (_, i) => ({ k: i + 2, seen: seen.find((r) => nthOf(r) === i + 2) ?? null }));
-  };
-  return (
-    <>
-      <div className="mt-2 grid grid-cols-4 gap-1.5 px-0.5">
-        {[...stages.map((s) => ({ s, t: null as ReturnType<typeof later>[number] | null })), ...stages.flatMap((s) => later(s).map((t) => ({ s, t })))].map(({ s, t }) =>
-          !t ? (() => {
-          // With a later time tonight drawn, this tile is the 1st's.
-          const firsts = later(s).length ? timesSeen(s, results).filter((r) => nthOf(r) === 1) : [];
-          const mark = firsts.length ? { at: firsts[firsts.length - 1].at } : stageMark(s, results);
-          const isNext = !mark && next?.id === s.id;
-          return (
-            <button
-              key={s.id}
-              type="button"
-              data-stage={s.id}
-              data-seen={mark ? "1" : undefined}
-              data-next={isNext ? "1" : undefined}
-              onClick={() => onPick(s)}
-              className={`${tile} ${isNext ? "outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line" : ""}`}
-            >
-              <b className="text-[13.5px] font-extrabold leading-[1.15]">{s.name}</b>
-              <small className={`text-badge font-bold leading-[1.2] ${mark ? "text-good" : isNext ? "text-chyron-line" : "text-muted-foreground"}`}>
-                {mark ? (
-                  <span className="inline-flex items-center gap-0.5 tabular-nums">
-                    <Check className="size-3" strokeWidth={3} aria-label="Seen" />
-                    {runtimeText(mark.at)}
-                  </span>
-                ) : isNext ? (
-                  "next"
-                ) : (
-                  " "
-                )}
-              </small>
-            </button>
-          );
-          })() : (
-            <button
-              key={`${s.id}:${t.k}`}
-              type="button"
-              data-stage={s.id}
-              data-stage-time={t.k}
-              data-seen={t.seen ? "1" : undefined}
-              onClick={() => onPick(s, !t.seen)}
-              className={`${tile} ${t.seen ? "" : "outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line"}`}
-            >
-              <b className="text-[13.5px] font-extrabold leading-[1.15]">{s.name}</b>
-              <small className={`text-badge font-bold leading-[1.2] ${t.seen ? "text-good" : "text-chyron-line"}`}>
-                {t.seen ? (
-                  <span className="inline-flex items-center gap-0.5 tabular-nums">
-                    {ordinal(t.k)}
-                    <Check className="ml-0.5 size-3" strokeWidth={3} aria-label="Seen" />
-                    {runtimeText(t.seen.at)}
-                  </span>
-                ) : (
-                  ordinal(t.k)
-                )}
-              </small>
-            </button>
-          ),
-        )}
-        <button type="button" data-stage="other" onClick={onOther} className={tile}>
-          <b className="text-[13.5px] font-extrabold leading-[1.15]">Other</b>
-          <small className="text-badge font-bold leading-[1.2] text-muted-foreground">moments</small>
-        </button>
-      </div>
-      {waiting > 0 && (
-        <button type="button" data-stages-calls onClick={onWaiting} className="mt-1.5 flex h-11 w-full items-center justify-between rounded-[6px] px-2.5 text-body-small font-bold">
-          <span>
-            {waiting} {waiting === 1 ? "call" : "calls"} to score
-          </span>
-          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-        </button>
-      )}
-    </>
-  );
-}
 
 // ---- an outcome said before the tap (BACKLOG 569) ----
 

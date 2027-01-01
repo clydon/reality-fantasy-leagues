@@ -15,6 +15,7 @@ import { groupsAt as groupsIn, phaseRanges, segmentRange } from "@/lib/game/form
 import { groupsAt, scoreBook, waysOf, type ScoreBook } from "./live-results";
 import { scheduleOf, seasonBlocks } from "./phase-starts";
 import { watchAccess } from "./watch-along";
+import { worthFor } from "./score-worth";
 
 // Score it for an episode (docs/PLAN-community-scoring.md slice 3; the designs: Round 2f's universal tap-through and Round 2l's
 // approach B): the season's entries (formats/rulebook-entry.js entryShapes), the words for each moment and way out, and the cast
@@ -51,6 +52,8 @@ export interface ScoreIt {
    * row shows a second tile once the first is seen; anywhere else adding and fixing are equal choices.
    */
   twice: string[];
+  /** What each moment's worth to you, by its own id, where it's worth anything (score-worth.ts). */
+  worth?: Record<string, number>;
   /** A story: nobody scores one as they watch it, but where somebody's added something of their own to count ("own": formats/story-moments.js). Absent on any other show. */
   story?: "told" | "own";
 }
@@ -82,7 +85,10 @@ export async function scoreItFor(user: SessionUser, seasonId: string, couchId: s
   // What the show springs in this very episode isn't offered to somebody still watching it.
   const book = await scoreBook(seasonId, Math.min(n, Math.max(n - 1, await seenThrough(user.id, seasonId))));
   if (!book || !book.blocks) throw new HttpError(409, "This show has no rulebook to score it by yet");
-  return shapesOf(seasonId, n, book);
+  const events = ((book.aliases ?? {}) as { events?: Record<string, string> }).events ?? {};
+  const moments = momentsFor(book.blocks, { places: true }).map((m) => ({ id: m.id, event: events[m.id] ?? m.id, points: m.defaultPoints }));
+  const [sc, worth] = await Promise.all([shapesOf(seasonId, n, book), worthFor(user.id, seasonId, n, couchId, moments).catch((e) => (console.error("[score-it] what it's worth:", e), {}))]);
+  return { ...sc, worth };
 }
 
 /** The rulebook an episode that's over is read by, and a fix to it held to (episode-record.ts, result-fixes.ts): the season's, else its format's

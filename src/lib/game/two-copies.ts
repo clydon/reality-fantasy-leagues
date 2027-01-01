@@ -97,6 +97,13 @@ export function joinAt(t: Stamp, v: Where): number {
   return Math.max(0, aired - (slot - copy), Math.floor(((aired - waitMs(slot)) * copy) / slot));
 }
 
+/** Where you were when the same thing happened in front of somebody whose clock is sure: on the airing itself, or on a copy with no ads in it and nothing unsaid of it. The first of them to say so, since everybody's a little slow
+ *  to, and never further on than it can have been. Null: nobody has. */
+export function sureAt(said: Stamp[], v: Where): number | null {
+  const sure = said.filter((t) => !t.late && (t.aired != null || noAds(t, v.slot)));
+  return sure.length ? Math.min(...sure.map((t) => joinAt(t, v))) : null;
+}
+
 /** placeFor for a reader, over a row's own columns. Every number in it is ours (whole, in ms): nothing typed goes in. */
 export function placeSql(v: Where, row: { at: string; copy: string; aired: string; late: string }): string {
   const n = (x: number) => String(Math.floor(x));

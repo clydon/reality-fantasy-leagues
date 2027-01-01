@@ -39,8 +39,8 @@
 //   Score it, going with the season):
 //     lockin     jordan: Tonight's plate's Lock in ([data-lock-in]; its ask's "Lock in anyway" [data-lock-in-anyway] if it asks).
 //                Counts POST /api/seasons/<id>/lock-in. Effect: the plate's Lock in gone.
-//     scoreit    jordan: the watch along started (Ep 6), Score it ([data-score-it]), "<someone> found an idol" typed, the read's Score it
-//                ([data-read-score], else its first choice [data-read-choice]). Counts POST /api/seasons/<id>/watch/6/results (the
+//     scoreit    jordan: the watch along started (Ep 6), the cast up ([data-score-it]), "<someone> found an idol" typed in the box, and what's
+//                read from it tapped ([data-typed] [data-moment]). Counts POST /api/seasons/<id>/watch/6/results (the
 //                session's place saves are "also"). Effect: one more scored tap of jordan's.
 //   redesign-map-world.js up --squares --night --few --props (the stand-in football week: Eagles at Jets on now, Cowboys at Giants tomorrow with
 //   alex's moves open):
@@ -628,19 +628,13 @@ const nightFlows = {
     const r = await p.request.get(`${BASE}/api/seasons/${w.seasonId}/watch/${n}/score-it?couch=${w.couchId}`);
     const cast = ((await r.json().catch(() => ({}))).cast || []).map((x) => x.name.split(" ")[0]);
     if (!cast.length) throw new Error(`Score it's read has no cast (${r.status()})`);
-    await scoreIt.click();
-    const box = p.locator("[data-score-typed-box]").first();
+    const box = p.locator("[data-watch-say]").first();
     await box.waitFor({ timeout: 8000 });
     // A person's moment (an idol found): "won immunity" reads as a person's while there are tribes, and the server wants the tribe.
     await box.fill(`${cast[0]} found an idol`);
     await p.waitForTimeout(1200);
-    let button = p.locator("[data-read-score]:visible").first();
-    let what = "the read's Score it";
-    if (!(await button.count())) {
-      button = p.locator("[data-read-choice]:visible").first();
-      what = "the read's first choice";
-    }
-    if (!(await button.count())) throw new Error(`nothing to score in "${cast[0]} found an idol" (${(await p.locator("[data-score-typed]").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 120)})`);
+    const button = p.locator("[data-typed] [data-moment]:visible").first(), what = "what's read from it, over the keys";
+    if (!(await button.count())) throw new Error(`nothing to score in "${cast[0]} found an idol"`);
     await tapAndCount(p, "scoreit", button, new RegExp(`^POST /api/seasons/[^/]+/watch/${n}/results(\\?|$)`), what);
     const after = await taps();
     ok(after === before + 1, `scoreit: one scored tap more of jordan's (${before} → ${after})`);

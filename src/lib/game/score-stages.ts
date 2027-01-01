@@ -80,11 +80,6 @@ export function stageMark(stage: Stage, results: Parameters<typeof seenIn>[1]): 
   return { at: (outcome.length ? outcome : seen)[(outcome.length ? outcome : seen).length - 1].at };
 }
 
-/** The next stage: the first you've seen nothing in (a covered result never counts: it would say which stage it was). */
-export function nextStage(stages: Stage[], results: Parameters<typeof seenIn>[1]): Stage | null {
-  return stages.find((s) => s.outcome && !seenIn(s, results).length) ?? null;
-}
-
 /** The vote-outs you've seen at a vote stage, one per vote, for "✓ Kristin at 41:12" and the vote you're on. */
 export function votesSeen(stage: Stage, results: Parameters<typeof seenIn>[1]) {
   return seenIn(stage, results).filter((r) => r.result!.kind === "elimination" && r.result!.entry === stage.outcome?.key && voteOfSlot(r.result!.slot) != null);

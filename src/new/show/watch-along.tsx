@@ -43,7 +43,7 @@ import {
   type TogetherChange,
   type Watcher,
 } from "@/lib/game/watch-along";
-import { carry, copyMsOf, furtherBy, holdOf, lengthFor, reading, skipAds, slip, SOON, span, spotAt, tooSoon, putAt, type Copy, type Length, type Spot } from "@/lib/game/tv-clock";
+import { carry, copyMsOf, furtherBy, holdOf, lengthFor, reading, scoredAt, skipAds, slip, SOON, span, spotAt, tooSoon, putAt, type Copy, type Length, type Spot } from "@/lib/game/tv-clock";
 import { AWAY_MS, backAfter, liveSince, unsaid as notSaid, type Answer } from "@/lib/game/watch-saved";
 import { joinAt, nearFor, type Where } from "@/lib/game/two-copies";
 import { airTime, comingTime } from "../clock";
@@ -99,6 +99,7 @@ import { keepBehind, readAnswer, readSaved, usualBehind, writeAnswer, writeSaved
 import { Away, Ended, Gone, Head, Late, RING, Stopped, With, type Moved } from "../watch/parts";
 import { Copies, GUESS_LINE, YourTv, type Told } from "../watch/sheets";
 import { FitLine } from "../ui/fit-line";
+import { answered as hasAnswer, Card as FaceCard, CastRow, orderOf, Scored, tonightOf, Typed, typedOf, type Ask, type Night as ScoreNight, type Saved } from "../watch/score";
 import { useTouched } from "../watch/touch";
 import { WithLine, WithYou, type Beside } from "../watch/with-you";
 import { doneAndTells } from "@/lib/who-hears";
@@ -130,7 +131,7 @@ import { useHand, useInHand, useLookInHand } from "../in-hand";
 import { LiveStack } from "./live-cards";
 import { fullLines } from "@/lib/game/bingo";
 import { openBingo } from "./bingo";
-import { DoorCount, DoorFaces, GameChips, MomentCard, TonightPanel, useChipChanges, YoursPanel, YoursRow, type ShelfDoor, type YourCall } from "./watch-overview";
+import { DoorCount, DoorFaces, GameChips, TonightPanel, useChipChanges, YoursPanel, YoursRow, type ShelfDoor, type YourCall } from "./watch-overview";
 import { castCount, CastPanel, momentsOf } from "./live-cast-card";
 import { callLine } from "../ui/fold";
 import { carriedOn, carryingOn, endWatching, reopened, writeWatching } from "./watch-return";
@@ -138,13 +139,12 @@ import { useGameDrill } from "./game-sheets";
 import { catchingUpOn, lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
 import { epName } from "@/lib/game/show-words";
 import { CountWall } from "./story/count";
-import { ResultFeed, ScoreItSheet, ScorePill, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
+import { firstOf, ResultFeed, ScoreItSheet, type ScoreActions, type ScoreOpen } from "./live-view";
 import { StageSheet, type StageActions, type StageOpen } from "./score-stages";
-import { ScoreTyped } from "./score-typed";
 import type { Landing } from "@/lib/game/score-stages";
 import type { ReadBody } from "@/lib/game/score-read";
 import { ChatHeld, CoveredDivider } from "./covered";
-import { heldFrom, nextStage, stagesOf } from "@/lib/game/score-stages";
+import { heldFrom, stagesOf } from "@/lib/game/score-stages";
 import { CallPlate } from "./call-plate";
 import { shutPolls, useNightPolls } from "./night-polls";
 import { through } from "@/lib/game/night-polls";
@@ -344,13 +344,11 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const rvRef = useRef("");
   const scoring = useRef(false);
   const [scoreOpen, setScoreOpen] = useState<ScoreOpen | null>(null);
-  // Score it by stage (docs/PLAN-watch-along-split.md W4): the pill opens the stages above the bar, a stage its sheet; what saves
-  // is where your clock was when you opened them.
-  const [stagesOpen, setStagesOpen] = useInHand("stages", false, isYes);
+  /** What a face in the row opened over the foot, or Score it (nobody in particular): timed from that tap, whenever it's found. */
+  const [face, setFace] = useState<{ who: string | null; at: number; says: string; far: number; ask?: Ask } | null>(null);
+  // What needs more than a tap (votes, an order of finish), saved at where your clock was when you opened it.
   const [stageOpen, setStageOpen] = useState<StageOpen | null>(null);
   const [startedAt, setStartedAt] = useState(0);
-  // Score it, typed: its words, kept while it's closed until they're saved.
-  const [scoreWords, setScoreWords] = useInHand("scored", "", isWords);
   // Covered until you say (W5): the covered line in Tonight opened to its second level (from its tap, or the chat's line).
   const [coverOpen, setCoverOpen] = useState<string | null>(null);
   // Show calls (docs/PLAN-show-calls.md step 5): what's offered at your point and the episode's calls, read while it's on.
@@ -372,14 +370,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // Opened from a Make a game door (Tonight, the Games tab): the sheet opens once you're watching (the Start sheet first if you
   // hadn't started), once.
   const makeDone = useRef(false);
-  // A result scored from a call (its shortcut, its card): its landed plate says the call's decided, not Score it's draft.
-  const [fromCall, setFromCall] = useState<string | null>(null);
-  // The one you just scored (Round 2g: the line lit, the toast at the thumb with Undo), for a few seconds.
-  const [landed, setLanded] = useState<string | null>(null);
-  // What the save did, said on its toast (BACKLOG 569: "2nd immunity tonight", "Replaced Cristian"), and yours it replaced (Undo
-  // puts it back).
-  const [landing, setLanding] = useState<Landing | null>(null);
-  const landedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // What you just scored, till the next: the one that says Undo. All of it, where one tap scored several; what it took the place of (Undo puts it back); and how far it put your clock on, and from where (that goes back too).
+  const [landed, setLanded] = useState<{ ids: string[]; restore: string | null; on: number; was: Step["was"] } | null>(null);
   // Who else on the couch is watching this episode along now, as last read (`at`: when, on this phone's clock).
   // `gone`: whoever's dropped off it without closing it, for a few minutes.
   const [watchers, setWatchers] = useState<{ list: Watcher[]; gone: Dropped[]; away: LeftAt[]; at: number }>({ list: [], gone: [], away: [], at: 0 });
@@ -1418,17 +1410,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     });
   };
 
-  // Score it, typed: each save a read makes, timed at the moment the panel opened; the last one lands as today's do (Undo).
-  const scoreTyped = async (bodies: ReadBody[], how?: Landing) => {
-    let ok = false;
-    for (const b of bodies) {
-      const id = await scoreAct.add({ ...b, at: startedAt }, how);
-      if (!id) break;
-      ok = true;
-    }
-    return ok;
-  };
-
   const send = () => {
     const t = text.replace(/\s+/g, " ").trim();
     if (!t) return;
@@ -1687,11 +1668,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     say: (v, a) => tapped(showCallsApi.tap(seasonId, couchId, n, v.id, { said: a, at: placeNow(wallClock()) }), a),
     score: (v, a) => {
       const body = scoreFor(v, a);
-      if (body)
-        void scoreAct.add(body).then((id) => {
-          setFromCall(id);
-          return loadCalls();
-        });
+      if (body) void scoreAct.add(body).then(() => loadCalls());
     },
     end: (v) => void callWrite(() => showCallsApi.act(seasonId, couchId, n, v.id, { end: true })),
     remove: (v) =>
@@ -1712,13 +1689,25 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     rvRef.current = "";
     await load(seenNow(), false);
   };
-  const scoreAct: ScoreActions = {
-    add: async (body, how) => {
+  /** What they scored puts their clock right: somebody whose own is sure had it at `sure` by this one. Only ever on, and never by more than they could have been. */
+  const putRight = (sure: number, at: number): { by: number; was: Step["was"] } | null => {
+    if (mode === "live" || together) return null;
+    const t = clockAt(clockRef.current, Date.now()), r = scoredAt(how, spot, t, sure + Math.max(0, t - at));
+    if (!r) return null;
+    const was = { spot, answer };
+    setWait((x) => x ?? t);
+    setSteps([]);
+    moveTo(r.n, r.spot);
+    return { by: r.n - t, was };
+  };
+  /** One saved; `after`: others the same tap saved before it. */
+  const putIn = async (body: Parameters<ScoreActions["add"]>[0], how?: Landing, after: string[] = []) => {
       if (scoring.current) return null;
       scoring.current = true;
       try {
-        const sent = scoreApi.add(seasonId, couchId, n, { ...body, at: body.at ?? placeNow(wallClock()), mode });
-        const got = await orWaiting<{ id: string }>(sent);
+        const at = body.at ?? placeNow(wallClock());
+        const sent = scoreApi.add(seasonId, couchId, n, { ...body, at, mode });
+        const got = await orWaiting<{ id: string; sure?: number }>(sent);
         if (got === "waiting") {
           void sent.done.then(
             (r) => {
@@ -1731,13 +1720,10 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           return `${UNSENT}${sent.key}`;
         }
         const r = got.body;
+        const on = r.sure === undefined ? null : putRight(r.sure, at);
         await refresh();
-        // Votes read land as one toast, when who's out does (Round 2e); every other result at once.
-        if (body.votes != null) return r.id;
-        if (landedTimer.current) clearTimeout(landedTimer.current);
-        setLanded(r.id);
-        setLanding(how ?? null);
-        landedTimer.current = setTimeout(() => setLanded(null), 3500);
+        // (Votes read land once, when who's out does: Round 2e.)
+        if (body.votes == null) setLanded({ ids: [...after, r.id], restore: how?.restore ?? null, on: on?.by ?? 0, was: on?.was ?? null });
         return r.id;
       } catch (e) {
         toast.quiet((e as Error).message);
@@ -1745,7 +1731,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       } finally {
         scoring.current = false;
       }
-    },
+  };
+  const scoreAct: ScoreActions = {
+    add: (body, how) => putIn(body, how),
     takeBack: async (id) => {
       try {
         if (id.startsWith(UNSENT)) {
@@ -1789,6 +1777,34 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     await refresh();
     return false;
   };
+  /** The last one you scored, taken back whole. */
+  const unscore = () => {
+    if (!landed) return;
+    const { ids, restore, on, was } = landed;
+    setLanded(null);
+    if (on && was) {
+      if (was.answer !== answer) keepAnswer(was.answer);
+      setWait(null);
+      moveTo(clockAt(clockRef.current, Date.now()) - on, was.spot);
+    }
+    void (async () => {
+      for (const id of ids) await scoreAct.takeBack(id);
+      // (A fix of yours: yours stands again.)
+      if (restore) await confirmed(restore, shown.find((r) => r.id === restore)?.at ?? placeNow(wallClock())).catch(() => null);
+    })();
+  };
+  /** A tap on what somebody did: saved at once and the card's away, or where its part of the night has an answer, asked which it is. */
+  const putAll = (bodies: ReadBody[], at: number, how?: Landing) => {
+    setFace(null);
+    void (async () => {
+      const ids: string[] = [];
+      for (const b of bodies) {
+        const id = await putIn({ ...b, at }, how, ids);
+        if (!id) break;
+        ids.push(id);
+      }
+    })();
+  };
   const stageAct: StageActions = {
     read: async (entry, at) => {
       try {
@@ -1802,10 +1818,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     confirm: async (id, at) => {
       try {
         if (await confirmed(id, at)) return true;
-        if (landedTimer.current) clearTimeout(landedTimer.current);
-        setLanded(id);
-        setLanding(null);
-        landedTimer.current = setTimeout(() => setLanded(null), 3500);
+        setLanded({ ids: [id], restore: null, on: 0, was: null });
         return true;
       } catch (e) {
         toast.quiet((e as Error).message);
@@ -1876,9 +1889,19 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // Together: who stopped it for everybody, where that wasn't you.
   const stopped = together && paused && tg?.change && (tg.change.what === "pause" || tg.change.what === "ad") && tg.change.by && tg.change.userId !== me ? tg.change.by : null;
   const shown = results.filter((r) => r.at <= pos);
-  // The episode's stages from its rulebook (W4): the pill opens them; its "next:" names the first you've seen nothing in.
+  // The episode's stages from its rulebook (W4).
   const stages = sc ? stagesOf(sc) : [];
-  const upNext = stages.length ? nextStage(stages, shown) : null;
+  /** Scoring from the foot (src/new/watch/score.tsx): what it goes by, how far in they could be by now with it. */
+  const scores: ScoreNight | null = sc && { sc, stages, results: shown, far: Math.min(1, (mode === "live" ? pos / runtimeMs : (pos + furtherBy(how, spot, pos)) / how.end) || 0) };
+  const openFace = (name: string | null, ask?: Ask) => {
+    if (!scores) return;
+    setFace({ who: name, at: Math.floor(placeNow(wallClock()) / 1000) * 1000, says: mode === "live" ? `${Math.floor(clockPos / 60_000)} min in` : runtimeText(clockPos), far: scores.far, ...(ask && { ask }) });
+  };
+  const scoreIt: Saved = (m, bodies, whose) => {
+    if (!scores) return;
+    if (hasAnswer(scores, m.entry)) return face ? setFace({ ...face, ask: { m, bodies, whose } }) : openFace(null, { m, bodies, whose });
+    putAll(bodies, face?.at ?? Math.floor(placeNow(wallClock()) / 1000) * 1000);
+  };
 
   // ---- the night's polls (night-polls.tsx; docs/PLAN-show-nights.md) ----
   // They come with the calls' read. When each is due is this phone's to know: on live television by how long it's been on, which is what your clock is then; else by your own.
@@ -1904,7 +1927,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     // (Where how long theirs is is only our guess, a few minutes past it: how it came out isn't asked about while it may still be on.)
     over: ended && (copySaid !== null || clockPos >= end + GUESS_OUT_MS),
     // A friend's call goes first, while it's coming down.
-    quiet: talkPanel || emojiUp || makeOpen || stagesOpen || !!stageOpen || !!scoreOpen || !!sheet || who || !!landed || sp.looking || (calls?.calls ?? []).some((v) => !v.maker.you && !v.yours && v.openness === "open" && pos - v.madeAtMs < 30_000),
+    quiet: talkPanel || emojiUp || makeOpen || !!face || !!stageOpen || !!scoreOpen || !!sheet || who || sp.looking || (calls?.calls ?? []).some((v) => !v.maker.you && !v.yours && v.openness === "open" && pos - v.madeAtMs < 30_000),
     here: here.filter((h) => h.state === "on" && Math.abs(h.ahead) < 120_000).map((h) => ({ id: h.id, name: h.name })),
     colour: showColour,
     onSay: (key, answer, asked) => {
@@ -2036,6 +2059,24 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   };
   // The night's parts, drawn where the layout puts them (today: the top pane; A and B: a sheet; C: a tab).
   const gamesShown = games?.games ?? [];
+  /** What's in the box, where it's somebody or what somebody did: nearly always it's only talk. */
+  const said = scores && phase === "on" && !preAir && !lobby ? typedOf(text, scores) : null;
+  /** Whose the foot's faces are first: yours, as your games have them. */
+  const castOrder = sc
+    ? orderOf(
+        sc,
+        gamesShown.flatMap((g) => {
+          const x = g.picture;
+          if (x?.kind === "lineup") return x.players.find((p) => p.playerId === g.rows.find((r) => r.you)?.playerId)?.faces.map((f) => f.name) ?? [];
+          if (x?.kind === "team") return x.players.find((p) => p.playerId === g.rows.find((r) => r.you)?.playerId)?.team.filter((t) => t.outEp === null).map((f) => f.name) ?? [];
+          return x?.kind === "picks" ? x.picks.filter((p) => p.playerId === g.rows.find((r) => r.you)?.playerId).flatMap((p) => [p.castaway, p.second ?? null].filter((c): c is string => !!c)) : [];
+        })
+      )
+    : [];
+  const goneTonight = new Set(shown.flatMap((r) => (!r.covered && r.result?.kind === "elimination" && r.verdict !== "contradicts" ? r.result.people : [])));
+  /** Who hears it. */
+  const near = here.filter((h) => h.state === "on").map((h) => h.name);
+  const tells = toYourself ? "Say something" : near.length > 2 ? "Tell everybody" : near.length === 2 && near.join("").length < 15 ? `Tell ${near[0]} and ${near[1]}` : near.length === 1 && near[0].length < 15 ? `Tell ${near[0]}` : "Tell your friends";
   // A door's look into the top (a row's door, the cast's Stats, a call): the split opened for that one look (never
   // kept), the shelf folded over it, the part scrolled into view under the pinned overview; the same door again, or a drag, puts the kept stop back.
   const lookInto = (part: string, focus: string | null) => {
@@ -2100,7 +2141,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           <ResultFeed
             results={shown}
             sc={sc}
-            fresh={landed}
+            fresh={null}
             yours={games?.yours ?? {}}
             onAnother={(r) => setScoreOpen({ k: "edit", r, adding: true })}
             onTap={(r) => !r.research && setScoreOpen({ k: "edit", r })}
@@ -2159,11 +2200,32 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         ),
       };
     if ("result" in t) {
-      // A scored moment as a card at its time (wa-overview-shape.md): what happened, who scored it, each of your games it moved.
-      const moved = Object.entries(games?.moved?.[t.result.id] ?? {})
+      // What was scored, at its own minute: what happened, and each of your games it moved.
+      const r = t.result, last = landed?.ids.at(-1) === r.id ? landed : null;
+      const moved = Object.entries(games?.moved?.[r.id] ?? {})
         .map(([id, plus]) => ({ id, plus, name: gamesShown.find((g) => g.leagueId === id)?.name ?? "" }))
-        .filter((m) => m.name && m.plus > 0);
-      return { key: `d:${t.result.id}`, place: t.at, when, fresh: false, node: <MomentCard r={t.result} sc={sc!} when={when} moved={moved} onTap={t.result.research ? undefined : () => setScoreOpen({ k: "edit", r: t.result })} /> };
+        .filter((m) => m.name && m.plus);
+      const mine = r.result && !r.covered ? (calls?.calls ?? []).find((v) => v.yours && v.entry === r.result!.entry && v.decision?.answer && !v.decision.covered) : null;
+      return {
+        key: `d:${r.id}`,
+        place: t.at,
+        when,
+        fresh: false,
+        node: (
+          <li className="list-none">
+            <Scored
+              r={r}
+              sc={sc!}
+              moved={moved}
+              on={last?.on ? span(last.on) : null}
+              settles={mine && mine.yours !== mine.decision!.answer && (r.result!.people.includes(mine.decision!.answer!) || r.result!.group === mine.decision!.answer) ? `You guessed ${sc!.cast.some((c) => c.name === mine.yours) ? firstOf(sc!, mine.yours!) : mine.yours}.` : null}
+              undo={last ? unscore : null}
+              back={last?.restore ? "Put it back" : undefined}
+              onTap={r.research ? undefined : () => setScoreOpen({ k: "edit", r })}
+            />
+          </li>
+        ),
+      };
     }
     if ("poll" in t) return { key: t.poll.key, place: t.at, when, fresh: false, node: t.poll.node };
     if ("call" in t)
@@ -2497,7 +2559,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
                 calls={talk.flatMap((t) => ("call" in t ? [t.call] : []))}
                 sc={sc}
                 at={pos}
-                quiet={talkPanel || emojiUp || makeOpen || stagesOpen || !!stageOpen || !!scoreOpen || !!sheet || who || !!landed || sp.looking}
+                quiet={talkPanel || emojiUp || makeOpen || !!face || !!stageOpen || !!scoreOpen || !!sheet || who || sp.looking}
                 unsent={(id) => unsent.some((e) => e.slot === `call:${id}`)}
                 onAnswer={(v, a) => cardActs.answer(v, a)}
                 onCard={showCallCard}
@@ -2541,47 +2603,12 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         </>
       )}
 
-      {/* Your result, just scored (Round 2g): what landed and Undo, at the thumb for a few seconds. */}
-      {sc && landed && shown.find((r) => r.id === landed)?.result && (
-        <div data-landed data-toast-floor className="mx-4 mb-2 flex flex-none items-center gap-2.5 rounded-[4px] bg-plate py-3 pl-4 pr-2.5 text-plate-foreground shadow-[0_10px_28px_rgba(0,0,0,.45)]">
-          <span className="min-w-0 flex-1">
-            <b className="block text-row leading-snug">
-              {(() => {
-                const x = shown.find((r) => r.id === landed)!.result!;
-                const w = whatOf(x, sc);
-                return x.group ? `${w.who} ${w.what}` : w.who;
-              })()}
-            </b>
-            <small className="block truncate text-detail text-plate-muted">{fromCall === landed ? "The call's decided · research confirms by noon" : landing?.note ? `${landing.note} · couch draft` : "Couch draft · research confirms by noon"}</small>
-          </span>
-          <button
-            type="button"
-            data-landed-undo
-            onClick={() => {
-              const id = landed;
-              const back = landing?.restore ?? null;
-              setLanded(null);
-              void scoreAct.takeBack(id).then(async () => {
-                // A fix of yours: yours stands again.
-                if (!back) return;
-                const was = shown.find((r) => r.id === back);
-                await confirmed(back, was?.at ?? placeNow(wallClock())).catch(() => null);
-              });
-            }}
-            className="flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-3.5 text-row font-bold outline-1 -outline-offset-1 outline-edge"
-          >
-            <Undo2 className="size-4" aria-hidden />
-            {landing?.restore ? "Put it back" : "Undo"}
-          </button>
-        </div>
-      )}
-
-      {/* The bar (W1): Score it at the thumb (the screen's one yellow), the chat's input with its emoji and GIFs, which give way to
-          Send as you type, and the game button. A show with nothing to score has the chat's filter at its left, as on sports. The start and
-          the end are panels of their own. */}
-      {phase === "on" && !preAir && !lobby && <SipFoot place={sipPlace} at={pos} hidden={typing || stagesOpen} onUp={() => !sp.looking && shelf.open && closeShelf()} />}
+      {phase === "on" && !preAir && !lobby && <SipFoot place={sipPlace} at={pos} hidden={typing || !!said} onUp={() => !sp.looking && shelf.open && closeShelf()} />}
       {/* One you're past, said to friends who may not be: the same warning its page gives. (That nobody hears you is said on the talk's edge.) */}
       {phase === "on" && !toYourself && info?.scope === "couch" && show.seenThrough != null && show.seenThrough > n && <WhoItReaches show={show} n={n} mark={show.seenThrough} className="relative z-20 flex-none border-t border-border bg-background px-4 pt-2" />}
+      {/* The foot: everybody still in, a tap what they just did, or what's being typed in the box reads as; then the box. */}
+      {phase === "on" && !preAir && !lobby && scores && counted && (said ? <Typed said={said} night={scores} onScore={(...x) => (setText(""), scoreIt(...x))} onMore={(name) => (setText(""), openFace(name))} /> : <CastRow sc={scores.sc} order={castOrder} tonight={tonightOf(scores.sc, shown)} out={goneTonight} onPick={openFace} onAny={() => openFace(null)} />)}
+      {phase === "on" && !lobby && !preAir && !scAsked && !sc && <div aria-hidden data-wa-waiting="score" className="h-[86px] flex-none border-t border-border" />}
       {phase === "on" && !lobby && (
       <form
         data-toast-floor
@@ -2590,26 +2617,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           e.preventDefault();
           void send();
         }}
-        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0 [[data-sip-foot]+&]:border-t-0"
+        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0 [[data-cast]+&]:border-t-0 [[data-sip-foot]+&]:border-t-0 [[data-typed]+&]:border-t-0"
       >
-        {sc && !counted ? null : sc || preAir ? (
-          <ScorePill
-            sc={sc}
-            results={shown}
-            next={stages.length ? (upNext?.name ?? null) : undefined}
-            expanded={stages.length ? stagesOpen : undefined}
-            opensAt={preAir ? hourOf(clock.since!) : null}
-            onScore={() => {
-              // Score it, typed (way in B): the panel over the bar, timed from now; a tap on the pill again closes it.
-              if (!stagesOpen) setStartedAt(Math.floor(placeNow(wallClock()) / 1000) * 1000);
-              setStagesOpen((o) => !o);
-            }}
-            waiting={calls ? waitingOf(calls.calls).length : 0}
-          />
-        ) : !scAsked ? (
-          <i aria-hidden data-wa-waiting="score" className="h-11 w-[98px] flex-none rounded-[4px] bg-card" />
-        ) : null}
-        <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 max-[359px]:pl-3 has-[input:focus]:outline-1 has-[input:focus]:outline-foreground">
+        <span className="flex h-12 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 max-[359px]:pl-3 has-[input:focus]:outline-1 has-[input:focus]:outline-foreground">
           <input
             ref={sayBox}
             data-watch-say
@@ -2619,7 +2629,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             disabled={phase !== "on"}
             onFocus={() => setTyping(true)}
             onBlur={() => setTyping(false)}
-            placeholder={toYourself ? "Say something…" : "Tell your friends…"}
+            placeholder={tells}
             aria-label="Chat at this moment"
             enterKeyHint="send"
             className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground max-[359px]:placeholder:text-detail disabled:opacity-60"
@@ -2656,37 +2666,38 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       </form>
       )}
 
-      {stagesOpen && sc && phase === "on" && (
-        <ScoreTyped
-          sc={sc}
-          stages={stages}
-          results={shown}
-          next={upNext}
-          waiting={calls ? waitingOf(calls.calls).length : 0}
-          at={startedAt}
-          text={scoreWords}
-          onText={setScoreWords}
-          onPick={(st, add) => {
-            setStagesOpen(false);
-            if (st.outcome) setStageOpen({ k: "stage", stage: st, add });
-            else setScoreOpen({ k: "what", seg: st.id });
-          }}
-          onOther={() => {
-            setStagesOpen(false);
+      {face && scores && (
+        <FaceCard
+          key={`${face.at}:${face.who}`}
+          night={{ ...scores, far: face.far }}
+          who={face.who}
+          says={face.says}
+          ask={face.ask}
+          top={
+            calls ? (
+              <CallsWaiting
+                calls={waitingOf(calls.calls)}
+                sc={scores.sc}
+                onScore={(v, a) => {
+                  const body = scoreFor(v, a);
+                  if (!body) return;
+                  setFace(null);
+                  void scoreAct.add({ ...body, at: face.at }).then(() => loadCalls());
+                }}
+              />
+            ) : null
+          }
+          onScore={scoreIt}
+          onAsked={(bodies, how) => putAll(bodies, face.at, how)}
+          onSame={(id) => (setFace(null), void stageAct.confirm(id, face.at))}
+          onPage={(name) => (setFace(null), drill.open({ kind: "cast", name }))}
+          onElse={() => {
+            setFace(null);
+            setStartedAt(face.at);
             if (stages.length) setStageOpen({ k: "other" });
             else setScoreOpen({ k: "what" });
           }}
-          onWaiting={() => {
-            setStagesOpen(false);
-            setScoreOpen({ k: "what" });
-          }}
-          onClose={() => setStagesOpen(false)}
-          onScore={scoreTyped}
-          onConfirm={(id) => stageAct.confirm(id, startedAt)}
-          onRead={(entry) => scoreApi.stage(seasonId, couchId, n, entry, startedAt).catch(() => null)}
-          onReveal={(id) => stageAct.reveal(id)}
-          onNote={async (words) => say("note", { text: words, at: startedAt })}
-          onChat={(words) => setText(words)}
+          onClose={() => setFace(null)}
         />
       )}
       {sc && <StageSheet sc={sc} open={stageOpen} startedAt={startedAt} results={shown} act={stageAct} onClose={() => setStageOpen(null)} />}
@@ -2697,23 +2708,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           results={shown}
           onClose={() => setScoreOpen(null)}
           act={scoreAct}
-          top={
-            calls ? (
-              <CallsWaiting
-                calls={waitingOf(calls.calls)}
-                sc={sc}
-                onScore={(v, a) => {
-                  const body = scoreFor(v, a);
-                  if (!body) return;
-                  setScoreOpen(null);
-                  void scoreAct.add(body).then((id) => {
-                    setFromCall(id);
-                    return loadCalls();
-                  });
-                }}
-              />
-            ) : null
-          }
         />
       )}
       <MakeCallSheet

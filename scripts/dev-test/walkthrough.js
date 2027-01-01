@@ -241,27 +241,20 @@ async function showWorld(pool, fx) {
 
     await scenario("score-cancel", "Open Score it, then change my mind", "Opening a sheet and backing out must save nothing.", b, [
       { you: "Start watching (through the Start sheet)", expect: "The live view, the episode running", do: watching, wait: 1500 },
-      { you: "Tap Score it", expect: "The episode's stages above the bar: which part?", do: (p) => p.locator("[data-score-it]").first().click({ timeout: 8000 }), check: async (a, bf, p) => (await p.locator("[data-stages]").count()) === 1 },
-      { you: "Escape", expect: "The stages close, the live view as it was", do: (p) => p.keyboard.press("Escape"), check: async (a, bf, p) => (await p.locator("[data-stages]").count()) === 0 },
-      { you: "Tap Score it again, then Immunity", expect: "Immunity's sheet: which tribe won (or a covered result to hold)", do: async (p) => {
-        await p.locator("[data-score-it]").first().click({ timeout: 8000 });
-        await p.locator('[data-stages] [data-stage="immunityChallenge"]').first().click({ timeout: 8000 });
-      }, wait: 1500, check: async (a, bf, p) => (await p.locator("[role=dialog] [data-stage-view]").count()) === 1 },
-      { you: "Tap a tribe (not Score it)", expect: "It's picked, nothing saved yet", do: async (p) => { if (await p.locator("[role=dialog] [data-group]").count()) await p.locator("[role=dialog] [data-group]").first().click({ timeout: 6000 }); }, wait: 600, check: async () => (await myResults()) === 0 },
+      { you: "Tap Score it", expect: "What happened? with the likeliest first", do: (p) => p.locator("[data-score-it]").first().click({ timeout: 8000 }), check: async (a, bf, p) => (await p.locator("[data-score-card=any]").count()) === 1 },
+      { you: "Escape", expect: "It closes, the live view as it was", do: (p) => p.keyboard.press("Escape"), check: async (a, bf, p) => (await p.locator("[data-score-card]").count()) === 0 },
+      { you: "Tap somebody's face", expect: "What did they do? six things to tap; nothing saved yet", do: (p) => p.locator("[data-cast] [data-pick]").first().click({ timeout: 8000 }), wait: 900, check: async (a, bf, p) => (await p.locator("[data-score-card] [data-moment]").count()) > 1 && (await myResults()) === 0 },
       { you: "Phone Back (changed my mind)", expect: "The sheet closes; still in the live view; nothing scored", do: phoneBack, check: async (a) => /page=watch/.test(a.path) && (await myResults()) === 0 },
       { you: "Look again", expect: "Nothing open, nothing scored (a stage's sheet is one level: one Back closes it)", do: (p) => p.waitForTimeout(300), check: async (a) => /page=watch/.test(a.path) && !a.dialogs.some((d) => /score it|immunity|reward|vote out/i.test(d)) && (await myResults()) === 0 },
     ]);
 
     await scenario("score-undo", "Score something, then take it back", "A mis-tap on a result: it has to come off easily.", b, [
       { you: "Start watching", expect: "The live view", do: watching, wait: 1500 },
-      { you: "Score it › Immunity › a tribe › Score it", expect: "It's scored: I see it land", do: async (p) => {
-        await p.locator("[data-score-it]").first().click({ timeout: 8000 });
-        await p.locator('[data-stages] [data-stage="immunityChallenge"]').first().click({ timeout: 8000 });
-        await p.locator('[role=dialog] [data-stage-view="first"]').waitFor({ timeout: 8000 });
-        await p.locator("[role=dialog] [data-group]").first().click({ timeout: 8000 });
-        await p.locator('[role=dialog] [data-stage-action="go"]').click({ timeout: 6000 });
+      { you: "Somebody's face › the first thing they could have done", expect: "It's scored: I see it land in the talk", do: async (p) => {
+        await p.locator("[data-cast] [data-pick]").first().click({ timeout: 8000 });
+        await p.locator("[data-score-card] [data-moment]").first().click({ timeout: 8000 });
       }, wait: 2000, check: async () => (await myResults()) === 1 },
-      { you: "Tap Undo on the result's bar (\"Dina won Immunity · Undo\")", expect: "It's taken off", do: (p) => p.locator("button", { hasText: /^\s*Undo\s*$/ }).last().click({ timeout: 8000 }), wait: 2000, check: async () => (await myResults()) === 0 },
+      { you: "Tap Undo on its line", expect: "It's taken off", do: (p) => p.locator("[data-undo]").first().click({ timeout: 8000 }), wait: 2000, check: async () => (await myResults()) === 0 },
     ]);
 
     // The chat is on the screen since the split (docs/PLAN-watch-along-split.md W1): no room to open.
@@ -269,8 +262,8 @@ async function showWorld(pool, fx) {
       { you: "Start watching", expect: "The live view, the chat under it", do: watching, wait: 1500 },
       { you: "Tap the chat box at the foot", expect: "A box to write in, right there", do: (p) => p.locator("[data-watch-say]").first().click({ timeout: 8000 }) },
       { you: "Type 'zt: wait what'", expect: "It's typed, and the GIF chip turned into send", do: (p) => p.keyboard.type("zt: wait what"), check: async (a, b2, p) => (await p.locator("[data-watch-send]").count()) === 1 },
-      { you: "Tap Score it", expect: "Score it's stages open above the bar", do: (p) => p.locator("[data-score-it]").first().click({ timeout: 8000 }), wait: 800, check: async (a, b2, p) => (await p.locator("[data-stages]").count()) === 1 },
-      { you: "Phone Back", expect: "The stages close, still watching", do: phoneBack, wait: 1200, check: async (a, b2, p) => /page=watch/.test(a.path) && (await p.locator("[data-stages]").count()) === 0 },
+      { you: "Tap somebody's face", expect: "What did they do?", do: (p) => p.locator("[data-cast] [data-pick]").first().click({ timeout: 8000 }), wait: 800, check: async (a, b2, p) => (await p.locator("[data-score-card]").count()) === 1 },
+      { you: "Phone Back", expect: "It closes, still watching", do: phoneBack, wait: 1200, check: async (a, b2, p) => /page=watch/.test(a.path) && (await p.locator("[data-score-card]").count()) === 0 },
       { you: "Look at the box", expect: "My draft is still there, nothing sent", do: async () => {}, check: async (a, b2, p) => (await p.locator("[data-watch-say]").first().inputValue().catch(() => "")).includes("wait what") },
     ]);
 
@@ -370,8 +363,7 @@ async function showWorld(pool, fx) {
     ]);
     await scenario("calls-score", "The challenge happens: score it from the call", "Score it's Calls waiting (Round 3).", b, [
       { you: "Start watching", expect: "The live view, my call on the card", do: watching, wait: 1500 },
-      { you: "Tap Score it", expect: "The stages, with \"1 call to score\" under them", do: (p) => p.locator("[data-score-it]").first().click({ timeout: 8000 }), wait: 1500, check: async (a, bf, p) => (await p.locator("[data-stages-calls]").count()) === 1 },
-      { you: "Tap 1 call to score", expect: "What happened?, with Calls waiting first", do: (p) => p.locator("[data-stages-calls]").click({ timeout: 6000 }), wait: 1500, check: async (a, bf, p) => (await p.locator("[data-calls-waiting]").count()) === 1 },
+      { you: "Tap Score it", expect: "What happened?, with Calls waiting first", do: (p) => p.locator("[data-score-it]").first().click({ timeout: 8000 }), wait: 1500, check: async (a, bf, p) => (await p.locator("[data-calls-waiting]").count()) === 1 },
       { you: "Tap the first answer in Calls waiting", expect: "It closes; the result lands with Undo; my call is decided", do: (p) => p.locator("[data-calls-waiting] [data-call-answer]").first().click({ timeout: 6000 }), wait: 3000, check: async (a, bf, p) => !scoreOpenNow(a) && /Decided|called it|You had|\+1|you missed/i.test(await callLines(p).first().textContent().catch(() => "")) },
     ]);
     await scenario("calls-delete", "Make a call, then delete it while it's open", "Conor asks the wrong thing; past its 10 s Undo it's gone out, but he wants it gone, not just ended (the user, 2026-12-02).", b, [

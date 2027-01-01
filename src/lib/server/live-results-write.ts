@@ -1,12 +1,14 @@
 import { entryShapes } from "@/lib/game/formats/rulebook-entry.js";
 import { agreesWith, liveRecord, type LiveRecord } from "@/lib/game/live-results";
+import { sureAt, type Where } from "@/lib/game/two-copies";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { tapOf } from "@/lib/sports/late";
 import { HttpError, pool } from "./db";
+import { sharesSql } from "./guard";
 import { couchResults, groupsAt, RESEARCH_ITEM, scoreBook, waysOf } from "./live-results";
 import { isKey, keepMade, madeBefore, takeBackSent } from "./said-once";
 import { watchAccess } from "./watch-along";
-import { keptOf, type SaysCopy } from "./whose-copy";
+import { keptOf, stampOf, whereOf, type SaysCopy } from "./whose-copy";
 
 // Community scoring, the writes (docs/PLAN-community-scoring.md; the rules are src/lib/game/live-results.ts; the read is
 // live-results.ts): add a result at a moment (or agree with the same one: no doubling, at the latest moment), confirm a side
@@ -136,7 +138,7 @@ async function saidOf(seasonId: string, n: number, rec: LiveRecord, body: AddBod
  * entries. `replaces`: one of yours it changes (taken back in the same step: approach B, tap another to change it; a vote read
  * is your count going up).
  */
-export async function addLiveResult(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, body: AddBody, now = new Date()): Promise<{ id: string; agreed: boolean }> {
+export async function addLiveResult(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, body: AddBody, now = new Date()): Promise<{ id: string; agreed: boolean; sure?: number }> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const { n, couch, aired, airing } = await watchAccess(user, seasonId, couchId, nIn, now);
   const at = msParam(body.at, "at");
@@ -214,13 +216,33 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
     // Scored from a call: the result is that call's answer (one already tied to a call keeps it).
     if (call) await client.query("UPDATE live_results SET call_id = $2 WHERE id = $1 AND call_id IS NULL", [id, call]);
     await client.query("COMMIT");
-    return { id, agreed: !!match };
+    const sure = await sureFor(user.id, id, whereOf(body, Math.min(at, aired), airing, now.getTime() - tapped), body).catch(() => null);
+    return { id, agreed: !!match, ...(sure !== null && { sure }) };
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
     throw e;
   } finally {
     client.release();
   }
+}
+
+/** Where their own clock should have been, by somebody who had the same thing and whose clock is sure (two-copies.ts sureAt): only where that's further on than they'd got, and by no more than their phone says it could be
+ *  (tv-clock.ts scoredAt puts it there). From the people who share what they score, as everything of theirs does; a time and nothing else. */
+async function sureFor(me: string, id: string, v: Where, says: SaysCopy): Promise<number | null> {
+  const most = Math.min(v.slot, Math.floor(Number(says.late) || 0));
+  if (v.aired != null || most <= 0) return null;
+  const { rows } = await pool.query<{ runtime_ms: number; copy_ms: number | null; aired_ms: number | null; late_ms: number | null }>(
+    `SELECT t.runtime_ms, t.copy_ms, t.aired_ms, t.late_ms
+       FROM live_results mine
+       JOIN live_results r ON r.season_id = mine.season_id AND r.episode = mine.episode AND r.entry = mine.entry AND r.kind = mine.kind AND r.moment = mine.moment
+        AND r.method IS NOT DISTINCT FROM mine.method AND r.people = mine.people AND r.group_name IS NOT DISTINCT FROM mine.group_name AND r.slot IS NOT DISTINCT FROM mine.slot
+       JOIN live_result_taps t ON t.result_id = r.id AND t.user_id <> $2 AND t.taken_back_at IS NULL
+      WHERE mine.id = $1 AND (t.aired_ms IS NOT NULL OR t.copy_ms IS NOT NULL) AND ${sharesSql("reactions", "t.user_id", "r.season_id")}
+      LIMIT 200`,
+    [id, me]
+  );
+  const at = sureAt(rows.map((r) => stampOf(r.runtime_ms, r)), v);
+  return at !== null && at > v.at && at - v.at <= most ? at : null;
 }
 
 /** A tap's time as SQL has it. */

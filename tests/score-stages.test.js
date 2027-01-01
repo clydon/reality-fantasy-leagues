@@ -43,7 +43,6 @@ test("a stage shows a time only once you've seen it, and next never skips a stag
   const results = [seen("rewardChallenge", 18 * MIN), covered];
   assert.deepEqual(S.stageMark(stages[0], results), { at: 18 * MIN });
   assert.equal(S.stageMark(stages[1], results), null, "someone marked Immunity, but you haven't seen it: no tick, no time");
-  assert.equal(S.nextStage(stages, results).name, "Immunity", "a cover names nothing, so it never moves next on");
   assert.equal(S.stageMark(stages[1], [{ ...seen("immunityChallenge", 31 * MIN), verdict: "contradicts" }]), null, "never one proved wrong");
   // The slider's marks are only what you've seen, up to where you started.
   assert.deepEqual(S.landmarks(stages, [...results, seen("immunityChallenge", 31 * MIN)], 41 * MIN).map((m) => m.name), ["Reward", "Immunity"]);
@@ -372,7 +371,6 @@ test("a result another couch timed moves nothing while covered: no stage tick, n
   const stages = S.stagesOf(src({ groups: [] }));
   const covered = { id: "rs_x", at: 31 * MIN + 5000, covered: true, mine: false, verdict: "agrees", research: true, marked: true, counts: true };
   assert.equal(S.stageMark(stages[1], [covered]), null, "no ✓, no time");
-  assert.equal(S.nextStage(stages, [covered]).name, "Reward", "next doesn't move on for it");
   assert.equal(S.heldFrom([covered], 31 * MIN + 35_000), 31 * MIN + 5000, "everything after it is held, whoever's mark timed it");
   // Held: it says itself like any other, at the mark's time.
   const held = { ...covered, covered: false, result: { entry: "immunityChallenge", kind: "event", moment: "individualImmunity", method: null, people: ["Savu"], segment: "immunityChallenge", units: null, slot: null } };

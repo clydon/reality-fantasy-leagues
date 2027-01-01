@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const { createJiti } = require("jiti");
 const jiti = createJiti(__filename, { alias: { "@": path.join(__dirname, "../src") } });
-const { placeFor, latestOf, copyOf, nearFor, joinAt } = jiti("../src/lib/game/two-copies.ts");
+const { placeFor, latestOf, copyOf, nearFor, joinAt, sureAt } = jiti("../src/lib/game/two-copies.ts");
 const { guessCopyMs, placeAt } = jiti("../src/lib/game/watch-along.ts");
 
 const MIN = 60_000;
@@ -141,4 +141,14 @@ test("joining somebody never starts you past them", () => {
       assert.ok(joinAt({ at: own, copy: a.copy }, v({})) <= own);
     }
   }
+});
+
+test("who's sure of their clock says where yours was, and the first of them", () => {
+  const rec = v({ at: at(39), copy: SLOT });
+  assert.equal(sureAt([{ at: at(38), aired: at(52) }, { at: at(40), aired: at(54) }], rec), at(52), "on the airing: a recording's own minute");
+  assert.equal(sureAt([{ at: at(45), copy: SLOT }], rec), null, "another recording's clock is a guess");
+  assert.equal(sureAt([{ at: at(30), copy: at(46), late: at(1) }], rec), null, "and so's one that stops for ads");
+  assert.equal(sureAt([{ at: at(45) }], rec), null);
+  const stream = sureAt([{ at: at(38), copy: at(46) }], rec);
+  assert.ok(stream > at(38) && stream <= Math.floor((38 * SLOT) / 46), `${stream / MIN}`);
 });
