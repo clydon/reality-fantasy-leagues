@@ -64,7 +64,7 @@ const DUE = '[data-strip="due"] button, [data-plate-row="replace"]';
   const go = async (to, wait) => { await page.goto(`${B.BASE}/show/${up.seasonId}${to}`, { waitUntil: "load", timeout: 180000 }); await page.locator(wait).first().waitFor({ timeout: 120000 }); await settle(); };
   const tapOne = async (...sels) => { for (const s of sels) { const l = page.locator(s).first(); if ((await l.count()) && (await l.isVisible())) { await l.click({ timeout: 8000 }).catch(() => undefined); await page.waitForTimeout(900); return s; } } return null; };
 
-  const all = await read(), from = Math.max(S.startEpisode(all), (Gh.lateJoinOf(all, me)?.seenThrough ?? 0) + 1), ends = Math.max(...all.episodes.filter((e) => S.EpisodeLogic.hasResults(e)).map((e) => e.number)), last = Math.min(Number(arg("to", "99")), ends);
+  const all = await read(), from = Math.max(S.startEpisode(all), (Gh.lateJoinOf(all, me)?.seenThrough ?? 0) + 1), ends = (all.episodes.find((e) => e.number >= S.startEpisode(all) && !S.EpisodeLogic.hasResults(e))?.number ?? all.episodes.length + 1) - 1, last = Math.min(Number(arg("to", "99")), ends);
   const stints = S.StintLogic.at(all), outAt = (id) => { const x = stints.exit(S.getCastaway(all, id), ends); return x ? x.episode : Infinity; };
   const seatNow = async (after) => P.at(await read(), me, after);
   const tally = { picks: 0, changes: 0, most: 0, doubled: 0, slides: 0, back: 0 };
@@ -108,6 +108,9 @@ const DUE = '[data-strip="due"] button, [data-plate-row="replace"]';
         if ((n + i) % 3 === 0) { await to.dblclick({ delay: 30 }); tally.doubled++; } else await to.click();
         tally.picks++;
         await page.waitForFunction((id) => !!document.querySelector(`[role=dialog] [data-buy="${id}"][aria-pressed=true]`), can[0][0], { timeout: 8000 }).catch(() => undefined);
+        // (They show as picked at the tap: it's done once the app has answered, and it's taking taps again.)
+        for (let w = 0; w < 40 && !(await seatNow(after)).team.some((h) => h.id === can[0][0]); w++) await page.waitForTimeout(500);
+        await page.waitForFunction(() => !document.querySelector("[role=dialog] [data-shop].pointer-events-none"), null, { timeout: 15000 }).catch(() => undefined);
         await page.waitForTimeout(700);
         if (!(await seatNow(after)).team.some((h) => h.id === can[0][0])) { wrong(`${ep}: a tap on somebody who can be had, and they're not on the team`); break; }
       }
@@ -145,7 +148,7 @@ const DUE = '[data-strip="due"] button, [data-plate-row="replace"]';
       stuck = said === was ? stuck + 1 : 0;
       if (stuck === 3) { wrong(`${ep}, the reveal: a tap does nothing, three times`); await shot(`${k}-stuck`); break; }
       was = said;
-      const done = page.locator(`${top} button`).filter({ hasText: /^(Back to |Done for now|Done$)/ });
+      const done = page.locator(`${top} button`).filter({ hasText: /^(Back to |Done for now|Done$|See how you finished)/ });
       if (await done.count()) { end = said; await look(`${ep}, the reveal's end`); await shot(`${k}-7-end`); await done.last().click(); } else {
         const box = await page.locator(`${top} [data-stage]`).first().boundingBox().catch(() => null);
         if (!box) break;
