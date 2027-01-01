@@ -25,7 +25,7 @@ const { opened } = jiti("../../src/lib/sports/call-prompt.ts");
 const { askedAt, firstAt, questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
 const { changesAt } = jiti("../../src/lib/sports/call-fair.ts");
 const { standingOf } = jiti("../../src/lib/sports/call-view.ts");
-const { chipsOf, ledgerOf, winOf, START, fits } = jiti("../../src/lib/sports/call-points.ts");
+const { chipsOf, ledgerOf, winOf, START, fits, usualOf } = jiti("../../src/lib/sports/call-points.ts");
 const { factsOf, inputOf } = jiti("../../src/play/facts.ts");
 const { averagesOf, linesOf } = jiti("../../src/play/espn.ts");
 const { COMPUTERS, answerOf } = jiti("../../src/play/computers.ts");
@@ -589,7 +589,8 @@ RUN.week = async () => {
 };
 
 RUN.odds = async () => {
-  // Each computer over every recorded game's own questions, every result dealt again from the odds it was asked at.
+  // Each computer over every recorded game's own questions, every result dealt again from the odds it was asked at, beside somebody who taps an answer once on every one (10, and 20 in the 4th quarter:
+  // call-points.ts usualOf. It was 20 all night till 2026-12-31, and dealt that still, this had Rex 53).
   const rng = ((x) => () => ((x = (x * 1664525 + 1013904223) >>> 0), x / 2 ** 32))(11);
   const s = await stage({ games: [recorded("401873136")], dir: DIR, pictures: false });
   const nights = every().map((e) => {
@@ -607,7 +608,7 @@ RUN.odds = async () => {
         const came = rng() * 100 < pa ? a : b;
         const pay = (id, said) => said && (bank[id] += said.answer === came ? winOf(said.bet, q.odds[said.answer]) : -said.bet);
         for (const c of COMPUTERS) pay(c.id, answerOf(c, `${deal}:${n}:${k}`, q.odds, bank[c.id], bank[c.id], chipsOf(q.make)));
-        pay("even", { answer: rng() < 0.5 ? a : b, bet: fits(20, bank.even) });
+        pay("even", { answer: rng() < 0.5 ? a : b, bet: fits(usualOf(q.make), bank.even, chipsOf(q.make)) });
       });
       for (const id of Object.keys(banks)) banks[id].push(bank[id]);
     });
@@ -618,7 +619,7 @@ RUN.odds = async () => {
     const m = mean(xs);
     const se = Math.sqrt(mean(xs.map((x) => (x - m) ** 2)) / xs.length);
     ok(Math.abs(m - START) < 4 * se + 1.5, `${c.name} makes no more than its odds`, `${m.toFixed(1)} on average, give or take ${(2 * se).toFixed(1)}`);
-    console.log(`  ${c.name}: ${m.toFixed(0)} on average, ahead of someone tapping 20 on ${front(c.id)} nights in 100`);
+    console.log(`  ${c.name}: ${m.toFixed(0)} on average, ahead of someone who taps once on each on ${front(c.id)} nights in 100`);
   }
   const all = COMPUTERS.map((c) => front(c.id));
   ok(front("bot:rex") === Math.max(...all) && front("bot:rex") >= 54, "one's a real fight", String(front("bot:rex")));

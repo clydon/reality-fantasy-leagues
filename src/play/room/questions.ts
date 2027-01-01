@@ -4,8 +4,8 @@
 //
 // Played back, whoever starts it hands the room the whole night's questions with how long the plays between them run (`listOf`), and every phone
 // reads where it is from the room's clock alone (`reachedAt`): nobody waits for anybody's phone, and somebody walking in late is where the rest are.
-import { LATE_MS, PAGE, type Body, type Call, type Meta, type Who } from "../../../rooms/src/protocol";
-import { askedAt, firstAt, questionsOf as asksOf, quickAt } from "../../lib/sports/ask-pace";
+import { LATE_MS, PACED, type Body, type Call, type Meta, type Who } from "../../../rooms/src/protocol";
+import { askedAt, firstAt, questionsOf as asksOf, quickAt, THEIRS } from "../../lib/sports/ask-pace";
 import { playOf } from "../../lib/sports/call-fair";
 import { CHIPS, chipsFine, DOUBLE } from "../../lib/sports/call-points";
 import { askable, bestCalls, breakOf, calledIn, promptsOf, SAME_BREAK_MS, SETTLE_MS, FAIR, words, type CallPrompt, type PromptIn } from "../../lib/sports/call-prompt";
@@ -23,6 +23,10 @@ export const bodyOf = (q: CallPrompt): Body => ({ ...q, until: Number.isFinite(q
 export const promptOf = (b: Body): CallPrompt => ({ ...(b as unknown as CallPrompt), until: (b.until as number) || Infinity });
 
 type First = { at: number; text: string } | null;
+/** One that somebody's asked for can lean further than ours do (THEIRS), and another phone's numbers are a few either side of this one's. */
+const LEANS = THEIRS + 0.06;
+/** One of those people can ask: a quick one, or whether a drive scores. */
+const askedFor = (q: CallPrompt) => q.kind === "drive" || !!quickOf(q.make.part?.asks);
 const two = (q: CallPrompt) => !!q.odds && Object.keys(q.odds).length === 2;
 /** The best there is at a moment, for a night that starts between breaks. `paced`: with its chips, as the app asks now; else as a page from before can have it. */
 export function firstOf(facts: Facts, averages: ProjectedPlayer[], plays: Play[], moment: number, paced = true): CallPrompt | null {
@@ -52,7 +56,7 @@ function named(q: CallPrompt, facts: Facts): boolean | null {
  *  the names the game has for them (or people the game hasn't named here yet). */
 export function clean(b: Body, facts: Facts): boolean {
   const q = promptOf(b);
-  if (!q.odds || Object.keys(q.odds).length !== 2 || Object.values(q.odds).some((n) => n > FAIR * 100 + 1) || !chipsFine(q.make)) return false;
+  if (!q.odds || Object.keys(q.odds).length !== 2 || Object.values(q.odds).some((n) => n > (askedFor(q) ? LEANS : FAIR) * 100 + 1) || !chipsFine(q.make)) return false;
   try {
     if (makeWords(LEAGUE, q.make).sentence !== q.text) return false;
     const quick = quickOf(q.make.part?.asks);
@@ -104,7 +108,7 @@ export function checked(b: Body, first: boolean, facts: Facts, averages: Project
     // that, or comes back, has it later than whoever was asked it, and it's the same question.
     if (!(off <= SAME_BREAK_MS)) return false;
     // What's been asked before decides which it is, and two phones can have that two ways: any it could have been will do.
-    const asks = (x: PromptIn) => [asksOf, promptsOf].some((f) => f(x).some((y) => y.id === q.id && like(y))) || (quick ? quickAt(x, i).some(like) : !!askable(x, i)?.calls.some(like));
+    const asks = (x: PromptIn) => [asksOf, promptsOf].some((f) => f(x).some((y) => y.id === q.id && like(y))) || (askedFor(q) && quickAt(x, i, LEANS).some(like)) || (!quick && !!askable(x, i)?.calls.some(like));
     if (asks(o)) return true;
     const then = asItStood(upTo);
     return !!then && asks(read(then));
@@ -132,7 +136,7 @@ const shape = (q: CallPrompt) => {
 /** Whether everybody's page asks at every ad break, and has the quick ones. Among friends one phone with a page from before has them all asked what it can show, or it's two nights with two winners; of
  *  a lobby's strangers somebody always has, and it's only they who go without, till they open it again. `at`: the room's time. */
 export const pacedOf = (o: { open: boolean; s: { who: Who[]; me: string | null } }, at: number): boolean =>
-  o.open || o.s.who.every((w) => w.id === o.s.me || w.out || w.line === "left" || (w.v ?? 1) >= PAGE || (w.line === "lost" && at - w.since > LATE_MS));
+  o.open || o.s.who.every((w) => w.id === o.s.me || w.out || w.line === "left" || (w.v ?? 1) >= PACED || (w.line === "lost" && at - w.since > LATE_MS));
 
 // ---- played back ----
 

@@ -21,7 +21,7 @@ const longer = (odds: [string, number][]) => [...odds].sort((a, b) => a[1] - b[1
 /** Four of them (six, till the user made it five at a table, 2026-12-25). Robots all, which no person can be. */
 export const COMPUTERS: Computer[] = [
   // The one to beat: big till well ahead, then sits on it. The bets are fair, so nobody can be far better than anybody: it ends in front of
-  // someone tapping 20 on 57 nights in 100, and Joy, below, on 44 (scripts/dev-test/check-play-alone.js deals them).
+  // someone who taps once on every question on 56 nights in 100, and Joy, below, on 44 (scripts/dev-test/check-play-alone.js deals them).
   { id: "bot:rex", name: "Rex", face: "bot.viking.sharp.teeth", colour: "#5089c9", play: ({ odds, bank, chips }) => ({ answer: likelier(odds), bet: bank >= 235 ? chips[0] : chips[2] }) },
   { id: "bot:gus", name: "Gus", face: "bot.cowboy.wink.smirk", colour: "#f2804b", play: ({ odds, dice, chips }) => ({ answer: longer(odds), bet: dice() < 0.5 ? chips[0] : chips[1] }) },
   { id: "bot:ivy", name: "Ivy", face: "bot.sprout.calm.flat", colour: "#8db85e", play: ({ odds, dice, chips }) => ({ answer: dice() < 0.7 ? likelier(odds) : longer(odds), bet: chips[0] }) },
