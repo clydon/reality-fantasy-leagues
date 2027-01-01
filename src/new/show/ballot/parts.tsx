@@ -33,7 +33,7 @@ export function Lettering({ n, w, h, left, short }: { n: Nominee; w: number; h: 
   const all = titleOf(n), title = short && all.length > 30 ? all.split(": ")[0] : all;
   if (src) return <img src={src} alt={title} draggable={false} className={`object-contain ${left ? "object-left" : "mx-auto"}`} style={{ maxWidth: w, maxHeight: h, filter: `${dark ? "brightness(0) invert(1) " : ""}drop-shadow(0 2px 10px rgba(0,0,0,.55))` }} />;
   const size = Math.min(h * 0.62, 46);
-  return <span className={`type-caption block [text-shadow:0_2px_12px_rgba(0,0,0,.6)] ${left ? "text-left" : "text-center"}`} style={{ width: w, maxWidth: "100%" }}><FitLine two="first" least={13} leading={0.95} sizes={[size, size * 0.86, size * 0.74, size * 0.62, size * 0.5].map(Math.round)}>{title}</FitLine></span>;
+  return <span className={`type-caption block [text-shadow:0_2px_12px_rgba(0,0,0,.6)] ${left ? "text-left" : "text-center"}`} style={{ width: w, maxWidth: "100%" }}><FitLine two="first" least={13} leading={0.95} lines={h < 60 ? 2 : 3} sizes={[size, size * 0.86, size * 0.74, size * 0.62, size * 0.5].map(Math.round)}>{title}</FitLine></span>;
 }
 
 /** In a small place, what comes after the colon in a long title, or in brackets, is left off. */
