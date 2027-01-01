@@ -159,11 +159,11 @@ export function matchScore(a: number, b: number | null, right = false): string {
   return right ? (b === null ? `${fmt(a)} right` : `${fmt(a)} right to ${fmt(b)}`) : scoreWords(a, b);
 }
 
-/** A record as the table says it: wins, losses, and ties only when there are some (`ties`: always, where a tie is a usual result:
- *  a categories game's, so "21–15–0" beside "20–15–1", never "21–15": lane 6 part 13). */
+/** A record as it's said everywhere ("Won 3 · Lost 1"); a categories game's (`ties`) counts categories, not games, and keeps its figures with the ties
+ *  always ("21–15–0" beside "20–15–1": lane 6 part 13). */
 export function recordWords(r: TableRow["record"], ties = false): string | null {
   if (!r) return null;
-  return `${r.wins}–${r.losses}${r.ties || ties ? `–${r.ties}` : ""}`;
+  return ties ? `${r.wins}–${r.losses}–${r.ties}` : recordInWords(r);
 }
 
 function sideOfRow(r: TableRow, ties = false): WeekSide {

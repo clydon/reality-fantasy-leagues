@@ -106,7 +106,7 @@ export function Questions({ b, pg, open, tap, came, at, onAt }: Part & { at: num
     return (
       <div className={`overflow-hidden rounded-[4px] ${picks ? "bg-card" : "bg-background/45"}`}>
         {all.map(({ q: raw, on }, i) => {
-          const q = askOf(raw);
+          const q = askOf(raw, b.spec);
           const inside = (
             <>
               <span className="max-[359px]:hidden"><AnswerArt q={q} i={i} /></span>
@@ -130,7 +130,7 @@ export function Questions({ b, pg, open, tap, came, at, onAt }: Part & { at: num
   return (
     <div className="mb-2 overflow-hidden rounded-[4px] bg-card">
       {asks.map((raw, i) => {
-        const q = askOf(raw);
+        const q = askOf(raw, b.spec);
         if (!every && !mine?.includes(q.id))
           return (
             <div key={q.id} className={row}>
@@ -163,9 +163,9 @@ export function Questions({ b, pg, open, tap, came, at, onAt }: Part & { at: num
 function OneQuestion({ b, pg, tap, came, at, onOut }: Pick<Part, "b" | "pg" | "tap" | "came"> & { at: number; onOut: () => void }) {
   const { words } = useBoard();
   const raw = b.spec.ask[at];
-  const q = askOf(raw);
+  const q = askOf(raw, b.spec);
   const all = useMemo(() => {
-    const list = C.questionControls(raw, pg, b.spec).filter((c) => !(c.id === "points" && (raw.wager || raw.odds)));
+    const list = C.questionControls(raw, pg, b.spec).filter((c) => !(c.id === "points" && (raw.wager || raw.odds || b.spec.rank?.by === "coop")));
     // What there's a choice about, and only that: most of the rarer ones are for one kind of question.
     const rows = list.filter((c) => c.more && !FIRST.has(c.id)).filter((c) => { const r = C.reachOfQuestion(b.spec, at, c.id, pg); return !!r && (c.kind === "switch" || (r.options?.length ?? 0) + (r.other ? 1 : 0) > 1 || (r.min !== undefined && r.min < (r.max ?? r.min))); });
     return { main: list.filter((c) => !c.more || FIRST.has(c.id)), rows };

@@ -3,7 +3,10 @@
 import { useMemo, useSyncExternalStore } from "react";
 import type { MidCall } from "@/lib/server/sports/midgame";
 import { botAnswer, botBet, botId, BOTS } from "@/lib/sports/call-bots";
+import { chipsOf } from "@/lib/sports/call-points";
 import { makeWords, type MakeAsk } from "@/lib/sports/make-game";
+import type { Before } from "@/lib/sports/mid-judge";
+import { changed } from "../../../rooms/src/protocol";
 import type { RoomChat } from "../data";
 
 // What's said and answered on a game that's just you (src/new/just-me.ts; docs/design-round/one-room-shape.md): kept on this phone and never sent, so there's
@@ -25,6 +28,8 @@ interface AloneCall {
   bet: number | null;
   /** Where in the game they were as they answered (ms). */
   t: number | null;
+  /** What it was before it was changed. */
+  was?: Before[];
   /** The computer players beside them: what each said, and what they put on it. */
   bots: { name: string; answer: string; bet: number | null }[];
 }
@@ -99,7 +104,7 @@ export function useAloneRoom(event: string, me: { id: string; name: string }): R
 
 const callOf = (league: string, c: AloneCall, me: string): MidCall => {
   const all = [
-    { who: me, name: "You", userId: me, you: true, bot: false, answer: c.answer, bet: c.bet, t: c.t },
+    { who: me, name: "You", userId: me, you: true, bot: false, answer: c.answer, bet: c.bet, t: c.t, ...(c.was && { was: c.was }) },
     ...c.bots.map((b) => ({ who: botId(b.name), name: b.name, userId: null, you: false, bot: true, answer: b.answer, bet: b.bet, t: c.t })),
   ];
   return { id: c.play, play: c.play, at: c.at, make: c.make, text: makeWords(league, c.make).sentence, mine: c.answer, who: all.map(({ who, name, userId, you, bot }) => ({ who, name, userId, you, bot })), answers: all, came: null, cameAt: null };
@@ -114,8 +119,8 @@ export function useAloneCalls(league: string, event: string, me: string): MidCal
 export function answerAlone(league: string, event: string, me: string, o: { play: string; at: number; make: MakeAsk; answer: string; bet: number | null; t: number | null; answers: string[]; left: (who: string) => number }): MidCall {
   const was = read(event).calls.find((c) => c.play === o.play);
   const key = `${event}|${o.play}`;
-  const bots = was?.bots ?? BOTS.map((name) => ({ name, answer: botAnswer(name, key, o.answers, o.make.odds), bet: o.make.odds ? Math.min(botBet(name, key), o.left(botId(name))) : null }));
-  const call: AloneCall = { play: o.play, at: o.at, make: o.make, answer: o.answer, bet: o.make.odds ? o.bet : null, t: o.t, bots };
+  const bots = was?.bots ?? BOTS.map((name) => ({ name, answer: botAnswer(name, key, o.answers, o.make.odds), bet: o.make.odds ? Math.min(botBet(name, key, chipsOf(o.make)), o.left(botId(name))) : null }));
+  const call: AloneCall = { play: o.play, at: o.at, make: o.make, answer: o.answer, bet: o.make.odds ? o.bet : null, t: o.t, bots, ...(was?.t != null && { was: changed(was.was, [was.answer, was.bet, was.t]) }) };
   write(event, (x) => ({ calls: [...x.calls.filter((c) => c.play !== o.play), call] }));
   return callOf(league, call, me);
 }

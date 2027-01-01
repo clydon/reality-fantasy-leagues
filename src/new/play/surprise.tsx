@@ -45,9 +45,11 @@ const whyLine = (feel: string, fresh: string | null, line: string) => {
 };
 /** The ones about who goes home and who's still in, by the catalogue's own word (aboutLeaving). Where nobody's voted out this card has nothing to say of them: everybody right every episode, and
  *  "went home" with nobody over it. */
-const GOING = new Set(Gallery.BASES.filter((b) => Gallery.aboutLeaving(b.spec)).map((b) => b.id));
+const GOING = new Set(Gallery.BASES.filter((b) => !b.stays && Gallery.aboutLeaving(b.spec)).map((b) => b.id));
+/** What Start a game leads with where somebody goes home (start-gallery's goneHere): the card deals no other. */
+const LEADS = new Set(Gallery.BASES.filter((b) => !b.gone).map((b) => b.id));
 /** Of those, the ones you're out of when you miss. */
-const STAYING = new Set(["pool", "outlast", "norepeat"]);
+const STAYING = new Set(["outlast"]);
 /** The kinds this phone has seen played on a show, oldest first: a visit opens on another one. A convenience of this browser's; with none
  *  kept, the wall's own order. */
 const seenKey = (seasonId: string) => `gys_wall:${seasonId}`;
@@ -91,7 +93,7 @@ export function Surprise({ show, couchId, couch, mine, hear, onKnown, door = "ga
   const nobodyGoes = !!data.header && data.header.show.kind !== "competition";
   // One that wouldn't load isn't dealt again; two of them, with none up yet, and there's no card.
   const [failed, setFailed] = useState<string[]>([]);
-  const ids = useMemo(() => (list?.kinds ?? []).map((k) => k.id).filter((id) => !(nobodyGoes && GOING.has(id)) && !failed.includes(id) && (left === null || left > 2 || !LONG_KINDS.has(id))), [list, left, nobodyGoes, failed]);
+  const ids = useMemo(() => (list?.kinds ?? []).map((k) => k.id).filter((id) => !(nobodyGoes ? GOING.has(id) : !LEADS.has(id)) && !failed.includes(id) && (left === null || left > 2 || !LONG_KINDS.has(id))), [list, left, nobodyGoes, failed]);
   // Kinds the couch has played on this phone's read of its games: by name, as a game carries its kind's.
   const played = useMemo(() => new Set(Gallery.BASES.filter((b) => (mine ?? []).some((g) => g.name.toLowerCase().startsWith(b.name.toLowerCase()))).map((b) => b.id)), [mine]);
   // What earlier visits saw, and what this one's been dealt.

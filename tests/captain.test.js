@@ -323,8 +323,9 @@ test("somebody else's captain shows where their lineup does, and nowhere else", 
   lineup(s, 1, "ann", [5, 2]);
   lineup(s, 1, "bo", [5, 7]);
   A.setCaptain(s, ep(s, 1).id, "bo", cid(s, 7));
-  const at = (now) => lockedMatchup(s, "ann", { episode: 1, opponent: "bo" }, now);
-  assert.deepEqual(at().captains, { mine: cid(s, 5), theirs: cid(s, 7) }, "lineups anybody can see: who bo named");
+  const at = (now, canChange) => lockedMatchup(s, "ann", { episode: 1, opponent: "bo" }, now, canChange);
+  // Head to head on a show: who bo starts is bo's till it locks for the two of them, and so is the captain.
+  assert.deepEqual([at().theirs, at().captains], [null, { mine: cid(s, 5), theirs: null }]);
   // Starters kept secret until they lock: nothing of bo's, then as each one's game begins, theirs alone.
   s.settings.hideStartersUntilLock = true;
   assert.equal(at(), null);
@@ -333,7 +334,9 @@ test("somebody else's captain shows where their lineup does, and nowhere else", 
   const one = at(Date.parse("2026-12-20T20:00:00Z"));
   assert.deepEqual([one.theirs, one.hidden, one.captains.theirs], [[cid(s, 5)], 1, null], "bo's captain is the one still to start: said by nothing");
   e.lineupsLocked = true;
-  assert.equal(at(Date.parse("2026-12-22T02:00:00Z")).captains.theirs, cid(s, 7));
+  const late = Date.parse("2026-12-22T02:00:00Z");
+  assert.deepEqual([at(late).captains.theirs, at(late, () => true).captains.theirs], [null, null], "aired, and one of them hasn't watched it yet");
+  assert.equal(at(late, () => false).captains.theirs, cid(s, 7));
   // A game with no captain says nothing of one.
   const none = drafted(shared({ start: 2 }, 3, undefined, { score: { by: "moments", points: null } }), [5, 2, 7], [2, 5, 7]);
   assert.equal("captains" in lockedMatchup(none, "ann", { episode: 1, opponent: "bo" }), false);

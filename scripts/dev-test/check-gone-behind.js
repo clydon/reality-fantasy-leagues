@@ -40,7 +40,8 @@ const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const live = require("./sport-live-fixture");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
-const { promptsOf, opened } = jiti("../../src/lib/sports/call-prompt.ts");
+const { opened } = jiti("../../src/lib/sports/call-prompt.ts");
+const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
 const { windowOpenedAt } = jiti("../../src/lib/sports/window.ts");
 const { sportOf } = jiti("../../src/lib/sports/index.ts");
 
@@ -435,8 +436,8 @@ async function drafted(pool, w, d, jordan) {
       check((await locks()) === 0, "holder: the game at his own pace still counts it as watched", await locks());
       if (L.startsWith("football/")) {
         const sides = [world.away, world.home].map((t) => ({ id: t.id, short: t.short, abbr: t.abbreviation }));
-        const plan = promptsOf({ league: L, plays, sides, total: 47.5, homeBy: 3, projections: [], people: [], injuries: [], calls: [] }).filter((x) => x.odds);
-        const answer = (x, moment) => sam.call("POST", `/api/sports/midgame?couch=${couch}`, { league: L, event: E, play: x.id, at: x.at, make: x.make, answer: Object.keys(x.odds)[0], moment });
+        const plan = questionsOf({ league: L, plays, sides, total: 47.5, homeBy: 3, projections: [], people: [], injuries: [], calls: [] }).filter((x) => x.odds);
+        const answer = (x, moment) => sam.call("POST", `/api/sports/midgame?couch=${couch}`, { v: 2, league: L, event: E, play: x.id, at: x.at, make: x.make, answer: Object.keys(x.odds)[0], moment });
         const upTo = (t) => plays.filter((x) => T(x) <= t);
         const told = plan.filter((x) => opened(upTo(turned.seen), x.make.part)).at(-1);
         const later = plan.find((x) => x.at > turned.seen && x.odds);

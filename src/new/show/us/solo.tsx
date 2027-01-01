@@ -15,6 +15,7 @@ import { paths } from "../../routes";
 import { Avatar } from "../../ui/bars";
 import { gameLine } from "../board";
 import type { ShowData } from "../use-show";
+import { DuelTile, hasTile } from "../matchup/small";
 import { Hands } from "./hands";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
@@ -76,10 +77,10 @@ export function Solo({ show, games, ep, under }: { show: ShowData; games: { g: G
           <NavLink key={x.g.leagueId} href={paths.gamePage(seasonId, x.g.leagueId)} id={`game-${x.g.leagueId}`} data-own-game={x.g.leagueId} aria-label={said.filter(Boolean).join(". ")} className={`nd-press ${GRID} min-h-[62px] border-t border-border px-3.5 py-2.5 ${FOCUS}`}>
             <span className="min-w-0">
               <b className="type-row block text-pretty [overflow-wrap:anywhere]">{x.name}</b>
-              <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              {!hasTile(x.g) && <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Hands g={x.on} held={x.held} size={24} />
                 {x.apart ? <YourNumber says={x.says} apart={x.apart} /> : <span className="text-pretty text-detail text-muted-foreground">{x.says}</span>}
-              </span>
+              </span>}
             </span>
             <span data-own-night className="flex justify-end">
               {!night ? (
@@ -99,6 +100,8 @@ export function Solo({ show, games, ep, under }: { show: ShowData; games: { g: G
               )}
             </span>
             <Go />
+            {/* Head to head: who you've got next is what it's about. */}
+            {hasTile(x.g) && <span className="col-span-full pb-1"><DuelTile show={show} g={x.g} /></span>}
           </NavLink>
         );
       })}

@@ -5,7 +5,7 @@
 // people round you. Local development only.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Eye, EyeOff, Send, X } from "lucide-react";
-import { TAP, winOf, type NightRow, type PointCall } from "@/lib/sports/call-points";
+import { addChip, SIZES, sumOf, TAP, winOf, type NightRow, type PointCall } from "@/lib/sports/call-points";
 import { resultOf, standingOf, viewOf } from "@/lib/sports/call-view";
 import { Pet } from "./pet";
 import { Chip } from "../../ui/chip";
@@ -192,7 +192,8 @@ function Asked({ night, k, room, call, phase, left }: { night: Night; k: number;
   const v = useView(night, k);
   const mine = call.answers.find((a) => a.you) ?? null;
   const [picked, setPicked] = useState<string | null>(null);
-  const [bet, setBet] = useState(TAP);
+  const [pile, setPile] = useState([TAP]);
+  const bet = sumOf(pile);
   const chose = picked ?? (phase === "ask" ? null : (mine?.answer ?? null));
   const closed = phase === "closed";
   useChipMoves(chose, bet);
@@ -213,7 +214,7 @@ function Asked({ night, k, room, call, phase, left }: { night: Night; k: number;
       </div>
       {closed && crowd ? <Room v={v} call={call} mine={chose} /> : <Pair v={v} odds={odds} bet={bet} sides={night.sides} league={night.league} mine={chose} said={said} onAnswer={closed ? undefined : setPicked} />}
       <div className="-mb-2 mt-1 flex h-11 items-center gap-2.5">
-        {!closed && <Tray bet={bet} left={left} onSize={setBet} placed={chose != null} />}
+        {!closed && <Tray chips={SIZES} pile={pile} left={left} most={40} onChip={(n) => setPile((x) => addChip(x, n, left, 40))} onBack={() => setPile((x) => x.slice(0, -1))} />}
         <small className="type-small min-w-0 text-muted-foreground">{closed ? `${label ? `Your ${bet} wins ${winOf(bet, odds?.[chose!] ?? 50)}. ` : ""}We’ll know ${KNOWN(night, k)}` : chose ? "You can still change it" : "Only points. Gone if it’s wrong"}</small>
       </div>
       {phase === "ask" && <TimeLeft ms={25_000} held={false} />}

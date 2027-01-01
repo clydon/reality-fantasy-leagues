@@ -10,7 +10,7 @@
 //             his moment, and nothing says how it went
 //   later     the game over for hours, watched from its start on a clock of your own
 //   points    the points (docs/design-round/calls-points.md) through the whole game: alex live, never touching what's on it; jordan on a 667
-//             phone, double every time; casey with points turned off; sam from the half, half each time; then riley, 20 minutes behind, at every
+//             phone, the most there is every time; casey with points turned off; sam from the half, a 5 each time; then riley, 20 minutes behind, at every
 //             break. Each phone's bank, and everyone's at that phone's moment, against this file's own sum
 //   twelve    the same with twelve on the couch: the table, the end, and a graphic with eleven others' answers
 //   rules     the route's own: more than there is, two phones at once, a changed answer, a moment behind, made-up odds, a result put right,
@@ -30,11 +30,11 @@ const { open, api: signIn } = require("./browser");
 const fixture = require("./new-fixture");
 const live = require("./sport-live-fixture");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
-const { promptsOf } = jiti("../../src/lib/sports/call-prompt.ts");
+const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
 const { standingOf, viewOf } = jiti("../../src/lib/sports/call-view.ts");
 const { sportOf } = jiti("../../src/lib/sports/index.ts");
 
-const { winOf } = jiti("../../src/lib/sports/call-points.ts");
+const { chipsOf, mostOf, usualOf, winOf } = jiti("../../src/lib/sports/call-points.ts");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
@@ -129,7 +129,7 @@ async function planOf(w, reader) {
   const people = sport.readBox(s).people;
   const sides = [w.away, w.home].map((t) => ({ id: t.id, short: t.short, abbr: t.abbreviation }));
   const pc = s.pickcenter?.[0];
-  const plan = promptsOf({ league: w.league, plays, sides, total: read?.line?.total ?? pc?.overUnder ?? null, homeBy: pc?.spread != null ? -pc.spread : null, projections: read?.players ?? [], people: Object.values(people), injuries: [], calls: [] });
+  const plan = questionsOf({ league: w.league, plays, sides, total: read?.line?.total ?? pc?.overUnder ?? null, homeBy: pc?.spread != null ? -pc.spread : null, projections: read?.players ?? [], people: Object.values(people), injuries: [], calls: [], starts: Date.parse(s.header.competitions[0].date) });
   const settles = (x) => {
     for (let i = plays.findIndex((p) => p.id === x.id); i < plays.length; i++) {
       const v = standingOf(x.make, plays.slice(0, i + 1), false);
@@ -302,7 +302,7 @@ async function behind() {
     const sam = await phone("sam", w);
     for (const x of [plan[1], plan[2], plan[4]]) {
       w.replay.set(x.at + 5000);
-      await alex.call("POST", `/api/sports/midgame?couch=${w.couchId}`, { league: w.league, event: w.event, play: x.id, at: x.at, make: x.make, answer: Object.keys(x.odds)[0], moment: x.at + 9000 });
+      await alex.call("POST", `/api/sports/midgame?couch=${w.couchId}`, { v: 2, league: w.league, event: w.event, play: x.id, at: x.at, make: x.make, answer: Object.keys(x.odds)[0], moment: x.at + 9000 });
       w.replay.set(x.at + 20 * 60_000);
       await watch(sam, w, { mode: "synced", at: x.at - 6000, wall: Date.now(), running: true });
       const on = await there(sam.page, `${ASK}[data-mid-phase="ask"]`, 45000);
@@ -314,7 +314,7 @@ async function behind() {
       await sam.page.waitForTimeout(500);
       await shot(sam.page, `behind-${x.kind}`);
       const done = settles(x).at <= x.at + 20 * 60_000;
-      const { body } = await asSam.call("GET", `/api/sports/midgame?couch=${w.couchId}&league=${encodeURIComponent(w.league)}&event=${w.event}&at=${x.at + 10_000}`);
+      const { body } = await asSam.call("GET", `/api/sports/midgame?couch=${w.couchId}&league=${encodeURIComponent(w.league)}&event=${w.event}&v=2&at=${x.at + 10_000}`);
       const mine = body.calls.find((c) => c.play === x.id);
       ok(mine.came === null && mine.answers === null, `the server holds how it went${done ? " (it's settled live)" : ""}`);
       await sam.page.locator(`${ASK} [data-mid-answer]`).nth(1).click();
@@ -388,12 +388,11 @@ const bankOn = (p) => p.locator("[data-mid-bank]").first().getAttribute("data-mi
 /** The sizes, wherever this phone has them: under the answers, or in the Calls chip's place over the row. */
 const STAKE = "[data-mid-stake]";
 const stakeOn = (p) => p.locator(STAKE).first().getAttribute("data-mid-stake", { timeout: 2500 }).then(Number, () => null);
-/** Half or double on it, or as much as there's a size for. */
+/** So much in hand, a chip at a time, or as much as there's room for. */
 async function sizeTo(p, want) {
-  const has = await p.locator("[data-mid-size]").evaluateAll((els) => els.map((e) => Number(e.dataset.midSize)));
-  const n = has.filter((x) => x <= want).at(-1) ?? has[0];
-  if (n != null) await p.locator(`[data-mid-size="${n}"]`).click({ timeout: 3000 }).catch(() => {});
-  await p.waitForTimeout(150);
+  const has = await p.locator("[data-mid-size]").evaluateAll((els) => els.map((e) => Number(e.dataset.midSize)).sort((a, b) => b - a));
+  let left = want;
+  for (const n of has) for (; left >= n; left -= n) (await p.locator(`[data-mid-size="${n}"]:not([disabled])`).click({ timeout: 1500 }).catch(() => {}), await p.waitForTimeout(350));
   return stakeOn(p);
 }
 
@@ -439,15 +438,15 @@ async function points() {
           if (put ? Number(wins) !== winOf(put, pc) : wins != null) wrong.push(`${b.who} at ${n + 1}: ${put} at ${pc}% says ${wins}`);
         }
       }
-      if ((await stakeOn(alex.page)) !== 20) wrong.push(`alex's starts at ${await stakeOn(alex.page)} at ${n + 1}`);
+      if ((await stakeOn(alex.page)) !== usualOf(x.make)) wrong.push(`alex's starts at ${await stakeOn(alex.page)} at ${n + 1}`);
       if (await off.page.locator(STAKE).count()) wrong.push("casey has something to bet");
       const before = await stakeOn(jordan.page);
       if (before == null && outAt == null) {
         outAt = n + 1;
         console.log(`       jordan's out at ${n + 1}: "${await text(jordan.page, ASK)}"`);
       }
-      if (before != null) await sizeTo(jordan.page, 40);
-      if (sam) await sizeTo(sam.page, 10);
+      if (before != null) await sizeTo(jordan.page, mostOf(x.make));
+      if (sam) await sizeTo(sam.page, chipsOf(x.make)[0]);
       await shot(jordan.page, `points-${nn}-jordan-all`);
       const tap = (b, k) => b.page.locator(`[data-mid-answer]`).nth(k).click({ timeout: 4000 }).catch((e) => wrong.push(`${b.who} couldn't tap at ${n + 1}: ${e.message.split("\n")[0]}`));
       await Promise.all([tap(alex, n % 2), tap(jordan, (n + 1) % 2), tap(off, 0), ...(sam ? [tap(sam, 0)] : [])]);
@@ -619,7 +618,7 @@ async function rules() {
   console.log("\n== the route's own rules");
   await football({}, async (w, { plan, settles, reader: alex }) => {
     const url = `/api/sports/midgame?couch=${w.couchId}`;
-    const say = (who, x, answer, bet, o = {}) => who.call("POST", url, { league: w.league, event: w.event, play: x.id, at: x.at, make: x.make, answer, bet, moment: x.at + 9000, ...o });
+    const say = (who, x, answer, bet, o = {}) => who.call("POST", url, { v: 2, league: w.league, event: w.event, play: x.id, at: x.at, make: x.make, answer, bet, moment: x.at + 9000, ...o });
     const mine = (r) => r.body.call?.answers?.find((a) => a.you);
     const [a, b, c, d] = plan;
     const v = (x) => Object.keys(x.odds);
@@ -656,7 +655,7 @@ async function rules() {
     await most("riley", x, 180);
     r = await say(riley, y, v(y)[0], 1000);
     ok(mine(r).bet === 20, "behind, a bet that's already won live is still only held", `${mine(r).bet} left`);
-    const read = (await riley.call("GET", `${url}&league=${encodeURIComponent(w.league)}&event=${w.event}&at=${y.at + 9000}`)).body.calls;
+    const read = (await riley.call("GET", `${url}&league=${encodeURIComponent(w.league)}&event=${w.event}&v=2&at=${y.at + 9000}`)).body.calls;
     ok(read.every((k) => k.came == null && k.cameAt == null), "...and the read says nothing of how it went");
     // Odds nobody's picker says.
     const fake = { ...d.make, odds: { [v(d)[0]]: 1, [v(d)[1]]: 99 } };
@@ -668,7 +667,7 @@ async function rules() {
     await say(riley, z, settles(z).answer, 20);
     // Another still to be settled, so the game's plays are read (they are for ten minutes after a result, on the real clock).
     await say(riley, plan.at(-1), v(plan.at(-1))[0], 20);
-    const at = `${url}&league=${encodeURIComponent(w.league)}&event=${w.event}`;
+    const at = `${url}&league=${encodeURIComponent(w.league)}&event=${w.event}&v=2`;
     // The read keeps the plays for half a minute.
     await new Promise((r) => setTimeout(r, 31_000));
     await riley.call("GET", at);

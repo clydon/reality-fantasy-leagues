@@ -61,9 +61,13 @@ import { redditDelay } from "@/lib/sports/reddit-delay";
 import { cameIn, firstOf, inMinutes, type Stood } from "@/lib/talk";
 import { CallCard, CallTally, useGameCalls } from "./call-card";
 import { tableOf, topOf, type NightRow } from "@/lib/sports/call-points";
+import { lineOn } from "@/lib/sports/quick-football";
 import { PlayersCard, playersLine, playersDoor, PlayersPanel, playersAt, usePlayersNow } from "./live-players";
 import { MidChip, MidPlate, MidRow, midRowOn, nextWords } from "./midgame/midgame";
+import { LineAt } from "./midgame/field-line";
+import { OftenPick } from "./midgame/night-parts";
 import { NightTable, Tray } from "./midgame/parts";
+import { setOften } from "./midgame/switches";
 import { midAnswers, nightOf, pointOf, useMidgame, type Midgame } from "./midgame/use-midgame";
 import { rowsShown } from "@/lib/game/people-named";
 import { SkipDots } from "../ui/parts";
@@ -89,6 +93,7 @@ import { outbox, takenOut, useOutbox } from "../outbox";
 import { GameChips, YoursPanel, type ShelfDoor } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { sideAhead, tableAtMoment } from "@/lib/sports/moment-table";
+import { recordSaid } from "@/lib/game/h2h/match";
 import { catsLead, matchHere, matchLead, matchNow, recordStarts, recordWords, stakeWords, tallyWords, weekRace, weeksSeason } from "@/lib/sports/game-glance";
 import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
@@ -752,7 +757,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
                 yours={yourCalls.length > 0 ? <CallsAtEnd answers={yourCalls} rows={byPoints ? night : []} league={league} event={event} open={deep?.focus === "calls"} /> : null}
               />
             )}
-            {!atEnd && <YourGames stoodOf={mid.stoodOf} onIt={matchupGames} calls={yourCalls} night={night} byPoints={byPoints} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couchId} moment={m} at={at} reached={reached} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} switches={mid.here ? <CallSwitches mid={mid} /> : null} />}
+            {!atEnd && <YourGames stoodOf={mid.stoodOf} onIt={matchupGames} calls={yourCalls} night={night} byPoints={byPoints} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couchId} moment={m} at={at} reached={reached} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} switches={mid.here ? <CallSwitches mid={mid} league={league} /> : null} />}
 
             {/* The plays (Round 2m's feed): what changed the score as lines, newest first; every play one tap away. */}
             <section data-sport-feed className="mt-4">
@@ -802,8 +807,10 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   // Never ahead of your bank: a win still on its way up to it would say so by the place.
   const place = byPoints && ranked > 1 && you?.place && (you.bank == null || you.bank === mid.bank) ? ordinalOf(you.place) : null;
   const callsNext = nextWords(mid);
+  /** A line on the grass you've something on. */
+  const askedLine = mid.running.map((w) => (w.item.make ? lineOn(w.item.make, sides[1]?.id) : null)).find((x) => x != null);
   /** Asked in the row, where there's no line for it: what's on it is in the Calls chip's place over it. */
-  const rowBet = mid.up?.row && mid.bet && mid.size ? <Tray bet={mid.bet} left={mid.left} onSize={mid.size} placed={mid.up.phase === "mine"} over /> : null;
+  const rowBet = mid.up?.row && mid.chips && mid.chip && mid.less && mid.left > 0 ? <Tray chips={mid.chips} pile={mid.pile} left={mid.left} most={mid.most} onChip={mid.chip} onBack={mid.less} /> : null;
   // The Calls chip's place is there from the start beside your games where calls come up, so an answer has somewhere to go; with no
   // games, once there's a call to show (never the one still on its plate, so nothing moves under it).
   const onPlate = mid.up && !mid.up.leaving && mid.up.phase !== "result" ? mid.up.item?.key : null;
@@ -1110,7 +1117,12 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
                 {/* Over at your moment: how it ended, never the last down still drawn (end-strip.tsx). */}
                 <Stage
                   over={atEnd && sides.length === 2}
-                  field={<SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} rest={{ sport: sportId, words: restWords, matchup: name }} />}
+                  field={
+                    <div className="relative">
+                      <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} rest={{ sport: sportId, words: restWords, matchup: name }} />
+                      {askedLine != null && seenPlays.length > 0 && <LineAt yard={askedLine} />}
+                    </div>
+                  }
                   end={sides.length === 2 ? <EndStrip league={league} sides={[sides[0], sides[1]]} plays={seenPlays} score={st.score} regulation={reg} periodWord={game.sport.periods.word} onRecap={() => lookInto("plays")} /> : null}
                 />
               </div>
@@ -1868,7 +1880,6 @@ function MatchHere({ g, episode = null, held = false, seasonId = null, watching 
   const lastStart = (slate?.games ?? []).map((x) => x.startsAt).filter((x): x is string => !!x).sort().at(-1) ?? null;
   // Its last game begun before today: the week is over and its results wait (held at your mark), so no day to say.
   const ended = !!lastStart && dayOf(lastStart, now) !== "Today" && Date.parse(lastStart) < now;
-  const rec = (r: (typeof g.table)[number]) => (r.record ? `${r.record.wins}–${r.record.losses}${r.record.ties ? `–${r.record.ties}` : ""}` : "");
   const l = m.match?.last;
   const done = !held && !mv.right && l && l.episode === episode && l.points != null && l.theirs != null ? { you: l.points, them: l.theirs, round: l.round } : null;
   const themId = done ? mv.last!.opponent : (mv.next?.opponent ?? null);
@@ -1878,7 +1889,7 @@ function MatchHere({ g, episode = null, held = false, seasonId = null, watching 
   const live = done ?? m.live;
   const po = mv.playoffs;
   const titled = po?.seeds && m.match?.out ? po.seeds.map((id) => g.table.find((r) => r.playerId === id)?.name.split(" ")[0]).filter(Boolean) : [];
-  const recordOf = (r: (typeof g.table)[number]) => (r.record ? `${r.record.wins} ${r.record.wins === 1 ? "win" : "wins"}, ${r.record.losses} ${r.record.losses === 1 ? "loss" : "losses"}${r.record.ties ? `, ${r.record.ties} tied` : ""}` : "");
+  const recordOf = (r: (typeof g.table)[number]) => (r.record ? recordSaid({ won: r.record.wins, lost: r.record.losses, tied: r.record.ties }) : "");
   return (
     <div data-sport-card-match className="pointer-events-none relative">
       {/* No place before any week is decided (lane 6 part 51: "1st of 4 · 0 wins, 0 losses"); then when the record starts, the first
@@ -1914,7 +1925,7 @@ function MatchHere({ g, episode = null, held = false, seasonId = null, watching 
               <li key={r.playerId} className={`flex items-center gap-2.5 py-1.5 text-row ${r.you ? "font-bold" : ""}`}>
                 <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
                 <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>
-                <span className="type-num tabular-nums">{pts == null ? rec(r) : fmt(pts)}</span>
+                {pts == null ? <span className="text-detail font-normal text-muted-foreground">{recordOf(r)}</span> : <span className="type-num tabular-nums">{fmt(pts)}</span>}
               </li>
             ))}
           </ol>
@@ -1929,7 +1940,7 @@ function MatchHere({ g, episode = null, held = false, seasonId = null, watching 
           <li key={r.playerId} className={`flex items-center gap-2.5 py-1 text-detail ${r.you ? "font-bold" : ""}`}>
             <span className="type-num w-6 text-muted-foreground">{decided(g.table) ? r.place : ""}</span>
             <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>
-            <span className="type-num tabular-nums">{rec(r)}</span>
+            <span className="tabular-nums">{recordOf(r)}</span>
           </li>
         ))}
       </ol>
@@ -1967,11 +1978,11 @@ function PicksHere({ ask, worth, answers }: { ask: string; worth: number; answer
 
 /** The calls that come up during the game, and their points: the Calls card's own switches (docs/PLAN-watch-along-talk.md: they were behind
  *  the chat's sliders). */
-function CallSwitches({ mid }: { mid: Midgame }) {
+function CallSwitches({ mid, league }: { mid: Midgame; league: string }) {
   return (
     <>
-      <FilterSwitch data="prompts" label="Calls during the game" line={mid.asks ? "About 12 a game, only in breaks" : "Off for you · your couch's own still come"} on={mid.asks} onToggle={mid.toggle} />
-      {mid.priced && mid.asks && <FilterSwitch data="points" label="Points on calls" line={mid.counts ? "200 each game · 20 on a call, or half or double" : "Off for you · you still answer, for the count"} on={mid.counts} onToggle={mid.togglePoints} />}
+      <OftenPick at={mid.often} league={league} onPick={setOften} />
+      {mid.priced && mid.asks && <FilterSwitch data="points" label="Points on calls" line={mid.counts ? "200 each game, and chips that add up" : "Off for you · you still answer, for the count"} on={mid.counts} onToggle={mid.togglePoints} />}
     </>
   );
 }

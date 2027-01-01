@@ -12,6 +12,7 @@ import { Check, ChevronDown, ChevronRight, HeartCrack, VenetianMask } from "luci
 import type { GameView } from "@/lib/game/game-view";
 import { epName } from "@/lib/game/show-words";
 import { firstName, num, ord, plural, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
+import { savers } from "@/lib/game/finale-need";
 import { cutSteps, episodesWon, headLine, reachedAt } from "@/lib/game/page-parts";
 import type { GoalRow, StageStep } from "@/lib/game/slide-rows";
 import type { Race } from "@/lib/sports/race";
@@ -455,7 +456,7 @@ export function TogetherPart({ show, wg, gl }: Own) {
   return (
     <Part title={!asked.length ? `${gl.field.length === 1 ? "You have" : "The couch has"} ${plural(c.lives, "life", "lives")}` : wg.over ? (gl.field.length === 1 ? "How you did" : "How the couch did") : "Night by night"} aside={hearts ? <Hearts left={c.lives} of={c.of} size={16} /> : null} data="together">
       <p className="mt-1 text-detail text-muted-foreground">
- {asks.size === 1 ? `${[...asks][0]} · ` : ""}{gl.field.length === 1 ? "Right saves the night" : saves === "one" ? "One of you right saves the night" : saves === "most" ? "Most of you right saves the night" : "Everyone right saves the night"}
+ {asks.size === 1 ? `${[...asks][0]} · ` : ""}{gl.field.length === 1 ? "Right saves the night" : `${savers(saves, gl.field.length)} right saves the night`}
         {wg.over && c.result !== "lost" && asked.length ? ` · through all ${asked.length} nights` : ""}
         {rest > 0 ? ` · ${plural(rest, "night")} to get through` : ""}
       </p>

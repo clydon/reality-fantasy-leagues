@@ -1,7 +1,7 @@
 // The phone's line to its room (docs/PLAN-guests.md, "How it runs"; the room itself: rooms/src/room.ts): joined, dropped and joined again, what's
 // been told put together, and the room's clock. It decides nothing, and it's the only thing on this page that speaks to the room: about twenty
 // messages (rooms/src/protocol.ts In), with nowhere to put anything else.
-import { CLOSED, isLobby, SAY_EVERY_MS, STREAM, TEXT_MAX, type Asker, type Body, type Call, type Fan, type Found, type FoundOpen, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
+import { CLOSED, isLobby, PAGE, SAY_EVERY_MS, STREAM, TEXT_MAX, type Asker, type Body, type Call, type Fan, type Found, type FoundOpen, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
 import { isOurPhone } from "../../lib/own-phone";
 import { isApart, onApart } from "../../lib/apart";
 import { faceFrom } from "../../lib/faces";
@@ -246,7 +246,7 @@ export class RoomLink {
   private join() {
     if (this.ws?.readyState !== 1) return;
     this.askedFans = this.fans;
-    this.ws.send(JSON.stringify({ k: "join", ...this.who, ...(this.fans && { fans: this.fans }), ...(isOurPhone() && { own: true as const }) } satisfies In));
+    this.ws.send(JSON.stringify({ k: "join", v: PAGE, ...this.who, ...(this.fans && { fans: this.fans }), ...(isOurPhone() && { own: true as const }) } satisfies In));
   }
   private connect() {
     if (this.timer) clearTimeout(this.timer);

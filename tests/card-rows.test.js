@@ -77,3 +77,9 @@ test("a long list keeps the leader, you and your neighbours", () => {
   assert.deepEqual(R.shownRows(rows).map((r) => r.i), [0, 1, 2, 6, 7, 8]);
   assert.equal(R.shownRows(rows.slice(0, 6)).length, 6);
 });
+
+test("the couch against the show: everybody named is shown, one or three; the night's word once", () => {
+  const of = (answer) => listOf(game([[1, 0, 0], [1, 0, 0]], { coop: { lives: 2, of: 3, lost: [], result: null, nights: [{ episode: 5, question: "Who goes home?", saved: true, answers: [{ seat: "p0", answer, right: true }] }] } })).groups.flatMap((x) => x.rows).find((r) => r.p.you);
+  assert.deepEqual(of(["a", "c", "b"]).plays.map((x) => [x.name, x.word]), [["Mike", "right"], ["Thien", null], ["Eric", null]]);
+  assert.deepEqual(of("c").plays.map((x) => [x.name, x.word]), [["Thien", "right"]]);
+});

@@ -58,6 +58,8 @@ export interface BoardFacts {
   stats?: string[] | null;
   /** The day a sport's waivers go through ("Wed"). */
   waivers?: string | null;
+  /** Dealt out of a hat: how many are left in it, where they don't go round evenly. */
+  hat?: number | null;
   /** How many games a part has, where each one's asked about. */
   games?: number | null;
   /** What the show calls one of its groups ("tribe"). */
@@ -267,12 +269,12 @@ const SHORT: [RegExp, string][] = [
 ];
 const askSays = (q: any): string => SHORT.reduce((t, [was, now]) => t.replace(was, now), String(q.ask ?? ""));
 /** (Pick a few adds up what they do: nobody's right, so it's worth no number of its own.) */
-const worthOf = (q: any): string => (q.settle?.by === "stat" && q.settle.take === "sum" ? "" : typeof q.odds === "number" ? `×${q.odds}` : q.odds === "pool" ? "Pot" : q.wager !== undefined ? "×2" : `+${q.points ?? 1}`);
-/** One of a game's questions, as its settings say it. */
-export const askOf = (q: Spec): BoardAsk => ({ id: String(q.id), says: askSays(q), answer: String(q.answer ?? "person"), line: typeof q.line === "number" ? q.line : null, worth: worthOf(q), each: q.answer === "order" ? "a spot" : q.share === "split" ? "to share" : null });
+const worthOf = (q: any): string => (q.settle?.by === "stat" && q.settle.take === "sum" ? "" : typeof q.odds === "number" ? `×${q.odds}` : q.odds === "pool" ? "Pot" : q.wager !== undefined ? "×2" : q.answer === "confidence" && q.pick > 1 ? `${q.pick * (q.points ?? 1)}–${q.points ?? 1}` : `+${q.points ?? 1}`);
+/** One of a game's questions, as its settings say it. `s`: the game, where nobody's points are counted in it (together against the show), so it's worth no number. */
+export const askOf = (q: Spec, s?: Spec): BoardAsk => ({ id: String(q.id), says: askSays(q), answer: String(q.answer ?? "person"), line: typeof q.line === "number" ? q.line : null, worth: s?.rank?.by === "coop" ? "" : worthOf(q), each: q.answer === "order" ? "a spot" : q.share === "split" ? "to share" : null });
 /** What it asks, its tickets aside (they're made of the rest). A game of guesses that says none of its own is the show's calls: what those ask is said here. */
 const askedOf = (s: Spec): any[] => ((s.ask ?? (kindOf(s) === "asks" ? [{ id: "calls", ask: "Two calls before each episode", answer: "calls", points: 1, asked: "each" }] : [])) as any[]).filter((q) => q.answer !== "ticket");
-export const asksOf = (s: Spec): BoardAsk[] => askedOf(s).map(askOf);
+export const asksOf = (s: Spec): BoardAsk[] => askedOf(s).map((q) => askOf(q, s));
 
 /** How many are on the block itself, of a long sheet. */
 const ASKS = 3;
@@ -316,7 +318,7 @@ function hold(s: Spec, se: BoardSeason, f: BoardFacts): Cell {
       return whole("team", { as: "places", tiles, start: play, lead: best ? "best count" : "start", beside });
     }
     const lead = best ? "best count" : sit ? `${play === 1 ? "plays" : "play"}${each}` : "on your team";
-    const beside = best ? { n: size, says: "on your team" } : sit ? { n: sit, says: sit === 1 ? "sits" : "sit" } : null;
+    const beside = best ? { n: size, says: "on your team" } : sit ? { n: sit, says: sit === 1 ? "sits" : "sit" } : s.get.order === "draw" && f.hat ? { n: f.hat, says: f.hat === 1 ? "stays in the hat" : "stay in the hat" } : null;
     return whole("team", { as: "team", each: size, play, best, priced: has(s.get.budget), ...(has(s.score?.captain) ? { captain: s.score.captain.times } : {}), lead, beside });
   }
   if (kind === "pick") {
@@ -424,7 +426,7 @@ function outCell(s: Spec, se: BoardSeason, f: BoardFacts): Cell | null {
   if (!w) return cell("Out is out", "none");
   if (has(w.from)) {
     const at = bare(f.phases?.[w.from.phase] ?? "");
-    return cell(at && !at.includes(" ") ? `Refill at ${at}` : "Refill later", "later");
+    return cell(`${at && !at.includes(" ") ? cap(at) : "Later"}: back to ${s.get.each ?? 1}`, "later");
   }
   if (w.replace === "whenShort") return cell("New when short", "short");
   if (w.replace === "windows") return cell("At set times", "new");

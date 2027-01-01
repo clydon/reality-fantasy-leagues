@@ -34,6 +34,7 @@ import { CategoryStrip, RotoPlaces } from "../sports/categories";
 import { aheadWords } from "@/lib/game/level-split";
 import { NightBars } from "./night-bars";
 import { saidOn } from "./story/reveal";
+import { DuelCard } from "./matchup/reveal-card";
 
 // The reveal's game slides (docs/design-round/l1-views-shape.md §6): a slide a game, every game in the page's order (each with its own
 // lineup, never only the first game's), then at a season's end a winner's slide a game and one "Your season". Full screen on Night;
@@ -167,6 +168,15 @@ export function GameSlide({
         <Kicker id={s.leagueId} name={name} tail={tail} />
         <Big>Your guesses</Big>
         <Answers list={saidOn(s).map((a) => ({ ...a, payoff: "", rule: null, also: undefined }))} />
+      </div>
+    );
+  // Head to head between two lineups on a show: the game itself, as its page has it. (The playoffs' news is the night's own, past who beat whom.)
+  if (s.duel)
+    return (
+      <div data-reveal-slide={s.leagueId}>
+        <Kicker id={s.leagueId} name={name} tail={tail} />
+        {s.note && <div className="-mt-1.5 mb-2"><Note>{s.note}</Note></div>}
+        <DuelCard d={s.duel} news={nt && m && !s.duel.match.soFar && !/^(you|your team) (beat|lost to|tied)/i.test(nt.head) ? cap(say(nt.head)) : null} />
       </div>
     );
   // Co-op (lane 4, A27): the couch's hearts, tonight's one emptying when nobody saw it coming, the night in words.

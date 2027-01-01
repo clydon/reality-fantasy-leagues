@@ -15,7 +15,7 @@ import { calledOf } from "../me";
 import { football, LEAGUE } from "../sports";
 import type { Trouble } from "../use-game";
 import { RoomLink } from "./link";
-import { listOf } from "./questions";
+import { listOf, pacedOf } from "./questions";
 import { Together } from "./together";
 import { menOf, type Man } from "./along";
 import { dealt, poolOf, written, type Pool } from "./trivia";
@@ -273,7 +273,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
   const start = useCallback(() => {
     const { facts, averages: a } = read.current;
     if (!facts || !mode) return;
-    link.send({ k: "start", ...(mode === "back" && listOf(facts, a)) });
+    link.send({ k: "start", ...(mode === "back" && listOf(facts, a, pacedOf(link, link.time()))) });
   }, [link, mode]);
   const rename = useCallback((m: Me) => link.rename(joiningOf(m, readRoom(code).key)), [link, code]);
   const hurt = facts?.injuries;

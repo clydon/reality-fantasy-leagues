@@ -9,6 +9,7 @@ const { answerMidgame, game, readAllAlong, windowOpenedAt, windowCall, db, world
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { changer, changesAt, COUCH_FAIR_FROM, tooLate } = jiti("../src/lib/sports/call-fair.ts");
+const { heldTo } = jiti("../src/lib/sports/mid-judge.ts");
 const [S, MIN] = [1000, 60_000];
 
 const me = { id: "alex", name: "Alex" };
@@ -144,10 +145,14 @@ test("a minute to answer: taken after the snap, before ESPN has it, it's kept wi
   db.calls.length = 0;
   assert.equal(await say(c, a, { live: true, moment: c.at + 8 * S, tapped: Date.now() - 2 * S }), "in", "nobody can know yet");
   assert.equal(tooLate(at(), 0, snap), true, "and as the play comes everybody does");
-  // The other one instead, long after: it would only be to have it back.
-  db.answers[0].answered_at = new Date(Date.now() - 45 * S);
-  assert.match(await say(c, b, { live: true, moment: c.at + 50 * S, tapped: Date.now() }), /in already/);
-  assert.equal(db.answers[0].answer, a);
+  // In time, and the other one instead after it: taken, since nobody can know yet, and what counts is what it was (mid-judge.ts heldTo).
+  db.answers = [];
+  db.calls.length = 0;
+  assert.equal(await say(c, a, { live: true, moment: c.at + 8 * S, tapped: Date.now() - 12 * S }), "in");
+  assert.equal(await say(c, b, { live: true, moment: c.at + 50 * S, tapped: Date.now() }), "in");
+  assert.equal(db.answers[0].answer, b);
+  const counts = heldTo({ at: c.at }, { ...db.answers[0], t: at() }, snap, "football/nfl");
+  assert.deepEqual([counts.answer, tooLate(counts.t, 0, snap)], [a, false]);
   // With the play in, there's no answering it at all.
   db.answers = [];
   world.plays = upTo(snap + 1);

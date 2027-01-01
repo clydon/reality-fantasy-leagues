@@ -678,7 +678,8 @@ function endedBy(v: Pick<GameView, "table"> & Partial<Pick<GameView, "categories
   // A tie counts half, as the season's graph counts it.
   const worth = (r: { wins: number; ties: number }) => num(r.wins + r.ties / 2);
   if (v.categories?.by === "categories" && b) return next ? `${won} · ${worth(a)} categories to ${first(them.name)}'s ${worth(b)}` : `${won} · ${worth(b)} categories to your ${worth(a)}`;
-  return `${won} · you went ${a.wins}–${a.losses}${a.ties ? `–${a.ties}` : ""}`;
+  if (v.categories?.by === "categories") return `${won} · you went ${a.wins}–${a.losses}${a.ties ? `–${a.ties}` : ""}`;
+  return `${won} · you won ${a.wins}, lost ${a.losses}${a.ties ? `, tied ${a.ties}` : ""}`;
 }
 
 /** A week of picks: picked, then right of settled, then the place once nothing seen is held, then the end. */

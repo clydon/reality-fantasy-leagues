@@ -164,7 +164,7 @@ export type SpecScore =
    *  wrong answer, or none, to a question `livesOn` names, else every one asked each episode about it alone, costs one; out at
    *  none). A11 part 3: co-op (rank.by "coop"), the lives the couch's together, a night costing one unless enough of you saw it
    *  coming (`saves`: one right answer among you, most of those who answered, all of them; COOP's default one). */
-  | { by: "answers"; parlays?: SpecParlay[]; lives?: number; livesOn?: string[]; saves?: "one" | "most" | "all"; bank?: SpecBank }
+  | { by: "answers"; parlays?: SpecParlay[]; lives?: number; livesOn?: string[]; saves?: "one" | "third" | "most" | "all"; bank?: SpecBank }
   /** A12 part 1: a game in stages, scored by its stages (its overall). */
   | { by: "stages" }
   /** sports: the Sport's stat keys -> points */
@@ -234,6 +234,9 @@ export interface SpecRank {
   odd?: "median" | "bye";
   /** A night nobody scores: counts for nobody (MATCHUPS' default) or ties everyone. */
   quiet?: "skip" | "tie";
+  /** A level game on points: half a win each (MATCHUPS' default, every league made before the dial) or to whoever has more points this
+   *  season (NEW_TIE, a league made from now on). */
+  tie?: "half" | "season";
   /** A11 part 5, teams of players: the couch split into `of` teams (2 to 6) that score together, each of you playing your own game;
    *  drawn at the game's start or chosen before it (TEAMS' defaults: drawn, the mean, the smallest team); "group" is part 5c's. */
   teams?: { of: number; made?: "draw" | "choose" | "group"; score?: "sum" | "mean"; unplaced?: "smallest" | "none"; names?: string[] };
@@ -768,7 +771,9 @@ export interface SpecContext {
   /** The scoring groups' labels (a format's eventCategories). */
   groups?: string[];
   /** The show's moments (rulebook-moments.js momentsFor, or a format's events). */
-  moments?: { id: string; label?: string; asks?: string; defaultPoints?: number | { exclusive: number; shared: number }; answeredBy?: "research" | "league"; auto?: boolean; off?: boolean }[];
+  moments?: { id: string; label?: string; asks?: string; defaultPoints?: number | { exclusive: number; shared: number }; answeredBy?: "research" | "league"; auto?: boolean; off?: boolean; /** It's part of something that's on every episode, by the show's rules. */ each?: boolean }[];
+  /** How often things happen on the show, by its seasons gone by (lib/game/show-often.ts); null where there's nothing to go by. Start a game's alone. */
+  often?: import("../show-often").Often | null;
   /** The sport's stat keys (the Sport's, on the sports branch); a label is a singular noun ("home run"); `place`: its value is a
    *  place (golf's POS), scored only by place. */
   stats?: ({ key: string; label?: string; place?: boolean } | string)[];
@@ -795,7 +800,8 @@ export interface SpecContext {
   /** Who settles the show's calls: its results, or (a talk show) the couch, whose word only a league's own keeps. */
   calls?: "results" | "couch";
   /** The season's rulebook's phases, in order (its blocks' season.phases): a phase start is one of them, never the first. */
-  phases?: { id: string; name?: string }[];
+  /** `merge`: everybody's on their own from it on, and a jury starts. */
+  phases?: { id: string; name?: string; merge?: true }[];
   /** The show's secret roles (its secretRole twists': ["Traitor", "Faithful"]): a role settles only if it's one (A6). */
   roles?: string[];
   /** false when nobody on the show is in a group (its cast has none): no group answers (A6). */
@@ -1175,6 +1181,7 @@ export const MAX_IR: number;
 export const GROUP_SLOTS: GroupSlots;
 /** A10 part 2: a pool's most lives, buybacks, mulligans and a buyback's most cost; a buyback's and a second pick's defaults. */
 export const MAX_LIVES: number;
+export const MAX_COOP_LIVES: number;
 export const MAX_BUYBACKS: number;
 export const MAX_MULLIGANS: number;
 export const MAX_BUYBACK_COST: number;
@@ -1188,7 +1195,7 @@ export const POOL_END: { oneLeft: "ends" | "plays"; allOut: "points" | "share" |
  *  defaults ANSWERS_END); null for a game of questions with none of them, or any other game. */
 export const ANSWERS_END: { oneLeft: "ends" | "plays"; allOut: "points" | "share" | "back" };
 /** A11 part 3: a co-op game's default for who saves a night (one of you seeing it coming). */
-export const COOP: { saves: "one" | "most" | "all" };
+export const COOP: { saves: "one" | "third" | "most" | "all" };
 export interface AnswerParts {
   race: { to: number } | null;
   cuts: { at: { every: number } | { episode: number } | { phase: string }; out: number | "half"; tie: "keep" | "all"; quiet: "cut" | "skip" }[];
@@ -1198,7 +1205,7 @@ export interface AnswerParts {
   oneLeft: "ends" | "plays" | null;
   allOut: "points" | "share" | "back" | null;
   /** A11 part 3: co-op (rank.by "coop" with lives: the couch's together), who saves a night; null otherwise. */
-  coop: { saves: "one" | "most" | "all" } | null;
+  coop: { saves: "one" | "third" | "most" | "all" } | null;
   /** A11 part 4b: head to head (rank.by "matchups"), as matchupParts reads it; null otherwise. */
   matchups: MatchupParts | null;
   /** A11 part 5: teams of players, as teamParts reads them; null otherwise. */
@@ -1240,10 +1247,13 @@ export interface HandicapParts {
 export function handicapParts(spec: GameSpec | SpecInput | null | undefined): HandicapParts | null;
 /** A11 part 4: head to head's defaults (the one the round robin leaves out plays the median; a night nobody scores counts for
  *  nobody), the playoffs' most, and how many rounds the top `teams` take, one an episode. */
-export const MATCHUPS: { odd: "median" | "bye"; quiet: "skip" | "tie" };
+export const MATCHUPS: { odd: "median" | "bye"; quiet: "skip" | "tie"; tie: "half" | "season" };
+/** How a level game is settled in a league made from now on, and what writes it into one as it's made. */
+export const NEW_TIE: "half" | "season";
+export function newTies<T>(spec: T): T;
 export const MAX_PLAYOFF_TEAMS: number;
-/** The rank keys that are head to head's: playoffs, odd, quiet. */
-export const MATCHUP_KEYS: readonly ("playoffs" | "odd" | "quiet")[];
+/** The rank keys that are head to head's: playoffs, odd, quiet, tie. */
+export const MATCHUP_KEYS: readonly ("playoffs" | "odd" | "quiet" | "tie")[];
 export function playoffRounds(teams: number): number;
 /** L4 part 1b: how many categories a game compares; a categories game's ranks; a spec's categories (null when it has none). */
 export const MAX_CATEGORIES: number;
@@ -1272,6 +1282,8 @@ export function squaresParts(spec: GameSpec | SpecInput | null | undefined): Squ
 export interface MatchupParts {
   odd: "median" | "bye";
   quiet: "skip" | "tie";
+  /** A level game: half a win each, or to whoever has more points this season. */
+  tie: "half" | "season";
   /** `from`: its first round when the spec says it, else null (the game's last `rounds` episodes). */
   playoffs: { teams: number; rounds: number; from: number | null } | null;
 }

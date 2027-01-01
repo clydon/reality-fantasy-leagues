@@ -764,6 +764,24 @@ export function useSeasonGame(seasonId: string, couchId: string | null, leagueId
   });
 }
 
+/** Head to head: every game of one episode whole, yours first (GET .../matchups): who each of them started and what for. Your own next and last come with the game
+ *  itself (GameView.h2h); this is the page's arrows, and anybody else's. */
+const matchupsOf = (seasonId: string, couchId: string | null, leagueId: string, n: number) => ({
+  queryKey: ["new-design", "matchups", seasonId, couchId, leagueId, n],
+  queryFn: () => get<{ games: import("@/lib/game/h2h/match").MatchRead[] }>(`/api/seasons/${seasonId}/matchups?game=${encodeURIComponent(leagueId)}&ep=${n}${couchId ? `&couch=${encodeURIComponent(couchId)}` : ""}`),
+  staleTime: 60_000,
+});
+export const useMatchups = (seasonId: string, couchId: string | null, leagueId: string, n: number | null, enabled = true) =>
+  useQuery({ ...matchupsOf(seasonId, couchId, leagueId, n ?? 0), enabled: enabled && !!seasonId && n !== null });
+/** The ones an arrow away, asked for before they're tapped. */
+export function useMatchupsNear(seasonId: string, couchId: string | null, leagueId: string, near: number[]) {
+  const client = useQueryClient();
+  const key = near.join();
+  useEffect(() => {
+    for (const n of key ? key.split(",").map(Number) : []) void client.prefetchQuery(matchupsOf(seasonId, couchId, leagueId, n));
+  }, [client, seasonId, couchId, leagueId, key]);
+}
+
 /** One game with its lineup the one open ahead of your locked week, on the team as you've seen it (GET .../games?only=&ahead=blind; E3,
  *  BACKLOG 448): read once a seat behind opens that lineup to set it without spoilers. */
 export function useSeasonGameAhead(seasonId: string, couchId: string | null, leagueId: string, enabled: boolean) {
@@ -1317,6 +1335,7 @@ export function useAfterSave() {
       Promise.all([
         client.invalidateQueries({ queryKey: HOME_KEY }),
         client.invalidateQueries({ queryKey: ["new-design", "games"] }),
+        client.invalidateQueries({ queryKey: ["new-design", "matchups"] }),
       ]),
     [client]
   );
@@ -1660,7 +1679,7 @@ export const replace = {
 export function useAfterReplace() {
   const client = useQueryClient();
   return useCallback(
-    () => Promise.all([["new-design", "waivers"], HOME_KEY, ["new-design", "games"], ["new-design", "game"], ["new-design", "replacements"], ["new-design", "bs2"], ["new-design", "board"]].map((queryKey) => client.invalidateQueries({ queryKey }))),
+    () => Promise.all([["new-design", "waivers"], HOME_KEY, ["new-design", "games"], ["new-design", "game"], ["new-design", "matchups"], ["new-design", "replacements"], ["new-design", "bs2"], ["new-design", "board"]].map((queryKey) => client.invalidateQueries({ queryKey }))),
     [client]
   );
 }
@@ -4369,7 +4388,7 @@ export function useMidCalls(couchId: string | null, league: string, event: strin
     queryKey: midKey(couchId, league, event),
     queryFn: () => {
       const m = at?.() ?? null;
-      return get<{ calls: MidCall[] }>(`/api/sports/midgame?couch=${couchId}&league=${encodeURIComponent(league)}&event=${encodeURIComponent(event)}${m != null ? `&at=${Math.round(m)}` : ""}`);
+      return get<{ calls: MidCall[] }>(`/api/sports/midgame?couch=${couchId}&league=${encodeURIComponent(league)}&event=${encodeURIComponent(event)}${m != null ? `&at=${Math.round(m)}` : ""}&v=2`);
     },
     enabled: !!couchId && league.startsWith("football/") && o.on !== false,
     staleTime: 10_000,
@@ -4394,7 +4413,7 @@ export function useAnswerMidgame(couchId: string | null, league: string, event: 
   const client = useQueryClient();
   return useCallback(
     (body: MidAnswer, o: { ago?: number; had?: boolean } = {}): { key: string; done: Promise<MidCall> } => {
-      const { key, done } = outbox.put({ kind: "mid", slot: `mid:${couchId}:${event}:${body.play}`, url: `/api/sports/midgame?couch=${couchId}`, body: { league, event, ...body, ...(!body.live && placeWaits(event) ? { stopped: true } : {}) }, first: body.live ? null : placeFirst(event), stands: !!o.had, ago: o.ago, note: { couchId, event, bet: body.bet ?? null } });
+      const { key, done } = outbox.put({ kind: "mid", slot: `mid:${couchId}:${event}:${body.play}`, url: `/api/sports/midgame?couch=${couchId}`, body: { league, event, v: 2, ...body, ...(!body.live && placeWaits(event) ? { stopped: true } : {}) }, first: body.live ? null : placeFirst(event), stands: !!o.had, ago: o.ago, note: { couchId, event, bet: body.bet ?? null } });
       return {
         key,
         done: done.then((r) => {

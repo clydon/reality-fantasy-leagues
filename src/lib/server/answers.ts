@@ -876,6 +876,9 @@ function sheetWords(seasonId: string, sports?: string | null): Promise<SheetWord
   return said;
 }
 
+/** A question about "this episode" says which one it is: "A hidden idol played in Episode 7?". */
+const askedOfOne = (ask: string, n: number | null, w: SheetWords): string => (n ? ask.replace(/ this episode\?$/, ` in ${w.names?.[n]?.long ?? `${w.word} ${n}`}?`) : ask);
+
 const lateOf = (a: AnswerRow) => (a.cameLate ? { late: true as const } : {});
 
 async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | null, words = sheetWords(r.seasonId, sports)): Promise<GameQuestions> {
@@ -1111,10 +1114,11 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     if (n > seenUpTo) continue;
     for (const g of fg.offered) if (!groups.some((x) => x.id === g.id)) groups.push({ id: g.id, name: g.name, photo: null });
   }
+  const said = await words;
   return {
     leagueId: h.game.leagueId,
     episode,
-    questions: out,
+    questions: out.map((q) => ({ ...q, ask: askedOfOne(q.ask, q.asked === "once" ? null : q.episode, said) })),
     points,
     bank: bank ? bankView(bank, points, held, covered, stored, graded.earned, me, StateLogic.SpoilerLogic.latestWithResults(view), episode) : null,
     covered: bank?.bonus ? Object.fromEntries(graded.earned.get(`${Spec.BONUS_LINE}|${episode}`) ?? []) : null,
@@ -1128,7 +1132,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     // Step C2 part 4c: a draft's own questions, where its knockouts or head to head ended it.
     ended: r.walk || r.lines ? endedAt(view) : null,
     coop: r.walk?.coop ?? null,
-    ...(await words),
+    ...said,
   };
 }
 

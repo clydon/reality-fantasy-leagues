@@ -1,5 +1,6 @@
 import { keptPlays } from "./final";
 import { byWords, callKindOf, callOptions, makeWords, nextDrive, pluralOf, type MakeAsk } from "./make-game";
+import { quickCame, quickOf } from "./quick";
 import type { Play } from "./sport";
 import { statBy, windowCall, windowDecidedAt, windowFirst, windowOpenedAt, type PlayWindow } from "./window";
 
@@ -43,6 +44,11 @@ const upTo = (plays: Play[], at: number, make: MakeAsk) => {
 export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide[], people: Record<string, { team: string | null }> = {}, league = "football/nfl"): CallView {
   const seen = upTo(plays, at, make);
   const last = seen[seen.length - 1];
+  const quick = quickOf(make.part?.asks);
+  if (quick) {
+    const { chip: _, ...says } = quick.sport.says(quick.a, make.ofName ?? "", seen, sides);
+    return { ...says, team: quick.a.team ?? null, person: quick.a.who ? bare(quick.a.who) : null, track: null };
+  }
   const text = makeWords(league, make).sentence;
   const kind = callKindOf(text);
   const a = make.part?.asks;
@@ -116,6 +122,8 @@ export function standingOf(make: MakeAsk, plays: Play[], over: boolean): Standin
   const w = make.part;
   const real = plays.filter((p) => !p.final);
   if (!w) return { answer: null, at: null, now: null, both: null };
+  const quick = quickCame(w, real, over);
+  if (quick) return { ...quick, now: null, both: null };
   const kept = keptPlays(real);
   const ended = over || partEnded(real, w);
   const call = windowCall(kept, w, ended, { kicks: "FGA", punts: "PUNT" });
@@ -154,8 +162,10 @@ export function resultOf(v: CallView, make: MakeAsk, s: Standing, sides: ViewSid
   const side = (id: string | null) => sides.find((x) => x.id === id)?.short ?? "";
   const yes = s.answer === "yes";
   const a = make.part?.asks;
-  const what =
-    s.answer === "off"
+  const quick = s.answer && s.answer !== "off" ? quickOf(a) : null;
+  const what = quick
+    ? quick.sport.result(quick.a, make.ofName ?? "", s.answer!, sides)
+    : s.answer === "off"
       ? a?.kind === "more" || a?.kind === "outscores"
         ? "Level: it counts for nobody"
         : "It counts for nobody"
@@ -181,6 +191,8 @@ export function resultOf(v: CallView, make: MakeAsk, s: Standing, sides: ViewSid
 export function chipOf(make: MakeAsk, v: CallView, sides: ViewSide[]): string {
   const a = make.part?.asks;
   const team = sides.find((s) => s.id === v.team)?.short ?? make.ofName ?? "";
+  const quick = quickOf(a);
+  if (quick) return quick.sport.says(quick.a, make.ofName ?? "", [], sides).chip;
   if (a?.kind === "total") return a.of ? `${make.ofName} to ${a.to}` : `${a.to} points in all`;
   if (a?.kind === "scores") return a.team ? `${team} to score${make.part?.to.kind === "unit" ? "" : " again"}` : "TD by halftime";
   if (a?.kind === "more") return a.of.map((x) => x.name).join(" or ");

@@ -705,7 +705,7 @@ function Beats({
   // The picks it ends on, and the ones done with: picked, or left for later.
   const [came] = useState(() => Date.now());
   const [picked, setPicked] = useState<string[]>([]);
-  type Beat = { key: string; node: ReactNode; action?: ReactNode; pick?: PickToMake };
+  type Beat = { key: string; node: ReactNode; action?: ReactNode; pick?: PickToMake; duel?: boolean };
   const finale = !!r?.out.some((o) => finishedAs(o));
   const night: Beat[] = r
     ? [
@@ -766,7 +766,7 @@ function Beats({
                 const key = (x: typeof s) => x.lineup?.starters.map((y) => `${y.name}:${y.points}`).join("|") ?? "";
                 const first = key(s) ? all.slice(0, i).find((x) => key(x) === key(s) && x.night) : undefined;
                 const same = first && s.night ? (first.name ?? first.lineup?.gameName ?? null) : null;
-                return { key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} same={same} league={league} episode={episodeName} ends={podiums.some((p) => p.leagueId === s.leagueId)} card={cards?.leagues.has(s.leagueId) ? { seasonId: cards.seasonId, couchId: cards.couchId } : null} /> };
+                return { key: `slide-${s.leagueId}`, duel: !!s.duel, node: <GameSlide s={s} n={r.episode} same={same} league={league} episode={episodeName} ends={podiums.some((p) => p.leagueId === s.leagueId)} card={cards?.leagues.has(s.leagueId) ? { seasonId: cards.seasonId, couchId: cards.couchId } : null} /> };
               }),
               ...onceEach(r.predictions).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // Games that end here: a winner's slide a game (every kind), then all of them in one when there's more than one.
@@ -845,13 +845,19 @@ function Beats({
   }, [cameOn]);
 
   const opening = beats[at].key === "open" && !!art?.artUrl;
-  const lined = beats[at].key === "yours" || !!pick;
+  // (A head to head's slide is longer than a screen and has its own to open, so it scrolls; a tap anywhere else on it still goes on.)
+  const duel = !!beats[at].duel;
+  const lined = beats[at].key === "yours" || !!pick || duel;
   const Stage = (lined ? "div" : "button") as ElementType;
   // Your night's stage is another element: the keys carry on across it.
   const keyed = useRef(false);
   useEffect(() => {
     if (keyed.current) stage.current?.focus({ preventScroll: true });
   }, [lined]);
+  // Each from its top, whatever the one before it was scrolled to.
+  useEffect(() => {
+    if (stage.current) stage.current.scrollTop = 0;
+  }, [at]);
   return (
     <>
       {art?.artUrl && (
@@ -915,7 +921,7 @@ function Beats({
           keyed.current = false;
           swipe.current = { x: e.clientX, y: e.clientY };
           // Its end lands here even if the finger slides off the stage. (A line's tap is the line's.)
-          if (!pick && !(e.target as Element).closest?.("[data-night-line]")) e.currentTarget.setPointerCapture?.(e.pointerId);
+          if (!pick && !(e.target as Element).closest?.("[data-night-line], [data-reveal-duel] button")) e.currentTarget.setPointerCapture?.(e.pointerId);
         }}
         onPointerUp={(e: PointerEvent<HTMLElement>) => {
           const from = swipe.current;
@@ -944,16 +950,16 @@ function Beats({
             swiped.current = false;
             return;
           }
-          if (pick || (e.target as Element).closest?.("button[data-night-line]")) return;
+          if (pick || (e.target as Element).closest?.("button[data-night-line], [data-reveal-duel] button")) return;
           // At the left, back one; with nothing before it (or from the keyboard, which has no place), on, as anywhere else.
           const box = e.currentTarget.getBoundingClientRect();
           if (e.detail > 0 && e.clientX - box.left < box.width * BACK_ZONE && (at > 0 || onPrev)) back();
           else on();
         }}
-        className={`flex min-h-0 flex-1 touch-pan-y flex-col px-4 text-left ${beats[at].pick ? "overflow-y-auto" : "overflow-hidden"} ${beats[at].key === "open" ? "justify-end pb-6" : beats[at].key === "lineup" || /^(slide|winner|season|yours|together|pick)/.test(beats[at].key) ? "justify-start pt-6" : "justify-center"}`}
+        className={`flex min-h-0 flex-1 touch-pan-y flex-col px-4 text-left ${beats[at].pick || duel ? "overflow-y-auto" : "overflow-hidden"} ${beats[at].key === "open" ? "justify-end pb-6" : beats[at].key === "lineup" || /^(slide|winner|season|yours|together|pick)/.test(beats[at].key) ? "justify-start pt-6" : "justify-center"}`}
       >
         <div key={beats[at].key} data-beat={beats[at].key} aria-busy={(!r && !error) || undefined} className="nd-beat w-full">
-          {beats[at].key.startsWith("slide-") ? <Fitted>{beats[at].node}</Fitted> : beats[at].node}
+          {beats[at].key.startsWith("slide-") && !duel ? <Fitted>{beats[at].node}</Fitted> : beats[at].node}
         </div>
       </Stage>
       {/* What's here comes up under a thumb that's tapping through: the second of a double tap isn't for it. */}

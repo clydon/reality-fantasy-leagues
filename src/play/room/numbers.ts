@@ -4,6 +4,7 @@
 import { BASE } from "../base";
 import type { Asked } from "../alone";
 import type { PointCall } from "../../lib/sports/call-points";
+import { quickOf } from "../../lib/sports/quick";
 import type { Play, Stats } from "../../lib/sports/sport";
 import type { Side } from "../../new/sports/live-strip";
 import type { Facts } from "../facts";
@@ -148,8 +149,12 @@ export function behindOf(a: Asked, n: Numbers, facts: Facts, plays: Play[]): Beh
   const [w, today] = [a.q.make.part?.asks, todayOf(plays, facts.sides)];
   const done = (x: Omit<Behind, "rows">, rows: Row[]): Behind | null => ((full) => (full.length ? { ...x, rows: full } : null))(rows.filter((r): r is Behind["rows"][number] => r[1] != null && r[2] != null));
   const [N, T] = [(s: Side) => n.teams[s.id], (s: Side) => today[s.id]];
+  // A quick one: only where it's whether a side scores, or which does first. How often a drive gets to midfield, or starts with a throw, isn't in the file.
+  const quick = quickOf(w);
+  if (quick && quick.sport.about(quick.a) !== "score") return null;
+  if (a.q.kind === "football-how") return null;
   // One team's next drive, or whether they score again: how often they do, against how often this side stops one.
-  if (a.q.team && w?.kind === "scores" && !a.q.people.length) {
+  if (a.q.team && (w?.kind === "scores" || quick) && !a.q.people.length) {
     const us = facts.sides.find((s) => s.id === a.q.team);
     const them = facts.sides.find((s) => s !== us);
     if (!us || !them || !N(us) || !N(them)) return null;
@@ -213,7 +218,7 @@ export interface KindRow {
   /** Everybody else's, in a hundred; null where nobody else has answered one. */
   them: number | null;
 }
-const KIND = (a: Asked) => ((w) => (w?.kind === "more" ? "Who has more?" : w?.kind === "total" ? (w.of ? "Does he get there?" : "How many points?") : !w || w.kind === "outscores" ? "Who scores?" : "Will they score?"))(a.q.make.part?.asks);
+const KIND = (a: Asked) => ((w, quick = quickOf(w)) => (quick ? { score: "Who scores?", player: "Does he get there?", drive: "What do they do with it?" }[quick.sport.about(quick.a)] : w?.kind === "more" ? "Who has more?" : w?.kind === "total" ? (w.of ? "Does he get there?" : "How many points?") : !w || w.kind === "outscores" ? "Who scores?" : "Will they score?"))(a.q.make.part?.asks);
 /** Right so far, and by what was asked, beside everybody else. The computers aren't anybody. */
 export function byKind(calls: PointCall[], asked: Asked[]): { all: KindRow; kinds: KindRow[] } {
   const rows = new Map<string, { right: number; of: number; r: number; n: number }>();

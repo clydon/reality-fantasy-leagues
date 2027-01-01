@@ -10,6 +10,7 @@
 //        and --join=<out>,<out> adds them up
 //        --friend=6: somebody else on the couch joins the game before Episode 6, from Episode 1: when they're first in its matchups, and that no game the
 //        person has seen moved (a friend who joins once the keenest is at the finale: --friend=<its number + 1>)
+//        --with-captain=2: a league that has one, a new one each episode as it comes from Extras (without it there's none, as in every league till somebody adds it)
 //        --captain=2: what a captain counting that many times would do to every game's score, chosen four ways (nobody's lineup changes)
 //   node scripts/dev-test/h2h-ties.js --db=restore_<name> --copied      the copy's own head to head games, each only as far as its people have seen it
 //
@@ -29,11 +30,13 @@ url.pathname = `/${arg("db")}`;
 process.env.AUTH_DATABASE_URL = url.toString();
 const S = require("../../src/lib/game/state-logic.js");
 const C = require("../../src/lib/game/start-gallery/index.js");
+const G = require("../../src/lib/game/game-spec/index.js");
 /** Seasons somebody here is partway through: not even their counts. */
 const NEVER = new Set(["the-traitors-2:3", "the-challenge:42", "below-deck:13"]);
 /** `--tag=x`: a second run beside the first, its rows its own. */
 const COUCH = `ZT h2h ${arg("tag", "ties")}`;
 const WHO = `zt_h2h${arg("tag", "t")}`;
+const MORE = ["Una", "Ned", "Tess", "Gil", "Nell", "Cal"];
 const log = console.log;
 console.log = (...a) => (/^\[/.test(String(a[0])) ? undefined : log(...a));
 
@@ -53,6 +56,8 @@ function gamesOf(state) {
   };
   const out = [];
   const sofar = new Map();
+  const gone = new Map(state.castaways.map((c) => [c.id, state.episodes.find((e) => e.id === c.exitEpisodeId)?.number ?? Infinity]));
+  let nights = 0;
   /** What each castaway has made before this episode, and who each seat's captain was the episode before. */
   const known = new Map();
   const capBefore = new Map();
@@ -87,16 +92,23 @@ function gamesOf(state) {
       const withCaptain = Object.fromEntries(CAPTAINS.map((k) => [k, { points: [round(g.aPoints + extra(ca[k])), round(g.bPoints + extra(cb[k]))], same: !!ca[k] && ca[k] === cb[k] }]));
       const sum = (l) => round(l.reduce((t, x) => t + x, 0));
       const top = (s) => Math.max(...s.of(s.start), -99);
+      // "On paper" before it locks (the drawing's model.ts, onPaper): points a night so far, yours the ones you're starting, theirs their best, as many; from each of
+      // the two seats, then as anybody else sees it. To a whole point; null before Episode 3.
+      const nightly = (ids) => ids.map((x) => known.get(x) ?? 0);
+      const most = (s) => nightly(s.team.filter((x) => gone.get(x) >= wk.number)).sort((x, y) => y - x).slice(0, s.start.length);
+      const by = (x, y) => Math.round(Math.abs(sum(x) - sum(y)) / nights + 1e-9);
+      const paper = wk.number < 3 || !nights || !a.start.length || !b.start.length ? null : { own: [by(nightly(a.start), most(b)), by(nightly(b.start), most(a))], others: by(most(a), most(b)) };
       out.push({
         n: wk.number, left: state.castaways.filter((c) => { const e = state.episodes.find((x) => x.id === c.exitEpisodeId); return !e || e.number >= wk.number; }).length,
         tie: g.result === "tie", quiet: wk.quiet, same: a.start.length === b.start.length && a.start.every((x) => b.start.includes(x)),
         points: [g.aPoints, g.bPoints], bench: [sum(a.bench.map((x) => p.get(x) ?? 0)), sum(b.bench.map((x) => p.get(x) ?? 0))], best: [top(a), top(b)],
-        withCaptain,
+        withCaptain, paper,
         season: [round(sofar.get(g.a) ?? 0), round(sofar.get(g.b) ?? 0)], before: [last.get(g.a) ?? 0, last.get(g.b) ?? 0], sizes: [a.team.length, b.team.length],
       });
     }
     for (const [id, x] of capNow) capBefore.set(id, x);
     for (const [id, x] of p) known.set(id, round((known.get(id) ?? 0) + x));
+    nights++;
     last = new Map();
     for (const g of wk.games) for (const [id, x] of [[g.a, g.aPoints], [g.b, g.bPoints]]) {
       if (!id) continue;
@@ -137,6 +149,9 @@ function tell(name, all) {
   const row = { games: all.length, ties: ties.length, "the same starters": ties.filter((g) => g.same).length, "nobody scored": ties.filter((g) => g.quiet).length, "8 or fewer left": `${late.filter((g) => g.tie).length} of ${late.length}` };
   for (const [k, f] of Object.entries(RULES)) row[k] = ties.filter((g) => ((x) => x[0] === x[1])(f(g))).length;
   log(`${name}: ${JSON.stringify(row)}`);
+  const on = all.filter((g) => g.paper);
+  const tally = (l) => `even ${l.filter((x) => !x).length} of ${l.length} (${[...new Set(l)].sort((x, y) => x - y).map((k) => `${k}: ${l.filter((x) => x === k).length}`).join(", ")})`;
+  if (on.length) log(`  on paper, from Episode 3: in your own game ${tally(on.flatMap((g) => g.paper.own))}; in somebody else's ${tally(on.map((g) => g.paper.others))}`);
   if (!name.startsWith("all")) return;
   // Every game again with a captain: how many end level, and of today's ties, how many it settles.
   for (const k of CAPTAINS) {
@@ -206,13 +221,29 @@ function tell(name, all) {
         if (r.status !== 200) throw new Error(`${method} ${path.replace(/[0-9a-f-]{36}/g, "…")} ${r.status} ${json?.error ?? ""}`);
         return json;
       };
-      const spec = structuredClone(base);
+      let spec = structuredClone(base);
       if (arg("playoffs")) spec.rank.playoffs = Number(arg("playoffs")) ? { teams: Number(arg("playoffs")) } : null;
       if (arg("replace")) spec.extras.waivers.replace = arg("replace");
       if (arg("odd")) spec.rank.odd = arg("odd");
+      if (arg("with-captain")) spec = G.withCaptain(G.fullSpec(spec), Number(arg("with-captain")));
       spec.span = { from: 1, to: null };
-      const made = await ask("POST", `/api/seasons/${season.id}/start?couch=${couch}`, { spec, name: "Head to head", bots: Number(arg("bots", "5")), level: "normal", tell: false, pace: "own" });
+      const made = await ask("POST", `/api/seasons/${season.id}/start?couch=${couch}`, { spec, name: "Head to head", bots: Math.min(5, Number(arg("bots", "5"))), level: "normal", tell: false, pace: "own" });
       const league = made.leagueId;
+      // (A game takes five bots: past that, seats as its friends' would be, played by the same hand.)
+      const extra = MORE.slice(0, Math.max(0, Number(arg("bots", "5")) - 5));
+      if (extra.length) {
+        const s = S.migrateLeagueState((await q("SELECT state FROM leagues WHERE id = $1", [league]))[0].state);
+        const from = s.players.find((p) => p.automated).lateJoin.startEpisode;
+        for (const name of extra) {
+          const p = Object.assign(S.addPlayer(s, name, { automated: true }), { active: true, botLevel: "solid", lateJoin: { startEpisode: from, catchingUp: true, seenThrough: from - 1 } });
+          const pool = S.GhostLogic.draftPool(s, from, false).map((x) => [rnd(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+          const no = S.GhostLogic.pickTeam(s, p.id, pool.slice(0, S.GhostLogic.teamSize(s)));
+          if (no) throw new Error(`${name}: ${no}`);
+        }
+        // (In the matchups from the start with everybody else: kept again on the next write.)
+        delete s.matchupSeats;
+        await q("UPDATE leagues SET state = $2 WHERE id = $1", [league, s]);
+      }
       const total = new Map();
       const views = [];
       const view = async () => (await ask("GET", `/api/seasons/${season.id}/games?only=${league}&couch=${couch}`)).games[0];

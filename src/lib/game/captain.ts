@@ -6,6 +6,9 @@ import type { LineupWeek } from "./game-view";
 
 export type CaptainRule = NonNullable<GameTwists["captain"]>;
 
+/** How many times over, as a person reads it: 2, 1½. */
+export const timesSay = (x: number): string => (Number.isInteger(x) ? String(x) : Number.isInteger(x * 2) ? `${Math.floor(x) || ""}½` : String(x));
+
 /** Who can't be captain this time: last time's, in a game where nobody is twice in a row, while there's anybody else of `ids`. */
 export const restingOf = (ids: readonly string[], cap: Pick<CaptainRule, "rests">): string | null => (cap.rests && ids.length > 1 && ids.includes(cap.rests) ? cap.rests : null);
 

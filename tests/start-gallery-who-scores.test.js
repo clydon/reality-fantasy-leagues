@@ -15,7 +15,7 @@ const plays = size.controls.find((k) => k.id === "plays");
 const many = size.controls.find((k) => k.id === "n");
 const gameOf = (id) => C.baseSpec(C.baseById(id), { from: pg.from, to: null }, pg);
 
-test("scored by moments: everyone counts is your best N of N, read back as everyone; the other ways one less than the team", () => {
+test("scored by moments: everyone counts is your best N of N, read back as everyone; the other ways as many as played, or one less than the team", () => {
   for (const id of ["fantasy", "bestball", "guillotine"]) {
     const s = gameOf(id);
     const each = s.get.each;
@@ -26,8 +26,8 @@ test("scored by moments: everyone counts is your best N of N, read back as every
     assert.ok(C.check(all, pg).ok, `${id}: everyone counting plays`);
     for (const v of ["best", "start"]) {
       const t = C.setControl(s, "size", "plays", v, pg);
-      // The way it is already, tapped again, leaves how many as they were (it used to put them back to one less than the team).
-      assert.deepEqual(t.count, plays.read(s) === v ? s.count : { [v]: each - 1 }, `${id} ${v}`);
+      // However many it was: play three, or your best three.
+      assert.deepEqual(t.count, plays.read(s) === v ? s.count : { [v]: plays.read(s) === "all" ? each - 1 : s.count.start ?? s.count.best }, `${id} ${v}`);
       assert.equal(plays.read(t), v);
       assert.equal(many.when(t), true);
       assert.ok(C.check(t, pg).ok, `${id} ${v} plays`);

@@ -332,7 +332,7 @@ test("the Rules sheet (game-rules.ts, describeSpec since A2) says what it always
     "Most right calls by the finale wins.",
   ]);
   assert.deepEqual(sheet("weekly-bingo", (s) => S.updateSettings(s, "endEpisode", 1)), [
-    "No draft, no team. Every show you get a new bingo card: eight things that might happen, the middle one free.",
+    "No draft, no team. Every show you get a new bingo card: nine things that might happen.",
     "Tick a square when it happens. Three in a row, down or across makes a line.",
     "A square counts once the couch agrees it happened: two of you ticking it, or saying so, settles it.",
     // G3 part 3b (part 3a's Noticed): a game that stops before the finale is won by its end.

@@ -109,7 +109,7 @@ export function raceWords(m: RaceMeasure, per: string, alone: boolean): { captio
  *  tournaments, `names`). */
 export function seasonRaceOf(o: {
   episodes: number[];
-  rows: Record<string, { episode: number; points: number | null; total: number | null; result?: { r: "W" | "L" | "T" }; won?: boolean }[]>;
+  rows: Record<string, { episode: number; points: number | null; total: number | null; result?: { r: "W" | "L" | "T" }; /** A game still to settle: on nobody's record yet, so not here either. */ waiting?: boolean; won?: boolean }[]>;
   table: { playerId: string; userId: string | null; name: string }[];
   you: string | null;
   /** Head to head by points for, not wins (the data lover's tie-break: the graph's Wins | Points switch). */
@@ -135,7 +135,7 @@ export function seasonRaceOf(o: {
       const roto = measure === "roto" ? o.cats?.rotoBy?.find((x) => x.episode === ep)?.totals[r.playerId] : undefined;
       if (roto !== undefined) run = roto;
       else if (measure === "categories") run += cw ? cw.won + cw.tied / 2 : 0;
-      else if (wins) run += sq?.result ? (sq.result.r === "W" ? 1 : sq.result.r === "T" ? 0.5 : 0) : 0;
+      else if (wins) run += sq?.result && !sq.waiting ? (sq.result.r === "W" ? 1 : sq.result.r === "T" ? 0.5 : 0) : 0;
       else if (measure === "weeks") run += sq?.won ? 1 : 0;
       else if (h2h) run += sq?.points ?? 0;
       else run = sq?.total ?? run + (sq?.points ?? 0);
