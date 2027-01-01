@@ -184,7 +184,9 @@ async function main() {
       world.replay.set(world.replay.end + 5 * MIN);
       await new Promise((r) => setTimeout(r, 14_000));
       await go({ mode: "synced", at: world.replay.end - MIN / 2, wall: Date.now(), running: true, copy: "rec" });
-      await p.waitForTimeout(MIN / 2 + 14_000);
+      // (The world's jumped here, and the page may have read the game as it was a moment before: it hears the rest as it asks again.)
+      await p.waitForFunction(() => /final/i.test(document.querySelector("[data-sport-live-top]")?.textContent ?? ""), null, { timeout: 3 * MIN }).catch(() => ok(false, "over: the top says Final"));
+      await p.waitForTimeout(14_000);
       await look(p, "final");
     }
   } catch (e) {

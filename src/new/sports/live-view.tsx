@@ -470,7 +470,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const estimated = ESTIMATED.has(league) && clock?.mode === "live" && game?.status === "in";
   const running = (clock?.mode === "synced" && clock.running) || estimated || (!!stand && stand.is !== "put" && stand.ran.mode === "synced");
   const kind = game ? (gameKind(league, game.sport.periods.regulation) ?? "soccer") : "soccer";
-  const onTick = useRef({ last: 0, step: (_: number) => {} });
+  const onTick = useRef<{ last: number; step: (at: number) => void }>({ last: 0, step: () => {} });
   useEffect(() => {
     onTick.current.step = (last) => {
       const wall = Date.now(), c = latest.current;

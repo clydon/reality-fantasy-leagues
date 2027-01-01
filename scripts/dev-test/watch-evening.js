@@ -156,11 +156,14 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart
     await p.waitForTimeout(400);
     await along.over(p);
     await seen("[data-results]").click();
+    // (Every Reveal asks first, whichever door it's opened from: reveal.tsx useRevealAsk.)
+    const yes = seen("[data-step-guard-yes], [data-watched-sheet] [data-reveal-yes]");
+    await yes.waitFor({ timeout: 10_000 }).then(() => yes.click(), () => is(false, "See the results asks whether it's been seen, as every Reveal does"));
     await p.waitForURL((u) => !/page=watch/.test(u.href) || /reveal|recap/.test(u.href), { timeout: 20_000 }).catch(() => {});
     await p.waitForTimeout(2500);
     await shot("7-results");
     is(!(await has("[data-watch-head]")), "See the results: out of the watch along, and into them", p.url());
-    const errors = [...new Set(b.errors)].filter((e) => !/favicon/.test(e));
+    const errors = [...new Set(b.errors)].filter((e) => !/favicon/.test(e) && !/409.*score-it/.test(e)); // (Its show has no rulebook to score by.)
     is(!errors.length, "nothing the page complained of", errors.slice(0, 3).join(" | "));
   } catch (e) {
     failed++;

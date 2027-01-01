@@ -47,7 +47,6 @@ const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
 const { windowOpenedAt } = jiti("../../src/lib/sports/window.ts");
 const { sportOf } = jiti("../../src/lib/sports/index.ts");
 const { SEND_MS } = jiti("../../src/lib/sports/late.ts");
-const { DRIVE_ENDS } = jiti("../../src/lib/sports/make-game.ts");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
