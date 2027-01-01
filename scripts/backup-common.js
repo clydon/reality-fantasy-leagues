@@ -25,7 +25,7 @@ const LEAGUE_TABLES = [
   // secret role, each episode's twist, the host's card, the couch's word, the line an over/under plays by, the bot's own calls, the votes
   // on a change. Then what the couch did and set.
   "secret_role_deals", "twist_choices", "host_cards", "couch_words", "question_lines", "bot_calls", "stage_change_votes", "seat_moves",
-  "midgame_calls", "midgame_call_answers", "sports_laps", "league_chat_reads", "couch_pictures", "test_couches", "test_players",
+  "midgame_calls", "midgame_call_answers", "midgame_asks", "sports_laps", "league_chat_reads", "couch_pictures", "test_couches", "test_players",
 ];
 const SEASON_TABLES = [
   "shows", "show_cuts", "show_formats", "show_seasons", "season_cast", "season_cast_changes", "season_decisions",
@@ -216,6 +216,7 @@ const LATER_TABLES = {
   season_hours: { since: "0538", fill: null },
   season_calls: { since: "0539", fill: null },
   season_outs: { since: "0538", fill: null },
+  midgame_asks: { since: "0580", fill: null },
   season_awards: { since: "0563", fill: null },
   award_nominees: { since: "0563", fill: null },
   award_reads: { since: "0563", fill: null },
