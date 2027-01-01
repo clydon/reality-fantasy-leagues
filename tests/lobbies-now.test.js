@@ -6,13 +6,14 @@ const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
+const listen = require("../scripts/dev-test/listen.js");
 
 test("one ask for everybody, a few seconds old; off, away or full, there are none", async (t) => {
   const switched = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gys-on-")), "rooms-on");
   let [asked, says] = [0, { on: true, games: { 401873137: { n: 12, faces: [["owl", "#fff"]] }, 401873138: { n: 40, faces: [] }, "<script>": { n: 3 }, 401873139: { n: 0 }, 401873140: { n: "9" } } }];
   let from = null;
   const app = http.createServer((q, r) => (asked++, (from = q.headers.origin), says ? r.end(JSON.stringify(says)) : r.destroy()));
-  await new Promise((y) => app.listen(0, y));
+  await listen(app);
   t.after(() => app.close());
   Object.assign(process.env, { ROOMS_URL: `http://localhost:${app.address().port}`, ROOMS_ON_FILE: switched });
   const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
@@ -44,7 +45,7 @@ test("the desk: our key and what it may ask, how much of the day's gone, and wha
     let body = "";
     q.on("data", (d) => (body += d)).on("end", () => (got.push([q.method, q.url, q.headers.authorization, JSON.parse(body)]), r.writeHead(answer[0]), r.end(JSON.stringify(answer[1]))));
   });
-  await new Promise((y) => app.listen(0, y));
+  await listen(app);
   t.after(() => app.close());
   const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
   const { lobbiesDesk, askOf } = jiti("../src/lib/server/lobbies-desk.ts");
@@ -78,7 +79,7 @@ test("how much of the day is gone: known from 70 up, only ever goes up in a day,
   let says = { on: true, games: {} };
   let asked = 0;
   const app = http.createServer((q, r) => (asked++, r.end(JSON.stringify(says))));
-  await new Promise((y) => app.listen(0, y));
+  await listen(app);
   t.after(() => app.close());
   Object.assign(process.env, { ROOMS_URL: `http://localhost:${app.address().port}`, ROOMS_ON_FILE: switched });
   const jiti = require("jiti")(__filename, { moduleCache: false, alias: { "@": path.join(__dirname, "..", "src") } });

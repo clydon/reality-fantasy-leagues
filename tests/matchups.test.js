@@ -13,6 +13,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const S = require("../src/lib/game/state-logic.js");
 const G = require("../src/lib/game/game-spec/index.js");
+const { steady } = require("./fixtures/steady-points.js");
 
 const ats = (problems) => problems.map((p) => p.at);
 const CTX = {
@@ -141,11 +142,11 @@ function league(spec, players = PLAYERS) {
   assert.deepEqual(S.setGame(s, spec, { ctx: CTX }), []);
   s.castaways.forEach((c, i) => { c.ownerIds = players[Math.floor(i / 3)] ? [players[Math.floor(i / 3)]] : []; });
   for (let n = 1; n <= 10; n++) S.ensureEpisodeNumber(s, n, false);
-  return s;
+  return steady(s);
 }
 const ep = (s, n) => s.episodes.find((e) => e.number === n);
 const cid = (s, i) => s.castaways[i].id;
-/** Episode n's points by player: 3 (immunity), 2 (an idol), 5 (both) or 0, on each one's first castaway; a night nobody scores
+/** Episode n's points by player, in steps (a step is two points): 3 (immunity), 2 (an idol), 5 (both) or 0, on each one's first castaway; a night nobody scores
  *  ({}) gets a result that scores nothing (someone without a team found an idol), so it has results. */
 function points(s, n, by) {
   for (const [p, pts] of Object.entries(by)) {
@@ -172,8 +173,8 @@ test("matchups: more points that episode wins, the same is a tie; the standings 
   // ann's two wins and cy's win and two ties are level (a tie half a win): cy on more points (11 to 10); then di; bo last.
   assert.deepEqual(order(s), ["cy", "ann", "di", "bo"]);
   const r = rows(s).find((x) => x.playerId === "ann");
-  assert.deepEqual(r.matchups, { wins: 2, losses: 1, ties: 0, for: 10, against: 7, seed: null, tier: 0, alive: false, champion: false });
-  assert.equal(r.total, 10, "its points are still its points");
+  assert.deepEqual(r.matchups, { wins: 2, losses: 1, ties: 0, for: 20, against: 14, seed: null, tier: 0, alive: false, champion: false });
+  assert.equal(r.total, 20, "its points are still its points");
   // Level on wins: the regular season's points.
   const pts = league(h2h());
   points(pts, 1, { ann: 5, di: 3, bo: 2, cy: 0 });
@@ -184,10 +185,10 @@ test("matchups: more points that episode wins, the same is a tie; the standings 
   // The table (game-view.ts tableOf) ranks as the engine does, each row's record on it; the view says your matchups.
   const { tableOf, gameView } = jiti("../src/lib/game/game-view.ts");
   const table = tableOf(s, "ann", () => null);
-  assert.deepEqual(table.map((x) => [x.playerId, x.rank, x.total, x.record.wins, x.record.ties]), [["cy", "1", 11, 1, 2], ["ann", "2", 10, 2, 0], ["di", "3", 12, 1, 1], ["bo", "4", 5, 0, 1]]);
+  assert.deepEqual(table.map((x) => [x.playerId, x.rank, x.total, x.record.wins, x.record.ties]), [["cy", "1", 22, 1, 2], ["ann", "2", 20, 2, 0], ["di", "3", 24, 1, 1], ["bo", "4", 10, 0, 1]]);
   const v = gameView({ leagueId: "l", name: "L", gameType: "active-roster", gameName: "Weekly Lineup", yourRole: null }, s, "ann", null, () => null);
   assert.deepEqual(v.matchups.next, { episode: 4, round: null, opponent: "di", stand: null });
-  assert.deepEqual(v.matchups.last, { episode: 3, round: null, opponent: "bo", stand: null, points: 3, against: 2, result: "win" });
+  assert.deepEqual(v.matchups.last, { episode: 3, round: null, opponent: "bo", stand: null, points: 6, against: 4, result: "win" });
   assert.equal(v.matchups.playoffs, null);
   assert.equal(gameView({ leagueId: "l", name: "L", gameType: "active-roster", gameName: "Weekly Lineup", yourRole: null }, s, null, null, () => null).matchups, null, "no seat, no matchups");
   // A game that isn't head to head: no record on its rows.
@@ -204,14 +205,14 @@ test("an odd number of you: the median of everyone else, or a bye; a night nobod
   points(median, 1, { ann: 3, bo: 5, cy: 2 });
   // ann against the median of bo's 5 and cy's 2 (3.5): a loss; bo beats cy.
   assert.deepEqual(record(median), { bo: "1-0-0", ann: "0-1-0", cy: "0-1-0" });
-  assert.equal(rows(median).find((r) => r.playerId === "ann").matchups.against, 3.5);
+  assert.equal(rows(median).find((r) => r.playerId === "ann").matchups.against, 7);
   const bye = league(h2h({ odd: "bye" }), three);
   points(bye, 1, { ann: 3, bo: 5, cy: 2 });
   assert.deepEqual(record(bye), { bo: "1-0-0", ann: "0-0-0", cy: "0-1-0" });
-  assert.equal(rows(bye).find((r) => r.playerId === "ann").matchups.for, 3, "a bye's points still count toward the standings' points");
+  assert.equal(rows(bye).find((r) => r.playerId === "ann").matchups.for, 6, "a bye's points still count toward the standings' points");
   const { gameView } = jiti("../src/lib/game/game-view.ts");
   const ref = { leagueId: "l", name: "L", gameType: "active-roster", gameName: "Weekly Lineup", yourRole: null };
-  assert.deepEqual(gameView(ref, bye, "ann", null, () => null).matchups.last, { episode: 1, round: null, opponent: null, stand: "bye", points: 3, against: null, result: null });
+  assert.deepEqual(gameView(ref, bye, "ann", null, () => null).matchups.last, { episode: 1, round: null, opponent: null, stand: "bye", points: 6, against: null, result: null });
   // Round 2: ann-cy, bo against the median.
   assert.deepEqual(gameView(ref, median, "bo", null, () => null).matchups.next, { episode: 2, round: null, opponent: null, stand: "median" });
   assert.deepEqual(gameView(ref, median, "cy", null, () => null).matchups.next, { episode: 2, round: null, opponent: "ann", stand: null });
@@ -262,24 +263,24 @@ test("your schedule: each regular-season week's opponent (a bye or the median), 
   points(s, 1, { ann: 5, di: 2, bo: 3, cy: 3 });
   points(s, 2, { ann: 2, cy: 3, di: 5 });
   points(s, 3, { ann: 3, bo: 2, cy: 5, di: 5 });
-  assert.deepEqual(schedule(s, "ann"), [week(1, "di", 5, 2, "win"), week(2, "cy", 2, 3, "loss"), week(3, "bo", 3, 2, "win"), week(4, "di")]);
+  assert.deepEqual(schedule(s, "ann"), [week(1, "di", 10, 4, "win"), week(2, "cy", 4, 6, "loss"), week(3, "bo", 6, 4, "win"), week(4, "di")]);
   // Each game the same from the other side; the weeks won and lost are the record's.
-  assert.deepEqual(schedule(s, "di"), [week(1, "ann", 2, 5, "loss"), week(2, "bo", 5, 0, "win"), week(3, "cy", 5, 5, "tie"), week(4, "ann")]);
+  assert.deepEqual(schedule(s, "di"), [week(1, "ann", 4, 10, "loss"), week(2, "bo", 10, 0, "win"), week(3, "cy", 10, 10, "tie"), week(4, "ann")]);
   for (const p of PLAYERS) {
     const by = (r) => schedule(s, p).filter((w) => w.result === r).length;
     assert.equal(`${by("win")}-${by("loss")}-${by("tie")}`, record(s)[p], p);
   }
   // A viewer behind: the weeks they haven't seen are still to play, their opponents known.
-  assert.deepEqual(schedule(S.SpoilerLogic.viewThrough(s, 1), "ann"), [week(1, "di", 5, 2, "win"), week(2, "cy"), week(3, "bo"), week(4, "di")]);
+  assert.deepEqual(schedule(S.SpoilerLogic.viewThrough(s, 1), "ann"), [week(1, "di", 10, 4, "win"), week(2, "cy"), week(3, "bo"), week(4, "di")]);
   // An odd number: the week left out says the bye or the median, played or to come. No playoffs: every episode the season has (10).
   const three = ["ann", "bo", "cy"];
   const bye = league(h2h({ odd: "bye" }), three);
   points(bye, 1, { ann: 3, bo: 5, cy: 2 });
   assert.equal(schedule(bye, "ann").length, 10);
-  assert.deepEqual(schedule(bye, "ann").slice(0, 2), [week(1, null, 3, null, null, "bye"), week(2, "cy")]);
+  assert.deepEqual(schedule(bye, "ann").slice(0, 2), [week(1, null, 6, null, null, "bye"), week(2, "cy")]);
   const median = league(h2h(), three);
   points(median, 1, { ann: 3, bo: 5, cy: 2 });
-  assert.deepEqual(schedule(median, "ann")[0], week(1, null, 3, 3.5, "loss", "median"));
+  assert.deepEqual(schedule(median, "ann")[0], week(1, null, 6, 7, "loss", "median"));
   assert.deepEqual(schedule(median, "bo")[1], week(2, null, null, null, null, "median"));
 });
 
@@ -317,7 +318,7 @@ test("the playoffs: the top seeds over the game's last episodes; a tie to the be
   assert.equal(v.over, true);
   assert.equal(v.matchups.playoffs.champion, "cy");
   assert.equal(v.matchups.next, null);
-  assert.deepEqual(v.matchups.last, { episode: 6, round: 2, opponent: "bo", stand: null, points: 2, against: 0, result: "win" });
+  assert.deepEqual(v.matchups.last, { episode: 6, round: 2, opponent: "bo", stand: null, points: 4, against: 0, result: "win" });
   assert.equal(v.table[0].record.champion, true);
   // On Who's won: the champion's, no margin in points.
   const { winnersOf } = jiti("../src/lib/game/whos-won.ts");
@@ -375,7 +376,7 @@ test("byes in the bracket; the playoffs at the season's end as its schedule says
   assert.equal(S.lastEpisode(s), 7);
   assert.equal(S.gameOver(s), true);
   points(s, 8, { bo: 5 });
-  assert.equal(rows(s).find((r) => r.playerId === "bo").total, 22, "Episode 8 doesn't count");
+  assert.equal(rows(s).find((r) => r.playerId === "bo").total, 44, "Episode 8 doesn't count");
   // A move for an episode after the final is refused.
   assert.equal(M.moveProblem(s, 8), "This game ended with episode 7");
   assert.equal(S.KnockoutLogic.moveProblem(s, "bo", 8), "This game ended with episode 7");

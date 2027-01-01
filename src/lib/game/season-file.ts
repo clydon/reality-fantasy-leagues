@@ -58,7 +58,7 @@ export interface SeasonFile {
     leftOut?: number[];
     /** How this one season was played, where the show's own rules today would say what wasn't so (no idols yet, a final two): its rulebook's blocks, and the
      *  episode each phase began in, which is told only to somebody who's got there. */
-    rules?: { /** (Left out: it's played as the show is, but for `later`.) */ blocks?: Record<string, unknown>; phaseStarts?: Record<string, number>; later?: LaterRules[] } | null;
+    rules?: { /** (Left out: it's played as the show is, but for `later`.) */ blocks?: Record<string, unknown>; phaseStarts?: Record<string, number>; later?: LaterRules[]; /** How many points a step was where its prices were written (formats/scale.js); left out: one, from before they were scaled. */ scale?: number } | null;
   };
   /** How it's played and what scores, for a show that isn't a game here yet; null: it plays as the show's other seasons do. */
   rules: { answer: Record<string, unknown>; sources?: string[] } | null;

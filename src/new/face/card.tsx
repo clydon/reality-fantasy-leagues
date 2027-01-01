@@ -494,7 +494,7 @@ function Receipt({ moments, fixing }: { moments: Moment[]; fixing?: Acts["fixing
                     <i aria-hidden className="h-3.5 w-1 flex-none rounded-[1px]" style={{ background: BAND(m.band) }} />
                     <span className="min-w-0 flex-1 text-body-small leading-snug">
                       {m.label}
-                      {m.times > 1 && <span className="text-muted-foreground"> ×{m.times}</span>}
+                      {m.times > 1 && !m.counted && <span className="text-muted-foreground"> ×{m.times}</span>}
                       {m.type && fixing?.news?.(m.type)}
                     </span>
                     {m.points !== null && <b className={`type-num flex-none text-num-row ${m.points ? "" : "text-muted-foreground"}`}>{signed(m.points)}</b>}

@@ -159,7 +159,7 @@ const check = (ok, what, detail = "") => {
     await close();
     check(await rejoin.waitFor({ timeout: 8000 }).then(async () => /Paused at/.test(await rejoin.innerText()), () => false), "paused and closed: Rejoin says where it's paused");
     await elsewhere();
-    check((await bar.getAttribute("data-watch-return-state")) === "paused" && /Paused/.test(await bar.innerText()), "paused and closed: the bar says Paused", await bar.innerText());
+    check((await bar.getAttribute("data-watch-return-state")) === "paused" && /paused/i.test(await bar.innerText()), "paused and closed: the bar says Paused", await bar.innerText());
     await shot("bar-paused");
     await pg.waitForTimeout(2000);
     await bar.locator("[data-watch-return-open]").click();

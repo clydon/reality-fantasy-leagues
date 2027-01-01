@@ -12,6 +12,7 @@ const { toldAt, readsAtMoment, viewAtMoment } = jiti("../src/lib/sports/moment-r
 const { matchHere } = jiti("../src/lib/sports/game-glance.ts");
 const { sportOf, storedGame } = jiti("../src/lib/sports/index.ts");
 const REC = require("./fixtures/espn/nfl-401873105.json");
+const listen = require("../scripts/dev-test/listen.js");
 
 const HOUR = 3_600_000;
 const NFL = "football/nfl";
@@ -59,7 +60,7 @@ test("a game over live, read at your moment on it: its plays up to you, the late
     s.setHeader("content-type", "application/json");
     s.end(JSON.stringify(REC));
   });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  await listen(server);
   setLiveBase(`http://127.0.0.1:${server.address().port}`);
   try {
     const { data, kept } = season();

@@ -7,6 +7,7 @@ const http = require("http");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const Spec = require("../src/lib/game/game-spec/index.js");
+const listen = require("../scripts/dev-test/listen.js");
 const { espn, readGameList, readPlayed } = jiti("../src/lib/server/sports/espn.ts");
 const { renamed, shapeOf, storedFacts, storedGame } = jiti("../src/lib/sports/final.ts");
 const { sportOf } = jiti("../src/lib/sports/index.ts");
@@ -61,7 +62,7 @@ test("football's final asks both teams' lists; with either missing, nothing is s
     res.writeHead(body ? 200 : 404, { "content-type": "application/json" });
     res.end(JSON.stringify(body ?? {}));
   });
-  await new Promise((r) => server.listen(0, r));
+  await listen(server);
   try {
     const p = espn(`http://localhost:${server.address().port}`);
     const none = await p.game("football/nfl", "1");

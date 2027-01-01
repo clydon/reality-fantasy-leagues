@@ -7,6 +7,7 @@ import { episodesByPlayer } from "@/lib/game/game-plays";
 import { pickWindow } from "@/lib/game/pool-view";
 import type { LeagueState } from "@/lib/game/types";
 import { rulebookFor } from "@/lib/game/formats/blocks/index.js";
+import { momentsFor } from "@/lib/game/formats/rulebook-moments";
 import { kindOf } from "@/lib/game/formats/rulebook-schema.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { publicMediaSrc } from "@/lib/game/selectors";
@@ -154,6 +155,9 @@ export async function episodeFacts(seasonId: string, book: CallBook, through: nu
   const idOf = new Map(people.map((c) => [norm(c.name), c.id]));
   const wins = winnerMethods(book);
   const finals = new Set<number>(full.map((r) => r.n as number));
+  // (One that stands in for another says that one happened too.)
+  const idIn = (id: string) => (book.aliases as { events?: Record<string, string> } | null | undefined)?.events?.[id] ?? id;
+  const instead = new Map(momentsFor(book.blocks).flatMap((m) => (m.instead ? [[idIn(m.id), idIn(m.instead)] as const] : [])));
   const byEp = new Map<number, { out: string[]; back: string[]; noexit: boolean; events: Set<string> }>();
   for (const r of rows) {
     const e = byEp.get(r.n) ?? { out: [], back: [], noexit: false, events: new Set<string>() };
@@ -161,6 +165,7 @@ export async function episodeFacts(seasonId: string, book: CallBook, through: nu
     if (r.kind === "noexit") e.noexit = true;
     if (r.kind === "event" && r.event && (r.units == null || Number(r.units) > 0)) {
       e.events.add(r.event);
+      if (instead.has(r.event)) e.events.add(instead.get(r.event)!);
       finals.add(r.n);
       if (isReturn(r.event)) e.back.push(idOf.get(norm(r.name ?? "")) ?? `name:${r.name}`);
     }

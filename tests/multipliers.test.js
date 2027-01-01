@@ -12,6 +12,7 @@ const assert = require("node:assert/strict");
 const S = require("../src/lib/game/state-logic.js");
 const G = require("../src/lib/game/game-spec/index.js");
 const Seq = require("../src/lib/game/sequence/index.js");
+const { steady } = require("./fixtures/steady-points.js");
 
 const ats = (problems) => problems.map((p) => p.at);
 const CTX = {
@@ -164,7 +165,7 @@ function league(spec) {
   assert.deepEqual(S.setGame(s, spec, { ctx: CTX }), []);
   s.castaways.forEach((c, i) => { c.ownerIds = players[Math.floor(i / 3)] ? [players[Math.floor(i / 3)]] : []; });
   for (let n = 1; n <= 8; n++) S.ensureEpisodeNumber(s, n, false);
-  return s;
+  return steady(s);
 }
 const ep = (s, n) => s.episodes.find((e) => e.number === n);
 const cid = (s, i) => s.castaways[i].id;
@@ -241,10 +242,10 @@ test("a lineup's moments times how each one joined, while they're yours", () => 
   assert.ok(S.addScoringEvent(s, ep(s, 2).id, "idolFound", cid(s, 1)));
   assert.ok(S.addScoringEvent(s, ep(s, 2).id, "idolFound", cid(s, 3)));
   out(s, 2, 6);
-  assert.deepEqual(totals(s), { ann: 1.5, bo: 2, cy: -3 });
+  assert.deepEqual(totals(s), { ann: 3, bo: 4, cy: -6 });
   // The episode's lines say it.
   const lines = S.ActiveRosterLogic.episodeScore(s, ep(s, 2), "ann").lines;
-  assert.deepEqual(lines.map((l) => [s.castaways.find((c) => c.id === l.castawayId).name, l.points]), [["C1", 2], ["C2", 0], ["C9", 2.5]]);
+  assert.deepEqual(lines.map((l) => [s.castaways.find((c) => c.id === l.castawayId).name, l.points]), [["C1", 4], ["C2", 0], ["C9", 5]]);
   assert.equal(S.ActiveRosterLogic.combines(s), true);
   // Without a multiplier: C9's immunity in full, 3: -3 + 3.
   const plain = league(bestBall(undefined));
@@ -252,5 +253,5 @@ test("a lineup's moments times how each one joined, while they're yours", () => 
   replace(plain, 9, 0);
   assert.ok(S.addScoringEvent(plain, ep(plain, 2).id, "individualImmunity", cid(plain, 9)));
   out(plain, 2, 6);
-  assert.deepEqual(totals(plain), { ann: 0, bo: 0, cy: -3 });
+  assert.deepEqual(totals(plain), { ann: 0, bo: 0, cy: -6 });
 });

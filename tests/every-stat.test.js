@@ -53,6 +53,24 @@ test("votes survived stops at the night they left, votes against has it", () => 
   assert.equal(b.statOf("stayed").key, E.VOTES.stayed, "and a door to it opens votes survived");
 });
 
+test("nights with no votes are out of the nights they were at a vote, and level ones go by the share", () => {
+  // Three with two such nights each: Ann in every vote she was at, Bo in two of four, Cy in two of three (his third, he's there and nobody says if he was named, is neither).
+  const nights = { none: [[1, 0], [2, 0], [1, 1], [3, 1], [1, 2], [2, 2]], stayed: [[2, 1], [4, 1], [4, 2]] };
+  const did = [...Object.entries(nights).flatMap(([k, at]) => at.map(([ep, who]) => [ep, who, k, 1])), [3, 2, "right", 1], [2, 4, "votedOut", 1], [3, 3, "votedOut", 1]];
+  const b = book({ mark: 4, did, missing: [], votes: [{ ep: 2, known: true, against: [[4, 3], [1, 1]], wrote: [], out: [4] }, { ep: 3, known: true, against: [[3, 2]], wrote: [], out: [3] }] });
+  const s = b.by.get("none");
+  const r = rank(b, "none");
+  assert.deepEqual(r.map((x) => [x.first, E.numberOf(s, x)]), [["Ann", "2 of 2"], ["Cy", "2 of 3"], ["Bo", "2 of 4"]]);
+  assert.deepEqual(r.map((x) => E.nightsOf(s, x, E.allOf(4))), ["Never got a vote", "Got votes in Ep 4", "Got votes in Ep 2 and 4"]);
+  assert.deepEqual(E.topOf(s, r).map((x) => x.first), ["Ann"], "level on nights, first by the share");
+  assert.equal(E.placeWords(s, r, "Cy Kim"), "2nd");
+  // More nights still beats a better share.
+  const more = book({ mark: 4, did: [...did, [4, 1, "none", 1]].filter(([ep, who, k]) => !(ep === 4 && who === 1 && k === "stayed")), missing: [], votes: [] });
+  assert.equal(rank(more, "none")[0].first, "Bo");
+  // Narrowed to one night it's out of that one.
+  assert.deepEqual(rank(b, "none", [3]).map((x) => [x.first, E.numberOf(s, x)]), [["Bo", "1 of 1"]]);
+});
+
 test("a vote that only puts people up has votes against, and nothing survived or voted right", () => {
   const parts = read().parts.map((p) => (p.vote ? { ...p, vote: { ...p.vote, up: true }, stats: p.stats.map((s) => (s.key === "stayed" ? { ...s, label: "Got votes", full: "Got votes" } : s)) } : p));
   const b = book({ parts });

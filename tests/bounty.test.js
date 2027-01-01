@@ -39,7 +39,7 @@ test("a bounty: its shape, defaults, words and settings; what's refused", () => 
   assert.deepEqual(b(2), ["score.bounty"]);
   assert.deepEqual(b({ points: 0 }), ["score.bounty.points"]);
   assert.deepEqual(b({ points: 1.25 }), ["score.bounty.points"], "in halves");
-  assert.deepEqual(b({ points: 11 }), ["score.bounty.points"]);
+  assert.deepEqual(b({ points: 21 }), ["score.bounty.points"]);
   assert.deepEqual(b({ points: 2, on: "immunity" }), ["score.bounty.on"]);
   assert.deepEqual(b({ points: 2, from: "bank" }), ["score.bounty.from"], "an unknown key");
   assert.deepEqual(at(S16, { ...CTX, votes: false }), ["score.bounty"], "nobody voted out on the show");

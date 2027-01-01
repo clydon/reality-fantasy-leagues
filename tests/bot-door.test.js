@@ -6,6 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
+const listen = require("../scripts/dev-test/listen.js");
 const D = jiti("../src/lib/bot-door.ts");
 
 const T = Date.parse("2026-12-28T00:00:00Z");
@@ -59,7 +60,7 @@ test("on the server: two looks at once are one email, one that couldn't go is tr
   const http = require("http");
   let last = { error_at: new Date(T).toISOString(), ok_at: null, error: "chatgpt: signed out (its log-in page)" };
   const bot = http.createServer((_, r) => r.end(JSON.stringify({ last: { chatgpt: last }, limits: { codex: { five_hour: { used_percent: 90, resets_at: "2099-01-01T00:00:00Z" } } } })));
-  await new Promise((r) => bot.listen(0, "127.0.0.1", r));
+  await listen(bot);
   t.after(() => bot.close());
   const { pool } = jiti("../src/lib/server/pool.ts");
   let kept = null;

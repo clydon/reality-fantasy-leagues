@@ -8,6 +8,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("../src/lib/game/state-logic.js");
 const G = require("../src/lib/game/game-spec/index.js");
+const { steady } = require("./fixtures/steady-points.js");
 
 const ats = (problems) => problems.map((p) => p.at);
 const CTX = {
@@ -100,7 +101,7 @@ function league(spec, players = ["ann", "bo", "cy"]) {
   assert.deepEqual(S.setGame(s, spec, { ctx: CTX }), []);
   s.castaways.forEach((c, i) => { c.ownerIds = [players[Math.floor(i / 3)]].filter(Boolean); });
   for (let n = 1; n <= 5; n++) S.ensureEpisodeNumber(s, n, false);
-  return s;
+  return steady(s);
 }
 const ep = (s, n) => s.episodes.find((e) => e.number === n);
 const cid = (s, i) => s.castaways[i].id;
@@ -115,7 +116,7 @@ test("who chooses: the episode's top scorer by the walk, bottom, the standings, 
   assert.deepEqual(T.chooserAt(s, 2), { playerId: null, why: "waiting" }, "Episode 1 has no results yet");
   // Episode 1: ann's C0 wins immunity (+3), cy's C8 voted out (-3): ann 3, bo 0, cy -3.
   won(s, 1, 0); out(s, 1, 8);
-  assert.deepEqual(totals(s), { ann: 3, bo: 0, cy: -3 });
+  assert.deepEqual(totals(s), { ann: 6, bo: 0, cy: -6 });
   assert.deepEqual(T.chooserAt(s, 2), { playerId: "ann" });
   // Early results don't choose: only final ones move a week's result.
   ep(s, 1).resultsStage = "early";
@@ -156,26 +157,26 @@ test("what's filed, the points it changes, and when it closes", () => {
   assert.deepEqual(T.file(fb, 2, null), { id: "immunity", by: null, how: "fallback" }, "results not in: nobody chose");
   // Double points in Episode 2: bo's C3 wins immunity (3 x 2), cy's C7 voted out (-3 x 2): ann 3, bo 6, cy -9.
   won(s, 2, 3); out(s, 2, 7);
-  assert.deepEqual(totals(s), { ann: 3, bo: 3, cy: -6 }, "before the stamp");
+  assert.deepEqual(totals(s), { ann: 6, bo: 6, cy: -12 }, "before the stamp");
   ep(s, 2).twist = { id: "double", by: "ann", how: "chosen" };
   assert.equal(T.timesAt(s, 2), 2);
   assert.equal(S.ActiveRosterLogic.timesFor(s, 2), 2);
   assert.equal(S.ActiveRosterLogic.timesFor(s, 1), 1);
-  assert.deepEqual(totals(s), { ann: 3, bo: 6, cy: -9 });
-  assert.deepEqual(S.ScoringLogic.walk(s, { series: true }).series.map((e) => e.totals.get("bo")), [0, 6]);
+  assert.deepEqual(totals(s), { ann: 6, bo: 12, cy: -18 });
+  assert.deepEqual(S.ScoringLogic.walk(s, { series: true }).series.map((e) => e.totals.get("bo")), [0, 12]);
   // Immunity frenzy instead: only won immunity triples (bo 9); the vote stays -3 (cy -6).
   ep(s, 2).twist = { id: "immunity", by: "ann", how: "chosen" };
   assert.equal(T.timesAt(s, 2), 1);
   assert.equal(T.momentTimes(s, "individualImmunity", 2), 3);
   // On the sequence's lines (step 2), never the moment's own points: a castaway's stats read those, and a choice mustn't move them.
   const ev2 = S.ActiveRosterLogic.episodeEvents(s, ep(s, 2));
-  assert.deepEqual(S.ActiveRosterLogic.scoredEvents(s, ev2, 2).map((e) => e.points).sort((a, b) => a - b), [-3, 9]);
-  assert.equal(S.ActiveRosterLogic.eventPoints(s, { type: "individualImmunity" }, 2), 3, "the castaway's own points stay the rules'");
-  assert.equal(S.ActiveRosterLogic.pointsFor(s, "individualImmunity", 2), 3);
-  assert.deepEqual(totals(s), { ann: 3, bo: 9, cy: -6 });
+  assert.deepEqual(S.ActiveRosterLogic.scoredEvents(s, ev2, 2).map((e) => e.points).sort((a, b) => a - b), [-6, 18]);
+  assert.equal(S.ActiveRosterLogic.eventPoints(s, { type: "individualImmunity" }, 2), 6, "the castaway's own points stay the rules'");
+  assert.equal(S.ActiveRosterLogic.pointsFor(s, "individualImmunity", 2), 6);
+  assert.deepEqual(totals(s), { ann: 6, bo: 18, cy: -12 });
   // A stamp naming a twist the spec doesn't have plays nothing; a game without a twist reads none.
   ep(s, 2).twist = { id: "gone", by: "ann", how: "chosen" };
-  assert.deepEqual(totals(s), { ann: 3, bo: 3, cy: -6 });
+  assert.deepEqual(totals(s), { ann: 6, bo: 6, cy: -12 });
   const plain = league({ preset: "weekly-lineup", get: BEST.get, count: BEST.count, score: { by: "moments", points: null } });
   won(plain, 1, 0); ep(plain, 1).twist = { id: "double", by: "ann", how: "chosen" };
   assert.equal(S.ActiveRosterLogic.timesFor(plain, 1), 1);
@@ -187,13 +188,13 @@ test("what's filed, the points it changes, and when it closes", () => {
   S.ActiveRosterLogic.setLineup(lu, ep(lu, 2).id, "ann", [cid(lu, 0)]);
   won(lu, 2, 0); out(lu, 2, 8);
   ep(lu, 2).twist = { id: "double", by: "ann", how: "chosen" };
-  assert.equal(totals(lu).ann, 6);
+  assert.equal(totals(lu).ann, 12);
   // A pick scored by what they do: bo picks C3 in Episode 2 under immunity frenzy, C3 wins it: 9.
   const pk = league(PICK);
   S.PickEmLogic.setPick(pk, ep(pk, 2).id, "bo", cid(pk, 3));
   won(pk, 2, 3); out(pk, 2, 8);
   ep(pk, 2).twist = { id: "immunity", by: "bo", how: "chosen" };
-  assert.equal(totals(pk).bo, 9);
+  assert.equal(totals(pk).bo, 18);
   // When it closes: 12 hours before it airs, once it locks or has results, and at once at your own pace.
   const c = league(BEST);
   const air = Date.parse("2026-11-11T01:00:00Z");

@@ -12,6 +12,8 @@ export interface ScoringEventDef {
   retiredFrom?: number;
   /** What it says about someone's place in the game (moment-tags.js). */
   tags?: MomentTag[];
+  /** The event it stands in for: the same thing, said better (state-logic episodeEvents). */
+  instead?: string;
 }
 
 export interface FormatRoles {

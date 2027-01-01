@@ -307,6 +307,12 @@ Side effects:
 - **"Use recommended values" resets to the built-in defaults**, which are on the old scale, unless the
   defaults in `survivor.js` are updated to match.
 
+**Done, 2026-12-31:** every show's points are ×2 (`src/lib/game/formats/scale.js`), with the side bets,
+questions and the rest a game pays in fixed points doubled beside them, so nothing counts for half.
+The finish is Survivor's own since the same day: 3 for the final three, 3 more for winning, 1 a jury vote
+whoever gets it (the winner too), nothing off for none. And so is everything else: Season 51's numbers, one each
+however a castaway is held, on the default and every season (`survivor.blocks.js` CHOSEN, migration 0560).
+
 ---
 
 ## 6. What the data can't measure
@@ -346,9 +352,10 @@ worth less than (or equal to) successful plays, and correct votes are scored.
 
 ## 8. Open decisions
 
-- [ ] Apply the proposed values to the league (base or ×2).
-- [ ] If ×2: double the defaults in `survivor.js` so "Use recommended values" matches, and decide whether
-      to raise `MAX_BET_POINTS` so predictions keep their weight.
+- [x] Apply the proposed values to the league (base or ×2). Superseded: each season's list is priced by
+      `moment-worth.js`, ×2 since 2026-12-31.
+- [x] If ×2: double the defaults in `survivor.js` so "Use recommended values" matches, and decide whether
+      to raise `MAX_BET_POINTS` so predictions keep their weight. Both doubled.
 - [ ] Rename "Finalist with no jury votes (goat)" → "Finalist with no jury votes".
 - [ ] Split `rewardWin` into tribe reward and individual reward.
 - [ ] Check whether research detects `learnedOfAdvantage` reliably before scoring it above 0. The two

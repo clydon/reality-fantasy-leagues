@@ -216,6 +216,18 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
             </>
           )}
 
+          {/* What can't be so, or is worth a second look: said with why, never taken out (lib/game/results-sanity.js). */}
+          {e.oddCheck.length > 0 && !hide && (
+            <>
+              <SubHead title="Worth a look" aside={e.oddCheck.length} />
+              <ul data-odd-check className="flex flex-col gap-2 rounded-[4px] bg-card p-3.5 text-body-small leading-snug">
+                {e.oddCheck.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </>
+          )}
+
           {/* Somebody who's left twice, or left and does something after, with nothing to say they came back (docs/PLAN-returns.md): never guessed at. */}
           {e.returnsCheck.length > 0 && !hide && (
             <>

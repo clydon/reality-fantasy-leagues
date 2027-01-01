@@ -17,6 +17,7 @@ const WikiTables = require("../src/lib/game/sources/survivor-wiki-tables.js");
 const SurvivoR = require("../src/lib/game/sources/survivor-r.js");
 const { placed } = require("../src/lib/game/sources/challenge-season.js");
 const { fanPictures } = require("./fan-pictures.js");
+const { SCALE } = require("../src/lib/game/formats/scale.js");
 const { blocks: TODAY, aliases: OLD } = require("../src/lib/game/formats/blocks/survivor.blocks.js");
 
 const DIR = process.env.SURVIVOR_SOURCES || path.join(os.homedir(), ".gys", "survivor-sources");
@@ -207,7 +208,7 @@ async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor 
   const reunion = new Set(s.nights.filter((x) => x.kind === "reunion").map((x) => x.n));
   leaveOut(f, reunion);
   const later = S.rulesLater(shape, SPRANG[`${show.name.toLowerCase().replace(/ /g, "-")}-${n}`]);
-  f.season.rules = { blocks: S.rulesFor(shape, TODAY), phaseStarts: S.startsOf(shape), ...(later.length ? { later } : {}) };
+  f.season.rules = { scale: SCALE, blocks: S.rulesFor(shape, TODAY), phaseStarts: S.startsOf(shape), ...(later.length ? { later } : {}) };
   const credits = f.cast?.credits?.length ? f.cast.credits : await make.creditsOf(f);
   const cast = S.castOf(s).map((c) => {
     const p = photo(c.name, credits);

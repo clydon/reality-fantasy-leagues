@@ -97,7 +97,7 @@ test("a pick says how many it picks, and too many picked is checked (2.8a); one 
   // A pick that puts whoever it picks on the line builds only the moment it names (the user, 2026-11-28): picked, in the pick's
   // own words, scored as being put on the line; nothing for being picked first or passed over, and no second moment for it.
   const ev = data.events.find((e) => e.id === "nomsPicked");
-  assert.deepEqual([ev.label, ev.defaultPoints, ev.tags], ["At risk at the Nominations", -0.5, ["danger"]]);
+  assert.deepEqual([ev.label, ev.defaultPoints, ev.tags], ["At risk at the Nominations", -1, ["danger"]]);
   assert.ok(!data.events.some((e) => /^noms(PickedFirst|NotPicked|AtRisk)$/.test(e.id)));
   assert.match(data.research.checklist.find((f) => f.key === "nomsPicked").description, /Nominations picks 2\.$/);
   const check = data.research.checks.find((k) => k.id === "nomsTooManyPicked");
@@ -109,7 +109,7 @@ test("a pick says how many it picks, and too many picked is checked (2.8a); one 
   const reward = house();
   reward.segments[1] = { id: "noms", name: "Nominations", decidedBy: "pick", pickers: "onePerson", takesPart: "everyone", onTheLine: "reward", often: "everyEpisode", picks: 2 };
   const plain = compileRulebook(reward, { id: "house-test" }).data;
-  assert.deepEqual(plain.events.filter((e) => /^noms/.test(e.id)).map((e) => [e.id, e.defaultPoints]), [["nomsPicked", 1], ["nomsPickedFirst", 2], ["nomsNotPicked", -1], ["nomsSharedReward", 0.5]]);
+  assert.deepEqual(plain.events.filter((e) => /^noms/.test(e.id)).map((e) => [e.id, e.defaultPoints]), [["nomsPicked", 2], ["nomsPickedFirst", 4], ["nomsNotPicked", -2], ["nomsSharedReward", 1]]);
 });
 
 test("a saved one is replaced: Saved and Replacement, their rules, tags and check (2.8b)", () => {
@@ -118,8 +118,8 @@ test("a saved one is replaced: Saved and Replacement, their rules, tags and chec
   assert.ok(ids.includes("vetoMeetingSaved") && ids.includes("vetoMeetingReplacement"));
   assert.ok(!ids.some((id) => /^vetoMeeting(Picked|PickedFirst|NotPicked)$/.test(id)), "not the pick's own three");
   const ev = (id) => data.events.find((e) => e.id === id);
-  assert.deepEqual([ev("vetoMeetingSaved").label, ev("vetoMeetingSaved").defaultPoints, ev("vetoMeetingSaved").tags], ["Saved at the Veto meeting", 1, ["safety"]]);
-  assert.deepEqual([ev("vetoMeetingReplacement").label, ev("vetoMeetingReplacement").defaultPoints, ev("vetoMeetingReplacement").tags], ["Named as the replacement at the Veto meeting", -0.5, ["danger"]]);
+  assert.deepEqual([ev("vetoMeetingSaved").label, ev("vetoMeetingSaved").defaultPoints, ev("vetoMeetingSaved").tags], ["Saved at the Veto meeting", 2, ["safety"]]);
+  assert.deepEqual([ev("vetoMeetingReplacement").label, ev("vetoMeetingReplacement").defaultPoints, ev("vetoMeetingReplacement").tags], ["Named as the replacement at the Veto meeting", -1, ["danger"]]);
   const rule = (award) => data.rules.research.find((r) => r.award === award);
   assert.deepEqual([rule("vetoMeetingSaved").when, rule("vetoMeetingReplacement").when], [yes("vetoMeetingSaved"), yes("vetoMeetingReplacement")]);
   const check = data.research.checks.find((k) => k.id === "vetoMeetingReplacementNoSave");

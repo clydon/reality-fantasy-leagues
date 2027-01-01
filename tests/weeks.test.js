@@ -8,6 +8,7 @@ const assert = require("node:assert/strict");
 const S = require("../src/lib/game/state-logic.js");
 const G = require("../src/lib/game/game-spec/index.js");
 const Bots = require("../src/lib/game/bot-logic.js");
+const { steady } = require("./fixtures/steady-points.js");
 
 const CTX = {
   moments: [
@@ -34,7 +35,7 @@ function league(spec, ids = ["ann", "bo", "cy"], n = 8) {
   S.updateSettings(s, "setupComplete", true);
   assert.deepEqual(S.setGame(s, spec, { ctx: CTX }), []);
   for (let k = 1; k <= 4; k++) S.ensureEpisodeNumber(s, k, false);
-  return s;
+  return steady(s);
 }
 const ep = (s, n) => s.episodes.find((e) => e.number === n);
 const cid = (s, i) => s.castaways[i].id;
@@ -182,7 +183,7 @@ test("scored by what they do: only these moments, hits per pick, per objective o
   // Points as the rulebook has them, only immunity and idols (no hits): ann 3 + 2 + 2 + 2 = 9 then 2, bo 3 + 2 + 2 = 7 then 3, cy 2
   // then 3. Week 1 ann; week 2 bo and cy tied at 3: a week each, then the points.
   const pts = season(league({ ...game(), score: { by: "moments", points: null, only: OBJECTIVES } }));
-  assert.deepEqual(table(pts), [["ann", 11, 1], ["bo", 10, 1], ["cy", 5, 1]]);
+  assert.deepEqual(table(pts), [["ann", 22, 1], ["bo", 20, 1], ["cy", 10, 1]]);
   // Hits with no list: every moment the game scores is an objective, worth a point whatever its points (a reward scored 0 isn't
   // one): the same as only immunity and idols, per pick.
   const all = season(league({ ...game(), score: { by: "moments", points: { rewardWin: 0, individualImmunity: 5 }, hits: "pick" } }));

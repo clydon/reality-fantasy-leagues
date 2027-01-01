@@ -69,7 +69,7 @@ const { formatProblems } = require('./define.js');
 const { BUILT_INS } = require('./rules.js');
 const { formatIdFor } = require('./proposal.js');
 const { kindOf, partWord, blockLabel, cap, camelId, groupKinds } = require('./rulebook-schema.js');
-const { momentsFor, the } = require('./rulebook-moments.js');
+const { momentsFor, the, cancelsAt } = require('./rulebook-moments.js');
 const { checksProblems, renamePlaceholders, renameAnswers } = require('./research-review.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -216,11 +216,13 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     // Its tags always, [] for none: only data from before tags reads the built-ins' by id (index.js momentTags), never a moment
     // added by hand whose id happens to be one of theirs.
     // `unit`: a per-amount moment's per how much (the engine divides the amount by it: state-logic eventPoints).
-    fromBlocks.push({ id: eid, label: m.label, defaultPoints: m.defaultPoints, ...(isImplied(m) ? { implied: true } : {}), ...(m.per ? { unit: m.per } : {}), tags: m.tags || [] });
+    fromBlocks.push({ id: eid, label: m.label, defaultPoints: m.defaultPoints, ...(isImplied(m) ? { implied: true } : {}), ...(m.per ? { unit: m.per } : {}), tags: m.tags || [], ...(m.instead ? { instead: ev(m.instead) } : {}) });
   }
   const pts = new Map(fromBlocks.map((e) => [e.id, e.defaultPoints]));
+  // What a play did comes as two moments, one of them standing in for the other: on a base from before there were two, the one it has says only half of it, so it takes its new words.
+  const halved = new Set(fromBlocks.filter((e) => e.instead && legacy && !covered(e.id)).map((e) => e.instead));
   const events = legacy
-    ? [...legacy.events.filter((e) => pts.has(e.id)).map((e) => ({ ...e, defaultPoints: pts.get(e.id) })), ...fromBlocks.filter((e) => !covered(e.id))]
+    ? [...legacy.events.filter((e) => pts.has(e.id)).map((e) => ({ ...e, defaultPoints: pts.get(e.id), ...(halved.has(e.id) ? { label: fromBlocks.find((x) => x.id === e.id).label } : {}) })), ...fromBlocks.filter((e) => !covered(e.id))]
     : fromBlocks;
   const built = new Set(events.map((e) => e.id));
   // The moment each event came from (its first, after a collision).
@@ -295,6 +297,10 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
       ? `${m.ask.question} This person's amount as a number, with a decimal for part of one (6⅔ is 6.67, never a shorthand like 6.2); 0 if none, null if unknown.`
       : `${m.ask.question} This person's number; 0 if none, null if unknown.`;
 
+  // What a play of an advantage that cancels votes did, by the advantage: two moments, one rule.
+  const plays = twists.filter((t) => !talk && cancelsAt(t, b));
+  const playOf = (m) => plays.find((t) => m.from.twist === t.id && !m.custom && (m.id === `${t.id}SavedFromVote` || m.id === `${t.id}CancelledVotes`));
+
   for (const m of moments) {
     const award = ev(m.id);
     if (momentOf.get(award) !== m || covered(award)) continue; // a collision, or the base's own rules (below)
@@ -314,6 +320,10 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     }
     if (seg && seg.decidedBy === 'vote' && seg.voters === 'cast' && !m.custom && VOTE_SUFFIXES.some((x) => m.id === `${seg.id}${x}`)) continue; // below, per segment
     if (roleFact(m) || roleVote(m)) continue; // below, with the secret role
+    if (playOf(m)) {
+      if (m.ask) field(askField(m.ask));
+      continue; // below, with the votes it cancelled
+    }
     if (m.from.wayOut && wayOf.get(m.from.wayOut).means !== 'outForOne') {
       const w = wayOf.get(m.from.wayOut);
       // Reaching the end, when the winner reached it too: everyone at the end scores it (Survivor's finalists).
@@ -416,6 +426,23 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     }
   }
 
+  // ---------- what an advantage's cancelled votes did ----------
+  const playRules = [];
+  const outByVote = [...new Set(segs.filter((s) => s.decidedBy === 'vote' && s.voters === 'cast').flatMap((s) => causedBy(s)))];
+  for (const t of plays) {
+    const [saved, award] = ['SavedFromVote', 'CancelledVotes'].map((x) => ev(`${t.id}${x}`)).map((e) => (built.has(e) ? e : null));
+    if (!saved && !award) continue;
+    const vote = cancelsAt(t, b);
+    const [played, cancelled] = [`${t.id}Played`, `${t.id}VotesCancelled`];
+    voteFields(vote);
+    // (Asked even where one of the two is switched off.)
+    for (const m of momentsFor(b, { includeOff: true }).filter((x) => x.id === played || x.id === `${t.id}CancelledVotes`)) field(m.id === played ? { key: played, type: 'answer', description: `${m.label}, this ${part}: yes, no, or unknown.`, note: lowerFirst(m.label) } : askField(m.ask));
+    playRules.push({
+      builtIn: 'votesCancelled', played: qk(played), cancelled: qk(cancelled), against: qk(`${vote.id}VotesReceived`), votes: qk(`${vote.id}VotedFor`), exitMethod: inOrder(outByVote),
+      ...(saved ? { saved } : {}), ...(award ? { award } : {}),
+    });
+  }
+
   // ---------- the secret role ----------
   let roles = null;
   if (secret) {
@@ -507,6 +534,10 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
         for (const [name, p] of Object.entries(spec.params)) {
           if (r[name] === undefined) continue;
           if (p.type === 'exitMethod' && !exits.has(r[name])) return null;
+          if (p.type === 'exitMethods') {
+            r[name] = (Array.isArray(r[name]) ? r[name] : [r[name]]).filter((x) => exits.has(x));
+            if (!r[name].length) return null;
+          }
           if (p.type === 'role' && !keepRoles) return null;
           if (p.type === 'event' && !built.has(r[name])) {
             if (!p.optional) return null;
@@ -522,6 +553,12 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     const carried = (rules, into) => {
       const out = [];
       for (const rule of rules) {
+        // (What a play did is told by the votes, whatever the base had for it: once, where the base has it.)
+        const play = into === research && playRules.find((p) => eventsOf(rule).some((e) => e === p.award || e === p.saved));
+        if (play) {
+          if (!out.includes(play)) out.push(play);
+          continue;
+        }
         const r = keep(rule);
         if (!r) {
           for (const e of eventsOf(rule)) if (built.has(e)) lost.add(e);
@@ -534,13 +571,17 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
       }
       return out;
     };
-    research.unshift(...carried(legacy.rules.research, research));
+    const kept = carried(legacy.rules.research, research);
+    research.unshift(...kept);
+    research.push(...playRules.filter((p) => !kept.includes(p)));
     implied.unshift(...carried(legacy.rules.implied, implied));
     for (const e of lost) {
       const still = [...research, ...implied].some((r) => eventsOf(r).includes(e));
       if (!still) warnings.push(`${events.find((x) => x.id === e).label}: its rule also needed something this rulebook no longer has, so nothing awards it`);
     }
   }
+
+  if (!legacy) research.push(...playRules);
 
   // A phase that puts everyone in groups of its own (or in none) is asked about whatever runs in it: who's still in it is told by it.
   for (const p of phaseById.values()) if (!talk && isObj(p) && p.groups !== undefined && !ranges[p.id]) waiting.add(p.id);
@@ -742,7 +783,7 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     }
     for (const t of twists) {
       const [C, P] = [`${t.id}VotesCancelled`, `${t.id}Played`];
-      if (t.type === 'advantage' && t.cancelled === 'count' && asks(C) && asks(P)) {
+      if (t.type === 'advantage' && asks(C) && asks(P)) {
         out.push({ id: `${t.id}CancelledUnplayed`, when: { all: [{ answer: qk(C), greaterThan: 0 }, N(P)] }, say: `{name}: votes cancelled by ${t.oneIsCalled || 'an advantage'} they aren't marked as playing` });
       }
     }
@@ -819,6 +860,9 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
   // What the blocks add to the base's leaving and endgame goes in its own groups of those.
   for (const c of categories) if (c.id === 'leaving' || c.id === 'endgame') catFor.set(c.id, c);
   const category = (key, label) => {
+    // One heading once: the base's own Tribal Council takes what the blocks add to it.
+    const named = legacy && categories.find((c) => c.label === label);
+    if (named && !catFor.has(key)) catFor.set(key, named);
     if (!catFor.has(key)) {
       let cid = camelId(key) || 'group';
       for (let i = 2; usedCat.has(cid); i++) cid = `${camelId(key)}${i}`;
@@ -835,8 +879,17 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     const eid = ev(m.id);
     if (!built.has(eid) || grouped.has(eid)) continue;
     grouped.add(eid);
+    // Beside the one it stands in for: the same thing happened, and did more.
+    const beside = m.instead && categories.find((c) => c.events.includes(ev(m.instead)));
+    if (beside) {
+      beside.events.splice(beside.events.indexOf(ev(m.instead)), 0, eid);
+      continue;
+    }
+    // With the rest of its own twist, where the base has those in a group of theirs ("Journeys & Exile").
+    const kin = legacy && m.from.twist && categories.find((x) => x.events.some((e) => momentOf.get(e)?.from.twist === m.from.twist));
     let c;
-    if (m.from.segment) c = category(`segment ${m.from.segment}`, segById.get(m.from.segment).name);
+    if (kin) c = kin;
+    else if (m.from.segment) c = category(`segment ${m.from.segment}`, segById.get(m.from.segment).name);
     else if (m.from.twist) c = category(`twist ${m.from.twist}`, twistName(m.from.twist));
     else if (m.from.wayOut) c = ['out', 'outForOne'].includes(wayOf.get(m.from.wayOut).means)
       ? category('leaving', blockLabel(b, 'waysOut') || 'Leaving the game')

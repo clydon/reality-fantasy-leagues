@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@db": path.join(__dirname, "..", "db"), "@": path.join(__dirname, "..", "src") } });
 const S = require("../src/lib/game/state-logic.js");
+const { steady } = require("./fixtures/steady-points.js");
 const C = jiti("../src/lib/game/cut-stand.ts");
 const M = jiti("../src/lib/game/modules.ts");
 const { gameView } = jiti("../src/lib/game/game-view.ts");
@@ -32,9 +33,9 @@ function league(cut) {
   assert.deepEqual(S.setGame(s, cutting(cut), { ctx: CTX }), []);
   s.castaways.forEach((c, i) => (c.ownerIds = [PLAYERS[Math.floor(i / 3)]]));
   for (let n = 1; n <= 8; n++) S.ensureEpisodeNumber(s, n, false);
-  return s;
+  return steady(s);
 }
-/** Episode n's points by player: 3, 2, 5 or 0. */
+/** Episode n's points by player, in steps (a step is two points): 3, 2, 5 or 0. */
 function points(s, n, by) {
   for (const [p, pts] of Object.entries(by)) {
     const i = PLAYERS.indexOf(p) * 3;
@@ -55,10 +56,10 @@ test("the season's leader, lowest since the last cut, is the one at risk; the se
   points(s, 3, { ann: 0, bo: 3, cy: 5 });
   // Season: ann 10, bo 9, cy 8. Since the cut: ann 0, bo 3, cy 5.
   const c = K.standing(s);
-  assert.deepEqual(c, { since: 2, fresh: false, by: { ann: 0, bo: 3, cy: 5 }, going: ["ann"], level: [] });
-  assert.deepEqual(C.cutSide(c, "ann"), { side: "going", margin: 3, since: 2 });
+  assert.deepEqual(c, { since: 2, fresh: false, by: { ann: 0, bo: 6, cy: 10 }, going: ["ann"], level: [] });
+  assert.deepEqual(C.cutSide(c, "ann"), { side: "going", margin: 6, since: 2 });
   assert.equal(C.cutFact({ side: "going", margin: 0, since: 2, after: 4 }, amount), "level since Ep 2 · cut after Ep 4");
-  assert.deepEqual(C.cutSide(c, "cy"), { side: "safe", margin: 5 });
+  assert.deepEqual(C.cutSide(c, "cy"), { side: "safe", margin: 10 });
   assert.equal(C.cutSide(c, "di"), null, "already cut");
   // And the engine does it.
   points(s, 4, { ann: 2, bo: 3, cy: 0 });
@@ -81,9 +82,9 @@ test("an episode under way is in what the next cut goes by; before anyone scores
   const s = league({ at: { every: 1 }, out: 1 });
   points(s, 1, { ann: 5, bo: 3, cy: 2, di: 0 });
   const at = (t) => K.standing(s, { number: 2, totals: new Map(Object.entries(t)) });
-  assert.equal(at({ ann: 5, bo: 3, cy: 2 }).fresh, true);
-  const c = at({ ann: 5, bo: 6, cy: 4 });
-  assert.deepEqual([c.fresh, c.by, c.going], [false, { ann: 0, bo: 3, cy: 2 }, ["ann"]]);
+  assert.equal(at({ ann: 10, bo: 6, cy: 4 }).fresh, true);
+  const c = at({ ann: 10, bo: 12, cy: 8 });
+  assert.deepEqual([c.fresh, c.by, c.going], [false, { ann: 0, bo: 6, cy: 4 }, ["ann"]]);
 });
 
 test("a cut after an episode goes by the season's points; a tie at the line keeps them, as the engine does", () => {
@@ -91,7 +92,7 @@ test("a cut after an episode goes by the season's points; a tie at the line keep
   points(s, 1, { ann: 5, bo: 3, cy: 2, di: 0 });
   let c = K.standing(s);
   assert.deepEqual([c.since, c.fresh, c.going], [null, false, ["di"]]);
-  assert.deepEqual(C.cutSide(c, "cy"), { side: "safe", margin: 2 });
+  assert.deepEqual(C.cutSide(c, "cy"), { side: "safe", margin: 4 });
   points(s, 2, { di: 2 });
   c = K.standing(s);
   assert.deepEqual([c.going, c.level], [[], ["cy", "di"]]);
@@ -113,17 +114,17 @@ test("the page's plate, its table, the lead every view says and the Games row al
     return { plate: [gl.standing, gl.goal], lead: M.glanceLead(gl, g), line: gl.lines.find((l) => l.kind === "cut") };
   };
   const ann = said("ann");
-  assert.deepEqual(ann.plate, ["At risk", "3 points from safe · cut after Ep 4"]);
+  assert.deepEqual(ann.plate, ["At risk", "6 points from safe · cut after Ep 4"]);
   assert.equal(ann.lead.chip, "At risk");
-  assert.equal(ann.lead.fact, "3 points from safe · cut after Ep 4");
+  assert.equal(ann.lead.fact, "6 points from safe · cut after Ep 4");
   // 1st in the table and the one going: no line under anybody, the row says it.
   assert.deepEqual([ann.line.going, ann.line.after], [["ann"], undefined]);
-  assert.deepEqual(said("cy").plate, ["3rd · safe", "5 points above the cut"]);
+  assert.deepEqual(said("cy").plate, ["3rd · safe", "10 points above the cut"]);
   // The Games row, Home and the bell, from the standing the hub keeps.
   const rows = [["ann", 1, 10], ["bo", 2, 9], ["cy", 3, 8], ["di", 4, 0]].map(([id, place, total]) => ({ userId: id, name: id, place, rank: String(place), total, seat: id, called: 0, ...(id === "di" ? { out: true } : {}) }));
   const g = { leagueId: "l", name: "Guillotine", gameName: "Weekly Lineup", gameType: "active-roster", rows, through: 3, from: 1, ended: false, coop: null, span: null, lead: { module: "still-in", raceTo: null, unit: "points", cut: { at: { every: 2, episode: null, phase: null }, out: 1 } }, cut: K.standing(s) };
   assert.equal(standingWords(g, "ann", false, 8).glance.chip, "At risk");
-  assert.match(standingWords(g, "cy", false, 8).glance.fact, /5 points above the cut/);
+  assert.match(standingWords(g, "cy", false, 8).glance.fact, /10 points above the cut/);
 });
 
 test("a line goes in the table only where the ones going are its bottom", () => {

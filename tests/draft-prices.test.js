@@ -13,6 +13,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const S = require("../src/lib/game/state-logic.js");
 const G = require("../src/lib/game/game-spec/index.js");
 const Bots = require("../src/lib/game/bot-logic.js");
+const { steady } = require("./fixtures/steady-points.js");
 const { draftKind, draftView } = jiti("../src/lib/game/draft-view.ts");
 const { draftOpen } = jiti("../src/lib/game/computer-players.ts");
 
@@ -27,14 +28,14 @@ const CAP = (each = 3, budget = { total: 30 }, extra = {}) => lineup({ each, ord
 function league(spec, { n = 8, people = ["ann", "bo", "cy"], bots = [], tribes = 2 } = {}) {
   const settings = { ...G.settingsOf(spec), showFormat: "survivor" };
   assert.ok(G.settingsOf(spec), `plays: ${JSON.stringify(spec)}`);
-  return S.migrateLeagueState({
+  return steady(S.migrateLeagueState({
     settings,
     players: [...people, ...bots].map((id) => ({ id, name: id, color: "#000", active: true, ...(bots.includes(id) ? { automated: true } : {}) })),
     draftOrder: [...people, ...bots],
     tribes: Array.from({ length: tribes }, (_, t) => ({ id: `t${t + 1}`, name: ["Toka", "Savu", "Dina"][t], color: "#000" })),
     castaways: Array.from({ length: n }, (_, i) => ({ id: `c${i}`, name: `C${i} Person`, status: "active", tribeId: `t${(i % tribes) + 1}`, ownerIds: [], placementOrder: null, exitMethod: null, exitEpisodeId: null })),
     episodes: [{ id: "ep1", number: 1, events: [], scoringEvents: [], bets: [], picks: [], lineups: {} }],
-  });
+  }));
 }
 const team = (s, pid) => s.castaways.filter((c) => (c.ownerIds || []).includes(pid)).map((c) => c.id).sort();
 /** Episode `number`'s results: `points` { castawayId: individual immunity wins }, `out` who went home. */
@@ -121,7 +122,7 @@ test("a salary cap's prices come from the data: by standing, ties sharing, movin
   results(s, 1, { c0: 2, c1: 1 });
   let p = S.PriceLogic.prices(s);
   assert.deepEqual([p.get("c0"), p.get("c1"), p.get("c2"), p.get("c3"), p.get("c4")], [15, 12, 5, 5, 5]);
-  assert.equal(S.PriceLogic.points(s).get("c0"), 8); // individual immunity at the game's points: 4 each, shared
+  assert.equal(S.PriceLogic.points(s).get("c0"), 16); // individual immunity at the game's points: 4 each, shared
   // Prices as of an earlier episode read only its results.
   assert.deepEqual([...S.PriceLogic.prices(s, 0).values()], [8, 8, 8, 8, 8]);
   // Episode 2: c0 goes home. Gone counts nothing (zero) by default; the rest are priced among those still in.

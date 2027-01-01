@@ -10,6 +10,7 @@ const { seatDone, askedToPick } = require("../src/lib/game/seat-done.js");
 const { actionItems } = require("../src/lib/game/action-items.js");
 const WP = require("../src/lib/server/waiver-pushes.js");
 const { withWeeks } = require("./helpers/keeps-weeks.js");
+const { steady } = require("./fixtures/steady-points.js");
 const { gameView } = jiti("../src/lib/game/game-view.ts");
 const { glanceOf } = jiti("../src/lib/game/glance.ts");
 const { revealIn } = jiti("../src/lib/game/episode-view.ts");
@@ -29,7 +30,7 @@ function league(spec) {
   assert.deepEqual(S.setGame(s, spec, { ctx: CTX }), []);
   s.castaways.forEach((c, i) => (c.ownerIds = PLAYERS[Math.floor(i / 3)] ? [PLAYERS[Math.floor(i / 3)]] : []));
   for (let n = 1; n <= 6; n++) S.ensureEpisodeNumber(s, n, false);
-  return s;
+  return steady(s);
 }
 /** Episode n's immunity to each of `winners`' first castaway, started that night. */
 function night(s, n, winners) {
@@ -79,7 +80,7 @@ test("head to head: the final's two still play, and nobody's done once it's over
   const ref = { leagueId: "g", name: "Rivals", gameType: "active-roster", gameName: "Weekly Lineup", yourRole: null, solo: null };
   const part = revealIn(ref, s, out, 4, () => null);
   assert.equal(part.night.head, "you're out in the semifinal");
-  assert.match(part.night.body, /^(ann|bo) 4, you 0 · you finished \d(rd|th)$/);
+  assert.match(part.night.body, /^(ann|bo) 8, you 0 · you finished \d(rd|th)$/);
   night(s, 5, ["ann"]);
   assert.equal(S.gameOver(s), true);
   assert.deepEqual(PLAYERS.map((p) => seatDone(s, p)), [null, null, null, null]);

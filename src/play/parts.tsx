@@ -4,10 +4,9 @@
 // can be, two teams' fields, the one thing to do, and a sheet.
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { facing, ground } from "../lib/team-look/colours";
 import { splitOf } from "../lib/team-look/draw";
+import { faced, fieldsOf } from "../lib/team-look/named";
 import { colourField } from "../new/sports/team-field";
-import TEAMS from "../../scripts/play/teams.json";
 
 /** How large this phone's words are, beside the usual. */
 export const textScale = () => (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
@@ -41,11 +40,6 @@ export function Fit({ children, max = 64, className = "" }: { children: string; 
 }
 
 type Coloured = { color: string | null; alt?: string | null; name?: string; abbr?: string | null };
-/** The two of a game in the colours they face each other in (lib/team-look). A room's told a name and a colour and nothing else: the league's own letters for that name bring the second one. */
-export function faced<T extends Coloured>(two: T[]): T[] {
-  const known = two.map((t) => ({ ...t, color: t.color?.replace("#", "") ?? null, abbr: t.abbr ?? (TEAMS as unknown as Record<string, [string, string]>)[t.name ?? ""]?.[0] ?? null }));
-  return known.length === 2 ? facing(known[0], known[1]) : known;
-}
 const css = (c: string | null) => (c ? (c.startsWith("#") ? c : `#${c}`) : "#4a4558");
 
 /** The two teams' fields on the house's forward slant (their colours alone, never a logo: this page is for strangers). `lit`: yours. `parted`: the curtain, drawn. */
@@ -69,9 +63,9 @@ export function Fields({ sides: given, lit = null, parted = false }: { sides: Co
 
 /** A game's picture: its two teams' colours on the slant, going dark to the outside where the words are. */
 export function Halves({ teams }: { teams: Coloured[] }) {
-  const [a, h] = faced(teams);
+  const [a, h] = fieldsOf(teams[0], teams[1]);
   return (
-    <span aria-hidden className="absolute inset-0 -z-10 block" style={{ background: `linear-gradient(90deg, rgba(6,8,12,.3), transparent 34%, transparent 66%, rgba(6,8,12,.3)), ${splitOf(ground(a), ground(h))}` }} />
+    <span aria-hidden className="absolute inset-0 -z-10 block" style={{ background: `linear-gradient(90deg, rgba(6,8,12,.3), transparent 34%, transparent 66%, rgba(6,8,12,.3)), ${splitOf(a, h)}` }} />
   );
 }
 

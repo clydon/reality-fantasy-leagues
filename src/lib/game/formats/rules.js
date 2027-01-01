@@ -199,7 +199,67 @@ function couldHaveVoted(entry, env, rule, said, key) {
   return votes.length && !left.length ? [rule.otherwise] : [];
 }
 
+// ---------- what an advantage that cancels votes did ----------
+
+/** The two names answer to each other at a vote: who each person there voted for, joined up, says who was at the same one (two groups can each hold one the same night). */
+function sameVote(env, votes, a, b) {
+  const seen = new Set([a]);
+  const next = [a];
+  while (next.length) {
+    const x = next.pop();
+    for (const c of env.everyone) {
+      if (seen.has(c)) continue;
+      const linked = listOf(x[votes]).some((v) => env.same(c.name, v)) || listOf(c[votes]).some((v) => env.same(x.name, v));
+      if (linked) {
+        seen.add(c);
+        next.push(c);
+      }
+    }
+  }
+  return seen.has(b);
+}
+
+/**
+ * Whether the votes `entry`'s advantage cancelled would have sent somebody home: more of them than the most against whoever that vote did send home. As many is a tie, and nobody
+ * knows how a tie would have gone, so it saved nobody; nor does it say so while a count is missing, or where nobody went.
+ *   - More than one can have been played for: what's still counted against somebody who stayed says how the cancelled votes were split, and one of them alone has to have had enough.
+ *   - Two groups can vote the same night: whoever went at the other's vote isn't who these votes were against.
+ *   - The one who played it went anyway: it saved somebody only where the votes still counted against somebody who stayed say who.
+ */
+function savedSomebody(entry, env, rule) {
+  const n = entry[rule.cancelled];
+  const outBy = (c) => c.leftTheGame === 'yes' && listOf(rule.exitMethod).includes(c.exitMethod);
+  if (!(Number.isInteger(n) && n > 0)) return false;
+  const gone = env.everyone.filter(outBy);
+  const here = rule.votes && gone.length > 1 ? gone.filter((c) => !listOf(c[rule.votes]).length || sameVote(env, rule.votes, entry, c)) : gone;
+  if (!here.length || here.some((c) => !Number.isInteger(c[rule.against]))) return false;
+  const most = Math.max(...here.map((c) => c[rule.against]));
+  if (n <= most) return false;
+  const stayed = env.everyone.filter((c) => !gone.includes(c) && Number.isInteger(c[rule.against]) && c[rule.against] > 0).map((c) => c[rule.against]);
+  return stayed.some((v) => v > most) || (!outBy(entry) && stayed.reduce((a, b) => a + b, 0) < n);
+}
+
 const BUILT_INS = {
+  // One play of an advantage that cancels votes earns one of these, never both (the user, 2026-12-30: what it did is what it's worth).
+  votesCancelled: {
+    context: 'research',
+    params: {
+      played: { type: 'field', fieldTypes: ['answer'] }, cancelled: { type: 'field', fieldTypes: ['integer'] }, against: { type: 'field', fieldTypes: ['integer'] },
+      votes: { type: 'field', fieldTypes: ['string', 'stringList'], optional: true }, exitMethod: { type: 'exitMethods' }, saved: { type: 'event', optional: true }, award: { type: 'event', optional: true },
+    },
+    oneOf: ['saved', 'award'],
+    describe:
+      'Played an advantage that cancelled more votes than anybody who left by {exitMethod} had against them, so somebody who would have gone home stayed: {saved}. ' +
+      "Cancelled votes and it made no difference, or that can't be told: {award}. Reads everyone's answers to find who left.",
+    run(entry, env, rule) {
+      if (entry[rule.played] !== 'yes' || !(Number.isInteger(entry[rule.cancelled]) && entry[rule.cancelled] > 0)) return [];
+      return [(rule.saved && savedSomebody(entry, env, rule) ? rule.saved : null) || rule.award].filter(Boolean);
+    },
+    could(entry, env, rule, said) {
+      if (said(entry, rule.played) && entry[rule.played] !== 'yes') return [];
+      return !said(entry, rule.played) || !said(entry, rule.cancelled) ? [rule.saved, rule.award].filter(Boolean) : [];
+    },
+  },
   votedForLeaver: {
     context: 'research',
     params: { vote: { type: 'field', fieldTypes: ['string'] }, exitMethod: { type: 'exitMethod' }, award: { type: 'event' }, otherwise: { type: 'event' } },

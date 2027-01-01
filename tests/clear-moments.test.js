@@ -43,7 +43,7 @@ test("the review says which moment reads two ways, and changes nothing but its p
   const r = reviewScores({ scores: { turretPicked: { rung: "lost", rarity: "mostEpisodes", unclear: "made a Traitor, or murdered", why: "a target" } } }, b);
   assert.match(r.warnings.map((w) => w.message).join(" "), /could be read two ways \(made a Traitor, or murdered\)/);
   const row = r.rows.find((x) => x.id === "turretPicked");
-  assert.deepEqual([row.drop, row.after], [false, -1]);
+  assert.deepEqual([row.drop, row.after], [false, -2]);
   assert.ok(momentsFor(r.blocks).some((m) => m.id === "turretPicked"));
 });
 

@@ -286,7 +286,7 @@ function AddSheet({
   const [counted, setCounted] = useState<Counted>("yesNo");
   const [from, setFrom] = useState<"new" | "asked">("new");
   const [uses, setUses] = useState<string | null>(null);
-  const [points, setPoints] = useState(1);
+  const [points, setPoints] = useState(MOMENT_POINTS.start);
   const [busy, setBusy] = useState(false);
   // An answer research already gets, of the kind this counts: yes or no for once an episode, a number for the others.
   const fits = page.questions.filter((q) => (counted === "yesNo" ? q.type === "answer" : q.type !== "answer"));

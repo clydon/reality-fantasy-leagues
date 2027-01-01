@@ -27,6 +27,8 @@ const { describeSpec, shortSpec, lowerFirst } = require('./describe.js');
 const { PRESETS, fullSpec, specProblems, specWaitsFor, typeOf, covers, finaleQuestions } = schema;
 /* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
 const { botsWhy } = require('./answers.js');
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, like the rest here */
+const { beside } = require('./beside.js');
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const isInt = (v, min = -Infinity) => Number.isInteger(v) && v >= min;
@@ -646,7 +648,8 @@ function tryRoll(pg, locks, seed, weights, most = 2) {
     }
   }
   for (const t of (locked || []).filter((x) => x.wraps)) add(t);
-  spec = kept(spec, locks.keep);
+  // Everything above is written in steps; a show's game scored by its moments pays in points (beside.js). What somebody said is as they said it.
+  spec = kept(beside(spec, !!pg.sport), locks.keep);
   return { spec, base: base.id, win: win.id, twists: chosen, length };
 }
 

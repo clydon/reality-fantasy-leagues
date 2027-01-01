@@ -214,13 +214,14 @@ function Bar({ v }: { v: WatchingNow }) {
       title={
         <>
           {running ? <i aria-hidden className="size-[7px] flex-none animate-pulse rounded-full bg-live" /> : null}
-          Watching along
+          {state ? `Watching along, ${state.toLowerCase()}` : "Watching along"}
         </>
       }
-      line={
+      line={v.show.name}
+      at={
         <>
-          {v.show.name} · {v.tag} · <span className="type-num tabular-nums text-foreground">{runtimeText(at)}</span>
-          {state ? ` · ${state}` : ""}
+          {` · ${v.tag} · `}
+          <span className="type-num tabular-nums text-foreground">{runtimeText(at)}</span>
         </>
       }
       label={`Back to the watch along: ${v.show.name}, ${v.tag}, ${state ? `${state.toLowerCase()} at` : "at"} ${runtimeText(at)}`}

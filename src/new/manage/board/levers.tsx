@@ -39,7 +39,7 @@ const DRAWN: Record<string, (b: Board) => ReactNode> = {
   "stats.preset.half": () => <Box><Num size={30}>+0.5</Num></Box>,
   "stats.preset.ppr": () => <Box><Num size={30}>+1</Num></Box>,
   "stats.preset.own": () => <Box><Pencil className="size-6" strokeWidth={2.5} aria-hidden /></Box>,
-  "what.by.moments": () => <Box><Num size={26}>+3.5</Num></Box>,
+  "what.by.moments": () => <Box><Num size={26}>+7</Num></Box>,
   "what.by.place": (b) => <Box><span className="flex w-16 items-center"><i className="h-[4px] flex-1 rounded-l bg-foreground/35" /><Some b={b} i={0} /></span></Box>,
   "repeat.repeat.cycle": (b) => <Box>{[2, 5].map((i) => <Some key={i} b={b} i={i} small />)}<Then /><Some b={b} i={2} small /></Box>,
   "repeat.repeat.never": (b) => <Box><Some b={b} i={2} /><Then /><Cast face={null} w={24} h={30} out /></Box>,

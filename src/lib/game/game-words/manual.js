@@ -36,9 +36,9 @@ const WORDS = {
   'get.order': {
     what: 'how a draft runs',
     values: {
-      snake: 'turns, for people nobody else can have (own exclusive)',
+      snake: 'turns (own exclusive)',
       blind: 'everyone picks in private, revealed at once (own shared)',
-      draw: 'names out of a hat, dealt at random',
+      draw: 'dealt at random',
       auction: 'sealed bids from a budget (own exclusive; get.budget { total, floor })',
     },
   },

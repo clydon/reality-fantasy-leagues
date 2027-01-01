@@ -13,6 +13,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const S = require("../src/lib/game/state-logic.js");
 const G = require("../src/lib/game/game-spec/index.js");
+const { steady } = require("./fixtures/steady-points.js");
 
 const ats = (problems) => problems.map((p) => p.at);
 const CTX = {
@@ -70,7 +71,7 @@ test("a race and cuts: their shape, defaults, words and settings; what's refused
   assert.deepEqual(at({ preset: "weekly-lineup", rank: { by: "total", cut: [{ at: { every: 1 } }] } }), ["rank.by"], "cuts rank last one standing");
   assert.deepEqual(at({ preset: "weekly-lineup", rank: { by: "standing" } }), ["rank.by"], "standing is a pool's with lives, or a draft's with cuts");
   assert.deepEqual(at({ preset: "weekly-lineup", rank: { race: { to: 0 } } }), ["rank.race"]);
-  assert.deepEqual(at({ preset: "weekly-lineup", rank: { race: { to: 1001 } } }), ["rank.race"]);
+  assert.deepEqual(at({ preset: "weekly-lineup", rank: { race: { to: 2001 } } }), ["rank.race"]);
   assert.deepEqual(at({ preset: "weekly-lineup", rank: { race: { to: 20, by: 1 } } }), ["rank.race.by"]);
   assert.deepEqual(at({ preset: "survival-pool", rank: { by: "streak", race: { to: 5 } } }), ["rank.race"], "a pool's race is part 2's");
   assert.deepEqual(at({ preset: "survival-pool", score: { by: "survive", lives: 2 }, rank: { by: "standing", cut: [{ at: { every: 1 } }] } }), ["rank.cut"]);
@@ -114,12 +115,12 @@ function league(spec, players = ["ann", "bo", "cy", "di"]) {
   assert.deepEqual(S.setGame(s, spec, { ctx: CTX }), []);
   s.castaways.forEach((c, i) => { c.ownerIds = players[Math.floor(i / 3)] ? [players[Math.floor(i / 3)]] : []; });
   for (let n = 1; n <= 8; n++) S.ensureEpisodeNumber(s, n, false);
-  return s;
+  return steady(s);
 }
 const ep = (s, n) => s.episodes.find((e) => e.number === n);
 const cid = (s, i) => s.castaways[i].id;
 const PLAYERS = ["ann", "bo", "cy", "di"];
-/** Episode n's points by player: 3 (immunity), 2 (an idol), 5 (both) or 0, on each one's first castaway. */
+/** Episode n's points by player, in steps (a step is two points): 3 (immunity), 2 (an idol), 5 (both) or 0, on each one's first castaway. */
 function points(s, n, by) {
   for (const [p, pts] of Object.entries(by)) {
     const i = PLAYERS.indexOf(p) * 3;
@@ -140,7 +141,7 @@ test("a plain draft scores as it always did: no race, no cuts, no `out` on its r
   assert.equal(K.endsAt(s), null);
   assert.equal(S.endEpisode(s), null);
   assert.ok(S.computeScores(s).every((r) => !("out" in r)));
-  assert.deepEqual(totals(s), { ann: 5, bo: 3, cy: 2, di: 0 });
+  assert.deepEqual(totals(s), { ann: 10, bo: 6, cy: 4, di: 0 });
 });
 
 test("the guillotine: the lowest each episode is out, ties to the total, frozen there; one left ends it", () => {
@@ -160,15 +161,15 @@ test("the guillotine: the lowest each episode is out, ties to the total, frozen 
   assert.equal(S.gameOver(s), true);
   // Last one standing: ann, then whoever went out last; each one's points frozen at their last episode in.
   assert.deepEqual(order(s), ["ann", "bo", "cy", "di"]);
-  assert.deepEqual(totals(s), { ann: 10, bo: 9, cy: 4, di: 0 });
+  assert.deepEqual(totals(s), { ann: 20, bo: 18, cy: 8, di: 0 });
   assert.deepEqual(S.computeScores(s).map((r) => r.out), [null, 3, 2, 1]);
   // Nothing after the end counts (it scores as it stood: spanView), even for whoever's left.
   points(s, 4, { ann: 5, bo: 5 });
-  assert.deepEqual(totals(s), { ann: 10, bo: 9, cy: 4, di: 0 });
+  assert.deepEqual(totals(s), { ann: 20, bo: 18, cy: 8, di: 0 });
   // The table follows the engine (game-view.ts tableOf).
   const { tableOf } = jiti("../src/lib/game/game-view.ts");
   const table = tableOf(s, "bo", () => null);
-  assert.deepEqual(table.map((r) => [r.playerId, r.rank, r.total]), [["ann", "1", 10], ["bo", "2", 9], ["cy", "3", 4], ["di", "4", 0]]);
+  assert.deepEqual(table.map((r) => [r.playerId, r.rank, r.total]), [["ann", "1", 20], ["bo", "2", 18], ["cy", "3", 8], ["di", "4", 0]]);
 });
 
 test("a tie at the line: kept (nobody tied there goes), or all of them (never everyone); a night nobody goes home skipped", () => {
@@ -260,27 +261,27 @@ test("before a phase: after the episode before it starts, by the total, as soon 
   assert.deepEqual(outs(late), {});
   S.settlePhases(late, { phases: [{ id: "premerge", from: 1 }, { id: "merged", from: 3 }], open: 4 });
   assert.deepEqual(outs(late), { cy: 2, di: 2 });
-  assert.deepEqual(totals(late), { ann: 8, bo: 6, cy: 2, di: 3 });
+  assert.deepEqual(totals(late), { ann: 16, bo: 12, cy: 4, di: 6 });
   // Their rows add up: the parts frozen with the total.
   const cy = S.computeScores(late).find((r) => r.playerId === "cy");
   assert.equal(cy.locked + cy.bonus + cy.finale, cy.total);
 });
 
 test("a race: the first to N wins and the game ends there; two at once, the most points; nobody there, played out", () => {
-  const s = league(draft({ race: { to: 8 } }));
+  const s = league(draft({ race: { to: 16 } }));
   points(s, 1, { ann: 5, bo: 3 });
   assert.equal(K.endsAt(s), null);
   points(s, 2, { ann: 3, bo: 3 });
-  // ann 8: it's over at 2, ann first.
+  // ann 16: it's over at 2, ann first.
   assert.equal(K.endsAt(s), 2);
   assert.equal(S.gameOver(s), true);
   assert.deepEqual(order(s).slice(0, 2), ["ann", "bo"]);
   points(s, 3, { bo: 5 });
-  assert.deepEqual(totals(s), { ann: 8, bo: 6, cy: 0, di: 0 }, "nothing after the finish counts");
+  assert.deepEqual(totals(s), { ann: 16, bo: 12, cy: 0, di: 0 }, "nothing after the finish counts");
   // A move for an episode after the finish is refused.
   assert.equal(K.moveProblem(s, "bo", 3), "This game ended with episode 2");
   // Two past it the same episode: the most points first.
-  const two = league(draft({ race: { to: 8 } }));
+  const two = league(draft({ race: { to: 16 } }));
   points(two, 1, { ann: 5, bo: 5 });
   points(two, 2, { ann: 3, bo: 5 });
   assert.equal(K.endsAt(two), 2);
@@ -291,7 +292,7 @@ test("a race: the first to N wins and the game ends there; two at once, the most
   assert.equal(S.gameOver(far), false);
   assert.deepEqual(order(far).slice(0, 2), ["ann", "bo"]);
   // A race beside cuts: whichever comes first.
-  const both = league(draft({ race: { to: 6 }, cut: [{ at: { every: 1 } }] }));
+  const both = league(draft({ race: { to: 12 }, cut: [{ at: { every: 1 } }] }));
   points(both, 1, { ann: 5, bo: 3, cy: 2, di: 0 });
   points(both, 2, { ann: 2, bo: 0, cy: 2 });
   assert.equal(K.endsAt(both), 2);

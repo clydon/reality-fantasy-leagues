@@ -46,7 +46,7 @@ export function contextOf(book: CallBook): SpecContext {
   return {
     // A couch's own moment our AI looks up (aiFrom) can score and settle like any other; one only the couch answers can't.
     // (Never where somebody came: its number is a place, not a yes or a count to ask about.)
-    moments: momentsFor(blocks).map((m) => ({ id: aliases?.events?.[m.id] ?? m.id, label: m.label, defaultPoints: m.defaultPoints, answeredBy: m.aiFrom ? ("research" as const) : m.answeredBy, auto: !!m.auto, off: !!m.off })),
+    moments: momentsFor(blocks).map((m) => ({ id: aliases?.events?.[m.id] ?? m.id, label: m.label, ...(m.asks ? { asks: m.asks } : {}), defaultPoints: m.defaultPoints, answeredBy: m.aiFrom ? ("research" as const) : m.answeredBy, auto: !!m.auto, off: !!m.off })),
     results: kind !== "series" && kind !== "talk",
     // docs/PLAN-story-games.md: a story (a series that started as one), for what its episodes are asked about. A series that never said: unknown, so it isn't refused.
     ...(kind === "series" && !blocks.start ? {} : { story: isStory(blocks) }),

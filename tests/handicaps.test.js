@@ -13,6 +13,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const S = require("../src/lib/game/state-logic.js");
 const G = require("../src/lib/game/game-spec/index.js");
+const { steady } = require("./fixtures/steady-points.js");
 
 const H = S.HandicapLogic;
 const ats = (problems) => problems.map((p) => p.at);
@@ -78,7 +79,7 @@ test("a handicap: its shape, defaults, words and settings; what's refused", () =
   const market = { preset: "weekly-lineup", get: { by: "draft", each: 5, order: "auction", own: "exclusive", budget: { total: 100, trade: {} } }, rank: { by: "worth", handicap: FIVE } };
   assert.ok(at(market).includes("rank.handicap"), "a stock market ranked by worth");
   assert.equal(G.handicapParts(G.fullSpec(market)), null);
-  for (const points of [0, 51, 2.5, "5", undefined]) assert.deepEqual(at(best({ points })), ["rank.handicap.points"], `points ${points}`);
+  for (const points of [0, 101, 2.5, "5", undefined]) assert.deepEqual(at(best({ points })), ["rank.handicap.points"], `points ${points}`);
   assert.deepEqual(at(best({ points: 5, who: "champion" })), ["rank.handicap.who"]);
   assert.deepEqual(at(best({ points: 5, newTo: "season" })), ["rank.handicap.newTo"]);
   assert.deepEqual(at(best({ points: 5, each: 1 })), ["rank.handicap.each"], "an unknown key");
@@ -115,11 +116,11 @@ function league(spec, history = HISTORY, players = PLAYERS) {
   s.castaways.forEach((c, i) => { c.ownerIds = players[Math.floor(i / 3)] ? [players[Math.floor(i / 3)]] : []; });
   for (let n = 1; n <= 10; n++) S.ensureEpisodeNumber(s, n, false);
   if (history) s.seatHistory = structuredClone(history);
-  return s;
+  return steady(s);
 }
 const ep = (s, n) => s.episodes.find((e) => e.number === n);
 const cid = (s, i) => s.castaways[i].id;
-/** Episode n's points by player: 3 (immunity), 2 (an idol), 5 (both) or 0, on each one's first castaway; {} a night with nothing
+/** Episode n's points by player, in steps (a step is two points): 3 (immunity), 2 (an idol), 5 (both) or 0, on each one's first castaway; {} a night with nothing
  *  but nobody going home (it's played all the same). */
 function points(s, n, by) {
   if (!Object.keys(by).length) assert.ok(S.setNoExit(s, ep(s, n).id, true));
@@ -209,11 +210,11 @@ test("its points: each episode with results from the seat's own start, on the ro
   points(s, 1, { bo: 3, cy: 2 });
   points(s, 2, {});
   assert.deepEqual(handicaps(s), { ann: 10, di: 10, bo: 0, cy: 0 }, "a night nobody went home is played too");
-  assert.deepEqual(totals(s), { ann: 10, di: 10, bo: 3, cy: 2 });
+  assert.deepEqual(totals(s), { ann: 10, di: 10, bo: 6, cy: 4 });
   assert.deepEqual(rows(s).map((r) => r.playerId), ["ann", "di", "bo", "cy"], "ranked with it");
   const { tableOf } = jiti("../src/lib/game/game-view.ts");
   const table = tableOf(s, "ann", () => null);
-  assert.deepEqual(table.map((r) => [r.playerId, r.total, r.handicap, r.rank]), [["ann", 10, 10, "T1"], ["di", 10, 10, "T1"], ["bo", 3, 0, "3"], ["cy", 2, 0, "4"]]);
+  assert.deepEqual(table.map((r) => [r.playerId, r.total, r.handicap, r.rank]), [["ann", 10, 10, "T1"], ["di", 10, 10, "T1"], ["bo", 6, 0, "3"], ["cy", 4, 0, "4"]]);
   assert.equal(tableOf(league(best(undefined)), "ann", () => null)[0].handicap, null, "null without one");
   // A viewer behind sees only what they've seen.
   assert.deepEqual(handicaps(S.GhostLogic.viewFor(s, "bo", 1)), { ann: 5, di: 5, bo: 0, cy: 0 });
@@ -249,17 +250,18 @@ test("its points: each episode with results from the seat's own start, on the ro
 });
 
 test("with the rest of the engine: a race, the guillotine (someone out keeps theirs), head to head's weeks, teams of players", () => {
-  // A race to 10: ann and di, new, are there after two episodes on the handicap alone; the game ends there.
-  const race = league(best(FIVE, { by: "total", race: { to: 10 } }));
+  // A race to 20: ann and di, new, are there after two episodes on the handicap alone; the game ends there.
+  const TEN = { points: 10 };
+  const race = league(best(TEN, { by: "total", race: { to: 20 } }));
   points(race, 1, { bo: 5 });
   points(race, 2, { bo: 3 });
   assert.equal(S.KnockoutLogic.endsAt(race), 2);
-  assert.deepEqual(S.KnockoutLogic.run(race).series.map((x) => [x.number, x.totals.get("ann"), x.totals.get("bo")]), [[1, 5, 5], [2, 10, 8]]);
+  assert.deepEqual(S.KnockoutLogic.run(race).series.map((x) => [x.number, x.totals.get("ann"), x.totals.get("bo")]), [[1, 10, 10], [2, 20, 16]]);
   points(race, 3, { bo: 5 });
-  assert.deepEqual(totals(race), { ann: 10, di: 10, bo: 8, cy: 0 }, "nothing after the race was won");
+  assert.deepEqual(totals(race), { ann: 20, di: 20, bo: 16, cy: 0 }, "nothing after the race was won");
   // The guillotine every episode: the handicap keeps ann and di in on Episode 1 (cy goes). On Episode 3 ann and di tie on the night
   // (the handicap alone), and a night's tie goes to the total: ann, out after it, keeps what she had then.
-  const cut = league(best(FIVE, { by: "standing", cut: [{ at: { every: 1 } }] }));
+  const cut = league(best(TEN, { by: "standing", cut: [{ at: { every: 1 } }] }));
   points(cut, 1, { bo: 5, cy: 3 });
   assert.deepEqual([...S.KnockoutLogic.outs(cut)], [["cy", 1]]);
   points(cut, 2, { di: 3 });
@@ -269,21 +271,21 @@ test("with the rest of the engine: a race, the guillotine (someone out keeps the
   assert.equal(S.KnockoutLogic.endsAt(cut), 3, "one left");
   points(cut, 4, { ann: 5 });
   const out = rows(cut).find((r) => r.playerId === "ann");
-  assert.deepEqual([out.total, out.handicap, out.out], [15, 15, 3]);
+  assert.deepEqual([out.total, out.handicap, out.out], [30, 30, 3]);
   assert.deepEqual(rows(cut).map((r) => r.playerId), ["di", "ann", "bo", "cy"]);
   // Head to head: each week's points carry the handicap.
-  const h2h = league(best(FIVE, { by: "matchups" }));
+  const h2h = league(best(TEN, { by: "matchups" }));
   points(h2h, 1, { bo: 3, cy: 2 });
   const week = S.MatchupLogic.run(h2h).weeks[0];
   const pts = Object.fromEntries(week.games.flatMap((g) => [[g.a, g.aPoints], [g.b, g.bPoints]]));
-  assert.deepEqual(pts, { ann: 5, bo: 3, cy: 2, di: 5 });
+  assert.deepEqual(pts, { ann: 10, bo: 6, cy: 4, di: 10 });
   // Teams of players, summed: a newcomer's handicap is their team's.
-  const teams = league(best(FIVE, { by: "total", teams: { of: 2, made: "choose", score: "sum" } }));
+  const teams = league(best(TEN, { by: "total", teams: { of: 2, made: "choose", score: "sum" } }));
   S.TeamLogic.settle(teams);
   for (const [p, t] of Object.entries({ ann: "t1", bo: "t1", cy: "t2", di: "t2" })) S.TeamLogic.choose(teams, p, t);
   points(teams, 1, { bo: 3, cy: 2 });
   S.TeamLogic.settle(teams);
-  assert.deepEqual(Object.fromEntries(S.TeamLogic.standings(teams, rows(teams)).map((t) => [t.id, t.points])), { t1: 8, t2: 7 });
+  assert.deepEqual(Object.fromEntries(S.TeamLogic.standings(teams, rows(teams)).map((t) => [t.id, t.points])), { t1: 16, t2: 14 });
 });
 
 test("a game of questions: the walk adds it episode by episode, hands it over, and freezes it for someone knocked out", () => {
@@ -327,13 +329,13 @@ test("a game of questions: the walk adds it episode by episode, hands it over, a
 });
 
 test("the couch: a newcomer's handicap is in the points the couch's standings read", () => {
-  const s = league(best(FIVE));
+  const s = league(best({ points: 10 }));
   points(s, 1, { bo: 3 });
   const { tableOf } = jiti("../src/lib/game/game-view.ts");
   const { betweenIn } = jiti("../src/lib/game/whos-won.ts");
   const { wonFrom } = require("./helpers/won.js");
   const standingRows = tableOf(s, "ann", (p) => `u-${p}`).map((r) => ({ userId: r.userId, name: r.name, place: r.place, rank: r.rank, total: r.total, seat: r.playerId }));
-  assert.deepEqual(standingRows.map((r) => [r.userId, r.place, r.total]), [["u-ann", 1, 5], ["u-di", 1, 5], ["u-bo", 3, 3], ["u-cy", 4, 0]]);
+  assert.deepEqual(standingRows.map((r) => [r.userId, r.place, r.total]), [["u-ann", 1, 10], ["u-di", 1, 10], ["u-bo", 3, 6], ["u-cy", 4, 0]]);
   const game = { leagueId: "l1", name: "L", gameName: "Weekly Lineup", gameType: "active-roster", seasonId: "s1", showId: "sh", showName: "Survivor", label: "Survivor 51", artUrl: null, year: 2026, through: 13, ended: true, rows: standingRows, before: null };
   const people = PLAYERS.map((p) => ({ userId: `u-${p}`, name: p }));
   // Who's beaten whom reads the places, handicap and all: ann and di both beat bo.

@@ -292,25 +292,25 @@
       }
     ],
     "points": {
-      "argument": 2,
-      "heatedExchange": 2,
-      "stormedOut": 3,
-      "walkedAway": 1,
-      "cried": 1,
-      "apologized": 2,
-      "accusation": 2,
-      "denial": 1,
-      "gossipShared": 1,
-      "secretRevealed": 3,
-      "friendshipQuestioned": 2,
-      "relationshipAnnouncement": 2,
-      "surpriseGuest": 2,
-      "unexpectedArrival": 1,
-      "toastOrSpeech": 1,
-      "awkwardSilence": 1,
-      "reunionWalkOff": 3,
-      "reunionDisagreement": 2,
-      "reunionTears": 1
+      "argument": 4,
+      "heatedExchange": 4,
+      "stormedOut": 6,
+      "walkedAway": 2,
+      "cried": 2,
+      "apologized": 4,
+      "accusation": 4,
+      "denial": 2,
+      "gossipShared": 2,
+      "secretRevealed": 6,
+      "friendshipQuestioned": 4,
+      "relationshipAnnouncement": 4,
+      "surpriseGuest": 4,
+      "unexpectedArrival": 2,
+      "toastOrSpeech": 2,
+      "awkwardSilence": 2,
+      "reunionWalkOff": 6,
+      "reunionDisagreement": 4,
+      "reunionTears": 2
     },
     "leftOut": [
       "The series has no formal competition, elimination order, official winner, or season-long points standings; the fantasy game therefore scores observable social and personal events rather than competitive results.",
@@ -341,37 +341,37 @@
       {
         "id": "heatedExchange",
         "label": "Had a heated exchange at a group gathering",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "surpriseGuest",
         "label": "A surprise guest appeared",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "toastOrSpeech",
         "label": "Delivered a toast or public speech",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "reunionWalkOff",
         "label": "Walked away during the reunion",
-        "defaultPoints": 3,
+        "defaultPoints": 6,
         "tags": []
       },
       {
         "id": "reunionDisagreement",
         "label": "Directly challenged another cast member's account during the reunion",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "reunionTears",
         "label": "Cried during the reunion",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
@@ -383,86 +383,86 @@
       {
         "id": "seasonEnds",
         "label": "Season Ends",
-        "defaultPoints": 3,
+        "defaultPoints": 6,
         "implied": true,
         "tags": []
       },
       {
         "id": "argument",
         "label": "Got into an argument",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "stormedOut",
         "label": "Stormed out of a conversation or gathering",
-        "defaultPoints": 3,
+        "defaultPoints": 6,
         "tags": []
       },
       {
         "id": "walkedAway",
         "label": "Walked away from a tense conversation",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "cried",
         "label": "Cried on camera",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "apologized",
         "label": "Apologized to another cast member",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "accusation",
         "label": "Made a direct accusation",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "denial",
         "label": "Denied an accusation or disputed an account",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "gossipShared",
         "label": "Shared information about an absent cast member",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "secretRevealed",
         "label": "Disclosed previously private information",
-        "defaultPoints": 3,
+        "defaultPoints": 6,
         "tags": []
       },
       {
         "id": "friendshipQuestioned",
         "label": "Questioned the loyalty or authenticity of a friendship",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "relationshipAnnouncement",
         "label": "Made a relationship or family announcement",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "unexpectedArrival",
         "label": "An unexpected person joined a gathering",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "awkwardSilence",
         "label": "A conversation ended in conspicuous awkward silence",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       }
     ],

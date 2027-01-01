@@ -16,6 +16,8 @@
 const { sideIn } = require('./challenge-season.js');
 /* eslint-disable-next-line @typescript-eslint/no-require-imports -- the same */
 const { nightFor } = require('./survivor-season.js');
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- the same */
+const { scaledTable } = require('../formats/scale.js');
 
 const TEAMS = (n, how = 'never') => ({ groups: { type: 'sides', singular: 'team', change: how }, teams: n });
 const PAIRS = { groups: { type: 'couples', singular: 'pair', change: 'never' } };
@@ -323,8 +325,8 @@ function rulesFor(key, { size, teams = [], show = 'The Challenge' }) {
     ].filter((w) => (w.id !== 'leftUnsaid' || s.unsaid) && (w.id !== 'pairLeft' || (pairs && !s.weekly) || s.pairsWithin || (s.stages || []).some((x) => x.in === 'pairs')) && !(w.id === 'lastInDaily' && s.daily === false) && !(s.missions && ['eliminated', 'lastInDaily'].includes(w.id))),
     twists: s.waits ? [{ id: 'wayBack', type: 'comeback', name: s.waits.place, summary: s.waits.says, who: 'peopleWhoLeft', how: 'winHeadToHead', place: s.waits.place }] : [],
     customMoments: moments,
-    // As the show's own rulebook prices them (The Challenge 42's), whatever the season calls the place.
-    points: { winner: 7, finalist: 4, ...(place ? { eliminationWon: 4.5 } : {}), ...(s.missions ? {} : { eliminated: -2 }), medicallyRemoved: 0, ...(s.mvp ? { missionMvp: 2 } : {}), ...(s.lifeSaver ? { wonLifeSaver: 3 } : {}) },
+    // As the show's own rulebook prices them (The Challenge 42's), whatever the season calls the place; in steps (formats/scale.js).
+    points: scaledTable({ winner: 7, finalist: 4, ...(place ? { eliminationWon: 4.5 } : {}), ...(s.missions ? {} : { eliminated: -2 }), medicallyRemoved: 0, ...(s.mvp ? { missionMvp: 2 } : {}), ...(s.lifeSaver ? { wonLifeSaver: 3 } : {}) }),
     leftOut: [],
   };
 }

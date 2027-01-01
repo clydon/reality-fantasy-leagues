@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import crypto from "node:crypto";
 import { blocksAt, diffBlocks } from "@/lib/game/formats/rulebook-patch.js";
+import { SCALE, scaledTable } from "@/lib/game/formats/scale";
 import { cleanBio, parseCastImport } from "@/lib/game/formats/cast-prompt.js";
 import { castProperties, type RulebookBlocks } from "@/lib/game/formats/rulebook-schema.js";
 import { hitOf } from "@/lib/game/listing";
@@ -231,7 +232,7 @@ async function write(db: PoolClient, file: SeasonFile, r: ImportReport, now: Dat
     // An old season wasn't played as the show is today: its own rules, on a season this file makes and no other.
     if (file.season.rules?.blocks && added.season && show.set_up_at) {
       const own = await ensureSeasonRulebook(pool, seasonId);
-      const saved = own?.row ? await saveChain(pool, own.row.id, { blocks: file.season.rules.blocks as unknown as RulebookBlocks, ...(file.season.rules.phaseStarts ? { phaseStarts: file.season.rules.phaseStarts } : {}) }) : null;
+      const saved = own?.row ? await saveChain(pool, own.row.id, { blocks: inPoints(file, file.season.rules.blocks) as unknown as RulebookBlocks, ...(file.season.rules.phaseStarts ? { phaseStarts: file.season.rules.phaseStarts } : {}) }) : null;
       if (!saved || "refused" in saved) throw new Refused((saved?.refused ?? [{ message: "there's no rulebook to say it in" }]).map((p) => `How this season was played: ${p.message}`));
       r.adds.push("How it was played that season");
     } else if (file.season.rules && !added.season) r.leaves.push("How it was played that season, as it is here");
@@ -279,6 +280,9 @@ async function asItWas(db: PoolClient, showId: string, seasonId: string): Promis
   return { show: s.rows[0], season: ss.rows[0] };
 }
 
+/** A file's own rules, with its prices in points: one made before points were scaled has them in steps (formats/scale.js). */
+const inPoints = (file: SeasonFile, blocks: Record<string, unknown>) => (blocks.points ? { ...blocks, points: scaledTable(blocks.points as RulebookBlocks["points"], SCALE / (file.season.rules?.scale ?? 1)) } : blocks);
+
 /** Each change the show sprang (season-file.ts LaterRules), as a change from its episode: held back from anybody who hasn't seen it (told.js), and read by
  *  the results from it on. */
 async function sprung(db: PoolClient, seasonId: string, file: SeasonFile, r: ImportReport): Promise<void> {
@@ -286,7 +290,7 @@ async function sprung(db: PoolClient, seasonId: string, file: SeasonFile, r: Imp
   if (!book) throw new Refused(["What changed later: there's no rulebook to say it in"]);
   for (const l of file.season.rules!.later!) {
     const now = blocksAt(book.blocks as RulebookBlocks, await inForceEdits(pool, book.id), Infinity);
-    const ops = diffBlocks(now, withLater(now, l.blocks));
+    const ops = diffBlocks(now, withLater(now, inPoints(file, l.blocks)));
     if (!ops.length) throw new Refused([`What changed from Episode ${l.from}: the rules say it from the start, which gives it away`]);
     await db.query(
       `INSERT INTO rulebook_edits (rulebook_id, kind, from_episode, status, ops, summary, reach, source, base_version, approved_at)

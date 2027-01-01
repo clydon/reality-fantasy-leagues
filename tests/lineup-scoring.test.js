@@ -10,6 +10,7 @@ const assert = require("node:assert/strict");
 const S = require("../src/lib/game/state-logic.js");
 const G = require("../src/lib/game/game-spec/index.js");
 const Bots = require("../src/lib/game/bot-logic.js");
+const { steady } = require("./fixtures/steady-points.js");
 
 const ats = (problems) => problems.map((p) => p.at);
 const CTX = {
@@ -123,7 +124,7 @@ function league(spec) {
   assert.deepEqual(S.setGame(s, spec, { ctx: CTX }), []);
   s.castaways.forEach((c, i) => { c.ownerIds = [i < 4 ? "ann" : "bo"]; });
   for (let n = 1; n <= 4; n++) S.ensureEpisodeNumber(s, n, false);
-  return s;
+  return steady(s);
 }
 const ep = (s, n) => s.episodes.find((e) => e.number === n);
 const cid = (s, i) => s.castaways[i].id;
@@ -147,13 +148,13 @@ test("a captain: named each episode among the starters, carried while they start
   assert.ok(A.setLineup(s, e1, "bo", [cid(s, 4), cid(s, 5)]));
   // Episode 1: ann's captain wins immunity (3 x 2) and her other starter finds an idol (2); bo's captain-less 3 and -0.5.
   results(s, 1, [[0, "individualImmunity"], [1, "idolFound"], [4, "individualImmunity"], [5, "satOut"]]);
-  assert.equal(score(s, "ann"), 8);
-  assert.equal(score(s, "bo"), 2.5);
+  assert.equal(score(s, "ann"), 16);
+  assert.equal(score(s, "bo"), 5);
   assert.equal(A.setCaptain(s, e1, "ann", cid(s, 1)), false, "locked once it has results");
   // Episode 2: nobody names anyone; ann's captain carries (she still starts), and a negative doubles too.
   results(s, 2, [[0, "satOut"], [1, "individualImmunity"]]);
   assert.equal(A.captainFor(s, ep(s, 2).id, "ann"), cid(s, 0));
-  assert.equal(score(s, "ann"), 8 - 1 + 3);
+  assert.equal(score(s, "ann"), 16 - 2 + 6);
   // Episode 3: ann benches her captain; the armband comes off with it (nobody counts double), and stays off.
   const e3 = ep(s, 3).id;
   assert.ok(A.setCaptain(s, e3, "ann", cid(s, 0)));
@@ -161,7 +162,7 @@ test("a captain: named each episode among the starters, carried while they start
   assert.equal(s.episodes.find((e) => e.id === e3).captains.ann, null);
   assert.equal(A.captainFor(s, e3, "ann"), null);
   results(s, 3, [[1, "individualImmunity"]]);
-  assert.equal(score(s, "ann"), 10 + 3);
+  assert.equal(score(s, "ann"), 20 + 6);
   // Episode 4: bo names his (null clears it again; a game with no captain refuses one).
   const e4 = ep(s, 4).id;
   assert.ok(A.setCaptain(s, e4, "bo", cid(s, 5)));
@@ -185,8 +186,8 @@ test("best ball: each episode the best n of the team it held then, no lineups; a
   assert.equal(A.validateLineup(s, ep(s, 1).id, "ann", [cid(s, 0)]), "This league type has no active roster");
   // Episode 1: ann's four score 3, 2, -0.5 and nothing: her best two, 5. bo's one score of 3 and three nothings: 3.
   results(s, 1, [[0, "individualImmunity"], [1, "idolFound"], [2, "satOut"], [4, "individualImmunity"]]);
-  assert.equal(score(s, "ann"), 5);
-  assert.equal(score(s, "bo"), 3);
+  assert.equal(score(s, "ann"), 10);
+  assert.equal(score(s, "bo"), 6);
   const one = A.episodeScore(s, ep(s, 1), "ann");
   assert.deepEqual(one.lines.filter((l) => l.counted).map((l) => l.castawayId), [cid(s, 0), cid(s, 1)]);
   // After Episode 1, ann drops C3 for nobody's... bo's C7: a swap logged after Episode 1 (counts from 2).
@@ -195,14 +196,14 @@ test("best ball: each episode the best n of the team it held then, no lineups; a
   assert.equal(s.midSeason.log[s.midSeason.log.length - 1].episode, 1);
   assert.deepEqual(A.teamFor(s, ep(s, 1), "ann"), [cid(s, 0), cid(s, 1), cid(s, 2), cid(s, 3)], "Episode 1's team had C3");
   assert.deepEqual(A.teamFor(s, ep(s, 2), "ann"), [cid(s, 0), cid(s, 1), cid(s, 2), cid(s, 7)]);
-  assert.equal(score(s, "ann"), 5, "the move doesn't reach back");
+  assert.equal(score(s, "ann"), 10, "the move doesn't reach back");
   // Episode 2: C3 (gone from her team) and C7 (new) both score; only C7 is hers. C0 finds an idol and goes home (2 - 3 = -1):
   // her best two are C7's 2 and a nothing.
   results(s, 2, [[3, "individualImmunity"], [7, "idolFound"], [0, "idolFound"]], 0);
-  assert.equal(score(s, "ann"), 5 + 2);
+  assert.equal(score(s, "ann"), 10 + 4);
   // Episode 3: C0 is gone; her three left score -0.5, -0.5 and nothing: the best two, -0.5.
   results(s, 3, [[1, "satOut"], [2, "satOut"]]);
-  assert.equal(score(s, "ann"), 7 - 0.5);
+  assert.equal(score(s, "ann"), 14 - 1);
   assert.deepEqual(A.teamFor(s, ep(s, 3), "ann"), [cid(s, 1), cid(s, 2), cid(s, 7)]);
   // The shared draft is its own variant: blind, still best ball.
   const shared = league({ ...BEST, get: { ...BEST.get, own: "shared", order: "blind" } });
@@ -232,13 +233,13 @@ test("points that multiply by when: an episode, a run, a phase once it's begun, 
   assert.equal(A.timesFor(s, 4), 0.5);
   results(s, 3, [[1, "individualImmunity"]]);
   // 1: her captain 3 x 2 = 6. 2: (3 x 2 + 2) x 6 = 48. 3: 3 x 1.5 = 4.5.
-  assert.equal(score(s, "ann"), 6 + 48 + 4.5);
+  assert.equal(score(s, "ann"), 12 + 96 + 9);
   // The finale is the episode that ends the season: the winner's, once they've won.
   assert.equal(A.timesFor(s, 4), 0.5);
   for (let i = 2; i < 8; i++) S.addElimination(s, ep(s, 4).id, cid(s, i), i === 7 ? "Sole Survivor" : "Voted Out");
   results(s, 4, [[0, "individualImmunity"]]);
   assert.equal(A.timesFor(s, 4), 1, "the merge's half, the finale's double");
-  assert.equal(score(s, "ann"), 58.5 + 6);
+  assert.equal(score(s, "ann"), 117 + 12);
   // A spoiler view before the finale doesn't know it.
   assert.equal(A.timesFor(S.SpoilerLogic.viewThrough(s, 3), 4), 0.5);
 });
@@ -286,9 +287,9 @@ test("today's lineups score as they always did, and computer players name a capt
   assert.equal(A.timesFor(s, 1), 1);
   A.setLineup(s, ep(s, 1).id, "ann", [cid(s, 0), cid(s, 1)]);
   results(s, 1, [[0, "individualImmunity"], [1, "satOut"], [2, "idolFound"]]);
-  assert.equal(score(s, "ann"), 2.5);
+  assert.equal(score(s, "ann"), 5);
   // episodeScore says the same of a plain lineup.
-  assert.equal(A.episodeScore(s, ep(s, 1), "ann").total, 2.5);
+  assert.equal(A.episodeScore(s, ep(s, 1), "ann").total, 5);
   // A computer player in a captain game names its best starter.
   const c = league(CAPTAIN);
   c.players[1].automated = true;

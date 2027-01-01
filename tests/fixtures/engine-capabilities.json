@@ -3379,7 +3379,7 @@
       "words": "Survivor fantasy but no negative points",
       "spec": {
         "preset": "weekly-lineup",
-        "score": { "by": "moments", "points": { "satOut": 0, "advantageTargeted": 0, "votedOut": 0, "quit": 0, "lostFireMaking": 0, "zeroJuryVotes": 0 } }
+        "score": { "by": "moments", "points": { "satOut": 0, "advantageTargeted": 0, "votedAgainstMajority": 0, "votedOut": 0, "quit": 0, "lostFireMaking": 0, "playedShotInTheDark": 0, "lostVote": 0, "gaveAwayAdvantage": 0 } }
       },
       "dials": ["score"],
       "note": "typed on Survivor 51's page (2026-11-08): every moment the rules score below 0 set to 0, the rest as the rules have them; said \"Scored by Survivor 51's rules, but nothing costs points\" (describe, since G1's typed fixes, through impeccable's clarify)."

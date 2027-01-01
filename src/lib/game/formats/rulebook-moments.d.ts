@@ -29,6 +29,10 @@ export interface Moment {
   needs?: MomentAsk[];
   /** Answers that mustn't be yes (a group's win that skips the vote; the segment's winners). */
   unless?: MomentAsk[];
+  /** Its words in a question, where its label says how it turned out. */
+  asks?: string;
+  /** The moment this one stands in for: the same thing said better, so where both are recorded for one person in an episode only this scores. */
+  instead?: string;
   /** Recorded as the episode's exile, and scored from that record. */
   exile?: true;
   /** Known without asking about it: how someone left, a role, other answers. */
@@ -52,8 +56,12 @@ export interface Moment {
   place?: true;
 }
 
-export const WAY_POINTS: Record<string, number>;
-export function momentsFor(blocks: RulebookBlocks, opts?: { includeOff?: boolean; /** With where everybody came in a full order: a result, never one to score or offer. */ places?: boolean }): Moment[];
+export function momentsFor(
+  blocks: RulebookBlocks,
+  opts?: { includeOff?: boolean; /** With where everybody came in a full order: a result, never one to score or offer. */ places?: boolean; /** What each started at before points were scaled (scale.js). */ asWas?: boolean }
+): Moment[];
+/** The vote an advantage that cancels votes takes them from, when what that did can be worked out. */
+export function cancelsAt(twist: RulebookBlocks["twists"][number], blocks: RulebookBlocks): RulebookBlocks["segments"][number] | null;
 export function questionFor(
   moment: { label: string; question?: string; counted?: "yesNo" | "eachTime" | "perUnit"; where?: string | null },
   blocks: RulebookBlocks

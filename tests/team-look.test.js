@@ -34,6 +34,21 @@ test("the Giants are red at the Lions, and the same of everything after: the two
   assert.deepEqual(facing(nyg, { ...phi, color: "a40227" })[0], nyg);
 });
 
+// Games (1121): the bar back into a lobby keeps a name and a colour, and drew one of two reds near black where its tile had it red. Same place, same colours.
+test("a bar that knows a team's name and colour has the game in the tile's own colours, whoever's playing", () => {
+  const { fieldsOf } = jiti("../src/lib/team-look/named.ts");
+  const NFL = Object.entries(require("../scripts/play/teams.json")).map(([name, [abbr, color]]) => ({ name, color: `#${color}`, abbr, alt: SECONDS[`${abbr}${color}`] }));
+  assert.equal(NFL.length, 32);
+  const off = [];
+  for (const a of NFL)
+    for (const h of NFL) {
+      if (a === h) continue;
+      const bar = fieldsOf({ name: a.name, color: a.color }, { name: h.name, color: h.color });
+      if (String(bar) !== String(sidesOf(teamLook(a), teamLook(h)))) off.push(`${a.name} at ${h.name}`);
+    }
+  assert.deepEqual(off, []);
+});
+
 test("a read from before there was a second colour draws what one with it does", () => {
   for (const t of TEAMS.filter((x) => x.abbr !== "PIT")) assert.deepEqual(teamLook({ abbr: t.abbr, color: t.color }), teamLook(t), t.abbr);
 });

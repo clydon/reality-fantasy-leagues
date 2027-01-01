@@ -22,7 +22,7 @@
 //       (uses: the key of a question the rulebook already asks, scored instead of asking one of its own:
 //       "−0.5 a vote received at the Round Table" on roundTableVotesReceived; docs/PLAN-maker-scoring.md)
 //     points:   { [momentId]: number | { exclusive, shared } },   suggested-point overrides
-//     momentNotes: { [momentId]: { reliability?, answeredBy?, off?, tags?, short? } }, research's rating of a built moment;
+//     momentNotes: { [momentId]: { reliability?, answeredBy?, off?, tags?, short?, fixed? } }, research's rating of a built moment; fixed: true, its points are a person's, and nothing that prices moments by itself moves them;
 //               off: a couch's own copy doesn't count it (Make it ours); tags: what it says about someone's place
 //               in the game, in place of what its structure says (moment-tags.js; [] for none)
 //     research: { searchHint?: ['a line of the research prompt'],
@@ -252,8 +252,8 @@ const OPT = {
   ],
   // How cancelled votes are known, for an advantage that cancels them.
   cancelled: [
-    ['yesNo', 'Did it cancel votes?', 'Asked yes or no.'],
-    ['count', 'How many votes it cancelled', 'A number, for whoever played one. It scores once it cancelled any.'],
+    ['yesNo', 'Did it cancel votes?', "Asked yes or no, so whether it saved anybody can't be told."],
+    ['count', 'How many votes it cancelled', 'A number, for whoever played one. With the votes, it tells whether somebody was saved.'],
   ],
   comebackWho: [
     ['peopleWhoLeft', 'People who left', ''],
@@ -1011,6 +1011,7 @@ function blocksProblems(blocks) {
         const offOnly = field === 'momentNotes' && isObj(v) && v.off === true && Object.keys(v).length === 1;
         if (!known.has(id) && !offOnly) add(`${field}.${id}`, `"${id}" isn't one of this rulebook's moments`);
         else if (field === 'points' && !(Number.isFinite(v) || (isObj(v) && Number.isFinite(v.exclusive) && Number.isFinite(v.shared)))) add(`${field}.${id}`, `${id}: points should be a number`);
+        else if (field === 'momentNotes' && isObj(v) && v.fixed !== undefined && v.fixed !== true) add(`${field}.${id}.fixed`, `${id}: fixed is true, or left out`);
         else if (field === 'momentNotes' && isObj(v) && v.tags !== undefined && tagsProblem(v.tags)) add(`${field}.${id}.tags`, `${id}: ${tagsProblem(v.tags)}`);
         // A stats column's head (docs/PLAN-player-stats.md 1.4): a few words, the desk's to change.
         else if (field === 'momentNotes' && isObj(v) && v.short !== undefined && !(typeof v.short === 'string' && v.short.trim() && v.short.trim().length <= 24)) add(`${field}.${id}.short`, `${id}: a short name is a few words (24 letters at most)`);

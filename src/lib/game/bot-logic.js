@@ -22,6 +22,7 @@
 const StateLogic = require("./state-logic.js");
 const Formats = require("./formats/index.js");
 const Spec = require("./game-spec/index.js");
+const { SCALE } = require("./formats/scale.js");
 const { copyState } = require("./copy-state.js");
 const { ruledOut } = require("../sports/ruled-out.js");
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -110,7 +111,7 @@ function tribeEdges(state) {
 
 // One read over every played episode, with recent episodes counting most (each one back is worth 70%
 // of the one after it): last week's vote matters more than week one's.
-//   form   -- points per episode this league's scoring would have given them, recency-weighted
+//   form   -- points per episode this league's scoring would have given them, recency-weighted (a show's in steps, formats/scale.js, beside the tags below; a sport's as they are)
 //   danger / safe / threat -- the moments' tags above, recency-weighted
 //   idols  -- protection found and not yet used
 function profiles(state) {
@@ -134,7 +135,8 @@ function profiles(state) {
       if (tags.includes("protectionUsed")) p.idols -= 1;
     });
   });
-  if (weightSum > 0) Object.values(out).forEach((p) => { p.form /= weightSum; });
+  const by = StateLogic.gameOf(state).score?.by === "stats" ? 1 : SCALE;
+  if (weightSum > 0) Object.values(out).forEach((p) => { p.form /= weightSum * by; });
   return out;
 }
 

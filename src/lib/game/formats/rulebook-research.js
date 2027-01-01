@@ -186,7 +186,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '    for advantage: "oneIsCalled": "an idol", "gotBy": ' + choices('gotBy') + ', "wonAt": a segment id when gotBy is wonAt,',
     '      "does": ' + choices('does', { many: true }) + ',',
     '      "lasts": ' + choices('lasts') + ',',
-    '      "cancelled": only when it cancels votes, ' + choices('cancelled'),
+    '      "cancelled": only when it cancels votes, "count" unless nobody ever says how many, ' + choices('cancelled'),
     '      "onWhom": true only when it saves or hurts someone else and recaps say whom it was played on (a U-Turn)',
     '    for comeback: "who": ' + choices('comebackWho') + ', "how": ' + choices('comebackHow') + ',',
     '      "place": only for people who left, and only when the show keeps them somewhere until they are back or out for good: its own name for it, 24 letters at most ("Redemption Island"); leave it out when they just go home',

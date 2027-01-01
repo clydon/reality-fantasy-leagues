@@ -1,6 +1,9 @@
 // The Challenge as a rulebook's blocks (docs/PLAN-rulebooks-implementation.md 4.5), hand-written from
 // challenge.js. Same rules as survivor.blocks.js: the season plays by challenge.js's data until someone edits
 // it, and `aliases` maps what these blocks build onto the event ids and exit methods leagues have recorded.
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see ../index.js
+const { scaledTable } = require('../scale.js');
+
 module.exports = {
   blocks: {
     schema: 1,
@@ -42,7 +45,7 @@ module.exports = {
       { id: 'nominatedSurvived', label: 'Nominated for elimination and survived', question: 'This episode, who was nominated for elimination and survived?', during: { segment: 'elimination' }, counted: 'yesNo', answeredBy: 'research', reliability: 'usually' },
     ],
     // The format's own points where they differ from the templates' suggestions.
-    points: {
+    points: scaledTable({
       captain: { exclusive: 0.5, shared: 1 },
       eliminationWon: 3,
       nominatedSurvived: 1,
@@ -51,7 +54,7 @@ module.exports = {
       medicallyRemoved: 0,
       finalist: { exclusive: 3, shared: 5 },
       winner: { exclusive: 5, shared: 10 },
-    },
+    }),
     // What a moment says about someone's place in the game, as challenge.js has it (moment-tags.js; the computer players
     // read them): winning a daily or an elimination makes a threat, and a nomination survived is danger. Its daily win keeps
     // nobody off the chopping block for a Safety ranking (Survivor's immunity does).

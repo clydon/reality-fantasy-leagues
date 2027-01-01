@@ -70,7 +70,7 @@ export function momentFix(mo: Moment, units: Unit[], type: string, facts: Record
   };
   return { ...base, linked: linkedTo(base, mo, facts, sc) };
 }
-/** The moment whose words begin with the one coming off ("Played an idol or advantage" · "that cancelled votes"). */
+/** The moment whose words begin with the one coming off ("Played an idol or advantage" · "that cancelled votes, nobody saved", "that saved someone from going home"). */
 function linkedTo(fix: Fix, mo: Moment, facts: RecordFact[], sc: ScoreIt): Fix["linked"] {
   if (mo.kind !== "event") return undefined;
   const names = new Set(fix.takes.map((t) => t.name));

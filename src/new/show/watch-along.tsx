@@ -2143,9 +2143,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         </button>
         {ended ? (
           <>
-            <button type="button" data-watch-nudge="time" data-watch-clock={Math.floor(lengthMs / 1000)} data-watch-ended onClick={() => setSheet("time")} aria-label={`Episode ${n} ended. Go back, or set the time`} className="nd-press min-h-11 min-w-0 text-left">
+            <button type="button" data-watch-nudge="time" data-watch-clock={Math.floor(lengthMs / 1000)} data-watch-ended onClick={() => setSheet("time")} aria-label={`Episode ${n} ended. Not over yet? Set the time`} className="nd-press min-h-11 min-w-0 text-left">
               <b className="type-caption block text-[19px] leading-[1.05]">Episode {n} ended</b>
-              <small className="block truncate text-detail text-muted-foreground">Go back</small>
+              <small className="block truncate text-detail text-muted-foreground">Not over yet?</small>
             </button>
             {/* The way on, for when they're ready: not yellow, the results never are. */}
             <button type="button" data-watch-finish onClick={finish} className="nd-press col-span-2 h-11 whitespace-nowrap rounded-[4px] bg-secondary px-3.5 text-sm font-bold">

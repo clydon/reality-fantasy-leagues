@@ -23,6 +23,48 @@
 // research answers use. Every survivor.js event is built here exactly once (tests/rulebooks.test.js): the
 // template moments it has no event for are switched off, and its events no template builds are moments added
 // by hand, under their own ids.
+
+/**
+ * What everything's worth, in points: chosen by a person after research (the user, 2026-12-31), the same whether two of you can have somebody or not. A season's twist of its own is still priced by
+ * the app. Every season's list was given these by a migration that says them again (db/migrations/0560); a test holds the two together.
+ */
+const CHOSEN = {
+  rewardChallengeWon: 2,
+  chosenForReward: 1,
+  immunityChallengeWon: 6,
+  immunityChallengeSecond: 2,
+  immunityChallengeThird: 1,
+  immunityChallengeGroupWon: 2,
+  satOut: -1,
+  tribalCouncilZeroVotes: 2,
+  tribalCouncilSurvivedVotes: 2,
+  tribalCouncilVotedWithMajority: 2,
+  tribalCouncilVotedAgainstMajority: -1,
+  lostVote: -1,
+  playedShotInTheDark: -1,
+  shotInTheDarkSafe: 2,
+  advantagesGot: 6,
+  advantagesPlayed: 0,
+  advantagesSavedFromVote: 10,
+  advantagesCancelledVotes: 4,
+  advantagesUsedAgainst: -2,
+  learnedOfAdvantage: 0,
+  gaveAwayAdvantage: -1,
+  journeysWent: 1,
+  mutinied: 0,
+  exileWent: 0,
+  searchedAnotherPlayersBag: 0,
+  votedOut: -4,
+  quit: -6,
+  medicallyEvacuated: 0,
+  fireMakingWon: 2,
+  lostFireMaking: -4,
+  finalist: 3,
+  soleSurvivor: 3,
+  finaleJuryVote: 1,
+  finaleNoJuryVotes: 0,
+};
+
 module.exports = {
   // They say everything survivor.js does (tests/rulebook-golden.test.js, "Survivor on its own blocks"), so a new season's
   // rulebook is these blocks compiled, never survivor.js frozen (db/rulebooks.js ensureSeasonRulebook). The Traitors' and
@@ -106,29 +148,16 @@ module.exports = {
       },
       { id: 'satOut', label: 'Sat out a challenge', question: 'This episode, who sat out a challenge?', during: { segment: 'immunityChallenge' }, counted: 'yesNo', answeredBy: 'research', reliability: 'usually' },
       { id: 'learnedOfAdvantage', label: 'Learned of an idol or advantage privately', during: { twist: 'advantages' }, counted: 'yesNo', answeredBy: 'research', reliability: 'patchy' },
+      { id: 'mutinied', label: 'Mutinied to another tribe', during: { twist: 'journeys' }, counted: 'yesNo', answeredBy: 'research', reliability: 'reliable' },
+      { id: 'playedShotInTheDark', label: 'Played a Shot in the Dark', short: 'Shot in the Dark', during: { segment: 'tribalCouncil' }, counted: 'eachTime', answeredBy: 'research', reliability: 'reliable' },
+      { id: 'shotInTheDarkSafe', label: 'Was safe with a Shot in the Dark', short: 'Their Shot worked', during: { segment: 'tribalCouncil' }, counted: 'yesNo', answeredBy: 'research', reliability: 'reliable' },
+      { id: 'lostVote', label: 'Lost their vote', during: { twist: 'journeys' }, counted: 'yesNo', answeredBy: 'research', reliability: 'usually' },
+      { id: 'gaveAwayAdvantage', label: 'Gave an idol or advantage to another player', short: 'Gave away an idol', counted: 'eachTime', answeredBy: 'research', reliability: 'usually' },
+      { id: 'searchedAnotherPlayersBag', label: "Searched another player's belongings", short: 'Searched a bag', counted: 'eachTime', answeredBy: 'research', reliability: 'patchy' },
     ],
-    // The format's own points where they differ from the templates' suggestions.
-    points: {
-      rewardChallengeWon: { exclusive: 1, shared: 1.5 },
-      chosenForReward: 0.5,
-      immunityChallengeWon: { exclusive: 3, shared: 4 },
-      immunityChallengeSecond: { exclusive: 1.5, shared: 2 },
-      immunityChallengeThird: 1,
-      satOut: -0.5,
-      tribalCouncilZeroVotes: { exclusive: 0.5, shared: 1 },
-      tribalCouncilSurvivedVotes: 1.5,
-      tribalCouncilVotedWithMajority: { exclusive: 0.5, shared: 1 },
-      advantagesUsedAgainst: -0.5,
-      exileWent: 0,
-      lostFireMaking: -1,
-      quit: -5,
-      medicallyEvacuated: 0,
-      finalist: { exclusive: 2, shared: 3 },
-      soleSurvivor: { exclusive: 1, shared: 3 },
-      finaleJuryVote: { exclusive: 0.5, shared: 1 },
-      finaleNoJuryVotes: { exclusive: -2, shared: -3 },
-    },
-    momentNotes: { exileWent: { reliability: 'reliable' } },
+    // Every one chosen by a person, for good (CHOSEN, above): no pricing of ours moves them (rulebook-scores.js).
+    points: { ...CHOSEN },
+    momentNotes: Object.fromEntries(Object.keys(CHOSEN).map((id) => [id, { ...(id === 'exileWent' ? { reliability: 'reliable' } : {}), fixed: true }])),
     // survivor.js's own words for what research is asked, how each answer reads to a reviewer (its notes, and the fuller
     // sentences semantic search reads), and its checks' words, by these blocks' question keys.
     research: {

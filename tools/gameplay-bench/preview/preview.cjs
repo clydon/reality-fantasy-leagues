@@ -23,6 +23,7 @@ const R = require('../explorer/runtime.cjs');
 const Data = require('../explorer/runtime-data.cjs');
 const { resultsData } = require('../explorer/publish.cjs');
 const S = require(path.join(root, 'src/lib/game/state-logic.js'));
+const { besideUnit } = require(path.join(root, 'src/lib/game/game-spec/beside.js'));
 const { actionItems, runnerItems } = require(path.join(root, 'src/lib/game/action-items.js'));
 const Players = require('./players.cjs');
 const { atClock } = require('./clock.cjs');
@@ -371,7 +372,7 @@ async function make(o) {
       madeAt: new Date().toISOString(),
       source: 'tools/gameplay-bench/preview/preview.cjs: the explorer runtime on the live tier, the real screens as the viewer at 390; every result after the viewer’s mark made up',
       app: BASE,
-      game: { id: top.id, name: top.name || v0.name, short: v0.short, rules: v0.rules, stages: stages.map((g) => ({ id: g.id, name: s.project(g.id, viewer).game.name })) },
+      game: { id: top.id, name: top.name || v0.name, short: v0.short, step: besideUnit(S.gameOf(s.snapshot().games[top.id].state), false), rules: v0.rules, stages: stages.map((g) => ({ id: g.id, name: s.project(g.id, viewer).game.name })) },
       viewer,
       people: doc.world.people.map((x, i) => ({ id: x.id, name: x.name, colour: PALETTE[i % PALETTE.length] })),
       first,

@@ -30,6 +30,8 @@ const DATA = require('./bases.json');
 const Few = require('../../sports/few-counts.js');
 /** A moment's points as the maker's Scoring page steps them: halves, −20 to +20. */
 const { MOMENT_POINTS } = require('../moment-points.js');
+const { SCALE } = require('../formats/scale.js');
+const { besideUnit, inSteps, keptBeside } = require('../game-spec/beside.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -202,7 +204,7 @@ function worthOf(m) {
 const clampPoints = (n) => {
   const x = Number(n);
   if (!Number.isFinite(x)) return 0;
-  return Math.max(-MOMENT_POINTS.limit, Math.min(MOMENT_POINTS.limit, Math.round(x / MOMENT_POINTS.step) * MOMENT_POINTS.step));
+  return Math.max(-MOMENT_POINTS.limit, Math.min(MOMENT_POINTS.limit, Math.round(x / MOMENT_POINTS.grain) * MOMENT_POINTS.grain));
 };
 /** What the rulebook says a moment is worth in this game: its shared points where anyone can have the same castaway (the engine's
  *  reading, schema.js defaultOf), else its own. */
@@ -354,7 +356,7 @@ function openMoment(s, moment, pg) {
   if (!moment) return s;
   if (isObj(s.score) && Array.isArray(s.score.only) && s.score.only.length === 1) {
     s.score.only = [moment];
-    if (isObj(s.score.points) && Object.keys(s.score.points).length <= 1) s.score.points = { [moment]: 1 };
+    if (isObj(s.score.points) && Object.keys(s.score.points).length <= 1) s.score.points = { [moment]: unitOf(s, pg) };
   }
   // It asks about the moment it's settled by, in the season's own words for it: "Who cries the most?" was asked of who won the most rewards.
   const label = moment !== 'cried' && ((pg && pg.moments) || []).find((m) => m.id === moment)?.label;
@@ -632,6 +634,20 @@ const onAsks = (key, def, which = (q) => q.asked === 'each' || !q.asked) => ({
 });
 const segment = (id, label, vocab, options, def, rw, more) => ({ id, label, kind: 'segment', vocab, options, def, more: !!more, ...rw });
 const chips = (id, label, options, other, def, rw, more) => ({ id, label, kind: 'chips', options, other, def, more: !!more, ...rw });
+/** One set in points, written here in steps: what it offers, how far it goes and how it comes are as many points as this game pays beside its own (game-spec/beside.js). */
+const paid = (k) => ({ ...k, paid: true });
+const inPoints = (k, unit) => {
+  if (!k.paid || unit === 1) return k;
+  const { min, max, step } = k.other || {};
+  return {
+    ...k,
+    ...(typeof k.def === 'number' ? { def: k.def * unit } : {}),
+    ...(k.options ? { options: k.options.map(([v, words, ...rest]) => (typeof v === 'number' ? [v * unit, String(v * unit), ...rest] : [v, words, ...rest])) } : {}),
+    ...(k.other ? { other: { ...k.other, min: min > 0 ? min : 0, max: max * unit, ...(step ? { step } : {}) } } : {}),
+    ...(k.range ? { range: [k.range[0], k.range[1] * unit] } : {}),
+  };
+};
+const unitOf = (s, pg) => besideUnit(s, !!(pg && pg.sport));
 const stepper = (id, label, range, def, rw, more) => ({ id, label, kind: 'stepper', range, def, more: !!more, ...rw });
 const toggle = (id, label, def, rw, more) => ({ id, label, kind: 'switch', def, more: !!more, ...rw });
 const text = (id, label, max, def, rw, more) => ({ id, label, kind: 'text', max, def, more: !!more, ...rw });
@@ -939,7 +955,7 @@ const CHANGES = [
     off: (s) => ({ ...s, rank: dropRank(s.rank, 'handicap') }),
     homes: { 'rank.handicap.who': ['new'] },
     controls: [
-      chips('points', 'Points an episode', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], { min: 1, max: S.MAX_HANDICAP }, 2, field('rank.handicap.points', 2)),
+      paid(chips('points', 'Points an episode', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], { min: 1, max: S.MAX_HANDICAP / SCALE }, 2, field('rank.handicap.points', 2))),
       segment('newTo', 'New to', 'rank.handicap.newTo', [['couch', 'This couch', 'No game here on an earlier season'], ['show', 'The show', 'No game on this show here before']], S.HANDICAP.newTo, field('rank.handicap.newTo', S.HANDICAP.newTo)),
     ],
   },
@@ -1039,9 +1055,9 @@ const CHANGES = [
     id: 'race', row: 'compete', name: 'Race to a target', line: 'The first to the target wins', icon: 'flag',
     fits: (s) => fitsOr(isDraft(s) || isQuestions(s), 'A race needs points to add up'),
     on: (s) => isObj(s.rank) && isObj(s.rank.race),
-    apply: (s, pg) => ({ ...s, rank: { ...plainRank(s), by: 'total', race: { to: Math.max(5, Math.min(S.MAX_RACE, Math.round(((lengthOf(s, pg) || 10) * 6 * 0.6) / 5) * 5)) } } }),
+    apply: (s, pg) => ({ ...s, rank: { ...plainRank(s), by: 'total', race: { to: Math.max(5, Math.min(S.MAX_RACE / SCALE, Math.round(((lengthOf(s, pg) || 10) * 6 * 0.6) / 5) * 5)) } } }),
     off: (s) => ({ ...s, rank: { ...plainRank(s), by: 'total' } }),
-    controls: [chips('to', 'The target', [[25, '25'], [50, '50'], [100, '100']], { min: 1, max: S.MAX_RACE }, 50, field('rank.race.to', 50))],
+    controls: [paid(chips('to', 'The target', [[25, '25'], [50, '50'], [100, '100']], { min: 1, max: S.MAX_RACE / SCALE }, 50, field('rank.race.to', 50)))],
   },
   {
     id: 'standing', row: 'compete', name: 'Last one standing', line: 'A wrong pick costs a life', icon: 'heart',
@@ -1238,7 +1254,7 @@ const CHANGES = [
     on: (s) => asks(s).some((q) => q.share === 'split'),
     apply: (s) => T['split-pot'].apply(offBets(s)),
     off: offBets,
-    controls: [chips('pot', 'The pot', [[10, '10'], [20, '20']], { min: 0, max: S.MAX_QUESTION_POINTS }, 10, onAsks('points', 10, (q) => q.share === 'split'))],
+    controls: [paid(chips('pot', 'The pot', [[10, '10'], [20, '20']], { min: 0, max: S.MAX_QUESTION_POINTS / SCALE }, 10, onAsks('points', 10, (q) => q.share === 'split')))],
   },
   {
     id: 'lone', row: 'bets', name: 'Only a lone right answer', line: "Points only when nobody else is right", icon: 'one',
@@ -1750,7 +1766,7 @@ const CHANGES = [
     on: (s) => isObj(s.score) && isObj(s.score.bounty),
     apply: (s) => ({ ...s, score: { ...s.score, bounty: { points: 2 } } }),
     off: (s) => ({ ...s, score: Object.fromEntries(Object.entries(s.score).filter(([k]) => k !== 'bounty')) }),
-    controls: [chips('points', 'A bounty is', [[1, '1'], [2, '2'], [3, '3']], { min: 0.5, max: S.MAX_BOUNTY, step: 0.5 }, 2, field('score.bounty.points', 2))],
+    controls: [paid(chips('points', 'A bounty is', [[1, '1'], [2, '2'], [3, '3']], { min: 0.5, max: S.MAX_BOUNTY / SCALE, step: 0.5 }, 2, field('score.bounty.points', 2)))],
   },
   // B0 (decisions 12 and 21: sports scoring, presets first, every stat editable under them; e-stats): a sport's draft scored by
   // its stats, each stat's points. A sport that counts receptions has fantasy football's three presets by a reception's points.
@@ -1808,7 +1824,7 @@ const CHANGES = [
     controls: [
       stepper('count', 'How many Traitors', [1, S.MAX_ROLE_SEATS], 1, field('score.roles.count', 1)),
       segment('on', 'They score when', 'score.roles.on', [['out', "Someone else's goes home"], ['votedOut', "Someone else's is voted out"]], S.ROLES.on, field('score.roles.on', S.ROLES.on)),
-      chips('points', 'Each time', [[1, '1'], [2, '2'], [3, '3']], { min: 0.5, max: S.MAX_ROLE_POINTS, step: 0.5 }, 2, field('score.roles.points', 2)),
+      paid(chips('points', 'Each time', [[1, '1'], [2, '2'], [3, '3']], { min: 0.5, max: S.MAX_ROLE_POINTS / SCALE, step: 0.5 }, 2, field('score.roles.points', 2))),
       part('reveal', 'The secret’s out', {
         none: true,
         optionsFor: () => [],
@@ -2157,7 +2173,7 @@ const QUESTION_CONTROLS = [
   segment('asked', 'Asked', 'ask.asked', [['each', 'Each episode'], ['once', 'Once'], ['every', 'Every few episodes'], ['phase', 'Each stage']], 'each', { read: (q) => q.asked || 'once', write: (q, v) => ({ ...q, asked: v, ...(v === 'every' ? { every: 2 } : {}) }) }),
   segment('closes', 'Open until', 'ask.closes', [['start', 'It starts'], ['finale', 'The finale starts']], 'start', { read: (q) => q.closes || 'start', write: (q, v) => ({ ...q, closes: v }) }, true),
   // (Pick a few adds up what its people do: nobody's right, so there's nothing it's worth to be.)
-  chips('points', 'Worth', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], { min: 0, max: S.MAX_QUESTION_POINTS }, 2, { when: (q) => !addsUp(q), read: (q) => q.points, write: (q, v) => ({ ...q, points: v }) }),
+  paid(chips('points', 'Worth', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], { min: 0, max: S.MAX_QUESTION_POINTS / SCALE }, 2, { when: (q) => !addsUp(q), read: (q) => q.points, write: (q, v) => ({ ...q, points: v }) })),
   stepper('pick', 'How many to name', [1, S.MAX_PICK], 1, { read: (q) => q.pick || 1, write: (q, v) => ({ ...q, pick: v }) }, true),
   segment('from', 'From', 'ask.from', [['cast', 'Everyone still in'], ['team', 'Your own team']], 'cast', { read: (q) => q.from || 'cast', write: (q, v) => ({ ...q, from: v }) }, true),
   segment('each', 'Ask it about', 'ask.each', [['person', 'Each person still in'], ['game', "Each game of the week"]], null, { read: (q) => q.each || null, write: (q, v) => ({ ...q, each: v || undefined }) }, true),
@@ -2169,8 +2185,8 @@ const QUESTION_CONTROLS = [
   // (Only where there's a next one of it.)
   toggle('rollover', 'Nobody right, it rolls over', false, { when: (q) => ['each', 'every', 'phase'].includes(q.asked) && q.wager === undefined && q.each !== 'game' && q.answer !== 'bracket', read: (q) => q.rollover === true, write: (q, v) => { const { rollover, ...x } = q; void rollover; return v ? { ...x, rollover: true } : x; } }, true),
   segment('share', 'Right together', 'ask.share', [['none', 'Each of you gets them'], ['split', 'You share them'], ['only', 'Only somebody alone']], 'none', { when: (q) => q.wager === undefined, read: (q) => q.share || 'none', write: (q, v) => { const { share, ...x } = q; void share; return v === 'none' ? x : { ...x, share: v }; } }, true),
-  segment('shrink', 'Worth less', 'ask.shrink.per', [['none', 'Never'], ['episode', 'For each episode that’s aired'], ['change', 'For each change you make']], 'none', { when: (q) => atFinale(q), read: (q) => (isObj(q.shrink) ? q.shrink.per || 'episode' : 'none'), write: (q, v) => { const { shrink, ...x } = q; return v === 'none' ? x : { ...x, shrink: { points: (isObj(shrink) && shrink.points) || 1, per: v } }; } }, true),
-  stepper('less', 'Less each time', [1, 20], 1, { when: (q) => isObj(q.shrink) && atFinale(q), read: (q) => q.shrink.points || 1, write: (q, v) => ({ ...q, shrink: { ...q.shrink, points: v } }) }, true),
+  segment('shrink', 'Worth less', 'ask.shrink.per', [['none', 'Never'], ['episode', 'For each episode that’s aired'], ['change', 'For each change you make']], 'none', { when: (q) => atFinale(q), read: (q) => (isObj(q.shrink) ? q.shrink.per || 'episode' : 'none'), write: (q, v, pg, unit = 1) => { const { shrink, ...x } = q; return v === 'none' ? x : { ...x, shrink: { points: (isObj(shrink) && shrink.points) || unit, per: v } }; } }, true),
+  paid(stepper('less', 'Less each time', [1, 20], 1, { when: (q) => isObj(q.shrink) && atFinale(q), read: (q) => q.shrink.points || 1, write: (q, v) => ({ ...q, shrink: { ...q.shrink, points: v } }) }, true)),
   { id: 'odds', label: 'A right bet pays', kind: 'chips', vocab: null, options: [['even', '×2'], [2.5, '×2½'], [3, '×3'], [4, '×4'], ['pool', 'The pool']], other: { min: 1.5, max: S.MAX_TIMES, step: 0.5 }, def: 'even', more: true, when: (q) => q.wager !== undefined && q.answer !== 'ticket', read: (q) => q.odds ?? 'even', write: (q, v) => { const { odds, ...x } = q; void odds; return v === 'even' || v === 2 ? x : { ...x, odds: v }; } },
   stepper('within', 'Close enough', [0, S.MAX_WITHIN], 0, { when: (q) => q.answer === 'number' || q.answer === 'order', read: (q) => q.within || 0, write: (q, v) => ({ ...q, within: v }) }, true),
   segment('rounds', 'Later rounds are worth', 'ask.rounds', [['double', 'Double each time'], ['same', 'The same']], 'double', { when: (q) => q.answer === 'bracket', read: (q) => q.rounds || 'double', write: (q, v) => ({ ...q, rounds: v }) }, true),
@@ -2292,7 +2308,7 @@ function askWords(q, pg) {
   if (!counted(q) || q.own) return q.ask;
   const st = q.settle;
   const m = isVotes(q) ? null : ((pg && pg.moments) || []).find((x) => x.id === st.moment);
-  const what = isVotes(q) ? 'Votes against' : String((m && m.label) || st.moment || 'It').replace(/[.?!]\s*$/, '').trim();
+  const what = isVotes(q) ? 'Votes against' : String((m && (m.asks || m.label)) || st.moment || 'It').replace(/[.?!]\s*$/, '').trim();
   const whom = whomWords(q, pg);
   const by = whom ? (isVotes(q) ? ` ${whom}` : `, by ${whom}`) : isVotes(q) ? ', everyone added up' : '';
   const unit = isVotes(q) ? '' : ' times';
@@ -2311,17 +2327,18 @@ const askNaming = (q, pg) => {
 };
 const statsIn = (pg) => ((pg && pg.ctx && Array.isArray(pg.ctx.stats) && pg.ctx.stats) || []).filter((x) => !x.place).map((x) => [x.key, String(x.many || x.label || x.key)]);
 const askStat = (q, pg) => `Who leads: ${(statsIn(pg).find(([k]) => k === q.settle.stat) || [null, q.settle.stat])[1]}?`.slice(0, 200);
-/** A question's controls on this page, each with its value and (for the slots) the season's options, the ones that apply to it. */
-function questionControls(q, pg) {
+/** A question's controls on this page, each with its value and (for the slots) the season's options, the ones that apply to it. `spec`: the game it's in, for what its points are beside. */
+function questionControls(q, pg, spec) {
+  const unit = unitOf(spec, pg);
   // (An episode's five are asked before it and answered yes or no: only what each is worth is anybody's to set.)
-  return QUESTION_CONTROLS.filter((k) => (q.answer === 'see' ? k.id === 'points' : !k.when || k.when(q, pg))).map((k) => ({ ...k, ...(k.optionsFor ? { options: k.optionsFor(pg, q) } : {}), value: k.read(q, pg) }));
+  return QUESTION_CONTROLS.filter((k) => (q.answer === 'see' ? k.id === 'points' : !k.when || k.when(q, pg))).map((k) => ({ ...inPoints(k, unit), ...(k.optionsFor ? { options: k.optionsFor(pg, q) } : {}), value: k.read(q, pg) }));
 }
 /** One of a question's controls set, as a new spec: the question at `index` written and, unless it's in its own words, reworded. */
 function setQuestion(spec, index, controlId, value, pg) {
   const list = asks(spec);
   const k = QUESTION_CONTROLS.find((x) => x.id === controlId);
   if (!k || !list[index] || !takesShape(k, value)) return spec;
-  const q = k.write(clone(list[index]), value, pg);
+  const q = k.write(clone(list[index]), value, pg, unitOf(spec, pg));
   return { ...clone(spec), ask: list.map((x, i) => (i === index ? { ...q, ask: askWords(q, pg) } : clone(x))) };
 }
 
@@ -2382,6 +2399,7 @@ function addQuestion(spec, kindId, pg) {
   if (!k) return { spec, question: null, index: -1, added: false, why: 'No such kind of question' };
   if (!kindFits(k, pg)) return { spec, question: null, index: -1, added: false, why: `This season can't settle "${k.name}"` };
   const q = questionOf(k, pg, freeId(spec, k.id));
+  q.points *= unitOf(spec, pg);
   return addAsk(spec, counted(q) ? { ...q, ask: askWords(q, pg) } : q);
 }
 /** What your own question can be answered with (decision 3's "Something else: your words"; c-own's kinds), and what its over/under or
@@ -2434,6 +2452,7 @@ function momentFor(words, pg) {
 /** Your own question added to a spec (addQuestion's answer: never a silent duplicate, at most the engine's questions). */
 function addOwnQuestion(spec, words, o, pg) {
   const r = ownQuestion(words, { ...o, id: freeId(spec, 'own') }, pg);
+  if (r.question && !Number.isFinite(o && o.points)) r.question.points *= unitOf(spec, pg);
   return r.question ? addAsk(spec, r.question) : { spec, question: null, index: -1, added: false, why: r.why };
 }
 /** A question added to a spec, unless one asking the same is there already, or there's no room (addQuestion's answer). */
@@ -2596,6 +2615,7 @@ function controlsAs(c, on, spec, pg, lim) {
   const live = (k) => on || k.asleep;
   return (c.controls || [])
     .filter((k) => (!k.when || (live(k) && k.when(spec, pg))) && (!k.kept || (on && k.kept(spec))))
+    .map((k) => inPoints(k, unitOf(spec, pg)))
     .map((k) => ({
       ...k,
       value: live(k) ? k.read(spec, pg) : k.def,
@@ -2696,12 +2716,12 @@ function reachOf(spec, id, controlId, pg) {
 /** The same of one of a question's own controls. */
 function reachOfQuestion(spec, index, controlId, pg) {
   const q = asks(spec)[index];
-  const k = q && questionControls(q, pg).find((x) => x.id === controlId);
+  const k = q && questionControls(q, pg, spec).find((x) => x.id === controlId);
   if (!k) return null;
   const takes = (v) => {
     try {
       const next = setQuestion(spec, index, controlId, v, pg);
-      const back = questionControls(asks(next)[index], pg).find((x) => x.id === controlId);
+      const back = questionControls(asks(next)[index], pg, next).find((x) => x.id === controlId);
       return !!back && back.value === v && plays(next, pg);
     } catch {
       return false;
@@ -2722,7 +2742,7 @@ function changeStates(spec, row, pg) {
     let why = c.coming ? (c.coming === 'later' ? 'Coming' : `Coming (${c.coming})`) : null;
     if (!why && !on && c.fits) why = c.fits(spec, pg) || null;
     if (!why && !on && c.apply) {
-      const v = check(fitCouchWord(c.apply(clone(spec), pg), pg), pg);
+      const v = check(applyChange(spec, c.id, pg), pg);
       if (!v.ok) why = v.problems[0] || v.waits[0] || "Our check doesn't place it";
     }
     if (!why && !on && !c.apply && !c.sheet && !c.start) why = null;
@@ -2773,11 +2793,11 @@ function bankExample(spec) {
 function botsFit(s) {
   return S.botsWhy(s);
 }
-/** A change made (its apply, on its defaults), as a new spec. */
+/** A change made (its apply, on its defaults), as a new spec. Every one writes what it pays in steps, as the catalogue has them; the game keeps them in its own points (game-spec/beside.js). */
 function applyChange(spec, id, pg) {
   const c = changeById(id);
   if (!c || !c.apply) return spec;
-  return fitCouchWord(c.apply(clone(spec), pg), pg);
+  return inSteps(clone(spec), !!(pg && pg.sport), (s) => fitCouchWord(c.apply(s, pg), pg));
 }
 /** Whether a change could be put in: this game hasn't got it, and with it, it's a game that works. */
 function canPut(spec, id, pg) {
@@ -2793,9 +2813,10 @@ function canPut(spec, id, pg) {
 function dropChange(spec, id, pg) {
   const c = changeById(id);
   if (!c) return spec;
-  if (c.off) return fitCouchWord(c.off(clone(spec), pg), pg);
+  const sport = !!(pg && pg.sport);
+  if (c.off) return inSteps(clone(spec), sport, (s) => fitCouchWord(c.off(s, pg), pg));
   const first = CHANGES.find((x) => x.row === c.row && x.apply);
-  return first ? fitCouchWord(first.apply(clone(spec), pg), pg) : spec;
+  return first ? inSteps(clone(spec), sport, (s) => fitCouchWord(first.apply(s, pg), pg)) : spec;
 }
 /** One control set on a change that's on. */
 function setControl(spec, id, controlId, value, pg) {
@@ -2804,7 +2825,7 @@ function setControl(spec, id, controlId, value, pg) {
   if (!k || !takesShape(k, value)) return spec;
   // Put where it is already, nothing changes (a way to play written again would have taken what was set beside it back to its start).
   if (c.on && c.on(spec, pg) && k.read && value !== null && typeof value !== 'object' && k.read(spec, pg) === value) return spec;
-  return fitCouchWord(k.write(clone(spec), value, pg), pg);
+  return keptBeside(spec, fitCouchWord(k.write(clone(spec), value, pg), pg), !!(pg && pg.sport));
 }
 /** What a row says on the base's screen: its changes that are on, each in its own words. */
 function rowLine(row, spec, pg) {

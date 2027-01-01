@@ -342,6 +342,8 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
   const segs = new Map(list(blocks.segments as Seg[] | undefined).filter(isObj).map((s) => [s.id, s]));
   const grouped = ctx.groups.length >= 2;
   const momentOn = new Map(momentsFor(blocks as RulebookBlocks).map((m) => [m.id, m]));
+  /** What says a moment happened besides itself: the one that stands in for it. */
+  const standIns = (id: string) => [...momentOn.values()].filter((m) => m.instead === id).map((m) => m.id);
   // Results name the season's own ids: the offers do too, so a call and the results that answer it meet on them.
   const ev = (m: string) => ctx.aliases?.events?.[m] ?? m;
   const ex = (w: string) => ctx.aliases?.exits?.[w] ?? w;
@@ -506,10 +508,10 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
   // (a who-leaves question) or a moment of the season's end. Every one offered before BACKLOG 335 stays offered (the user,
   // 2026-12-05): they read fine as questions and sit under All calls, so the review's rules 3 and 6 are the new kinds' only.
   const anyone: CallAsk[] = shapes.anyTime
-    .filter((e: Entry) => (e.type === "any" || e.type === "one") && e.moments.length && e.moments.every((m) => twisty.has(m)) && e.moments.some(met))
+    .filter((e: Entry) => (e.type === "any" || e.type === "one") && e.moments.length && e.moments.every((m) => twisty.has(m)) && e.moments.some(met) && !momentOn.get(e.moments[0])?.instead)
     .map((e: Entry) => ({
-      id: `anyone:${e.moments[0]}`, form: "anyone" as const, question: `Anyone ${lowerFirst(e.label)}?`, answers: "yesNo" as const, options: ["Yes", "No"],
-      segment: null, segmentName: null, entry: e.key, scoreMoment: e.moments[0], moments: e.moments.slice(0, 1).map(ev), ways: [], next: false, settler: settlerOf(blocks, e.moments.slice(0, 1)), usual: usualOf(e.moments[0]),
+      id: `anyone:${e.moments[0]}`, form: "anyone" as const, question: `Anyone ${lowerFirst(momentOn.get(e.moments[0])?.asks ?? e.label)}?`, answers: "yesNo" as const, options: ["Yes", "No"],
+      segment: null, segmentName: null, entry: e.key, scoreMoment: e.moments[0], moments: [e.moments[0], ...standIns(e.moments[0])].map(ev), ways: [], next: false, settler: settlerOf(blocks, e.moments.slice(0, 1)), usual: usualOf(e.moments[0]),
     }));
   // The season's most frequent first within each kind (rule 4: a chip shows its first four), the rulebook's order among equals.
   // How many go home leads its kind: two segments send someone home every episode it's offered on.

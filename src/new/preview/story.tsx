@@ -27,7 +27,8 @@ interface Projection { game: GameView; questions?: { id: string; episode: number
 interface Moment { id: string; kind: MomentKind; episode: number | null; game: string; airAt: string | null; shift: number; screens: Screen[]; views: Record<string, Projection> }
 export interface Preview {
   id: string;
-  game: { id: string; name: string; short: string; stages: { id: string; name: string }[] };
+  /** `step`: what a small thing's worth in it (game-spec/beside.js besideUnit); left out: a point. */
+  game: { id: string; name: string; short: string; step?: number; stages: { id: string; name: string }[] };
   viewer: string;
   people: { id: string; name: string; colour: string }[];
   first: number;
@@ -75,13 +76,14 @@ function typical(p: Preview) {
     close: (): Check | null => {
       if (!of) return null;
       const best = Math.max(...list.map((t) => byTotal(t[top] ?? [])[0]?.total ?? 0));
-      // Small totals (a streak, a few right answers): a tie at the top is the close finish; big ones, 3 points or less.
-      if (best < 20) {
+      // Small totals (a streak, a few right answers): a tie at the top is the close finish; big ones, 3 points or less (as many times that as the game's points are bigger).
+      const step = p.game.step ?? 1;
+      if (best < 20 * step) {
         const n = list.filter((t) => { const o = byTotal(t[top] ?? []); return o.length > 1 && o[0].total === o[1].total; }).length;
         return { n, of, text: "ended level at the top", flag: false };
       }
-      const n = list.filter((t) => { const o = byTotal(t[top] ?? []); return o.length > 1 && o[0].total - o[1].total <= 3; }).length;
-      return { n, of, text: "were won by 3 points or less", flag: false };
+      const n = list.filter((t) => { const o = byTotal(t[top] ?? []); return o.length > 1 && o[0].total - o[1].total <= 3 * step; }).length;
+      return { n, of, text: `were won by ${3 * step} points or less`, flag: false };
     },
   };
 }
