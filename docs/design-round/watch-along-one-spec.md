@@ -1,6 +1,12 @@
 # The watch along, one screen (December 31, 2026)
 
-Notes 1115, 1131, 1136 to 1139, 1141, 1146, 1148, 1157, 1198, 1211, 1229 and 1230. A drawing: `src/new/dev/watch-lab`, its pictures by `scripts/dev-test/watch-lab-shots.js`. Nothing in the app uses it.
+Notes 1115, 1131, 1136 to 1139, 1141, 1146, 1148, 1157, 1198, 1211, 1229 and 1230. A drawing: `src/new/dev/watch-lab`, its pictures by `scripts/dev-test/watch-lab-shots.js`.
+
+**Yes to it, as drawn (January 1, 2027), and being built.** Where you are is in the app, for shows and games: `src/new/watch` (the top, the cover, the sheets), `src/lib/game/tv-clock.ts` and `watch-saved.ts` (a show's clock and what's kept of it), `src/lib/sports/tv-game.ts` (a game's). What was decided on the way:
+- A show's own breaks aren't known to us, so Skipped ads goes by three minutes on a broadcast channel and two elsewhere. Nobody's ever put ahead by it.
+- Our guess at how long an episode is takes the ads out only where the channel's known to have them; anywhere else it's the whole slot, which is late and never early.
+- Left for later: learning a show's breaks from what's scored, Same TV, and the next evening's reminder.
+- Bluesky is left out, and the talk is whole with no Reddit: its free access ends between January 12 and March.
 
 **In a sentence:** the top is how it's going, the middle is everybody talking, and the bottom is yours: tap a face to score it, or say something.
 
@@ -284,7 +290,7 @@ Without taking the slip off it would be about 50 seconds out half the time and m
 - **Covering the talk every time somebody comes back.** A look at a text message isn't being away. Under two minutes, nothing's asked.
 - **The seam to drag.** Nothing over the talk is tall enough to need it.
 
-## For the user to say yes or no to
+## Asked, and yes to all three
 
 1. **Faces at the foot are how you score**, and the yellow Score it goes. (Or: Score it stays a button that opens the same card, and the talk gets the row.)
 2. **Paused turns the top yellow**, all of it the way back in, with Finish held down under it. (Or: the same block in the page's own colour with a yellow Watch.)
