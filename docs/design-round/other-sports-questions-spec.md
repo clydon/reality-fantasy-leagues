@@ -130,6 +130,10 @@ Whoever runs out is somebody who puts 40 on everything, and mostly has it riding
 - **What each player makes a game** comes with the game's own read (`PickMatchup.averages`), from the league's list our server has already, read every three hours for everybody. Till it's there nothing's asked, so two phones never
   ask two things; where there's none to be had, it's the questions about the teams. **Who's likelier to win** is the book's money, from before the start (`edge`).
 - **A challenge that's won** is about one game in five. ESPN puts the play right a few seconds after the timeout, and the question it was asked at goes with it: shut, or called off, with everybody's chips back.
+- **A phone reads the couch's questions by itself** wherever the league asks (`data.ts useMidCalls`; a league that doesn't ask never does). Somebody behind is sent the words of the later ones too, as in football since December 21: the
+  page keeps them back till he's there, and the server itself keeps back the answers and how each came out.
+- **Walking a sport** is `scripts/dev-test/check-sport-questions.js`, all four of its walks for each: `whole` (a real game, two live and one 20 minutes behind, one of them never tapping, and the page opened again in the middle),
+  `pick` (a finished game from a moment picked on the screen), `sizes` (`--people=2,6,12,100` at 412, 390 and 360) and `look --none` for a league that has none yet.
 
 ## A second sport in a public room
 

@@ -3,13 +3,15 @@
 //
 //   whole   every question of the game with three phones on it: alex live, answering each; riley live, never touching one; sam 20 minutes behind on a clock of his own, answering his. Each is asked
 //           when the game gets there for them and not before, in the words this file works out from the plays so far; gone when it can't be answered; told how it came out at the play that said so. At every
-//           step, sam's screen has the score of his moment, and nothing our server sent him is from later than where he is (what was asked, how it came out, or what anybody said before he's said his)
+//           step, sam's screen has the score of his moment and no question from later; our server never sends him how one came out, or what anybody said to it, before he's there (the words of the later
+//           ones it does send, as it always has: the page keeps them back). riley's sent everybody's answers without a tap, and alex's page, opened again mid-game, still has alex's points
+//   pick    a game that's over, watched from a quarter and a clock picked on the screen: its next question answered the second it's up, and taken
 //   sizes   2, 6 and 12 of them with answers (--people), at 412, 390 and 360 wide (--width): a question, yours in, how it came out, the end and everybody's points, with nothing cut off or past an edge
 //   look    only pictures, live, at moments of the game (--at=01:18:46,02:10:11, the recording's own clock in UTC): a page from before there were questions, or a league that has none (--none: and that
 //           nothing asks, nothing's read for it and there's no switch)
 //
 //   BASE=http://localhost:3086 node scripts/dev-test/check-sport-questions.js --game=<a kept summary, .json or .json.gz> --averages=<{ athlete: { GP, PTS, ... } }, the season's totals>
-//        [--sport=nba] [--only=whole,sizes] [--out=<dir>] [--width=412,390,360] [--people=2,6,12] [--height=844] [--behind=20] [--calls=1,2: whole, only these] [--at=] [--none]
+//        [--sport=nba] [--only=whole,pick,sizes] [--out=<dir>] [--width=412,390,360] [--people=2,6,12] [--height=844] [--behind=20] [--calls=1,2: whole, only these] [--at=] [--none]
 // Without --game: the fixture's own recording of the sport. Needs the dev server (BASE) running this checkout and the local database. Rows are the fixture's own, and zt-nd-many- people; removed after.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -33,7 +35,7 @@ const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.
 const nums = (k, d) => arg(k, d).split(",").filter(Boolean).map(Number);
 const SPORT = arg("sport", "nba");
 const OUT = arg("out", ".ui-atlas/sport-questions");
-const ONLY = arg("only", "whole,sizes").split(",");
+const ONLY = arg("only", "whole,pick,sizes").split(",");
 const BEHIND = Number(arg("behind", "20")) * 60_000;
 const HEIGHT = Number(arg("height", "844"));
 const CALLS = nums("calls", "");
@@ -66,6 +68,7 @@ const goes = (p, sel, timeout) => p.locator(sel).first().waitFor({ state: "detac
 const shot = (p, name) => p.screenshot({ path: path.join(OUT, `${name}.png`) });
 const t2 = (ms) => new Date(ms).toISOString().slice(11, 19);
 
+let appPool = null;
 const browsers = [];
 async function phone(who, w, o = {}) {
   const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: 390, height: HEIGHT, headers: w.headers, ...o });
@@ -90,7 +93,16 @@ async function phone(who, w, o = {}) {
   }, w.skew ?? 0);
   browsers.push(b);
   b.who = who;
+  b.page.on("response", (r) => r.request().method() === "POST" && /\/api\/sports\/midgame/.test(r.url()) && !r.ok() && r.text().then((x) => console.log(`       ${who}'s answer was refused: ${r.status()} ${x.slice(0, 160)}`), () => {}));
   return b;
+}
+/** One put down, its errors counted with it. */
+async function putDown(b) {
+  const at = browsers.indexOf(b);
+  if (at >= 0) browsers.splice(at, 1);
+  const e = b.errors.filter((x) => !/404|headshot|Failed to load resource/.test(x));
+  ok(!e.length, `${b.who}'s page had no errors`, e.slice(0, 2).join(" | ").slice(0, 300));
+  await b.close().catch(() => {});
 }
 /** The game at a moment, and every phone's clock with it. Only ever on: what's been played stays played. */
 async function toMoment(w, at) {
@@ -100,13 +112,15 @@ async function toMoment(w, at) {
   for (const b of browsers) await b.page.evaluate((k) => (localStorage.setItem("zt-skew", String(k)), (window.__skew = k)), w.skew).catch(() => {});
 }
 const nowIn = (w) => Date.now() + w.skew;
-/** The watch along, live, or on a clock of their own (`at`: where they are). */
-async function watch(b, w, at = null) {
+/** The watch along, live, or on a clock of their own (`at`: where they are). `said`: not till our server's been told of that clock. Put on the phone here and not by its own screen, which tells it as
+ *  it's set, it's told within 15 seconds; an answer before that's taken for one given live. */
+async function watch(b, w, at = null, said = false) {
   const p = b.page;
   // (A server that's just up can still be building the page as it's asked for, and the first load is cut short.)
   const to = (url) => p.goto(url, { waitUntil: "load" }).catch(() => p.waitForTimeout(3000).then(() => p.goto(url, { waitUntil: "load" })));
   await to(`${BASE}/offline.html`);
   const clock = at == null ? null : { mode: "synced", at, wall: nowIn(w), running: true };
+  const known = clock && said && p.waitForResponse((r) => /\/api\/sports\/places$/.test(r.url()) && r.request().method() === "POST", { timeout: 60000 }).catch(() => null);
   await p.evaluate(([k, c]) => (c ? localStorage.setItem(k, JSON.stringify(c)) : localStorage.removeItem(k)), [`gys-sport-clock:${w.league}:${w.event}`, clock]);
   await to(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`);
   const ready = p.locator("[data-sport-chat-input]");
@@ -120,6 +134,7 @@ async function watch(b, w, at = null) {
     }
   }
   await ready.waitFor({ timeout: 20000 });
+  await known;
 }
 
 /** What's wrong with how the plate sits: past an edge, over something it shouldn't be, or words cut off in it. */
@@ -181,11 +196,10 @@ async function game(o, run) {
     const reader = await signIn({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers: w.headers });
     await run(w, { reader, ...(await planOf(w, reader)) });
   } finally {
-    for (const b of browsers.splice(0)) {
-      const e = b.errors.filter((x) => !/404|headshot|Failed to load resource/.test(x));
-      ok(!e.length, `${b.who}'s page had no errors`, e.slice(0, 2).join(" | ").slice(0, 300));
-      await b.close().catch(() => {});
-    }
+    for (const b of [...browsers]) await putDown(b);
+    // (The app's own connections are one set for every game of the run: shut with it, not with the first.)
+    appPool = w.appPool ?? appPool;
+    w.appPool = null;
     await live.down(db, w);
   }
 }
@@ -202,7 +216,7 @@ async function whole() {
     const [alex, riley, sam] = [await phone("alex", w), await phone("riley", w), await phone("sam", w)];
     const samAt = () => nowIn(w) - BEHIND;
     // What our server sends him, each against where he was when it came.
-    const read = { calls: 0, n: 0 };
+    const read = { calls: 0, n: 0, later: 0 };
     sam.page.on("response", async (r) => {
       if (!/\/api\/sports\/midgame\?/.test(r.url()) || r.status() !== 200) return;
       const at = samAt() + 6_000;
@@ -211,11 +225,21 @@ async function whole() {
       for (const c of body?.calls ?? (body?.call ? [body.call] : [])) {
         read.calls++;
         const x = plan.find((q) => q.id === c.play);
-        if (c.at > at) wrong.push(`sam was sent the question of ${t2(c.at)} at ${t2(at)}`);
+        if (c.at > at) read.later++;
+        if (c.at > at && (c.came != null || (!c.mine && (c.answers ?? []).length))) wrong.push(`sam was sent more than the words of the question of ${t2(c.at)} at ${t2(at)}`);
         if (x && c.came != null && x.settled.at > at) wrong.push(`sam was sent how ${x.text} came out at ${t2(at)}`);
         if (x && !c.mine && x.shuts > at && (c.answers ?? []).some((a) => !a.you)) wrong.push(`sam was sent what others said to ${x.text} before his own`);
       }
     });
+    // And what riley's sent, who never taps anything: alex's answers, by themselves.
+    const heard = new Set();
+    riley.page.on("response", async (r) => {
+      if (!/\/api\/sports\/midgame\?/.test(r.url()) || r.request().method() !== "GET" || r.status() !== 200) return;
+      for (const c of (await r.json().catch(() => null))?.calls ?? []) if ((c.answers ?? []).some((a) => !a.you && a.answer)) heard.add(c.play);
+    });
+    /** Your points, as the Calls chip has them. */
+    const points = (b) => b.page.locator("[data-mid-bank]").first().getAttribute("data-mid-bank", { timeout: 15000 }).catch(() => "no points");
+    let again = null;
     for (const b of [alex, riley]) await watch(b, w);
     await shot(alex.page, "whole-00-alex-opens");
     // Each thing there is to see, when the game gets there: a question, its shutting and how it came out, for the two live, and the same for sam that much later.
@@ -238,7 +262,7 @@ async function whole() {
       if (v.who === "sam" && !samOn) {
         samOn = true;
         await toMoment(w, v.at - 40_000);
-        await watch(sam, w, samAt());
+        await watch(sam, w, samAt(), true);
         await shot(sam.page, "whole-00-sam-opens");
       }
       const main = who[0];
@@ -287,6 +311,14 @@ async function whole() {
           await shot(main.page, `whole-${nn}c-${mine}-untold`);
         }
         if (v.who === "live" && (await riley.page.locator("[data-mid-result]").count())) wrong.push(`riley, who never answered, was told how ${nn} came out`);
+        // The page opened again in the middle of the game: your points are there without a tap.
+        if (v.who === "live" && !again && n >= 3) {
+          const was = await points(alex);
+          await shot(alex.page, `whole-${nn}d-alex-before`);
+          await watch(alex, w);
+          again = { was, now: await points(alex) };
+          await shot(alex.page, `whole-${nn}e-alex-again`);
+        }
       }
       if (samOn) {
         const at = samAt();
@@ -295,8 +327,14 @@ async function whole() {
         const has = await scoreOn(sam.page);
         const now = sides.map((s) => state[s.id] ?? 0).join("-");
         if (later.some((l) => l !== now && has === l)) wrong.push(`sam's score is ${has} at ${t2(at)}, where it was ${now}`);
+        // (One that's asked in the same words as one he's had already isn't news.)
+        const on = (await sam.page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ").toLowerCase();
+        const said = (q) => [q.view.lead, q.view.ask].map((y) => y.toLowerCase());
+        const had = new Set(plan.filter((q) => q.at <= at + 8_000).map((q) => said(q).join("|")));
+        for (const q of plan) if (q.at > at + 8_000 && !had.has(said(q).join("|")) && said(q).every((y) => on.includes(y))) wrong.push(`sam's screen has the question of ${t2(q.at)} at ${t2(at)}`);
       }
     }
+    const heardBefore = heard.size;
     await toMoment(w, w.last + 70_000);
     // The card's up for ten seconds, and the line under the chat stays.
     const END = "[data-mid-tally], [data-call-tally]";
@@ -309,7 +347,7 @@ async function whole() {
     await Promise.all([alex, riley].map(ended));
     await toMoment(w, w.last + BEHIND + 70_000);
     await ended(sam);
-    console.log(`       asked ${JSON.stringify(asked)} of ${list.length}; told as it came out ${JSON.stringify(told)}; sam's reads: ${read.n}, ${read.calls} questions in them`);
+    console.log(`       asked ${JSON.stringify(asked)} of ${list.length}; told as it came out ${JSON.stringify(told)}; sam's reads: ${read.n}, ${read.calls} questions in them, ${read.later} of them still to come for him and kept back by the page`);
     const { rows } = await db.query(
       `SELECT c.play, c.came, (SELECT json_object_agg(u.username, a.answer) FROM midgame_call_answers a JOIN "user" u ON u.id = a.user_id WHERE a.call_id = c.id) AS said FROM midgame_calls c WHERE c.couch_id = $1 ORDER BY c.at`,
       [w.couchId]
@@ -318,18 +356,24 @@ async function whole() {
     ok(rows.every((r) => r.said?.[fixture.username("alex")] && r.said?.[fixture.username("sam")] && !r.said?.[fixture.username("riley")]), "alex's and sam's answers on each, and none of riley's");
     const off = rows.filter((r) => r.came !== null && r.came !== plan.find((x) => x.id === r.play)?.settled.answer);
     ok(!off.length, "each came out on our server as the plays say", off.map((r) => `${r.play} ${r.came}`).join(", "));
+    ok(heardBefore >= list.length - 2, "riley, who never taps, gets the others' answers as the game goes on", `${heardBefore} of ${list.length} before the end`);
+    ok(!again || (again.was === again.now && /^\d+$/.test(again.now)), "the page opened again mid-game still has your points", JSON.stringify(again));
     ok(!wrong.length, "asked when they got there, gone when it shut, told when it came out, and nothing from later", [...new Set(wrong)].join(" | "));
   });
 }
 
-const MANY = ["Marguerite", "Tom", "Priya", "Bo", "Lena", "Oskar", "Dee", "Christopher"];
+const FIRST = ["Marguerite", "Tom", "Priya", "Bo", "Lena", "Oskar", "Dee", "Christopher"];
+// (Past twelve, the same names again with a number after: --people=100.)
+const MANY = Array.from({ length: Math.max(8, ...nums("people", "2,6,12").map((n) => n - 4)) }, (_, i) => (i < 8 ? FIRST[i] : `${FIRST[i % 8]} ${1 + Math.floor(i / 8)}`));
 async function sizes() {
-  const ids = MANY.map((m) => `zt-nd-many-${m.toLowerCase()}`);
+  const ids = MANY.map((m) => `zt-nd-many-${m.toLowerCase().replace(" ", "-")}`);
   const gone = () => db.query('DELETE FROM "user" WHERE id = ANY($1)', [ids]);
   await gone();
   try {
-    for (const people of nums("people", "2,6,12")) {
-      console.log(`\n== ${people} of them`);
+    // (A game of its own each: whoever's been to the end of one has seen it, and can't go back and answer.)
+    for (const [people, width] of nums("people", "2,6,12").flatMap((n) => nums("width", "412,390,360").map((x) => [n, x]))) {
+      console.log(`\n== ${people} of them at ${width}`);
+      await gone();
       await game({ over: 5 }, async (w, { plan }) => {
         await toMoment(w, w.last + BEHIND);
         for (const [i, m] of MANY.entries()) {
@@ -351,49 +395,79 @@ async function sizes() {
             left[k] -= bet;
           }
         }
-        for (const width of nums("width", "412,390,360")) {
-          const b = await phone("alex", w, { width });
-          const p = b.page;
-          const name = `sizes-${people}-${width}`;
-          const fine = async (what) => {
-            await p.waitForTimeout(600);
-            const bad = await sits(p);
-            ok(!bad.length, `${people} at ${width}: ${what}`, bad.join(", ") || (await text(p, "[data-mid-plate], [data-mid-row]")).slice(0, 150));
-            await shot(p, `${name}-${what.replace(/\W+/g, "-")}`);
-          };
-          await watch(b, w, look.at - 5_000);
-          ok(await there(p, UP, 45000), `${people} at ${width}: asked`, await text(p, ASK));
-          await fine("a question");
-          await p.locator(`${ASK} [data-mid-answer]`).first().click();
-          await there(p, '[data-mid-phase="said"]', 9000);
-          await p.waitForTimeout(3000);
-          await fine("yours is in");
-          if (look.settled.answer !== "off") {
-            await watch(b, w, look.settled.at - 4_000);
-            ok(await there(p, "[data-mid-result]", 40000), `${people} at ${width}: told`, await text(p, "[data-mid-result]"));
-            await fine("how it came out");
-            await goes(p, "[data-mid-result]", 9000);
-          }
-          await p.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 4000 }).catch(() => {});
-          await p.waitForTimeout(900);
-          await shot(p, `${name}-row`);
-          await db.query("DELETE FROM midgame_call_answers WHERE who = $1 AND call_id = (SELECT id FROM midgame_calls WHERE couch_id = $2 AND play = $3)", [four[0], w.couchId, look.id]);
-          await watch(b, w, w.last - 5_000);
-          ok(await there(p, "[data-mid-tally]", 60000), `${people} at ${width}: the end`, await text(p, "[data-mid-tally]"));
-          await fine("the end");
-          await p.locator("[data-mid-tally]").click().catch(() => {});
-          await p.waitForTimeout(1200);
-          await p.locator("[data-mid-table-all]").first().click({ timeout: 2500 }).catch(() => {});
-          await p.waitForTimeout(700);
-          const rows = await p.locator("[data-mid-table] li").count();
-          ok(rows === people, `${people} at ${width}: everybody in the table`, String(rows));
-          await shot(p, `${name}-table`);
+        const b = await phone("alex", w, { width });
+        const p = b.page;
+        const name = `sizes-${people}-${width}`;
+        const fine = async (what) => {
+          await p.waitForTimeout(600);
+          const bad = await sits(p);
+          ok(!bad.length, `${people} at ${width}: ${what}`, bad.join(", ") || (await text(p, "[data-mid-plate], [data-mid-row]")).slice(0, 150));
+          await shot(p, `${name}-${what.replace(/\W+/g, "-")}`);
+        };
+        await watch(b, w, look.at - 5_000, true);
+        ok(await there(p, UP, 45000), `${people} at ${width}: asked`, await text(p, ASK));
+        await fine("a question");
+        await p.locator(`${ASK} [data-mid-answer]`).first().click();
+        await there(p, '[data-mid-phase="said"]', 9000);
+        await p.waitForTimeout(3000);
+        await fine("yours is in");
+        if (look.settled.answer !== "off") {
+          await watch(b, w, look.settled.at - 4_000);
+          ok(await there(p, "[data-mid-result]", 40000), `${people} at ${width}: told`, await text(p, "[data-mid-result]"));
+          await fine("how it came out");
+          await goes(p, "[data-mid-result]", 9000);
         }
+        await p.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 4000 }).catch(() => {});
+        await p.waitForTimeout(900);
+        await shot(p, `${name}-row`);
+        await db.query("DELETE FROM midgame_call_answers WHERE who = $1 AND call_id = (SELECT id FROM midgame_calls WHERE couch_id = $2 AND play = $3)", [four[0], w.couchId, look.id]);
+        // (Time enough for a slow page: the card comes as the game ends, for ten seconds.)
+        await watch(b, w, w.last - 20_000);
+        ok(await there(p, "[data-mid-tally]", 60000), `${people} at ${width}: the end`, await text(p, "[data-mid-tally]"));
+        await fine("the end");
+        await p.locator("[data-mid-tally]").click().catch(() => {});
+        await p.waitForTimeout(1200);
+        await p.locator("[data-mid-table-all]").first().click({ timeout: 2500 }).catch(() => {});
+        await p.waitForTimeout(700);
+        const rows = await p.locator("[data-mid-table] li").count();
+        ok(rows === people, `${people} at ${width}: everybody in the table`, String(rows));
+        await shot(p, `${name}-table`);
       });
     }
   } finally {
     await gone();
   }
+}
+
+/** From a moment picked on the screen. */
+async function pick() {
+  console.log("\n== a game that's over, from a moment picked on the screen");
+  await game({ over: 5 }, async (w, { plan, plays }) => {
+    await toMoment(w, w.last + BEHIND);
+    const x = plan[Math.min(2, plan.length - 1)];
+    // (The last clock there was before the break's own.)
+    const timed = plays.filter((q) => Date.parse(q.at) <= x.at && /^\d+:\d\d$/.test(q.clock ?? ""));
+    const from = timed.filter((q) => q.clock !== timed.at(-1).clock).at(-1);
+    const b = await phone("alex", w);
+    const p = b.page;
+    await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}`, { waitUntil: "load" });
+    await p.locator("[data-watch-from]").waitFor({ timeout: 90000 });
+    await p.locator(`[data-watch-period="${from.period}"]`).click();
+    await p.locator("[data-watch-clock]").fill(from.clock.replace(":", ""));
+    await shot(p, "pick-1-from");
+    await p.locator('[data-play="watch-from"]').click();
+    await p.waitForTimeout(1500);
+    await shot(p, "pick-1-goes");
+    const on = await there(p, UP, 90000);
+    ok(on, `asked, from ${from.period} ${from.clock}`, await text(p, ASK));
+    await shot(p, "pick-2-asked");
+    if (!on) return;
+    await p.locator(`${ASK} [data-mid-answer]`).first().click();
+    await p.waitForTimeout(6000);
+    await shot(p, "pick-3-answered");
+    const { rows } = await db.query(`SELECT c.play, a.answer, a.bet, a.late_at FROM midgame_calls c JOIN midgame_call_answers a ON a.call_id = c.id JOIN "user" u ON u.id = a.user_id WHERE c.couch_id = $1 AND u.username = $2`, [w.couchId, fixture.username("alex")]);
+    ok(rows.length === 1 && rows[0].play === x.id && rows[0].answer === Object.keys(x.odds)[0] && !rows[0].late_at, "and the answer's taken, in time", JSON.stringify(rows));
+  });
 }
 
 /** Pictures alone, live, at moments of the recording. */
@@ -417,6 +491,7 @@ async function look() {
         await shot(b.page, `look-${width}-${i + 1}`);
         if (NONE) ok(!(await b.page.locator("[data-mid-plate], [data-mid-ask], [data-mid-chip]").count()), `nothing asked at ${t2(at)}`);
       }
+      console.log(`       our server was asked for its questions ${reads} times`);
       if (NONE) {
         ok(reads === 0, "nothing's read for it");
         await b.page.locator('[data-sport-door="plays"]').click();
@@ -438,11 +513,13 @@ async function look() {
   try {
     if (ONLY.includes("look")) await look();
     if (ONLY.includes("whole")) await whole();
+    if (ONLY.includes("pick")) await pick();
     if (ONLY.includes("sizes")) await sizes();
   } catch (e) {
     failed++;
     console.error(e);
   } finally {
+    await appPool?.end?.().catch(() => {});
     await db.end().catch(() => {});
   }
   console.log(failed ? `\n${failed} FAILED` : "\nall as it should be");
