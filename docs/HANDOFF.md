@@ -14,9 +14,11 @@ The product side, without code: the [User Manual & Product Guide](https://claude
 
 ---
 
-## Live (production = release 5.72, 6d3cc0820, December 31, 2026, 10:56 PM ET)
+## Live (production = release 5.73, 1eb534687, January 1, 2027, 1:41 AM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **Nothing told early between friends: live since 5.73, January 1** (`src/lib/game/two-copies.ts`, `src/lib/server/whose-copy.ts`; `tests/two-copies.test.js`). What somebody says at a minute of their copy comes out on yours once yours has surely passed it. A game doesn't say it went to overtime before you get there. Somebody who never said whether theirs has ads still goes by the minute; the new watch along's one question ends that (1218).
+- **The captain: live since 5.73, January 1, and off unless added** (`src/new/ui/captain.tsx`, `tests/captain.test.js`; 1186, 1215). In any team two people can share, from Extras. Not in lobbies. *To do:* the x2 on the "Replace" card's team line and on the Games tab's small faces.
 - **Reddit's comments are there as you come in: live since 5.72, December 31** (`src/new/data.ts`, `src/lib/server/reddit.ts`, `reddit-place.ts`; `scripts/dev-test/check-talk-join.js`, with `fake-reddit.js`). Joining part way, rejoining and jumping open on the newest up to your moment, and the start opens on what was said before it. Only comments from before the start, never a thread about spoilers or predictions.
 - **The football field: live since 5.72, December 31** (`src/new/sports/score-clock.tsx`, `field-words.js`, `field-play.ts`, `field-motion.js`; docs/design-round/field-down-spec.md; `scripts/dev-test/field-look.js`). The down by the clock, a word painted for every play, each logo on tonight's color.
   - *To do:* the couch's own football logos without their squares (`scripts/couch-team-pictures.js --bare --league football/nfl`), which writes to production's database: the user's yes, through a clipboard window.
@@ -78,21 +80,25 @@ The whole entries, with who asked for what in their words, are in the [archive](
 
 ## In flight
 
-As of December 31, 2026, 10:56 PM ET. A folder is a worktree beside this one (`C:/Users/conor/<folder>`). Each one's brief is in `C:/Users/conor/.gys/small/`, on this PC only.
+As of January 1, 2027, 1:41 AM ET. A folder is a worktree beside this one (`C:/Users/conor/<folder>`). Each one's brief is in `C:/Users/conor/.gys/small/`, on this PC only.
 
 **Being built:**
-- `captain` (rfl-reddit): a captain in every shared draft, on from the start; not the same one twice in a row, as an option (1186). Nothing already played moves. Next in that folder: drawing advantages, and how one looks on somebody (1203; `ADVANTAGES-ROUND.md`).
+- `questions-build` (rfl-redesign): football's questions, one at every ad break, chips that add up, and ones anybody can ask (1126, 796, 1125, 1212). Drawing https://claude.ai/artifact/Uiwdet7nzNZnno7ygEEo2h, spec `docs/design-round/football-questions-spec.md`. The rooms' Worker goes out first. First piece before Sunday's games, January 3.
+- `sports-ball` (rfl-nights): whose ball in basketball, and the diamond between innings (1224); then `questions-sports-build`, the same questions for basketball, hockey and baseball (yes from the user, January 1). Spec `docs/design-round/other-sports-questions-spec.md` on `questions-sports`, drawing https://claude.ai/artifact/SLDNTo4y32PVxYHjyV4M3Y.
+- `plays-build` (rfl-sports-l6): what every show game keeps, changes and drops, by what a show has (1219, 1221, 1222), and what each kind of show leads with. New games only.
 - `h2h-build` (rfl-r4): head to head, who you're up against everywhere (1163, 1164, 1176, 1117, 1187, 1201). Spec `docs/design-round/h2h-spec.md`, drawing https://claude.ai/artifact/6aQYaRNKuJDW19Zy5fCWTx. New leagues settle a tie by points this season, unless the user says no. Don't push `h2h-draw`, its first draft.
-- `questions-build` (rfl-redesign): football's questions, one at every ad break, chips that add up, and ones anybody can ask (1126, 796, 1125, 1212). Yes from the user, December 31, with nobody named in a public room. Drawing https://claude.ai/artifact/Uiwdet7nzNZnno7ygEEo2h, spec `docs/design-round/football-questions-spec.md`. The rooms' Worker goes out first.
-- `watch-safe` (rfl-clean): three ways somebody in a watch along can be told something early (1208).
+- `awards-build` (rfl-awards-build): award shows, a kind of their own (1223): the store, adding one, the ballot for the Golden Globes on January 10. Plan, games and questions in `.gys/small/awards/`.
 
 **Being drawn:**
-- `questions-sports` (rfl-nights): the same questions for basketball, hockey and baseball, counted first (1212).
-- `watch-draw` (rfl-hotfix): one watch along for the couch and the public (1146 and the nine with it, 1198), without an Ads button (1211). The page to tap through: https://claude.ai/artifact/4iz6iyYLxBZuNzpkUam8hm; the pictures: https://claude.ai/artifact/9VDjTNXAfCjjoJnYAZwZdH.
+- `awards-draw` (rfl-awards-draw): the award shows' ballot and night, with heart (1225, 1231). January's ballot can't be built until the user has seen it.
+- `watch-draw` (rfl-hotfix): the watch along's drawing gets a length somebody can set and a slider with where they left off (1229, 1230).
 
 **Drawn, waiting for the user's yes:**
-- The reveal and betting (1154, 1156, 1178 to 1180, 1135, 1125): https://claude.ai/artifact/SYr1CodXLvpeYfByNpezso, spec `docs/design-round/reveal-and-bets-spec.md` on `reveal-draw`.
-- Salary cap, a season to play in a couple of minutes (1113): https://claude.ai/artifact/3Vjt5GFuU5sM1q2aNe2Axs, on `cap-play`; its look, and Take a sip's (1130): https://claude.ai/artifact/M15DJuPABSndHeFmunHwhA, on `games-draw`.
+- One watch along for the couch and the public (1146 and the nine with it, 1198, 1211, 1218, 1220): to tap through https://claude.ai/artifact/4iz6iyYLxBZuNzpkUam8hm, the pictures https://claude.ai/artifact/9VDjTNXAfCjjoJnYAZwZdH, spec `docs/design-round/watch-along-one-spec.md` on `watch-draw`.
+- The reveal and betting (1154, 1156, 1178 to 1180, 1135, 1125, 1214, 1217): https://claude.ai/artifact/SYr1CodXLvpeYfByNpezso, spec `docs/design-round/reveal-and-bets-spec.md` on `reveal-draw`.
+- Take a sip (1130, 1195): https://claude.ai/artifact/M15DJuPABSndHeFmunHwhA, on `games-draw`.
+
+**Yes from the user, next to be built:** Salary cap (1113, 1213, 1216): `.gys/small/CAP-ONE.md`, a season to play at https://claude.ai/artifact/3Vjt5GFuU5sM1q2aNe2Axs, on `cap-play`. Buy and sell and On a budget come out when it goes in.
 
 **Old branches not in what's live.** Don't merge one without reading it: the app has moved under all of them. Anything not listed here is live, or its content is.
 - *Waiting for a word:* `writer` (the local game writer, docs and dev scripts; BACKLOG 156); `guests` (drawings and plan); `agents-door` (a way in for people's own AI agents); `logo` (paused).
@@ -104,9 +110,9 @@ As of December 31, 2026, 10:56 PM ET. A folder is a worktree beside this one (`C
 
 ## Next
 
-1. **The captain, head to head and football's questions,** each piece out as it's done; football's first piece before Sunday's games.
-2. **The drawings' answers,** then their builds: one watch along (1146 with 1115, 1131, 1136 to 1139, 1141, 1148, 1157, 1198, 1211), the reveal and betting, Salary cap and Take a sip (1113, 1130), the other three sports' questions.
-3. **Nobody's on:** how every game plays (1197), one look for empty places and for what's chosen (1194), the front page's wall of posters (1185), and smaller things in the watch along and the reveal (1209, 1210). Bingo needs asking about (1129).
+1. **Football's questions** before Sunday's games, then **the award shows' ballot** before the Golden Globes on January 10. The games' changes, head to head and the other three sports' questions go out as each is done.
+2. **The drawings' answers,** then their builds: one watch along (1146 with 1115, 1131, 1136 to 1139, 1141, 1148, 1157, 1198, 1211), then watching it again (1228); the reveal and betting; Take a sip (1130). Salary cap has its yes (1213).
+3. **Nobody's on:** advantages, and how one looks on somebody (1203; `ADVANTAGES-ROUND.md`), one look for empty places and for what's chosen (1194), the front page's wall of posters (1185), and smaller things in the watch along and the reveal (1209, 1210). Bingo needs asking about (1129).
 4. **With plenty of tokens:** rechecking the library (1166, 1167, 1140), what each moment is worth (1168), and the known shows' scoring, one at a time (1183: Australian Survivor, The Challenge, The Traitors, Big Brother).
 5. **Then the bigger ones:** the lobbies' second week ([PLAN-lobbies.md](PLAN-lobbies.md): the email, longer lobbies, loading a show; 1109); a show's night, steps 2 to 4 ([PLAN-show-nights.md](PLAN-show-nights.md)); Talk's answering and notes (850); Scoring's releases 3 to 6 (831); the scripted shows' other games, a release each (1085).
 6. **With a date:** Reddit's free access may end from January 12, 2027 (1107: build nothing new on Reddit alone); The Traitors 6 starts January 14; the NFL's playoffs in January.

@@ -1,6 +1,6 @@
 # Plans
 
-Every plan and working doc, with where it stands, and the order of the big work. Gone through against the code, git and [HOSTING.md](HOSTING.md)'s changelog on December 31, 2026 (release 5.72).
+Every plan and working doc, with where it stands, and the order of the big work. Gone through against the code, git and [HOSTING.md](HOSTING.md)'s changelog on January 1, 2027 (release 5.73).
 
 The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in hand is in [HANDOFF.md](HANDOFF.md). A plan's own first lines say the same as its row here; what's under them may be older.
 
@@ -10,8 +10,8 @@ The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in han
 
 The same as HANDOFF's "Next", which has the detail.
 
-1. **The captain, head to head, and football's questions,** each piece out as it's done (BACKLOG 1186; 1163, 1164, 1176, 1117, 1187, 1201; 1126, 1125, 1212).
-2. **The drawings' answers, then their builds:** one watch along for the couch and the public (1146 and its group, 1198, 1211), the reveal and betting (1154, 1156, 1178 to 1180), Salary cap and Take a sip (1113, 1130), questions for basketball, hockey and baseball (1212).
+1. **Football's questions** before January 3's games, **the award shows' ballot** before the Golden Globes on January 10, then the games' changes, head to head and the other three sports' questions, each out as it's done (BACKLOG 1126, 1125, 1212; 1223, 1225, 1231; 1219, 1221, 1222; 1163, 1164, 1176, 1117, 1187, 1201).
+2. **Salary cap, which has its yes** (1213, 1216), **and the drawings' answers, then their builds:** one watch along for the couch and the public (1146 and its group, 1198, 1211, 1218, 1220, 1229, 1230), the reveal and betting (1154, 1156, 1178 to 1180, 1214, 1217), Take a sip (1130).
 3. **The rest of the list for Thursday,** at the top of BACKLOG, in its groups.
 4. **With plenty of tokens:** rechecking the library (1166, 1167, 1140), what each moment is worth (1168), the known shows' scoring, one at a time (1183).
 5. **The bigger ones:** the lobbies' second week ([PLAN-lobbies.md](PLAN-lobbies.md)), a show's night, steps 2 to 4 ([PLAN-show-nights.md](PLAN-show-nights.md)), Talk's answering and notes ([PLAN-talk.md](PLAN-talk.md)), Scoring's releases 3 to 6 ([scoring-spec.md](design-round/scoring-spec.md)), the scripted shows' other games ([PLAN-story-games.md](PLAN-story-games.md)).

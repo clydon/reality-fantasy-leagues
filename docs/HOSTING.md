@@ -1245,6 +1245,14 @@ never handles it: the user does the reset, and it goes from the clipboard straig
 
 ## Changelog
 
+- **January 1, 2027, 1:41 AM ET, on the standing word (`1eb534687`, branches `captain`, `watch-safe`, `late-in`; migration 0562, which only adds columns; the same Worker): release 5.73, a captain only if you want one, and nothing told early between friends.** Types clean; 6,297 of 6,303 tests pass, five skipped and one that two tests sharing a database got in the way of (passed by itself).
+  - **A captain is something you switch on** (1186, 1215): from Extras, "Captain counts twice", in any team two people can share. No new game has one by itself, and nothing is ever due for it: it's the first of your picks who's playing until you move it. Not in lobbies. No game already going moves.
+  - **Secret Traitors isn't offered anywhere** (1165). The one being played finishes as it is.
+  - **What a friend says waits till your own copy has passed it** (1208, part 1): what's said, scored, called, polled or sipped at a minute of one person's clock is kept with how long their copy is, and comes out on yours once it has surely gone by. Two people on the same kind of copy go by the minute, as before, and so does everything from before today. Migration 0562: `copy_ms` and `aired_ms`, both empty until said, on `chat_messages`, `live_result_taps`, `show_calls`, `show_call_said`, `night_poll_answers`, `sip_taps` and `watch_sessions`. Two small numbers a row; no new reads, and nothing asks more often.
+  - **A game doesn't say it went to overtime before you've got there** (1208, part 2), in Watch from, Where are you?, Jump to live and Welcome back, for football, basketball, hockey and baseball.
+  - **A public room can be joined to the last second** (1227): the last three minutes and overtime counted as over.
+  - **Way back:** rollback.sh. It doesn't take the columns away, and 5.72 never reads them.
+
 - **December 31 10:56 PM ET, on the standing word (`6d3cc0820`, branches `small-6`, `field-build`, `pace-cuts`, `talk-there`; no database change, the same Worker): release 5.72, the comments are there as you come in, and the football field.** Types clean; 6,255 of 6,261 tests pass, five skipped and one that two tests sharing a database got in the way of (passed by itself).
   - **Reddit's comments are there as you join part way, rejoin or jump** (1199). The phone asked four questions in a row before it drew anything; now it asks two at once, shows lines on their way while they come, and keeps what it last showed for 12 hours (cleared by signing out). A game behind live gets the whole game's comments, not the last three minutes. "No Reddit thread found" and "Reddit isn't answering" are said apart.
     On Reddit's side: a thread's first read costs what it did; the newest are asked for beside the whole thread, not after it. Nothing asks more often than before.
