@@ -22,6 +22,7 @@ import { openPick } from "./replace/open";
 import { stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
 import { PaceRevealScreen } from "./reveal";
+import { RevealEnd } from "./reveal-end";
 import { BusyYes, playsNextLine, RevealAsk } from "./reveal-ask";
 import { showLabel } from "./react";
 import { bestLineup, finishLine, howTheyWon, slotsOf } from "./season-story";
@@ -717,37 +718,44 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
           ) : null
         )}
         {next ? (
-          <>
-            <Btn
-              tone="ink"
-              wide
-              data-pace-next
-              onClick={() => {
+          <RevealEnd
+            move={
+              nextWord
+                ? {
+                    label: moveLabel(g, epOf(show.words.names, next), show.words),
+                    data: { "data-pace-next": next },
+                    go: () => {
+                      onClose();
+                      goToMove(g, show);
+                    },
+                  }
+                : null
+            }
+            also={
+              owed
+                ? {
+                    label: owed.text,
+                    data: { "data-pace-replace": owed.leagueId },
+                    go: () => {
+                      onClose();
+                      openPick({ leagueId: owed.leagueId });
+                    },
+                  }
+                : null
+            }
+            // (A sport's week is its own games', each watched on its own page.)
+            watch={nextWord && show.header?.sportsLeague ? null : {
+              label: `Watch ${epName(show.words, next, "long")}`,
+              data: nextWord ? { "data-watch-next": next } : { "data-watch-next": next, "data-pace-next": next },
+              go: () => {
                 onClose();
-                if (nextWord) goToMove(g, show);
-                else nav.push(paths.watch(show.header?.seasonId ?? "", next));
-              }}
-            >
-              {nextWord ? moveLabel(g, epOf(show.words.names, next), show.words) : `Watch ${epOf(show.words.names, next)}`}
-            </Btn>
-            {owed && (
-              <Btn
-                wide
-                data-pace-replace
-                onClick={() => {
-                  onClose();
-                  openPick({ leagueId: owed.leagueId });
-                }}
-              >
-                {owed.text}
-              </Btn>
-            )}
-            <button type="button" data-pace-later onClick={onClose} className="h-11 text-row font-semibold text-muted-foreground">
-              Done for now
-            </button>
-          </>
+                nav.push(paths.watch(show.header?.seasonId ?? "", next));
+              },
+            }}
+            back={{ label: "Done for now", data: { "data-pace-later": next }, go: onClose }}
+          />
         ) : games.every((x) => x.over) ? (
-          <Btn tone="ink" wide data-pace-finished onClick={onClose}>
+          <Btn wide data-pace-finished onClick={onClose}>
             See how you finished
           </Btn>
         ) : (
@@ -760,28 +768,21 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
                   "Your season’s played; it waits on the rest."
                 : <>You&rsquo;re caught up: {epName(show.words, r.episode + 1, "short")} is next, as it airs.</>}
             </p>
-            {dueMove && (
-              <Btn
-                tone="ink"
-                wide
-                data-reveal-move={dueMove.tag}
-                onClick={() => {
-                  onClose();
-                  stripGo(dueMove);
-                }}
-              >
-                {dueMove.act ?? `${dueMove.tag} · ${dueMove.title}`}
-              </Btn>
-            )}
-            {dueMove ? (
-              <button type="button" data-pace-done onClick={onClose} className="h-11 text-row font-semibold text-muted-foreground">
-                Done for now
-              </button>
-            ) : (
-              <Btn tone="ink" wide data-pace-done onClick={onClose}>
-                Done
-              </Btn>
-            )}
+            <RevealEnd
+              move={
+                dueMove
+                  ? {
+                      label: dueMove.act ?? `${dueMove.tag} · ${dueMove.title}`,
+                      data: { "data-reveal-move": dueMove.tag },
+                      go: () => {
+                        onClose();
+                        stripGo(dueMove);
+                      },
+                    }
+                  : null
+              }
+              back={{ label: dueMove ? "Done for now" : "Done", data: { "data-pace-done": "" }, go: onClose }}
+            />
           </>
         )}
       </div>

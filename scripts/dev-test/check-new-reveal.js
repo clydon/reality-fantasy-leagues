@@ -209,7 +209,7 @@ function check(ok, what, detail = "") {
     const lines = await chatLines("reveal");
     check(lines.length === 2 && lines.some((l) => l.league_id === L.extra), "one 'revealed episode 5' line per chat (the linked group's, the other couch's)", JSON.stringify(lines.map((l) => l.text)));
 
-    await reveal.getByRole("button", { name: "Share your night" }).click();
+    await reveal.locator("[data-reveal-share]").click();
     const sheet = page.getByRole("dialog").filter({ hasText: "Share your night" });
     await sheet.locator("[data-share-card]").waitFor();
     await page.waitForTimeout(500);

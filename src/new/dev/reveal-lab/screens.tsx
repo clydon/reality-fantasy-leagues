@@ -1,9 +1,10 @@
 "use client";
 
 // The reveal after who went home (docs/design-round/reveal-and-bets-spec.md): the list of your games, each one's card, your guesses in one place, and the end.
-import { Check, ChevronLeft, ChevronRight, Plus, Send } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Btn } from "../../ui/parts";
+import { RevealEnd } from "../../show/reveal-end";
 import { Avatar } from "../../ui/bars";
 import { FitLine, FitName } from "../../ui/fit-line";
 import { Face } from "../../show/parts";
@@ -173,16 +174,16 @@ const Tick = ({ className }: { className: string }) => <span className={`grid si
 /** The end: what you can do from here. Watch is the one yellow button when there's an episode to watch; a move that's due comes first. Back is the quiet way
  *  out, in plain words, and a button only when there's nothing else to go on to. */
 export function End({ name, watch, move, onBack }: { name: string; watch: string | null; move?: string | null; onBack?: () => void }) {
-  const on = !!(watch || move);
+  const none = () => {};
   return (
-    <div className="flex flex-none flex-col gap-2.5 bg-background px-4 pb-2 pt-3" data-end>
-      {move && <Btn tone="must" wide>{move}</Btn>}
-      {watch && <Btn tone={move ? "optional" : "must"} wide data-watch>{`Watch ${watch}`}</Btn>}
-      <div className="grid grid-cols-2 gap-2.5">
-        <Btn wide className="px-2" data-gif><Plus className="size-[18px] flex-none" aria-hidden />Your GIF</Btn>
-        <Btn wide className="px-2"><Send className="size-[18px] flex-none" aria-hidden />Share</Btn>
-      </div>
-      {on ? <button type="button" data-leave onClick={onBack} className="nd-press -mt-1 h-11 text-row font-semibold text-muted-foreground">{`Back to ${name}`}</button> : <Btn wide data-leave className="mb-2" onClick={onBack}>{`Back to ${name}`}</Btn>}
+    <div className={`flex flex-none flex-col gap-2.5 bg-background px-4 pt-3 ${watch || move ? "pb-2" : "pb-4"}`} data-end>
+      <RevealEnd
+        move={move ? { label: move, go: none } : null}
+        watch={watch ? { label: `Watch ${watch}`, go: none, data: { "data-watch": "" } } : null}
+        gif={<Btn wide className="px-2" data-gif><Plus className="size-[18px] flex-none" aria-hidden />Your GIF</Btn>}
+        onShare={none}
+        back={{ label: `Back to ${name}`, go: onBack ?? none, data: { "data-leave": "" } }}
+      />
     </div>
   );
 }
