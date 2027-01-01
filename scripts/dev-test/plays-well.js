@@ -5,14 +5,16 @@
 //                                                                   (several shows together: "The Traitors|The Traitors Australia")
 //   node scripts/dev-test/plays-well.js list                        the games, and what each `+` after one means (outlast+refill, confidence+left ...)
 //   node scripts/dev-test/plays-well.js check [game]                the rules here against the real engine (state-logic.js, game-spec): the same seasons, teams and answers, the same totals
+//   node scripts/dev-test/plays-well.js lead                        what each show here would lead with, by rule, and the facts that say so
 //   node scripts/dev-test/plays-well.js people [show]               how well the made-up people guess, which everything else rests on
 //     --games=12   leagues a season      --lean=1,.3,1   how much of a pick is what everybody's seen so far, seeing it coming, and only theirs (each on one scale)
 //     --upto=N   nothing after that episode of any season      --mixed=30   that many made-up seasons for each real one, its episodes dealt again (a show with one season)      --ask=often
 //     --made=30   that many made-up seasons for each real one, in its own shape: as many leave each episode, and each episode's points, but to other people (a show with one season where somebody leaves)
 //                  ("story" for a show: eight made-up episodes of one, for "What happens next?" only)
+//     --left=N   everybody starts with that many episodes to go
 //     --partial   a season that's still on too, as far as it's got (nobody's won it: nothing that rests on the winner means anything there)
 //     --one   just one episode, as a game by itself: who's alone on top of it, and how often nobody is (ties)
-//     --db=restore_x   another local database than .env.local's      --json   a line of JSON a game      --seasons=N   only the first N
+//     --db=restore_x   another local database than .env.local's      --json   a line of JSON a game      --seasons=N   only the first N      --since=33   only from that season on
 //
 // Who's at the table, in turn: `sharp` sees it coming (1.6 times as well), `casual` guesses, `forgets` is away two episodes in three. Then one of each trick at one table: always whoever's done best
 // so far (form), anybody (any), the one nobody'd pick (bold), and a game's own. Everybody starts once Episode 1 is out, as somebody who joins does.
@@ -224,9 +226,9 @@ function duels(N, turn, got, W) {
 function draft(c, o, e) {
   const s = c.s, pool = inAt(s, e), N = c.who.length;
   let { each, order } = o;
-  if (order !== "blind" && each * N > pool.length) { const most = Math.floor(pool.length / N); if (most >= 2 || (each === 1 && most === 1)) each = most; else order = "blind"; }
-  // Dealt out: as many each as there are for everybody.
+  // Dealt out: as many each as there are for everybody (before the line under it, which would have them share).
   if (order === "draw" && each > pool.length) each = Math.max(1, Math.floor(pool.length / N));
+  if (order !== "blind" && each * N > pool.length) { const most = Math.floor(pool.length / N); if (most >= 2 || (each === 1 && most === 1)) each = most; else order = "blind"; }
   if (order === "draw") { const d = shuffle(pool); return c.who.map((_, i) => d.slice(i * each, (i + 1) * each)); }
   const want = c.who.map((k, i) => { const m = rate(c, i, o.what, e, pool); return by(o.low ? new Map([...m].map(([p, v]) => [p, -v])) : m); });
   if (order === "blind") return want.map((w) => w.slice(0, each));
@@ -286,10 +288,11 @@ function team(o) {
           if (!alive[i]) return 0;
           let on = T[i];
           if (o.start) {
-            if (T[i].length > o.start) {
-              if (!away(c, i, e)) { R.todo[i].add(e); on = by(rate(c, i, "night", e, T[i])).slice(0, o.start); }
+            const start = o.fewer ? Math.min(o.start, Math.max(1, Math.floor(ids.length / 2))) : o.start;
+            if (T[i].length > start) {
+              if (!away(c, i, e)) { R.todo[i].add(e); on = by(rate(c, i, "night", e, T[i])).slice(0, start); }
               // Forgotten: last time's play again, and whoever's done best fills a gap.
-              else { on = lu[i].filter((p) => T[i].includes(p)); on = [...on, ...T[i].filter((p) => !on.includes(p)).sort((a, b) => far(s, b, e) - far(s, a, e))].slice(0, o.start); }
+              else { on = lu[i].filter((p) => T[i].includes(p)); on = [...on, ...T[i].filter((p) => !on.includes(p)).sort((a, b) => far(s, b, e) - far(s, a, e))].slice(0, start); }
             }
             lu[i] = on;
           } else if (o.best) on = [...T[i]].sort((a, b) => pts(b, e) - pts(a, e)).slice(0, o.best);
@@ -388,7 +391,7 @@ function pick(o) {
           mine.forEach((p) => { used[i].add(p); R.log.picks.push({ i, e, p }); });
           prev[i] = mine[0];
         } else prev[i] = null;
-        if (o.score === "points") { got[i] = sum(mine, (p) => s.t.shared[p][e] ?? 0); tot[i] += got[i]; return; }
+        if (o.score === "points") { got[i] = sum(mine, (p) => s.t.shared[p][e] ?? 0); tot[i] += got[i]; if (!no) (((R.hit ??= {}).scored ??= {})[k] ??= []).push(got[i] > 0 ? 1 : 0); return; }
         if (goals) { got[i] = sum(mine, (p) => goals.filter((g) => s.did[p][e][g] > 0).length); tot[i] += got[i]; return; }
         const ok = !no && (o.out ? gone.includes(mine[0]) : !gone.includes(mine[0]));
         if (!no && e < s.last) (((R.hit ??= {}).pick ??= {})[k] ??= []).push(ok ? 1 : 0);
@@ -510,9 +513,10 @@ const bank = (o) => (c) => {
 };
 /** What happens next?: the five the app's own code asks of each episode, each worth what it says. What nobody writes up (did somebody fall over?) comes out either way, as likely. */
 const see = (o = {}) => (c) => {
-  const s = c.s, R = open(c), tot = c.who.map(() => 0);
+  const s = c.s, R = open(c), tot = c.who.map(() => 0), won = c.who.map(() => 0);
   R.hit = {};
   for (let e = c.from; e <= s.last; e++) {
+    const was = [...tot];
     (s.five?.[s.src?.[e] ?? e] || []).slice(0, o.first ?? 5).forEach((x, j) => {
       const key = `${e}|${j}`, n = x.n, right = x.right ?? [(c.talk[`coin${key}`] ??= Math.floor(rnd() * n))], talk = (c.talk[`see${key}`] ??= Array.from({ length: n }, (_, a) => (x.p ? (a ? -1 : 1) * Math.log(x.p / (1 - x.p)) + 0.5 * gauss() : gauss()))), m = right.length / n, d = Math.sqrt(m * (1 - m)) || 1;
       if (!right.length) return;
@@ -525,9 +529,11 @@ const see = (o = {}) => (c) => {
         if (k === "casual") ((R.hit[x.shape] ??= {}).casual ??= []).push(ok ? 1 : 0);
       });
     });
-    tot.forEach((v, i) => R.h[i].push(v));
+    const night = tot.map((v, i) => v - was[i]), best = tops(night);
+    if (Math.max(...night) > 0) best.forEach((i) => (won[i] += o.nights === "alone" ? (best.length === 1 ? 1 : 0) : 1));
+    tot.forEach((v, i) => R.h[i].push(o.nights ? won[i] * 1e4 + v : v));
   }
-  R.raw = tot;
+  R.raw = o.nights ? won : tot;
   return R;
 };
 /** A few yes or no questions an episode, from a list in turn (what the app falls back on). o: of(s) the moments, each, boot (who goes home beside them), bank. */
@@ -610,6 +616,8 @@ const double = (c) => {
 const WEEK = { each: 5, order: "blind", start: 3, refill: true }, TR = ["form", "any", "bold"];
 const G = {
   fantasy: { does: "Pick 5, play 3 an episode; what they do scores", play: team(WEEK), tricks: [...TR, "copy"] },
+  "fantasy+fewer": { does: "once fewer than six are left, half of them play (five or four: two; three: one)", play: team({ ...WEEK, fewer: true }) },
+  "h2h+fewer": { does: "the same", play: team({ ...WEEK, h2h: {}, fewer: true }) },
   "fantasy+three": { does: "pick 3 and all 3 count, somebody new when one goes", play: team({ ...WEEK, each: 3, start: null }) },
   "fantasy+best3": { does: "5 each, the best 3 count by themselves, somebody new when one goes", play: team({ ...WEEK, start: null, best: 3 }) },
   "fantasy+swap": { does: "pick 3, all 3 count, and change one each episode", play: team({ ...WEEK, each: 3, start: null, swap: true }) },
@@ -646,11 +654,15 @@ const G = {
   "see+auto": { does: "the obvious answers for whoever forgets", play: auto(see()) },
   "see+one": { does: "a point each, whatever it asks", play: see({ one: true }) },
   "see+three": { does: "three questions", play: see({ first: 3 }) },
+  "see+nights": { does: "most episodes won (level on one: both did); level on that, points", play: see({ nights: "any" }) },
+  "see+nights+auto": { does: "the same, and the obvious answers for whoever forgets", play: auto(see({ nights: "any" })) },
   pool: { does: "Pick 1 who stays; the longest run wins", play: pick({ repeat: "cycle" }), tricks: [...TR, "copy"] },
   "pool+auto": { does: "the obvious one picked for whoever forgets", play: auto(pick({ repeat: "cycle" })) },
   "pool+total": { does: "most right, no runs", play: pick({ repeat: "cycle", score: "total" }) },
   "pool+tie": { does: "level runs go to whose picks made more points", play: pick({ repeat: "cycle", tie: true }) },
   "pool+points": { does: "pick 1, everybody once first; their points are yours", play: pick({ repeat: "cycle", score: "points" }) },
+  "pool+points2+auto": { does: "pick two an episode", play: auto(pick({ repeat: "cycle", score: "points", each: 2 })) },
+  "pool+points3+auto": { does: "pick three an episode", play: auto(pick({ repeat: "cycle", score: "points", each: 3 })) },
   "pool+points+auto": { does: "both", play: auto(pick({ repeat: "cycle", score: "points" })) },
   lives: { does: "Pick 1 who stays; two misses and you're out, one way back", play: pick({ repeat: "cycle", lives: 2, buyback: true }) },
   "lives+tie+auto": { does: "level goes to whose picks made more, the obvious one picked for whoever forgets", play: auto(pick({ repeat: "cycle", lives: 2, buyback: true, tie: true })) },
@@ -742,7 +754,7 @@ const G = {
 };
 
 // ---------- the numbers ----------
-const table = (s, who, splits = []) => ({ s, who, from: s.night ? s.last : 2, talk: {}, away: {}, splits });
+const table = (s, who, splits = []) => ({ s, who, from: s.night ? s.last : opt("left") ? Math.max(2, s.last - Number(opt("left")) + 1) : 2, talk: {}, away: {}, splits });
 function measure(g, S, N, splits) {
   const game = G[g], runs = [], R = { n: 0, win: {}, n2: {}, half: 0, fin: 0, tie: 0, gap: [], big: [], todo: [], stake: [], ends: [], leads: [], lost: [], hit: {}, net: {}, eve: { sharp: 0, casual: 0, forgets: 0, tie: 0 } };
   reseed(7);
@@ -911,14 +923,31 @@ function check(S, only) {
 
 module.exports = { load, mixed, made, G, Q, table, reseed, inAt, outs, moment, asked, about, away, rate, by, votedOut, goneBy, sum };
 
+// ---------- what a show leads with ----------
+/** From four facts of a show, never its name (.gys/small/plays-well/shows.md): does anything score, how often somebody goes home, how many of them score in an ordinary episode, and how many people there
+ *  are for everybody playing. `lead` prints them and the answer for every show here, by its last five seasons. */
+const leads = ({ scores = true, goes, scoring, cast }, people = 3) => {
+  if (!scores) return { season: ["see", "majority", "trivia"], night: ["see", "sip"] };
+  const round = cast >= 3 * people, most = scoring >= 2 / 3;
+  return { season: [goes >= 0.8 ? "outlast" : round ? "draft" : "two sides", most ? "one and done" : "one and done, two picks", most ? "fantasy" : "h2h"], night: [round ? "draft" : people >= 4 ? "two sides" : "see", "see"].filter((x, i, a) => a.indexOf(x) === i) };
+};
+const facts = (S) => {
+  const T = S.slice(-5), E = T.flatMap((s) => Array.from({ length: s.last - 2 }, (_, i) => [s, i + 2]));
+  return { goes: mean(E.map(([s, e]) => (outs(s, e).length ? 1 : 0))), scoring: mean(E.map(([s, e]) => mean(inAt(s, e).map((p) => (s.t.shared[p][e] > 0 ? 1 : 0))))), cast: mean(T.map((s) => inAt(s, 2).length)) };
+};
+
 // ---------- run ----------
 if (require.main === module)
   (async () => {
     const [what = "list", show = "Survivor", people = "3"] = args;
     if (what === "list") return console.log(Object.entries(G).map(([k, g]) => `${k.padEnd(18)} ${g.does}`).join("\n"));
+    if (what === "lead") {
+      for (const [n, S] of Object.entries(await load())) { const f = facts(S); console.log(`${n.padEnd(34)} somebody goes ${pc(f.goes)}, score ${pc(f.scoring)}, people ${r1(f.cast)}`); for (const k of [3, 6, 12]) { const l = leads(f, k); console.log(`${" ".repeat(20)}${String(k).padStart(2)} playing: ${l.season.join(" / ")}   |   one night: ${l.night.join(" / ")}`); } }
+      return;
+    }
     if (what === "check") return check((await load()).Survivor, args[1]);
     reseed(11);
-    const all = show === "story" ? null : await load(), S = show === "story" ? story(Number(opt("made", 60))) : made(mixed(show.split("|").flatMap((x) => all[x] || []).slice(0, Number(opt("seasons", 999))), Number(opt("mixed", 0))), Number(opt("made", 0)));
+    const all = show === "story" ? null : await load(), S = show === "story" ? story(Number(opt("made", 60))) : made(mixed(show.split("|").flatMap((x) => (all[x] || []).filter((y) => y.n >= Number(opt("since", 0)))).slice(0, Number(opt("seasons", 999))), Number(opt("mixed", 0))), Number(opt("made", 0)));
     if (!S.length) throw new Error(`No season of ${show} with whole results here`);
     const split = [...S.reduce((m, s) => (s.split ? m.set(s.split, (m.get(s.split) || 0) + 1) : m), new Map())];
     if (what === "people") {
