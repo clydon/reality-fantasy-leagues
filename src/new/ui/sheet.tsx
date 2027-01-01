@@ -50,6 +50,7 @@ export function Sheet({
   foot,
   crumb,
   plain,
+  dim,
   tall,
   full,
   low,
@@ -73,6 +74,8 @@ export function Sheet({
   crumb?: ReactNode;
   /** A sheet over another sheet: no second scrim darkening the one below. */
   plain?: boolean;
+  /** Over a page that's a dialog itself (start/frame.tsx), which has no scrim unless it's asked for: the page is darkened under it. "wide": a page that's all of a phone on its side, so all of that. */
+  dim?: boolean | "wide";
   /** Its full height whatever it holds (a search: the field and its results never move as the results change). */
   tall?: boolean;
   /** All of the screen: what's on it is a place of its own, and wants the room (an episode's bets: show/bets.tsx). */
@@ -113,7 +116,8 @@ export function Sheet({
       <Dialog.Portal>
         <Dialog.Backdrop
           ref={scrimRef}
-          className={`nd-fixed-x fixed inset-y-0 z-[80] ${plain ? "bg-transparent" : "bg-[var(--scrim)]"} transition-opacity duration-[250ms] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0`}
+          forceRender={!!dim}
+          className={`${dim === "wide" ? "inset-x-0" : "nd-fixed-x"} fixed inset-y-0 z-[80] ${plain ? "bg-transparent" : "bg-[var(--scrim)]"} transition-opacity duration-[250ms] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0`}
         />
         <Dialog.Popup
           ref={popupRef}

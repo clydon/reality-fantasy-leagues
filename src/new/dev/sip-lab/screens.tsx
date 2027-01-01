@@ -8,7 +8,7 @@ import { Ground, type SipGround } from "../../sip/ground";
 import { FitLine } from "../../ui/fit-line";
 import { Avatar } from "../../ui/bars";
 import { Btn } from "../../ui/parts";
-import type { Line } from "./model";
+import type { Line } from "@/lib/game/sip/list";
 
 export interface Night {
   name: string;

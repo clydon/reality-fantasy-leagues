@@ -1,8 +1,8 @@
-// Take a sip's cards for a kind of show or a sport (src/lib/game/sip/deal.ts deals them): one thing you'd see or hear, and about how often it comes in an episode of three quarters of an
+// What goes on a Take a sip list, for a kind of show or a sport (src/lib/game/sip/list.ts makes one of them): one thing you'd see or hear, and about how often it comes in an episode of three quarters of an
 // hour or so, or in a whole game. No show's named in here, and nobody real: a show's own come from its rulebook (own.ts). Before adding one: anybody could point at it as it happens; true of
 // every show of that kind; once to eight times; as somebody'd say it out loud; funny or fond, never mean, and never about how anybody looks, is or lives, nor what's in their glass.
 //
-// [the words, how often, what it's about: never two about the same in one deal]. tests/sip.test.js holds them to that.
+// [the words, how often, what it's about: never two about the same on one list]. tests/sip.test.js holds them to that.
 
 export type ListCard = readonly [words: string, n: number, about?: string];
 export type Sport = "football" | "basketball" | "baseball" | "hockey" | "soccer" | "golf" | "racing" | "mma" | "tennis";
@@ -40,6 +40,10 @@ const competition: ListCard[] = [
   ["Everybody holds hands", 1],
   ["A replay of what just happened", 4],
   ["Somebody says “prove them wrong”", 2],
+  ["A group hug", 1, "hug"],
+  ["Somebody falls over", 1],
+  ["Somebody starts singing", 1],
+  ["An animal gets a close-up", 1],
 ];
 
 const HAS: Record<Has, ListCard[]> = {
@@ -106,11 +110,14 @@ const reality: ListCard[] = [
   ["The music goes “uh-oh”", 4, "music"],
   ["The view, for no reason", 5],
   ["Somebody’s late", 2],
-  ["A hug that goes on too long", 1, "hug"],
+  ["A hug that goes on and on", 1, "hug"],
   ["Somebody laughs at the wrong moment", 2],
   ["Somebody changes the subject", 2],
   ["Somebody hides in another room", 2],
   ["Somebody says “I’m done”", 2],
+  ["A door gets slammed", 1],
+  ["Something gets broken", 1],
+  ["Somebody starts singing", 1],
 ];
 
 const story: ListCard[] = [
@@ -142,6 +149,9 @@ const story: ListCard[] = [
   ["Everybody goes quiet at once", 2],
   ["Somebody says the show’s name", 1],
   ["Somebody makes a plan", 2],
+  ["Something gets broken", 1],
+  ["Somebody has to hide", 1],
+  ["Somebody’s caught in a lie", 1, "lie"],
 ];
 
 const talk: ListCard[] = [
@@ -150,7 +160,7 @@ const talk: ListCard[] = [
   ["The crowd cheers for nothing much", 4, "crowd"],
   ["Clapping that goes on too long", 2, "crowd"],
   ["The camera finds somebody in the crowd", 3, "crowd"],
-  ["Everybody stands up to clap", 1, "crowd"],
+  ["Everybody stands and claps", 1, "crowd"],
   ["Somebody plugs something", 3],
   ["The band plays somebody in", 3],
   ["Somebody says “thank you so much”", 3],
@@ -171,6 +181,9 @@ const talk: ListCard[] = [
   ["Somebody brings out a prop", 2],
   ["A story about somebody’s mom", 1],
   ["Somebody fixes their mic", 1],
+  ["Somebody spills something", 1],
+  ["The host loses their place", 1],
+  ["Somebody gets teary", 1],
 ];
 
 const football: ListCard[] = [
@@ -200,6 +213,10 @@ const football: ListCard[] = [
   ["A truck commercial", 5],
   ["Somebody chest-bumps", 3],
   ["A pass gets dropped", 4],
+  ["A trick play", 1],
+  ["A catch with one hand", 1],
+  ["Somebody loses a helmet", 1],
+  ["A kid gets the ball", 1, "fans"],
 ];
 
 const basketball: ListCard[] = [
@@ -229,6 +246,9 @@ const basketball: ListCard[] = [
   ["A dive for the ball", 4],
   ["T-shirts get thrown", 1],
   ["A stare after a big one", 3],
+  ["A shoe comes off", 1],
+  ["A dunk gets blocked", 1],
+  ["A throw from half court", 1],
 ];
 
 const baseball: ListCard[] = [

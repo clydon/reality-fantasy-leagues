@@ -7,7 +7,7 @@ import { phraseOf } from "@/lib/game/show-calls";
 import { LISTS, WITH, type Has, type ListCard, type SipKind, type Sport } from "./lists";
 import { bookKind } from "@/lib/game/listing";
 
-/** What a deal's made from. `own`: the show's, which goes first. */
+/** What a list's made from. `own`: the show's, which goes first. */
 export interface SipCard {
   words: string;
   n: number;
@@ -17,7 +17,7 @@ export interface SipCard {
   near?: true;
 }
 
-/** The longest that's still read at a glance, on a tile half a phone wide. */
+/** The longest that's still said in one breath. (A list takes shorter ones: list.ts LINE_MOST.) */
 export const LONGEST = 42;
 /** What a card never says: what's in the glass is nobody's business. */
 export const NEVER = /\b(shots?|drinks?|drank|drunk|chugs?|booze|beers?|wine|dare[sd]?)\b/i;
@@ -92,7 +92,7 @@ export function hasOf(blocks: RulebookBlocks | null | undefined): Has[] {
 
 /** The lists are for an episode of about this long. */
 const USUAL_MIN = 45;
-/** Everything a deal can have for a night of this: the show's own first. A half hour has fewer of each, and two hours a few more. */
+/** Everything a list can have for a night of this: the show's own first. A half hour has fewer of each, and two hours a few more. */
 export function bankOf(o: { kind: SipKind; has?: Has[]; own?: SipCard[]; runtimeMin?: number | null }): SipCard[] {
   const show = ["competition", "reality", "story", "talk"].includes(o.kind);
   const by = show && o.runtimeMin ? Math.min(1.5, Math.max(0.5, o.runtimeMin / USUAL_MIN)) : 1;

@@ -52,7 +52,7 @@ The [gameplay coverage matrix](GAMEPLAY-COVERAGE.md) is the long-form ledger of 
 | Join and catch up | Joining late, own-pace catch-up | `src/new/couch/join-game.tsx`, `src/new/show/pace-plate.tsx` |
 | Notifications | The one line a push says | `src/lib/server/push-events.ts` |
 | Watch along (Start watching's live view) | The episode as it plays: reactions, who's on, together; community scoring's Score it, its covered results and the draft standings (PLAN-community-scoring.md slice 3) | `src/new/show/watch-along.tsx`; its read `src/lib/server/watch-along.ts` (watchRead) |
-| Take a sip (docs/PLAN-show-calls.md, "Take a sip") | No engine game: a couch's cards on one night, tapped as they happen. A new kind of show or sport needs its list (`src/lib/game/sip/lists.ts`) | `src/new/sip/` |
+| Take a sip (docs/PLAN-show-calls.md, "Take a sip") | No engine game: a couch's one list for a night, read and never tapped. A new kind of show or sport needs its list (`src/lib/game/sip/lists.ts`) | `src/new/sip/` |
 
 ## By kind of engine change
 

@@ -182,7 +182,7 @@ export function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () 
           <>
           {target.sip && (
             <div className="mb-3">
-              <SipRow place={{ league, event, couchId: couch?.id ?? null }} onOpen={() => (onClose(), target.sip!())} />
+              <SipRow onOpen={() => (onClose(), target.sip!())} />
             </div>
           )}
           {best && game && ordered.length === 2 && at.status === "in" && <BestCall league={league} event={event} game={game} sides={ordered as Side[]} moment={behind ? m : Infinity} now={M.now} couchId={couch?.id ?? null} onMade={onClose} />}

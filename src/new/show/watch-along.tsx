@@ -157,8 +157,6 @@ import { useOpenReveal, useRevealAsk } from "./reveal";
 import { movedIn, moveWordOf, paceReveal, TeamFirst, teamlessFor, usePaceReveal } from "./pace-plate";
 import { SeenAlready, useSeenAlready } from "./seen-already";
 import { buzz } from "./buzz";
-import { SipFoot } from "../sip/foot";
-import { SipEnd } from "../sip/end";
 import { SipRow } from "../sip/door";
 import { openSip } from "../sip/host";
 import { heardSip, type SipPlace } from "../sip/table";
@@ -392,7 +390,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // Take a sip (src/new/sip): the calls' read brings it.
   const sipPlace = useMemo<SipPlace>(() => ({ seasonId, n, couchId }), [seasonId, n, couchId]);
   useEffect(() => heardSip(sipPlace, callsRead?.sip), [sipPlace, callsRead]);
-  const [typing, setTyping] = useState(false);
   /** Reddit's panel is open over the talk. */
   const [talkPanel, setTalkPanel] = useState(false);
   const sayBox = useRef<HTMLInputElement>(null);
@@ -2177,17 +2174,13 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     else panels.cast = <CastPanel sc={sc} results={shown} n={n} onOpen={(name) => drill.open({ kind: "cast", name })} onStats={sc.story ? undefined : () => lookInto("stack", "cast")} />;
   }
   const stopText = typeof sp.stop === "number" ? "Overview open" : shelf.open ? "Overview" : "Chat largest";
-  const sipOn = { seasonId, art: header.show.backdropUrl || header.show.artUrl, name: showName };
   const openDeal = () => {
     setMakeOpen(false);
     openSip({
       place: sipPlace,
       name: showName,
       when: epTitle(show.words, n),
-      on: sipOn,
-      couch: (show.couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })),
-      at: () => placeNow(wallClock()),
-      onWatch: () => void loadCallsRef.current(),
+      on: { seasonId, art: header.show.backdropUrl || header.show.artUrl, name: showName },
     });
   };
 
@@ -2483,7 +2476,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       {/* The bar (W1): Score it at the thumb (the screen's one yellow), the chat's input with its emoji and GIFs, which give way to
           Send as you type, and the game button. A show with nothing to score has the chat's filter at its left, as on sports. The start and
           the end are panels of their own. */}
-      {phase === "on" && !preAir && !lobby && <SipFoot place={sipPlace} at={pos} hidden={typing || stagesOpen} onUp={() => !sp.looking && shelf.open && closeShelf()} />}
       {/* One you're past, said to friends who may not be: the same warning its page gives. (That nobody hears you is said on the talk's edge.) */}
       {phase === "on" && !toYourself && info?.scope === "couch" && show.seenThrough != null && show.seenThrough > n && <WhoItReaches show={show} n={n} mark={show.seenThrough} className="relative z-20 flex-none border-t border-border bg-background px-4 pt-2" />}
       {phase === "on" && !lobby && (
@@ -2494,7 +2486,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           e.preventDefault();
           void send();
         }}
-        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0 [[data-sip-foot]+&]:border-t-0"
+        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0"
       >
         {sc && !counted ? null : sc || preAir ? (
           <ScorePill
@@ -2521,8 +2513,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             maxLength={TEXT_MAX}
             onChange={(e) => setText(e.target.value)}
             disabled={phase !== "on"}
-            onFocus={() => setTyping(true)}
-            onBlur={() => setTyping(false)}
             placeholder={toYourself ? "Say something…" : "Tell your friends…"}
             aria-label="Chat at this moment"
             enterKeyHint="send"
@@ -2630,7 +2620,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         onStart={makeCall}
         solo={!couchId}
         undone={undone}
-        top={<SipRow place={sipPlace} onOpen={openDeal} />}
+        top={<SipRow onOpen={openDeal} />}
         onEvery={() => {
           setMakeOpen(false);
           openStartGame({ seasonId, couchId, length: "next" });
@@ -2658,7 +2648,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         />
       )}
 
-      <SipEnd place={sipPlace} over={phase === "end"} name={`${showName} · ${epTitle(show.words, n)}`} on={sipOn} />
       {drill.sheets}
       <GifSheet
         open={sheet === "gif"}
