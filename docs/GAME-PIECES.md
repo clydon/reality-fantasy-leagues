@@ -807,7 +807,7 @@ Beside it:
 - **A game of questions**: `score.lives` 1 to 5, on the questions `livesOn` names (else every question asked each episode about
   that episode alone): "Guess every elimination winner; a wrong guess knocks you out" is `lives: 1`, rank `standing`.
 - **Co-op** (`rank.by: coop`): the lives are the couch's together, a night costing one unless enough of you saw it coming,
-  `saves`: `one` (one right answer among you, the default), `most` (most of those who answered) or `all`. "Together you have five
+  `saves`: `one` (one right answer among you, the default), `third` (at least a third of those who answered: one of three, two of six), `most` (most of those who answered) or `all`. "Together you have five
   lives: each time none of you gets it right, you lose one. Keep one to the end and you all win."
 
 ---
