@@ -146,6 +146,9 @@ import { SipRow } from "../sip/door";
 import { openSip } from "../sip/host";
 import { heardSip, type SipPlace } from "../sip/table";
 import { sayCopy, type MyCopy } from "./my-copy";
+// (Its motion, and a game's: here and in sports/live-view.tsx, which are only loaded as they're opened, and not in watch/, whose parts are in pages that are always there.)
+import "@/play/motion.css";
+import "../watch/watch.css";
 
 // Watch along, the one name for watching with the couch. A layer over the show space (`?page=watch&ep=N`, so the hub and a link open it too), and one screen (docs/design-round/watch-along-one-spec.md;
 // the drawing: src/new/dev/watch-lab). What the couch said there comes 30 s after its moment as you reach it, never before: the server sends nothing nearer, and nothing about an episode past

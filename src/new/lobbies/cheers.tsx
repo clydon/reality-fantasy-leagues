@@ -8,7 +8,6 @@ import { useQuery } from "@tanstack/react-query";
 import { CHEERS, cheerLines, FIVE, type Cheered } from "@/lib/game/lobby-cheers";
 import { latestOf, placeFor, type Stamp, type Where } from "@/lib/game/two-copies";
 import { Emojis, usePop } from "@/play/room/foot";
-import "@/play/motion.css";
 import { useMe } from "../session";
 import { Avatar } from "../ui/bars";
 import type { TalkLine } from "../ui/talk";

@@ -88,6 +88,8 @@ import { outbox, takenOut, useOutbox } from "../outbox";
 import { useMatchupModel } from "./matchup/model";
 import { atYourMoment, bankSaid, momentRace, momentShare, reachedAt, callAnswers, pickedSides, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, yourNights, type AtMoment } from "./watch-yours";
 import { StartWord } from "@/lib/sports/make-game";
+import "@/play/motion.css";
+import "../watch/watch.css";
 import { headerWords, hereOnClock } from "@/lib/sports/watch-header";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md
