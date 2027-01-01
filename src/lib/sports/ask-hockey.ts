@@ -232,6 +232,29 @@ function says(a: BreakAsk, called: Called, seen: Play[], sides: [AskSide, AskSid
       return { lead: `${side} down 1`, ask: "Do they tie it up?", short: `${side} tie it up?`, title: `${side} tie it up`, chip: `${side} tie it`, answers: YES_NO };
   }
 }
+/** The question whole. Two phones that ask the same thing say it the same (server/sports/midgame.ts), so there's nothing in it that hangs on the plays: where it's for so many minutes, it's till the clock's there. */
+function text(a: BreakAsk, called: Called, side: string): string {
+  const [name, other] = [a.who, a.and].map((w) => (w ? called(bare(w)) : ""));
+  const until = a.clock === PERIOD ? `before the ${ord(a.period ?? 1)} ends` : `before there\u2019s ${mmss(PERIOD - (a.clock ?? 0))} left in the ${ord(a.period ?? 1)}`;
+  switch (a.of.slice("hockey-".length)) {
+    case "opens": return "Who scores first?";
+    case "draw": return "Who wins the next face-off?";
+    case "shot": return "Who gets the next shot on goal?";
+    case "goal": return `Does anybody score ${until}?`;
+    case "penalty": return `Is there a penalty ${until}?`;
+    case "two": return `Does ${name} or ${other} get a shot on goal ${until}?`;
+    case "five": return `Are there ${a.to} more shots on goal ${until}?`;
+    case "race": return `Who gets a shot on goal first, ${name} or ${other}?`;
+    case "man": return `Does ${name} get a shot on goal ${until}?`;
+    case "next": return "Who scores next?";
+    case "shots": return `Who gets more shots on goal in the ${ord(a.period ?? 1)} period?`;
+    case "total": return `Are there ${a.to} goals or more by the end?`;
+    case "point": return `Does ${name} get a goal or an assist?`;
+    case "saves": return `Does ${name} get to ${a.to} saves by the end?`;
+    case "more": return "Is there another goal before the 3rd ends?";
+    default: return `Do the ${side} tie it up?`;
+  }
+}
 function when(a: BreakAsk): string {
   const of = a.of.slice("hockey-".length);
   // (By the clock that's on the screen, which counts down.)
@@ -332,6 +355,7 @@ function came(a: BreakAsk, ps: Play[], i0: number, over: boolean): Came {
 export const HOCKEY: BreakSport = {
   name: "hockey",
   league: "hockey/nhl",
+  reads: ["SOG", "G", "A"],
   of: KINDS,
   // (The first play of 308 games: eight minutes or more after the listed time in all but one in twenty.)
   begins: 8 * 60_000,
@@ -352,12 +376,24 @@ export const HOCKEY: BreakSport = {
   walk: ["race", "total", "point", "saves"],
   last: (ps, s) => s.brk === "third" && ps[s.i].period === 3,
   quiet: (ps, s) => s.i >= 0 && (ps[s.i].period > 3 || (ps[s.i].period === 3 && gone(ps[s.i]) > PERIOD - 180)),
+  ahead(ps, done) {
+    const last = ps.length - 1;
+    const p = ps[last];
+    const tv = tvAt(ps);
+    // A period's third is its last of television's. That one, or the period's end, can still be about to ask.
+    const spent = [...tv].some(([i, n]) => n === 3 && ps[i].period === p.period) && (done || !tv.has(last));
+    if (p.period >= 3) return p.period > 3 || gone(p) > PERIOD - 180 || spent ? "none" : "break";
+    return ends(p) ? (done ? "second" : "break") : spent ? "half" : "break";
+  },
+  part: (p) => ord(ends(p) ? p.period + 1 : p.period),
   late: (ps, i) => i >= 0 && (ps[i].period >= 3 || (ps[i].period === 2 && ends(ps[i]))),
   snap: (p) => PLAYED.has(p.kind),
   fine,
   says,
+  text,
   when,
   result,
+  fact: (p) => (p.period > 3 ? (ends(p) ? "At the end" : "In overtime") : ends(p) ? `End of the ${ord(p.period)}` : `${mmss(PERIOD - gone(p))} left`),
   standing(a, ps) {
     if (a.of === "hockey-saves") return { now: sumStat(ps, 0, ps.length - 1, bare(a.who), "SV"), to: a.to!, unit: "saves" };
     if (a.of === "hockey-total") return { now: Object.values(ps[ps.length - 1]?.score ?? {}).reduce((n, v) => n + v, 0), to: a.to!, unit: "goals" };
@@ -366,5 +402,5 @@ export const HOCKEY: BreakSport = {
   came,
   about: (a) => (/-(two|race|man|point|saves)$/.test(a.of) ? "player" : /-(draw|shot|shots|five|penalty)$/.test(a.of) ? "play" : "score"),
   far: (a) => (/-(draw|shot)$/.test(a.of) ? 0 : a.clock != null ? 1 : /-(total|point|saves|more|tie)$/.test(a.of) ? 9 : 2),
-  words: { every: "Every break", all: 13, big: 4, late: "3rd period" },
+  words: { every: "Every break", all: 13, big: 4, late: "3rd period", began: "Too late to count" },
 };

@@ -1,5 +1,6 @@
 import { bare, type AskSide, type BreakAsk, type BreakSport, type Called } from "./ask-breaks";
 import { BASKETBALL } from "./ask-basketball";
+import { HOCKEY } from "./ask-hockey";
 import type { QuickAsk, QuickSport } from "./quick";
 
 // The sports whose questions are all their own (ask-breaks.ts), as every screen, a room and our server read a question: each is a line of quick.ts's QUICKS. Nothing of any one sport is here. When each of them
@@ -50,3 +51,4 @@ export function quickSport(sport: BreakSport): QuickSport {
 }
 
 export const BASKETBALL_QUICK = quickSport(BASKETBALL);
+export const HOCKEY_QUICK = quickSport(HOCKEY);
