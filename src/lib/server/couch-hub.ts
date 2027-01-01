@@ -230,7 +230,7 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   const lw = together ? { ...lw0, line: life === "archived" ? `Ended Ep ${g.span?.to ?? g.through} · ${together.replace(/^(The|Your) /, (w) => w.toLowerCase())}` : together } : lw0;
   // Before anything's scored, nobody has a place (no "Best 1st"); nor before a point, where points are the measure (lane 5's end: Long
   // Game's row said "1st · Tied with Riley and 2 more" with every call still waiting on the finale).
-  const scoreless = lead.module === "points-race" && rows.length > 1 && rows.every((r) => !r.total && r.lives == null && !r.record && !r.weeks) && !g.coop;
+  const scoreless = !!words0.yet && !words0.chip;
   const placed = me && g.from != null && g.through >= g.from && !scoreless ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place && !me.side) } : null;
   const w1 = cardWords(words, { life, line: lw.line }, placed, lead.finaleTimes ?? null, g.counts ?? null);
   // (With nothing it's measured against and no move due, the row says how far the number goes: "Through Ep 5".)

@@ -2,7 +2,7 @@ import { calledOf } from "../cast-name.js";
 import { epName, epShort, epTitle, inShowWords, type GameLabel } from "../show-words";
 import type { CastFace, GameView, TableRow } from "../game-view";
 import type { MainBlock } from "./grammar";
-import { num } from "../glance";
+import { askedOnce, nothingYet, num, YET } from "../glance";
 import { cutLineAt, cutRule } from "../cut-stand";
 import { compileGame, has, type GamePage } from "./compile";
 import { twistWhy } from "@/lib/game/move-words.js";
@@ -220,6 +220,7 @@ function standLine(g: GameView, page: GamePage, you: TableRow): string {
   const table = g.table;
   const leader = table.find((r) => r.place === 1 && !r.you);
   const tiedWith = table.filter((r) => !r.you && r.rank === you.rank);
+  if (nothingYet(table.map((r) => ({ place: r.place, value: r.total, lives: r.lives ?? null, record: r.record ?? null })), page.facts.bank != null || page.rank === "worth")) return you.lives != null ? "Still in" : page.rank === "matchups" ? "No games yet" : YET[askedOnce(page) ? "once" : "each"];
   if (tiedWith.length) return `${placeWord(you)} with ${tiedWith.length === 1 ? first(tiedWith[0].name) : plural(tiedWith.length, "other")}`;
   const counts = page.rank !== "matchups";
   if (you.place === 1) {

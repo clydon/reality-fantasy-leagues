@@ -217,6 +217,9 @@ const EpisodeFacts = require('../formats/episode-facts.js');
 // L8 part 1's engine items, part 2: the draw a league's playoffs are (sports/playoffs.ts: each series a bout of it).
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as index.js
 const { PLAYOFFS } = require('../sequence/bracket.js');
+// What a bet pays at the most, when it's by how likely it is (a ticket's own most is never more).
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as index.js
+const Likely = require('../likely.js');
 
 /** Who builds each value. A value not listed isn't one. */
 const VOCAB = {
@@ -474,7 +477,7 @@ const SPORT_WAITS = { 'get.order': { auction: 'now' } };
 //           MAX_TIMES, in halves. Fixed, the same for everyone and known before staking (oddsTimes reads all three) |
 //           likely (the user, 2026-12-31: "what a bet pays follows how likely it is"), worked out for each episode and known before
 //           staking (likely.js): somebody by name by how many it could be, a yes or no by how often it's happened on the show, a ticket
-//           its parts multiplied. `usual` is what it goes by, put in when the game's made: a yes or no's share of episodes (0 to 1),
+//           its parts multiplied (`legs.most` times at the most). `usual` is what it goes by, put in when the game's made: a yes or no's share of episodes (0 to 1),
 //           a name's how many it usually is at once
 //   teams   { moment, ask, points } (asked each, one person, settled by who a moment happened to): in an episode they go into in teams, so nobody
 //           can win it alone, it's asked of the teams instead: `ask`, settled by `moment`, the show's own moment for a team's win, worth `points` (the question's own where it doesn't say).
@@ -1475,7 +1478,7 @@ const MAX_PAYS = 1000;
 const TICKET = { min: 2 };
 /**
  * A ticket's parts (C6 part 2), read the one way: { of (its legs' question ids), min, max (the legs it takes), pays (n -> its stake's
- * winnings, times, for n legs right), payouts (pays for min to max), likely (true: what its parts pay, multiplied, so no payouts) }, or null for a question that isn't one.
+ * winnings, times, for n legs right), payouts (pays for min to max), likely (true: what its parts pay, multiplied, so no payouts), most (what that comes to at the most, times what's on it) }, or null for a question that isn't one.
  */
 function ticketOf(q) {
   if (!isTicket(q) || !isObj(q.settle) || !Array.isArray(q.settle.of)) return null;
@@ -1487,7 +1490,7 @@ function ticketOf(q) {
   // What it pays for each number of legs right from its least to its most (what its words and the read say).
   const payouts = [];
   if (q.odds !== 'likely') for (let n = min; n <= max; n++) payouts.push(pays(n));
-  return { of, min, max, pays, payouts, ...(q.odds === 'likely' ? { likely: true } : {}) };
+  return { of, min, max, pays, payouts, ...(q.odds === 'likely' ? { likely: true, ...(isNum(legs.most) ? { most: legs.most } : {}) } : {}) };
 }
 /**
  * A ticket's problems (C6 part 2), as [[at, problem]]: answered as { legs: [the ids of its questions you put on it], stake }, built from
@@ -1527,6 +1530,7 @@ function ticketProblems(q, s) {
     else {
       if (l.min !== undefined && !(isInt(l.min, 2) && l.min <= n)) out.push(['legs.min', `A ticket takes at least 2 to ${n} legs`]);
       if (l.max !== undefined && !(isInt(l.max, 2) && l.max <= n && (!isInt(l.min, 2) || l.max >= l.min))) out.push(['legs.max', `A ticket takes at most ${isInt(l.min, 2) ? l.min : 2} to ${n} legs`]);
+      if (l.most !== undefined && (q.odds !== 'likely' || !isInt(l.most, 2) || l.most > Likely.MOST)) out.push(['legs.most', `A ticket paying its parts multiplied pays 2 to ${Likely.MOST} times at the most`]);
     }
   }
   const t = ticketOf(askOf(s).find((x) => x.id === q.id) || q);
@@ -3500,7 +3504,7 @@ const KEYS = {
   before: ['phase', 'episode'],
   parlay: ['of', 'times'],
   bank: ['start', 'out', 'bonus', 'most', 'one'],
-  ticketLegs: ['min', 'max'],
+  ticketLegs: ['min', 'max', 'most'],
   captain: ['times', 'rest', 'from'],
   when: ['times', 'episode', 'from', 'to', 'phase', 'finale'],
   multiply: ['times', 'joined', 'then', 'per'],

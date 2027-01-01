@@ -74,7 +74,7 @@ const PLAIN = [
   [/ (The|A|An|At|In|Of) (?=\S)/g, (_, w) => ` ${w.toLowerCase()} `],
   [/ medically Removed\b/, " medically removed"],
 ];
-/** And what somebody is, which only reads after "Who" or "Is anyone": "Who is team captain?", "Who is Star Baker?". */
+/** And what somebody is, which only reads after "Who" or "Is anyone": "Who's team captain?", "Who's Star Baker?". */
 const BEING = [
   [/^(?:serve|act) as (?:an? |the )?/i, "be "],
   [/^win the (Star [A-Z][a-z]+)$/, "be $1"],
@@ -163,6 +163,8 @@ const nowForm = (p) => p.map((x, i) => (i === 0 || (i === 2 && !/^(?:an?|the|the
 const ONE_DONE = /^(?!an? |the |each |every |no |not |zero |team |\d)\S+(?: \S+){0,3} (?:played|found|used|won|given|awarded|stolen|revealed|added|recruited)\b/i;
 /** What there's no one of. */
 const SOME = /^(?:money|cash|immunity|food|everyone|somebody|someone)\b/i;
+/** "Who is team captain?" as anybody says it: "Who's team captain?". (Once it's been, "Who was".) */
+const aloud = (ask) => ask.replace(/^Who is /, "Who's ");
 /** Whether it happens, as a yes or no: "Does anyone play an idol?", "Is a hidden idol played?", "Does Kilby win the Daily?". A moment that's only a name for something is asked by its name. */
 function whether(label, whom) {
   const l = label.replace(/[.?!\s]+$/, "").trim();
@@ -204,13 +206,13 @@ function askOfMoment(label, take, { whom = "", when = "" } = {}) {
   const team = teamSays(l);
   if (team && take === "who") return `Which ${team.one} ${doesNow(team.does)}?`;
   const does = partsOf(l);
-  return does && `Who ${nowForm(does)}${take === "most" ? " the most" : take === "first" ? " first" : ""}?`;
+  return does && aloud(`Who ${nowForm(does)}${take === "most" ? " the most" : take === "first" ? " first" : ""}?`);
 }
 
 /** One way a show sends somebody home, asked of who: "Who's banished?"; and one its rules say as done ("lost The Jungle", "last in a daily challenge") as still to come: "Who loses the Jungle?". `to`: after "likely". */
 function askOfWay(word) {
   const does = DONE_TO.test(word) || !(baseOf(word.split(" ")[0]) || PLACE.some(([is]) => is.test(word))) ? null : partsOf(cap(word));
-  return does && !/^(?:get|be) /.test(does[0]) ? { who: `Who ${nowForm(does)}?`, to: `to ${baseForm(does)}` } : { who: `Who's ${word}?`, to: `to be ${word}` };
+  return does && !/^(?:get|be) /.test(does[0]) ? { who: aloud(`Who ${nowForm(does)}?`), to: `to ${baseForm(does)}` } : { who: `Who's ${word}?`, to: `to be ${word}` };
 }
 
 /** Questions whose words we made from a moment, never somebody's own. */
@@ -234,7 +236,7 @@ function askNow(q) {
   if (who) {
     const done = who[2] || / (?:was|were) /.test(ask.slice(0, who[1].length + 6));
     const does = done && !DONE_TO.test(who[3]) ? null : done || DONE_TO.test(who[3]) || baseOf(who[3].split(" ")[0]) ? partsOf(cap(who[3])) : null;
-    return does ? `${who[1]} ${nowForm(does)}?` : ask;
+    return aloud(does ? `${who[1]} ${nowForm(does)}?` : ask);
   }
   if (take !== "happened" || ask.includes(": ") || /^(?:Does|Do|Is|Are|Will|How|What|Can|Did|Was)\b/.test(ask)) return ask;
   const at = /^(.+?)(,? (?:this episode|in \S+ \d+))?\?$/.exec(ask);
@@ -259,7 +261,7 @@ const ALSO = new Set(["survives", "stays", "misses", "is", ...Object.values(BASE
 function askThen(q) {
   const ask = askNow(q);
   if (!ours(q)) return ask;
-  const who = /^(Who|Which \S+) (\S+)( .+)?\?$/.exec(ask);
+  const who = /^(Who|Which \S+) (\S+)( .+)?\?$/.exec(ask.replace(/^Who['’]s /, "Who is "));
   if (who) return /s$/.test(who[2]) ? `${who[1]} ${didThen(`${who[2]}${who[3] || ""}`).replace(/ (and|but) (\S+)/, (all, j, w) => (ALSO.has(w) ? ` ${j} ${didThen(w)}` : all))}?` : ask;
   return ask.replace(/^Does /, "Did ").replace(/^Do /, "Did ").replace(/^Is /, "Was ").replace(/^Are /, "Were ");
 }

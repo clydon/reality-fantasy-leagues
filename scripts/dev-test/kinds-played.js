@@ -3,6 +3,9 @@
 // hasn't made the next episode's yet, so their game asks for it.
 //
 //   AUTH_DATABASE_URL=.../restore_small_... node scripts/dev-test/kinds-played.js up --on=survivor,challenge --kinds=picks,coop --people=2,6,12
+//     --from=next    not played yet: it starts with the next episode, and nobody's in a place
+//     --from=last    begun on the last episode that's been; with --nobody, nobody has made a pick, so it's begun and nothing's counted
+//     --lives=9      All together with that many
 //   node scripts/dev-test/kinds-played.js down
 //
 // zt rows only: leagues called zt-es-kp-*, and the people past the couch's own four (zt_es_p5 ... zt_es_p12); a local database only. Sign in as zt_es_alex (zt-pass-12345).
@@ -51,7 +54,7 @@ async function up(pool, app) {
   const answers = app.load("src/lib/server/answers.ts");
   const world = JSON.parse(fs.readFileSync(".ui-atlas/every-show/world.json", "utf8"));
   for (const key of arg("on", "survivor").split(",")) {
-    const w = world[key].on, from = 2, next = w.through + 1;
+    const w = world[key].on, next = w.through + 1, from = { next, last: w.through }[arg("from", "")] ?? 2, nobody = process.argv.includes("--nobody");
     const had = (await pool.query("SELECT state FROM leagues WHERE id = $1", [w.leagues.lineup])).rows[0].state;
     const cast = (await pool.query("SELECT id, name, tribe_name, photo_url, goes_by FROM season_cast WHERE season_id = $1 ORDER BY sort_order", [w.seasonId])).rows;
     const book = await answers.questionBook(w.seasonId, null, w.through);
@@ -61,6 +64,7 @@ async function up(pool, app) {
       const pg = C.pageFacts({ ctx: { ...ctx, show: w.name, couch: n }, pack: { cast: cast.map((c) => ({ id: c.id, name: c.name })), stillIn: cast.length, episodes: { aired: from - 1, next: { number: from }, total: w.episodes } } });
       for (const kind of arg("kinds", "picks").split(",")) {
         const base = C.baseById(kind), spec = C.baseSpec(base, { from, to: null }, pg);
+        if (kind === "coop" && arg("lives", "")) spec.score.lives = Number(arg("lives"));
         const st = S.defaultState();
         st.players = [];
         st.draftOrder = [];
@@ -75,7 +79,7 @@ async function up(pool, app) {
           st.players.forEach((p, i) => { for (let j = 0; j < each; j++) { const c = mix[(i + j * n) % mix.length]; if (!c.ownerIds?.includes(p.id)) (c.ownerIds ??= []).push(p.id); } });
           Object.assign(st, { draftForceStarted: true, draftPicksMade: 99, blindDraft: { lockedPlayerIds: [], revealedAt: null } });
         }
-        const slug = `zt-es-kp-${key}-${kind}-${n}`;
+        const slug = `zt-es-kp-${key}-${kind}-${n}${from === next ? "-new" : ""}${nobody ? "-none" : ""}`;
         await pool.query("DELETE FROM leagues WHERE slug = $1", [slug]);
         const state = S.migrateLeagueState(st);
         const league = (await pool.query("INSERT INTO leagues (name, slug, join_code, state, created_by, couch_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id", [base.name, slug, text().slice(0, 6).toUpperCase(), JSON.stringify(state), who[0].id, w.couchId])).rows[0].id;
@@ -89,7 +93,7 @@ async function up(pool, app) {
         const now = (await pool.query("SELECT state FROM leagues WHERE id = $1", [league])).rows[0].state;
         S.ensureEpisodeNumber(now, next, false);
         const outAt = new Map(now.episodes.flatMap((e) => (e.events ?? []).filter((x) => !x.type || x.type === "elimination").map((x) => [x.castawayId, e.number])));
-        for (let e = from; e <= next; e++) {
+        for (let e = from; e <= next && !nobody; e++) {
           const here = now.castaways.filter((c) => (outAt.get(c.id) ?? 99) >= e).map((c) => c.id), ep = now.episodes.find((x) => x.number === e);
           for (const [i] of who.entries()) {
             if (e === next && (i === 0 || i % 3 === 2)) continue;

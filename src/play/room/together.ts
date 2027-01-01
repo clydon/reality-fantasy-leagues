@@ -9,8 +9,10 @@
 // every phone works that out from the same three things, when the ball was snapped, when they tapped, and how far behind they'd said they were.
 // Half-time is the one stretch of a game with nothing to give away: once it's half-time on your television too, trivia and what's said come to
 // everybody at once (half.ts).
-import { ASK_WAS_MS, BEHIND_MAX, changed, HALF, LATE_MS, LOBBY, type Call, type Line, type Said, type Who } from "../../../rooms/src/protocol";
-import { askedAt as whereAsked, dueAt, questionsOf as asksNow } from "../../lib/sports/ask-pace";
+import { ASK_WAS_MS, ASKS, BEHIND_MAX, changed, HALF, LATE_MS, LOBBY, type Askers, type Call, type Line, type Said, type Who } from "../../../rooms/src/protocol";
+import { IN_TIME_MS, inOrder } from "../../lib/sports/ask-line";
+import { askedAt as whereAsked, asksOf as asksFor, dueAt, EVEN, questionsOf as asksNow, THEIRS, theirTurn, wants, type AskItem } from "../../lib/sports/ask-pace";
+import { NAMED_MOST } from "../../lib/sports/ask-words";
 import { changesAt } from "../../lib/sports/call-fair";
 import { offOf, opened, promptNow, promptsOf, SAME_BREAK_MS, type CallPrompt } from "../../lib/sports/call-prompt";
 import { ledgerOf, type NightRow, type PointAnswer, type PointCall } from "../../lib/sports/call-points";
@@ -27,6 +29,7 @@ import { DRIP_MS } from "./fans";
 import type { RoomLink } from "./link";
 import { BEAT_MS, bodyOf, checked, clean, costsOf, firstOf, pacedOf, promptOf, questionsOf, reachedAt, RESULT_MS, timeOf } from "./questions";
 import { dealt, type Pool } from "./trivia";
+import { LEAGUE } from "../sports";
 
 /** Everyone's answers are up this long, once it's shut. */
 const CLOSED_MS = 3_200;
@@ -51,6 +54,22 @@ export interface Mine {
   behind: number;
   /** What you've tapped of the trivia question that's up. */
   tap?: { k: number; a: 0 | 1 };
+}
+
+/** What people can ask here, as it stands on this screen (asking.tsx). */
+export interface Asking {
+  /** Nobody can just now, and why: your typing's been turned off, there's no time left in the game, you've asked all you can tonight, or there's no signal. */
+  shut: "hush" | "over" | "lots" | "dark" | null;
+  /** What there is to ask, and who's waiting on each: you, or anybody else. */
+  items: (AskItem & { mine: boolean; by: Askers | null })[];
+  /** Yours, while it waits, with whoever's asking it with you; and those that come before it, the next first. */
+  mine: { item: AskItem | null; by: Askers; ahead: Askers[] } | null;
+  /** Whose is next, where it isn't yours. */
+  next: Askers | null;
+  /** They're strangers, or too many to name. */
+  counted: boolean;
+  /** Where they come: "ad breaks". */
+  at: string;
 }
 
 export class Together extends Alone {
@@ -413,7 +432,7 @@ export class Together extends Alone {
     if (this.mode !== "live" || start == null || this.at(now) < start || this.over || this.link.way !== "in") return;
     // One that somebody's made up is nothing to go by, where that somebody's a stranger.
     const calls = this.link.open ? this.link.s.calls.filter((c) => this.real(c)) : this.link.s.calls;
-    const input = inputOf(this.facts, this.facts.plays, this.averages, this.first ? [this.first] : []);
+    const input = { ...inputOf(this.facts, this.facts.plays, this.averages, this.first ? [this.first] : []), theirs: this.link.s.calls.filter((c) => c.by && this.real(c)).map((c) => promptOf(c.body)) };
     const live = last ? Math.min(this.at(now), timeOf(last) + now - (this.seenAt.get(last.id) ?? now)) : this.at(now);
     const all = this.asksOf(input);
     const newest = all[all.length - 1];
@@ -437,12 +456,81 @@ export class Together extends Alone {
     if (since == null) return void this.named.set(q.id, now + (this.link.host ? 0 : this.turn));
     if (since < 0 || now < since) return;
     this.named.set(q.id, -1);
-    this.link.send({ k: "q", body: bodyOf(q), ...(first && { first }) });
+    // Somebody's waiting, and it's one of ours that gives its place up: theirs, whoever's first in the line. Every phone works out the same, from the line as it was when the break came.
+    const line = first || !this.paced ? [] : inOrder(this.link.s.wants ?? [], q.at + IN_TIME_MS);
+    const theirs = line.length ? theirTurn(input, q, line, all, this.even) : null;
+    const own = theirs && changesAt(theirs.q, this.facts.plays) == null ? theirs : null;
+    this.link.send({ k: "q", body: bodyOf(own?.q ?? q), ...(first && { first }), ...(own && { want: own.want }) });
+  }
+  /** How far one that's somebody's can lean. Among friends with a page from before people could ask, no further than that can show: it's one night for all of them. */
+  private get even(): number {
+    return !this.link.open && this.link.s.who.some((w) => !w.out && w.line !== "left" && (w.v ?? 1) < ASKS) ? EVEN : THEIRS;
   }
   private asksOf(input: Parameters<typeof promptsOf>[0]): CallPrompt[] {
-    const sig = `${input.plays.length}:${this.asRead}:${this.averages.length}:${this.first?.at}:${input.starts}:${this.paced}`;
+    const sig = `${input.plays.length}:${this.asRead}:${this.averages.length}:${this.first?.at}:${input.starts}:${this.paced}:${input.theirs?.map((q) => `${q.id}${q.kind}`).join()}`;
     if (this.asks?.sig !== sig) this.asks = { sig, all: this.paced ? asksNow(input) : promptsOf(input) };
     return this.asks.all;
+  }
+
+  // ---- what people ask for ----
+
+  /** One of yours comes up whatever you've turned down: you asked for it. */
+  protected wanted = (a: Asked): boolean => !!a.mine || !!this.link.s.yours?.calls.includes(a.q.id) || wants(this.often, a.q);
+  /** Whose one is, where it isn't one of ours; and whether it's yours, and not the one you'd picked. */
+  askedBy(a: Asked): { by: Askers; you: boolean; swapped: boolean } | null {
+    const by = this.callOf(a)?.by;
+    const yours = this.link.s.yours;
+    return by ? { by, you: !!yours?.calls.includes(a.q.id) || !!by.who?.includes(this.link.s.me ?? ""), swapped: !!yours?.swapped.includes(a.q.id) } : null;
+  }
+  get counted(): boolean {
+    return this.link.open || this.link.s.who.filter((w) => !w.out && w.line !== "left").length > NAMED_MOST;
+  }
+  private menuOf: { sig: string; items: AskItem[]; say: Map<string, AskItem | null> } | null = null;
+  private lots = false;
+  /** Null where nobody can ask at all: played back, before it's begun and once it's over, in a room from before it, or with a friend's page from before there was anything at a break to give up. */
+  asking(now: number): Asking | null {
+    const { meta, wants: line, yours, me } = this.link.s;
+    const of = asksFor(LEAGUE);
+    if (!of || this.mode !== "live" || !meta?.asks || this.started == null || this.at(now) < this.started || this.ended || this.stopped || !this.paced) return null;
+    // By this television's plays, and not the game's: who's been thrown to most is news.
+    const plays = this.plays;
+    const sig = `${plays.length}:${plays.at(-1)?.id}:${this.averages.length}`;
+    const input = () => inputOf(this.facts, plays, this.averages, []);
+    if (this.menuOf?.sig !== sig) this.menuOf = { sig, items: of.menu(input()), say: new Map() };
+    const { items, say } = this.menuOf;
+    const sayOf = (kind: string, man?: string): AskItem | null => {
+      const k = `${kind}:${man ?? ""}`;
+      if (!say.has(k)) say.set(k, items.find((x) => x.kind === kind && x.man === man) ?? of.say(input(), kind, man));
+      return say.get(k)!;
+    };
+    // Somebody nearer the game than you asked about what's just happened to them: theirs is here when that is.
+    const here = inOrder(line ?? []).filter((w) => w.id === yours?.id || this.shown(w.turns[0][0], now));
+    const k = here.findIndex((w) => w.id === yours?.id);
+    // Come up, and not on this television yet: it's next, as far as this screen knows.
+    const coming = k < 0 ? this.link.s.calls.find((c) => yours?.calls.includes(c.id) && !c.off && !this.shown(c.t, now)) : undefined;
+    const [kind, man] = coming ? [String(coming.body.kind), (coming.body.people as string[] | undefined)?.[0]] : k >= 0 ? [here[k].kind, here[k].man] : [];
+    const mine = kind ? { item: sayOf(kind, man), by: coming?.by ?? here[k], ahead: here.slice(0, Math.max(0, k)) } : null;
+    if (this.link.no?.k === "want" && this.link.no.why === "lots") this.lots = true;
+    return {
+      shut: this.dark ? "dark" : this.link.s.who.find((w) => w.id === me)?.hush ? "hush" : of.over(plays) ? "over" : this.lots ? "lots" : null,
+      items: items.map((x) => {
+        const w = here.find((y) => y.kind === x.kind && y.man === x.man);
+        return { ...x, mine: !!w && w.id === yours?.id, by: w ?? null };
+      }),
+      mine,
+      next: k === 0 || coming ? null : (here[0] ?? null),
+      counted: this.counted,
+      at: of.at,
+    };
+  }
+  /** Asked, in place of the one they were waiting on; and taken back. */
+  want(x: Pick<AskItem, "kind" | "man">) {
+    this.link.send({ k: "want", kind: x.kind, ...(x.man && { man: x.man }) });
+    this.tapped?.();
+  }
+  unwant() {
+    this.link.send({ k: "unwant" });
+    this.tapped?.();
   }
 
   // ---- playing along ----

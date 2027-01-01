@@ -20,8 +20,11 @@ export const BET = { all: 80, was: 40 };
  *  them: whoever's seen the snap can't tap what they'd said before it off the end, and have it count for nothing. */
 export const changed = <T extends [answer: string, bet: number | null, t: number]>(was: T[] | undefined, x: T): T[] => ((a) => (a.length > 40 ? [...a.slice(0, 20), ...a.slice(21)] : a))([...(was ?? []), x]);
 /** The page that asks a question at every ad break, and has the quick ones (src/lib/sports/quick.ts). Each phone says which it is as it comes in (In `v`), and everybody's told (Who.v): where somebody in a
- *  private room has an older one, the rest ask what theirs can, and it's one night for all of them. */
-export const PAGE = 2;
+ *  private room has an older one, the rest ask what theirs can (PACED), and it's one night for all of them. */
+export const PAGE = 3;
+/** The first of them that could be asked at every ad break; and the first that knows of questions people ask for, and whose (`want`). */
+export const PACED = 2;
+export const ASKS = 3;
 /** From Start it to the first of it, on every phone at once. */
 export const COUNT_MS = 3_600;
 /** The furthest behind a television can be and still answer in its own time. */
@@ -186,10 +189,33 @@ export interface Said {
 }
 /** Why a question's stopped making sense, as the phones make it out from their own plays (src/lib/sports/call-fair.ts). */
 export const OFF_WHY = ["hurt", "back", "none", "late"] as const;
+/** Whoever's asking. Friends are told who, whoever's turn it was first. In a public room nobody is: how many, and where that's three or more a few of their faces, as on the chips. */
+export interface Askers {
+  n: number;
+  who?: string[];
+  some?: string[];
+}
+/** One that somebody's waiting to ask (docs/design-round/football-questions-spec.md, section 4): a kind of question, and for some a player, by ESPN's number. Nothing else of it is anybody's to send,
+ *  and nothing in it can be read. Its place in the line is every phone's to work out (src/lib/sports/ask-line.ts `inOrder`). */
+export interface Wanted extends Askers {
+  id: string;
+  kind: string;
+  man?: string;
+  /** When it was asked for, and the place that gave it: how many of everybody who's waiting have gone longer. Never the time itself, which would be somebody's. */
+  turns: [asked: number, since: number][];
+}
+/** What's yours of it, and only you're told: the one you're waiting on, the questions that were yours, and which of those weren't the one you picked, since it didn't fit. */
+export interface Yours {
+  id?: string;
+  calls: string[];
+  swapped: string[];
+}
 export interface Call {
   id: string;
   /** Left out of what's sent once it's been given. */
   body: Body;
+  /** Whose it is, where it's somebody's and not ours. The room says so, and no phone can. */
+  by?: Askers;
   /** Opened, and when it shut for whoever isn't behind. */
   t: number;
   closes: number;
@@ -255,6 +281,8 @@ export interface Meta {
   letters?: string;
   /** A private room on a live game that can be told what Reddit makes of it. Not said by one from before it could: the page has no button for it there. */
   fans?: true;
+  /** People can ask for a question here: on a live game. Not said by a room from before they could (2027-01-01), and the page has no button for it there. */
+  asks?: true;
   /** Its game's over, and this is when it closes. */
   closes?: number;
   /** When it starts, on every phone (a moment still to come while it counts down). */
@@ -320,7 +348,10 @@ export type In =
   | { k: "join"; key: string; name: string; /** A page from before faces sends an animal in its place. */ face?: string; animal?: string; colour: string; auto?: boolean; /** A private room's: what this phone's asking for of Reddit. */ fans?: Fan; /** A phone of whoever runs the site: nobody's told it came (worker.ts `tellCame`). */ own?: true; /** Which page this is (PAGE). */ v?: number }
   /** The host's; in a public lobby, anybody's: their plays say the game's begun. */
   | { k: "start"; list?: { body: Body; after: number; quick: number }[]; tail?: number }
-  | { k: "q"; body: Body; first?: boolean }
+  | { k: "q"; body: Body; first?: boolean; /** Which of the line it's taken from (Wanted.id), where it is. */ want?: string }
+  /** Waiting to ask one: this kind, about him; in place of the one they were waiting on. And not any more. */
+  | { k: "want"; kind: string; man?: string }
+  | { k: "unwant" }
   | { k: "a"; q: string; a: string; b: number; /** When it was tapped, by the room's clock: read only where the connection was down. */ at?: number }
   /** This phone's plays say that one makes no sense any more. A room from before it takes no notice, and the next question waits its four minutes there. */
   | { k: "off"; q: string; why: (typeof OFF_WHY)[number] }
@@ -380,6 +411,9 @@ export interface Out {
   on?: Record<string, string>;
   vote?: Vote | null;
   quiz?: Partial<Quiz>;
+  /** The whole line, first first, whenever any of it's changed. */
+  wants?: Wanted[];
+  yours?: Yours;
   picks?: Picks;
   /** Who's reacted to which plays, each of those that's changed whole. */
   cheers?: Record<string, [who: string, e: 0 | 1 | 2][]>;

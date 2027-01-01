@@ -10,7 +10,7 @@ import { inShowWords, isOneNight, showWords } from "@/lib/game/show-words";
 import { asksWords as asksOf, isBank } from "@/lib/game/first-night";
 import { nextCut } from "@/lib/game/game-twists";
 import { cutRule, cutSide } from "@/lib/game/cut-stand";
-import { num, recordWords, signed } from "@/lib/game/glance";
+import { askedOnce, num, recordWords, signed, YET } from "@/lib/game/glance";
 import { playoffRun, runWords, wonFinal } from "@/lib/game/playoff-runs";
 import { teamEpisodeBreakdown } from "@/lib/game/team-episode-breakdown";
 import { draftState, type LiveResult } from "@/lib/game/live-results";
@@ -479,11 +479,14 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
   const weeksWon = StateLogic.gameOf(draft).rank.by === "weeks" ? new Map(StateLogic.computeScores(view).map((r) => [r.playerId, r.weeks?.won ?? 0])) : null;
   // Couch teams: a seat's place is its team's (the row read seat by seat: "3rd · tied with 2 others").
   const placeOf = (r: TableRow) => r.side?.place ?? r.place;
+  const seasonOnly = askedOnce(page);
   const words = leadWords({
     lead: leadId,
     cut,
     tonight: true,
     finalNow,
+    once: seasonOnly,
+    held: isBank(draft),
     seats: season.map((r) => ({ name: r.name, place: placeOf(r), value: weeksWon ? (weeksWon.get(r.playerId) ?? 0) : r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you, out: outIds.has(r.playerId), lives: r.lives ?? null, record: r.record ?? null, side: r.side ? { id: r.side.id, points: r.side.points } : null, split: r.split ?? null, ...(r.alone !== undefined ? { alone: r.alone } : {}) })),
     raceTo: page.facts.raceTo,
     unit: season.length === 1 && isBank(draft) ? "bank" : page.main === "card" ? "lines" : byCalls ? "calls" : page.rank === "worth" ? "worth" : "points",
@@ -493,12 +496,11 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
   });
   // No place before a point (lane 5's end: Long Game's chip said "1st" with every call waiting on the finale): a game of season calls
   // says when it scores; any other points game nobody has scored in yet, that nobody has.
-  // A bank where everyone still holds what they started with (the check: "1st" beside "New", every seat "1st · 500") is level too.
+  // A bank where everyone still holds what they started with (the check: "1st" beside "New", every seat "1st · 500") is level too. (Alone in it, the same of theirs.)
   const bankStart = (StateLogic.gameOf(draft) as unknown as { score?: { bank?: { start?: number } | null } }).score?.bank?.start ?? 0;
-  const scoreless = leadId === "points-race" && (season.length > 1 || season[0]?.alone === null) && season.every((r) => (r.total === 0 || r.total === bankStart) && r.total === season[0].total && !r.record && r.lives == null) && !coop;
-  const seasonOnly = page.questions.length > 0 && page.questions.every((q) => q.section === "once");
+  const scoreless = (words.yet && !words.chip) || (leadId === "points-race" && season.length === 1 && season[0].alone === null && (season[0].total === 0 || season[0].total === bankStart) && !season[0].record && season[0].lives == null && !coop);
   const lead0 = scoreless
-    ? { module: leadId, line: seasonOnly ? "Points at the finale" : "No points yet", chip: seasonOnly ? "Finale" : "New", fact: seasonOnly ? "Points at the finale" : "No points yet" }
+    ? { module: leadId, line: YET[seasonOnly ? "once" : "each"], chip: seasonOnly ? "Finale" : "New", fact: YET[seasonOnly ? "once" : "each"] }
     : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
   const lead = stage ? { ...lead0, fact: `${stage} · ${lead0.fact.charAt(0).toLowerCase()}${lead0.fact.slice(1)}` } : lead0;
   // The door's ladder: its unit on each row where it isn't points, the bars where they're the measure, the cut, tonight's game, teams.

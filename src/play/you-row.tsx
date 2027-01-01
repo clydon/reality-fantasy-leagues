@@ -2,7 +2,7 @@
 
 // Your points and where you are, over the field all night: your pile, which what you win lands on (sports/midgame/table.tsx), your number, your place, and whoever's nearest you standing along a
 // line by their points. Whoever goes past somebody goes over them. It moves by itself as the points do, all of it transforms: nothing's laid out again while it does.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { NightRow } from "../lib/sports/call-points";
 import { Disc } from "../new/sports/midgame/table";
@@ -73,6 +73,8 @@ export interface Clock {
   big: string;
   /** It's counting. */
   runs: boolean;
+  /** Whose it is, where their name wouldn't fit beside the words. */
+  face?: ReactNode;
 }
 
 /** `words`: said for your place while nobody has one. */
@@ -110,7 +112,7 @@ export function YouRow({ rows, words, clock = null, onOpen }: { rows: NightRow[]
       {clock && (
         <span data-clock={clock.runs ? "runs" : "waits"} aria-hidden className={`flex h-8 w-[88px] flex-none flex-col items-end justify-center border-l border-border pl-1 text-right leading-none ${line ? "ml-1" : "ml-auto"}`}>
           <small className="whitespace-nowrap text-badge font-semibold text-muted-foreground">{clock.words}</small>
-          <b className={`mt-1 whitespace-nowrap ${clock.runs ? "type-num text-num tabular-nums" : "text-body-small font-bold"}`}>{clock.big}</b>
+          <b className={`mt-1 whitespace-nowrap ${clock.runs ? "type-num text-num tabular-nums" : "text-body-small font-bold"} ${clock.face ? "flex items-center gap-1.5 [&>:first-child]:-my-0.5" : ""}`}>{clock.face}{clock.big}</b>
         </span>
       )}
       <ChevronRight className={`size-4 flex-none text-muted-foreground ${clock || line ? "" : "ml-auto"}`} aria-hidden />

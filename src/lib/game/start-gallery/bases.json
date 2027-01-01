@@ -1560,7 +1560,8 @@
       "asked": "each",
       "wager": "total",
       "legs": {
-       "max": 2
+       "max": 2,
+       "most": 8
       },
       "odds": "likely",
       "settle": {

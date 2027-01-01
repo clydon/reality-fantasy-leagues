@@ -125,6 +125,8 @@ function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean;
     // Decided as far as everyone's played, waiting on someone at their own pace: the game page's line.
     const waits = g.waitingOn ? waitingWords(show.words, g) : null;
     if (waits) return [waits.lead, waits.rest].filter(Boolean).join(" · ");
+    // (Nobody's in a place, or has anything, yet.)
+    if (lead.yet) return lead.fact;
     if (byTotal && you) return totalAndGap(you.value, alone ? null : lead.fact, unit);
     // Head to head: the record and who's next (the last result is the night's own row below).
     if (kind === "head-to-head" && you && PLACE.test(lead.line)) return [recordWords(you.record), lead.line.replace(PLACE, "")].filter((x, i, xs) => xs.indexOf(x) === i).join(" · ");

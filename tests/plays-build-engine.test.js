@@ -75,6 +75,18 @@ test("a ticket pays its parts multiplied, ten times at most, and loses whole", (
   assert.equal(points(s, on(3, 100)).ann, 500 + 600);
   assert.equal(points(s, on(4, 100)).ann, 400);
 });
+test("a ticket says the most it pays; one in a game made before said nothing, and pays ten times still", () => {
+  const won = (legs) => {
+    const s = league(bank([BOOT, IDOL, { ...TICKET, ...(legs ? { legs } : {}) }]));
+    night(s, 1, { out: [3], did: { idolFound: [0] } });
+    return points(s, [bet(s, "ann", "boot", 3, 0), bet(s, "ann", "idol", "yes", 0), ticket("ann", ["boot", "idol"], 100)]).ann;
+  };
+  // 5 x 4 is 20.
+  assert.deepEqual([won(null), won({ most: 8 }), won({ max: 2, most: 6 })], [500 + 900, 500 + 700, 500 + 500]);
+  const wrong = (q) => G.specProblems(bank([BOOT, IDOL, { ...TICKET, ...q }]), CTX).length;
+  assert.equal(wrong({ legs: { most: 8 } }), 0);
+  for (const most of [1, 11, 7.5]) assert.ok(wrong({ legs: { most } }) > 0, `${most} times`);
+});
 test("what the sheet says a bet wins is what it wins", () => {
   const s = league(bank([BOOT, IDOL, TICKET]));
   const could = A.couldBe(s, A.questions(s)[0], 1);

@@ -7,13 +7,14 @@
 // and whoever runs it calls `tick` then.
 import { alike, nameOf, pieced, textOf, works } from "./filter";
 import type { Meant } from "./meaning";
-import { tappedOf } from "./night";
+import { QUICK, tappedOf } from "./night";
 import { climb, off, topOf } from "./piles";
 import { dealtBeside, dealtFace, partsOf, shape } from "../../src/lib/faces";
 import { colourName, colourOf, isPaletteColour, SPREAD } from "../../src/lib/people";
+import { IN_TIME_MS, inOrder, movedUp } from "../../src/lib/sports/ask-line";
 import {
-  ASK_MS, BEHIND_MAX, BET, changed, CLOSED, COUNT_MS, CROWD, enoughOf, FULL, HALF, JUST_MS, LATE_MS, LOBBY, needsOf, OFF_WHY, QUIZ, reportsOf, RUN, SEATS, STREAM, TALKING, TROUBLE, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
-  ALONG, FANS, type Along, type Area, type Asker, type Body, type Call, type Door, type Fan, type Found, type GameOn, type In, type Line, type Meta, type No, type Note, type Out, type Picked, type Picks, type Quiz, type Reddit, type Round, type Vote, type Want, type Who, type FoundOpen,
+  ASK_MS, ASKS, BEHIND_MAX, BET, changed, CLOSED, COUNT_MS, CROWD, enoughOf, FULL, HALF, JUST_MS, LATE_MS, LOBBY, needsOf, OFF_WHY, QUIZ, reportsOf, RUN, SEATS, STREAM, TALKING, TROUBLE, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
+  ALONG, FANS, type Along, type Area, type Asker, type Askers, type Body, type Call, type Door, type Fan, type Found, type GameOn, type In, type Line, type Meta, type No, type Note, type Out, type Picked, type Picks, type Quiz, type Reddit, type Round, type Vote, type Want, type Wanted, type Who, type FoundOpen, type Yours,
 } from "./protocol";
 
 /** An answer on its way as a question shuts still counts; phones stop asking for one at `closes` itself. */
@@ -32,8 +33,13 @@ const CLIMB_EVERY_MS = 2_000;
 const REST_MS = 30_000;
 /** How long whose a place was is known after it's run out. */
 const PLACE_MS = 15 * 60_000;
-/** What one person can send in a night, of all of it and of typing. */
-export const MOST = { all: 400, typed: 120, named: 40, late: 8, halves: 6, worn: 40, renamed: 8 };
+/** What one person can send in a night, of all of it and of typing. `asks`: how many questions they can ask for, the ones they changed their mind about among them (there are eleven turns or so in a game);
+ *  and in a public room, how many their connection can. */
+export const MOST = { all: 400, typed: 120, named: 40, late: 8, halves: 6, worn: 40, renamed: 8, asks: 10, askLine: 40 };
+/** Somebody who's gone keeps their place in the line this long: a phone that lost its signal isn't somebody leaving. */
+const WANT_MS = 2 * 60_000;
+/** Fewer faces than this beside a number would be a name, among strangers. */
+const A_FEW = 3;
 /** Another round's the same half-time's, this long after the last was called: nobody's television has to get there first. */
 const SAME_HALF_MS = 20 * 60_000;
 /** From one connection, before the host's asked about the rest. */
@@ -90,6 +96,9 @@ interface Person extends Who {
   quiet?: { t: number; why: "words" | "reports" | "before" | "desk" };
   cheers?: number;
   cheeredAt?: number;
+  /** When a question of theirs last came up, and how many they've asked for. */
+  turn?: number;
+  asks?: number;
 }
 interface Asking extends Asker {
   key: string;
@@ -108,6 +117,15 @@ interface Kept extends Call {
   early?: boolean;
   /** Whose phones say it makes no sense any more. */
   offs?: string[];
+  /** Whose question it is, whoever's turn it was first; when each of them last had one before it, in case this is called off; and it isn't the one they picked. */
+  asked?: { who: string[]; was: Record<string, number>; swapped?: true };
+}
+/** One that's waited on: who by, and when each of them asked. */
+interface Kind {
+  id: string;
+  kind: string;
+  man?: string;
+  by: [who: string, asked: number][];
 }
 type Run = NonNullable<Meta["run"]> & { tail: number };
 export interface RoomState {
@@ -121,7 +139,9 @@ export interface RoomState {
   /** Taken out: a phone, a name or a connection that needs the host's yes. */
   barred: { key: string; name: string; ip: string | null; who: string }[];
   refused: string[];
-  named: { id: string; t: number; first?: boolean; bodies: { h: string; body: Body; by: string[] }[] }[];
+  named: { id: string; t: number; first?: boolean; bodies: { h: string; body: Body; by: string[]; /** Which of `wants` it's from. */ want?: string }[] }[];
+  /** What people are waiting to ask. */
+  wants?: Kind[];
   vote: (Omit<Vote, "you"> & { electors: string[]; ballots: Record<string, boolean> }) | null;
   /** Nobody asked about twice. */
   voted: string[];
@@ -205,7 +225,7 @@ export class Room {
   fans = false;
   /** How the night was played is kept as it closes (worker.ts KEEP_NIGHTS). */
   keeps = false;
-  private nothing = () => ({ who: new Set<string>(), calls: new Set<string>(), yet: new Map<string, Set<string>>(), lines: [] as Line[], unheard: [] as Line[], late: new Set<number>(), gone: [] as Line[], cheers: new Set<string>(), reddit: new Set<string>(), fans: [] as Reddit[], picks: null as Set<string> | null, meta: false, on: false, vote: false, asks: false, undo: false, quiz: false, ids: false, any: false, now: false });
+  private nothing = () => ({ who: new Set<string>(), calls: new Set<string>(), yet: new Map<string, Set<string>>(), lines: [] as Line[], unheard: [] as Line[], late: new Set<number>(), gone: [] as Line[], cheers: new Set<string>(), reddit: new Set<string>(), fans: [] as Reddit[], picks: null as Set<string> | null, wants: false, yours: new Set<string>(), meta: false, on: false, vote: false, asks: false, undo: false, quiz: false, ids: false, any: false, now: false });
   private news = this.nothing();
   /** Changed, and not worth writing down by itself: a public lobby's counts, and who's put their phone away. It's kept with whatever's next, and one that's
    *  lost with a sleep costs nobody anything (worker.ts says what a write costs). */
@@ -439,9 +459,9 @@ export class Room {
   /** As everybody else has them: whoever isn't heard isn't said to have come, either. */
   private pubTo = (p: Person, to: string | null): Who => ({ ...this.pub(p), ...(p.quiet && p.id !== to && { still: true as const }) });
   /** `only`: whose answers are news, of one that's still open. A hundred in, all of them each time one came would be half a megabyte a question on every phone. */
-  private pubCall = ({ id, body, t, closes, latest, shut, off, first, in: who, ans }: Kept, only?: Set<string>): Call => {
+  private pubCall = ({ id, body, t, closes, latest, shut, off, first, asked, in: who, ans }: Kept, only?: Set<string>): Call => {
     const said = Object.entries(ans).filter(([w]) => shut || !only || only.has(w)).map(([w, x]) => ({ who: w, answer: x.a, bet: x.b, t: x.t, ...(x.late && { late: x.late }), ...(x.behind && { b: x.behind }), ...(x.was && { was: x.was }) }));
-    return { id, body, t, closes, whole: latest, ...(shut && { shut }), ...(off && { off }), ...(first && { first }), in: who, ...(shut ? { said } : said.length > 0 && { yet: said }) };
+    return { id, body, t, closes, whole: latest, ...(shut && { shut }), ...(off && { off }), ...(first && { first }), ...(asked && { by: this.askers(asked.who) }), in: who, ...(shut ? { said } : said.length > 0 && { yet: said }) };
   };
   /** The one that's up, and what everyone said to the last; all of it for somebody who's just come in. `ids`: which they are, too. */
   private pubQuiz(all: boolean, ids = all): Partial<Quiz> | undefined {
@@ -459,7 +479,7 @@ export class Room {
     void opened, void hostKey;
     const { tail, list: all, ...at } = run ?? ({} as Run);
     void tail;
-    return { ...m, ...(this.filter ? {} : { mute: true }), ...(this.fans && !this.public && this.hears && { fans: true as const }), ...(run && { run: (list ? { ...at, list: all } : at) as Meta["run"] }) };
+    return { ...m, ...(this.filter ? {} : { mute: true }), ...(this.fans && !this.public && this.hears && { fans: true as const }), ...(m.game.mode === "live" && { asks: true as const }), ...(run && { run: (list ? { ...at, list: all } : at) as Meta["run"] }) };
   }
   /** What a vote looks like to one person: nothing at all to the one it's about, till it's them that's out. */
   private pubVote(to: string): Vote | null {
@@ -489,6 +509,7 @@ export class Room {
         calls: this.s.calls.map((c) => this.pubCall(c)),
         lines: [...this.s.lines.filter((l) => !this.person(l.who)?.out), ...(this.s.unheard ?? []).filter((l) => l.who === p.id)].sort((a, b) => a.id - b.id),
         ...(this.s.picks && { picks: this.pubPicks(p.id, true) }),
+        ...(this.s.wants && { wants: this.pubWants(), yours: this.pubYours(p.id) }),
         ...(this.s.reddit && { reddit: this.s.reddit }),
         ...(this.s.fans && { fans: this.s.fans }),
         ...(this.s.cheers && { cheers: this.pubCheers(Object.keys(this.s.cheers), p.id) }),
@@ -520,6 +541,7 @@ export class Room {
     if (n.reddit.size) o.reddit = Object.fromEntries([...n.reddit].map((k) => [k, this.s.reddit![k]]));
     if (n.fans.length) o.fans = n.fans;
     if (n.picks) o.picks = this.pubPicks(null, this.news.now);
+    if (n.wants) o.wants = this.pubWants();
     if (n.meta) o.meta = this.pubMeta(false);
     if (n.on) o.on = this.s.on;
     if (n.quiz) o.quiz = this.pubQuiz(false, n.ids);
@@ -529,6 +551,7 @@ export class Room {
       if (!p || p.out) continue;
       const own = this.ownNews(p, o);
       if (own ?? text) this.port.send(c.id, (own ?? text)!);
+      if (n.yours.has(p.id)) this.say(c.id, { yours: this.pubYours(p.id) }, now);
       if (n.vote && p.id !== this.s.vote?.who) this.say(c.id, { vote: this.pubVote(p.id) }, now);
       if ((n.asks || n.undo) && p.id === this.s.meta.host) this.say(c.id, { asks: this.asksFor(), undo: this.s.undo }, now);
     }
@@ -590,12 +613,13 @@ export class Room {
     p.line = "lost";
     p.since = now;
     this.tell(p);
+    this.tellWant(p);
     this.settleEarly(now);
   }
 
   woken(now: number) {
     const on = new Set([...this.conns.values()].map((c) => c.who));
-    for (const p of this.s.people) if (p.line === "here" && !on.has(p.id)) (p.line = "lost"), (p.since = now), this.tell(p);
+    for (const p of this.s.people) if (p.line === "here" && !on.has(p.id)) (p.line = "lost"), (p.since = now), this.tell(p), this.tellWant(p);
     // Whoever was asked what these mean fell with it.
     if (this.s.held?.length) this.read(this.s.held.map((id) => [id, null]), now);
   }
@@ -620,6 +644,7 @@ export class Room {
       if (pageOf(m).v) had.v = m.v;
       else delete had.v;
       this.tell(had);
+      this.tellWant(had);
       if (had.id === meta.host && meta.keys) (meta.keys = null), this.tellMeta();
       return this.whole(c, now);
     }
@@ -767,10 +792,12 @@ export class Room {
     if (m.k === "apart") return p.apart ? undefined : ((p.apart = true), void this.dirty.add("people"));
     if (p.out) return m.k === "ask" ? this.askBack(c, p, now) : undefined;
     const isHost = p.id === this.s.meta.host;
-    if (p.line !== "here" && m.k !== "away" && m.k !== "leave") (p.line = "here"), (p.since = now), this.tellLine(p);
+    if (p.line !== "here" && m.k !== "away" && m.k !== "leave") (p.line = "here"), (p.since = now), this.tellLine(p), this.tellWant(p);
     switch (m.k) {
       case "start": return this.public ? this.begun(p, now) : this.start(p, m, now);
       case "q": return this.name(p, m, now);
+      case "want": return this.want(c, p, m, now);
+      case "unwant": return this.unwant(p);
       case "a": return this.answer(p, m, now, was);
       case "off": return this.offed(p, m, now);
       case "say": return this.type(c, p, m.x, now, m.tap === true);
@@ -833,6 +860,7 @@ export class Room {
         this.news.on = true;
         this.touch("on");
         this.tell(p);
+        this.tellWant(p);
         c.who = null;
         this.settleEarly(now);
         return this.port.close(c.id, 1000);
@@ -873,7 +901,7 @@ export class Room {
       case "hush": {
         const x = this.person(m.who);
         if (!x || x.id === p.id) return;
-        if (m.on) x.hush = true;
+        if (m.on) (x.hush = true), this.unwant(x);
         else (delete x.hush, delete x.mute);
         return this.tell(x);
       }
@@ -903,6 +931,7 @@ export class Room {
     this.news.on = true;
     this.s.barred.push({ key: p.key, name: alike(p.name), ip: p.ip === this.host?.ip ? null : p.ip, who: p.id });
     this.touch("on", "barred");
+    this.unwant(p);
     this.tell(p);
     for (const c of this.conns.values()) if (c.who === p.id) this.outPage(c, p, now);
     this.settleEarly(now);
@@ -1048,7 +1077,8 @@ export class Room {
     if (meta.game.mode !== "live" || meta.started == null || now < meta.started || meta.ended || !sane(m.body) || p.named >= MOST.named) return;
     // One a break: the host's own first one and the break's were both opened, four seconds apart, by phones that hadn't heard of each other's yet
     // (2026-12-24, a hundred in). Every phone shows one of them, and the other was one that everybody had missed.
-    const h = JSON.stringify(m.body);
+    const want = typeof m.want === "string" ? this.headed(m.want, m.body.at, now) : undefined;
+    const h = `${want?.id ?? ""}${JSON.stringify(m.body)}`;
     // In a public lobby one that's made up can't stand in a real one's way: only one that enough of them are answering is the break's own.
     // (One that's been called off is out of the way: the next break's has its place.)
     if (this.s.calls.some((c) => c.id === m.body.id || (!c.off && Math.abs(c.body.at - m.body.at) < SAME_BREAK_MS && (!this.public || this.agreed(c.in))))) return;
@@ -1058,9 +1088,16 @@ export class Room {
     if (n.bodies.some((b) => b.by.includes(p.id))) return;
     const b = n.bodies.find((x) => x.h === h);
     if (b) b.by.push(p.id);
-    else n.bodies.push({ h, body: m.body, by: [p.id] });
+    else n.bodies.push({ h, body: m.body, by: [p.id], ...(want && { want: want.id }) });
     this.touch("named");
+    if (this.waitsFor(n, now)) return;
     if (this.public ? this.agreed(n.bodies.flatMap((x) => x.by)) : n.bodies.reduce((k, x) => k + x.by.length, 0) >= 2 || this.present().length < 2) this.openNamed(n, now);
+  }
+  /** Somebody's is next, and nobody who's named this break knows of the line: among friends with a page from before it, one who does has a moment to say so (LONE_MS), or whoever's waiting would wait all
+   *  night behind them. In a public room it's as most of them have it. */
+  private waitsFor(n: RoomState["named"][number], now: number): boolean {
+    const knows = (p: Person | null) => (p?.v ?? 1) >= ASKS;
+    return !this.public && !n.bodies.some((b) => b.by.some((id) => knows(this.person(id)))) && this.present().some(knows) && this.inLine(Math.min(now, n.bodies[0].body.at + IN_TIME_MS)).length > 0;
   }
   /** Named by too few, it opens by itself in a moment: by one, where there's only one other to say so. */
   private lone = (n: RoomState["named"][number]) => !this.public || this.present().length <= 2 || this.lines(n.bodies.flatMap((x) => x.by)) > 1;
@@ -1069,17 +1106,104 @@ export class Room {
     this.s.named = this.s.named.filter((x) => x !== n && (this.public || Math.abs(x.bodies[0].body.at - at) >= SAME_BREAK_MS));
     this.touch("named");
     // What most of them have; level, whoever said it first (in a public lobby, whoever's been there longest). Every phone checks it against its own plays
-    // before showing it.
+    // before showing it. One that's somebody's goes before one of ours that as many have; among friends, before any.
     const came = (x: (typeof n.bodies)[number]) => (this.public ? Math.min(...x.by.map((id) => this.person(id)?.came ?? Infinity)) : 0);
-    const b = n.bodies.reduce((a, x) => (x.by.length > a.by.length || (x.by.length === a.by.length && came(x) < came(a)) ? x : a));
-    this.open(b.body, now, n.first);
+    const than = (x: (typeof n.bodies)[number], a: (typeof n.bodies)[number]) => ((own, more) => (this.public ? more || own : own || more) || came(a) - came(x))(Number(!!x.want) - Number(!!a.want), x.by.length - a.by.length);
+    const b = n.bodies.reduce((a, x) => (than(x, a) > 0 ? x : a));
+    this.open(b.body, now, n.first, b.want ? this.headed(b.want, at, now) : undefined);
   }
-  private open(body: Body, now: number, first = false) {
+  private open(body: Body, now: number, first = false, want?: Kind) {
     const closes = now + ASK_MS[this.s.meta.game.mode];
     const c: Kept = { id: body.id, body, t: now, closes, latest: closes, in: [], ans: {}, ...(first && { first }) };
     this.s.calls.push(c);
+    if (want) this.turned(c, want, now);
     this.news.now = true;
     this.tellCall(c);
+  }
+
+  // ---- what people ask for ----
+
+  private inWants = (p: Person) => !!this.s.wants?.some((w) => w.by.some(([id]) => id === p.id));
+  /** The line, first first, as it was at `cut`: everybody in it who's here, or has only put their phone away. Among strangers a connection's last turn is everybody's on it, so that a script with eight
+   *  names has one between them. */
+  private inLine(cut = Infinity) {
+    const line = new Map<string, number>();
+    if (this.public) for (const p of this.s.people) if (p.turn) line.set(p.ip, Math.max(line.get(p.ip) ?? 0, p.turn));
+    const since = (p: Person) => Math.max(p.came, (this.public ? line.get(p.ip) : p.turn) ?? 0);
+    const all = (this.s.wants ?? []).flatMap((w) => {
+      const by = w.by.flatMap(([id, t]) => ((p) => (p && !p.out && (p.line === "here" || p.line === "away") ? [{ id, t, since: since(p) }] : []))(this.person(id)));
+      return by.length ? [{ w, id: w.id, by, turns: by.map((x): [number, number] => [x.t, x.since]) }] : [];
+    });
+    return inOrder(all, cut);
+  }
+  /** Whether that's the one whose turn it is, at a break that came at `at`. One about somebody can be gone past: his side mightn't have the ball. No other can. */
+  private headed(id: string, at: number, now: number): Kind | undefined {
+    const line = this.inLine(Math.min(now, at + IN_TIME_MS));
+    const i = line.findIndex((x) => x.id === id);
+    return i >= 0 && line.slice(0, i).every((x) => x.w.man) ? line[i].w : undefined;
+  }
+  /** As everybody's told them: friends by who they are. */
+  private askers(who: string[]): Askers {
+    if (!this.public) return { n: who.length, who };
+    const some = who.filter((id) => !this.person(id)?.quiet).slice(0, A_FEW);
+    return { n: who.length, ...(some.length === A_FEW && { some }) };
+  }
+  private pubWants(): Wanted[] {
+    const line = this.inLine();
+    const since = [...new Set(line.flatMap((x) => x.turns.map((t) => t[1])))].sort((a, b) => a - b);
+    return line.map(({ w, by, turns }) => ({ id: w.id, kind: w.kind, ...(w.man && { man: w.man }), turns: movedUp(turns).map(([t, s]): [number, number] => [t, since.indexOf(s)]), ...this.askers([...by].sort((a, b) => a.since - b.since || a.t - b.t).map((x) => x.id)) }));
+  }
+  private pubYours(id: string): Yours {
+    const calls = this.s.calls.filter((c) => c.asked?.who.includes(id));
+    const own = this.s.wants?.find((w) => w.by.some(([who]) => who === id))?.id;
+    return { ...(own && { id: own }), calls: calls.map((c) => c.id), swapped: calls.filter((c) => c.asked!.swapped).map((c) => c.id) };
+  }
+  private tellWants(...who: string[]) {
+    this.news.wants = true;
+    for (const id of who) this.news.yours.add(id);
+    this.touch("wants");
+  }
+  /** Somebody who's in it has gone, or is back: their place is kept a while, and it's nobody else's business which of the two it was. */
+  private tellWant(p: Person) {
+    if (this.inWants(p)) this.tellWants(p.id);
+  }
+  /** One each: another's in place of the one they had. It's a kind there is and a number, and whatever else came with it stays where it is. */
+  private want(c: Conn, p: Person, m: Extract<In, { k: "want" }>, now: number) {
+    const { game, started, ended } = this.s.meta;
+    if (game.mode !== "live" || started == null || now < started || ended || !canAsk(m.kind, game.league) || (m.man !== undefined && !(typeof m.man === "string" && /^\d{1,12}$/.test(m.man)))) return;
+    if (p.hush || p.mute) return this.no(c, "want", "shut", now);
+    const same = (w: Kind) => w.kind === m.kind && w.man === m.man;
+    if (this.s.wants?.some((w) => same(w) && w.by.some(([id]) => id === p.id))) return;
+    if ((p.asks ?? 0) >= MOST.asks || (this.public && this.s.people.reduce((n, x) => n + (x.ip === p.ip ? (x.asks ?? 0) : 0), 0) >= MOST.askLine)) return this.no(c, "want", "lots", now);
+    p.asks = (p.asks ?? 0) + 1;
+    this.touch("people");
+    this.unwant(p);
+    const all = (this.s.wants ??= []);
+    const w = all.find(same) ?? all[all.push({ id: `w${this.next()}`, kind: m.kind, ...(m.man && { man: m.man }), by: [] }) - 1];
+    w.by.push([p.id, now]);
+    this.tellWants(p.id);
+  }
+  private unwant(p: Person) {
+    if (!this.inWants(p)) return;
+    this.s.wants = this.s.wants!.map((w) => ({ ...w, by: w.by.filter(([id]) => id !== p.id) })).filter((w) => w.by.length);
+    this.tellWants(p.id);
+  }
+  /** It's come up: it's theirs, whatever it came to once it had to fit, and for each of them it was their turn. */
+  private turned(c: Kept, want: Kind, now: number) {
+    const all = want.by.flatMap(([id, t]) => ((p) => (p && !p.out ? [{ p, t }] : []))(this.person(id)));
+    const since = new Map(this.inLine().flatMap((x) => x.by.map((b) => [b.id, b.since] as const)));
+    const who = all.sort((a, b) => (since.get(a.p.id) ?? Infinity) - (since.get(b.p.id) ?? Infinity) || a.t - b.t).map((x) => x.p);
+    const people = Array.isArray(c.body.people) ? c.body.people : [];
+    c.asked = { who: who.map((p) => p.id), was: Object.fromEntries(who.map((p) => [p.id, p.turn ?? 0])), ...((c.body.kind !== want.kind || (want.man && !people.includes(want.man))) && { swapped: true as const }) };
+    for (const p of who) p.turn = now;
+    this.s.wants = this.s.wants!.filter((w) => w.id !== want.id);
+    this.touch("people");
+    this.tellWants(...c.asked.who);
+  }
+  /** Called off: it's as if they'd never had it. */
+  private unturned(c: Kept) {
+    for (const id of c.asked?.who ?? []) ((p) => p?.turn === c.t && ((p.turn = c.asked!.was[id]), this.touch("people")))(this.person(id));
+    if (c.asked && this.s.wants?.length) this.tellWants();
   }
 
   /** How long somebody has: a television that's behind has its own few seconds more, as far behind as they'd said before it was asked. Shut early, by
@@ -1128,6 +1252,7 @@ export class Room {
     this.touch("calls");
     if (this.public ? !this.agreed(c.offs) : c.offs.length < 2 && this.present().length > 1) return;
     c.off = m.why;
+    this.unturned(c);
     this.news.now = true;
     if (c.shut) return this.tellCall(c);
     c.closes = Math.min(c.closes, now);
@@ -1589,6 +1714,7 @@ export class Room {
     const { meta, calls, named, vote } = this.s;
     const out: { at: number; run: (now: number) => void }[] = [];
     for (const c of calls) if (!c.shut) out.push({ at: c.closes + GRACE_MS, run: (now) => this.shut(c, now) });
+    for (const w of this.s.wants ?? []) for (const [id] of w.by) ((p) => p && (p.line === "lost" || p.line === "left") && out.push({ at: p.since + WANT_MS, run: () => this.unwant(p) }))(this.person(id));
     for (const n of named) out.push(this.lone(n) ? { at: n.t + LONE_MS, run: (now) => this.openNamed(n, now) } : { at: n.t + NAMED_MS, run: () => ((this.s.named = this.s.named.filter((x) => x !== n)), this.touch("named")) });
     if (this.public) {
       const begins = this.beginsAt();
@@ -1662,6 +1788,9 @@ function mostOn(b: Body): number {
   const chips = (b.make as { chips?: unknown } | null | undefined)?.chips;
   return Array.isArray(chips) && chips.length && chips.every((n) => whole(n, 1, BET.all)) ? Math.min(BET.all, 2 * Math.max(...(chips as number[]))) : BET.was;
 }
+/** A kind of question there is, of this game's own sport's. Which of them anybody can ask for, and whether it fits when its turn comes, is the phones' to say: one that none of them has is asked as the
+ *  nearest to it (src/lib/sports/ask-pace.ts). */
+const canAsk = (x: unknown, league: string): x is string => ((sport) => (x === "drive" ? sport === "football" : (QUICK as readonly unknown[]).includes(x) && (x as string).startsWith(`${sport}-`)))(league.split("/")[0]);
 const pageOf = (m: { v?: unknown }): { v?: number } => (whole(m.v, 1, 99) ? { v: m.v as number } : {});
 /** A question a room will pass on: small, about something, with whole odds. What it asks, the phones check. */
 function sane(b: unknown): b is Body {

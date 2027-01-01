@@ -17,6 +17,7 @@ import type { Me } from "../keep";
 import { Sheet } from "../parts";
 import { Pet } from "../pet";
 import { Table } from "../table";
+import { askedBy } from "./asking";
 import { onlyEmoji } from "./emoji";
 import { hears, hearsSub, keyOf, onAll, woven, type Fans, type Woven } from "./fans";
 import { FansMark, Words } from "./foot";
@@ -136,7 +137,7 @@ function Drive({ f, onOpen }: { f: Fold; onOpen: () => void }) {
   );
 }
 /** A question that's settled: what it was and what it came to, which of you had it, and what it did for you. */
-function CameLine({ g, id, now }: { g: Together; id: string; now: number }) {
+function CameLine({ g, id, now, names: who }: { g: Together; id: string; now: number; names: ReadonlyMap<string, Who> }) {
   const i = g.saved.asked.findIndex((x) => x.q.id === id);
   const a = g.saved.asked[i];
   const c = g.calls(now)[i];
@@ -144,8 +145,10 @@ function CameLine({ g, id, now }: { g: Together; id: string; now: number }) {
   const had = c.off ? [] : c.answers.filter((x) => c.right?.includes(x.answer)).sort((x, y) => Number(y.you) - Number(x.you));
   const mine = g.betOn(a, now);
   const names = had.map((x) => (x.you ? "You" : x.name));
+  const by = askedBy(g, a, who)?.faces?.(32);
   return (
     <li data-came-line={id} className="flex flex-none items-center gap-2.5 rounded-[3px] bg-card px-3 py-2">
+      {by}
       <span className="min-w-0 flex-1 leading-snug">
         <span className="block text-row">
           {shortOf(a, v, g.facts.sides)} {!c.off && <b className="font-bold">{label(v, c.right?.[0])}</b>}
@@ -357,7 +360,7 @@ export function Column({ g, now, names, lines, joined, unsaid, taps, crowned, fa
                   {x.snap ? snapped(g.saved.asked.find((a) => a.q.id === x.id)!) : "Your answer got here too late to count"}
                 </li>
               );
-            if (x.k === "came") return <CameLine key={x.key} g={g} id={x.id} now={now} />;
+            if (x.k === "came") return <CameLine key={x.key} g={g} id={x.id} now={now} names={names} />;
             if (x.k === "joined") return <CameIn key={x.key} j={x.j} />;
             if (x.k === "crown") return <CrownItem key={x.key} x={x.x} names={names} me={g.link.s.me} />;
             const w = names.get(x.l.who);
