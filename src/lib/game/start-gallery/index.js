@@ -457,7 +457,8 @@ function ofTeams(q, pg) {
 /** A bet paying by how likely it is, with what it goes by: how often a yes or no's been on the show, and how many it usually is at once for somebody by name (ctx.often). Nothing to go by: even money, and one. */
 function byLikely(q, pg) {
   const { usual, record, ...x } = q;
-  void usual, void record;
+  void usual;
+  void record;
   if (q.odds !== 'likely' || q.answer === 'ticket') return x;
   const often = pg && pg.ctx && isObj(pg.ctx.often) ? pg.ctx.often : null;
   const st = isObj(q.settle) ? q.settle : {};
