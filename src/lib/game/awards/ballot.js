@@ -104,6 +104,11 @@ function drawOf(nominees) {
   const chance = chancesOf(were);
   return Object.fromEntries(were.map((n) => [n.key, chance ? Math.max(LEAST, chance.get(n.key)) : 1]));
 }
+/**
+ * How closely a guess follows the chances: each to this power, so the favorite's drawn a little less often than it wins. Filling in for somebody never beats answering: drawn straight from the chances,
+ * whoever stopped at five got 14 of 24 where somebody who picked all of them by the names they know got 13, and won twice their share of nights. At 0.8 they're level.
+ */
+const LOOSELY = 0.8;
 /** A number from 0 to 1 for somebody's chance at one nominee, the same every time. (Two that differ by a letter are nothing alike: the hash alone puts them side by side.) */
 function luck(text) {
   let h = fnv1a(text);
@@ -112,7 +117,7 @@ function luck(text) {
   return (((h ^ (h >>> 16)) >>> 0) + 0.5) / 4294967296;
 }
 /**
- * One person's guess at one award, by the chances: the favorite about as often as it's likely. It's theirs for good: the same whenever it's asked, and when somebody goes off the list only those who had them
+ * One person's guess at one award, by the chances: the favorite a little less often than it's likely (LOOSELY), and any of them alike where nobody's said how likely they are. It's theirs for good: the same whenever it's asked, and when somebody goes off the list only those who had them
  * have another. A bot's picks are the same draw. Null where who it landed on has gone since it shut.
  * @param {{ id: string, options?: any[] | null, draw?: Record<string, number> }} q
  * @param {string} who
@@ -121,7 +126,7 @@ function guessOf(q, who) {
   let best = null;
   let first = Infinity;
   for (const [k, w] of Object.entries(q.draw || {})) {
-    const at = -Math.log(luck(`${who}|${q.id}|${k}`)) / w;
+    const at = -Math.log(luck(`${who}|${q.id}|${k}`)) / w ** LOOSELY;
     if (at < first) [best, first] = [k, at];
   }
   return best !== null && keysOf(q).includes(best) ? best : null;

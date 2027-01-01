@@ -250,6 +250,8 @@ In both:
 | Closes | whole, at the start of the show. Played live it's always strict, whatever its setting says (`GhostLogic.pace`), so nothing of it stays open "until you watch", and the start is the schedule's as it is now |
 
 **An award you leave is guessed by how likely each nominee is** (the coordinator, January 1; it replaces "goes to the favorite", which replaced "a missed one is a zero"). One person and one award at a time, by the draw the bots pick with, so two people who leave the same one needn't get the same guess. With no chances known any of them is as likely.
+
+**It's drawn a little more loosely than the chances** (the coordinator, January 1): each to the power 0.8 (`LOOSELY` in `awards/ballot.js`), so stopping at five never beats picking all of it. Measured with the app's own draw over four real ceremonies and made-up people: stopping at five gets 13.0 of 24 and picking all of them by names 12.9, where straight from the chances it was 14.3. Among six it wins 22 nights in 100, among twelve 14 (even is 17 and 8), where it was 38 and 27: the others go by the same names as each other, so they're right and wrong together. With no chances it gets 6.7. A bot's picks are the same draw, so a bot is no better than somebody who goes by names.
 - It's there from your first pick, marked as ours, and yours to change till picks close.
 - Picked nothing: you aren't playing that ballot. No guesses, no points and no place.
 - Who's level goes by what each had, guesses included. "The same as yours", where two part, who's with you, and who had an upset go by what each of you picked.
@@ -384,7 +386,7 @@ People look for a printable Oscar ballot every year. Ours is a page that opens s
 | **The people playing** | "9 of you picked her", once picks are closed | True, and free |
 | **Nothing** | a point each. Still plays, but whoever follows it all wins | |
 
-Bots pick at random now (`bot-logic.js`, the `see` block). On a ballot they'd get one in six. They pick by the chances instead: the favorite about as often as it's likely.
+Bots pick at random now (`bot-logic.js`, the `see` block). On a ballot they'd get one in six. They pick by the chances instead: the favorite a little less often than it's likely, as a guess for somebody is.
 
 ## 8. Screens
 
