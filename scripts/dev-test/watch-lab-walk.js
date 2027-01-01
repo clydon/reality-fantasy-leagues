@@ -2,7 +2,7 @@
 // Dev-only: an evening in the watch along's drawing, tapped through as a person would (watch-lab-shots.js has every picture of it; this has every tap): the start, a poll, a guess, the wrong
 // face, a wrong call taken back, a name typed, a whole sentence typed, pause, a finish let go of too soon, the end, "Not over yet?", reading back, going back a minute, and a friend's call; then the clock's evenings: live and ahead of
 // their television, a recording watched by three people (one says so at every break, one forgets two, one never says and scores something), a stream with commercials, the phone left running, asleep,
-// one television between two, twelve of you, and a game's ads and halftime.
+// one television between two, twelve of you, and a game's breaks, its half, and baseball's innings.
 //   node scripts/dev-test/watch-lab-walk.js [--width=412] [--height=760] [--art=<folder>] [--keep]
 const path = require("path");
 const { open } = require("./browser");
@@ -28,6 +28,9 @@ const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ??
   try {
     await at("start");
     is("ten games on the start page, none below the button", await p.evaluate(() => { const go = document.querySelector("[data-start]").getBoundingClientRect(); const l = [...document.querySelectorAll("[data-lock]")]; return l.length === 10 && l.every((x) => x.getBoundingClientRect().bottom < go.top) && go.bottom < innerHeight; }), true);
+    is("any ads in it: three answers, and how long their TV says it is", (await p.locator("[data-copy]").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim()).join("; "), "None 1 hr 6 min; I have to watch them 1 hr 6 min; I can skip them 1 hr 30 min");
+    is("somebody who's never said: the one that's only ever late", await p.locator("[data-copy='ads']").getAttribute("aria-checked"), "true");
+    await tap("[data-copy='stream']");
     await tap("[data-start]");
     const first = await secs();
     await p.waitForTimeout(2100);
@@ -109,11 +112,12 @@ const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ??
 
     // 1. Live, and the talk's ahead of their television.
     await at("start-live");
+    is("live: chosen by itself", await p.locator("[data-copy='live']").getAttribute("aria-checked"), "true");
     await tap("[data-start]");
     is("live: nothing to set, nothing to skip", [await count("[data-live-plate]"), await count("[data-skipped]")].join(), "1,0");
     await tap("[data-soon]");
     await tap("[data-soon]");
-    is("live, too soon twice: a minute back", await text("[data-late]"), /Moved back 1 min/);
+    is("live, too soon twice: a minute back", await text("[data-late-set]"), "Moved back 1 min Set it");
     await tap("[data-late-undo]");
     is("one taken back", await text("[data-late]"), /Moved back 30 sec/);
     await tap("[data-clock]");
@@ -124,21 +128,43 @@ const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ??
     const r0 = await secs(), heard = await count("[data-talk] li");
     await tap("[data-skipped]");
     const r1 = await secs();
-    is(`skipped: on past that break, to its very end (${r1 - r0} sec)`, r1 - r0 > 205 && r1 - r0 < 216, true);
-    is("it says so where it was tapped", await text("[data-late-undo]"), /^Moved on [34] min Undo/);
+    is(`skipped: on past that break, to its very end (${r1 - r0} sec)`, r1 - r0 > 185 && r1 - r0 < 196, true);
+    is("it says so where it was tapped", [await text("[data-late-set]"), await text("[data-late-undo]")].join(), /^Moved on 3 min Set it,(Too soon\? )?Undo$/);
+    is("the one tapped hasn't moved, and Undo's where Too soon? was", [await count("[data-skipped]"), await count("[data-soon]")].join(), "1,0");
     is("the talk waits a moment", await count("[data-talk] li"), heard);
     await p.waitForTimeout(700);
     await tap("[data-skipped]");
-    is("tapped again for the same one: nothing moves", (await secs()) - r1 < 5, true);
+    is("tapped again for the same one: nothing moves", [(await secs()) - r1 < 5, await text("[data-late-set]")].join(), "true,Already moved on Set it");
     await p.waitForTimeout(3600);
     await tap("[data-late-undo]");
     is("taken back", (await secs()) - r0 < 12, true);
-    await p.waitForTimeout(600);
+    await p.waitForTimeout(1000);
     await p.locator("[data-skipped]").dblclick();
     await p.waitForTimeout(400);
     is("a hand that shakes: one tap", (await secs()) - r0 < 230, true);
+    await p.waitForTimeout(700);
+    const e0 = await secs();
+    await p.locator("[data-late-undo]").dblclick();
+    await p.waitForTimeout(400);
+    is("Undo, tapped twice: it's undone, and nothing else", [(await secs()) - e0 < -180, await count("[data-late-set]")].join(), "true,0");
+    await p.waitForTimeout(700);
     await tap("[data-soon]");
-    is("and the other way", await text("[data-late-undo]"), /^Moved back 30 sec/);
+    is("and the other way", [await text("[data-late-set]"), await count("[data-skipped]")].join(), "Moved back 30 sec Set it,0");
+    // They can see their own clock.
+    await tap("[data-late-set]");
+    is("Set it: what their TV says", await text("[role=dialog]"), /Your TV says/i);
+    await p.locator("[data-where-at]").focus();
+    await p.keyboard.type("3430");
+    await p.keyboard.press("Enter");
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(450);
+    is("typed, and it's that", [Math.abs((await secs()) - (34 * 60 + 30)) < 4, await count("[data-late-set]")].join(), "true,0");
+    // An episode nobody's shown us the breaks of.
+    await at("rec-blind");
+    is("a break nobody's shown us: three minutes from where it began", await text("[data-late-set]"), /^Moved on 2½ min/);
+    const u0 = await secs();
+    await tap("[data-skipped]");
+    is("tapped again, to be sure: once", [(await secs()) - u0 < 5, await text("[data-late-set]")].join(), "true,Already moved on Set it");
     // Forgets two, then remembers: their television's at 36:45.
     await at("rec-forgot");
     await tap("[data-skipped]");
@@ -146,12 +172,12 @@ const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ??
     await tap("[data-skipped]");
     const f2 = 36 * 60 + 45 - (await secs());
     is(`two breaks, two taps: ${f2} sec late`, f2 >= 0 && f2 < 60, true);
-    is("and it says both", await text("[data-late-undo]"), /^Moved on 6 min/);
+    is("and it says both", await text("[data-late-set]"), /^Moved on [56]½? min/);
     await p.waitForTimeout(700);
     await tap("[data-skipped]");
     is("a third: nothing moves", 36 * 60 + 45 - (await secs()) > 0, true);
     await tap("[data-late-undo]");
-    is("one taken back", await text("[data-late-undo]"), /^Moved on 3 min/);
+    is("one taken back", await text("[data-late-set]"), /^Moved on [23]½? min/);
     // Seventy-five, and never told it anything: their television's at 51:52.
     await at("rec-never");
     const n0 = await secs();
@@ -162,7 +188,7 @@ const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ??
     await tap("[data-pick^='jelly']");
     await tap("[data-moment='immunity']");
     is("scored what somebody's timed: the clock's theirs", await text("[data-clock]"), /^51:5\d$/);
-    is("and the line says so", await text("[data-scored]"), /Jelly won immunity.*Clock moved on 1[23] min.*Undo/);
+    is("and the line says so", await text("[data-scored]"), /Jelly won immunity.*Clock moved on 1[23]½? min.*Undo/);
     await tap("[data-undo]");
     is("taken back, both", [(await secs()) - n0 < 20, await count("[data-scored]")].join(), "true,0");
     await at("rec");
@@ -225,23 +251,62 @@ const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ??
     is("twelve: somebody on your television", await text("[data-beside='dev']"), /Same TV/);
     await tap("[data-go-to='rose']");
     is("twelve: back to where Rose is", await text("[data-clock]"), /^37:/);
-    // 7. A game on a recording, and asleep in front of one.
+    // 7. A game that isn't live: the next thing on television, and asleep in front of one.
+    const line = () => text("[data-late-set]"), next = () => text("[data-skipped]");
     await at("sport-rec");
+    is("a break: the button's the next thing they'll see", await next(), /^Next play/);
+    const talked = await count("[data-talk] li");
     await tap("[data-skipped]");
-    is("a game's ads: on to the next play", [await text("[data-clock]"), await text("[data-late-undo]")].join(), /10:22.*Moved on 3 min/);
+    is("one tap: about to start, in their TV's words", await line(), "Now Q1 9:18 Set it");
+    is("and nothing that hasn't happened is in the talk", await count("[data-talk] li"), talked);
+    await p.waitForTimeout(700);
+    await p.locator("[data-skipped]").dblclick();
+    await p.waitForTimeout(400);
+    is("tapped twice by a hand that shakes: one play on", [(await count("[data-talk] li")) > talked, await line()].join(), "true,Now Q1 9:18 Set it");
+    await p.waitForTimeout(700);
+    await tap("[data-late-undo]");
+    await p.waitForTimeout(700);
+    await tap("[data-late-undo]");
+    is("both taken back", [await count("[data-late-set]"), await count("[data-talk] li")].join(), `0,${talked}`);
+    await p.waitForTimeout(700);
+    await tap("[data-soon]");
+    is("Too soon?: a play back", await line(), "Now Q1 9:27 Set it");
     await at("sport-half");
-    is("at the half the same button says so", await text("[data-skipped]"), "Skipped halftime");
+    is("at the half it says so", await next(), /^3rd quarter/);
     await tap("[data-skipped]");
-    is("then it's the third", [await text("[data-clock]"), await text("[data-skipped]")].join(), /Q3 15:00,Skipped ads/);
+    is("then it's the third, and plays again", [await text("[data-clock]"), await line(), await next()].join(), /Q3 15:00,Now Q3 15:00 Set it,Next play/);
+    await p.waitForTimeout(700);
     await tap("[data-late-undo]");
     is("taken back: the half", await text("[data-clock]"), /Q2 0:00/);
     await at("sport-rec-never");
+    const ours = await text("[data-clock]");
     await tap("[data-clock]");
+    is("never told it: the sheet opens where they'd be, and says it's a guess", [await p.locator("[data-part][aria-checked=true]").getAttribute("data-part"), await text("[data-where] .type-num"), await count("[data-our-guess]")].join(), "2nd,11:38,1");
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(450);
+    is("put away: nothing's moved", [await text("[data-clock]"), await count("[data-late-set]")].join(), `${ours},0`);
+    await tap("[data-clock]");
+    await tap("[data-sheet-done]");
+    is("Done: it's that", await line(), "Now Q2 11:38 Set it");
+    await tap("[data-late-set]");
+    is("opened again straight after: where they are, and no guess", await count("[data-our-guess]"), 0);
     await p.locator("[data-where-at]").focus();
-    await p.keyboard.type("931");
+    await p.keyboard.type("1112");
     await p.keyboard.press("Enter");
     await tap("[data-sheet-done]");
-    is("never told it: what's on their TV, once, and it's right", [await text("[data-clock]"), await text("[data-late-undo]")].join(), /Q1 9:31.*Moved on \d+ min/);
+    is("typed from their TV", await line(), "Now Q2 11:12 Set it");
+    await at("sport-tv");
+    is("a game: the same question, no lengths to give overtime away", (await p.locator("[data-copy]").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim()).join("; "), "None; I have to watch them; I can skip them");
+    await tap("[data-copy='stream']");
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(450);
+    is("none in it: nothing to skip to", await count("[data-skipped]"), 0);
+    await at("ball-rec");
+    is("baseball, between halves", [await next(), await text("[data-clock]")].join(), /^Bottom 3rd.*,3 outs Top 3rd/i);
+    await tap("[data-skipped]");
+    is("its first pitch", [await text("[data-clock]"), await line(), await next()].join(), /^No outs Bottom 3rd,Now bottom 3rd Set it,Next batter/i);
+    await at("ball-tv");
+    is("its sheet: the inning, top or bottom, and the outs", [await p.locator("[data-part][aria-checked=true]").count(), (await p.locator("[data-where] [role=radio][aria-checked=true]").allInnerTexts()).slice(0, 3).join("/")].join(), /^1,[1-9]\/(Top|Bottom)\/(No outs|1 out|2 outs)$/);
     await at("sport-away");
     is("asleep at a game: no score", `${await count("[data-score]")} ${await text("[data-away]")}`, /^0 .*score’s covered/);
     await tap("[data-back-to]");

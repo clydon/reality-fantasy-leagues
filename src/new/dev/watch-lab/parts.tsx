@@ -2,17 +2,20 @@
 
 // The watch along's parts (docs/design-round/watch-along-one-spec.md), top to bottom, each drawn the same for a show and a sport, for friends and for somebody with no account.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Pause, Play, Plus, Smile, SmilePlus, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, FastForward, Pause, Pencil, Play, Plus, Smile, SmilePlus, Undo2, X } from "lucide-react";
 import { isBotSeat } from "../../ui/bot-seats";
 import { Avatar } from "../../ui/bars";
 import { FitLine } from "../../ui/fit-line";
 import { Face } from "../../show/parts";
 import { RedditMark } from "../../../play/room/foot";
-import { ASKS, CAST, castOf, clock, didTo, likely, LENGTH, momentOf, nameOf, onBy, PEOPLE, signed, type Ask, type Call, type Cast, type Moment, type Said } from "./world";
+import { ASKS, CAST, castOf, clock, didTo, likely, LENGTH, momentOf, nameOf, PEOPLE, signed, span, type Ask, type Call, type Cast, type Moment, type Said } from "./world";
 
 const RING = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
 export const Who = ({ id, size }: { id: string; size: number }) => <Avatar id={id} name={nameOf(id)} size={size} bot={isBotSeat(id)} />;
 export const Photo = ({ c, className }: { c: Cast; className: string }) => <Face src={c.photo} name={c.full} className={`flex-none rounded-[2px] ${className}`} />;
+
+/** What's on the remote: two triangles. */
+export const Forward = ({ className = "size-[17px]" }: { className?: string }) => <FastForward className={`flex-none fill-current ${className}`} strokeWidth={0} aria-hidden />;
 
 /* ---- 1. Where you are ---- */
 /** More faces than there's room for: one line, slid along, the last cut by the edge. */
@@ -49,7 +52,7 @@ export function Head({ title, by, time, jumps = 0, over = null, far, marks = [],
         <span className={`flex ${over ? "h-[58px]" : "h-12"} flex-none overflow-hidden rounded-[3px] bg-card`}>
           <button type="button" data-clock aria-label={`${time}. Where you are`} onClick={onTime} className={`nd-press flex flex-col items-end justify-center ${over ? "gap-1.5 px-1.5" : "px-3"} ${RING}`}>
             {over}
-            <b key={jumps} className={`type-num ${jumps ? "gl-roll" : ""} ${over ? "pr-1 text-body" : "text-headline-card"}`}>{time}</b>
+            <b key={jumps} className={`type-num ${jumps ? "gl-roll" : ""} ${over ? "pr-1 text-body" : time.length > 7 ? "text-num-lead" : "text-headline-card"}`}>{time}</b>
           </button>
           {onPause && (
             <button type="button" data-pause aria-label="Pause" onClick={onPause} className={`nd-press grid w-12 place-items-center border-l-2 border-background ${RING}`}>
@@ -212,31 +215,56 @@ export function Gone({ at, now, onBack, onNow }: { at: string; now: string; onBa
 }
 
 /* ---- How late the talk runs ---- */
-/** One short line over the talk, and the two ways to put the clock right: back half a minute, when something beat their television, as often as it's tapped; and on a recording, on past the ads they've just skipped. */
-export function Late({ words, moved, onSoon, onUndo, skip = null }: { /** Null: what it always is, a minute. */ words: string | null; /** It's just been moved: what was done, and the way out of it (none where nothing moved). */ moved: string | null; onSoon: () => void; onUndo: (() => void) | null; /** A recording: what they'd have skipped, and the tap that says so. */ skip?: { words: string; onTap: (e: { timeStamp: number }) => void } | null }) {
-  const soon = <button type="button" data-soon onClick={onSoon} className={`nd-press -mr-1 flex h-11 flex-none items-center rounded-[3px] px-1 ${RING}`}><span className="grid h-9 place-items-center rounded-[3px] bg-card px-3 text-row font-bold">Too soon?</span></button>;
-  if (skip)
-    return (
-      <div data-late className="mx-3 mt-1 flex h-11 flex-none items-center gap-1">
-        {moved && onUndo ? (
-          <button type="button" data-late-undo onClick={onUndo} className={`nd-press -ml-1 flex h-11 min-w-0 flex-1 flex-col justify-center gap-1 rounded-[3px] pl-1 text-left ${RING}`}>
-            <b className="block w-full text-row font-bold leading-none"><FitLine sizes={[15, 14, 13, 12]}>{moved}</FitLine></b>
-            <span className="block text-body-small font-semibold leading-none text-muted-foreground">Undo</span>
-          </button>
-        ) : moved ? (
-          <b className="min-w-0 flex-1 text-body-small font-bold leading-tight">{moved}</b>
-        ) : (
-          <span className="min-w-0 flex-1 text-detail leading-[1.25] text-muted-foreground"><span className="block whitespace-nowrap">Talk is late,</span><span className="block whitespace-nowrap">on purpose</span></span>
-        )}
-        <button type="button" data-skipped onClick={skip.onTap} className={`nd-press flex h-11 flex-none items-center rounded-[3px] px-1 ${RING}`}><span className="grid h-9 place-items-center rounded-[3px] bg-secondary px-3 text-row font-bold">{skip.words}</span></button>
-        {soon}
-      </div>
-    );
+/** Just moved: what was done, said, and which way. `way`: 0 where nothing did. */
+export interface Moved { words: string; way: number }
+const PLATE = "grid h-9 items-center justify-items-center rounded-[3px] px-3 text-row font-bold max-[374px]:px-2";
+/** A place on the line that turns into Undo and back, in the same width so nothing beside it moves. Just turned, it hears nothing for a moment: nobody means one thing and gets the other. */
+function Turns({ undo, name, says = "", widest = [], plate, onTap, onUndo, children }: { undo: boolean; name: "soon" | "skipped"; /** What's on it, where that changes. */ says?: string; /** The longest it gets. */ widest?: string[]; plate: string; onTap: (e: { timeStamp: number }) => void; onUndo: () => void; children: ReactNode }) {
+  const now = undo ? "Undo" : says;
+  const was = useRef(now), deaf = useRef(-900);
+  useEffect(() => {
+    if (was.current === now) return;
+    was.current = now;
+    deaf.current = performance.now();
+  }, [now]);
   return (
-    <div data-late className="mx-3 mt-1 flex h-11 flex-none items-center gap-1">
-      <span className={`min-w-0 flex-1 whitespace-nowrap text-body-small ${moved ? "font-bold" : "text-muted-foreground"}`}>{moved ?? words ?? "Talk is a minute late, on purpose"}</span>
-      {moved && onUndo && <button type="button" data-late-undo onClick={onUndo} className={`nd-press h-11 rounded-[3px] px-2.5 text-row font-semibold text-muted-foreground ${RING}`}>Undo</button>}
-      {soon}
+    <button type="button" {...{ [undo ? "data-late-undo" : `data-${name}`]: "" }} onClick={(e) => {
+      if (e.timeStamp - deaf.current < 900) return;
+      // (Twice in a second is once; Too soon? alone is tapped as often as it takes.)
+      if (undo || name === "skipped") deaf.current = e.timeStamp;
+      if (undo) onUndo();
+      else onTap(e);
+    }} className={`nd-press flex h-11 flex-none items-center rounded-[3px] px-1 max-[374px]:px-0.5 ${RING}`}>
+      <span className={`${PLATE} ${plate}`}>
+        <span className={`col-start-1 row-start-1 flex items-center gap-1.5 ${undo ? "invisible" : ""}`}>{children}</span>
+        {widest.map((x) => <span key={x} aria-hidden className="invisible col-start-1 row-start-1 flex items-center gap-1.5"><Forward />{x}</span>)}
+        {undo && <span className="col-start-1 row-start-1">Undo</span>}
+      </span>
+    </button>
+  );
+}
+/** One short line over the talk, and the two ways to put the clock right: back half a minute, when something beat their television, as often as it's tapped; and where they can skip the ads, on past those they've just skipped.
+ *  Tapped, it says what it did, with Set it under that; the one tapped stays where it is for another, and the other way's place is Undo. */
+export function Late({ words, moved, onSoon, onUndo, onSet, skip = null }: { /** Null: what it always is, a minute. */ words: string | null; moved: Moved | null; onSoon: () => void; /** None where nothing moved. */ onUndo: (() => void) | null; /** What their television says, for whoever can see its clock. */ onSet: () => void; /** What they've skipped (a show), or skipped to (a game), and the tap that says so. */ skip?: { words: string; widest?: string[]; onTap: () => void } | null }) {
+  const way = moved && onUndo ? moved.way : 0, undo = onUndo ?? (() => {});
+  return (
+    <div data-late className="mx-3 mt-1 flex h-11 flex-none items-center">
+      {moved ? (
+        <button type="button" data-late-set onClick={onSet} className={`nd-press flex h-11 min-w-0 flex-1 flex-col justify-center gap-[5px] rounded-[3px] text-left ${RING}`}>
+          <b className="block w-full text-row font-bold leading-none"><FitLine sizes={[15, 14, 13, 12]}>{moved.words}</FitLine></b>
+          <span className="flex h-[22px] w-fit items-center gap-1.5 rounded-[3px] bg-card px-2 text-body-small font-bold leading-none">Set it<Pencil className="size-3 text-muted-foreground" aria-hidden /></span>
+        </button>
+      ) : skip ? (
+        <span className="min-w-0 flex-1 text-detail leading-[1.25] text-muted-foreground"><span className="block whitespace-nowrap">Talk is late,</span><span className="block whitespace-nowrap">on purpose</span></span>
+      ) : (
+        <span className="min-w-0 flex-1 whitespace-nowrap text-body-small text-muted-foreground">{words ?? "Talk is a minute late, on purpose"}</span>
+      )}
+      {skip ? (
+        <Turns undo={way < 0} name="skipped" says={skip.words} widest={skip.widest} plate="bg-secondary" onTap={skip.onTap} onUndo={undo}><Forward />{skip.words}</Turns>
+      ) : way !== 0 && (
+        <Turns undo name="skipped" plate="bg-secondary" onTap={undo} onUndo={undo}>Undo</Turns>
+      )}
+      <span className="-mr-1 max-[374px]:-mr-0.5"><Turns undo={!!skip && way > 0} name="soon" plate="bg-card" onTap={onSoon} onUndo={undo}>Too soon?</Turns></span>
     </div>
   );
 }
@@ -434,7 +462,7 @@ function Scored({ x, undo, friends }: { x: Extract<Line, { kind: "call" }>; undo
             {did.map((d) => <span key={d.game} className="whitespace-nowrap">{d.game} <b className="type-num text-num-row text-foreground">{signed(d.points)}</b></span>)}
           </span>
         )}
-        {x.call.on ? <span data-clock-on className="mt-1 block text-detail font-bold leading-tight">Clock moved on {onBy(x.call.on)}</span> : null}
+        {x.call.on ? <span data-clock-on className="mt-1 block text-detail font-bold leading-tight">Clock moved on {span(x.call.on)}</span> : null}
         {x.settles && <span data-settled className="mt-1 block text-detail leading-tight text-muted-foreground">{x.settles}</span>}
       </span>
       {x.also && <Who id={x.also} size={20} />}

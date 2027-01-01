@@ -3,7 +3,7 @@
 // The watch along, one screen for a show and a sport, for friends and for anybody (docs/design-round/watch-along-one-spec.md; BACKLOG 1115, 1131, 1136 to 1139, 1141, 1146, 1148, 1157).
 // A drawing: nothing in the app uses it. It works, by taps, from wherever it's opened; with made-up people, a made-up night and no server.
 //
-//   ?at=<name of a moment in BEGIN below, or start, start-live, start-part, doors, boards, sport, sport-12, sport-late, sport-behind, sport-rec, sport-rec-skipped, sport-rec-never, sport-half, sport-tv, sport-away, sport-open, sport-ask, sport-paused, sport-ended>[&go=1]     go: the clock runs
+//   ?at=<name of a moment in BEGIN below, or start, start-live, start-part, doors, boards, sport, sport-12, sport-late, sport-behind, sport-away, sport-open, sport-ask, sport-paused, sport-ended, or one of GAMES below>[&go=1]     go: the clock runs
 //
 // Every picture: scripts/dev-test/watch-lab-shots.js.
 import { useState } from "react";
@@ -52,8 +52,12 @@ export const BEGIN: Record<string, Begin> = {
   "live-late": { t: at(28, 40), company: "friends", copy: "live", late: 30 },
   "where-live": { t: at(28, 40), company: "friends", copy: "live", late: 30, open: "where" },
   // A recording: they say so after each break; twice for two they forgot; or never, till they score something somebody else has timed.
-  rec: { t: at(24, 10), company: "alone", copy: "rec", told: [0, 1] },
+  rec: { t: at(24, 10), n: 1875, company: "alone", copy: "rec", told: [0, 1] },
   "rec-skipped": { t: at(24, 10), n: 1875, company: "alone", copy: "rec", told: [0, 1], taps: 1 },
+  "rec-again": { t: at(24, 10), n: 2066, company: "alone", copy: "rec", told: [0, 1, 2], taps: 1 },
+  "rec-back": { t: at(24, 10), n: 1845, company: "alone", copy: "rec", told: [0, 1], late: 30, moved: true },
+  "rec-blind": { t: at(24, 10), n: 1875, company: "alone", copy: "rec", told: [0, 1], blind: true, taps: 1 },
+  "where-rec": { t: at(24, 10), n: 1875, company: "alone", copy: "rec", told: [0, 1], taps: 1, open: "where" },
   "rec-forgot": { t: at(24, 10), n: 1830, company: "alone", copy: "rec", told: [0], called: at(20) },
   "rec-twice": { t: at(26, 10), n: 1830, company: "alone", copy: "rec", told: [0], taps: 2 },
   "rec-never": { t: at(29), n: 2360, company: "alone", copy: "rec", called: 0 },
@@ -78,6 +82,19 @@ export const BEGIN: Record<string, Begin> = {
   same: { t: at(41, 20), company: "friends", open: "who", same: ["dev"] },
   "dev-paused": { t: at(41, 20), company: "friends", state: "paused", same: ["dev"], pausedBy: "dev", on: ["r40-20"] },
   "open-ended": { t: LENGTH, company: "public", state: "ended" },
+};
+
+/** A game that isn't live, for somebody who can skip the ads. Football: a break after a punt, then tapped; the half, then tapped; and a quarter of it with nothing said, then the clock tapped. Baseball: between the halves of an inning, then tapped. */
+const GAMES: Record<string, Partial<Parameters<typeof Sport>[0]>> = {
+  "sport-rec": { upTo: 16 },
+  "sport-rec-next": { upTo: 16, taps: 1 },
+  "sport-half": { upTo: 102 },
+  "sport-half-next": { upTo: 102, taps: 1 },
+  "sport-rec-never": { upTo: 42 },
+  "sport-tv": { upTo: 42, tv: true },
+  "ball-rec": { kind: "baseball", upTo: 44 },
+  "ball-rec-next": { kind: "baseball", upTo: 44, taps: 1 },
+  "ball-tv": { kind: "baseball", upTo: 24, tv: true },
 };
 
 export function Lab({ q: asked }: { q: Record<string, string> }) {
@@ -105,7 +122,7 @@ function Faced({ q }: { q: Record<string, string> }) {
   return (
     <LookProvider look={look}>
       {begun ? <Show begin={{ t: 0, company: name === "start-live" ? "friends" : "alone", still: false, ...begun }} /> : name === "start" || name === "start-live" || name === "start-part" ? <Start airing={name === "start-live"} friends={name === "start-live"} where={name === "start-part"} onGo={setBegun} /> : name === "start-unset" ? <Start unset="Who’s going home" friends /> : name === "doors" ? <Doors />
-        : name === "boards" ? <Boards /> : name.startsWith("sport") ? <Sport copy={/-(rec|half|tv|skipped|never)$/.test(name) ? "rec" : "live"} of={name === "sport-12" ? 12 : 3} upTo={name === "sport-rec-never" ? 5 : 10} skipped={name === "sport-rec-skipped"} late={name === "sport-late" ? 30 : name === "sport-behind" ? 60 : 0} moved={name === "sport-late"} tv={name === "sport-tv"} open={name === "sport-open" || name === "sport-open-ask"} asking={name === "sport-ask" || name === "sport-open-ask"} state={name === "sport-paused" ? "paused" : name === "sport-ended" ? "ended" : name === "sport-half" ? "half" : name === "sport-away" ? "away" : "on"} />
+        : name === "boards" ? <Boards /> : GAMES[name] ? <Sport key={name} copy="rec" still={!("go" in q)} {...GAMES[name]} /> : name.startsWith("sport") ? <Sport of={name === "sport-12" ? 12 : 3} late={name === "sport-late" ? 30 : name === "sport-behind" ? 60 : 0} moved={name === "sport-late"} open={name === "sport-open" || name === "sport-open-ask"} asking={name === "sport-ask" || name === "sport-open-ask"} state={name === "sport-paused" ? "paused" : name === "sport-ended" ? "ended" : name === "sport-away" ? "away" : "on"} />
         : <Show key={name} begin={{ ...(BEGIN[name] ?? BEGIN.first), still: !("go" in q) }} />}
     </LookProvider>
   );

@@ -17,7 +17,7 @@ The television has the story. The phone is the seat next to you: who's with you,
 | 2. **Your night** | "Winning 5 of 10", "Up from 2 tonight" under it, and who to root for: a face and their name | the same; with no account, your points and the next question, as the public one has now | Your games |
 | 3. **What's on** | nothing: it's on the television | the field (`field-down-spec.md`) | |
 | 4. **The question that's open** | One at a time, `Table` as everywhere. Answered, it's a line till it's known. Nothing open, nothing there. | the same | |
-| | Over the talk, one short line, how late it runs, and **Too soon?**. On a recording, **Skipped ads** beside it | the same: live, "As it happens"; at the half, "Skipped halftime" | Too soon?: everything back half a minute. Skipped ads: on past that break |
+| | Over the talk, one short line, how late it runs, and **Too soon?**. Where they can skip the ads, **Skipped ads** beside it, with the remote's two triangles in front | live, "As it happens". Where they can skip the ads, the next thing they'll see in Skipped ads' place: **Next play**, "3rd quarter", "Bottom 3rd" | Too soon?: everything back half a minute. Skipped ads: on past that break. Either one: what it did, Undo and Set it, on the same line |
 | 5. **The talk** | One list, the newest at the bottom. Friends with their faces; Reddit quieter, with its mark. What you scored is a line in it with what it did. | the same, with the plays | |
 | 6. **The cast** | Everybody still in, yours first, each with tonight's points. Leads with Score it. | none: the game's own numbers score it | A face: what they just did |
 | 7. **Say something** ("Tell Rose and Dev") | and Reddit's button | the same | |
@@ -44,13 +44,13 @@ What's read is at the top, people are in the middle, what you do is at the botto
 
 **Pause.** The top turns yellow, because what it does is watch: where you stopped, as large as the phone allows, and one tap anywhere on it goes on. Under it, held down, Finish. Your night and the talk stay. The numbers fade and come back slowly, as a stopped player's do; still with reduced motion. A sport: the game clock, and the last play under it. Somebody on the same television stopped it: "Dev paused".
 
-**The clock's sheet** is "Your TV says": the number, large and typed over, −1 min, −10 sec, +10 sec, +1 min, and how you're watching. More under "The clock".
+**The clock's sheet** is "Your TV says": the number, large and typed over, −1 min, −10 sec, +10 sec, +1 min, and "Any ads in it?". More under "The clock".
 
 **The end.** The same block in the same place, in the page's own colour: "Episode 9 ended", See the results (plain: yellow is only Watch), Not over yet?. The question's place asks how it was. The talk, the cast and Say something stay. A public lobby ends the same way.
 
 **Coming back in.** Part way: Watch, in yellow, from where you were. Finished: See the results, plain, everywhere the app offers the episode.
 
-**Before you start.** Ten games in two columns, each with what you've locked in; one that isn't picked says so first. Then how you're watching, Start with your TV (Watch live, while it's on), and I'm part way through and I've seen it. All of it on one phone.
+**Before you start.** Ten games in two columns, each with what you've locked in; one that isn't picked says so first. Then "Any ads in it?", Start with your TV (Watch live, while it's on), and I'm part way through and I've seen it. All of it on one phone.
 
 **Reddit.** With a friend talking, a stretch of it folds to the best three and any a friend put their face on. A tap anywhere on a comment puts your face on it, and friends see it; the newest has the sign that says so. It isn't a vote, so Reddit's own count is in a column of its own, small, and opens it there. The button at the foot has whose, and how much, as in the public one. What's left out is one line with its number once there's enough of it, never one between every two things a friend says. At rest no comment is cut across: one without room for all of it waits. The box says who hears you: "Tell Rose and Dev", "Tell everybody here", and alone "Say something". The talk is one list that goes all the way back, with Back to now (`small-talk`), and what was said before the start is over the start.
 
@@ -64,28 +64,51 @@ Seven evenings, each walked with its mistakes, for shows and for the four sports
 
 **What's always in sight:** the time, Pause, and one line over the talk: "Talk is a minute late, on purpose", with **Too soon?** at its end. Nothing to accept and nothing to open. "Times are a guess, so the talk comes a minute late on purpose." is where somebody would wonder: over the start button and in the clock's sheet. Where there are ads in what they're watching it can be more than a minute, so both say only "late, on purpose".
 
-**What's asked:** once, before you start, and remembered for that show: how are you watching? It's the one thing that decides what the number on their television counts. Nothing is ever asked when ads start.
+**What's asked:** one question, before you start, remembered for that show: **Any ads in it?** It's about ads and nothing else, so nobody has to know whether theirs counts as streaming or as a recording. (The user, December 31: "streaming doesn't mean ad free for everyone. It could just be a simple question".) Nothing is ever asked when ads start.
 
-| | Its number | Ads | What they do |
+| The answer | What their TV says it is | What its number counts | What they do |
 |---|---|---|---|
-| Live on TV | none | everybody's at once | nothing |
-| Streaming, no ads | the show's | none | nothing |
-| Streaming, with ads | the show's: it stops for them | can't be skipped | nothing: our clock runs a little slow |
-| Recording | the airing's, ads and all | sat through: counted by its own clock. Skipped: on past them | **Skipped ads**, once, after |
+| **None** | 1 hr 6 min | the show | nothing |
+| **I have to watch them** | 1 hr 6 min | the show: it stops for the ads | nothing: our clock runs a little slow |
+| **I can skip them** | 1 hr 30 min | everything, ads and all | **Skipped ads**, once, after |
+| **I'm watching live**, only while it's on, and chosen by itself then | no number | | nothing: everybody's ads are at once |
 
-1. **Live.** Nothing to set: Live is chosen when it's on. The clock says Live and how far in. A streamed channel runs 30 to 60 seconds behind: the talk's own minute covers a show; for a game, or a slower one, Too soon? puts everything back 30 seconds a tap. That's kept for this phone and how it's watching, and the next live night starts there. Pausing live television puts you that far behind, as now.
-2. **A recording.** Our clock is the recording's: it runs through the ads as the recording does. Skip them and it's behind by what was skipped; **Skipped ads**, tapped once whenever they think of it, moves it on. It's on the line over the talk beside Too soon?, the other way to put the clock right: one on, one back, both by the thumb. It's always there on a recording and never on anything else, so nothing comes or goes. What it did is said on the same line, "Moved on 3 min", with Undo under it.
+- **The words.** "I can't skip them" beside "I can skip them" is two letters' difference, and the wrong one of those is the wrong clock for the night. "I have to watch them" says the same and can't be read as the other.
+- **The length is under each**, for whoever isn't sure: it's what their own TV says. "1 hr 6 min" and not 1:06, which is also a minute and six seconds. A game has none: how long it was gives overtime away.
+- **Never said yet:** "I have to watch them" is the one chosen, since being wrong that way is only ever late. Chosen for somebody whose stream stops for ads, "None" would run ahead of them all night.
+- The same question is in the clock's sheet, for a show and for a game.
+
+1. **Live.** Nothing to set: "I'm watching live" is chosen when it's on. The clock says Live and how far in. A streamed channel runs 30 to 60 seconds behind: the talk's own minute covers a show; for a game, or a slower one, Too soon? puts everything back 30 seconds a tap. That's kept for this phone and how it's watching, and the next live night starts there. Pausing live television puts you that far behind, as now.
+2. **They can skip the ads**, a recording mostly. Our clock is the recording's: it runs through the ads as the recording does. Skip them and it's behind by what was skipped; **Skipped ads**, tapped once whenever they think of it, moves it on. It's on the line over the talk beside Too soon?, the other way to put the clock right: one on, one back, both by the thumb. It has the remote's fast forward in front of its words, which is what they've just had their thumb on. It's always there for that answer and never for another, so nothing comes or goes.
+   - **What it did, on the same line:** "Moved on 3 min", with **Set it** under it, and **Undo**. Set it opens "Your TV says", for whoever can see their own clock. The button that was tapped stays exactly where it is, for a second break; Undo is where the other one was, since that's the way back: after Skipped ads it's in Too soon?'s place, and after Too soon? in Skipped ads'. All three are 44 tall, and 80 wide at the least. It stays a quarter of a minute, and a place that's just changed what it does hears nothing for a second, so no tap can mean one thing and do the other.
+   - **How far is said one way everywhere:** to the nearest half minute, on or back.
    - **Which break.** The last one behind our clock they haven't told us of; or one less than a minute and a half ahead, our clock being slow.
-   - **How far.** To that break's end, if it's known and our clock is still near it: exact, and everything before it is then settled. If our clock's well past it (they remembered later), on by its length less half a minute, for the time spent skipping it. A break nobody's shown us: two minutes, shorter than nearly any. Short is late, and late is safe.
+   - **How far.** To that break's end, if it's known and our clock is still near it: exact, and everything before it is then settled. If our clock's well past it (they remembered later), on by its length less half a minute, for the time spent skipping it. Short is late, and late is safe.
+   - **A break nobody's shown us: three minutes**, from where it began. Measured: in 582 Survivor episodes, how long each was on TV for against how long it runs without ads, 17 minutes of every hour are ads, almost without change, for ordinary episodes, premieres and two-hour finales alike. So a night's total is known from its length, and only each break's own length isn't. Another channel: a sixth less than its usual break. One we know nothing of: two minutes.
+   - **Three minutes from where it began is two and a half on from where our clock is**, because ours ran for the half minute they spent skipping. Without taking that off, one night in fourteen was over a minute ahead on an hour's episode. With it, none of 20,000 was, at an hour, an hour and a half or two hours; and a tap a break ends 2 and a half, 5 and 8 minutes late. So there it says "Moved on 2½ min".
    - **Two forgotten, two taps.** Each tap is one more break: "Moved on 6 min". Undo takes back the last.
-   - **A hand that shakes.** Two taps within a second are one. Tapped again for a break that's been told, nothing moves ("Already past them"), where the episode's breaks are known. Where they aren't, one break tapped twice can't be told from two: it's another two minutes, which is about a minute early, and the line says "Moved on 4 min" with Undo. That's one more reason to fill the list.
+   - **A hand that shakes.** Two taps within a second are one. Tapped again for a break that's been told, nothing moves, and it says "Already moved on", where the episode's breaks are known. Where they aren't, a second tap inside four minutes counts only if that many ads could have gone by: 17 minutes an hour of where their clock is, and a minute over. Without that, somebody who taps again to be sure was over a minute ahead on two nights in three (an hour's episode); with it, at most one in 250. Somebody who really did forget one is sometimes told "Already moved on" too: two and a half minutes late, with Set it under it.
    - **By mistake.** The talk follows four seconds after the clock, so it can be undone before anything's read. This is the only tap anywhere that moves them on without their having seen it.
-   - `node scripts/dev-test/watch-lab-clock.mjs` runs all 2,187 ways of sitting through, skipping and forgetting seven breaks whose places are known: never ahead of their television in any.
-3. **Streaming.** No ads: nothing all night. With ads: nothing either, since they can't be skipped. Our clock runs slow, with the ads spread through it. How slow is under this list. When the show's over ours may say a minute or two is left: Finish is under Pause, and left alone it finishes by itself.
+   - `node scripts/dev-test/watch-lab-clock.mjs` runs all 2,187 ways of sitting through, skipping and forgetting seven breaks whose places are known: never ahead of their television in any; then the made-up nights whose breaks nobody's shown us.
+3. **None, or they have to watch them**, a stream mostly. None: nothing all night. Has to watch them: nothing either. Our clock runs slow, with the ads spread through it. How slow is under this list. When the show's over ours may say a minute or two is left: Finish is under Pause, and left alone it finishes by itself.
 4. **The phone rings.** Stopped the phone and not the television: late, safe, and the top's yellow till it's put right. Stopped the television and not the phone: that one spoils. Back after two minutes or more with the page out of sight, the talk waits where they left it and asks: Back to 24:10, or I'm at 30:12. Under two minutes nothing's asked: the talk's own minute has most of it.
 5. **Asleep.** Twenty minutes with no touch: everything goes, your night too, and it says where they last touched it. Back to 24:10; or I'm at 44:10 while it's still going; once it's run out, held down, I saw it all. Somewhere else is the sheet. The phone's let go dark, friends see them as gone since 24:10, and nothing after it has been shown, so calls they slept through are still open to them. Back to it stops first and says "Put your TV at 24:10": the television's always the slower of the two to move. The lock screen, overnight: nothing. The next evening, once: "Survivor, Episode 9. Carry on from 24:10". Home and Tonight: Watch Episode 9, 24:10. The results wait, as they do for anybody who hasn't said they've seen it.
 6. **Half tonight, the rest tomorrow** is the same as asleep, by closing it. **Two phones, one television:** Same TV, by a friend's name in who's with you, once. Then one clock for both: either can pause, the other's phone says who did, and either starts it. One of them asleep is covered on their own phone only.
-7. **A game.** Matched to the corner of the broadcast. Football and basketball: the quarter and the clock. Hockey: the period and the clock, counting down as television shows it. Baseball: the inning, top or bottom, and the outs. A recording has the same **Skipped ads**, and at the half the same button reads **Skipped halftime**. It's exact without anybody telling us, because every play has the time it really happened, so the long gaps are the breaks. Nobody scores a game by hand, so nothing they do puts a clock right that they've never told: the field shows it's behind, and what's in the corner of their television, put in once, brings everything up to it. Overtime and extra innings are never a choice till they've reached them: an OT button is a spoiler. A rain delay, live, needs nothing (the clock's place says Rain delay); recorded, it's a break like any other.
+7. **A game.** Matched to the corner of the broadcast. Football and basketball: the quarter and the clock. Hockey: the period and the clock, counting down as television shows it. Baseball: the inning, top or bottom, and the outs.
+   - **Ads are the wrong unit for a game.** (The user, December 31: "it's more like skipping to something that is a good time marker".) Every play has the time it really happened and nothing happens inside a break, so the next play is always the one after the ads: exact, where a show's three minutes is a guess. And a football game has about 24 waits of 100 seconds or more (74 minutes of them), baseball 18, hockey 14, basketball 12, so nobody taps at every one.
+   - **The button says the next thing they'll see.** Football and basketball **Next play**, hockey **Next faceoff**, baseball **Next batter**. Once a quarter, a period or half an inning has ended, it's that: **2nd quarter**; at the half, **3rd quarter**; **2nd period**; **Bottom 3rd**. One tap goes to the start of it. So it does for a break, halftime, a review, and for somebody who skips from play to play; a tap by mistake is one play. It's one size all game, whatever it says.
+   - **To the start of it, and no further.** The play itself isn't shown till it's been played. What stopped the last one (Timeout) comes off the field, and the clock and the down are as they are at the snap.
+   - **It only says what our clock has already passed.** "Overtime" is there once the 4th has ended level, "Bottom 9th" only if the 9th needs one. In the last at-bat of a game it still says Next batter, since its going would say so; a tap then stays put.
+   - **The clock isn't on the button.** In 68 of 100 football breaks and 80 of 100 in hockey it's the same before and after, so it would name the time it's already showing.
+   - **After a tap the line says where they are in their television's words**, "Now Q1 9:18", "Now bottom 3rd", and not how far it moved: that's what can be checked against the corner of the screen. Undo and Set it are as on a show.
+   - **Too soon?** goes back a play here. Nobody needs telling: the line says where that is.
+   - **Forgotten for a while: the clock.** A tap on it opens "Your TV says", already at where they'd be if they'd skipped every break since they last told us. Look at the television, then Done. Under it: "Our guess, if you've skipped every break", only when that isn't where our clock is. Nothing moves till Done; put away any other way, it's as it was.
+     - How it's worked out: the time that's gone by since they last told us anything (a tap, or Done), run through the game's plays from there, each at its real distance from the last, with a long wait (100 seconds or more) counted as the half minute it takes to skip. Where that runs out is the guess.
+     - It never goes on into what only some games have (overtime, the bottom of the 9th). It stops before it whether there was one or not, so it says nothing.
+     - Somebody who skips every break and never says so is 37 minutes behind by the middle of a football game and 81 by the end. The sheet opens within a minute of where they are, 19 times in 20 within about three: football 0.7 and 3.1, hockey 0.2 and 2.8, baseball 0.3 and 2.5, basketball under 0.1 and 1.0 (`node scripts/dev-test/watch-lab-game.js`, ten recorded games, each break taking 15 to 45 seconds to skip).
+   - **What they put in is the earliest it could be.** A clock that hasn't moved across a break says the same on both sides of it, and late is safe; the button's right there for the other side.
+   - **None, or they have to watch them:** no button. With none in it our clock passes the long waits by itself.
+   - Nobody scores a game by hand, so nothing they do puts a clock right that they've never told. The field shows it's behind, and the clock is the way. Overtime and extra innings are never a choice in the sheet till they've reached them: an OT button is a spoiler. Somebody who's in it puts in the end of the 4th, and the button then says Overtime. A rain delay, live, needs nothing (the clock's place says Rain delay); recorded, it's a wait like any other.
 
 ### What they score puts the clock right
 
@@ -126,11 +149,11 @@ Tried on 4,000 made-up evenings for each of seven services (a fifth more or less
 | The last touch | Nothing. The page says it's open every 15 to 20 seconds while it's lit, and keeps the phone lit for as long as it's open, so somebody asleep looks like somebody watching | When and where they last touched it: kept on the phone, and sent with what the page already says every 20 seconds | S |
 | Coming back | A show: Carry on, Pick up at, From the start, on the start page. A sport: Welcome back after 15 minutes, which is most of this | The same cover for both, and for a page that was never left | M |
 | The end | Says it's over, and nothing's marked as seen till they tap. Right as it is | The cover, when nobody's touched it | with the above |
-| Where the breaks are, a show | Nothing. It knows how long it was on TV, whether its channel has ads, and a guess at the ads between them (47 minutes in 60) | A list for each episode. The same moment scored live and on a stream with no ads says how much of them came before it; where people tapped Skipped ads says where each was. Used once two agree; the two minutes till then | M |
+| Where the breaks are, a show | Nothing. It knows how long it was on TV, whether its channel has ads, and a guess at the ads between them (47 minutes in 60) | How many minutes an hour its channel's ads are, which we can work out now. Then a list for each episode. The same moment scored live and on a stream with no ads says how much of them came before it; where people tapped Skipped ads says where each was. Used once two agree; three minutes a tap till then | M |
 | When somebody scored it | A score has the sender's own number | How they were watching, kept with it, so it can be somebody else's sure time | S |
 | How slow a stream with ads runs | Nothing: it runs as one with none | A pace for each service, and the longer wait for the talk | S |
-| Where the breaks are, a game | Everything, unused: each play's real time | "The next play after this gap" | S |
-| How they're watching | Streaming or Live, ads or none, and a typed length: this phone only | The four, sent with their clock | S |
+| Where the breaks are, a game | Everything, unused: each play's real time | What's next, in the sport's words (`game.ts` in the drawing, as it is), and the guess for the sheet | S |
+| Any ads in it | Streaming or Live, ads or none, and a typed length: this phone only | The one question's answer, sent with their clock | S |
 | How far behind live their TV is | How long they've paused it. Put back by hand on a game, kept for that game | Kept for the phone and how it's watching | S |
 | The place of a friend's words | The sender's own number | The airing's, by each one's copy | M, and the one to check hardest |
 | One clock for two phones | A planned night has it: one clock, anybody pauses it, and it says who | The same without a plan, for two people in a room | M |
@@ -144,8 +167,8 @@ Tried on 4,000 made-up evenings for each of seven services (a fifth more or less
 | Couch: Games chips, Games N more, Tonight | Your night, and Your games behind it |
 | Couch: Cast, Score it, "next: Vote out", +Mission and +Vote out | The cast row and its card |
 | Couch: "Just you / Nobody can see you", the door | The line under the episode |
-| Couch: Your clock, with Streaming or Live TV, ads yes or no, how long your copy is, two nudges and End the episode | "Your TV says", and one question asked before you start: Live on TV, Streaming with no ads, Streaming with ads, or Recording |
-| Couch: Ad break, only on Live TV | Skipped ads, only on a recording, once it's been skipped. Live needs nothing |
+| Couch: Your clock, with Streaming or Live TV, ads yes or no, how long your copy is, two nudges and End the episode | "Your TV says", and one question asked before you start: "Any ads in it?" |
+| Couch: Ad break, only on Live TV | Skipped ads, only for somebody who can skip them, once they have. Live needs nothing |
 | A sport: Welcome back after 15 minutes away | The same cover, for shows too, and for a page that was never left |
 | Couch: the seam you drag | Gone: nothing over the talk is tall enough to need it |
 | Couch: the results we hold ("Not from you yet", covered rows) | Gone till the reveal |
@@ -164,7 +187,12 @@ Tried on 4,000 made-up evenings for each of seven services (a fifth more or less
 - **Ads, then Show's back.** In the first drawing: a button by the clock when they start, a yellow page while they're on, a tap when they're over. The user: "it's not intuitive what it does". It was two taps at the two moments somebody has the remote in their hand, and the word on the button was a thing and not something they did. It also asked people who can't skip anything (a stream with ads) to do it, and there forgetting was the one way to be early. Skipped ads is one tap, after, in their own words, and forgetting it is only ever late.
 - **Skipped ads beside the clock.** Once a recording's past the hour (1:01:00), on a 360 phone it ran over the episode's name. It was also as far from the thumb as anything gets, and next to Pause, which is the wrong one to hit by mistake. On the line over the talk it's beside the other way to put the clock right.
 - **A list of twelve people, a line each that opens.** Six lines in a row said "With you", and the four who were somewhere else were under the fold.
-- **"How long is it?" as the question before you start.** People know how they're watching, and have to go and look for how long it is. "No ads, 1:06" is under each answer instead.
+- **"How are you watching?", with Live on TV, Streaming and Recording.** It asked people to know what theirs is called, and streaming has ads for some and none for others. What matters is the ads, so that's what it asks.
+- **"How long is it?" as the question before you start.** People know whether there are ads, and have to go and look for how long it is. It's under each answer instead.
+- **Two minutes for a break nobody's shown us.** A guess, and low: it ended a 90-minute episode 9 minutes late with every break told.
+- **Skipped ads, and Skipped halftime, in a game.** The user: "Football skipped ads is confusing". A game is followed by its clock and its plays, and what they've skipped is less use than where they've got to.
+- **The time on that button, "Skip to 10:22".** It's the time already showing, two breaks in three.
+- **Undo under what was moved.** It took the place Set it wants, and Undo belongs where the other button was: it's the other way.
 - **"Ahead of my TV" and "behind my TV" as two buttons in the clock's sheet.** Only one of them is ever urgent, and it was two taps from what had gone wrong. It's over the talk now, in two words.
 - **Covering the talk every time somebody comes back.** A look at a text message isn't being away. Under two minutes, nothing's asked.
 - **The seam to drag.** Nothing over the talk is tall enough to need it.
@@ -180,11 +208,11 @@ Taken as yes unless somebody says otherwise: a public show lobby gets Say someth
 ## Building it, each step live by itself
 
 1. **The end and the ways back in.** See the results is plain, one end for both, and Finished leads to the results everywhere. Small, and in the app as it is.
-2. **Pause, and what your TV says.** The yellow block with Finish held down in it; the sheet; how you're watching, asked before you start; the line over the talk with Too soon?. Everything it needs is there now.
+2. **Pause, and what your TV says.** The yellow block with Finish held down in it; the sheet; "Any ads in it?", asked before you start; the line over the talk with Too soon?. Everything it needs is there now.
    - **Then asleep and back again**: the last touch, the cover, the phone allowed to go dark, the way back in from Home and Tonight.
    - **Then friends' words by the airing**, before anything moves a clock on: it's what makes that safe between two copies.
    - **Then the slow clock for a stream with ads**, which is one number a service and asks nobody anything.
-   - **Then Skipped ads**: games first (the breaks are in the plays), then shows, on the two minutes, and the list as scores fill it. With a handful of people watching, most breaks will be the two minutes for a good while: about a minute late for each one skipped and told.
+   - **Then the breaks**: games first (Next play, and the sheet that opens at the guess: every play's time is there now), then Skipped ads on shows, at three minutes a tap, and the list as scores fill it. With a handful of people watching, most breaks will be the three minutes for a good while: 5 minutes late by the end of an hour and a half, if each is told.
    - **Then a score puts the clock right.** With only the couch watching it needs one of them to have gone first, live or streaming. It's worth the most to whoever taps the least.
    - **Then Same TV**, and the next evening's reminder.
 3. **Before you start**, ten games on one phone.
@@ -192,5 +220,13 @@ Taken as yes unless somebody says otherwise: a public show lobby gets Say someth
 5. **Your night and Your games**, in place of the chips, the tabs and the seam. Needs who's winning what worked out from your own calls only, in one place, for every kind of game.
 6. **Reddit**: the folding, your face on a comment (a table of who put theirs on which), and the button at the foot.
 7. **The public one on the same page**: the show's first, then the football one, whose field, points row and questions are already parts.
+
+### To settle first
+
+1. **A second tap where nobody's shown us the breaks.** As above: inside four minutes it counts only if that many ads could have gone by. It errs late, and sometimes says "Already moved on" to somebody who did forget one.
+2. **An On Demand that can't be skipped and says 1 hr 30 min.** Some cable boxes' do: the airing's whole ads, and no way past them. "I have to watch them" goes by the show's own length and a streaming service's ads, so on one of those it would be ahead all night, 10 minutes of it by the end. Running slow enough to be safe for them would leave everybody on Paramount+ 12 minutes late. The length is what tells them apart: theirs says 1 hr 30 min, which is only under "I can skip them", and that one is right for them in every way but its words (its clock counts the ads, and they never tap). Worth asking whether anybody here has such a box before it's built.
+3. **A question their television has already answered.** Somebody 9 minutes late is asked "Who wins immunity?" after it's been won. Questions should close by the latest they could be (every break they haven't told us of, skipped), and open by our clock.
+4. **A hunch a few minutes early.** Scored before it happens, when somebody else has it a break or less ahead, the clock moves, and that says they're right. It can only happen to somebody who scores what they haven't seen. I'd live with it.
+5. **Friends' words by the airing before anything moves a clock.** It's in the order above; nothing else here is safe between two people without it.
 
 1126 (more questions in a football game, some asked by the people in it) has its place: the one question that's open, one at a time, and the line it leaves. Nothing here is in its way.

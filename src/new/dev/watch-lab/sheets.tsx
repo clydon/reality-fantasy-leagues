@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Check, ChevronRight, GlassWater, Pencil, Plus } from "lucide-react";
 import { Sheet } from "../../ui/sheet";
 import { Moments, Photo, Who } from "./parts";
-import { back, CAST, castOf, clock, COPIES, likely, momentOf, nameOf, signed, th, type Call, type Copy, type GameRow, type Moment } from "./world";
+import { CAST, castOf, clock, COPIES, likely, momentOf, nameOf, signed, span, th, type Call, type Copy, type GameRow, type Moment } from "./world";
 
 const RING = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
 const ROW = `nd-press flex w-full items-center gap-3 border-t border-border px-4 text-left first:border-t-0 ${RING}`;
@@ -127,7 +127,7 @@ export function YourTv({ n, copy, late, onSet, onMove, onCopy, airing, onClose }
       <div data-where>
         {copy === "live" ? (
           <>
-            <b data-live-by className="type-num flex h-[104px] items-center justify-center whitespace-nowrap rounded-[4px] bg-background text-headline-card">{late ? `${back(late)} behind live` : "Live"}</b>
+            <b data-live-by className="type-num flex h-[104px] items-center justify-center whitespace-nowrap rounded-[4px] bg-background text-headline-card">{late ? `${span(late)} behind live` : "Live"}</b>
             <Steps by={[[-30, "30 sec back"], [30, "30 sec on", !late]]} onMove={onMove} />
           </>
         ) : (
@@ -136,24 +136,30 @@ export function YourTv({ n, copy, late, onSet, onMove, onCopy, airing, onClose }
             <Steps by={[[-60, "−1 min"], [-10, "−10 sec"], [10, "+10 sec"], [60, "+1 min"]]} onMove={onMove} />
           </>
         )}
-        <b className="mt-5 block text-row font-bold">How are you watching?</b>
+        <b className="mt-5 block text-row font-bold">Any ads in it?</b>
         <div className="mt-2"><Copies copy={copy} airing={airing} onCopy={onCopy} /></div>
         <p data-guess className="mt-3 text-detail text-muted-foreground">{guessLine(copy)}</p>
       </div>
     </Sheet>
   );
 }
-/** How they're watching, each with how long its player says it is. */
-export function Copies({ copy, airing, onCopy }: { copy: Copy; airing: boolean; onCopy: (c: Copy) => void }) {
-  const all: Copy[] = [...(airing ? (["live"] as const) : []), "stream", "ads", "rec"];
+/** "Any ads in it?": three answers, each with how long their television says it is; watching live is one too while it's on. A game has no lengths: how long it was gives overtime away. */
+export function Copies({ copy, airing, onCopy, game = false }: { copy: Copy; airing: boolean; onCopy: (c: Copy) => void; game?: boolean }) {
+  const long = (secs: number) => `${Math.floor(secs / 3600)} hr ${Math.round((secs % 3600) / 60)} min`;
   return (
-    <span role="radiogroup" aria-label="How are you watching?" className={`grid gap-px overflow-hidden rounded-[4px] bg-border ${all.length === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
-      {all.map((id) => {
+    <span role="radiogroup" aria-label="Any ads in it?" className="grid grid-cols-3 gap-px overflow-hidden rounded-[4px] bg-border">
+      {airing && (
+        <button type="button" role="radio" aria-checked={copy === "live"} data-copy="live" onClick={() => onCopy("live")} className={`nd-press col-span-3 flex h-12 items-baseline justify-center gap-2 bg-secondary leading-[48px] ${copy === "live" ? "chosen" : ""} ${RING}`}>
+          <b className="text-row font-bold">{COPIES.live.name}</b>
+          <span className={`text-detail ${copy === "live" ? "" : "text-muted-foreground"}`}>It’s on now</span>
+        </button>
+      )}
+      {(["stream", "ads", "rec"] as const).map((id) => {
         const { name, secs } = COPIES[id], on = copy === id;
         return (
-          <button key={id} type="button" role="radio" aria-checked={on} data-copy={id} onClick={() => onCopy(id)} className={`nd-press flex h-[60px] flex-col items-center justify-center bg-secondary px-1 text-center ${on ? "chosen" : ""} ${RING}`}>
-            <b className="whitespace-nowrap text-row font-bold leading-tight">{name}</b>
-            <span className={`mt-1 text-detail leading-none ${on ? "" : "text-muted-foreground"}`}>{secs ? `${id === "stream" ? "No ads, " : id === "ads" ? "With ads, " : ""}${clock(secs).replace(/:00$/, "")}` : "On now"}</span>
+          <button key={id} type="button" role="radio" aria-checked={on} data-copy={id} onClick={() => onCopy(id)} className={`nd-press flex flex-col items-center justify-center bg-secondary px-2 text-center ${game ? "h-16" : "h-[74px]"} ${on ? "chosen" : ""} ${RING}`}>
+            <b className="grid h-9 max-w-[92px] place-items-center text-balance text-row font-bold leading-[18px]">{name}</b>
+            {!game && <span className={`mt-1.5 flex items-center gap-1 whitespace-nowrap text-detail leading-none ${on ? "" : "text-muted-foreground"}`}>{long(secs!)}</span>}
           </button>
         );
       })}
@@ -184,24 +190,26 @@ export function BoardSet({ b, onBoard }: { b: Board; onBoard: (b: Board) => void
     </div>
   );
 }
-/** A game on their television: live, or the scoreboard it shows. */
-export function GameTv({ live, late, board, onBoard, onLive, onMove, onClose }: { live: boolean; late: number; board: Board; onBoard: (b: Board) => void; onLive: (live: boolean) => void; onMove: (by: number) => void; onClose: () => void }) {
-  const [b, setB] = useState(board);
+/** A game on their television: live, or the scoreboard it shows. `guess`: it opens where they'd be if they'd skipped every break since they last said, which isn't where our clock is. Nothing moves till Done. */
+export function GameTv({ copy, airing, late, board, guess = false, onBoard, onCopy, onMove, onClose }: { copy: Copy; airing: boolean; late: number; board: Board; guess?: boolean; onBoard: (b: Board) => void; onCopy: (c: Copy) => void; onMove: (by: number) => void; onClose: () => void }) {
+  const [b, setB] = useState(board), live = copy === "live";
   return (
-    <Sheet open onOpenChange={() => (live || onBoard(b), onClose())} title={live ? "Your TV" : "Your TV says"} done>
+    // (Done is the only way out that sets it: put away any other way, and it's as it was.)
+    <div className="contents" onClickCapture={(e) => !live && (e.target as HTMLElement).closest("[data-sheet-done]") && onBoard(b)}>
+    <Sheet open onOpenChange={onClose} title={live ? "Your TV" : "Your TV says"} done>
       <div data-where>
         {live ? (
           <>
-            <b data-live-by className="type-num flex h-[104px] items-center justify-center whitespace-nowrap rounded-[4px] bg-background text-headline-card">{late ? `${back(late)} behind live` : "Live"}</b>
+            <b data-live-by className="type-num flex h-[104px] items-center justify-center whitespace-nowrap rounded-[4px] bg-background text-headline-card">{late ? `${span(late)} behind live` : "Live"}</b>
             <Steps by={[[-30, "30 sec back"], [30, "30 sec on", !late]]} onMove={onMove} />
           </>
         ) : <BoardSet b={b} onBoard={setB} />}
-        <b className="mt-5 block text-row font-bold">How are you watching?</b>
-        <span role="radiogroup" aria-label="How are you watching?" className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-[4px] bg-border">
-          {([[true, "Live on TV"], [false, "Recording"]] as const).map(([v, words]) => <button key={words} type="button" role="radio" aria-checked={live === v} onClick={() => onLive(v)} className={pick(live === v)}>{words}</button>)}
-        </span>
+        {guess && !live && <p data-our-guess className="mt-2.5 text-body-small text-muted-foreground">Our guess, if you’ve skipped every break</p>}
+        <b className="mt-5 block text-row font-bold">Any ads in it?</b>
+        <div className="mt-2"><Copies game copy={copy} airing={airing} onCopy={onCopy} /></div>
       </div>
     </Sheet>
+    </div>
   );
 }
 

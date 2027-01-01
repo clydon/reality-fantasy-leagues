@@ -44,9 +44,11 @@ export interface Call { id: number; who: string; moment: string; t: number; on?:
 
 /** An hour and six minutes with no adverts. */
 export const LENGTH = 66 * 60;
-/** How it's being watched, which is all that has to be known: what the number on their television counts, and whether anything stops it. */
+/** "Any ads in it?", which is all that has to be known: what the number on their television counts, and whether anything stops it. `stream`: none in it, or none they see. */
 export type Copy = "live" | "stream" | "ads" | "rec";
-export const COPIES: Record<Copy, { name: string; secs: number | null }> = { live: { name: "Live on TV", secs: null }, stream: { name: "Streaming", secs: LENGTH }, ads: { name: "Streaming", secs: LENGTH }, rec: { name: "Recording", secs: 90 * 60 } };
+export const COPIES: Record<Copy, { name: string; secs: number | null }> = { live: { name: "I’m watching live", secs: null }, stream: { name: "None", secs: LENGTH }, ads: { name: "I have to watch them", secs: LENGTH }, rec: { name: "I can skip them", secs: 90 * 60 } };
+/** Chosen for somebody who's never said: wrong this way is only ever late. */
+export const UNSAID: Copy = "ads";
 /** Where the commercials fell in the episode, and how long each was: learned from the same moment scored on a copy with them and on one without, and from where people said they'd skipped. */
 export const BREAKS: [from: number, secs: number][] = [[570, 200], [1060, 205], [1450, 210], [1880, 205], [2360, 200], [2830, 210], [3360, 210]];
 /** The number on their television: a recording's counts the commercials it's been through. */
@@ -67,8 +69,8 @@ export const endOf = (copy: Copy) => onTv(LENGTH, copy);
 /** A second of ours. With commercials that can't be skipped it's a little less than one, so the breaks are spread through the evening and nobody's asked for any: eleven minutes of them an hour, more than any service was measured at. */
 export const paceOf = (copy: Copy) => (copy === "ads" ? 60 / 71 : 1);
 
-/** Where a clock is, and which breaks it knows they're past. */
-export interface Spot { n: number; told: number[] }
+/** Where a clock is, and which breaks it knows they're past; where nobody's shown us the breaks, where it was after each tap. */
+export interface Spot { n: number; told: number[]; taps?: number[] }
 /** Skipped ads, tapped on a recording: the last break behind them that they haven't told us of (or one just ahead, our clock being slow), and on by its length. Never further than where that break's known to end or, if that's
  *  gone by, its length less the half minute it takes to skip one: what's left over is late. Nothing it could have been (tapped again, for the one just told): where it is already. */
 export function skipAds({ n, told }: Spot): Spot {
@@ -79,6 +81,19 @@ export function skipAds({ n, told }: Spot): Spot {
   const end = one.from + one.secs + 1, by = n + one.secs - 30;
   // At the very break we thought: the clock was right, so whatever came before it has been sat through or told.
   return end >= by ? { n: end, told: all.filter((x) => x.i <= one.i).map((x) => x.i) } : { n: by, told: [...told, one.i] };
+}
+/** Of an hour on television, the ads: 17 minutes, almost without change, in 582 episodes (how long each was on for, against how long it runs without them). So a night's total is known from its length, and only each break's isn't. */
+export const ADS_OF = 17 / 60;
+/** What a break nobody's shown us is taken for: a sixth less than that channel's usual one, or two minutes where we don't know it. Three minutes, for this one. */
+export const breakOf = (usual: number | null) => (usual ? Math.round(usual / 12) * 10 : 120);
+export const USUAL = 218;
+/** Skipped ads, where nobody's shown us this episode's breaks. That long from where the break began, so on by half a minute less: our clock ran while they skipped it. Not past the night's whole total; and again within four
+ *  minutes only if that many ads could have gone by, since somebody who isn't sure the first one took taps twice. */
+export function skipBlind({ n, told, taps = [] }: Spot, worth = breakOf(USUAL), airing = 90 * 60): Spot {
+  const ads = (taps.length + 1) * worth, again = taps.length > 0 && n - taps.at(-1)! < 240;
+  if (ads > airing * ADS_OF + 60 || (again && ads > n * ADS_OF + 60)) return { n, told, taps };
+  const to = n + worth - 30;
+  return { n: to, told, taps: [...taps, to] };
 }
 /** Who's been timed doing what, by somebody whose clock counts nothing but the episode. */
 export const TIMED: Record<string, number> = { "maggie-nestor:idol": 14 * 60 + 5, "mike-pinsky:reward": 24 * 60 + 10, "jelly-loblack:immunity": 38 * 60 + 12 };
@@ -91,11 +106,12 @@ export function rightBy(what: string, { n, told }: Spot, copy: Copy): (Spot & { 
   return on < 30 || on > owed ? null : { n: to, told: BREAKS.flatMap(([from], i) => (from < at ? [i] : [])), on };
 }
 /** Where their television could have got to by now, if every break we haven't heard of was skipped: what they say or score is kept here for friends, and the card's likeliest looks as far. They never see it. */
-export const couldBe = ({ n, told }: Spot, copy: Copy) => (copy === "rec" ? Math.min(LENGTH, n - told.reduce((x, i) => x + BREAKS[i][1], 0)) : fromTv(n, copy));
-/** A clock moved on, said: "40 sec", "3 min". */
-export const onBy = (secs: number) => (secs < 60 ? `${Math.round(secs)} sec` : `${Math.round(secs / 60)} min`);
-/** A clock moved back, said: "30 sec", "1 min", "1 min 30". */
-export const back = (secs: number) => (secs < 60 ? `${secs} sec` : `${Math.floor(secs / 60)} min${secs % 60 ? ` ${secs % 60}` : ""}`);
+export const couldBe = ({ n, told, taps = [] }: Spot, copy: Copy) => (copy === "rec" ? Math.min(LENGTH, n - (taps.length ? taps.length * breakOf(USUAL) : told.reduce((x, i) => x + BREAKS[i][1], 0))) : fromTv(n, copy));
+/** How far a clock was moved, either way, said: to the nearest half minute, "30 sec", "3 min", "2½ min". */
+export const span = (secs: number) => {
+  const half = Math.max(1, Math.round(secs / 30));
+  return half === 1 ? "30 sec" : `${Math.floor(half / 2)}${half % 2 ? "½" : ""} min`;
+};
 export const at = (m: number, s = 0) => m * 60 + s;
 export const clock = (t: number) => {
   const [h, m, s] = [Math.floor(t / 3600), Math.floor((t % 3600) / 60), Math.floor(t % 60)];

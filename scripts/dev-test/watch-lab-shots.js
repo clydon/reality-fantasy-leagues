@@ -15,21 +15,23 @@ const H = Number(arg("height", "760"));
 const OUT = path.resolve(arg("out", path.join(lab.base, `shots-${W}`)));
 const ART = path.resolve(arg("art", path.join(lab.base, "art")));
 const only = arg("only").split(",").filter(Boolean);
-const NAMES = ["start", "start-unset", "first", "ask", "asked", "guess", "riding", "card", "scored", "name", "phrase", "any", "them", "now", "back", "games", "where", "paused", "paused-late", "ended", "doors", "friends-first", "friends-ask", "friends-asked", "too", "friends", "who", "friends-paused", "friends-ended", "open", "open-ended", "sport", "sport-ask", "sport-paused", "sport-ended", "sport-open", "sport-open-ask", "start-live", "start-part", "late", "live", "live-moved", "live-late", "where-live", "rec", "rec-skipped", "rec-forgot", "rec-twice", "rec-never", "rec-card", "rec-right", "rec-hour", "slow", "slow-end", "friends-2", "friends-6", "friends-12", "asked-12", "riding-12", "who-2", "who-6", "who-12", "gone", "asleep", "asleep-over", "put", "same", "dev-paused", "boards", "sport-late", "sport-behind", "sport-12", "sport-rec", "sport-rec-skipped", "sport-rec-never", "sport-half", "sport-tv", "sport-away"];
+const NAMES = ["start", "start-unset", "first", "ask", "asked", "guess", "riding", "card", "scored", "name", "phrase", "any", "them", "now", "back", "games", "where", "paused", "paused-late", "ended", "doors", "friends-first", "friends-ask", "friends-asked", "too", "friends", "who", "friends-paused", "friends-ended", "open", "open-ended", "sport", "sport-ask", "sport-paused", "sport-ended", "sport-open", "sport-open-ask", "start-live", "start-part", "late", "live", "live-moved", "live-late", "where-live", "rec", "rec-skipped", "rec-again", "rec-back", "rec-blind", "where-rec", "rec-forgot", "rec-twice", "rec-never", "rec-card", "rec-right", "rec-hour", "slow", "slow-end", "friends-2", "friends-6", "friends-12", "asked-12", "riding-12", "who-2", "who-6", "who-12", "gone", "asleep", "asleep-over", "put", "same", "dev-paused", "boards", "sport-late", "sport-behind", "sport-12", "sport-rec", "sport-rec-next", "sport-rec-never", "sport-half", "sport-half-next", "sport-tv", "ball-rec", "ball-rec-next", "ball-tv", "sport-away"];
 
-/** The two teams' logos and McBride, asked for once. */
+/** The four teams' logos and a player from each game, asked for once. */
 async function art() {
   const file = path.join(ART, "art.json");
   if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, "utf8"));
   fs.mkdirSync(ART, { recursive: true });
   const uri = async (href, size) => `data:image/png;base64,${(await sharp(Buffer.from(await (await fetch(href)).arrayBuffer())).resize(size, size, { fit: "cover", position: "top" }).png({ palette: true }).toBuffer()).toString("base64")}`;
-  const all = (await (await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams?limit=40")).json()).sports[0].leagues[0].teams.map((x) => x.team);
+  const all = [];
+  for (const [league, two] of [["football/nfl", ["ARI", "SF"]], ["baseball/mlb", ["BOS", "NYY"]]]) all.push(...(await (await fetch(`https://site.api.espn.com/apis/site/v2/sports/${league}/teams?limit=40`)).json()).sports[0].leagues[0].teams.map((x) => x.team).filter((x) => two.includes(x.abbreviation)));
   const logos = {};
-  for (const t of all.filter((x) => ["ARI", "SF"].includes(x.abbreviation))) {
+  for (const t of all) {
     const on = (k) => uri(t.logos.find((x) => x.rel.includes(`primary_logo_on_${k}_color`)).href, 180);
     logos[t.id] = { main: t.color, alt: t.alternateColor, onMain: await on("primary"), onAlt: await on("secondary") };
   }
-  const out = { logos, heads: { mcbride: await uri("https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4361307.png&w=160&h=160&scale=crop", 160).catch(() => null) } };
+  const head = (league, id) => uri(`https://a.espncdn.com/combiner/i?img=/i/headshots/${league}/players/full/${id}.png&w=160&h=160&scale=crop`, 160).catch(() => null);
+  const out = { logos, heads: { mcbride: await head("nfl", 4361307), rice: await head("mlb", 5016968) } };
   fs.writeFileSync(file, JSON.stringify(out));
   return out;
 }
