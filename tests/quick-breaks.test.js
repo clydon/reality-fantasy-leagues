@@ -13,6 +13,7 @@ const F = jiti("../src/lib/sports/call-fair.ts");
 const V = jiti("../src/lib/sports/call-view.ts");
 const R = jiti("../src/lib/sports/riding.ts");
 const { makeWords } = jiti("../src/lib/sports/make-game.ts");
+const { factOf } = jiti("../src/new/sports/midgame/fact.ts");
 const { averagesOf, readsSeasons } = jiti("../src/lib/sports/pace-breaks.ts");
 const { GAP_MS } = jiti("../src/lib/sports/ask-breaks.ts");
 const { hoops, rink, tape, SIDES } = require("./fixtures/made-up-games");
@@ -211,6 +212,15 @@ test("a number of saves climbs, and a shootout's aren't in it", () => {
     }
   }, RINKS);
   assert.ok(n > 10, `${n}`);
+});
+
+test("a period's end is said as its end, where the last face-off was that same second", () => {
+  const at = "2027-01-01T20:00:00Z";
+  const ps = [{ id: "1", at, period: 3, clock: "19:59", kind: "faceoff" }, { id: "2", at, period: 3, clock: "20:00", kind: "period-end" }];
+  const [v, s] = [{ track: null }, { answer: "no", at: timeOf(ps[1]), now: null, both: null }];
+  const fact = Q.quickOf({ kind: "quick", of: "hockey-more" }).sport.fact;
+  assert.equal(factOf(ps, v, s, false, false, fact), "End of the 3rd");
+  assert.equal(factOf(ps.slice(0, 1), v, s, false, false, fact), "0:01 left");
 });
 
 test("only the big ones, for whoever's asked to be asked less", () => {
