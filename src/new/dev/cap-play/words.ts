@@ -1,0 +1,31 @@
+// What somebody did, in a few words each: the app's own names for what scores (season.json's `why`), cut to what fits under a face.
+const SHORT: Record<string, string> = {
+  "Individual immunity win": "Won immunity",
+  "Tribe/team immunity win": "Tribe won immunity",
+  "Reward win": "Won a reward",
+  "Idol/advantage found": "Found an advantage",
+  "Played an idol or advantage that saved someone from going home": "Saved somebody",
+  "Played an idol/advantage that saved someone from going home": "Saved somebody",
+  "Safe at Tribal, zero votes against": "No votes against",
+  "Voted with the majority (voted for who went home)": "Voted for who left",
+  "Received votes at Tribal but survived": "Survived the vote",
+  "Voted against the majority": "Voted the other way",
+  "Individual challenge: 2nd place": "2nd in a challenge",
+  "Individual challenge: 3rd place": "3rd in a challenge",
+  "Went on a journey": "Went on a journey",
+  "Chosen to join a reward (without winning it)": "Went on a reward",
+  "Sat out a challenge": "Sat out",
+  "Had an advantage used against them": "Hit by an advantage",
+  "Gave an idol or advantage to another player": "Gave one away",
+  "Played a Shot in the Dark": "Shot in the Dark",
+  "Was safe with a Shot in the Dark": "Safe in the dark",
+  "Lost their vote": "Lost a vote",
+  "Voted out": "Voted out",
+  Quit: "Quit",
+  "Reached Final Tribal Council": "Made the final",
+  "Won fire-making": "Won the fire",
+  "Lost fire-making": "Lost the fire",
+  "Sole Survivor (bonus)": "Won it all",
+};
+export const reason = ([what, p]: [string, number]) => (what === "Each jury vote received" ? `${p} jury votes` : (SHORT[what] ?? what));
+export const KNOWN = Object.keys(SHORT);
