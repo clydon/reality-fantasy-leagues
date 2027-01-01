@@ -24,8 +24,8 @@ export interface FairCall {
   id: string;
   at: number;
   make: MakeAsk;
-  /** Till when it was worth bringing up: one that never ends wasn't asked at a break (call-prompt.ts bestCalls). */
-  until?: number;
+  /** Till when it was worth bringing up: one that never ends wasn't asked at a break (call-prompt.ts bestCalls). A room sends that as 0, and a phone keeps it as nothing. */
+  until?: number | null;
   /** When it came up, by the clock the snaps are told by; not said, or null, where nobody knows. */
   opened?: number | null;
 }
@@ -77,6 +77,9 @@ function after(plays: Play[], c: Pick<FairCall, "id" | "at">): number {
   return k < 0 ? plays.length : k;
 }
 
+/** One part in this many of what somebody has left to get is a good part of it. */
+const GOOD_PART = 5;
+
 /** Whoever a call's about, by ESPN's numbers. */
 export function peopleOf(make: MakeAsk): string[] {
   const a = make.part?.asks;
@@ -88,6 +91,8 @@ export function peopleOf(make: MakeAsk): string[] {
  * What's about a drive, or the next score, or one last drive before the half: its first snap from scrimmage (a kick into the end zone tells nobody
  * anything). A player's number: a play that adds to it. Both teams' points: a gain of twenty. (Those two, only from when it came up: a carry that everybody
  * had seen by then gives nobody anything on anybody, and the first question of a night comes up in the middle of a drive.) A quick one, whatever it's about: the next play that's played.
+ * Unless it wasn't asked at a break: in a sport whose questions are all quick ones, somebody who walks in is asked about the rest of a half with the ball in play, and a play goes by every few seconds. That one's
+ * changed by what settles it, and from when it came up by a fifth of what it's waiting on (two of somebody's ten points) or a score, where one of those is seldom.
  */
 export function changer(c: FairCall, all: Play[]): Play | null {
   const plays = all.filter((p) => !p.final);
@@ -106,9 +111,17 @@ export function changer(c: FairCall, all: Play[]): Play | null {
   const who = peopleOf(c.make);
   const stat = a && "stat" in a ? a.stat : null;
   const to = a?.kind === "total" && a.of ? a : null;
+  const walked = quick && (c.until === 0 || c.until === null || c.until === Infinity) ? { done: quick.sport.came(quick.a, plays, from - 1, false).at, on: (k: number) => quick.sport.standing?.(quick.a, plays.slice(0, k)) } : null;
   let n = to?.of && stat ? statBy(plays, to.of, stat, from) : 0;
   for (let i = from; i < plays.length; i++) {
     const p = plays[i];
+    if (walked) {
+      if (walked.done != null && timeOf(p) >= walked.done) return p;
+      if (c.opened != null && snapOf(p) <= c.opened) continue;
+      const [was, now] = [walked.on(i), walked.on(i + 1)];
+      if ((quick!.sport.swings && sum(p) !== sum(plays[i - 1])) || (was && now && (now.now - was.now) * GOOD_PART >= was.to - was.now && now.now > was.now)) return p;
+      continue;
+    }
     // There already is there already, whenever it came up.
     if (to && stat && (n += p.deltas?.[who[0]]?.[stat] ?? 0) >= to.to) return p;
     if (sum(p) !== sum(plays[i - 1]) || turned(p)) return p;

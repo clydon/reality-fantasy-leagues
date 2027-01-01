@@ -145,6 +145,8 @@ export interface BreakSport {
   alike?: readonly (readonly string[])[];
   /** The kinds for somebody who comes in while they're playing: none where there's nothing that's fair in the middle of things. */
   walk: string[];
+  /** One score changes what's likely of any of those (a goal does, and a basket doesn't). */
+  swings?: boolean;
   /** The last break there'll be one at, by the clock alone. */
   last: (plays: Play[], s: Stop) => boolean;
   /** Nothing new's asked here: it's nearly over, or past the end of the last period. */
@@ -336,12 +338,13 @@ export function breakAt(id: string, plays: Play[]): number | null {
 /** What somebody could ask at a stop, or what a room's question is held to: every one there could be, a little further from even than ours (another phone's numbers are a few either side). */
 export const breakAsks = (sport: BreakSport, g: AskGame, s: Stop, even = EVEN + 0.06): Made[] => sport.asks({ ...g, plays: g.plays.slice(0, s.i + 1) }, s).filter((q) => oddsOf(q) <= (sport.soon.has(q.kind) ? even : Math.max(even, FAIR)));
 
-/** What there is for somebody who comes in while they're playing, before any break: the long ones, the nearest even first. None where there's nothing fair to ask in the middle of things. */
+/** What there is for somebody who comes in while they're playing, before any break: the long ones, the nearest even first. None where there's nothing fair to ask in the middle of things. (It has no end:
+ *  that's how the next play knows there was no break to be taken back, call-fair.ts FairCall.) */
 export function breakFirsts(sport: BreakSport, g: AskGame, moment: number, even = FAIR): BreakQuestion[] {
   const i = g.plays.length - 1;
   const s: Stop = { i, at: moment, brk: "walk", life: 90_000 };
   if (i < 0 || !sport.walk.length || sport.quiet(g.plays, s)) return [];
   const all = sport.asks(g, s).filter((q) => sport.walk.includes(q.kind) && oddsOf(q) <= even);
-  return all.sort((a, b) => oddsOf(a) - oddsOf(b)).map((q) => ({ ...q, id: `${g.plays[i].id}.w`, i, at: moment, until: moment + s.life, brk: s.brk, quick: false, late: sport.late(g.plays, i) }));
+  return all.sort((a, b) => oddsOf(a) - oddsOf(b)).map((q) => ({ ...q, id: `${g.plays[i].id}.w`, i, at: moment, until: Infinity, brk: s.brk, quick: false, late: sport.late(g.plays, i) }));
 }
 export const breakFirst = (sport: BreakSport, g: AskGame, moment: number): BreakQuestion | null => breakFirsts(sport, g, moment)[0] ?? null;

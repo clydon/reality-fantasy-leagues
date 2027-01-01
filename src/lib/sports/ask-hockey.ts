@@ -396,6 +396,7 @@ export const HOCKEY: BreakSport = {
   },
   alike: [["opens", "next"], ["race", "two", "man"]],
   walk: ["race", "total", "point", "saves"],
+  swings: true,
   last: (ps, s) => s.brk === "third" && ps[s.i].period === 3,
   quiet: (ps, s) => s.i >= 0 && (ps[s.i].period > 3 || (ps[s.i].period === 3 && gone(ps[s.i]) > PERIOD - 180)),
   ahead(ps, done) {
