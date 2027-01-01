@@ -287,3 +287,9 @@ test('how the favorites did: of the awards that had one, and only those same one
   assert.deepEqual(favoritesOf(given, people), { right: 2, of: 3, beat: [{ id: 'all', right: 3 }] });
   assert.equal(favoritesOf([given[2]], people), null);
 });
+
+test("a ballot fills in what's left by itself: the shows' games' guess for whoever forgets never goes in as well", () => {
+  const Spec = require("../src/lib/game/game-spec/index.js");
+  assert.equal(Spec.guessable(PLAIN), false);
+  assert.equal(Spec.guesses({ get: { by: "none" }, score: { by: "answers" }, ask: [PLAIN], extras: { forgot: "guess" } }), false);
+});
