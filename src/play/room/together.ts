@@ -750,7 +750,10 @@ export class Together extends Alone {
     this.sync(now);
     if (this.hiddenAt == null) this.step(now), this.moved(now), this.halftime(now);
     this.saved.seenAt = now;
-    if (this.placed && this.hiddenAt == null && this.mine.stopped == null && now - (this.mine.last ?? 0) > 15_000) (this.mine.last = now), this.kept?.();
+    if (this.placed && this.hiddenAt == null && this.mine.stopped == null && now - (this.mine.last ?? 0) > 15_000) {
+      this.mine.last = now;
+      this.kept?.();
+    }
     return this.version !== was;
   }
 
