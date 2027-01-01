@@ -175,7 +175,7 @@ const DUE = '[data-strip="due"] button, [data-plate-row="replace"]';
   const s = await read(), over = s.players.every((p) => p.automated || Gh.lateJoinOf(s, p.id)?.seenThrough >= ends), said = (await page.locator("[data-cap-end]").count()) > 0;
   if (said !== over) wrong(over ? "the season's over, and the page doesn't say how it ended" : "somebody's still to see the end, and the page says it's over");
   const total = S.computeScores(S.spanView(Gh.viewFor(s, me, last))).find((x) => x.playerId === me).total;
-  if (!(await words("[data-league-page]")).includes(String(total))) wrong(`the page hasn't Jo's ${total}`);
+  if (!(await words("[data-league-page]")).includes(String(total).replace("-", "−"))) wrong(`the page hasn't Jo's ${total}`);
   if (o.errors.length) wrong(`the page: ${[...new Set(o.errors)].slice(0, 3).join(" / ").slice(0, 300)}`);
   await o.close();
   await c.end();
