@@ -9,8 +9,9 @@ import { fewOf, packed, type BoardAsk, type BoardFace, type BoardPerson, type Bo
 import { stepped, teamLook } from "@/lib/team-look/colours";
 import { TeamMark } from "../../sports/parts";
 import { teamField } from "../../sports/team-field";
+import { CaptainTag } from "../../ui/captain";
 import { FitLine, FitName } from "../../ui/fit-line";
-import { Blank, Cast, Chips, firstOf, Heart, Icon, Num, Person, Tick, useBoard, useSome } from "./kit";
+import { Blank, Cast, Chips, firstOf, Heart, Icon, Num, Person, someOf, Tick, useBoard, useSome } from "./kit";
 import { lineWords, NARROWEST, type LineTimes } from "./season-line";
 
 type Of<A extends Draw["as"]> = Extract<Draw, { as: A }>;
@@ -31,8 +32,10 @@ const Slant = () => <i aria-hidden className="mx-0.5 h-[70px] w-[2px] flex-none 
 
 /** Your team: whoever plays, large, and whoever sits, small. Three or fourteen: past eight it's two rows, and whoever sits has a row of their own once there's no room beside. */
 function Team({ d, fixed }: { d: Of<"team">; fixed: boolean }) {
-  const { team } = useBoard().p;
+  const { team, captain } = useBoard().p;
   const shown = d.best ? d.each : d.play;
+  // (Nobody's picked yet: it's the first of them, as it will be.)
+  const cap = d.captain ? Math.max(0, team.slice(0, shown).findIndex((f) => !!f && f.id === captain?.id)) : -1;
   const sit = d.each - shown;
   const beside = sit > 0 && sit <= 3 && shown <= 5;
   const cols = shown > 8 ? Math.ceil(shown / 2) : shown;
@@ -43,7 +46,7 @@ function Team({ d, fixed }: { d: Of<"team">; fixed: boolean }) {
         <span className="grid min-w-0 flex-1 gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, maxWidth: cols * 110 }}>
           {Array.from({ length: shown }, (_, i) => (
             <span key={i} data-plays className="board-in relative min-w-0">
-              <Cast face={team[i]} h={h} w="100%" />
+              <Cast face={team[i]} h={h} w="100%">{i === cap && <CaptainTag times={d.captain!} />}</Cast>
               {d.best && (team[i] ? team[i]?.best : i < d.play) && <span className="absolute -right-1 -top-1"><Tick size={cols > 6 ? 16 : 20} /></span>}
               {d.priced && team[i]?.price != null && <b className="type-num absolute bottom-1 left-1 rounded-[2px] bg-background px-1 py-[2px]" style={{ fontSize: cols > 5 ? 12 : 15 }}>${team[i].price}</b>}
             </span>
@@ -494,6 +497,20 @@ export const Owned = ({ shared, size = 44 }: { shared: boolean; size?: number })
 };
 const Arrow = ({ small = false }: { small?: boolean }) => <ArrowRight className={small ? "size-3.5" : "size-4"} aria-hidden />;
 
+/** A captain: the ×2 on one face of your team, as it's worn everywhere else (BACKLOG 1186). */
+export function CaptainArt({ times }: { times: number }) {
+  const board = useBoard();
+  const { p } = board;
+  const who = p.captain ?? firstOf(board) ?? someOf(board, 0);
+  const rest = [...p.team.filter((f) => !!f && !f.out), ...p.others].filter((f) => f && f.id !== who?.id).slice(0, 2);
+  return (
+    <span className="flex items-center gap-1">
+      <Cast face={who} w={40} h={46}><CaptainTag times={times} /></Cast>
+      {[0, 1].map((i) => <Cast key={i} face={rest[i]} w={28} h={34} dim />)}
+    </span>
+  );
+}
+
 export function OutArt({ to, small = false }: { to: Of<"out">["to"]; small?: boolean }) {
   const { p, sport } = useBoard();
   // (Four things in a row have to fit a third of a small phone.)
@@ -551,7 +568,7 @@ export function Small({ d }: { d: Draw }) {
     case "again":
       return <span className="flex items-center gap-1.5">{face(a, 34, 40)}<Arrow />{face(d.same ? a : b, 34, 40)}</span>;
     case "captain":
-      return <span className="flex items-center gap-2.5">{face(p.captain ?? firstOf(board), 40, 46)}<Num size={38}>×{d.times}</Num></span>;
+      return <CaptainArt times={d.times} />;
     case "masks":
       // Nobody's face: which of you it is, is the game.
       return <span className="flex gap-1">{Array.from({ length: d.n }, (_, i) => <Blank key={i} w={36} h={36}><Num size={22} className="text-foreground">?</Num></Blank>)}</span>;

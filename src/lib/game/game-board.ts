@@ -193,7 +193,7 @@ export interface BoardAsk {
 }
 /** What a part is drawn as, and from what. */
 export type Draw =
-  | { as: "team"; each: number; play: number; best: boolean; priced: boolean; lead: string; beside: Beside | null }
+  | { as: "team"; each: number; play: number; best: boolean; priced: boolean; /** One of them is captain: how many times over they score. */ captain?: number; lead: string; beside: Beside | null }
   | { as: "places"; tiles: { label: string; n: number }[]; start: number; lead: string; beside: Beside[] }
   | { as: "picks"; n: number; ask: string | null; lead: string }
   | { as: "asks"; asks: BoardAsk[]; more: number; bank: { start: number; bonus: number; each: string } | null; n: number; lead: string | null }
@@ -317,7 +317,7 @@ function hold(s: Spec, se: BoardSeason, f: BoardFacts): Cell {
     }
     const lead = best ? "best count" : sit ? `${play === 1 ? "plays" : "play"}${each}` : "on your team";
     const beside = best ? { n: size, says: "on your team" } : sit ? { n: sit, says: sit === 1 ? "sits" : "sit" } : null;
-    return whole("team", { as: "team", each: size, play, best, priced: has(s.get.budget), lead, beside });
+    return whole("team", { as: "team", each: size, play, best, priced: has(s.get.budget), ...(has(s.score?.captain) ? { captain: s.score.captain.times } : {}), lead, beside });
   }
   if (kind === "pick") {
     const n: number = s.get.each ?? 1;

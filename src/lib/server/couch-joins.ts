@@ -17,6 +17,7 @@ import { askedBack, couchMembers, ensureOwner, leftWithGames, newCouch, requireC
 import { pool, HttpError, withLeagueLock } from "./db";
 import { lateStages, seatIn } from "./stages";
 import { takesBook } from "./story-key";
+import { firstOnesStart } from "./first-move";
 import { followLeagueProgress } from "./follows";
 import { gameAt, type GameCode } from "./game-invites";
 import type { MakeAsk } from "@/lib/sports/make-game";
@@ -621,6 +622,8 @@ export interface JoinOptions {
   /** The start these castaways are for, and how many to pick. */
   start: number | null;
   team: number;
+  /** What the first of them scores, times over, in a game with a captain (BACKLOG 1186); absent without. */
+  captain?: number;
   /** Step A11 part 5c: the game's teams came out of a hat, so yours is dealt when you join (nothing to pick: `pool` is always empty). */
   dealt?: boolean;
   /** A game at your own pace: who's in it and the episode they're on (null once finished; computer players keep pace), with their
@@ -669,7 +672,7 @@ export async function joinOptions(user: SessionUser, door: Door, leagueId: strin
             return { userId: seats?.get(p.id) ?? null, name: p.name, bot: !!p.automated, week: lj?.catchingUp && mark !== null ? mark + 1 : null };
           })
       : undefined;
-  const more = { ...(dealt ? { dealt } : {}), ...(playing ? { playing } : {}), ...(together ? { drafts: true } : {}) };
+  const more = { ...(dealt ? { dealt } : {}), ...(team ? captainIn(state) : {}), ...(playing ? { playing } : {}), ...(together ? { drafts: true } : {}) };
   if (start === null || !team || dealt) return { game: join, starts, seen, start, team, ...more, pool: [] };
   return { game: join, starts, seen, start, team, ...more, pool: poolFrom(state, start, !join.shared) };
 }
@@ -704,8 +707,9 @@ async function stagedOptions(leagueId: string, state: LeagueState, join: JoinGam
   if (!picks) return { game: join, starts, seen, start, team: 0, ...(dealt ? { dealt } : {}), pool: [] };
   const team = G.teamSize(picks.state);
   if (start === null) return { game: join, starts, seen, start, team, pool: [] };
-  return { game: join, starts, seen, start, team, pool: poolFrom(picks.state, liveIn(picks.state), !G.sharedJoin(picks.state)) };
+  return { game: join, starts, seen, start, team, ...captainIn(picks.state), pool: poolFrom(picks.state, liveIn(picks.state), !G.sharedJoin(picks.state)) };
 }
+const captainIn = (s: LeagueState): { captain?: number } => ((times) => (times ? { captain: times } : {}))(StateLogic.ActiveRosterLogic.captainTimes(s));
 
 /** A stage's own next episode to play: where a late joiner starts in it, live. */
 const liveIn = (s: LeagueState) => StateLogic.SpoilerLogic.latestWithResults(s) + 1;
@@ -747,6 +751,7 @@ async function startInStages(user: SessionUser, late: LateStages["late"], picks:
       if (lj) lj.seenThrough = at;
       await client.query("UPDATE league_memberships SET results_seen_through = $3 WHERE league_id = $1 AND player_id = $2", [st.id, playerId, at]);
     });
+    if (!waits.includes(st.id)) await firstOnesStart(st.id, playerId);
   }
   return waits;
 }
@@ -892,12 +897,14 @@ export async function joinGame(user: SessionUser, door: Door, leagueId: string, 
   const mark = catchingUp && !G.ownPace(state) ? start - 1 : Math.min(start - 1, seasonMark === EVERYTHING ? start - 1 : seasonMark);
   const from = await joinEp(game.seasonId, start);
   const text = `${name} joined ${joinedName(game)}${catchingUp ? `, catching up from ${from}` : ` from ${from}`}`;
+  let playerId = "";
   await withLeagueLock(
     leagueId,
     async (s, client) => {
       const { rows: there } = await client.query("SELECT 1 FROM league_memberships WHERE league_id = $1 AND user_id = $2", [leagueId, user.id]);
       if (there.length) throw new HttpError(409, "You're already in it");
       const p = StateLogic.addPlayer(s, name);
+      playerId = p.id;
       if (!p.lateJoin) throw new HttpError(409, "Nobody new can join this game");
       if (came) p.came = true;
       // Exclusive at your own pace: a seat in the draft, with everyone; else the late joiner's start and team.
@@ -917,6 +924,7 @@ export async function joinGame(user: SessionUser, door: Door, leagueId: string, 
     },
     plainChange(user.id, "member", text)
   );
+  if (!together && G.teamSize(state)) await firstOnesStart(leagueId, playerId);
   await followLeagueProgress(user.id, leagueId);
   if (!quiet) notifyMemberJoined(leagueId, user.id, name, false, { ms: JOIN_UNDO_HOLD_MS });
   return { leagueId, seasonId: game.seasonId, start, catchingUp };

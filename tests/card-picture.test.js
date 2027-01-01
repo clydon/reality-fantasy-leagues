@@ -142,10 +142,10 @@ test("a lineup: who played and who sat each episode, and what the best of the be
   assert.deepEqual([hasLow(p), fitsClosed(p), hasRest(p), racePicture(game({ nights, rows })).kind], [true, true, false, "race"]);
 });
 
-test("a bench isn't priced where who could have played has its own rules: a captain, slots, the best counted for you", () => {
+test("a bench isn't priced where who could have played has its own rules: slots, the best counted for you; with a captain it is, against what each who played brought", () => {
   const weeks = [week(1, [["a", 1]], [["b", 9]], { captain: { id: "a", times: 2 } })];
   const g = (facts, more = {}) => pictureOf(game({ nights: { ann: [1], bo: [1] }, rows: { ann: { team: ["a", "b"], weeks } }, facts: { each: 2, ...facts }, ...more }));
-  assert.deepEqual(g({ start: 1, captainTimes: 2 }).weeks.ann[0], { played: [{ id: "a", points: 1, times: 2 }], sat: [{ id: "b", points: 9 }], total: 1, left: 0, times: 1 });
+  assert.deepEqual(g({ start: 1, captainTimes: 2 }).weeks.ann[0], { played: [{ id: "a", points: 1, times: 2 }], sat: [{ id: "b", points: 9 }], total: 1, left: 8, times: 1 });
   assert.equal(g({ start: 1 }, { slotPlan: { labels: [] } }).weeks.ann[0].left, 0);
   const best = g({ start: null, best: 1 });
   assert.deepEqual([best.kind, best.how, best.weeks.ann[0].left], ["lineup", "best", 0]);

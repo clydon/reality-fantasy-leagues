@@ -4,6 +4,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { colourOf, initialOf, inkOn } from "@/lib/people";
 import { Face } from "../../show/parts";
+import { CaptainTag, scoresSay } from "../../ui/captain";
 
 // The pictures of Start a game's setup, B3 of docs/PLAN-create-a-game.md (round 24c: docs/design-round/create-a-game-pictures.md, the
 // mock's pic* functions). One picture at the head of a part, drawn from its values on every change; the rules it keeps:
@@ -329,18 +330,18 @@ export function BankHero({ n, line }: { n: number; line: string }) {
 
 // ---------- scoring ----------
 
-/** A captain: a face wearing its multiplier. */
+/** A captain: the first of your faces wearing its multiplier. */
 export function PicCaptain({ times }: { times: number }) {
   const c = usePic();
   return (
-    <Pic h={56} cap={`One of yours each week scores ×${times}`} data="captain">
-      <div className="flex items-center">
-        <span className="relative mr-2">
-          <CastFace f={faceAt(c, 0)} size={44} className="shadow-[0_0_0_2px_var(--color-foreground)]" />
-          <b key={times} className="pic-pop type-caption absolute -right-2.5 -top-1.5 rounded-[6px] bg-foreground px-[5px] py-0.5 text-body-small leading-none text-background">×{times}</b>
+    <Pic h={56} cap={`Your captain ${scoresSay(times)}`} data="captain">
+      <div className="flex items-center gap-1.5">
+        <span className="relative block overflow-hidden rounded-[4px]">
+          <CastFace f={faceAt(c, 0)} size={48} />
+          <CaptainTag times={times} />
         </span>
-        <CastFace f={faceAt(c, 1)} size={34} />
-        <CastFace f={faceAt(c, 2)} size={34} className="-ml-1.5" />
+        <CastFace f={faceAt(c, 1)} size={36} />
+        <CastFace f={faceAt(c, 2)} size={36} />
       </div>
     </Pic>
   );

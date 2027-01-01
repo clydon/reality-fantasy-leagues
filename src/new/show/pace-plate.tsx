@@ -13,6 +13,7 @@ import type { ShowData } from "../screens/show-space";
 import { epName, yourTeam, type GameLabel } from "@/lib/game/show-words";
 import { sheetAsk } from "@/lib/game/glance";
 import { Btn } from "../ui/parts";
+import { captainFaces, captainFirst, CaptainTray } from "../ui/captain";
 import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -550,7 +551,7 @@ export function TeamSheet({ seasonId, g, open, onOpenChange, words, onPicked }: 
   const after = useAfterCouch();
   const [team, setTeam] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const { need, pool, budget } = g.pace!.team!;
+  const { need, pool, budget, captain: cap = null } = g.pace!.team!;
   const own = yourTeam(words);
   const week = g.catchUp?.week ?? 1;
   const left = budget ? Math.round((budget.total - team.reduce((n, id) => n + (budget.price[id] ?? 0), 0)) * 100) / 100 : null;
@@ -579,9 +580,12 @@ export function TeamSheet({ seasonId, g, open, onOpenChange, words, onPicked }: 
       title={`Pick your ${own}`}
       subtitle={teamFrom(g, words)}
       foot={
+        <>
+        {cap && need > 1 && <CaptainTray of={need} people={captainFaces(g, team)} captain={team[0] ?? null} times={cap} onPick={(id) => setTeam(captainFirst(team, id))} />}
         <Btn tone="must" wide data-pace-team-save disabled={busy || team.length !== need || over} onClick={save}>
           {busy ? "Saving…" : over ? `$${-left!} over: swap someone` : team.length === need ? (own === "teams" ? "These are my teams" : "This is my team") : `Pick ${need - team.length} more${left != null && team.length ? ` · $${left} left` : ""}`}
         </Btn>
+        </>
       }
     >
       {/* The order counts, so it's said over the faces (the start card's own words: ready-card.tsx), and on each one that plays. */}

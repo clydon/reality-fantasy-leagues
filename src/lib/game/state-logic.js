@@ -5049,11 +5049,12 @@ class ActiveRosterLogic {
   }
   // Whether the game's lineups score any way but plainly (a captain, best ball, points that multiply by when, group slots: A10
   // part 1): compute's own path. A plain lineup keeps the arithmetic it always had.
-  static combines(state){
+  // `but` 'captain': by anything besides one.
+  static combines(state, but){
     const g = gameOf(state);
     // L3 part 2: a sport's stats always (their lines are no moments of the show's to list).
     if(g.score.by === 'stats') return true;
-    return g.score.by === 'moments' && (!!ActiveRosterLogic.bestOf(state) || !!ActiveRosterLogic.captainTimes(state) || Array.isArray(g.score.times) || !!GroupSlotLogic.config(state) || !!joinedFactors(state) || !!TwistLogic.of(state));
+    return g.score.by === 'moments' && (!!ActiveRosterLogic.bestOf(state) || (but !== 'captain' && !!ActiveRosterLogic.captainTimes(state)) || Array.isArray(g.score.times) || !!GroupSlotLogic.config(state) || !!joinedFactors(state) || !!TwistLogic.of(state));
   }
   // What an episode's points multiply by (the spec's score.times): each window it's in, together -- an episode, a run of them,
   // a phase of the season, the finale -- else 1. A phase counts from where data says it starts (state.phaseStarts, the desk's:

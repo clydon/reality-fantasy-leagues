@@ -906,7 +906,7 @@ declare const StateLogic: {
      *  plainly; what an episode's points multiply by (1: plainly). */
     bestOf(state: LeagueState): number;
     captainTimes(state: LeagueState): number;
-    combines(state: LeagueState): boolean;
+    combines(state: LeagueState, but?: "captain"): boolean;
     timesFor(state: LeagueState, number: number): number;
     /** The captain who counts for a player in an episode: whoever they last named, while they're playing it; else the first they
      *  picked who is (BACKLOG 1186: there's always one). Null: this game has none, or nobody of theirs is playing. */

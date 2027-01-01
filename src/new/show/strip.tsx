@@ -20,6 +20,7 @@ import type { GameView } from "../data";
 import { Face } from "./parts";
 import { Btn } from "../ui/parts";
 import { BusyBits, useAction } from "../ui/busy";
+import { CaptainTag } from "../ui/captain";
 import { Sheet } from "../ui/sheet";
 import { openSheet } from "./questions";
 import { openMovesList } from "./moves-list";
@@ -654,7 +655,10 @@ function NightGroupTiles({ g, plate, max = Infinity, locks = true, dot = true }:
         </span>
       )}
       {faces.map((f) => (
-        <Face key={f.id} src={f.photo} name={f.name} className={`${TILE} text-detail ${g.locked && g.frozen ? "opacity-70 grayscale" : ""}`} />
+        <span key={f.id} className={`relative block overflow-hidden ${TILE}`}>
+          <Face src={f.photo} name={f.name} className={`size-full text-detail ${g.locked && g.frozen ? "opacity-70 grayscale" : ""}`} />
+          {f.captain && <CaptainTag times={f.captain} size="small" />}
+        </span>
       ))}
       {Array.from({ length: gaps }, (_, i) => (
         <span

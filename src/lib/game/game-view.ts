@@ -34,6 +34,7 @@ import { inOrder, listed } from "./list-order";
 import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type CastWeeks, type SideBetHistory, type WeekGame } from "./week-view";
 import { splitOf, type Split } from "./level-split";
 import { yardOf } from "./alone";
+import { mostOf } from "./captain";
 
 // One of your season games on a show, as the new design's show space reads it (docs/PLAN-new-design.md step 1):
 // your moves for the next episode (the lineup, the pick), the game's table, its rules, its cast,
@@ -561,8 +562,9 @@ export interface GameView extends GameRefIn {
     others: { name: string; week: number | null }[];
     last: number;
     /** A game with teams where yours isn't picked yet (part 3a): how many, from whom (castaway ids of `cast`, who was in before
-     *  your start). `budget`: under a salary cap or with a market's money, what there is to spend and what each costs then; absent elsewhere. */
-    team: { need: number; pool: string[]; budget?: { total: number; price: Record<string, number> } } | null;
+     *  your start). `budget`: under a salary cap or with a market's money, what there is to spend and what each costs then; absent elsewhere. `captain`: what the
+     *  first of them scores, times over, in a game with one (BACKLOG 1186). */
+    team: { need: number; pool: string[]; captain?: number | null; budget?: { total: number; price: Record<string, number> } } | null;
     /** Exclusive teams, drafted together at the start (sync point 1), while that draft isn't done: waiting, or on. `by`: how it goes (in turns, out
      *  of a hat, by bids; absent on an older read), and `yours`: an auction's, that your bids are in. */
     draft: "waiting" | "live" | null;
@@ -614,7 +616,7 @@ export interface GameView extends GameRefIn {
    *  in the totals; null: none), and both sides of your matchup once its episode's lineups have locked, before its results (null
    *  otherwise). Optional: older readers omit them. */
   bets?: SideBetHistory | null;
-  locked?: { episode: number; mine: string[]; theirs: string[] | null; open?: boolean; hidden?: number } | null;
+  locked?: { episode: number; mine: string[]; theirs: string[] | null; open?: boolean; hidden?: number; captains?: { mine: string | null; theirs: string | null } } | null;
   /** Lane 6 part 8: your matchup's week while it's played and counted for you (weekLiveOf); null otherwise. */
   weekLive?: WeekLive | null;
   /** Lane 6 part 8: your matchup's week begun but held for you, its games begun (weekBegunOf); null otherwise. */
@@ -1013,7 +1015,6 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
   const yardstick = (r: ScoreRow, value: number): string | null => {
     const wk = pieces.hasActiveRoster && !pieces.hasBestBall && !worth ? weeksOf(view, r.playerId) : [];
     const slots = wk.length ? StateLogic.ActiveRosterLogic.activeSlots(view) : 0;
-    const best = (w: LineupWeek) => [...w.started, ...w.bench].map((x) => x.points).sort((a, b) => b - a).slice(0, slots).reduce((t, p) => t + Math.max(0, p), 0);
     const got = wk.map((w) => w.started.reduce((t, x) => t + x.points, 0));
     const decided = pool ? (histories?.get(r.playerId)?.rows ?? []).filter((p) => p.correct !== null && !p.skipped) : [];
     return yardOf({
@@ -1022,7 +1023,7 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
       raceTo: spec.rank.race?.to ?? null,
       bank: spec.score.bank ? (spec.score.bank.start ?? null) : null,
       budget: worth ? (StateLogic.PriceLogic.config(view)?.total ?? null) : null,
-      lineup: wk.length ? { got: got.reduce((t, x) => t + x, 0), best: wk.reduce((t, w, i) => t + Math.max(best(w), got[i]), 0), started: wk.some((w) => w.started.length > 0) } : null,
+      lineup: wk.length ? { got: got.reduce((t, x) => t + x, 0), best: wk.reduce((t, w, i) => t + Math.max(mostOf(w, slots), got[i]), 0), started: wk.some((w) => w.started.length > 0) } : null,
       team: placeCW && r.roster.length ? { still: r.roster.filter((c) => c.status === "active").length, of: r.roster.length, best: furthest(r) } : null,
       picks: decided.length ? { right: decided.filter((p) => p.correct).length, of: decided.length } : null,
     });

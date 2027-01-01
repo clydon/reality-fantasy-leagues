@@ -30,6 +30,7 @@ import { useOpenSportLive } from "./live-open";
 import { SportPick } from "../stats/sport-pick";
 import { CallFace } from "./call-card";
 import { Face } from "../show/parts";
+import { captainFirst, CaptainTray } from "../ui/captain";
 
 // Make a game on the game you're watching (docs/PLAN-make-a-game.md step 4; the design: docs/design-round/make-a-game-journey.md,
 // rounds 1 to 7). One sheet, three doors (a game's sheet, the live view's game button, the Games tab's On now), opened at your
@@ -849,6 +850,8 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
   // The last name, past a suffix ("Deebo Samuel Sr." is Samuel: the walk's toast said "Your pick: Sr.").
   const lastName = (id: string) => (cast.find((c) => c.id === id)?.name ?? "").split(/\s+/).filter((w) => !/^(jr|sr|ii|iii|iv|v)\.?$/i.test(w)).slice(-1)[0] ?? "";
   const mine = closed ? server : team;
+  // The first is your captain, in a game where two of you can have the same player (1186).
+  const captain = need > 1 ? (game ? game.captain : 2) : null;
   const names = mine.map(lastName).filter(Boolean);
   const full = mine.length === need;
   const toggle = (id: string) => {
@@ -861,8 +864,11 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
     if (team.length < need) return ask([...team, id]);
     // A pick that replaces another says whom, with Undo (the journey's path 5).
     const before = team;
-    ask([...team.slice(1), id]);
-    toast(`Your pick: ${lastName(id)} (was ${lastName(team[0])})`, { undo: () => ask(before) });
+    // (Never your captain, where there is one: the first after them.)
+    const kept = captain ? team.slice(0, 1) : [];
+    const out = team[kept.length];
+    ask([...kept, ...team.slice(kept.length + 1), id]);
+    toast(`Your pick: ${lastName(id)} (was ${lastName(out)})`, { undo: () => ask(before) });
   };
   // "at the 2nd-half kickoff": changes until the kickoff; closes at it.
   const closesAt = said.closes.replace(/^Picks close /i, "");
@@ -883,7 +889,9 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
         <SportPick league={league} cast={cast} points={counted?.points ?? { [d.stat]: 1 }} likely={counted?.positions ?? []} picked={mine} onToggle={toggle} poolName={said.name} />
         </div>
       )}
-      <div data-make-pick-foot data-toast-floor className="sticky bottom-0 -mx-4 mt-auto flex items-center gap-3 border-t border-border bg-background px-4 pb-1 pt-3">
+      <div data-make-pick-foot data-toast-floor className="sticky bottom-0 -mx-4 mt-auto border-t border-border bg-background px-4 pb-1 pt-3">
+      {captain && !closed && <CaptainTray of={need} people={mine.map((id) => cast.find((c) => c.id === id)).filter((c) => !!c).map((c) => ({ id: c.id, name: lastName(c.id), photo: c.photo }))} captain={mine[0] ?? null} times={captain} onPick={(id) => ask(captainFirst(team, id))} />}
+      <div className="flex items-center gap-3">
         <span className="min-w-0 flex-1" aria-live="polite">
           <b className="type-caption block truncate text-[20px]">{names.length ? names.join(", ") : need === 1 ? "Tap a player" : `Pick ${need}`}</b>
           <span className="text-detail text-muted-foreground">{closed ? "Picks closed" : full ? `Yours · changes until ${until}` : `${mine.length} of ${need} · closes ${closesAt}`}</span>
@@ -896,6 +904,7 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
         >
           {busy && !full ? "…" : "Done"}
         </button>
+      </div>
       </div>
     </div>
   );

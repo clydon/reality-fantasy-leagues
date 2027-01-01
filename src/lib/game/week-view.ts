@@ -38,11 +38,14 @@ export function sideBetHistory(view: LeagueState, through: number): SideBetHisto
  *  keeps starters secret till then (settings.hideStartersUntilLock, off by default: "starters show the moment they're set"; the user,
  *  piece 1: "Don't hide picks until kickoff"; every fantasy app shows your opponent's lineup all week). Null after results (the week's
  *  own lines say it) and while secret. */
-export function lockedMatchup(view: LeagueState, me: string, next: { episode: number; opponent: string | null } | null | undefined, now?: number): { episode: number; mine: string[]; theirs: string[] | null; open?: boolean; hidden?: number } | null {
+export function lockedMatchup(view: LeagueState, me: string, next: { episode: number; opponent: string | null } | null | undefined, now?: number): { episode: number; mine: string[]; theirs: string[] | null; open?: boolean; hidden?: number; captains?: { mine: string | null; theirs: string | null } } | null {
   if (!next) return null;
   const ep = view.episodes.find((e) => e.number === next.episode);
   if (!ep || StateLogic.episodeHasResults(ep)) return null;
   const open = !StateLogic.ActiveRosterLogic.isLineupLocked(view, ep.id, now);
+  // Each side's captain (BACKLOG 1186), wherever that side's lineup shows and only there: one whose game hasn't begun stays a secret with it.
+  const captain = captainOf(view, ep.id);
+  const captains = (theirs: string[] | null) => (captain ? { captains: { mine: captain(me), theirs: next.opponent && theirs ? ((id) => (id && theirs.includes(id) ? id : null))(captain(next.opponent)) : null } } : {});
   if (open && view.settings?.hideStartersUntilLock) {
     // Lane 6 part 9: a lineup locking game by game shows each of theirs at his own kickoff (a kickoff is no secret), the rest a count.
     const begun = next.opponent ? begunHoldings(ep, now) : null;
@@ -50,15 +53,20 @@ export function lockedMatchup(view: LeagueState, me: string, next: { episode: nu
     const all = StateLogic.activeRosterLineupFor(view, ep.id, next.opponent!) as string[];
     const theirs = all.filter((id) => begun(id));
     if (!theirs.length) return null;
-    return { open: true, episode: ep.number, mine: StateLogic.activeRosterLineupFor(view, ep.id, me), theirs, hidden: all.length - theirs.length };
+    return { open: true, episode: ep.number, mine: StateLogic.activeRosterLineupFor(view, ep.id, me), theirs, hidden: all.length - theirs.length, ...captains(theirs) };
   }
+  const theirs = next.opponent ? (StateLogic.activeRosterLineupFor(view, ep.id, next.opponent) as string[]) : null;
   return {
     ...(open ? { open: true } : {}),
     episode: ep.number,
     mine: StateLogic.activeRosterLineupFor(view, ep.id, me),
-    theirs: next.opponent ? StateLogic.activeRosterLineupFor(view, ep.id, next.opponent) : null,
+    theirs,
+    ...captains(theirs),
   };
 }
+
+/** Whose points count more for a seat that episode, in a game with a captain; null where it has none. */
+const captainOf = (view: LeagueState, epId: string): ((id: string) => string | null) | null => (StateLogic.ActiveRosterLogic.captainTimes(view) ? (id) => StateLogic.ActiveRosterLogic.captainFor(view, epId, id) : null);
 
 /** A week of a sport's games (its starts stamped: air-times.ts, a held copy's under shownGames): whether a holding's game has
  *  begun; null for a week with none stamped. */
@@ -78,7 +86,7 @@ export interface WeekGame {
   b: string | null;
   stand: "median" | "bye" | null;
   set: { a: boolean; b: boolean | null };
-  locked: { a: string[]; b: string[] | null } | null;
+  locked: { a: string[]; b: string[] | null; captains?: { a: string | null; b: string | null } } | null;
 }
 
 /**
@@ -94,6 +102,7 @@ export function leagueWeek(view: LeagueState, seats: string[], set: Record<strin
   const ep = view.episodes.find((e) => e.number === episode);
   const locked = !!ep && !StateLogic.episodeHasResults(ep) && StateLogic.ActiveRosterLogic.isLineupLocked(view, ep.id, now);
   const lineupOf = (id: string) => (ep ? StateLogic.activeRosterLineupFor(view, ep.id, id) : []);
+  const captain = ep && locked ? captainOf(view, ep.id) : null;
   const seen = new Set<string>();
   const games: WeekGame[] = [];
   for (const { id, next } of nexts) {
@@ -106,7 +115,7 @@ export function leagueWeek(view: LeagueState, seats: string[], set: Record<strin
       b,
       stand: next!.stand,
       set: { a: !!set?.[id], b: b ? !!set?.[b] : null },
-      locked: locked ? { a: lineupOf(id), b: b ? lineupOf(b) : null } : null,
+      locked: locked ? { a: lineupOf(id), b: b ? lineupOf(b) : null, ...(captain ? { captains: { a: captain(id), b: b ? captain(b) : null } } : {}) } : null,
     });
   }
   return { episode, games };

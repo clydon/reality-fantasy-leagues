@@ -382,6 +382,8 @@ export interface RevealStarter {
   /** Lane 8 part 1: what the game's rule says of them, after the name: "Captain ×2", their group where the game asks one from each
    *  (its colour with it). */
   tag?: { word: string; colour?: string | null } | null;
+  /** Your captain: how many times over `points` counts them (the episode's own times with it), worn on their face. */
+  captain?: number;
 }
 
 /** A sport's player's position, number and last name as the read stamped them (cast-props.ts), for the reveal's faces. */
@@ -669,7 +671,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const wentNow = (c: Castaway) => exitNumber(after, c) === n && isKnockedOut(after, c);
     lineup = {
       gameName: game.name || game.gameName,
-      starters: b.started.map((s) => ({ name: s.c.name, ...goes(s.c), ...athleteOf(full, s.c.id), photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: said(s).map((i) => i.label).join(" · "), items: said(s), ...(tagOf(s.c) ? { tag: tagOf(s.c) } : {}), ...(wentNow(s.c) ? { out: true } : {}), tribe: tribeIn(after, s.c, n), ...(forOf.get(s.c.id) ? { cameInFor: forOf.get(s.c.id) } : {}) })),
+      starters: b.started.map((s) => ({ name: s.c.name, ...goes(s.c), ...athleteOf(full, s.c.id), photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: said(s).map((i) => i.label).join(" · "), items: said(s), ...(tagOf(s.c) ? { tag: tagOf(s.c) } : {}), ...(b.captain === s.c.id ? { captain: b.captainTimes * b.times } : {}), ...(wentNow(s.c) ? { out: true } : {}), tribe: tribeIn(after, s.c, n), ...(forOf.get(s.c.id) ? { cameInFor: forOf.get(s.c.id) } : {}) })),
       total: b.total,
       soFar: stage === "early",
       ...(left.length > came.length ? { empty: left.slice(came.length) } : {}),

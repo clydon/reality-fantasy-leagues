@@ -189,11 +189,13 @@ export function gameRow(g: GameView, name: string, ep: (n: number) => string): G
 export const countingGames = (games: GameView[], from: From): GameView[] =>
   games.filter((g) => g.castWeeks?.moments && g.plays?.kind !== "pick").sort((a, b) => Number(b.leagueId === from.game) - Number(a.leagueId === from.game));
 
+/** What somebody of yours did for you: it counted, or it counted double with them your captain (BACKLOG 1186). */
+export const countedSay = (captain: { id: string; times: number } | null | undefined, id: string) => (captain?.id === id ? `Your captain, so it counted ${captain.times === 2 ? "double" : `×${captain.times}`}` : "Counted for you");
 /** How that night counted for you there. */
 function countedFor(g: GameView | null, id: string | undefined, n: number): string | null {
   const w = g?.you?.weeks.find((x) => x.episode === n);
   if (!w || !id) return null;
-  if (w.started.some((x) => x.id === id)) return "Counted for you";
+  if (w.started.some((x) => x.id === id)) return countedSay(w.captain, id);
   return w.bench.some((x) => x.id === id) ? "On your bench, so it didn’t count" : null;
 }
 

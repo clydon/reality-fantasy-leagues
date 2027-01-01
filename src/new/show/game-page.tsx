@@ -55,6 +55,7 @@ import { RemindSheet } from "./remind";
 import { faceIn, openMoves } from "./moves";
 import { DrillSheets, totalWords, useDrill } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
+import { timesSay } from "../ui/captain";
 import { kickerOf } from "../ui/title-card";
 import { playsWaivers } from "./waivers";
 import { yourMove } from "./your-move";
@@ -408,9 +409,9 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
         >
           {changeWords}
         </button>,
-        wg.lineup && wg.twists?.captain ? (
+        wg.lineup && wg.twists?.captain?.castawayId ? (
           <p data-page-captain className="mt-0.5 text-detail text-muted-foreground">
-            {wg.twists.captain.castawayId ? `Captain: ${calledOf(wg.cast.find((c) => c.id === wg.twists.captain!.castawayId))} ×${wg.twists.captain.times}` : "No captain yet: pick one in your lineup"}
+            {`Captain: ${calledOf(wg.cast.find((c) => c.id === wg.twists.captain!.castawayId))} ×${timesSay(wg.twists.captain.times)}`}
           </p>
         ) : null
       )

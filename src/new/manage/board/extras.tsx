@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { BookOpen, Plus, Trophy } from "lucide-react";
 import { EXTRAS, inWords } from "@/lib/game/game-levers";
 import { BusyBits, useAction } from "../../ui/busy";
-import { OutArt, Theirs } from "./block";
+import { CaptainArt, OutArt, Theirs } from "./block";
 import { Cast, Chips, Heart, Num, Person, someOf, Tick, useBoard, type Board } from "./kit";
 
 const BOT = { id: "bot", userId: null, name: "Bot", bot: true as const };
@@ -14,7 +14,7 @@ const Bars = ({ hs, lit = -1 }: { hs: number[]; lit?: number }) => <span classNa
 /** Each drawn. Whoever's in it is you, somebody still in, or a blank where it would say something of them that isn't so. */
 const PICS: Record<string, (b: Board) => ReactNode> = {
   book: () => <span className="grid h-[42px] w-[34px] place-items-center rounded-[3px] bg-[#f4b860] text-[#201303]"><BookOpen className="size-5" strokeWidth={2.5} aria-hidden /></span>,
-  captain: () => <Num size={34}>×2</Num>,
+  captain: () => <CaptainArt times={2} />,
   times: () => <Bars hs={[14, 14, 14, 30]} lit={3} />,
   bounty: () => <span className="flex items-center gap-2"><Theirs w={32} h={38} who={18} /><Num size={26}>+2</Num></span>,
   traitors: () => <span className="grid size-10 place-items-center rounded-[3px] bg-foreground/[.1]"><Num size={26}>?</Num></span>,

@@ -86,6 +86,8 @@ export interface NightFace {
   id: string;
   name: string;
   photo: string | null;
+  /** Your captain: how many times over they count. */
+  captain?: number;
 }
 
 /** One game's move for the night's episode, as the strip draws it. */
@@ -142,7 +144,8 @@ export function nightGroups(show: ShowData, n: number, due: Set<string>, replace
     const L = g.lineup;
     if (L && L.episode === n) {
       const starters = L.starters.slice(0, L.slots);
-      out.push({ ...base, key: `lineup-${g.leagueId}`, tab: "lineup", kind: "lineup", faces: starters.map(face), open: L.locked ? 0 : Math.max(0, L.need - starters.length), locked: L.locked });
+      const cap = g.twists?.captain?.episode === n ? g.twists.captain : null;
+      out.push({ ...base, key: `lineup-${g.leagueId}`, tab: "lineup", kind: "lineup", faces: starters.map((id) => (cap?.castawayId === id ? { ...face(id), captain: cap.times } : face(id))), open: L.locked ? 0 : Math.max(0, L.need - starters.length), locked: L.locked });
     }
     const P = g.pick;
     if (P && P.episode === n) {

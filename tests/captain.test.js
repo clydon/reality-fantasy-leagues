@@ -10,8 +10,9 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const S = require("../src/lib/game/state-logic.js");
 const G = require("../src/lib/game/game-spec/index.js");
 const Bots = require("../src/lib/game/bot-logic.js");
-const { captainAmong } = jiti("../src/lib/game/captain.ts");
+const { captainAmong, mostOf } = jiti("../src/lib/game/captain.ts");
 const { twistsOf } = jiti("../src/lib/game/game-twists.ts");
+const { draftView } = jiti("../src/lib/game/draft-view.ts");
 const { steady } = require("./fixtures/steady-points.js");
 const C = require("../src/lib/game/start-gallery/index.js");
 const W = require("../src/lib/game/game-words/index.js");
@@ -319,4 +320,65 @@ test("what a screen works out before it's saved is what the server says", () => 
     if (named) A.setCaptain(s, ep(s, 2).id, "ann", named);
     assert.equal(mine, A.captainFor(s, ep(s, 2).id, "ann"), `case ${k}`);
   }
+});
+
+test("somebody else's captain shows where their lineup does, and nowhere else", () => {
+  const { lockedMatchup } = jiti("../src/lib/game/week-view.ts");
+  const s = drafted(shared({ start: 2 }, 3), [5, 2, 7], [2, 5, 7]);
+  lineup(s, 1, "ann", [5, 2]);
+  lineup(s, 1, "bo", [5, 7]);
+  A.setCaptain(s, ep(s, 1).id, "bo", cid(s, 7));
+  const at = (now) => lockedMatchup(s, "ann", { episode: 1, opponent: "bo" }, now);
+  assert.deepEqual(at().captains, { mine: cid(s, 5), theirs: cid(s, 7) }, "lineups anybody can see: who bo named");
+  // Starters kept secret until they lock: nothing of bo's, then as each one's game begins, theirs alone.
+  s.settings.hideStartersUntilLock = true;
+  assert.equal(at(), null);
+  const e = ep(s, 1);
+  Object.assign(e, { airsAt: "2026-12-22T01:15:00Z", gameStarts: { g1: { at: "2026-12-20T18:00:00Z" }, g2: { at: "2026-12-22T01:15:00Z" } }, holdingGames: { [cid(s, 5)]: ["g1"], [cid(s, 7)]: ["g2"] } });
+  const one = at(Date.parse("2026-12-20T20:00:00Z"));
+  assert.deepEqual([one.theirs, one.hidden, one.captains.theirs], [[cid(s, 5)], 1, null], "bo's captain is the one still to start: said by nothing");
+  e.lineupsLocked = true;
+  assert.equal(at(Date.parse("2026-12-22T02:00:00Z")).captains.theirs, cid(s, 7));
+  // A game with no captain says nothing of one.
+  const none = drafted(shared({ start: 2 }, 3, undefined, { score: { by: "moments", points: null } }), [5, 2, 7], [2, 5, 7]);
+  assert.equal("captains" in lockedMatchup(none, "ann", { episode: 1, opponent: "bo" }), false);
+});
+
+test("a private draft turned over: yours is in the order you picked, your captain first; nobody else's says an order", () => {
+  const s = drafted(shared({ best: 3 }, 3), [5, 2, 7], [7, 5, 2]);
+  const of = (me) => draftView({ leagueId: "L", name: "Few", gameType: "weekly-lineup", gameName: "Few", yourRole: "member" }, s, me, null, (p) => p, { queue: [], mine: null }, () => null);
+  const team = (v, who) => v.teams.find((t) => t.playerId === who).castawayIds.map((id) => no(s, id));
+  const v = of("ann");
+  assert.equal(v.captain, 2);
+  assert.deepEqual([team(v, "ann"), team(v, "bo")], [[5, 2, 7], [2, 5, 7]], "theirs is the cast's order: who they picked first is their captain, and theirs to say");
+  assert.deepEqual(team(of("bo"), "bo"), [7, 5, 2]);
+});
+
+test("the reveal: your captain's points are doubled, and it says it was them", () => {
+  const { revealIn } = jiti("../src/lib/game/episode-view.ts");
+  const s = drafted(shared({ best: 2 }, 3), [5, 2, 7], [2, 5, 7]);
+  results(s, 1, [[5, "individualImmunity"], [2, "idolFound"]], 0);
+  const got = revealIn({ leagueId: "g", name: "Pick a few", gameName: "g", gameType: "active-roster" }, s, "ann", 1, () => null).lineup;
+  const five = got.starters.find((x) => x.name === "C5");
+  const two = got.starters.find((x) => x.name === "C2");
+  assert.deepEqual([five.captain, five.tag.word, five.points], [2, "Captain ×2", 2 * five.items.reduce((t, i) => t + i.points, 0)]);
+  assert.deepEqual(["captain" in two, two.points], [false, two.items.reduce((t, i) => t + i.points, 0)]);
+});
+
+test("the most a team could have made has the best of them captain", () => {
+  const { bestLineup } = jiti("../src/new/show/season-story.ts");
+  // Her captain's 5, counted as 10; a 7 beside it, and a 9 left on the bench: 9 twice and the 7 was there to be had.
+  const week = { episode: 1, started: [{ id: "a", points: 10 }, { id: "b", points: 7 }], bench: [{ id: "c", points: 9 }, { id: "d", points: -2 }], captain: { id: "a", times: 2 } };
+  assert.equal(mostOf(week, 2), 25);
+  assert.equal(mostOf({ ...week, captain: null }, 2), 19, "a game with none: the best two, as they counted");
+  assert.equal(mostOf({ started: [{ id: "a", points: -4 }], bench: [], captain: { id: "a", times: 2 } }, 1), 0);
+  assert.deepEqual([bestLineup({ weeks: [week] }, 2).best, bestLineup({ weeks: [week] }, 2).pct], [25, 68]);
+});
+
+test("an episode's plays say whose face wears the ×2, and how many times over theirs counted with the episode's own", () => {
+  const { playsOf } = jiti("../src/lib/game/glance.ts");
+  const week = { episode: 1, started: [{ id: "a", points: 20, why: [] }, { id: "b", points: 7, why: [] }], bench: [], captain: { id: "a", times: 2 }, times: 2, total: 27 };
+  const rows = (w) => playsOf({ field: [{ playerId: "p", row: { weeks: [w] }, picks: [] }] }, { table: [], plays: { rows: {} } }, 1)[0].plays.map((x) => [x.id, x.captain ?? null, x.times ?? null]);
+  assert.deepEqual(rows(week), [["a", 2, 4], ["b", null, 2]]);
+  assert.deepEqual(rows({ ...week, captain: null, times: 1 }), [["a", null, null], ["b", null, null]], "a game with none: nobody wears it");
 });

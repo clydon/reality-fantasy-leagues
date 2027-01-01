@@ -15,6 +15,7 @@ import { paths } from "../routes";
 import { episodesOf, type ShowData } from "./use-show";
 import { Avatar } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
+import { CaptainTag } from "../ui/captain";
 import { Btn } from "../ui/parts";
 import { JoinButton, JoinGameSheet } from "../couch/join-game";
 import { askOf, LaunchRow, People, startWords } from "./whats-on";
@@ -98,14 +99,14 @@ export function movesOf(g: GameView, n: number): Map<string, number> | null {
 }
 
 /** A face on a card and what happened to them that night: a lineup's points, a pool's pick and how it went, a team's who left. */
-type PickOf = { id: string; points?: number; night?: ReturnType<typeof nightKind>; lost?: boolean };
+type PickOf = { id: string; /** Their captain that night: how many times over. */ captain?: number; points?: number; night?: ReturnType<typeof nightKind>; lost?: boolean };
 
 /** Someone's picks that night, in the game's own form. */
 function picksOf(g: GameView, r: TableRow, n: number, s: Square | null): PickOf[] {
   const b = g.plays.blocks;
   if (b.includes("lineup") || b.includes("counted")) {
     const w = r.weeks.find((x) => x.episode === n);
-    return w ? w.started.map((x) => ({ id: x.id, points: x.points })) : [];
+    return w ? w.started.map((x) => ({ id: x.id, points: x.points, ...(w.captain?.id === x.id ? { captain: w.captain.times } : {}) })) : [];
   }
   if (b.includes("pick") && s?.pick) {
     const night = nightKind(s.pick);
@@ -261,6 +262,7 @@ function PickFace({ g, p, size, onOpen, motion, named }: { g: GameView; p: PickO
     <span className="relative block flex-none" style={{ width: size, height: size }}>
       <Face src={c?.photo ?? null} name={c?.name} className="block size-full rounded-[3px] text-xs" />
       {gone && <i aria-hidden className={`absolute inset-0 rounded-[3px] bg-background/55 ${motion ? "nn-lost" : ""}`} />}
+      {p.captain && <CaptainTag times={p.captain} size="small" />}
       {badge && (
         <span className={`absolute ${size >= 32 ? "-right-1 -top-1" : "-right-1.5 -top-1.5"} ${motion && gone ? "nn-cross-in" : ""}`}>
           <NightBadge kind={badge} className={size >= 32 ? "size-4" : "size-3.5"} />
@@ -268,7 +270,7 @@ function PickFace({ g, p, size, onOpen, motion, named }: { g: GameView; p: PickO
       )}
     </span>
   );
-  const label = `${castName(c, g)}${p.points !== undefined ? `, ${signed(p.points)}` : gone ? ", went home" : p.night === "stayed" ? ", stayed" : ""}`;
+  const label = `${castName(c, g)}${p.captain ? ", captain" : ""}${p.points !== undefined ? `, ${signed(p.points)}` : gone ? ", went home" : p.night === "stayed" ? ", stayed" : ""}`;
   const body = (
     <>
       {face}

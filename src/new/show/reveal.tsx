@@ -29,6 +29,7 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { epName } from "@/lib/game/show-words";
 import { FateTag, Wedge } from "../ui/plate-parts";
+import { CaptainTag } from "../ui/captain";
 import { useStepEnd } from "./step-through";
 import { boxTitle } from "./tonight/words";
 import { secondTap } from "../ui/busy";
@@ -1638,6 +1639,7 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
               {/* Their tribe's colour on the face's corner, the plates' angled end at a row's size (the merge's once merged). */}
               <span className="relative size-12 flex-none overflow-hidden rounded-[3px]">
                 <Face src={s.photo} name={s.name} className="size-12" />
+                {s.captain && <CaptainTag times={s.captain} />}
                 {s.tribe && (
                   <i
                     aria-hidden
@@ -1651,6 +1653,7 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
                 <b className="block truncate text-body">{first(s.name)}</b>
                 {/* The reason whole, on two lines; the biggest thing first (going home leads); a backup who came in says whom for. */}
                 <small className="line-clamp-2 text-detail leading-snug text-muted-foreground">
+                  {s.captain ? `Captain ×${s.captain} · ` : ""}
                   {s.cameInFor ? `In for ${first(s.cameInFor.name)}${s.cameInFor.episode ? `, gone Ep ${s.cameInFor.episode}` : ""} · ` : ""}
                   {(() => {
                     const gone = r.out.find((o) => o.name === s.name);

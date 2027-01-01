@@ -75,7 +75,7 @@ async function main() {
         const carried = before?.twists?.captain?.castawayId;
         check(!!carried, "captain · the lineup carries a captain into Episode 3");
         check((await p.locator(`[data-captain="${carried}"][aria-checked="true"]`).count()) === 1, "captain · the carried captain is chosen on the Captain row");
-        check(/Captain ×2/i.test(await p.locator(`[data-moves-games] [data-starter="${carried}"]`).first().innerText()), "captain · their tile is tagged Captain ×2");
+        check((await p.locator(`[data-moves-games] [data-starter="${carried}"] [data-captain-tag="2"]`).count()) > 0, "captain · their tile wears the ×2");
         const other = p.locator('[data-captain][aria-checked="false"]').first();
         const next = await other.getAttribute("data-captain");
         await other.click();
@@ -86,7 +86,7 @@ async function main() {
       await as(c.user, on(c, "captain"), "captain week", async (p) => {
         await p.locator("[data-door-you]").first().click();
         await p.locator("[data-week-captain]").first().waitFor({ timeout: 15000 });
-        check(/Captain ×2/i.test(await p.locator("[data-week-captain]").first().innerText()), "captain · the week tags the captain ×2");
+        check((await p.locator('[data-week-captain] [data-captain-tag="2"]').count()) > 0 && /Captain/.test(await p.locator("[data-week-captain]").first().innerText()), "captain · the week's captain wears the ×2");
       });
     }
     // ---- a second pick ----
