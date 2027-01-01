@@ -176,7 +176,8 @@ test("somebody of yours who went home: started or on your bench, and in which of
   const night = (name, starts, since) => {
     const state = league("active-roster");
     const gone = state.castaways.find((c) => c.name === `Castaway ${CURSOR - 1}`);
-    const me = ann(state);
+    // (Whoever has them: what the show pays decides who the made-up season's people pick up.)
+    const me = state.players.find((p) => gone.ownerIds.includes(p.id)).id;
     const was = ep(state, CURSOR).lineups[me].filter((id) => id !== gone.id);
     ep(state, CURSOR).lineups[me] = starts ? [gone.id, ...was].slice(0, 2) : was;
     if (since) since(gone);
