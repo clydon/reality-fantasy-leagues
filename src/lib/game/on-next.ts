@@ -51,7 +51,7 @@ export function comingUp({ week, starting, known, now, most = MOST }: { week: We
   const daily = dailyStreaming(week);
   const on: Coming[] = week
     .map((l) => ({ ...l, at: Date.parse(l.airAt) }))
-    .filter((l) => !l.pick?.thin && (l.pick?.kind === "competition" || l.pick?.kind === "reality") && !daily.has(l.tvmazeId))
+    .filter((l) => (l.pick?.kind === "competition" || l.pick?.kind === "reality") && !daily.has(l.tvmazeId))
     // (What's on now is still on; a drop's out all that day.)
     .filter((l) => l.at < now + WEEK && (l.binge ? l.at + 20 * HOUR : l.at + (l.runtimeMin ?? 60) * 60_000) > now)
     .map((l) => ({ tvmazeId: l.tvmazeId, name: l.name.replace(/\s*\([^)]*\)\s*$/, ""), kind: l.pick!.kind as NextKind, at: l.at, any: l.binge, starts: l.numbers.includes(1), n: l.season, art: l.art }));

@@ -7,7 +7,7 @@ import { dayOnly } from "@/lib/game/day-only";
 import { addLocalDays, eveningAt, GUIDE_DAYS, guideWeek, startOfLocalDay, type GuideCard } from "@/lib/game/guide";
 import { sameShow } from "@/lib/game/listing";
 import { alsoOn, dailyStreaming, type AlsoOnItem, type TrendingShow, type WeekListing } from "@/lib/game/tv-listings";
-import { picksIn } from "@/lib/game/tv-picks";
+import { picksIn, TRENDING_MOST } from "@/lib/game/tv-picks";
 import { hourOf } from "@/new/clock";
 import { foldSports } from "@/new/couch/where";
 import type { Couch, Home } from "@/new/data";
@@ -87,7 +87,7 @@ export function whoSays(who: Person[], one: string, many: string): string {
 }
 export const isLeague = (x: OnCard | OnLeague): x is OnLeague => "league" in x;
 
-/** How many of TV's own stand in the row, at the most: what's worth it (lib/game/tv-picks.ts), never whatever's on. */
+/** How many of TV's own stand in the row, at the most: what's worth it (lib/game/tv-picks.ts), never whatever's on. A night with one has one. */
 const WORTH = 6;
 /** Never here at all: a sport is its league's line, and the news is nobody's show. */
 const OUT = /^(sports|news)$/i;
@@ -97,7 +97,7 @@ const startsWith = (l: Pick<WeekListing, "numbers">) => l.numbers.includes(1);
 
 /** The week by day, today first; a day with nothing on isn't there. In the row, mine, then ours, each by when it's on, then what's worth it of
  *  TV's own: a competition first, reality, award shows, what's trending. `teams`: the ones somebody on the couch follows (where.ts followedHere), asked
- *  for only by somebody with a sport of their own. `trending`: streaming shows everybody's watching, which fill today where it has little on. */
+ *  for only by somebody with a sport of their own. `trending`: streaming shows everybody's in the middle of, one or two of which are tonight's too. */
 export function weekOn(h: Hub, home: Home, couch: Couch | null, listings: WeekListing[], teams: FollowedHere[] = [], trending: TrendingShow[] = [], days = GUIDE_DAYS): OnDay[] {
   const now = h.now;
   const today = startOfLocalDay(now);
@@ -150,7 +150,10 @@ export function weekOn(h: Hub, home: Home, couch: Couch | null, listings: WeekLi
     const all = (rest[offset]?.all ?? []).filter((l, i, xs) => xs.findIndex((x) => x.tvmazeId === l.tvmazeId) === i);
     const few = picksIn(all, WORTH);
     const worth = few.map(ofTv);
-    if (offset === 0) worth.push(...trending.filter((t) => isNew(t) && !few.some((l) => l.tvmazeId === t.tvmazeId)).slice(0, WORTH - few.length).map(ofTrend));
+    const room = Math.min(WORTH - few.length, TRENDING_MOST - few.filter((l) => l.pick?.kind === "trending").length);
+    // (Nor one that's on tomorrow anyway, a poster or two along.)
+    const near = new Set([...few, ...(rest[1]?.all ?? [])].map((l) => l.tvmazeId));
+    if (offset === 0) worth.push(...trending.filter((t) => isNew(t) && !near.has(t.tvmazeId)).slice(0, room).map(ofTrend));
     const thatDay = (m: Match) => m.at >= start && m.at < end;
     const leagues = leaguesOn(games.filter(thatDay), teams, h.you.id, leaguesOfMine, (l) => (h.sports?.matches ?? []).filter((m) => m.league === l && thatDay(m)).length);
     const byHour = (a: OnCard | OnLeague, b: OnCard | OnLeague) => Number(anyTime(a)) - Number(anyTime(b)) || a.at - b.at || nameIn(a).localeCompare(nameIn(b));

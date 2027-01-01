@@ -43,13 +43,21 @@ Nothing said with nothing to say; what the first screen's line has just said of 
 
 - **A day's row:** mine, then ours, then up to six of TV's own that are worth it (below). A day with nothing isn't there. It ends in **The rest of
   Wednesday**.
-- **What's worth it** (`src/lib/game/tv-picks.ts`; 2026-12-26, the user: "there's too much junk in the tv guide. We should prioritize competition,
-  reality tv, award shows, and trending shows"): competitions, then reality people follow, award shows, a holiday's own night (New Year's Eve), then
-  what's trending or a big new series, a place for each kind before a second helping of any. TVmaze says what a show is and TMDB how well known it is
-  (`tv_fame`, asked by the daily job), since TVmaze's own popularity puts a horror host's film night beside Below Deck. A day with fewer than five
-  takes smaller reality up to five, and today is filled to six with what's trending on the streaming services, out in the last ten days, which its
-  line says ("Trending on Hulu"). With no TMDB it goes by the listings alone. No show is named in the code; `tests/tv-picks.test.js` holds it to a real
-  week, and `scripts/dev-test/guide-copy.js` shows one on Home.
+- **What's worth it** (`src/lib/game/tv-picks.ts`; the user, 2026-12-26: "there's too much junk in the tv guide. We should prioritize competition,
+  reality tv, award shows, and trending shows", and 2026-12-28: "still too... irrelevant"): **only what a great many people know and are watching now.**
+  A competition or reality show that 45 people or more have rated on TMDB and that's looked up now (Below Deck 72, The Traitors 77; the ones they
+  minded, 21 and 7); a drama or comedy everybody's heard of (300, and looked up a lot), two a night at most; anything in the week's 40 most
+  watched, however new; an awards show or a holiday's countdown that's known at all. A season's first night is no reason of its own, and an old show
+  going round again is out. Competitions first, then reality, award shows, a holiday's night, what's trending, a place for each kind before a second
+  helping of any. TVmaze says what a show is and TMDB how well known it is (`tv_fame`, asked by the daily job), since TVmaze's own popularity puts a
+  horror host's film night beside Below Deck; with no TMDB it goes by the listings alone. No show is named in the code.
+  - **A thin night isn't filled up.** One worth it is one. Tonight also has up to two of what everybody's in the middle of on the streaming services,
+    out in the last ten days, which its line says ("Trending on Hulu"). A night with nothing says so on the card its row ends in ("No big shows on
+    Saturday, See all"), and the next day's posters stand beside it with their day and date before them, so they're never taken for that night's.
+  - **Judged on eight real weeks** of fall and winter, every evening name by name: set on four, tried on four others. To do it again,
+    `scripts/dev-test/tv-weeks.js`. `tests/tv-picks.test.js` holds it to two of them, and `scripts/dev-test/guide-copy.js` shows one on Home.
+  - **When it's on** ("On now", "Starts") has a strip of its own under the poster, never on it: a show's name runs right across it
+    (`src/new/ui/when-strip.tsx`).
 - **The day's list** is that row and the leagues, by the hour, so what's on at nine is one place to look; what has no hour is last, under Any time. At its
   foot one shut row, **Everything else on TV**, with how many, opens in place (open by itself with nothing over it). ‹ and › (or a swipe) are the days
   either side. No news, no daily soap, no sport's own broadcast.
