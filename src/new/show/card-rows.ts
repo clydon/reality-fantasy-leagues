@@ -1,5 +1,5 @@
 import type { GameView } from "../data";
-import { awardsOf, firstName, num, plural, playsOf, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
+import { awardsOf, firstName, num, plural, playsOf, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
 import { episodesWon } from "@/lib/game/page-parts";
 import { someNamed, teamNamed } from "@/lib/game/people-named";
 import { aheadWords } from "@/lib/game/level-split";
@@ -82,13 +82,14 @@ export function valueHead(gl: Pick<GlanceM, "design">, g: Pick<GameView, "page" 
   if (g.coop) return "Right";
   if (gl.design.goal === "alive" && g.page.facts.lives) return "Lives";
   if (g.page.facts.bank != null) return "Bank";
-  return v === "weeks" ? "Won" : v === "record" ? "W–L–T" : v === "streak" ? "In a row" : v === "worth" ? "Worth" : v === "lines" ? "Lines" : v === "calls" ? "Right" : "Points";
+  return v === "weeks" ? "Won" : v === "record" ? "Won" : v === "streak" ? "In a row" : v === "worth" ? "Worth" : v === "lines" ? "Lines" : v === "calls" ? "Right" : "Points";
 }
 
 /** Someone's standing in the last column. */
 export function valueText(gl: Pick<GlanceM, "design">, g: Pick<GameView, "page">, p: GPerson): string {
   const v = gl.design.value;
-  if (v === "record") return rec(p.record);
+  // (The games won are what orders it; who's lost and tied is on the page.)
+  if (v === "record") return `${p.record?.wins ?? 0}`;
   if (v === "worth") return money(p.value);
   // A bank is whole, as the line over it says it ("Bank 1,047").
   if (g.page.facts.bank != null) return Math.round(p.value).toLocaleString("en-US");

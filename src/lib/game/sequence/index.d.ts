@@ -216,7 +216,7 @@ export function weeks(series: SeriesEpisode[], o: { ties: "all" | "split" | "non
   points: Map<string, number>;
 };
 export function matchups(series: SeriesEpisode[], o: {
-  parts: { odd: "median" | "bye"; quiet: "skip" | "tie"; playoffs: { teams: number; rounds: number } | null };
+  parts: { odd: "median" | "bye"; quiet: "skip" | "tie"; tie?: "half" | "season"; playoffs: { teams: number; rounds: number } | null };
   start: number;
   from: number | null;
   finale: number | null;
@@ -224,11 +224,11 @@ export function matchups(series: SeriesEpisode[], o: {
   sides: string[];
   seatsAt: (k: number) => string[];
 }): {
-  weeks: { number: number; quiet: boolean; games: { a: string; b: string | null; aPoints: number; bPoints: number | null; result: "a" | "b" | "tie" | null }[] }[];
+  weeks: { number: number; quiet: boolean; games: { a: string; b: string | null; aPoints: number; bPoints: number | null; result: "a" | "b" | "tie" | null; /** Level on the episode's points, settled by the season's. */ level?: true }[] }[];
   records: Map<string, { wins: number; losses: number; ties: number; for: number; against: number }>;
   from: number | null;
   seeds: string[] | null;
-  rounds: { number: number; played: boolean; games: { a: string | null; b: string | null; aSeed: number | null; bSeed: number | null; aPoints: number | null; bPoints: number | null; winner: string | null }[] }[];
+  rounds: { number: number; played: boolean; games: { a: string | null; b: string | null; aSeed: number | null; bSeed: number | null; aPoints: number | null; bPoints: number | null; winner: string | null; level?: true }[] }[];
   alive: Set<string>;
   champion: string | null;
   tiers: Map<string, number>;

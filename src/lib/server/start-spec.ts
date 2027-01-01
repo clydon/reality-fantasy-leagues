@@ -153,7 +153,7 @@ async function againSpecOf(leagueId: string, canAsk: string[] | null, seen: numb
     const kept = (spec.ask as Record<string, unknown>[]).filter((q) => typeof q.id === "string" && canAsk.includes(q.id));
     if (kept.length) spec.ask = kept;
   }
-  return spec;
+  return Spec.newTies(spec);
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -228,6 +228,7 @@ async function startOn(user: SessionUser, seasonId: string, couchId: string | nu
   // preset carries (an Outlast's and a Weekly Lineup's did), in the game and each of its stages.
   noSideBets(spec);
   everybodyPaired(spec);
+  Spec.newTies(spec);
   // B0 (E8): your own moments, each onto the couch's copy worth 0 and its points here, for our AI to look for (own-moments.ts), once the game is made.
   const own = ownMomentsOf(body.own, spec, couch ?? (opts.sport ? null : "theirs"));
   // BACKLOG 345: a game whose picks lock game by game (a slate's Pick'em) keeps each game's own lock when it includes the week on

@@ -819,7 +819,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       {/* Opened from one of its games: that game first (lane 6 part 63). A head-to-head pick'em's week is here either way: its race and its
           games were nowhere on its own page. */}
       {sportLeague && !singleGame && (pickemWeek ? <PickemWeek seasonId={seasonId} league={sportLeague} g={wg} words={show.words} on={onGame} /> : onGame && wg.you && <OnThisGame seasonId={seasonId} league={sportLeague} g={wg} event={onGame} />)}
-      {week?.tone !== "out" && <WeekGames g={wg} words={show.words} behind={week?.tone === "behind" || week?.tone === "early"} onOpen={(pid, n) => drill.open({ kind: "matchup", playerId: pid, episode: n })} />}
+      {week?.tone !== "out" && <WeekGames g={wg} words={show.words} sport={!!sportLeague} behind={week?.tone === "behind" || week?.tone === "early"} onOpen={(pid, n) => drill.open({ kind: "matchup", playerId: pid, episode: n })} />}
       {m.inPlace === "questions" && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />}
       {m.inPlace === "twist" && twist?.next && <TwistChooser leagueId={g.leagueId} t={twist} words={show.words} />}
       {m.inPlace === "slots" && <SlotPicker g={g} seasonId={seasonId} />}

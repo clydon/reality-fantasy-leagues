@@ -18,6 +18,12 @@ const CR = jiti("../src/new/show/card-rows.ts");
 const grammar = fs.readFileSync(path.join(__dirname, "..", "src", "lib", "game", "game-page", "grammar.ts"), "utf8");
 const MAIN = [...grammar.match(/export type MainBlock =([^;]+);/)[1].matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
 
+test("a record is said one way everywhere: the word before every number, a tie only where there's been one", () => {
+  assert.equal(G.recordWords({ wins: 3, losses: 1, ties: 6 }), "Won 3 · Lost 1 · Tied 6");
+  assert.equal(G.recordWords({ wins: 3, losses: 0, ties: 0 }), "Won 3 · Lost 0");
+  assert.equal(G.recordWords(null), "Won 0 · Lost 0");
+});
+
 test("a number as the page says it: thousands grouped, a true minus, quarters exact, anything finer to one place (lane 6 part 28)", () => {
   // The race already said "1,114"; the plate and the grid said "1113.8" beside it.
   assert.equal(G.num(1113.8), "1,113.8");
@@ -132,7 +138,7 @@ test("the card opened is one list: everyone once, in the order that wins, each w
   };
   assert.equal(list("lives").head, "Lives");
   assert.ok(list("lives").groups[0].rows.every((r) => r.lives), "a pool on lives shows its hearts, never a streak");
-  assert.equal(list("matchup").head, "W–L–T");
+  assert.equal(list("matchup").head, "Won");
   assert.ok(list("matchup").groups[0].rows.every((r) => /^(beat|lost to|tied) |^sat it out$/.test(r.words ?? "")), "each row says whom they played");
   assert.ok(list("race").groups[0].rows.every((r) => r.share >= 0 && r.share <= 1), "a race's row says how far along");
 });

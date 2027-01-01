@@ -248,6 +248,7 @@ const WORDS = {
   'score.saves': { what: "co-op's night saved by (score.lives: the couch's lives together)", values: { one: 'one right answer among you', third: 'a third of those who answered', most: 'most of those who answered', all: 'all of you' } },
   'rank.odd': { what: 'head to head with an odd number', values: { median: 'the one left out plays the median', bye: 'sits out' } },
   'rank.quiet': { what: 'a head-to-head night nobody scores', values: { skip: 'skipped', tie: 'a tie' } },
+  'rank.tie': { what: 'a level game', values: { half: 'half a win each', season: 'to more points this season' } },
   'rank.teams.made': { what: 'teams of players (rank.teams: { of: 2 to 6 })', values: { draw: 'drawn at random', choose: 'chosen' }, screens: ['choose'] },
   'rank.teams.score': { what: "a team's points", values: { sum: "its members' sum", mean: 'their mean' } },
   'rank.teams.unplaced': { what: 'someone on no team', values: { smallest: 'goes onto the smallest', none: 'stays on none' } },

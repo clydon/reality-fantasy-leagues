@@ -93,6 +93,7 @@ import { outbox, takenOut, useOutbox } from "../outbox";
 import { GameChips, YoursPanel, type ShelfDoor } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { sideAhead, tableAtMoment } from "@/lib/sports/moment-table";
+import { recordSaid } from "@/lib/game/h2h/match";
 import { catsLead, matchHere, matchLead, matchNow, recordStarts, recordWords, stakeWords, tallyWords, weekRace, weeksSeason } from "@/lib/sports/game-glance";
 import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
@@ -1879,7 +1880,6 @@ function MatchHere({ g, episode = null, held = false, seasonId = null, watching 
   const lastStart = (slate?.games ?? []).map((x) => x.startsAt).filter((x): x is string => !!x).sort().at(-1) ?? null;
   // Its last game begun before today: the week is over and its results wait (held at your mark), so no day to say.
   const ended = !!lastStart && dayOf(lastStart, now) !== "Today" && Date.parse(lastStart) < now;
-  const rec = (r: (typeof g.table)[number]) => (r.record ? `${r.record.wins}–${r.record.losses}${r.record.ties ? `–${r.record.ties}` : ""}` : "");
   const l = m.match?.last;
   const done = !held && !mv.right && l && l.episode === episode && l.points != null && l.theirs != null ? { you: l.points, them: l.theirs, round: l.round } : null;
   const themId = done ? mv.last!.opponent : (mv.next?.opponent ?? null);
@@ -1889,7 +1889,7 @@ function MatchHere({ g, episode = null, held = false, seasonId = null, watching 
   const live = done ?? m.live;
   const po = mv.playoffs;
   const titled = po?.seeds && m.match?.out ? po.seeds.map((id) => g.table.find((r) => r.playerId === id)?.name.split(" ")[0]).filter(Boolean) : [];
-  const recordOf = (r: (typeof g.table)[number]) => (r.record ? `${r.record.wins} ${r.record.wins === 1 ? "win" : "wins"}, ${r.record.losses} ${r.record.losses === 1 ? "loss" : "losses"}${r.record.ties ? `, ${r.record.ties} tied` : ""}` : "");
+  const recordOf = (r: (typeof g.table)[number]) => (r.record ? recordSaid({ won: r.record.wins, lost: r.record.losses, tied: r.record.ties }) : "");
   return (
     <div data-sport-card-match className="pointer-events-none relative">
       {/* No place before any week is decided (lane 6 part 51: "1st of 4 · 0 wins, 0 losses"); then when the record starts, the first
@@ -1925,7 +1925,7 @@ function MatchHere({ g, episode = null, held = false, seasonId = null, watching 
               <li key={r.playerId} className={`flex items-center gap-2.5 py-1.5 text-row ${r.you ? "font-bold" : ""}`}>
                 <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
                 <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>
-                <span className="type-num tabular-nums">{pts == null ? rec(r) : fmt(pts)}</span>
+                {pts == null ? <span className="text-detail font-normal text-muted-foreground">{recordOf(r)}</span> : <span className="type-num tabular-nums">{fmt(pts)}</span>}
               </li>
             ))}
           </ol>
@@ -1940,7 +1940,7 @@ function MatchHere({ g, episode = null, held = false, seasonId = null, watching 
           <li key={r.playerId} className={`flex items-center gap-2.5 py-1 text-detail ${r.you ? "font-bold" : ""}`}>
             <span className="type-num w-6 text-muted-foreground">{decided(g.table) ? r.place : ""}</span>
             <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>
-            <span className="type-num tabular-nums">{rec(r)}</span>
+            <span className="tabular-nums">{recordOf(r)}</span>
           </li>
         ))}
       </ol>

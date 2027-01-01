@@ -1380,12 +1380,13 @@ function matchupRules(s, w) {
   const asks = questionsGame(s);
   // A11 part 5: between teams of players, the teams play each other (their points the teams', teamRules).
   const teams = !!teamParts(s);
+  const level = (what) => (h.tie === 'season' ? `goes to whoever has more ${what} this season (still level on those, it's a tie, half a win each)` : 'is a tie (half a win)');
   const out = [teams
-    ? `Each ${w.part} your team plays another head to head, every team in turn: more points that ${w.part} wins it, and the same points is a tie (half a win).`
+    ? `Each ${w.part} your team plays another head to head, every team in turn: more points that ${w.part} wins it, and the same points ${level('points')}.`
     : asks && s.ask.every((q) => q && q.points === 1) && !bankOf(s)
       // Lane 6 part 52: picks each worth a point (the Head-to-head pick'em, state-logic.js MatchupLogic.byRight) are counted, never "points".
-      ? `Each ${w.part} you play one of the others head to head, everyone in turn: more picks right that ${w.part} wins it, and the same number is a tie (half a win).`
-      : `Each ${w.part} you play one of the others head to head, everyone in turn: more points that ${w.part} wins it, and the same points is a tie (half a win).`];
+      ? `Each ${w.part} you play one of the others head to head, everyone in turn: more picks right that ${w.part} wins it, and the same number ${level('picks right')}.`
+      : `Each ${w.part} you play one of the others head to head, everyone in turn: more points that ${w.part} wins it, and the same points ${level('points')}.`];
   if (asks) {
     // Only what this game asks: a question over more than one episode (a run, a phase), or about the whole game.
     const longer = s.ask.some((q) => q.asked !== 'once' && !livesQuestion(q));
@@ -1400,7 +1401,7 @@ function matchupRules(s, w) {
   out.push('The standings: the most wins (a tie is half), then the most points.');
   if (h.playoffs) {
     const p = h.playoffs;
-    out.push(playoffRule(p, w, teams, 'whoever wins goes through; a tie goes to the better seed'));
+    out.push(playoffRule(p, w, teams, h.tie === 'season' ? 'whoever wins goes through; a tie goes to whoever has more points this season, then the better seed' : 'whoever wins goes through; a tie goes to the better seed'));
     out.push(finalRule(p));
   } else {
     out.push('Most wins at the end wins.');

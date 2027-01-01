@@ -10,7 +10,7 @@ import type { WaiverMove, WaiverWeek } from "@/lib/game/waiver-view";
 import { epName } from "@/lib/game/show-words";
 import { LEVEL_WORDS } from "@/lib/game/playoff-runs";
 import type { GameView } from "@/lib/game/game-view";
-import { firstName, glanceOf, num, ord, playsOf, plural, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
+import { firstName, glanceOf, num, ord, playsOf, plural, recordWords, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
 import { lockTime } from "../clock";
 import { draftAct, setGroupSlot, useGameQuestions, type LeagueRoles, type LeagueTwist } from "../data";
 import { NavLink } from "../nav";
@@ -161,7 +161,7 @@ export function championsOf(wg: GameView, gl: GlanceM): Champs {
     const wp = fin.winner === fin.a ? fin.aPoints : fin.bPoints;
     const lp = fin.winner === fin.a ? fin.bPoints : fin.aPoints;
     const semis = (b[b.length - 2]?.games ?? []).map((g) => by(g.winner === g.a ? g.b : g.a)).filter((p): p is GPerson => !!p);
-    const podium: [number, GPerson[], string][] = [[1, [champ], `Champion · ${rec(champ.record)}`]];
+    const podium: [number, GPerson[], string][] = [[1, [champ], `Champion · ${recordWords(champ.record)}`]];
     if (loser) podium.push([2, [loser], `Lost the final, ${num(lp ?? 0)} to ${num(wp ?? 0)}`]);
     if (semis.length) podium.push([3, semis, "Out in the semifinals"]);
     return { list: [champ], podium };
@@ -508,7 +508,7 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
     const bot = Math.max(1, ...mine.map((v) => Math.max(0, -v)));
     return (
       <section data-your-season className={box}>
-        {head(`${whose} · ${placeWords(you)} · ${rec(you.record)}`, you.you ? exitOf(wg, gl) : null)}
+        {head(`${whose} · ${placeWords(you)} · ${recordWords(you.record)}`, you.you ? exitOf(wg, gl) : null)}
         <div className="mt-3 flex items-stretch gap-[3px]" role="img" aria-label={`Your points each episode: ${mine.map(signed).join(", ")}`}>
           {mine.map((p, i) => (
             <span key={i} className="flex min-w-0 flex-1 flex-col items-center">

@@ -268,7 +268,7 @@ const WINS = [
     apply: (s, d, pg) => {
       const len = lengthOf(s, pg);
       const playoffs = len && len >= 6 && (!pg.couch || pg.couch >= 4) && d.chance(0.5) ? { teams: pg.couch && pg.couch < 6 ? 2 : 4 } : null;
-      return { ...s, rank: { by: 'matchups', ...(playoffs ? { playoffs } : {}) } };
+      return { ...s, rank: { by: 'matchups', tie: schema.NEW_TIE, ...(playoffs ? { playoffs } : {}) } };
     },
     seen: (s) => isObj(s.rank) && s.rank.by === 'matchups',
   },

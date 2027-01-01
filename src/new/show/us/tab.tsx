@@ -23,6 +23,7 @@ import { Avatar } from "../../ui/bars";
 import { PushedPage, usePushedPage } from "../../ui/page";
 import { gameLine } from "../board";
 import { IfYouLike } from "../if-you-like";
+import { hasTile } from "../matchup/small";
 import { latestSeen, quickName } from "../night";
 import { oneGame } from "../this-week";
 import { episodesOf, seasonOver, type ShowData } from "../use-show";
@@ -129,7 +130,8 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
   /** The finished games come a page at a time, newest first: the next one, where an episode is further back than what's here. */
   const older = archive.hasNextPage && !archive.isFetchingNextPage ? (archive.data?.pages.at(-1)?.next ?? null) : null;
   const endedLine = (a: ArchivedGame): OnLine => ({ id: a.leagueId, name: quickName(a.name), says: a.wonTogether ?? sayHow(resultWords(a), byWords(a.wonBy)), href: paths.gamePage(seasonId, a.leagueId) });
-  const counts = new Set(table.filter((g) => !g.over && g.through === seen).map((g) => g.leagueId));
+  // (A head to head has who you've got next there, and no column of numbers.)
+  const counts = new Set(table.filter((g) => !g.over && g.through === seen && !hasTile(g)).map((g) => g.leagueId));
   // (What the numbers down its right side are: the last episode's, or what everybody finished on.)
   const finals = new Set(together.filter((g) => g.over && counting(g)).map((g) => g.leagueId));
   const groups = [

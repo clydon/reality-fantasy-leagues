@@ -10,6 +10,9 @@ import { episodeRecapWins, tribeAtEpisode } from "./episode-recap";
 import { partName } from "./part-words";
 import { calledOf } from "./cast-name.js";
 import { shownGroups } from "./one-group";
+import { h2hNight } from "./h2h/read";
+import type { DuelNight } from "./h2h/match";
+import { canStillSet } from "./still-to-watch";
 import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } from "./game-view";
 import { rec, recordWords } from "./glance";
 import type { OnTeam } from "./out-words";
@@ -546,6 +549,8 @@ export interface RevealPart {
   game: RevealGame | null;
   predictions: RevealGame | null;
   table: RevealTable;
+  /** Head to head between two lineups on a show: the episode's game whole, as the game's own page has it (h2h/read.ts h2hNight). */
+  duel?: DuelNight;
   /** The game's end, when this episode ended it (lane 6 part 46: best ball's last week said "Still 1st" as Ann won the season):
    *  seasonEndWords' ("You won the season", "Bo won the season · you finished 3rd"); null otherwise. (`ended`, below, is a game over
    *  before this episode.) */
@@ -635,8 +640,9 @@ export interface RevealSheet {
 }
 
 /** `waits`: over as far as this seat has seen, but someone in it still has episodes to watch that can move it (still-to-watch.ts): the
- *  night says where it left you, never that anyone won. */
-export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: number, userOf: UserOf, sheet?: RevealSheet, waits = false): RevealPart | null {
+ *  night says where it left you, never that anyone won. `marks`: how far everybody in a head to head has watched (own-pace-seats.ts
+ *  paceMarks): a game isn't a win until both have. */
+export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: number, userOf: UserOf, sheet?: RevealSheet, waits = false, marks?: ReadonlyMap<string, number> | null): RevealPart | null {
   const after = StateLogic.GhostLogic.viewFor(full, me, n);
   const ep = after.episodes.find((e) => e.number === n && !e.resultsHidden);
   if (!ep || !StateLogic.episodeHasResults(ep)) return null;
@@ -932,6 +938,16 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     // The week that ended the season says how it ended (lane 6 part 46), never "Still 3rd" as if more were to come.
     if (match && nowView.over) match = { ...match, season: seasonEndWords(now.map((r) => ({ name: r.name, place: r.place, you: r.you, record: r.record ?? null }))) };
   }
+  // (Who left is all an early one knows: nobody's night is scored yet. You've watched it, or this wouldn't be open.)
+  const duo = stage === "final" && !ended ? h2hNight(after, { me, castWeeks: null, canChange: (id, e) => (id === me ? false : canStillSet(full, marks, id, e)) }, n) : null;
+  const duel: DuelNight | null = duo && {
+    ...duo,
+    seats: now.map((r) => ({ id: r.playerId, name: first(r.name), face: r.userId ?? r.playerId, bot: r.bot })),
+    cast: [...new Set([duo.match.a, duo.match.b].flatMap((s) => [...(s?.starters ?? []), ...(s?.bench ?? [])].map((l) => l.id)))].flatMap((id) => {
+      const c = after.castaways.find((x) => x.id === id);
+      return c ? [{ id, name: calledOf(c), photo: publicMediaSrc(c.photoUrl) }] : [];
+    }),
+  };
   // Any game this episode ended, the same (lane 6 part 46: best ball's last week, "Still 1st" as Ann won it).
   const seasonEnd = nowView.over && !wasView.over ? seasonEndWords(now.map((r) => ({ name: r.name, place: r.place, you: r.you, record: r.record ?? null }))) : null;
   const at = (rows: TableRow[], id: string) => rows.find((r) => r.playerId === id);
@@ -1015,7 +1031,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   const out = outsOf(after, ep).map((o) => (team.has(o.id) || lost.has(o.name) ? { ...o, mine: true, ...(ended ? {} : { on: [{ game: game.name || game.gameName, ...(sat.has(o.name) ? { bench: true } : {}) }] }) } : o));
   const back = backsOf(after, ep).back?.map((b) => (team.has(b.id) ? { ...b, mine: true } : b));
   const roto = nowView.categories?.by === "roto" ? rotoPlaces(nowView.categories, wasView.categories ?? null, me) : [];
-  return { ...(roto.length ? { roto } : {}), leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, ...(back ? { back } : {}), happened: happenedIn(after, ep), lineup, game: part, predictions, table, match, seasonEnd, night: night?.night ?? null, name: game.name || game.gameName, ...(note ? { note } : {}), ...(moved.length ? { moved } : {}), ...(goals ? { goals } : {}), ...(stages.length > 1 ? { stages } : {}), ...(ended ? { ended } : {}), ...(!part && sheet?.answers?.length ? { answers: sheet.answers } : {}) };
+  return { ...(roto.length ? { roto } : {}), leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, ...(back ? { back } : {}), happened: happenedIn(after, ep), lineup, game: part, predictions, table, match, ...(duel ? { duel } : {}), seasonEnd, night: night?.night ?? null, name: game.name || game.gameName, ...(note ? { note } : {}), ...(moved.length ? { moved } : {}), ...(goals ? { goals } : {}), ...(stages.length > 1 ? { stages } : {}), ...(ended ? { ended } : {}), ...(!part && sheet?.answers?.length ? { answers: sheet.answers } : {}) };
 }
 
 /** Episodes won by each seat, as the table's numbers before and after the episode (StateLogic.computeScores' weeks.won). */
@@ -1255,6 +1271,7 @@ export interface RevealSlide {
   game: RevealPart["game"];
   table: RevealTable | null;
   match?: RevealPart["match"];
+  duel?: DuelNight;
   seasonEnd?: string | null;
   /** Roto (lane 6 part 61): your place in each category, and the week before's. */
   roto?: { stat: string; place: number; was: number | null; of: number }[];
@@ -1285,6 +1302,7 @@ export function slidesOf(parts: RevealPart[]): RevealSlide[] {
       game: p.game ?? stage?.game ?? null,
       table,
       match: p.match ?? null,
+      ...(p.duel ? { duel: p.duel } : {}),
       seasonEnd: p.seasonEnd ?? null,
       ...(p.roto ? { roto: p.roto } : {}),
       night: p.night ?? null,
@@ -1385,7 +1403,7 @@ export function teamNightWords(
   // Head to head ranks by its record, so a night without a game of yours says that, never a gap in points ("1 point behind Riley in 5th"
   // over a ladder of records: lane 7 part 18).
   const [won, lost0, tied0] = (me.record ?? "").split("–").map(Number);
-  const facts = me.record ? [[`${won} ${won === 1 ? "win" : "wins"}`, `${lost0} ${lost0 === 1 ? "loss" : "losses"}`, tied0 ? `${tied0} ${tied0 === 1 ? "tie" : "ties"}` : null].filter(Boolean).join(", ")] : gap.split(" · ").filter((x) => !(t.unit === "bank" && /^Bank /.test(x))).map((x) => x.replace(/^With /, "level with "));
+  const facts = me.record ? [recordWords({ wins: won, losses: lost0, ties: tied0 ?? 0 })] : gap.split(" · ").filter((x) => !(t.unit === "bank" && /^Bank /.test(x))).map((x) => x.replace(/^With /, "level with "));
   return { head, body: [first, ...facts].filter(Boolean).slice(0, 2).join(" · ") };
 }
 /** Head to head by points: your bench's best would have won the matchup you didn't, said as that, and null when it wouldn't have (or there was

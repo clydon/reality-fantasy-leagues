@@ -13,7 +13,7 @@ import { kindOf, locksByGame, nextSpan, spanChoices, spanEnds, spanName, type Sp
 
 export { locksByGame };
 import type { LeagueState } from "@/lib/game/types";
-import { MAX_BENCH, MAX_STARTERS, MAX_TEAM, NO_WAIVERS, waiversFit } from "@/lib/game/game-spec/index.js";
+import { MAX_BENCH, MAX_STARTERS, MAX_TEAM, newTies, NO_WAIVERS, waiversFit } from "@/lib/game/game-spec/index.js";
 import type { GameSpec, Question, SpecContext } from "@/lib/game/game-spec/index.js";
 import { chosenQuestions, questionChoices, type QuestionChoice } from "@/lib/game/question-choices";
 import { contextOf, questionBook } from "./answers";
@@ -802,6 +802,7 @@ export async function startGame(
         if (stillIn && each >= 1 && each < (spec.get.each || 4)) spec.get = { ...spec.get, each };
       }
       if (kept && opts.again?.key === choice.key) Object.assign(spec, againParts(StateLogic.gameOf({ settings: kept } as LeagueState), spec));
+      newTies(spec);
       if (sheet) {
         // A game of questions (step A4 part 2): nothing held, scored by its own questions, each one data settles (the show's ctx:
         // setGame refuses a game's own questions without it).

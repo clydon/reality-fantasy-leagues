@@ -579,6 +579,7 @@ function baseSpec(given, span, pg, moment) {
   if (fitted) Object.defineProperty(s, '__fitted', { value: fitted, enumerable: false });
   // No new game has side bets (BACKLOG 607), whatever its preset carried.
   noSideBets(s);
+  S.newTies(s);
   if (Array.isArray(s.stages)) {
     // A game in stages starts its first stage from the span's start.
     const first = s.stages[0];
@@ -983,7 +984,7 @@ const bankBonus = (s) => (isObj(s) && isObj(s.score) && isObj(s.score.bank) && i
 /** A bet that can be split between two picks: a stake on a person or group at a fixed payout of more than 1.5 (its split half a times
  *  less, still more than 1). */
 const splittable = (q) => isObj(q) && q.wager !== undefined && ['person', 'group'].includes(q.answer) && (q.pick === undefined || q.pick === 1) && S.oddsTimes(q) !== null && S.oddsTimes(q) - 0.5 > 1;
-const plainRank = (s) => dropRank(s.rank, 'by', 'race', 'cut', 'playoffs', 'odd', 'quiet', 'ties', 'oneLeft', 'allOut');
+const plainRank = (s) => dropRank(s.rank, 'by', 'race', 'cut', 'playoffs', 'odd', 'quiet', 'tie', 'ties', 'oneLeft', 'allOut');
 
 /**
  * Every change. Each: its id, row, name, line (its effect, in plain words), an icon word, whether it fits this game (null, or why
@@ -1075,7 +1076,7 @@ const CHANGES = [
       // A final for a game to the season's end (the head-to-head league's), or one four episodes long or more.
       const len = lengthOf(s, pg);
       const long = toEnd(s) || (len && len >= 4);
-      return { ...s, rank: { ...plainRank(s), by: 'matchups', ...(long && (!couchOf(pg) || couchOf(pg) >= 4) ? { playoffs: { teams: 2 } } : {}) } };
+      return { ...s, rank: { ...plainRank(s), by: 'matchups', tie: S.NEW_TIE, ...(long && (!couchOf(pg) || couchOf(pg) >= 4) ? { playoffs: { teams: 2 } } : {}) } };
     },
     controls: [
       chips('playoffs', 'A final at the end', [[0, 'None'], [2, 'Top 2'], [4, 'Top 4'], [6, 'Top 6'], [8, 'Top 8']], { min: 2, max: S.MAX_PLAYOFF_TEAMS }, 0, {
@@ -1094,6 +1095,8 @@ const CHANGES = [
       }, true),
       segment('odd', 'An odd number of you', 'rank.odd', [['median', 'Play the middle score', "Whoever's left over plays everyone's middle score"], ['bye', 'A bye', 'They sit the week out']], S.MATCHUPS.odd, { ...field('rank.odd', S.MATCHUPS.odd), when: (s, pg) => !seatsOf(pg) || (isObj(s.rank) && isObj(s.rank.teams) ? s.rank.teams.of : seatsOf(pg)) % 2 === 1 }, true),
       segment('quiet', 'A night nobody scores', 'rank.quiet', [['skip', 'Counts for nobody'], ['tie', 'Everyone ties']], S.MATCHUPS.quiet, field('rank.quiet', S.MATCHUPS.quiet), true),
+      // Said either way: a league that says nothing is one from before the dial, half a win each.
+      segment('tie', 'A tie', 'rank.tie', [['season', 'More this season', 'It goes to whoever has more points this season'], ['half', 'Half a win', 'Half each']], S.NEW_TIE, field('rank.tie', S.MATCHUPS.tie), true),
     ],
   },
   {

@@ -8,10 +8,11 @@ import { aloneEnd, endHowOf, firstNightWords, leadOf, leadWords, lifeWords, matc
 import { asksWords as asksOf, isBank } from "@/lib/game/first-night";
 import { nextCut } from "@/lib/game/game-twists";
 import { cutRule, cutSide } from "@/lib/game/cut-stand";
-import { num, signed } from "@/lib/game/glance";
+import { num, recordWords, signed } from "@/lib/game/glance";
 import { playoffRun, runWords, wonFinal } from "@/lib/game/playoff-runs";
 import { teamEpisodeBreakdown } from "@/lib/game/team-episode-breakdown";
 import { draftState, type LiveResult } from "@/lib/game/live-results";
+import { othersCanSet, withoutLineups } from "@/lib/game/still-to-watch";
 import { groupTag } from "@/lib/game/page-season";
 import { finaleNeed } from "@/lib/game/finale-need";
 import { bountyRows, goalCounts, goalsOf, ruleLine, seasonChanges, stageTrack, type GoalRow, type MovedRow, type StageStep } from "@/lib/game/slide-rows";
@@ -27,6 +28,7 @@ import { leagueCalls } from "./calls";
 import { groupColors } from "./desk-cast";
 import { groupsAt, scoreBook } from "./live-results";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
+import { paceMarks, type MarkMemo } from "./own-pace-seats";
 import { seasonSchedules } from "./schedule";
 import { readDeal } from "./secret-roles";
 import { stampAirTimes } from "./air-times";
@@ -83,7 +85,7 @@ export interface LiveDoor {
   bars: "leader" | "finish" | null;
   to?: number | null;
   cut?: { after: number; going: string[] } | null;
-  tonight?: { vs: string | null; bye: number | null } | null;
+  tonight?: { vs: string | null; bye: number | null; /** The two of you so far; null while who they started isn't this person's to see. */ score?: { you: number; them: number } | null } | null;
   /** Head to head's final tonight, played without you (lane 7 part 11): its two and their points so far, for the row's people. */
   final?: { playerId: string; userId: string | null; name: string; points: number }[] | null;
   teams?: { id: string; place: number; points: number; you: boolean; seats: string[] }[] | null;
@@ -232,8 +234,9 @@ function tonightOf(rows: TableRow[], picture: Extract<LiveGamePicture, { kind: "
   });
 }
 
-/** Each game's own picture on its card, from the draft of tonight. */
-function pictureOf(draft: LeagueState, n: number, rows: TableRow[], over = false): LiveGamePicture | null {
+const NOBODY: ReadonlySet<string> = new Set();
+/** Each game's own picture on its card, from the draft of tonight. `sealed`: whose lineup isn't locked, so it's left out. */
+function pictureOf(draft: LeagueState, n: number, rows: TableRow[], over = false, sealed: ReadonlySet<string> = NOBODY): LiveGamePicture | null {
   const pieces = StateLogic.piecesOf(draft);
   const ep = (draft.episodes ?? []).find((e) => e.number === n) ?? null;
   const nameOf = (id: string) => draft.castaways.find((c) => c.id === id)?.name ?? "";
@@ -245,7 +248,7 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[], over = false
     if (!ep) return null;
     return {
       kind: "lineup",
-      players: rows.map((r) => {
+      players: rows.filter((r) => !sealed.has(r.playerId)).map((r) => {
         const b = teamEpisodeBreakdown(draft, ep.id, r.playerId);
         const face = (l: (typeof b.started)[number]) => {
           const cap = b.captain === l.c.id && b.captainTimes !== 1 ? { captain: b.captainTimes } : {};
@@ -426,7 +429,7 @@ function firstNight(leadId: ModuleId, x: { draft: LeagueState; season: TableRow[
  *  in stages' stage tonight, named before the fact ("New draft · 2.5 points behind Riley"). `view`: the league as you've seen it, through
  *  the episode before this one: what's settled (whether it's over, how far each seat went, who's next) is read there, never in tonight's
  *  draft, where the first moment scored read as the final's result (lane 7 part 11: "Jordan won" 15 minutes into it). */
-function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n: number, coop: { lives: number; result: "won" | "lost" | null } | null = null, byCalls = false, stage: string | null = null, seasonLast: number | null = null, before: TableRow[] = season, picks: Extract<LiveGamePicture, { kind: "picks" }>["picks"] | null = null, stuck: Set<string> | null = null, bounds: { swing: number | null; calls: number } | null = null): Pick<LiveGame, "lead" | "life"> & { door: LiveDoor } {
+function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n: number, coop: { lives: number; result: "won" | "lost" | null } | null = null, byCalls = false, stage: string | null = null, seasonLast: number | null = null, before: TableRow[] = season, picks: Extract<LiveGamePicture, { kind: "picks" }>["picks"] | null = null, stuck: Set<string> | null = null, bounds: { swing: number | null; calls: number } | null = null, sealed: ReadonlySet<string> = NOBODY): Pick<LiveGame, "lead" | "life"> & { door: LiveDoor } {
   const page = compileGame(StateLogic.gameOf(draft) as unknown as Record<string, unknown>);
   const leadId = leadOf(page);
   const outIds = new Set(season.filter((r) => r.outAt != null || r.lives === 0).map((r) => r.playerId));
@@ -445,18 +448,20 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
     const tonight = played ?? (seen.next && seen.next.episode === n ? seen.next : null);
     match = matchOf(seen, seat, nameOf);
     if (tonight?.opponent && match) {
-      live = { you: played?.points ?? 0, them: played?.against ?? 0 };
+      // (Theirs isn't locked: who you play, and no score for them.)
+      live = sealed.has(tonight.opponent) ? null : { you: played?.points ?? 0, them: played?.against ?? 0 };
       match = { ...match, next: nameOf(tonight.opponent), round: tonight.round != null && mv.playoffs ? roundName(tonight.round, mv.playoffs.rounds) : null };
-      if (mv.playoffs && tonight.round === mv.playoffs.rounds) inFinal = { vs: nameOf(tonight.opponent) ?? "", ...live };
+      if (live && mv.playoffs && tonight.round === mv.playoffs.rounds) inFinal = { vs: nameOf(tonight.opponent) ?? "", ...live };
     }
     // The final being played: its two and their points so far, on the ladder for everyone and in the row of whoever's out of it ("The
     // final: Alex 3, Jordan 1.5").
     const po = mv.playoffs;
     const fin = po && po.bracket.length === po.rounds ? po.bracket[po.rounds - 1] : null;
     const g = fin?.episode === n ? fin.games[0] : null;
+    const hid = [g?.a, g?.b].some((id) => id && sealed.has(id));
     const [a, b] = [g?.a, g?.b].map((id) => (id ? (nameOf(id)?.split(" ")[0] ?? null) : null));
-    if (match?.out && g && a && b) finalNow = fin!.played ? `The final: ${a} ${num(g.aPoints ?? 0)}, ${b} ${num(g.bPoints ?? 0)}` : `The final: ${a} and ${b}`;
-    const two = g && a && b ? ([[g.a!, g.aPoints], [g.b!, g.bPoints]] as const).map(([id, points]) => ({ row: season.find((r) => r.playerId === id), points: points ?? 0 })) : [];
+    if (match?.out && g && a && b) finalNow = fin!.played && !hid ? `The final: ${a} ${num(g.aPoints ?? 0)}, ${b} ${num(g.bPoints ?? 0)}` : `The final: ${a} and ${b}`;
+    const two = g && a && b && !hid ? ([[g.a!, g.aPoints], [g.b!, g.bPoints]] as const).map(([id, points]) => ({ row: season.find((r) => r.playerId === id), points: points ?? 0 })) : [];
     if (two.length && two.every((t) => t.row)) final = two.map((t) => ({ playerId: t.row!.playerId, userId: t.row!.userId, name: t.row!.name, points: t.points }));
   }
   // A cut to come (a guillotine): your side of it after tonight's episode, as the page's plate says it ("At risk · 1 point from safe").
@@ -509,13 +514,13 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
     bars: leadId === "race" ? "finish" : bank || leadId === "head-to-head" || leadId === "weeks-won" || leadId === "worth" ? null : "leader",
     to: leadId === "race" ? (page.facts.raceTo ?? null) : null,
     cut: stand && coming?.after != null ? { after: coming.after, going: stand.going } : null,
-    tonight: mv && seat ? { vs: match?.next ?? null, bye: match?.bye ?? null } : null,
+    tonight: mv && seat ? { vs: match?.next ?? null, bye: match?.bye ?? null, ...(match?.next ? { score: live } : {}) } : null,
     final: match?.out && final.length ? final : null,
     teams: leadId === "teams" && sides.size ? [...sides.values()].sort((a, b) => a.place - b.place || b.points - a.points) : null,
   };
   // Each row's number in the unit where it isn't points, as the slide's ladder says it ("2–0–2", "4 won", "$180").
   const shown = (r: TableRow): string | undefined =>
-    leadId === "head-to-head" ? `${r.record?.wins ?? 0}–${r.record?.losses ?? 0}–${r.record?.ties ?? 0}` : weeksWon ? `${weeksWon.get(r.playerId) ?? 0} won` : bank ? Math.round(r.total).toLocaleString("en-US") : leadId === "worth" ? `$${(Math.round(r.total * 10) / 10).toLocaleString("en-US")}` : undefined;
+    leadId === "head-to-head" ? recordWords(r.record) : weeksWon ? `${weeksWon.get(r.playerId) ?? 0} won` : bank ? Math.round(r.total).toLocaleString("en-US") : leadId === "worth" ? `$${(Math.round(r.total * 10) / 10).toLocaleString("en-US")}` : undefined;
   const ran = (r: TableRow) => {
     const run = seen ? playoffRun(seen.playoffs, r.side?.id ?? r.playerId) : null;
     // Tonight's points in the final beside it: what puts one over the other so far (the check: two rows "In the final", 1st and 2nd).
@@ -674,13 +679,31 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       })
     )
   );
+  // How far everybody in a head to head has watched: who can still change who they start tonight (docs/design-round/h2h-spec.md).
+  const memo: MarkMemo = new Map();
+  const marks = new Map(
+    await Promise.all(
+      leagues.map(async (l) => {
+        const st = StateLogic.migrateLeagueState(structuredClone(states.get(l.id))) as LeagueState;
+        return [l.id, StateLogic.MatchupLogic.on(st) && StateLogic.piecesOf(st).hasActiveRoster ? await paceMarks(l.id, st, pool, memo).catch(() => new Map<string, number>()) : null] as const;
+      })
+    )
+  );
   const yours: Record<string, number> = {};
   const moved: Record<string, Record<string, number>> = {};
   const games = leagues.map((l, i): LiveGame => {
     const state = StateLogic.StageLogic.withWalk(StateLogic.migrateLeagueState(structuredClone(states.get(l.id))), walks.get(l.id) ?? null);
     // As you've seen it: through the episode before this one (tonight's research, if it's in, stays out of your copy).
     const out = outside.get(l.id) ?? null;
-    const seenView = StateLogic.GhostLogic.viewFor(state, l.player_id, n - 1);
+    const copy = StateLogic.GhostLogic.viewFor(state, l.player_id, n - 1) as LeagueState;
+    // Who somebody else starts tonight is theirs till it locks: as it airs, and head to head till they've started watching too.
+    const airs = copy.episodes.find((e) => e.number === n)?.airsAt;
+    const early = !!airs && Date.parse(airs) > Date.now();
+    const pace = marks.get(l.id);
+    const sealed = new Set(
+      StateLogic.piecesOf(copy).hasActiveRoster ? copy.players.filter((p) => p.id !== l.player_id && (early || (!!pace && othersCanSet(state, pace, l.player_id, p.id, n) !== false))).map((p) => p.id) : []
+    );
+    const seenView = withoutLineups(copy, n, sealed);
     const view = out?.read.lines ? StateLogic.AnswerLogic.withLines(seenView, out.read.lines) : seenView;
     // A lineup is the night's (Round 2i's card): its table ranks tonight's lineups; the rest rank the season. The same for the
     // draft without a result, so what a result is worth to you compares like with like (it compared tonight with the season: -88).
@@ -689,7 +712,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       const graded = StateLogic.piecesOf(draft).hasQuestions ? StateLogic.AnswerLogic.grade(draft, answersOf(l.id), { ...StateLogic.AnswerLogic.facts(draft), ...serverKnows.get(l.id) }).points : null;
       const t = tableOf(draft, l.player_id, userOf(l.id), graded ? (pid: string) => graded.get(pid) ?? 0 : out?.read.right);
       const sd = stageView ? stageOn(with_) : null;
-      const picture = sd ? pictureOf(sd, n, tableOf(sd, l.player_id, userOf(l.id))) : pictureOf(draft, n, t, StateLogic.gameOver(view));
+      const picture = sd ? pictureOf(sd, n, tableOf(sd, l.player_id, userOf(l.id)), false, early ? new Set(sd.players.filter((p) => p.id !== l.player_id).map((p) => p.id)) : NOBODY) : pictureOf(draft, n, t, StateLogic.gameOver(view), sealed);
       return { rows: picture?.kind === "lineup" ? tonightOf(t, picture) : t, season: t, picture };
     };
     // A game in stages plays tonight's stage (lane 8 part 3): your people and everyone's are the stage's, and its points so far are on the
@@ -737,9 +760,10 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     // A game won by episodes won stands as the night began; tonight's points say who's ahead in this one.
     const began = ranked(view).season;
     const weekly = StateLogic.gameOf(view).rank.by === "weeks" && !over;
-    const standing = weekly ? began : season;
+    // (A head to head with a lineup still sealed has nobody's win in it yet.)
+    const standing = weekly || (sealed.size && StateLogic.MatchupLogic.on(view)) ? began : season;
     const stuck = new Set(shaped?.kind === "team" ? shaped.players.filter((p) => !p.in).map((p) => p.playerId) : []);
-    const { lead, life, door: { row: extras, ...door } } = leadOfLive(drafted, view, standing, n, coop ? { lives: coop.lives, result: coop.result } : null, out?.kind === "calls", stageNow(l.id)?.name ?? null, seasonLast, began, shaped?.kind === "picks" && !shaped.scored ? shaped.picks : null, stuck, boundsOf(drafted, answersOf(l.id), n, l.player_id, (serverKnows.get(l.id) as { trivia?: Map<number, unknown[]> } | undefined)?.trivia?.get(n)?.length ?? 0));
+    const { lead, life, door: { row: extras, ...door } } = leadOfLive(drafted, view, standing, n, coop ? { lives: coop.lives, result: coop.result } : null, out?.kind === "calls", stageNow(l.id)?.name ?? null, seasonLast, began, shaped?.kind === "picks" && !shaped.scored ? shaped.picks : null, stuck, boundsOf(drafted, answersOf(l.id), n, l.player_id, (serverKnows.get(l.id) as { trivia?: Map<number, unknown[]> } | undefined)?.trivia?.get(n)?.length ?? 0), sealed);
     // What the game's own rule does (lane 8 part 3): for the row's line and cells, and the door's parts.
     const me = l.player_id;
     const subs = new Map<string, string>();
