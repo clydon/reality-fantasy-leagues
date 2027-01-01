@@ -43,8 +43,8 @@ export const api = {
   // door; docs/PLAN-desk-parity.md part 1b).
   stopImpersonating: () => localFetch<{ back: string | null }>("/api/desk/acting", { method: "DELETE" }),
   // Web Push (src/lib/push-client.ts calls these; src/lib/server/push-core.js sends).
-  registerPushSubscription: (sub: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
-    localFetch<{ ok: true }>("/api/me/push-subscriptions", { method: "POST", body: JSON.stringify(sub) }),
+  registerPushSubscription: (sub: { endpoint: string; keys: { p256dh: string; auth: string }; replaces?: string; quiet?: true }) =>
+    localFetch<{ ok: true; off?: true }>("/api/me/push-subscriptions", { method: "POST", body: JSON.stringify(sub) }),
   unregisterPushSubscription: (endpoint: string) =>
     localFetch<{ ok: true }>("/api/me/push-subscriptions", { method: "DELETE", body: JSON.stringify({ endpoint }) }),
 };

@@ -146,12 +146,24 @@ function postPlain(details) {
   return new Promise((resolve, reject) => {
     const u = new URL(details.endpoint);
     const req = http.request({ hostname: u.hostname, port: u.port, path: u.pathname + u.search, method: details.method, headers: details.headers }, (res) => {
-      res.resume();
-      res.on("end", () => (res.statusCode >= 200 && res.statusCode < 300 ? resolve() : reject(Object.assign(new Error(`push service ${res.statusCode}`), { statusCode: res.statusCode }))));
+      let body = "";
+      res.on("data", (c) => (body += c));
+      res.on("end", () => (res.statusCode >= 200 && res.statusCode < 300 ? resolve() : reject(Object.assign(new Error(`push service ${res.statusCode}`), { statusCode: res.statusCode, body }))));
     });
     req.on("error", reject);
     req.end(details.body);
   });
+}
+
+// A push service's own words for "this sign-up was made with another key": Google's, Apple's, Mozilla's. It'll never take one of ours
+// again, and the phone signs itself up anew when it's next opened (lib/push-client.ts).
+const OTHER_KEY = /do not correspond to the credentials used to create the subscription|VapidPkHashMismatch|key.{0,20}mismatch|mismatch.{0,20}key/i;
+
+/** Whether a refused send says the phone's sign-up is gone for good: 404 and 410 (the app's gone, permission taken back), and a 403
+ *  for another key. Any other 403 (a token of ours it won't have) is ours to put right, and no phone is forgotten for it. */
+function goneForGood(e) {
+  if (!e) return false;
+  return e.statusCode === 404 || e.statusCode === 410 || (e.statusCode === 403 && OTHER_KEY.test(String(e.body || "")));
 }
 
 async function deliver(sub, payload, options) {
@@ -238,14 +250,13 @@ async function sendPush(pool, userIds, type, message, opts) {
           result.sent++;
           await pool.query("UPDATE push_subscriptions SET last_success_at=now() WHERE id=$1", [sub.id]).catch(() => {});
         } catch (e) {
-          // 404/410 = this subscription is gone for good (app uninstalled, permission revoked, browser data cleared). Delete
-          // it so future pushes stop paying for a guaranteed failure. Anything else (5xx, network) is transient -- keep the
-          // row and try again next time.
-          if (e && (e.statusCode === 404 || e.statusCode === 410)) {
+          // Gone for good (goneForGood): delete it so future pushes stop paying for a guaranteed failure. Anything else (5xx,
+          // network) is transient -- keep the row and try again next time.
+          if (goneForGood(e)) {
             await pool.query("DELETE FROM push_subscriptions WHERE id=$1", [sub.id]).catch(() => {});
             result.removed++;
           } else {
-            console.warn(`[push] send failed (${e && e.statusCode}):`, e && e.message);
+            console.warn(`[push] send failed (${e && e.statusCode}):`, e && e.message, String((e && e.body) || "").replace(/\s+/g, " ").slice(0, 200));
           }
         }
       })
