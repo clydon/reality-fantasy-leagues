@@ -89,6 +89,14 @@ function standsOn(t: Team): { c: string; cost: number; wears: string }[] {
     // (Held as `fieldOf` holds one: what's picked here is then what every page draws.)
   ].map((s) => ({ ...s, c: deep(s.c) }));
 }
+/** The one or two colours a team really has, as it stands on them: its own, and its other where it ever stands on that (never a yellow or a white). `second`: it's the second of the two it came with. */
+export const coloursOf = (t: Team): { c: string; second: boolean }[] => {
+  const own = fieldOf(t), other = standsOn(t)[1];
+  const turned = own !== deep(t.main);
+  return [{ c: own, second: turned }, ...(other.cost === 1 || other.cost === 1.5 ? [{ c: other.c, second: !turned }] : [])];
+};
+/** Which of these a colour's nearest to. */
+export const nearest = <T,>(c: string, among: T[], of: (x: T) => string): T | null => among.reduce<T | null>((best, x) => (!best || apart(c, of(x)) < apart(c, of(best)) ? x : best), null);
 /** The two sides of a game. Where they'd look alike (two reds, two navies), one of them changes, both if it must be: the least change that tells them apart. */
 export const sidesOf = (away: Team, home: Team): [string, string] => told(away, home).map((x) => x.c) as [string, string];
 type Stand = { c: string; wears: string };

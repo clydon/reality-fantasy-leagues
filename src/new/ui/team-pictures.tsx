@@ -5,6 +5,7 @@ import type { ComponentProps } from "react";
 import { badgeTeamOf } from "@/lib/sports/team-badge";
 import { fieldOf, teamLook } from "@/lib/team-look/colours";
 import { badgeSrc } from "@/lib/team-look/draw";
+import { logoOn } from "@/lib/team-look/logo-on";
 
 // A team's picture as your couch set it (docs/PLAN-team-logos.md L4), in place of our badge. Our badge for a team carries its key
 // (team-badge.ts teamBadgeSrc's `team`); your couches' pictures come once a session from /api/me/team-pictures (couch-pictures.ts
@@ -55,4 +56,10 @@ export function TeamPicture({ src, ...props }: { src: string } & Omit<ComponentP
 export function useTeamPicture(key: string | null | undefined): string | null {
   const pictures = useTeamPictures();
   return (key && pictures[key]) || null;
+}
+/** The team's logo by itself, nothing behind it, for a mark that puts tonight's colour there (parts.tsx TeamMark): of the ones your
+ *  couch has, the one drawn for the colour nearest `on`; null where it has none, as with a picture somebody put up themselves. */
+export function useTeamLogo(key: string | null | undefined, on: string): string | null {
+  const pictures = useTeamPictures();
+  return key && pictures[key] ? logoOn(key, on, Object.keys(pictures), (k) => pictures[k]) : null;
 }

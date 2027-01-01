@@ -6,6 +6,7 @@
 // a way to a room. Nobody signed in, and nothing's asked at all: every mark is its team's letters, which is also what's there till a picture comes.
 import { useEffect, useSyncExternalStore, type ComponentProps } from "react";
 import { readHere, readPartyPictures, writeHere } from "../../lib/party";
+import { logoOn } from "../../lib/team-look/logo-on";
 import { useHere } from "../here";
 
 /** Everything that's drawn at once asks at once. */
@@ -57,7 +58,8 @@ async function ask() {
       continue;
     }
     tries = 0;
-    known = { me: me.id, pictures: new Map([...known.pictures, ...teams.map((t): [string, string | null] => [`team:${league}:${t}`, got[t] ?? null])]) };
+    // (With each team's logo by itself, "19-on-a71930", where its couch has one.)
+    known = { me: me.id, pictures: new Map([...known.pictures, ...teams.map((t): [string, string | null] => [`team:${league}:${t}`, null]), ...Object.entries(got).map(([t, src]): [string, string | null] => [`team:${league}:${t}`, src])]) };
     tell();
   }
 }
@@ -69,6 +71,11 @@ export function useTeamPicture(key: string | null | undefined): string | null {
     if (me && key) want(me, key);
   }, [me, key]);
   return useSyncExternalStore(onKnown, () => (me && key && known?.me === me ? (known.pictures.get(key) ?? null) : null), () => null);
+}
+/** The team's logo by itself, for a mark that puts tonight's colour behind it: the one drawn for the colour nearest `on`, or null (src/new/ui/team-pictures.tsx). */
+export function useTeamLogo(key: string | null | undefined, on: string): string | null {
+  const has = useTeamPicture(key);
+  return key && has && known ? logoOn(key, on, [...known.pictures.keys()], (k) => known?.pictures.get(k) ?? null) : null;
 }
 export const useTeamPictures = (): Record<string, string> => ({});
 export const isTeamBadge = (src: string | null | undefined): boolean => (void src, false);
