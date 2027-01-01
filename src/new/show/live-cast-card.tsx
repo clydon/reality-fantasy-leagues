@@ -247,7 +247,7 @@ export function CastCard({
   seasonId: string;
   couchId: string | null;
   onOpen: (name: string) => void;
-  onFold: () => void;
+  onFold: (() => void) | null;
   just?: boolean;
   going?: Going | null;
   /** Opened for its Stats (the shelf's cast has the faces). */

@@ -345,8 +345,8 @@ async function researchSeen(
 }
 
 /**
- * What reaches you now on episode n: the couch's results and your own, through your clock, watching together or not; covered
- * until you open one, never one you've hidden, never a draft research proved wrong that you hadn't seen (one you'd opened or
+ * What reaches you now on episode n: the couch's results and your own, through your clock, watching together or not; a friend's
+ * is their word till you've said it too, never one you've hidden, never a draft research proved wrong that you hadn't seen (one you'd opened or
  * added stays, marked, so it's corrected in front of you); and once research's results are in, those nobody scored, timed by
  * marks from outside your couch where there are any (W6: "Marked at 31:05 by someone", never who).
  */
@@ -370,7 +370,7 @@ export async function liveResultsRead(userId: string, seasonId: string, n: numbe
   const revealed = new Set(marks.rows.filter((m) => m.revealed_at).map((m) => m.result_id));
   const hidden = new Set(marks.rows.filter((m) => m.hidden_at).map((m) => m.result_id));
   const mine = new Set(results.filter((r) => r.taps.some((t) => t.userId === userId && !t.takenBack)).map((r) => r.id));
-  const seen = reaching(results, { userId, at: view.at, together, revealed, hidden }, research, answered, new Set([...revealed, ...mine]), ctx);
+  const seen = reaching(results, { userId, at: view.at, together, revealed, hidden, told: true }, research, answered, new Set([...revealed, ...mine]), ctx);
   const theirs = research?.length ? await researchSeen(userId, seasonId, n, results, research, answered, ctx, view, markTimes(others, research, answered, ctx)) : [];
   return [...seen, ...theirs].sort((a, b) => a.at - b.at).map((s) => ({ ...s, names: s.by.map((id) => names.get(id) ?? "") }));
 }

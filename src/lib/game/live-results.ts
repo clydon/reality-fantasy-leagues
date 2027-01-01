@@ -313,6 +313,8 @@ export interface Viewer {
   /** The results they've opened, and the ones they've hidden. */
   revealed: Set<string>;
   hidden: Set<string>;
+  /** What a friend scored comes as their word, at your own moment (docs/design-round/watch-along-one-spec.md, "What's known"): `told`, with Me too beside it. Only what you say yourself settles anything for you, so till then it's still covered for your games. */
+  told?: boolean;
 }
 
 /** How long after its moment a tap reaches this viewer: at once if it's theirs or made in their together session, else LATE_MS. */
@@ -329,6 +331,8 @@ export interface Seen {
   covered: boolean;
   /** Shown only uncovered: what it is (its slot: which vote of the night a vote-out was, `voteOfSlot`). */
   result?: Pick<LiveResult, "entry" | "kind" | "moment" | "method" | "people" | "segment" | "units" | "group" | "on" | "onMoment" | "member" | "votes" | "slot">;
+  /** Somebody else's word for it, where yours isn't in: what they said happened. It counts for nothing of yours. */
+  told?: NonNullable<Seen["result"]>;
   /** One of research's results nobody scored (researchItems): research's, so it agrees and counts, and nobody added it. */
   research?: true;
   /** Research's, timed by someone's mark outside your couch (W6): "Marked at 31:05 by someone", never who. */
@@ -365,17 +369,20 @@ export function reaching(results: LiveResult[], viewer: Viewer, research: Resear
     // As it stands for them: only the taps that have reached them (all of them, unless it's theirs).
     reached.push({ ...r, taps: taps.filter(known) });
   }
-  const counts = counting(reached.filter((r) => verdicts.get(r.id) !== "contradicts"));
-  const split = splits(reached);
+  const isMine = (r: LiveResult) => r.taps.some((t) => t.userId === viewer.userId);
+  // (A friend's word against yours doesn't take yours away: it's there beside Me too, and yours counts for you till you say otherwise.)
+  const own = viewer.told ? reached.filter((r) => isMine(r) || viewer.revealed.has(r.id)) : reached;
+  const counts = counting(own.filter((r) => verdicts.get(r.id) !== "contradicts"));
+  const split = splits(own);
   return reached
     .map((r): Seen => {
-      const mine = r.taps.some((t) => t.userId === viewer.userId);
+      const mine = isMine(r);
       const covered = !mine && !viewer.revealed.has(r.id);
-      const sides = r.slot ? split.get(r.slot) : undefined;
+      const sides = r.slot && !(viewer.told && covered) ? split.get(r.slot) : undefined;
       return {
         id: r.id, at: momentOf(r), by: [...new Set(live(r).map((t) => t.userId))], covered, mine, verdict: verdicts.get(r.id)!,
         counts: counts.has(r.id),
-        ...(covered ? {} : { result: whatItIs(r) }),
+        ...(covered ? (viewer.told ? { told: whatItIs(r) } : {}) : { result: whatItIs(r) }),
         ...(sides ? { split: sides.filter((id) => id !== r.id) } : {}),
       };
     })

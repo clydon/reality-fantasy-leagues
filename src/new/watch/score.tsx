@@ -63,7 +63,7 @@ export function tonightOf(sc: ScoreIt, results: LiveSeen[]): Map<string, number>
 }
 
 /** One of them as a picture that fills its place; their first letter where there's none. */
-function Photo({ sc, name, className }: { sc: ScoreIt; name: string; className: string }) {
+export function Photo({ sc, name, className }: { sc: ScoreIt; name: string; className: string }) {
   const c = sc.cast.find((x) => x.name === name);
   return c?.photo ? (
     // eslint-disable-next-line @next/next/no-img-element -- the season's own cast photo
@@ -338,6 +338,25 @@ export function Scored({ r, sc, moved, on = null, settles = null, undo, back = "
           {back}
         </button>
       )}
+    </span>
+  );
+}
+
+/** What a friend says happened, in the talk at your own minute: their word, and yours with one tap. Nothing of yours is settled by it till then. */
+export function Told({ r, sc, onToo }: { r: LiveSeen; sc: ScoreIt; onToo: () => void }) {
+  if (!r.told) return null;
+  const w = whatOf(r.told, sc), group = r.told.group ?? null, who = r.names.filter(Boolean);
+  return (
+    <span data-chat-result={r.id} data-told className="flex min-h-[52px] items-center gap-2.5 rounded-[4px] bg-card py-1.5 pl-2 pr-1.5">
+      {group ? <GroupChip name={group} sc={sc} /> : r.told.people[0] && <Photo sc={sc} name={r.told.people[0]} className="size-9" />}
+      <span className="min-w-0 flex-1">
+        <b className="block text-row font-semibold leading-tight">{group && !/ /.test(w.who.replace(group, "").trim()) ? `${w.who} ${w.what}`.trim() : w.who}</b>
+        <span className="mt-0.5 flex items-center gap-1.5 text-detail text-muted-foreground">
+          <span className="flex flex-none -space-x-1">{r.by.slice(0, 3).map((id, i) => <Avatar key={id} id={id} name={r.names[i] ?? ""} size={16} />)}</span>
+          {who.length > 2 ? `${who[0]} and ${who.length - 1} more say` : who.length === 2 ? `${who[0]} and ${who[1]} say` : `${who[0] ?? "A friend"} says`}
+        </span>
+      </span>
+      <button type="button" data-too onClick={onToo} className={`nd-press h-11 flex-none rounded-[3px] bg-secondary px-3.5 text-row font-bold ${RING}`}>Me too</button>
     </span>
   );
 }
