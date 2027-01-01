@@ -8,6 +8,7 @@
 //   node scripts/dev-test/plays-well.js lead                        what each show here would lead with, by rule, and the facts that say so
 //   node scripts/dev-test/plays-well.js ticket [show] [people]      somebody who puts a ticket on every episode: how many of a hundred they win, by the most one pays and how they go about it
 //   node scripts/dev-test/plays-well.js hearts [show] [people]      All together: how many in a hundred lose with that many hearts, and how many lives.js gives
+//   node scripts/dev-test/plays-well.js never [show] [people]       somebody who never answers: how they do with nothing, the favorite or a guess put in for them (--of=sheet,picks --others=casual --soft=2.5)
 //   node scripts/dev-test/plays-well.js people [show]               how well the made-up people guess, which everything else rests on
 //     --games=12   leagues a season      --lean=1,.3,1   how much of a pick is what everybody's seen so far, seeing it coming, and only theirs (each on one scale)
 //     --upto=N   nothing after that episode of any season      --mixed=30   that many made-up seasons for each real one, its episodes dealt again (a show with one season)      --ask=often
@@ -192,11 +193,13 @@ const SEEN = {
 };
 /** How one person rates everybody in `ids` for it: what all of them have seen and talk about, what's really coming, and a hunch of their own. */
 function rate(c, i, what, e, ids, id) {
-  const k = c.auto && gone23(c, i, e) ? "form" : c.who[i], s = c.s, key = `${what}|${e}|${id || ""}`;
+  const k = filled(c, i, e) || c.who[i], s = c.s, key = `${what}|${e}|${id || ""}`;
   if (k === "any") return new Map(ids.map((p) => [p, rnd()]));
   const all = inAt(s, e), [see, is] = SEEN[what](s, e, id);
   const Z = memo(s, `z${key}`, () => [zs(all, see), zs(all, is)]);
   if (k === "form" || k === "copy") return new Map(ids.map((p) => [p, Z[0].get(p) + rnd() * 0.01]));
+  // Our guess for somebody who left it: by the record too, as loosely as a computer player goes by it.
+  if (k === "guess") return new Map(ids.map((p) => [p, Z[0].get(p) + SOFT * gauss()]));
   if (k === "bold") return new Map(ids.map((p) => [p, -Z[0].get(p) + rnd() * 0.01]));
   // What's going round that week: half of what everybody thinks is the record, half is talk, the same for the whole table.
   const talk = (c.talk[key] ??= new Map(all.map((p) => [p, gauss()])));
@@ -206,17 +209,21 @@ function rate(c, i, what, e, ids, id) {
 }
 /** Yes or no: how often it's happened here so far, then the same three. */
 function yesNo(c, i, e, id) {
-  const k = c.auto && gone23(c, i, e) ? "form" : c.who[i], s = c.s, is = moment(s, e, id).length > 0;
+  const k = filled(c, i, e) || c.who[i], s = c.s, is = moment(s, e, id).length > 0;
   const was = (1 + sum(Array.from({ length: e - 1 }, (_, j) => j + 1), (n) => (moment(s, n, id).length ? 1 : 0))) / (e + 1);
   const lean = Math.log(was / (1 - was));
   if (k === "any") return rnd() < 0.5;
   if (k === "form" || k === "copy") return lean > 0;
+  if (k === "guess") return rnd() < was;
   if (k === "bold") return lean <= 0;
   return LEAN[0] * lean + 2 * LEAN[1] * (k === "sharp" ? 1.6 : 1) * (is ? 1 : -1) + LEAN[2] * gauss() > 0;
 }
 /** Away: two episodes in three, for whoever forgets. Never the first. */
-const gone23 = (c, i, e) => c.who[i] === "forgets" && e > c.from && (c.away[`${i}|${e}`] ??= rnd() < 2 / 3);
+const gone23 = (c, i, e) => c.who[i] === "never" || (c.who[i] === "forgets" && e > c.from && (c.away[`${i}|${e}`] ??= rnd() < 2 / 3));
 const away = (c, i, e) => !c.auto && gone23(c, i, e);
+/** What's put in for somebody who left it: whoever the record says (form, the favorite), or a guess drawn by it (guess). `--soft=2.5`: how loosely (0 is the favorite, a big number anybody). */
+const SOFT = Number(opt("soft", 2.5));
+const filled = (c, i, e) => (c.auto && gone23(c, i, e) ? (c.auto === true ? "form" : c.auto) : null);
 /** A change worth trying anywhere: whoever forgot gets the obvious answer (whoever the record says), sooner than nothing. */
 const auto = (play) => (c) => play({ ...c, auto: true });
 
@@ -545,7 +552,7 @@ const see = (o = {}) => (c) => {
       c.who.forEach((k, i) => {
         if (away(c, i, e)) return;
         R.todo[i].add(e);
-        const real = x.right ? LEAN[1] * (k === "sharp" ? 1.6 : 1) : 0, r = talk.map((t, a) => (k === "any" ? rnd() : k === "form" || (c.auto && gone23(c, i, e)) ? t : k === "bold" ? -t : LEAN[0] * t + (real * ((right.includes(a) ? 1 : 0) - m)) / d + LEAN[2] * gauss()));
+        const real = x.right ? LEAN[1] * (k === "sharp" ? 1.6 : 1) : 0, r = talk.map((t, a) => (k === "any" ? rnd() : k === "form" || filled(c, i, e) ? t : k === "bold" ? -t : LEAN[0] * t + (real * ((right.includes(a) ? 1 : 0) - m)) / d + LEAN[2] * gauss()));
         const ok = right.includes(tops(r)[0]);
         if (ok) tot[i] += o.one ? 1 : x.points;
         if (k === "casual") ((R.hit[x.shape] ??= {}).casual ??= []).push(ok ? 1 : 0);
@@ -943,6 +950,24 @@ function check(S, only) {
   Object.assign(P, { confidence: kinds.answers("confidence", "confidence"), bank: (s, r, N) => kinds.answers("bank", "bank", {}, likely(s, bases.get("bank")))(s, r, N), double: kinds.answers("double", "double"), seasonpred: kinds.once("seasonpred", "seasonpred", (a, L) => [["winner", L.id.get(a.w)], ["top3", a.top.map((p) => L.id.get(p))]]), bootorder: kinds.once("bootorder", "bootorder", (a, L) => [["bootOrder", a.map((p) => L.id.get(p))]]) });
   // All of them together: the episode their lives ran out (0: they never did), the same for each.
   P.coop = (s, r, N) => { const spec = bases.get("coop"), L = league(s, span({ ...spec, score: { ...spec.score, lives: evenLives({ people: N, left: inAt(s, 2).length, nights: s.last - 1, goes: usually(s, "boot").share }) } }), N), to = (a) => (Array.isArray(a) ? a.map((p) => L.id.get(p)) : L.id.get(a)); happened(s, L); const w = E.AnswerLogic.walk(L.st, r.log.answers.map((x) => ({ playerId: `s${x.i}`, question: x.q, episode: x.e, answer: to(x.a) })), E.AnswerLogic.facts(L.st)); return Array(N).fill(w.coop?.lives === 0 ? w.coop.lost.at(-1).episode : 0); };
+  // A guess put in for whoever forgets: the app's own (bot-logic.js guesses, every result already in, so one that peeked would score better) beside the draw here. Points each a season, twelve who never answer.
+  if (!only || only === "guess") {
+    const Bots = require("../../src/lib/game/bot-logic.js");
+    for (const g of ["sheet", "confidence", "picks"]) {
+      const N = 12, here = [], there = [];
+      reseed(9);
+      for (const s of S.filter((x) => x.order.every((p) => x.exits[p].length === 1)).slice(-20)) {
+        here.push(mean(G[g].play({ ...table(s, Array(N).fill("never"), []), auto: "guess" }).raw));
+        const L = league(s, span(bases.get(g)), N);
+        happened(s, L);
+        const made = Bots.guesses(L.st, []);
+        for (const x of made.picks) { const ep = L.st.episodes.find((y) => y.id === x.epId); ep.picks = [...(ep.picks || []), x.pick]; }
+        there.push(mean(made.picks.length ? totals(L.st, N) : graded(L, N, made.answers)));
+      }
+      console.log(`guess: ${g.padEnd(11)} ${r1(mean(here))} points a season here, ${r1(mean(there))} by the app's own`);
+    }
+    if (only) return;
+  }
   // Plain seasons: nobody left and came back, so a rule about returns isn't what's being asked.
   const plain = S.filter((s) => s.order.every((p) => s.exits[p].length === 1)), split = [];
   for (const g of Object.keys(P).filter((k) => !only || k === only)) {
@@ -1007,6 +1032,20 @@ if (require.main === module)
           return [legs.join("+"), ...HOW.map((k) => [KIND, ["casual"]].map((kinds) => { let won = 0, of = 0; reseed(7); for (const s of S) for (let x = 0; x < GAMES; x++) { const who = Array.from({ length: n }, (_, i) => (i ? kinds[(i + x) % kinds.length] : k)), W = tops(play(table(s, who, split)).h.map((h) => h.at(-1))); of++; if (W.includes(0)) won += 1 / W.length; } return ((n * won) / of).toFixed(2); }).join("/"))];
         });
         for (const r of rows) console.log(`${String(n).padStart(3)} people, ${String(top).padStart(2)} at most  ${r[0].padEnd(16)} ${HOW.map((k, j) => `${k === "casual" ? "no ticket" : k} ${r[j + 1]}`).join("   ")}`);
+      }
+      return;
+    }
+    // Somebody who never answers, and somebody who leaves two in three, with nothing, the favorite or a guess put in for them: how they do against people who answer. Even is 1.
+    if (what === "never") {
+      const list = opt("of", "sheet,confidence,picks,lives,coop").split(","), FILL = [["nothing", null], ["favorite", "form"], ["guess", "guess"]];
+      console.log(`${show}, ${S.length} seasons. Wins against an even share of 1, everybody else answering (${opt("others", "sharp,casual")}): somebody who answers, somebody who leaves two in three, somebody who never does. All together: lost in 100`);
+      for (const g of list) for (const n of people.split(",").map(Number)) {
+        const run = (kind, fill) => {
+          const kinds = opt("others", "sharp,casual").split(","); let won = 0, of = 0; reseed(7);
+          for (const s of S) for (let x = 0; x < GAMES; x++) { const who = Array.from({ length: n }, (_, i) => (i ? kinds[(i + x) % kinds.length] : kind)), r = G[g].play({ ...table(s, who, split), auto: fill }); of++; if (G[g].together) won += r.lost !== undefined ? 1 : 0; else { const W = tops(r.h.map((h) => h.at(-1))); if (W.includes(0)) won += 1 / W.length; } }
+          return G[g].together ? pc(won / of) : ((n * won) / of).toFixed(2);
+        };
+        console.log(`${g.padEnd(11)} ${String(n).padStart(3)} people   answers: sharp ${run("sharp", null)}, casual ${run("casual", null)}   ${FILL.map(([t, f]) => `${t}: two in three ${run("forgets", f)}, never ${run("never", f)}`).join("   ")}`);
       }
       return;
     }

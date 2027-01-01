@@ -72,7 +72,8 @@ export function nightLine(s: RevealSlide): NightLine | null {
   let what: string;
   if (g?.coop) what = g.title;
   else if (s.match) what = metOf(nt?.standing ?? "") ?? s.match.words;
-  else if (g?.streak) what = [g.title, g.line && !/^\d+ (life|lives) left$/.test(g.line) ? g.line : null].filter(Boolean).join(" · ");
+  // (A pick we guessed says so; the lives are on its own slide.)
+  else if (g?.streak) what = [g.title, g.line && !/^\d+ (life|lives) left$/.test(g.line) ? (g.guessed ? g.line.replace(/ · \d+ (life|lives) left$/, "") : g.line) : null].filter(Boolean).join(" · ");
   else if (t.unit === "bank") what = both(points ? signed(points) : /^No bets/.test(g?.title ?? "") ? "No bets" : "No change", gap);
   else if (none) what = nt && !PLACE.test(nt.head) ? cap(nt.head) : t.unit === "lines" ? "No lines yet" : "Nobody's scored yet";
   else if (nt && !PLACE.test(nt.head)) what = both(RANKED.test(nt.head) && points ? `${signed(points)} points` : cap(nt.head), gap);

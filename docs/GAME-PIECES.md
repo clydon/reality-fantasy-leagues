@@ -975,6 +975,7 @@ The details nobody asked about: recommended, out of sight, changeable later. **`
 | `hideStarters` | a lineup's starters hidden until the lock | a lineup |
 | `lockedDown` | nobody new joins and the rules don't change for the season | every game |
 | `lateLock` | `{ hours: 12, 24, 48 or 72 }`: someone who hasn't seen an episode answers until they have, up to that many hours past air time | a game of questions (not the calls) |
+| `forgot` | `guess`: somebody who leaves an episode has a guess put in once it's closed for them, drawn by how likely each is from what they'd seen; left out, nothing | a pick an episode, or questions asked each episode with nothing staked on them |
 | `seats` | `{ people: 2 to 4 }`: a team two or more people share | not bingo or calls (each person's own) |
 | `changes` | how a format change is taken (Stages) | a game in stages with a stage a change starts, or a side stage |
 

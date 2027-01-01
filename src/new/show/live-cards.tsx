@@ -859,7 +859,7 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
               <Avatar id={r.userId ?? r.playerId} name={r.name} size={28} />
               <span className="min-w-0">
                 <b className={`block truncate text-row ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.you ? "You" : r.name}</b>
-                <small className={`block text-detail ${p.out ? "font-semibold text-live" : "text-muted-foreground"}`}>{p.out ? `${what} · went home` : [what, run].filter(Boolean).join(" · ")}</small>
+                <small className={`block text-detail ${p.out ? "font-semibold text-live" : "text-muted-foreground"}`}>{p.out ? `${what}${p.guessed ? " · our guess" : ""} · went home` : [what, p.guessed ? "our guess" : null, run].filter(Boolean).join(" · ")}</small>
                 {/* The extras they still hold, on a line of their own (never cut beside two picks). */}
                 {p.extra && !p.out && <small data-pick-extra className="block text-detail text-muted-foreground">{p.extra.charAt(0).toUpperCase()}{p.extra.slice(1)}</small>}
               </span>
@@ -923,7 +923,7 @@ export function gameLine(g: Game, sc: ScoreIt | null, n: number): FoldLineProps 
         : `All ${team.team.length} out`
       : pick
         ? pick.castaway
-          ? `You picked ${firstOf(sc!, pick.castaway)}${pick.second ? ` and ${firstOf(sc!, pick.second)}` : ""} for Ep ${n}`
+          ? `${pick.guessed ? "We guessed" : "You picked"} ${firstOf(sc!, pick.castaway)}${pick.second ? ` and ${firstOf(sc!, pick.second)}` : ""} for Ep ${n}`
           : `No pick for Ep ${n}`
         : `${g.rows.length} playing`;
   const { letters, color } = gameMark(g.leagueId, g.name);

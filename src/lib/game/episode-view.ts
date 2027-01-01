@@ -29,6 +29,7 @@ import { momentNamer, nightSays } from "./moment-names";
 import { nightItems, teamEpisodeBreakdown, wholeTeamScores } from "./team-episode-breakdown";
 import { TOLD_LATER } from "./told-later";
 import { someNamed, teamNamed } from "./people-named";
+import { WE_GUESSED } from "./due-words.js";
 import type { Split } from "./level-split";
 import { bestYet, nightsOf, type Night } from "./alone";
 
@@ -99,6 +100,8 @@ export interface GameNight {
   soFar?: boolean;
   /** Your move for it never came in: nobody started, or no pick (the reminder ask's "slipped by", remind.tsx). */
   missed?: boolean;
+  /** You left it, and what's here is the guess put in for you (StateLogic.GuessLogic): `line` says so. */
+  guessed?: true;
 }
 
 export interface Happened {
@@ -245,7 +248,7 @@ function finaleCall(view: LeagueState, sheet: RevealSheet | undefined, finished:
 
 /** How a Prediction Sheet's night went for you, by episode (answer-points.ts sheetNights): what you answered, how many of those are
  *  settled, how many of those didn't count (off: nobody went home), right, and what they earned. */
-export type SheetNights = Map<number, { answered: number; settled: number; off: number; right: number; earned: number; /** What the night's bonus bets covered of its losing stakes (in `earned` already). */ covered?: number }>;
+export type SheetNights = Map<number, { answered: number; settled: number; off: number; right: number; earned: number; /** How many of them were guesses put in for you (StateLogic.GuessLogic). */ guessed?: number; /** What the night's bonus bets covered of its losing stakes (in `earned` already). */ covered?: number }>;
 
 /** Your line in one game for an episode you've seen (a copy at or past it). `sheet`: a Prediction Sheet's nights. */
 export function nightIn(game: GameRefIn, view: LeagueState, me: string, ep: Episode, sheet?: SheetNights): GameNight {
@@ -264,10 +267,12 @@ export function nightIn(game: GameRefIn, view: LeagueState, me: string, ep: Epis
     if (!sheet) return { ...base, big: "—", line: "See how your sheet went" };
     const n = sheet.get(ep.number);
     if (!n || !n.answered) return { ...base, big: "No sheet", line: "You didn't answer this one", missed: true };
-    if (!n.settled) return { ...base, big: "Waiting", line: `${n.answered} ${n.answered === 1 ? "answer" : "answers"} still to settle` };
+    const g = n.guessed ? { guessed: true as const } : {};
+    const how = !n.guessed ? "" : n.guessed === n.answered ? `${WE_GUESSED} · ` : `We guessed ${n.guessed} for you · `;
+    if (!n.settled) return { ...base, ...g, big: "Waiting", line: `${how}${n.answered} ${n.answered === 1 ? "answer" : "answers"} still to settle` };
     const counted = n.settled - n.off;
     const off = n.off ? `${n.off} didn't count` : "";
-    return { ...base, big: `${signed(n.earned)} ${Math.abs(n.earned) === 1 ? "pt" : "pts"}`, line: counted ? `${n.right} of ${counted} right${off ? ` · ${off}` : ""}` : `It didn't count${n.off > 1 ? ` (${n.off})` : ""}` };
+    return { ...base, ...g, big: `${signed(n.earned)} ${Math.abs(n.earned) === 1 ? "pt" : "pts"}`, line: how + (counted ? `${n.right} of ${counted} right${off ? ` · ${off}` : ""}` : `It didn't count${n.off > 1 ? ` (${n.off})` : ""}`) };
   }
   if (byMoments(pieces)) {
     const b = teamEpisodeBreakdown(view, ep.id, me);
@@ -278,13 +283,14 @@ export function nightIn(game: GameRefIn, view: LeagueState, me: string, ep: Epis
   if (pieces.hasWeeklyPicks) {
     const row = StateLogic.pickEmHistory(view, me).rows.find((r) => r.episode === ep.number);
     const c = row?.castawayId ? StateLogic.getCastaway(view, row.castawayId) : null;
-    if (!row || row.correct === null) return { ...base, big: "Waiting", line: c ? `You picked ${calledOf(c)}` : "No pick yet" };
+    if (!row || row.correct === null) return { ...base, big: "Waiting", line: c ? `${row?.guessed ? "We guessed" : "You picked"} ${calledOf(c)}` : "No pick yet" };
     if (!c) return { ...base, big: "No pick", line: "Streak reset", missed: true };
+    const you = row.guessed ? "We guessed" : "You picked";
     // Right, and gone all the same: a way out this pool doesn't count (docs/PLAN-at-risk.md).
     if (row.correct && row.leftAnyway) return { ...base, big: "Safe", line: `${calledOf(c)}: ${row.leftAnyway.toLowerCase()}, which doesn't count here · streak ${row.streak}` };
     return row.correct
-      ? { ...base, big: "Survived", line: `You picked ${calledOf(c)} · streak ${row.streak}` }
-      : { ...base, big: "Went home", line: `You picked ${calledOf(c)} · streak reset` };
+      ? { ...base, big: "Survived", line: `${you} ${calledOf(c)} · streak ${row.streak}` }
+      : { ...base, big: "Went home", line: `${you} ${calledOf(c)} · streak reset` };
   }
   // A game in stages has no team of its own (its stages hold them): its night is the stage it was played in, and the points that
   // stage gave you that episode (the walk's tables, stages.ts), never "0 of 0 still in" (docs/PLAN-game-preview.md, Noticed 3).
@@ -407,6 +413,8 @@ function athleteOf(full: LeagueState, id: string): Pick<RevealStarter, "role" | 
 export interface RevealAnswer {
   ask: string;
   said: string;
+  /** You left it: this is the guess put in for you (StateLogic.GuessLogic). Its `rule` says so too. */
+  guessed?: true;
   /** The box's word where `said` won't fit its 56 px (a week's picks: "6/8"; lane 6 part 54). */
   short?: string;
   photo: string | null;
@@ -450,7 +458,9 @@ export interface RevealGame {
   /** Co-op (lane 4, A27): the couch's lives before and after the night, of how many, and whether someone saw it coming. */
   coop?: { from: number; to: number; of: number; saved: boolean; /** What it asked ("Who goes home?"). */ ask?: string | null;
     /** Lane 8 part 1: everyone's answer that night, you first: who they said, and whether they saw it coming. */
-    people?: { id: string; name: string; you: boolean; said: string; photo: string | null; right: boolean }[] };
+    people?: { id: string; name: string; you: boolean; said: string; photo: string | null; right: boolean; /** They left it: a guess put in for them. */ guessed?: true }[] };
+  /** You left this episode, and what's here is the guess put in for you (StateLogic.GuessLogic): `line` says it first. */
+  guessed?: true;
   /** Lane 8 part 1: a pool's last night, whose news is how you finished; what the pick did is the line under it, always said. */
   last?: boolean;
   /** Lane 8 part 1: the news cost you (a pick went home and nothing saved it): the slide's Live Red, never over "stayed" or a win. */
@@ -535,6 +545,8 @@ export interface RevealPart {
     picked?: boolean;
     /** Everybody on it counts, so nobody's started either: three people for $100. */
     all?: boolean;
+    /** You left it: the picks are the guess put in for you (StateLogic.GuessLogic). */
+    guessed?: true;
     /** Lane 8 part 1, group slots: the group each of your slots held tonight, its people and its points. */
     slots?: { group: string | null; /** The show's word for one, small ("tribe"). */ word: string; colour: string | null; points: number; members: { name: string; photo: string | null }[] }[];
   } | null;
@@ -731,14 +743,15 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       const lostBy = c.lost.filter((x) => x.episode <= n).length;
       const to = Math.max(0, c.of - lostBy);
       const firstOf = (id: string) => (id === me ? "you" : first(after.players.find((p) => p.id === id)?.name ?? "someone"));
-      const right = night.answers.filter((a) => a.right).map((a) => firstOf(a.seat)).sort((a, b) => Number(b === "you") - Number(a === "you"));
+      // (A guess put in for somebody who left it can save the night, and isn't theirs to be thanked for.)
+      const right = night.answers.filter((a) => a.right && !a.guessed).map((a) => firstOf(a.seat)).sort((a, b) => Number(b === "you") - Number(a === "you"));
       part = {
         ...base,
         // Its last night says how it ended (lane 8 part 1: the finale said "1 life left" and never that the couch won).
         ...(!c.result
-          ? { title: after.players.length === 1 ? (night.saved ? "You kept your lives" : "You lost a life") : night.saved ? `Saved by ${someNamed(right, night.answers.length)}` : "The couch lost a life", line: `${to} ${to === 1 ? "life" : "lives"} left` }
+          ? { title: after.players.length === 1 ? (night.saved ? "You kept your lives" : "You lost a life") : night.saved ? `Saved by ${right.length ? someNamed(right, night.answers.length) : "a lucky guess"}` : "The couch lost a life", line: `${to} ${to === 1 ? "life" : "lives"} left` }
           : c.result === "won"
-            ? { title: after.players.length === 1 ? "You won" : "The couch won", line: [`${to} ${to === 1 ? "life" : "lives"} left`, night.saved && after.players.length > 1 ? `saved by ${someNamed(right, night.answers.length)}` : null].filter(Boolean).join(" · ") }
+            ? { title: after.players.length === 1 ? "You won" : "The couch won", line: [`${to} ${to === 1 ? "life" : "lives"} left`, night.saved && after.players.length > 1 ? `saved by ${right.length ? someNamed(right, night.answers.length) : "a lucky guess"}` : null].filter(Boolean).join(" · ") }
             : { title: after.players.length === 1 ? "You lost" : "The couch lost", line: "No lives left" }),
         coop: {
           from: night.saved ? to : to + 1,
@@ -750,7 +763,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
             .map((a) => {
               const seat = after.players.find((p) => p.id === a.seat);
               const on = (Array.isArray(a.answer) ? a.answer : [a.answer]).map((id) => after.castaways.find((x) => x.id === id)).filter((x): x is Castaway => !!x);
-              return { id: userOf(a.seat) ?? a.seat, name: seat?.name ?? "Someone", you: a.seat === me, said: on.length ? on.map((x) => calledOf(x)).join(" or ") : a.answer === "yes" ? "Yes" : a.answer === "no" ? "No" : "Answered", photo: on[0] ? publicMediaSrc(on[0].photoUrl) : null, right: a.right === true };
+              return { id: userOf(a.seat) ?? a.seat, name: seat?.name ?? "Someone", you: a.seat === me, said: on.length ? on.map((x) => calledOf(x)).join(" or ") : a.answer === "yes" ? "Yes" : a.answer === "no" ? "No" : "Answered", photo: on[0] ? publicMediaSrc(on[0].photoUrl) : null, right: a.right === true, ...(a.guessed ? { guessed: true as const } : {}) };
             })
             .sort((a, b) => Number(b.you) - Number(a.you)),
         },
@@ -758,7 +771,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     }
   } else if (pieces.hasQuestions && sheet && StateLogic.inPlay(after, n)) {
     const night = nightIn(game, after, me, ep, sheet?.nights);
-    part = { ...base, title: night.big === "No sheet" ? "No sheet from you" : night.big === "Waiting" ? "Your sheet waits" : night.big === "—" ? "Your calls for the season" : `${night.big} on your sheet`, line: night.line, ...(sheet.answers?.length ? { answers: sheet.answers } : {}) };
+    part = { ...base, ...(night.guessed ? { guessed: true as const } : {}), title: night.big === "No sheet" ? "No sheet from you" : night.big === "Waiting" ? "Your sheet waits" : night.big === "—" ? "Your calls for the season" : `${night.big} on your sheet`, line: night.line, ...(sheet.answers?.length ? { answers: sheet.answers } : {}) };
   }
   // A pool on lives, the night in words (A15): "3 lives left", "You lost a life · 2 left", "Your mulligan saved you", "Your lives ran
   // out · bought back in · −2 points".
@@ -801,6 +814,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
         total: score?.total ?? 0,
         soFar: stage === "early",
         picked: true,
+        ...((pick as { guessed?: true }).guessed ? { guessed: true as const } : {}),
       };
       starterIds = ids.filter((id) => after.castaways.some((x) => x.id === id));
       for (const p of after.players.filter((x) => x.id !== me && !x.ghost && x.active !== false)) {
@@ -845,7 +859,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
         // A15 (lane 4): "Ori stayed", the game's word for keeping a pick; a pool on lives says the night with what it cost.
         title: !c ? (chose ? "No pick stood" : "No pick") : went.length ? leftWords(after, went) : row.leftAnyway ? "Your pick is safe" : `${names(kept)} stayed`,
         cost: (went.length > 0 || !c) && !forgiven,
-        line: row.leftAnyway && c ? `${row.leftAnyway}, which doesn't count here · ${streakLine}` : stood ? (c ? `${stood} · ${streakLine}` : `${calledOf(chose)} and your backups had all gone`) : lives ? livesLine(lives, row) : streakLine,
+        ...(row.guessed && c ? { guessed: true as const } : {}),
+        line: (row.guessed && c ? `${WE_GUESSED} · ` : "") + (row.leftAnyway && c ? `${row.leftAnyway}, which doesn't count here · ${streakLine}` : stood ? (c ? `${stood} · ${streakLine}` : `${calledOf(chose)} and your backups had all gone`) : lives ? livesLine(lives, row) : streakLine),
         streak: { from: before, to: row.streak },
         ...(forgiven ? { saved: true } : {}),
         ...(lives ? { lives, pool: poolNews } : {}),

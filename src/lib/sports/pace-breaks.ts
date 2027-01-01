@@ -1,5 +1,6 @@
 import { breakAsks, breakFirst, breakQuestions, GAP_MS, OPENS_MS, stopsOf, timeOf, type AskGame, type BreakSport, type Made, type Stop } from "./ask-breaks";
 import { BASKETBALL } from "./ask-basketball";
+import { HOCKEY } from "./ask-hockey";
 import { chipped, type PaceSport } from "./ask-pace";
 import { SETTLE_MS, type CallPrompt, type NextCall, type PromptIn } from "./call-prompt";
 import { ruledOut } from "./live-status";
@@ -79,7 +80,7 @@ export function breakPace(sport: BreakSport): PaceSport {
       const rest = stopsOf(sport, plays, o.starts).findLast((s) => s.i === last && s.at > timeOf(plays[last]));
       if (rest && newest < rest.at) return newest < timeOf(plays[last]) - 1_000 ? { k: "break" } : { k: "break", at: Math.max(rest.at, least) + SETTLE_MS };
       const at = least + SETTLE_MS + FEED_MS;
-      return { k: ahead, ...(Number.isFinite(at) && { at }) };
+      return { k: ahead, ...(sport.part && ahead !== "break" && { part: sport.part(plays[last]) }), ...(Number.isFinite(at) && { at }) };
     },
     soon: (kind) => kind.startsWith(`${sport.name}-`) && sport.soon.has(kind.slice(sport.name.length + 1)),
     words: sport.words,
@@ -87,9 +88,10 @@ export function breakPace(sport: BreakSport): PaceSport {
 }
 
 export const BASKETBALL_PACE = breakPace(BASKETBALL);
+export const HOCKEY_PACE = breakPace(HOCKEY);
 
 /** The sports that ask by what somebody makes a game, by their league. */
-const READS: BreakSport[] = [BASKETBALL];
+const READS: BreakSport[] = [BASKETBALL, HOCKEY];
 /** Whether a league's questions need that, and so a game's own read has it (server/sports/pick-matchup.ts). */
 export const readsSeasons = (league: string): boolean => READS.some((s) => asksAt(s, league));
 /** What each of these makes a game this season, from the league's own list: only what its questions read, and in how many games. */

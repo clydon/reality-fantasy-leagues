@@ -959,7 +959,7 @@ export function YoursRow({
       people = pic.coop.result
         ? []
         : mine?.castaway
-        ? [<Person key={mine.castaway} name={mine.castaway} sc={sc} tone="rest" second={<span className="text-muted-foreground">Your answer</span>} onOpen={() => onFace(mine.castaway!)} label={`${mine.castaway}, your answer. Opens their page.`} />]
+        ? [<Person key={mine.castaway} name={mine.castaway} sc={sc} tone="rest" second={<span className="text-muted-foreground">{mine.guessed ? "Our guess" : "Your answer"}</span>} onOpen={() => onFace(mine.castaway!)} label={`${mine.castaway}, ${mine.guessed ? "our guess" : "your answer"}. Opens their page.`} />]
         : [
             <span key="none" className="flex h-11 items-center text-detail text-muted-foreground">
               {pic.coop.question ?? "Your answer"} · not answered
@@ -998,9 +998,9 @@ export function YoursRow({
               name={mine.castaway}
               sc={sc}
               tone={mine.out ? "out" : "rest"}
-              second={mine.out ? <b className="text-[12px] font-bold text-live">Out</b> : <span className="whitespace-nowrap text-muted-foreground">Your pick</span>}
+              second={mine.out ? <b className="text-[12px] font-bold text-live">Out</b> : <span className="whitespace-nowrap text-muted-foreground">{mine.guessed ? "Our guess" : "Your pick"}</span>}
               onOpen={() => onFace(mine.castaway!)}
-              label={`${mine.castaway}, your pick${mine.out ? ", out tonight" : mine.save || mine.extra ? `, ${mine.save ?? mine.extra}` : ""}. Opens their page.`}
+              label={`${mine.castaway}, ${mine.guessed ? "our guess" : "your pick"}${mine.out ? ", out tonight" : mine.save || mine.extra ? `, ${mine.save ?? mine.extra}` : ""}. Opens their page.`}
             />,
           ]
         : [

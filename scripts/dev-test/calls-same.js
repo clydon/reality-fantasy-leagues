@@ -6,6 +6,7 @@
 //   node scripts/dev-test/calls-same.js --app=<a folder of the app> --out=<before.txt>      a line for each thing
 //   node scripts/dev-test/calls-same.js diff <before.txt> <after.txt>                       how many lines are different: 0, or the first of them
 //   [--every=12: only one game in that many]  [--tapes=<dir>: call-odds.js's, ~/rfl-tapes/sports]
+// Another sport's that's asked at its breaks: --league=basketball/nba --games=<a folder of kept summaries, .json.gz> --averages=<{ athlete: { GP, PTS, ... } }, the season's totals>.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 const fs = require("fs");
 const os = require("os");
@@ -33,9 +34,15 @@ const { farOf, knownWhen, waitWords } = app("riding.ts");
 const { playersOf } = app("projections.ts");
 const { readInjuries } = app("live-status.ts");
 const json = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
-const L = "football/nfl";
+const L = arg("league", "football/nfl");
+/** A check's stand-in for it: today's rules, whenever it was played. */
+const ZT = `${L.split("/")[0]}/zt-x`;
+const GAMES = arg("games", "");
+const { edgeOf, readOdds } = app("matchup.ts");
+const made = arg("averages", "") && json(arg("averages", ""));
+const averages = made && Object.fromEntries(Object.entries(made).filter(([, t]) => t.GP).map(([id, t]) => [id, Object.fromEntries(Object.entries(t).map(([k, v]) => [k, k === "GP" ? v : v / t.GP]))]));
 const sport = sportOf(L);
-const lines = json(path.join(TAPES, "lines-2025.json"));
+const lines = GAMES ? {} : json(path.join(TAPES, "lines-2025.json"));
 const weeks = {};
 const week = (n) => (weeks[n] ??= ((f) => (fs.existsSync(f) ? json(f) : []))(path.join(TAPES, "projections-2025", `${n}.json`)));
 const out = fs.createWriteStream(arg("out", path.join(os.tmpdir(), "calls-same.txt")));
@@ -44,8 +51,8 @@ const say = (...x) => out.write(`${JSON.stringify(x)}\n`);
 const AHEAD = 12;
 
 let n = 0;
-for (const e of json(path.join(TAPES, "football-nfl-2025.json")).events) {
-  const f = path.join(TAPES, "football-nfl-2025", "summaries", `${e.id}.json.gz`);
+for (const e of GAMES ? fs.readdirSync(GAMES).filter((x) => x.endsWith(".json.gz")).map((x) => ({ id: x.split(".")[0] })) : json(path.join(TAPES, "football-nfl-2025.json")).events) {
+  const f = GAMES ? path.join(GAMES, `${e.id}.json.gz`) : path.join(TAPES, "football-nfl-2025", "summaries", `${e.id}.json.gz`);
   if (!fs.existsSync(f) || n++ % Number(arg("every", "1"))) continue;
   const s = JSON.parse(zlib.gunzipSync(fs.readFileSync(f)));
   const box = sport.readBox(s);
@@ -55,17 +62,18 @@ for (const e of json(path.join(TAPES, "football-nfl-2025.json")).events) {
     .map((c) => ({ id: String(c.team.id), short: c.team.name ?? c.team.displayName.split(" ").pop(), abbr: c.team.abbreviation, home: c.homeAway === "home" }))
     .sort((a, b) => Number(a.home) - Number(b.home));
   const plays = sport.timeline(s).filter((p) => !p.final);
-  const l = lines[e.id] ?? {};
+  const book = GAMES ? readOdds(s.pickcenter?.[0]) : null;
+  const l = book ? { total: book.overUnder, spread: book.spread } : (lines[e.id] ?? {});
   const begun = plays.find((p) => p.at);
-  const o = { league: L, plays, sides, starts: begun ? Date.parse(begun.at) : null, total: l.total ?? null, homeBy: l.spread != null ? -l.spread : null, projections: e.stage === "regular" ? playersOf(week(e.week), sides.map((x) => ({ id: x.id, abbreviation: x.abbr }))) : [], people: Object.values(box.people), injuries: readInjuries(s), calls: [] };
+  const o = { league: L, plays, sides, starts: begun ? Date.parse(begun.at) : null, total: l.total ?? null, homeBy: l.spread != null ? -l.spread : null, projections: e.stage === "regular" ? playersOf(week(e.week), sides.map((x) => ({ id: x.id, abbreviation: x.abbr }))) : [], people: Object.values(box.people), injuries: GAMES ? [] : readInjuries(s), calls: [], ...(GAMES && { averages: averages ?? {}, edge: edgeOf(book?.money ?? null) }) };
   const people = Object.fromEntries(o.people.map((p) => [p.id, p]));
   /** How one stands by these plays. */
   const look = (q, ps, over) => {
     count.looks++;
     const m = { play: q.id, at: q.at, make: q.make };
-    return [changer(q, ps)?.id ?? null, changesAt(q, ps), shutsAt(m, ps, L), shutsAt(m, ps, "football/zt-x"), offOf(o, { ...q, until: q.at + 1 }, ps), offIn(m, ps, { sides, people: o.people }, "football/zt-x"), standingOf(q.make, ps, over), waitWords(q.make, ps)];
+    return [changer(q, ps)?.id ?? null, changesAt(q, ps), shutsAt(m, ps, L), shutsAt(m, ps, ZT), offOf(o, { ...q, until: q.at + 1 }, ps), offIn(m, ps, { sides, people: o.people }, ZT), standingOf(q.make, ps, over), waitWords(q.make, ps)];
   };
-  for (const [pace, all] of [["every break", questionsOf(o)], ["a dozen", promptsOf(o)]]) {
+  for (const [pace, all] of [["every break", questionsOf(o)], ...(GAMES ? [] : [["a dozen", promptsOf(o)]])]) {
     say(e.id, pace, all.length);
     for (const q of all) {
       count.questions++;

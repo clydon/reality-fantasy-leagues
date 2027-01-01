@@ -15,7 +15,7 @@
 //   twelve    the same with twelve on the couch: the table, the end, and a graphic with eleven others' answers
 //   rules     the route's own: more than there is, two phones at once, a changed answer, a moment behind, made-up odds, a result put right,
 //             an answer to a break long gone from a phone that's had the game live since
-//   nba, nhl  (others: both) a game of theirs: nothing asks, nothing's read, the switch isn't there, no errors
+//   others    a game of a sport that doesn't ask yet, baseball: nothing asks, nothing's read, the switch isn't there, no errors. (Basketball's and hockey's: check-sport-questions.js.)
 //   cost      five minutes at real speed with one phone live: each of its reads, how often (--minutes=5)
 //
 //   BASE=http://localhost:3035 node scripts/dev-test/check-midgame-people.js [--only=whole,both,behind,later,others,cost]
@@ -789,8 +789,8 @@ async function cost() {
 
 (async () => {
   try {
-    const all = { whole, both, points, twelve, rules, tonight, behind, later, nba: () => others("nba"), nhl: () => others("nhl"), cost };
-    const which = ONLY.flatMap((k) => (k === "others" ? ["nba", "nhl"] : [k]));
+    const all = { whole, both, points, twelve, rules, tonight, behind, later, others: () => others("mlb"), cost };
+    const which = ONLY;
     // A world to a process: the app's own pool ends with the fixture's.
     if (which.length === 1) await all[which[0]]();
     else for (const k of which) if (spawnSync(process.execPath, [__filename, ...args.filter((a) => !a.startsWith("--only=")), `--only=${k}`], { stdio: "inherit" }).status) failed++;

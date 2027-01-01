@@ -706,15 +706,16 @@ async function gameNightRow(userId: string, leagueId: string, seen: number): Pro
     const view = StateLogic.GhostLogic.viewFor(state, r.player_id, seen);
     if (StateLogic.SpoilerLogic.latestWithResults(view) < seen) return null;
     const answers = (
-      await pool.query<{ player_id: string; question: string; episode: number; answer: unknown; late: number; changes: number }>("SELECT player_id, question, episode, answer, late, changes FROM game_answers WHERE league_id = $1", [leagueId])
-    ).rows.map((a) => ({ playerId: a.player_id, question: a.question, episode: a.episode, answer: a.answer, late: a.late, changes: a.changes }));
+      await pool.query<{ player_id: string; question: string; episode: number; answer: unknown; late: number; changes: number; guessed: boolean }>("SELECT player_id, question, episode, answer, late, changes, guessed FROM game_answers WHERE league_id = $1", [leagueId])
+    ).rows.map((a) => ({ playerId: a.player_id, question: a.question, episode: a.episode, answer: a.answer, late: a.late, changes: a.changes, ...(a.guessed ? { guessed: true as const } : {}) }));
     const c = StateLogic.AnswerLogic.walk(view, answers, StateLogic.AnswerLogic.facts(view))?.coop;
     const night = c?.nights?.find((x) => x.episode === seen);
     if (!c || !night || !night.answers.length) return null;
     const first = (id: string) => (id === r.player_id ? "you" : ((view.players ?? []).find((p) => p.id === id)?.name ?? "someone").split(" ")[0]);
-    const right = night.answers.filter((a) => a.right).map((a) => first(a.seat)).sort((a, b) => Number(b === "you") - Number(a === "you"));
+    // (A guess put in for somebody who left it can save the night, and isn't credited to them.)
+    const right = night.answers.filter((a) => a.right && !a.guessed).map((a) => first(a.seat)).sort((a, b) => Number(b === "you") - Number(a === "you"));
     const left = `${c.lives} ${c.lives === 1 ? "life" : "lives"} left`;
-    const [head, body] = night.saved ? ["the couch kept its lives", `${left} · saved by ${someNamed(right, night.answers.length)}`] : ["the couch lost a life", left];
+    const [head, body] = night.saved ? ["the couch kept its lives", right.length ? `${left} · saved by ${someNamed(right, night.answers.length)}` : left] : ["the couch lost a life", left];
     const ls = await leagueSeason(leagueId);
     return { type: "episodeResults", weight: night.saved ? 2 : 4, head, message: { title: `${r.name}: ${head}`, body, next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `night-${leagueId}-${seen}`, key: `night:${leagueId}:${seen}`, seasonId: ls.seasonId } };
   }

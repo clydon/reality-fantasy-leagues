@@ -227,7 +227,7 @@ export function cardList({ whole, wholeGl, played, playedGl, n, ep, over, watche
     };
     if (whole.coop) {
       const nights = (whole.coop.nights ?? []).map((x) => ({ n: x.episode, a: x.answers.find((a) => a.seat === p.playerId) }));
-      const settled = nights.filter((x) => x.a && x.a.right !== null);
+      const settled = nights.filter((x) => x.a && x.a.right !== null && !x.a.guessed);
       const here = nights.find((x) => x.n === n)?.a ?? null;
       const ids = (Array.isArray(here?.answer) ? here.answer : [here?.answer]).filter((x): x is string => typeof x === "string" && !!cast(x));
       row.value = `${settled.filter((x) => x.a!.right).length} of ${settled.length}`;
