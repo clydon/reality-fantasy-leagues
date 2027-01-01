@@ -940,6 +940,7 @@
    "about": "Before each episode, answer three questions: who goes home, who wins immunity, does anyone find an idol. Points for each right answer.",
    "effort": "3 guesses an episode",
    "len": "1 episode",
+   "asks": 3,
    "ref": "base questions",
    "teams": true,
    "spec": {

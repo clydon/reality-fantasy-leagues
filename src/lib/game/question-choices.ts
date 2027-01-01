@@ -1,4 +1,5 @@
 import { callMoments, type CallBook } from "./calls";
+import { askOfMoment, askOfWay } from "./does-what.js";
 import { goingHomeEachEpisode } from "./formats/rulebook-fits.js";
 import { momentsFor } from "./formats/rulebook-moments.js";
 import { byHand, isStory } from "./formats/story-moments.js";
@@ -98,8 +99,8 @@ const MOMENTS = 3;
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
-/** "Played an idol or advantage?": a moment's own words, asked. */
-const asked = (label: string) => `${label.replace(/[.?!]\s*$/, "").trim()}?`;
+/** "Does anyone play an idol or advantage?": a moment, asked before it's been (does-what.js); one that can't be said so, its own words. */
+const asked = (label: string) => askOfMoment(label, "happened") ?? `${label.replace(/[.?!]\s*$/, "").trim()}?`;
 
 /** A question's id from a moment's: "m.idolPlayed", within the 40 an id may have. */
 const momentId = (id: string) => `m.${id.replace(/[^\w.-]/g, "_")}`.slice(0, 40);
@@ -122,7 +123,7 @@ export function questionChoices(book: CallBook, ctx: SpecContext): QuestionChoic
   const home = ctx.results !== false && goingHomeEachEpisode(blocks);
   const ways = ctx.ways ?? [];
   if (home && ways.length >= 2)
-    for (const w of ways) out.push({ q: { id: `out.${w.id}`.slice(0, 40), ask: `Who's ${w.word}?`, answer: "person", points: 2, asked: "each", closes: "start", pick: 1, from: "cast", settle: { by: "results", take: "out", ways: [...w.exits] } }, on: true, season: false });
+    for (const w of ways) out.push({ q: { id: `out.${w.id}`.slice(0, 40), ask: askOfWay(w.word).who, answer: "person", points: 2, asked: "each", closes: "start", pick: 1, from: "cast", settle: { by: "results", take: "out", ways: [...w.exits] } }, on: true, season: false });
   else if (home) out.push({ q: { id: "out", ask: "Who goes home?", answer: "person", points: 2, asked: "each", closes: "start", pick: 1, from: "cast", settle: { by: "results", take: "out" } }, on: true, season: false });
   callMoments(book, MOMENTS)
     .slice(0, MOMENTS)

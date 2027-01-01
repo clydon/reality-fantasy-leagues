@@ -45,9 +45,8 @@ const biggest = (pg) => pg.moments.map((m, i) => ({ m, i })).sort((a, b) => wort
 const labelOf = (pg, id) => pg.moments.find((m) => m.id === id).label;
 
 /** Who does a moment, as it's asked: a label that says what somebody did reads as that. */
-/** A moment that happens, as it's asked: never "Does it happen: " before it. */
-const happens = (label) => C.askWords({ answer: "yesNo", asked: "each", settle: { by: "moment", take: "happened", moment: "m" } }, { moments: [{ id: "m", label }] });
-const whoAsks = (label) => (/^(was|won|lost|got|had|made|found|gave|took|went|left|led|held|told|sent|said|broke|did|ran|became|[a-z]{2,}ed)\b/i.test(label) ? `Who ${label[0].toLowerCase()}${label.slice(1)}?` : `Who does it: ${label}?`);
+const { askOfMoment } = require("../src/lib/game/does-what.js");
+const whoAsks = (label) => askOfMoment(label, "who") ?? `Who does it: ${label}?`;
 test("Survivor 51: every base's game is exactly the base's own, nothing taken from the season (the fit names nothing it lacks)", () => {
   for (const b of [...C.BASES, ...C.SPORT].filter((x) => x.spec)) {
     for (const span of [{ from: 1, to: null }, { from: 1, to: 1 }, { from: 3, to: 8 }]) {
@@ -63,7 +62,7 @@ test("Survivor 51: every base's game is exactly the base's own, nothing taken fr
       // (A question somebody can't win alone yet says what it asks of the teams, and a bet says what usually happens: tests/plays-build.test.js.)
       for (const q of own.ask || []) { const on = s.ask.find((x) => x.id === q.id); if (b.teams && on.teams) q.teams = on.teams; if (on.usual !== undefined) q.usual = on.usual; }
       // (Who does it most asks about that one, in the season's words for it.)
-      if (b.id === "most") own.ask[0].ask = `Who does it most: ${S51.moments[0].label.replace(/^W/, "w")}?`;
+      if (b.id === "most") own.ask[0].ask = askOfMoment(S51.moments[0].label, "most");
       assert.deepEqual(JSON.parse(JSON.stringify(s)), JSON.parse(JSON.stringify(own)), `${b.id} ${JSON.stringify(span)}`);
       assert.equal(s.__unfit, undefined, b.id);
     }
@@ -124,25 +123,26 @@ test("Parlay keeps both legs: who goes home, and who does the season's biggest m
   assert.equal(biggest(S51)[0].id, "individualImmunity");
 });
 
-test("The Prediction sheet and the Betting pool still ask three things each episode, a ticket of all three: who wins what's on every episode, then whether the season's biggest of the rest happens, never one twice", () => {
+test("The Prediction sheet and the Betting pool still ask three things each episode, a ticket of all three: who wins what's on every episode, then something that's anybody's guess, never one twice", () => {
   for (const [name, pg] of OTHERS) {
     const every = new Set(pg.ctx.moments.filter((m) => m.each).map((m) => m.id));
     const first = biggest(pg).find((m) => every.has(m.id) && /^(won|first|earned the highest)\b/i.test(m.label)) ?? biggest(pg)[0];
-    const second = biggest(pg).find((m) => m.id !== first.id && !every.has(m.id)) ?? biggest(pg).find((m) => m.id !== first.id);
     const sheet = plays("sheet", pg);
     // A show with two ways to send someone home asks them apart (docs/PLAN-at-risk.md), and its last moment makes room.
     if (pg.ways.length) {
       assert.deepEqual(sheet.ask.map((q) => q.ask), ["Who's murdered?", "Who's banished?", whoAsks(first.label)], name);
     } else {
       assert.deepEqual(sheet.ask.map((q) => q.id), ["boot", "imm", "idol"], name);
-      assert.deepEqual(sheet.ask.slice(1).map((q) => [q.settle.moment, q.ask]), [[first.id, whoAsks(first.label)], [second.id, happens(second.label)]], name);
+      assert.deepEqual([sheet.ask[1].settle.moment, sheet.ask[1].ask], [first.id, whoAsks(first.label)], name);
+      // (Whether somebody's best, or wins what's won every episode, is no question: who is.)
+      assert.equal(sheet.ask[2].ask, { "Dancing with the Stars": "Who earns the highest judges' score?", "The Challenge": "Who wins the Daily challenge?", "Big Brother": "Does anyone get the Diamond Power of Veto this episode?" }[name], name);
     }
     const bank = plays("bank", pg);
     assert.deepEqual(bank.ask.map((q) => q.id), ["boot", "imm", "idol", "ticket"], name);
     assert.deepEqual(bank.ask.find((q) => q.id === "ticket").settle.of, ["boot", "imm", "idol"], `${name}: the ticket's three legs`);
   }
-  // Tied on points, the rulebook's order: The Traitors' advantage at the Mission (4) before being saved by a shield (4).
-  assert.deepEqual(gameOf("bank", TRAITORS).ask.slice(1, 3).map((q) => q.settle.moment), ["wonPower", "shieldSavedThem"]);
+  // Somebody getting a shield before its saving somebody, which is rarer.
+  assert.deepEqual(gameOf("bank", TRAITORS).ask.slice(1, 3).map((q) => q.ask), ["Who earns an advantage at the Mission?", "Does anyone get a shield this episode?"]);
 });
 
 test("Objectives, Prop bets and Rotating host draw their cards from the season's own moments, as many as the base names", () => {
@@ -207,7 +207,7 @@ test("A moment someone chose is never swapped: one the season doesn't track stay
   assert.deepEqual(C.check(cried, DWTS).problems[0], '"cried" isn\'t one of the show\'s moments');
   const chosen = C.baseSpec(C.baseById("most"), { from: 1, to: null }, DWTS, "highestScore");
   assert.equal(chosen.ask[0].settle.moment, "highestScore");
-  assert.match(chosen.ask[0].ask, /^Who does it most: .+\?$/, "asked about what settles it, never about crying");
+  assert.match(chosen.ask[0].ask, /^Who .+ the most\?$/, "asked about what settles it, never about crying");
   assert.ok(C.check(chosen, DWTS).ok);
 });
 

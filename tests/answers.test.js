@@ -203,7 +203,7 @@ test("a game of questions plays from its spec, graded from its own results as fa
   assert.deepEqual(G.describeSpec(S.gameOf(s)).rules, [
     "No draft, no team. Answer three questions:",
     "Before each episode: Who goes home? 2 points if you're right.",
-    "Before each episode: An idol played? 1 point if you're right.",
+    "Before each episode: Is an idol played? 1 point if you're right.",
     "Before it starts: Who wins? 5 points if you're right.",
     "Change an answer until its episode starts. Nobody sees them until then.",
     "Most points wins.",

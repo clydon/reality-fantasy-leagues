@@ -126,7 +126,7 @@ test("what a question asks about is what somebody wins in a third of the episode
   const [rare, usual, odd] = ms.map((m, i) => ({ ...m, label: ["Defeated a Mercenary", "Won the daily challenge", "Got a clue"][i], defaultPoints: [9, 2, 1][i] }));
   const on = { ...pg, moments: [rare, usual, odd], ctx: { ...pg.ctx, moments: [rare, usual, odd], often: { ...pg.ctx.often, moments: { [rare.id]: { share: 0.1, many: 1 }, [usual.id]: { share: 0.8, many: 2 }, [odd.id]: { share: 0.5, many: 1 } } } } };
   const asked = C.baseSpec(C.baseById("sheet"), { from: 1, to: null }, on).ask;
-  assert.deepEqual(asked.slice(1).map((q) => q.ask), ["Who won the daily challenge?", "Somebody got a clue this episode?"]);
+  assert.deepEqual(asked.slice(1).map((q) => q.ask), ["Who wins the daily challenge?", "Does anyone get a clue this episode?"]);
 });
 test("how often things happen: ordinary episodes only, who's gone isn't counted, and a season still on is read no further than it's been seen", () => {
   const blocks = GOES, id = "zz";
@@ -142,13 +142,13 @@ test("how often things happen: ordinary episodes only, who's gone isn't counted,
 });
 test("whether something happens is asked as somebody would say it, never \"Does it happen:\"", () => {
   const ask = (label, who, asked = "each") => C.askWords({ answer: "yesNo", asked, settle: { by: "moment", take: "happened", moment: "m", ...(who ? { who } : {}) } }, { moments: [{ id: "m", label }], cast: [{ id: "k", name: "Kim" }] });
-  assert.equal(ask("Hidden idol played"), "A hidden idol played this episode?");
-  assert.equal(ask("Idol/advantage found"), "An idol/advantage found this episode?");
-  assert.equal(ask("Got a clue"), "Somebody got a clue this episode?");
-  assert.equal(ask("Nominated for the Arena"), "Somebody’s nominated for the Arena this episode?");
-  assert.equal(ask("A surprise cameo appears"), "A surprise cameo appears this episode?");
-  assert.equal(ask("Got a clue", "k", "once"), "Kim got a clue?");
-  assert.equal(ask("Hidden idol played", "k"), "A hidden idol played, by Kim, this episode?");
+  assert.equal(ask("Hidden idol played"), "Is a hidden idol played this episode?");
+  assert.equal(ask("Idol/advantage found"), "Is an idol/advantage found this episode?");
+  assert.equal(ask("Got a clue"), "Does anyone get a clue this episode?");
+  assert.equal(ask("Nominated for the Arena"), "Does anyone get nominated for the Arena this episode?");
+  assert.equal(ask("A surprise cameo appears"), "Does a surprise cameo appear this episode?");
+  assert.equal(ask("Got a clue", "k", "once"), "Does Kim get a clue?");
+  assert.equal(ask("Hidden idol played", "k"), "Is a hidden idol played by Kim this episode?");
 });
 test("what a kind's page says: once for a draft that replaces, and that somebody new comes", () => {
   const { stepsOf } = jiti("../src/lib/game/game-steps.ts"), { cellsOf, askOf } = jiti("../src/lib/game/game-board.ts"), { factsOf } = jiti("../src/lib/game/start-board.ts"), W = require("../src/lib/game/start-gallery/wall.js");
@@ -210,8 +210,8 @@ test("where nothing anybody wins comes up in a third of the episodes, who goes h
   const two = [{ id: "a", word: "banished", exits: ["Banished"] }, { id: "b", word: "murdered", exits: ["Murdered"] }];
   const label = (rare, moments) => { const pg = with_({ scoring: 0.5, goes: 1, moments: {} }); const ms = ["Won a shield", "Got a clue", "Told a lie"].map((l, i) => ({ ...pg.moments[i], label: l, defaultPoints: 3 - i })); return { ...pg, ways: two, moments: ms, ctx: { ...pg.ctx, moments: ms, often: { ...pg.ctx.often, moments: { [ms[0].id]: { share: rare, many: 1 }, [ms[1].id]: { share: 0.5, many: 1 }, ...moments } } } }; };
   const asked = (pg) => C.baseSpec(C.baseById("bank"), { from: 1, to: null }, pg).ask.slice(0, 3).map((q) => q.ask);
-  assert.deepEqual(asked(label(0.1)), ["Who's banished?", "Who's murdered?", "Somebody got a clue this episode?"]);
-  assert.deepEqual(asked(label(0.6)).slice(0, 2), ["Who goes home?", "Who won a shield?"]);
+  assert.deepEqual(asked(label(0.1)), ["Who's banished?", "Who's murdered?", "Does anyone get a clue this episode?"]);
+  assert.deepEqual(asked(label(0.6)).slice(0, 2), ["Who goes home?", "Who wins a shield?"]);
   const bets = C.baseSpec(C.baseById("bank"), { from: 1, to: null }, label(0.6)).ask;
   assert.deepEqual(bets.map((q) => [q.odds, q.usual]).slice(1, 3), [["likely", 1], ["likely", 0.5]], "what a bet pays goes by the show's own seasons");
 });
@@ -219,9 +219,9 @@ test("what happens nearly every episode is asked as who it happens to, never as 
   const pg = with_({ scoring: 0.5, goes: 1, moments: {} });
   const on = (...x) => { const ms = x.map(([label, , , each], i) => ({ id: `m${i}`, label, defaultPoints: 9 - i, answeredBy: "research", ...(each ? { each: true } : {}) })); return { ...pg, moments: ms, ctx: { ...pg.ctx, moments: ms, often: x[0][1] === undefined ? undefined : { ...pg.ctx.often, leave: 2, moments: Object.fromEntries(x.flatMap(([, share, many], i) => (share ? [[`m${i}`, { share, many }]] : []))) } } }; };
   const third = (p) => { const q = C.baseSpec(C.baseById("bank"), { from: 1, to: null }, p).ask[2]; return [q.ask, q.answer, q.usual, !!q.split]; };
-  assert.deepEqual(third(on(["Won the Arena", 0.9, 2], ["Won the Daily", 0.95, 3])), ["Who won the Daily?", "person", 3, true]);
-  assert.deepEqual(third(on(["Won the Arena", 0.9, 2], ["Won the Daily", 0.5, 3], ["Team won the Daily", 0.45, 6])), ["Who won the Daily?", "person", 3, true], "as often as both");
-  assert.deepEqual(third(on(["Won the Arena", 0.9, 2], ["Got a clue", 0.5, 3])), ["Somebody got a clue this episode?", "yesNo", 0.5, false]);
-  assert.deepEqual(third(on(["Won the Arena", undefined, 0, true], ["Won the Daily", undefined, 0, true])).slice(0, 2), ["Who won the Daily?", "person"], "a show with no seasons to go by, by its rules");
-  assert.deepEqual(third(on(["Won the Arena", undefined, 0, true], ["Got a clue"])), ["Somebody got a clue this episode?", "yesNo", 0.25, false], "and a yes or no pays by what's usual anywhere");
+  assert.deepEqual(third(on(["Won the Arena", 0.9, 2], ["Won the Daily", 0.95, 3])), ["Who wins the Daily?", "person", 3, true]);
+  assert.deepEqual(third(on(["Won the Arena", 0.9, 2], ["Won the Daily", 0.5, 3], ["Team won the Daily", 0.45, 6])), ["Who wins the Daily?", "person", 3, true], "as often as both");
+  assert.deepEqual(third(on(["Won the Arena", 0.9, 2], ["Got a clue", 0.5, 3])), ["Does anyone get a clue this episode?", "yesNo", 0.5, false]);
+  assert.deepEqual(third(on(["Won the Arena", undefined, 0, true], ["Won the Daily", undefined, 0, true])).slice(0, 2), ["Who wins the Daily?", "person"], "a show with no seasons to go by, by its rules");
+  assert.deepEqual(third(on(["Won the Arena", undefined, 0, true], ["Got a clue"])), ["Does anyone get a clue this episode?", "yesNo", 0.25, false], "and a yes or no pays by what's usual anywhere");
 });
