@@ -26,7 +26,8 @@ class Phone {
     this.ws = new WebSocket(`${ROOMS.replace(/^http/, "ws")}/r/${code}`, { headers: { origin: SITE } });
     this.ws.onmessage = (e) => (this.heard += e.data);
     await new Promise((ok, no) => ((this.ws.onopen = ok), (this.ws.onerror = () => no(new Error("no way in")))));
-    this.send({ k: "join", key: this.key, name: this.name, animal: this.animal, colour: "#5089c9" });
+    // `own`: as from whoever runs the site, so their phone isn't told that somebody's here (rooms/src/protocol.ts). It was, at 4:25 in the morning.
+    this.send({ k: "join", key: this.key, name: this.name, animal: this.animal, colour: "#5089c9", own: true });
     return until(() => /"you":/.test(this.heard));
   }
   send(o) {

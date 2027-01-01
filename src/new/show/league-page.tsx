@@ -76,6 +76,11 @@ import { AloneSeason, isAlone, YoursOnTheShow } from "./alone-season";
 import { hasTooWords, ReplacementsDoor, SwapDoor, TurnCard, useOwnTurn } from "./replace/on-team";
 import { placesIn } from "./replace/turn";
 import { hasScoring, useScoringPage } from "./scoring-page";
+import { CapEnd } from "./cap/end";
+import { CapFoot, CapHome, type CapPageProps } from "./cap/home";
+import { whoOf } from "./cap/parts";
+import { CapPrices } from "./cap/prices";
+import { ruleWords } from "@/lib/game/cap/page";
 import { isDuel, MatchupHome, onPaperNow, SeasonTab, type Locks } from "./matchup/page";
 import { WatchOrSeen } from "./next-watch";
 import { teamFrom, TeamSheet } from "./pace-plate";
@@ -163,13 +168,13 @@ export function LeaguePage(p: LeagueProps) {
   const life = glanceLife(gl, wg, episodesOf(show) || null).life;
   const archived = !!wg.archived;
   // A draft (slice 4): Draft · Board · Castaways for a snake, Draft · Castaways for a blind draft; Standings sits out until Ep 1 counts.
-  const drafting = !p.watcher && draftOn(p.draft) ? p.draft : null;
+  const drafting = !p.watcher && !wg.cap && draftOn(p.draft) ? p.draft : null;
   // A one-episode game (slice 5): no Standings (one episode's standings are its result: the results tab, then Final).
   const oneEp = oneGame(wg);
   // The lifecycle card (lane 1 part 5): before the start, the finale next, or the end card once it's over (a game of one keeps its Final).
   const before = life === "before" && !drafting && !oneEp;
-  const endCard = final && !oneEp && (gl.field.length > 1 || !!wg.coop?.result);
-  const lifeCard = before ? "before" : endCard ? "end" : life === "final" && !drafting && !behind ? "finale" : null;
+  const endCard = final && !oneEp && !wg.cap && (gl.field.length > 1 || !!wg.coop?.result);
+  const lifeCard = before ? "before" : endCard ? "end" : wg.cap ? null : life === "final" && !drafting && !behind ? "finale" : null;
   // Before its one episode, its results tab is everyone's picks (the mock's state-oneep): Scores once the episode counts.
   const oneEpBefore = oneEp && wg.through < (wg.from ?? 0);
   // A stage's draft once an earlier stage has counted (the merge's draft): the game's Scores and Standings stay beside the Draft.
@@ -191,8 +196,15 @@ export function LeaguePage(p: LeagueProps) {
     if (at >= 0 && !before) tabs[at] = { ...tabs[at], label: "Season" };
     if (!final && !p.watcher) tabs.sort((a, b) => Number(b.key === "matchup") - Number(a.key === "matchup"));
   }
+  // "Three people for $100. Change one each episode." (cap/home.tsx): your three, the night they had and everybody else are one page, with what everybody has cost beside it.
+  const cap = wg.cap;
+  if (cap) {
+    const scores = tabs.findIndex((t) => t.key === "scores"), people = tabs.findIndex((t) => t.key === "castaways"), prices = { key: "prices" as TabKey, label: "Prices" };
+    tabs.splice(people, p.watcher ? 1 : 0, prices);
+    if (!p.watcher) tabs.splice(scores, 1);
+  }
   const home = tabs[0].key;
-  const results = tabs.find((x) => ["scores", "picks", "answers", "matchup", "couch"].includes(x.key))?.key ?? tabs[1]?.key;
+  const results = cap && !p.watcher ? home : tabs.find((x) => ["scores", "picks", "answers", "matchup", "couch"].includes(x.key))?.key ?? tabs[1]?.key;
   const [tab, setTabState] = useState<TabKey>(() => {
     if (typeof window === "undefined") return home;
     const asked = new URL(window.location.href).searchParams;
@@ -228,13 +240,21 @@ export function LeaguePage(p: LeagueProps) {
   // Come here from the page before you start watching (its Change): that's what's next, so the way on goes back to it.
   const from = paths.watchOf(useCameFromAddress(), show.header?.seasonId ?? "");
   const starting = from === null || (from > 0 && from <= (show.seenThrough ?? 0)) ? null : from || (behind ? wg.through + 1 : (show.upNext?.number ?? wg.through + 1));
-  const due = drafting ? (drafting.kind === "snake" ? drafting.clock?.playerId === drafting.you : !!drafting.you && !drafting.locked.includes(drafting.you)) : !final && (gl.now.state === "due" || p.strip.due);
+  // (Only an empty place is ever due where there's a change to be had: the change is an offer.)
+  const due = cap ? !p.watcher && (cap.turn?.owed ?? 0) > 0 : drafting ? (drafting.kind === "snake" ? drafting.clock?.playerId === drafting.you : !!drafting.you && !drafting.locked.includes(drafting.you)) : !final && (gl.now.state === "due" || p.strip.due);
+  const capPage: CapPageProps | null = cap ? { show, g: wg, cap, who: whoOf(wg), onCast: (id) => drill.open({ kind: "cast", id }) } : null;
+  const capAll = (
+    <button type="button" data-cap-all onClick={() => setTab("standings")} className="nd-press flex min-h-[52px] w-full items-center justify-between border-t border-border px-3 text-body font-semibold">
+      All {wg.table.length}
+      <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+    </button>
+  );
   return (
-    <div data-league-page={wg.leagueId} data-league-tab={on}>
+    <div data-league-page={wg.leagueId} data-league-tab={on} className={cap ? "flex min-h-dvh flex-col" : ""}>
       <LeagueHeader {...p} gl={gl} final={final} drafting={drafting} oneEp={oneEp} lifeCard={lifeCard} starting={starting !== null} />
       {/* (Before a draft at your own pace nothing plays, so the page is the draft's, an auction's as a turn-based one's. At live pace the draft may wait on what
           you've to watch, a later stage's above all, and this is the way.) */}
-      {behind && !(drafting && wg.pace?.draft) ? (
+      {cap ? null : behind && !(drafting && wg.pace?.draft) ? (
         <BehindAlert {...p} gl={gl} starting={starting} />
       ) : starting !== null && (
         <div className="mx-4 mt-2.5">
@@ -254,7 +274,7 @@ export function LeaguePage(p: LeagueProps) {
           <EndCard show={show} wg={wg} gl={gl} archived={archived} />
         </div>
       )}
-      <div className="mx-4 mt-4">
+      <div className={`mx-4 ${cap ? "mt-1" : "mt-4"}`}>
         <div role="tablist" aria-label="This game" className="flex w-full justify-between gap-1 overflow-x-auto overflow-y-hidden rounded-[3px] bg-card p-[3px] [scrollbar-width:none]">
           {tabs.map((t) => (
             <button
@@ -265,7 +285,7 @@ export function LeaguePage(p: LeagueProps) {
               data-league-tab-button={t.key}
               onClick={() => setTab(t.key)}
               // 36px drawn, a 44px target (the 4px above and below are the strip's own padding: piece 6's critique).
-              className={`nd-press type-tab relative h-9 flex-auto whitespace-nowrap rounded-[2px] px-2.5 max-[359px]:px-1 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] ${t.key === on ? "bg-foreground/[0.14] text-foreground shadow-[inset_0_2px_0_var(--foreground)]" : "text-muted-foreground"}`}
+              className={`nd-press type-tab relative h-9 flex-auto whitespace-nowrap rounded-[2px] px-2.5 max-[359px]:px-1 ${cap ? "max-[379px]:px-1.5" : ""} before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] ${t.key === on ? "bg-foreground/[0.14] text-foreground shadow-[inset_0_2px_0_var(--foreground)]" : "text-muted-foreground"}`}
             >
               {t.label}
               {/* Only while another tab is open: on its own tab the move's panel holds the yellow (piece 6: one yellow a screen). */}
@@ -283,9 +303,14 @@ export function LeaguePage(p: LeagueProps) {
           </>
         )}
         {on === "board" && drafting && <DraftBoardTab d={drafting} onCast={(name) => p.drill.open({ kind: "cast", name })} />}
-        {on === "mine" && !drafting && (final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null && !archived && !p.watcher ? <AgainRow show={show} g={wg} /> : null} recap={oneEp ? <RecapLine {...p} gl={gl} second={results ?? "scores"} onTab={setTab} /> : null} standings={endCard ? staged ? <div className="grid gap-3"><StagesPart steps={stageStepsOf(show, p.g, stagesOf(show, p.g))} /><StagedStandings show={show} g={p.g} drill={p.drill} /></div> : <StandingsTab {...p} gl={gl} atEnd onTab={setTab} /> : null} /> : p.watcher ? <JoinTab {...p} gl={gl} faces={!before} /> : <MineTab {...p} gl={gl} second={results ?? "standings"} onTab={setTab} />)}
+        {cap && on === "mine" && !p.watcher && (final ? <CapEnd {...capPage!} at={openedAt()} all={capAll} again={wg.to !== null && !archived ? <AgainRow show={show} g={wg} /> : null} /> : <CapHome {...capPage!} at={openedAt()} all={capAll} />)}
+        {cap && on === "mine" && !final && !before && p.runs && <ReplacementsDoor show={show} leagueId={wg.leagueId} runs />}
+        {cap && on === "mine" && p.watcher && final && <CapEnd {...capPage!} at={null} all={capAll} again={null} />}
+        {cap && on === "scores" && <CapHome {...capPage!} at={openedAt()} all={capAll} />}
+        {cap && on === "prices" && <CapPrices {...capPage!} />}
+        {on === "mine" && !drafting && !(cap && (final || !p.watcher)) && (final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null && !archived && !p.watcher ? <AgainRow show={show} g={wg} /> : null} recap={oneEp ? <RecapLine {...p} gl={gl} second={results ?? "scores"} onTab={setTab} /> : null} standings={endCard ? staged ? <div className="grid gap-3"><StagesPart steps={stageStepsOf(show, p.g, stagesOf(show, p.g))} /><StagedStandings show={show} g={p.g} drill={p.drill} /></div> : <StandingsTab {...p} gl={gl} atEnd onTab={setTab} /> : null} /> : p.watcher ? <JoinTab {...p} gl={gl} faces={!before} /> : <MineTab {...p} gl={gl} second={results ?? "standings"} onTab={setTab} />)}
         {/* At a stage's draft its own episodes haven't started: Scores is the stage just played. */}
-        {on === "answers" && seasonCallsGame(wg) ? <CallsTab {...p} gl={gl} /> : (on === "scores" || on === "picks" || on === "answers") && (counted && !wg.plays.episodes.length ? <ResultsTab {...p} wg={p.stageDone[p.stageDone.length - 1]} gl={glanceOf(p.stageDone[p.stageDone.length - 1], { next: null })} kind={on} /> : <ResultsTab {...p} gl={gl} kind={on} onMine={() => setTab("mine")} />)}
+        {on === "answers" && seasonCallsGame(wg) ? <CallsTab {...p} gl={gl} /> : !cap && (on === "scores" || on === "picks" || on === "answers") && (counted && !wg.plays.episodes.length ? <ResultsTab {...p} wg={p.stageDone[p.stageDone.length - 1]} gl={glanceOf(p.stageDone[p.stageDone.length - 1], { next: null })} kind={on} /> : <ResultsTab {...p} gl={gl} kind={on} onMine={() => setTab("mine")} />)}
         {on === "matchup" && (isDuel(wg) ? <MatchupHome key={wg.leagueId} show={show} wg={wg} locks={duelLocks(p)} at={openedAt} place={duelDoors(p.drill)} /> : <MatchupTab {...p} gl={gl} />)}
         {on === "couch" && <CouchTab {...p} gl={gl} />}
         {on === "standings" && (before ? <WhoIsInTab show={show} wg={staged ? p.g : wg} gl={staged ? glanceOf(p.g, { next: show.upNext?.number ?? null, watcher: !!p.watcher }) : gl} stages={staged ? stageStepsOf(show, p.g, stagesOf(show, p.g)) : []} lines={staged ? stageLinesOf(show, stagesOf(show, p.g)) : []} drill={p.drill} /> : p.g.plays.kind === "staged" ? <StagedStandings show={show} g={p.g} drill={p.drill} /> : <StandingsTab {...p} gl={gl} onTab={setTab} />)}
@@ -298,6 +323,7 @@ export function LeaguePage(p: LeagueProps) {
         )}
       </div>
       <div className="h-10" />
+      {cap && !final && <CapFoot {...capPage!} reveal={behind ? p.reveal : null} starting={starting} onBack={p.onBack} />}
     </div>
   );
 }
@@ -317,9 +343,9 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
   // game's short line, which the header no longer shows, best ball lost "Best 2 count" (its short line said "best 2 count").
   // A game in stages' own line, never the stage's ("a cut every 2" of a game whose second half cuts nobody: lane 8 part 4).
   const staged = g.plays.kind === "staged";
-  const line = headLine(staged ? g : wg, show.words.episode, staged ? null : (wg.lineup?.slots ?? null), { people: show.words.people.toLowerCase(), group: (show.header?.show.terms?.tribe ?? "group").toLowerCase() });
+  const line = wg.cap ? ruleWords(wg.cap, yourTeam(show.words) === "teams") : headLine(staged ? g : wg, show.words.episode, staged ? null : (wg.lineup?.slots ?? null), { people: show.words.people.toLowerCase(), group: (show.header?.show.terms?.tribe ?? "group").toLowerCase() });
   // Once it's over nothing is still to count double.
-  const chips = staged ? [] : chipsOf(wg.page, line, p.final ? { ...wg.twists, times: null } : wg.twists, show.words.episode).filter(scores).filter((c) => !/^(The cut|Best )/.test(c) && !(p.final && / counts? (double|triple|×)/.test(c)));
+  const chips = staged || wg.cap ? [] : chipsOf(wg.page, line, p.final ? { ...wg.twists, times: null } : wg.twists, show.words.episode).filter(scores).filter((c) => !/^(The cut|Best )/.test(c) && !(p.final && / counts? (double|triple|×)/.test(c)));
   return (
     <header data-game-title className="relative overflow-hidden pb-1">
       <Backdrop art={p.art.src} colour={p.art.colour} position={p.art.position} />
@@ -343,12 +369,12 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           line={line}
           steps={LEAGUE_STEPS}
           // The game's sentence while it hasn't scored for you yet (the spec's "until your first move").
-          sentence={p.firstVisit && g.sentence ? g.sentence : null}
+          sentence={p.firstVisit && g.sentence && !wg.cap ? g.sentence : null}
           onAway={p.onAway}
           tag={isBookGame(wg) ? <BookTag /> : null}
         />
         {/* Before its first result, the rule it's played by as its pictures (round e2r, R3); else the twists' chips under the kind line. */}
-        {p.firstVisit && !wg.over && p.lifeCard !== "before" && rulePicsOf(wg, p.roles ? { name: p.roles.roles.name, count: p.roles.roles.count } : null).length > 0 ? (
+        {p.firstVisit && !wg.cap && !wg.over && p.lifeCard !== "before" && rulePicsOf(wg, p.roles ? { name: p.roles.roles.name, count: p.roles.roles.count } : null).length > 0 ? (
           <RulePics show={show} wg={wg} roles={p.roles ? { name: p.roles.roles.name, count: p.roles.roles.count } : null} onOpen={() => p.drill.open({ kind: "league-rules", waiverNote })} />
         ) : chips.length > 0 && (
           <p data-game-chips className="relative -mt-1.5 flex flex-wrap gap-1.5 px-4 pb-1">
@@ -366,7 +392,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
       ) : (
         <>
           {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
-          {p.lifeCard === "before" || p.lifeCard === "end" ? null : p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} soloLine={!isAlone(wg) ? null : wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : glanceLead(gl, wg).line} bank={typeof wg.page.facts.bank === "number"} after={typeof wg.page.facts.bank === "number" && wg.you ? <NeverBet show={show} wg={wg} /> : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over && wg.page.facts.bank == null ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
+          {p.lifeCard === "before" || p.lifeCard === "end" || wg.cap ? null : p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} soloLine={!isAlone(wg) ? null : wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : glanceLead(gl, wg).line} bank={typeof wg.page.facts.bank === "number"} after={typeof wg.page.facts.bank === "number" && wg.you ? <NeverBet show={show} wg={wg} /> : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over && wg.page.facts.bank == null ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
         </>
       )}
       {g.stageOf && <OverallLink show={show} g={g} />}

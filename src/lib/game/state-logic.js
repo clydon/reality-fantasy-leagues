@@ -4289,7 +4289,8 @@ class PaidLogic {
   }
   // A seat as it stands in the turn after `after`, read from its own copy (`view`: GhostLogic.viewFor at `after`), or null before it's known where it starts:
   // { after, first, total, places, prices, since: who the last episode left it with, team: who it has now, gone: the places that emptied, `each` filled by (in) or
-  //   not, and what they'd cost it, changes: how many it can still change }. Somebody on a team: { id, paid, and, came in this turn, fresh, via, at, by, tx }.
+  //   not, and what they'd cost it, left: whoever's been taken out with nobody in for them yet, changes: how many it can still change }. Somebody on a team:
+  //   { id, paid, and, came in this turn, fresh, via, at, by, tx }.
   static seat(view, playerId, after){
     const b = PaidLogic.config(view), start = GhostLogic.startFor(view, playerId), p = Core.getPlayer(view, playerId);
     if(!b || !p || start === null) return null;
@@ -4304,7 +4305,7 @@ class PaidLogic {
     if(first){
       const order = p.teamOrder || [], auto = new Set(p.paidAuto || []);
       const team = owned.filter(isIn).sort((a, c) => order.indexOf(a) - order.indexOf(c)).map(id => ({ id, paid: paidOf(id, []), fresh: true, ...(auto.has(id) ? { via: 'auto' } : {}) }));
-      return { ...at, since: [], team, gone: [], changes: 0 };
+      return { ...at, since: [], team, gone: [], left: [], changes: 0 };
     }
     const log = ((view.midSeason && view.midSeason.log) || []).filter(tx => tx.playerId === playerId && Number.isInteger(tx.episode));
     const then = log.filter(tx => tx.episode < after), now = log.filter(tx => tx.episode === after);
@@ -4320,7 +4321,9 @@ class PaidLogic {
     const gone = (emptied ? went.slice(-emptied) : []).map(id => ({ id, paid: paidOf(id, then), in: (came.find(tx => tx.droppedCastawayId === id) || {}).addedCastawayId || null }));
     const s = AsYouGoLogic.swapsAt(view, after);
     const before = s ? then.filter(tx => tx.type === 'trade' && tx.droppedCastawayId && tx.episode > after - s.every).length : 0;
-    return { ...at, since, team, gone, changes: s ? Math.max(0, s.of - before - since.filter(h => outs.has(h.id)).length) : 0 };
+    // (Whoever came in is in for somebody who went home first, whichever way round it was tapped.)
+    const left = since.filter(h => outs.has(h.id)).slice(Math.max(0, came.length - gone.length)).map(h => h.id);
+    return { ...at, since, team, gone, left, changes: s ? Math.max(0, s.of - before - since.filter(h => outs.has(h.id)).length) : 0 };
   }
   /** seat, of the league as it stands. */
   static at(state, playerId, after){ return PaidLogic.seat(GhostLogic.viewFor(state, playerId, after), playerId, after); }
@@ -4476,18 +4479,28 @@ class PaidLogic {
   }
 
   // ---- Whoever forgets ----
+  /** A change that was started and never finished is no change: whoever was taken out with nobody in for them is theirs again, where what came back for them hasn't
+   *  been spent since. (A phone put away halfway through says nothing; its Back says it there and then.) */
+  static kept(seat){
+    return seat.since.filter(h => seat.left.includes(h.id)).reduce((at, h) => {
+      const now = Cap.shop(at);
+      return now.need > 0 && h.paid <= now.money ? { ...at, team: [...at.team, h] } : at;
+    }, seat);
+  }
+  /** How many places are somebody's to fill: whoever went home's, or a first team's, and never one they've only just made. */
+  static owed(seat){ return Cap.shop(PaidLogic.kept(seat)).need; }
   /** A seat's empty places filled as its episode starts: the dearest that fits, one after the other. It counts from that episode whenever the server gets to it: who it
    *  would be was settled as the turn ended. The moves made (none of them logged in a first team). */
   static fillSeat(state, playerId, after, opts){
-    const seat = PaidLogic.at(state, playerId, after), r = seat ? PaidLogic.fill(seat) : { same: true };
-    if(r.same) return [];
+    const seat = PaidLogic.at(state, playerId, after), kept = seat && PaidLogic.kept(seat), r = seat ? PaidLogic.fill(kept) : { same: true };
+    if(!seat || (r.same && kept === seat)) return [];
     PaidLogic.keep(state, playerId, seat, []);
-    return PaidLogic.write(state, playerId, seat, r.team, { ...(opts && opts.at ? { at: opts.at } : {}), via: 'auto' });
+    return PaidLogic.write(state, playerId, seat, r.same ? kept.team : r.team, { ...(opts && opts.at ? { at: opts.at } : {}), via: 'auto' });
   }
-  /** Whether a seat has a place to fill in the turn after `after`, and anybody to fill it. */
+  /** Whether a seat has a place to fill in the turn after `after`, and anybody to fill it (whoever it had there, where it only took them out). */
   static short(state, playerId, after){
     const seat = PaidLogic.at(state, playerId, after), now = seat ? Cap.shop(seat) : null;
-    return !!now && now.need > 0 && Cap.dearest(now) !== null;
+    return !!now && now.need > 0 && (Cap.dearest(now) !== null || PaidLogic.kept(seat) !== seat);
   }
   /** Everybody playing live with a place still empty as episode `after` + 1 starts (ids). */
   static shortSeats(state, after){
@@ -10352,7 +10365,7 @@ class AsYouGoLogic {
   static open(state, playerId, after){
     const none = { count: 0, lossIds: [], outIds: [] };
     if(PaidLogic.on(state)){
-      const seat = PaidLogic.at(state, playerId, after), now = seat && PaidLogic.shop(seat), empty = seat ? seat.gone.filter(g => !g.in).map(g => g.id) : [], count = now ? Math.min(now.need, empty.length) : 0;
+      const seat = PaidLogic.at(state, playerId, after), now = seat && PaidLogic.shop(seat), empty = seat ? seat.gone.filter(g => !g.in).map(g => g.id) : [], count = now ? Math.min(PaidLogic.owed(seat), empty.length) : 0;
       return !count ? none : Cap.dearest(now) === null ? { ...none, nobodyFree: true } : { count, lossIds: empty.slice(-count), outIds: empty };
     }
     // Till the phase it waits for, nothing; then everybody who'd gone by its first episode, whatever the rule (one still empty after it stays theirs to fill),
