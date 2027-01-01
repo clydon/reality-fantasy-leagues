@@ -4,7 +4,7 @@ import { matchOf, type MatchIn } from "./match-words";
 import { LEVEL_WORDS, runWords, wonFinal } from "./playoff-runs";
 export { matchOf, roundName, type MatchIn } from "./match-words";
 import type { GamePage } from "./game-page/compile";
-import { GLANCE, nothingIn, num, recordWords, seasonWinnerOf, TO_COME, type GlanceDesign, type GlanceM } from "./glance";
+import { askedOnce, GLANCE, nothingIn, nothingYet, num, recordWords, seasonWinnerOf, TO_COME, YET, type GlanceDesign, type GlanceM } from "./glance";
 export { bestWords } from "./glance";
 import type { GameView } from "./game-view";
 import { nextUp, whoAt } from "./next-up";
@@ -256,6 +256,10 @@ export interface LeadIn {
   tonight?: boolean;
   /** Head to head's final being played without you (lane 7 part 11): "The final: Alex 3, Jordan 1.5", beside the chip "Out". */
   finalNow?: string | null;
+  /** All it asks is asked once and settled at the end (glance.ts askedOnce). */
+  once?: boolean;
+  /** They all start with something (a bank), so level is nothing yet. */
+  held?: boolean;
 }
 
 /**
@@ -363,6 +367,8 @@ export interface LeadWords {
   /** You can't score any more: how your season went, for a row whose column keeps your place ("Out in the semifinal", "Out of lives · 3
    *  still in": cardWords, lane 7 part 12); the chip alone says "Out". */
   gone?: string;
+  /** Nobody's in a place yet (glance.ts nothingYet): no chip, and what's said instead. */
+  yet?: boolean;
 }
 
 /** The lead's words at the glance size, for you (or a watcher when no seat is yours). */
@@ -452,6 +458,15 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
     return { line: [number, fact].filter(Boolean).join(" · "), chip: number, watcher: number, fact: cap1(fact) };
   }
 
+  // Nobody has anything to be placed by yet (glance.ts nothingYet): no view says a place. What they all still have is said where it's the game's own.
+  if (x.lead !== "co-op" && x.lead !== "head-to-head" && nothingYet(seats, unit === "bank" || x.lead === "worth" || !!x.held)) {
+    const words = YET[x.once ? "once" : "each"];
+    const has = you ?? leader!;
+    const lives = has.lives != null ? `${has.lives} ${has.lives === 1 ? "life" : "lives"}` : null;
+    const line = lives ? `Still in · ${lives} left` : unit === "bank" ? `Bank ${n1(Math.round(has.value))}` : x.lead === "race" && x.raceTo ? `First to ${n1(x.raceTo)}` : words;
+    return { line, chip: lives && you ? lives : "", watcher: lives ? "Everybody's still in" : words, fact: lives ? "Everybody's still in" : line, yet: true };
+  }
+
   switch (x.lead) {
     case "streak": {
       // A streak is episodes survived in a row (the main session, 2026-12-20: it counts nights), said with its unit (lane 7 part 6: "5
@@ -519,12 +534,14 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       }
       // A tie here is a shared place, never a level record: two finalists level at 7 wins read "Tied 1st" and "Tied 2nd" (part 13).
       const shares = seats.some((o) => o !== you && o.place === you.place);
-      const mine = placeWords(you.place, shares);
+      // (Before anybody's played a game there's no place: who's next is all there is to say.)
+      const yet = !x.live && nothingYet(seats);
+      const mine = yet ? "" : placeWords(you.place, shares);
       const head = m?.round ?? mine;
       const tail = next ? `${first(next)} next` : m?.bye ? `you sit out ${ep(m.bye)}` : null;
       // How far they went, in the ladder's words (lane 7 part 12: "Out in the semifinal", "Missed the playoffs").
       const went = m?.out ? (m.run && m.run.how !== "in" ? runWords(m.run) : "Out of the playoffs") : null;
-      const line = went ?? (tail ? `${head} · ${tail}` : `${head} · ${record(you.record)}`);
+      const line = went ?? cap1([head, tail ?? record(you.record)].filter(Boolean).join(" · "));
       const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
       if (!m) {
         const result = x.result ?? null;
@@ -943,6 +960,8 @@ export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Parti
   const side = cutSide(next?.stand, me?.playerId);
   const cut = side ? { ...side, after: next?.after ?? null, rule: cutRule(next?.stand, next?.after, next?.out ?? 1) } : null;
   return leadWords({
+    once: askedOnce(g.page),
+    held: g.page.facts?.bank != null,
     cut,
     lead: leadOf(g.page),
     seats: gl.field.map((p) => {

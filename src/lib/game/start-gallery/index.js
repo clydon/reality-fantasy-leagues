@@ -270,7 +270,7 @@ const SURE = 0.8;
 const SELDOM = 0.2;
 /** What's no question as a yes or no, by what it asks: the small print; what somebody always is where there are teams, a best or a contest at all (so it's who, or nothing); how the votes fell; and what's only somebody's opinion. */
 const KNOWN = /^(?:(?:serve|act) as|become an?|be|get (?:picked|chosen|selected|named|voted|rated)|win the|(?:come|finish|end up)|\w+ the (?:highest|lowest|best|worst|most)|(?:get )?vote|get votes|share|stand out|earn money)\b/i;
-/** Of those, what there's always somebody for: who it is, is a question still ("Who is team captain?"). */
+/** Of those, what there's always somebody for: who it is, is a question still ("Who's team captain?"). */
 const ALWAYS = /^(?:(?:serve|act) as|become an?|get (?:picked|chosen|selected|named)|(?:come|finish) first|\w+ the (?:highest|best|most))\b/i;
 /**
  * The moments worth a yes or no before an episode, the best first: what's anybody's guess (somewhere from two in ten to eight in ten of the show's episodes) and what they'd talk about: what the show makes most of, then the nearest to

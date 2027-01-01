@@ -795,7 +795,7 @@ function timesOf(q, could, answer) {
   return Likely.nameTimes({ of: c.of, usual: q.usual, last: c.last && !!q.settle && q.settle.by === 'results' && q.settle.take === 'out', team: q.answer === 'group' });
 }
 /** What a ticket pays with these parts ([{ q, could, answer }]), times what's on it. Two names on one bet come true twice as often, so they pay half (bet-times.ts says the same before it's placed). */
-const ticketTimes = (parts) => Likely.ticketTimes(parts.map((p) => (timesOf(p.q, p.could, p.answer) || 1) / (Array.isArray(p.answer) ? p.answer.length : 1)));
+const ticketTimes = (parts, most) => Likely.ticketTimes(parts.map((p) => (timesOf(p.q, p.could, p.answer) || 1) / (Array.isArray(p.answer) ? p.answer.length : 1)), most);
 
 // ---------- A14 part 2: a question played against the bot's own call ----------
 // The bot isn't anyone's seat: its call stands for an answer only here, under a key no player's id can be.
@@ -1190,7 +1190,7 @@ function ticketVerdict(q, legs, answers, facts) {
         parts.push({ q: l.q, could: l.v.could, answer: l.q.wager ? (betOf(l.q, mine.answer) || {}).answer : mine.answer });
       }
     }
-    tickets[a.playerId] = { right: lost ? false : n > 0 ? true : null, legs: n, ...(q.odds === 'likely' && !lost && n > 0 ? { times: ticketTimes(parts) } : {}) };
+    tickets[a.playerId] = { right: lost ? false : n > 0 ? true : null, legs: n, ...(q.odds === 'likely' && !lost && n > 0 ? { times: ticketTimes(parts, q.legs && q.legs.most) } : {}) };
   }
   return { state: 'known', right: [], tickets };
 }
