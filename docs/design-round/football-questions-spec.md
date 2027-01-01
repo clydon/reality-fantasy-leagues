@@ -165,7 +165,8 @@ A few faces beside a number are fine, as on the chips; a face by itself isn't, s
 
 ### The queue
 
-- **One waiting each.** You can ask again as soon as yours has been settled.
+- **One waiting each.** You can ask again as soon as yours has come up. (Drawn as once it's settled, which for "does the next drive score" is ten minutes of being told no for no reason:
+  who's next already puts you behind everybody else.)
 - **Who's next** is whoever's gone longest since the last time one of theirs came up, or since they came in if none has. Level, whoever asked first.
 - **The same question is asked together.** "Rose and 6 others ask." It goes at the earliest turn any of them had, and for each of them it's their turn.
 - **What it takes:** a drive's quick question, about 11 a game. The long ones, the kickoff's, halftime's and the two-minute warning's stay ours. With
@@ -238,18 +239,17 @@ Words that are fixed: *asks*, *Up next*, *2 before it*, *Ask it with*, *Your que
 
 **The picker and the points** are built (section 9).
 
-**The rooms' Worker** (`rooms/src/protocol.ts`, `room.ts`). It can't read plays, and doesn't need to:
+**The rooms' Worker** is built (`rooms/src/protocol.ts`, `room.ts`; the line itself is `src/lib/sports/ask-line.ts`, which the room and every phone both read). It can't read plays, and doesn't need to:
 
-- In: `{ k: "ask", kind, man?, side? }`, `{ k: "unask" }`. There's an `ask` already (a knock at a closed door), so these are `want` and `unwant`.
-  Held to one waiting each, a known kind, and ten a game.
-- Kept: `wants: { id, kind, man?, side?, by: [person, since][], t }[]`, and each person's `turn` (when one of theirs last came up). Joined by the same
-  kind and man. The order is worked out, never stored.
-- Out: the queue, whole, whenever it changes (kinds and who; at most five rows, since there are five kinds and a few men).
-- A break: phones name it as now, `{ k: "q", body, want? }`, with `want` the one they took it from. The room takes it where enough agree on the *body*, as
-  now, checks `want` was at its head when the break came, and **puts the names on itself**: no phone can say who's asking. A `want` it doesn't know is
-  one of ours.
-- `first`: a swap is the same message with another kind; the room keeps both, so only whoever asked is told.
-- Old phones: one that doesn't know `want` names our own question and is outvoted, and shows what the room opened, without the face.
+- In: `{ k: "want", kind, man? }`, `{ k: "unwant" }` (`ask` was taken: a knock at a closed door). A kind there is, a number for a man, and nothing else of what's sent is kept. One waiting each, and ten
+  a game (`MOST.asks`; in a public room forty for everybody on one connection too, `MOST.askLine`).
+- Kept: `wants: { id, kind, man?, by: [person, when][] }[]`, and each person's `turn` (when one of theirs last came up). Joined by the same kind and man. The order is worked out, never stored.
+- Out: the line whenever it changes. Friends are told who. **Of a public room's nobody's told who**: how many, three faces where there are three to show, and when each asked beside *how many* have
+  waited longer, never the time itself, which would be somebody's. `yours` is told to you alone.
+- A break: phones name it as now, `{ k: "q", body, want? }`, with `want` the one they took it from. The room takes it where enough agree on the *body*, checks `want` was at the head of its own line
+  when the break came, and **puts the names on itself**: no phone can say who's asking.
+- A swap: what came up is another kind than was asked for. The room sees that for itself, and tells only whoever asked.
+- It says it can do this (`meta.asks`), on a live game only. A page shows no Ask without it, so the site can go out before the rooms do, or the rooms be put back.
 
 **The group's** (`src/lib/server/sports/midgame.ts`, `/api/sports/midgame`, one migration):
 
@@ -266,7 +266,7 @@ questions a game are six more opened and shut. The group's: one more small read 
 on a real drive, with a punt, a fumble, a safety, a half that cuts it short; the queue with 2, 12 and 100 (order, joined, leaving, back in two minutes);
 a break named by phones that heard of an ask at different times opens once; nobody behind is told who asked later.
 
-**In what order.** (1) The picker, the kinds and the chips, in both places: built. (2) Ask, in rooms.
+**In what order.** (1) The picker, the kinds and the chips, in both places: built. (2) Ask, in rooms: built.
 (3) Ask, in the group's, with own pace. Each can go live by itself.
 
 ## 7. What was wrong today, found on the way
@@ -291,6 +291,10 @@ Basketball, baseball and hockey: the queue would be the same, and the breaks and
 | `riding.ts` | Of what you've something on: the soonest known first, and how near |
 | `call-points.ts` | The chips (`CHIPS`, `DOUBLE`), the most on one (`mostOf`), a hand of them (`addChip`, `handOf`, `stakeIn`) |
 | `new/sports/midgame/` | The table and its tray, the two rows, *Ask me fewer*, *Questions for you* |
+| `ask-line.ts` | Who's next in the line of people asking. The rooms' Worker reads it as well |
+| `ask-pace.ts` `PaceAsks`, `theirTurn` | What a sport has to say for people to ask in it, and what comes up at a break with somebody waiting |
+| `ask-words.ts` | Every word about who asked, by name or by how many |
+| `new/sports/midgame/ask.tsx` | The list in Ask, and yours while it's waiting: a room's and the group's |
 
 **Football's own:**
 
@@ -300,6 +304,7 @@ Basketball, baseball and hockey: the queue would be the same, and the breaks and
 | `quick-football.ts` | Its eight quick questions: words, and what settles each from ESPN's plays |
 | `quick-odds.json` | What its odds are fitted on |
 | `new/sports/midgame/field-line.tsx` | The line to get to, on the grass |
+| `ask-football.ts` `ASKS` | **What can be asked**: the five questions, what's said under each, which breaks are somebody's turn (an ad break, a drive's quick question, never the kickoff's, halftime's or the two-minute warning's), what's nearest to one that doesn't fit, when there's no more time, and "ad breaks" |
 
 So another sport is two files and its odds: one with what it can ask and how each comes out, added to `QUICKS`; one with its breaks, its quiet times, its
 turns and how it's said (`words`: "Every ad break", about 18, about 5, "4th quarter"), added to `paces` in `ask-pace.ts`. Adding it there turns it on for the
@@ -321,7 +326,32 @@ saved by.
   shown the quick ones. The group's server never sends one to an old page, and tells it to open the app again if it answers at that break. Checked with a
   whole recorded game: `scripts/dev-test/two-pages.js`.
 
-### Putting it out, and putting it back
+**Asking, as built in rooms**
+
+- A tap on one says at once what came of it, over the foot of the page: "Asked. It's next", "Asked. 1 before it", "Taken back", or why not ("That's all you can ask tonight", "You can't ask tonight").
+- In yours, the words are "It's next. There's one at most ad breaks." / "It comes after Theo's and Priya's." / "Three come before it.", then "Rose wants it too." or "18 others want it too."
+- "No more tonight" is from three minutes left, not two and a half: a drive that starts later than that isn't asked about.
+- Ask is on a live game's page once the game's been started. There's none on a game played back (its questions are all set down as it begins), none alone at /play, and none where the rooms don't
+  say they can take one.
+- On a small phone (360 by 640) the picture beside a question has no room, as before; the asker's face goes in the heading's own line instead.
+- Among friends, a page from before is never asked what it can't show: theirs lean no further than one of ours (63, not 75), so a line to get to fits fewer turns till that page is opened again.
+- Looked at with 2, 6, 12 and 100 in it: `scripts/dev-test/ask-look.js`. Checked: `tests/rooms-ask.test.js` (the line, and everything somebody could do to it), `tests/ask-anybody.test.js` (what a phone
+  makes of it), `tests/rooms-ask-night.test.js` (whole games).
+
+### Putting people asking out, and putting it back
+
+**Out:** the rooms' Worker first, then the site. No migration.
+
+| The page | The rooms | What happens |
+|---|---|---|
+| Yesterday's | New | The night it had yesterday, and no Ask. This is how it is between the two releases |
+| Yesterday's and today's in one private room | New | Whoever has today's can ask. Theirs comes up on both pages and counts on both; yesterday's has it without the face |
+| Yesterday's and today's in a public room | New | The same, but for one that leans past 63, about two a game: yesterday's page leaves those out, so its own table is that many questions short. Opened again, it has them all |
+| Today's | Yesterday's | No Ask, and nothing said of one: the night it had yesterday. Safe to leave up |
+
+**Back:** in any order. The site by `rollback.sh`, the Worker by `npx wrangler rollback`. A room that was going keeps a line the Worker before doesn't read, and nothing else.
+
+### Putting the first part out, and putting it back
 
 **Out:** the rooms' Worker first (`cd rooms && npx wrangler deploy`), then the site, with migration 0561 (one column added: what an answer was before it
 was changed). Each pairing was played through a whole recorded game (`two-pages.js`), except the couch's, which is `check-call-prompts.js` and its server's own tests:
@@ -347,4 +377,4 @@ Their answers go with them; that couch's night keeps its other questions and the
 ## Seen in the pictures, for the build
 
 - The couch's "2 BEFORE YOURS" touches both edges of its chip, at every width: "2 TO GO", or smaller.
-- At 360 "Whoever's gone longest without one goes next" leaves "next" alone on a second line.
+- At 360 "Whoever's gone longest without one goes next" left "next" alone on a second line. Mended: a sheet's line breaks evenly.

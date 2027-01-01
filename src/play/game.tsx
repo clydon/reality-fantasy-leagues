@@ -349,6 +349,7 @@ function cardOf(g: Alone, a: Asked, now: number, onSkip: () => void, numbers?: {
     lead: by?.lead ?? v.lead,
     ask: v.ask,
     mark: by?.faces?.(40) ?? <Mark v={v} sides={sides} league={LEAGUE} />,
+    asker: by?.faces?.(20),
     aside: open ? numbers?.button : undefined,
     middle: open ? numbers?.body : (st && (v.track || st.both) ? <Climb v={v} s={st} league={LEAGUE} mine={mine} tall /> : undefined),
     league: LEAGUE,

@@ -55,6 +55,8 @@ export interface TableProps {
   lead: ReactNode;
   ask: ReactNode;
   mark: ReactNode;
+  /** Whoever's asking, small, in the heading's own line: where there's no room for the picture. */
+  asker?: ReactNode;
   /** Beside the question, and under it, for whoever wants numbers. */
   aside?: ReactNode;
   middle?: ReactNode;
@@ -223,7 +225,10 @@ function Laid(p: TableProps) {
         <div className={`relative flex items-start gap-3 px-4 ${tight ? "pb-2 pt-2" : "pb-2.5 pt-3"}`}>
           {!tight && <span className="mt-0.5 flex-none">{p.mark}</span>}
           <span className="min-w-0 flex-1" aria-live="polite">
-            <span className="block text-body-small font-semibold leading-tight text-plate-muted">{p.lead}</span>
+            <span className={`text-body-small font-semibold leading-tight text-plate-muted ${tight && p.asker ? "flex items-center gap-1.5" : "block"}`}>
+              {tight && p.asker && <span className="-my-1 flex-none">{p.asker}</span>}
+              {p.lead}
+            </span>
             <b data-ask-text className={`type-title mt-1 block text-balance leading-[.96] ${tight || (typeof p.ask === "string" && p.ask.length > 44) ? "text-num" : "text-num-lead"}`}>
               {p.ask}
             </b>

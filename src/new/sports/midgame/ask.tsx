@@ -66,7 +66,8 @@ export function AskWaiting({ words, by, ahead, at, children }: { words: string; 
           <span className="rounded-[3px] outline-2 outline-foreground">
             <Avatar id={YOU} name="" size={36} />
           </span>
-          {by.faces.slice(0, before.length ? 2 : 4).map((x) => (
+          {/* As many as there's room for at 360. */}
+          {by.faces.slice(0, before.length ? 5 - Math.min(before.length, most) : 6).map((x) => (
             <Avatar key={x} id={x} name="" size={36} />
           ))}
         </div>

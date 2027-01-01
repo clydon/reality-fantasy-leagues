@@ -3,8 +3,10 @@
 //
 //   node scripts/dev-test/ask-look.js [--here=6] [--widths=412,390,360] [--lobby] [--mine] [--was] [--film] [--break=5] [--event=401873105] [--port=8791] [--dir=.play] [--out=.ui-atlas/ask]
 //     (the page built for it: node scripts/play/build.js --rooms=http://localhost:<port> --out=<dir>)
-//   --here: everybody in it, the phones among them      --lobby: a public room of the game's; else a private one
+//   --here: everybody in it, the phones among them (in a private room one of them's the host, and isn't a phone of these)      --lobby: a public room of the game's; else a private one
 //   --mine: nobody asks but the phones' own: theirs comes up at the break; else the others have asked before they do
+//   --shut: the other ways it can be, one to a phone, as the game runs out: no time left with one waiting, turned off by whoever's room it is, and no signal (a private room; three widths)
+//   --pick: which the phones ask for (drive)
 //   --was: a page from before there was an Ask: the same minute without it
 //   --break: which of the game's turns, from the first; --into: how long before it they come in (s, 75)
 // It measures as it goes, and says what's wrong: anything off the side or cut, a name on a public room's screen, and how many taps it took. Reads and writes nothing of the app's.
@@ -44,6 +46,11 @@ function game() {
   const table = (team, name, k) => ({ name, leaders: men.filter((p) => p.team === team && p[k] > 0).map((p) => ({ value: p[k] * 14, athlete: { id: p.id, displayName: p.name, position: { abbreviation: p.position } }, statistics: [{ name: "general", stats: [{ name: "gamesPlayed", value: 14 }] }] })) });
   const teams = (u) => ((id) => (id ? { results: [table(id, "passing", "PYDS"), table(id, "rushing", "RYDS"), table(id, "receiving", "RECYDS")] } : { results: [] }))(/teams\/(\d+)/.exec(u.pathname)?.[1]);
   const o = inputOf(facts, facts.plays, men.map((p) => ({ ...p, side: p.team, position: null })), []);
+  if (has("shut")) {
+    const end = facts.plays.findIndex((_, i) => asksOf(LEAGUE).over(facts.plays.slice(0, i + 1)));
+    console.log(`no more turns from: ${facts.plays[end].text.slice(0, 90)} (${facts.plays[end].period}, ${facts.plays[end].clock})`);
+    return () => liveGame(Date.parse(facts.plays[end].at) - Date.parse(facts.plays[0].at) - Number(arg("into", "60")) * 1_000, { s, teams });
+  }
   const turns = questionsOf(o).filter((q) => ((i) => i != null && i >= 0 && asksOf(LEAGUE).turn(o, i, q))(askedAt(q, facts.plays)));
   const t = turns[Number(arg("break", "5"))];
   const from = t.at - Date.parse(facts.plays[0].at);
@@ -130,6 +137,25 @@ const cut = (p) =>
       }
     };
     const all = (f) => Promise.all(phones.map(f));
+    if (has("shut")) {
+      const [late, hushed, dark] = phones;
+      await main.p.locator("[data-ask-open]").click();
+      await main.p.locator('[data-ask-one="drive"]').click();
+      await wait(600);
+      say(!(await there(main.p, '[data-ask-open="asked"]', 3_000)), "one's waiting");
+      guests[0].send({ k: "hush", who: guests[0].s.who.find((w) => w.name === hushed.name).id, on: true });
+      await dark.p.evaluate(() => window.__tunnel(true));
+      say(!(await there(main.p, '[data-ask-open="over"]', 90_000)), "the time runs out");
+      say(!(await there(hushed.p, '[data-ask-open="hush"]', 3_000)), "turned off where it's turned off");
+      say(!(await there(dark.p, '[data-ask-open="dark"]', 12_000)), "no signal where there's none");
+      await shot("10-shut");
+      await all((s) => s.p.locator("[data-ask-open]").click());
+      await wait(700);
+      await shot("11-why");
+      await done();
+      console.log(wrong ? `${wrong} wrong` : "all right");
+      process.exit(wrong ? 1 : 0);
+    }
     for (const [i, g] of guests.slice(0, 5).entries()) g.send({ k: "say", x: ["Called it", "Our ball", "Nobody can cover him", "There we go", "Just kick it"][i] }), await wait(150);
     await wait(2_500);
     await shot("1-room");
@@ -142,7 +168,7 @@ const cut = (p) =>
       await wait(700);
       await shot("2-ask");
       // One tap, and it's asked.
-      await all((s, i) => (!has("mine") || i === 0) ? s.p.locator('[data-ask-one="drive"]').click() : s.p.keyboard.press("Escape"));
+      await all((s, i) => (!has("mine") || i === 0) ? s.p.locator(`[data-ask-one="${arg("pick", "drive")}"]`).click() : s.p.keyboard.press("Escape"));
       await wait(650);
       await shot("3-asked");
       say(!(await main.p.locator("[data-ask-said]").innerText().catch(() => "")).startsWith("Asked."), `two taps, and it says: ${await main.p.locator("[data-ask-said]").innerText().catch(() => "nothing")}`);
