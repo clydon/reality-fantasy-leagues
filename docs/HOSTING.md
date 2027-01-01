@@ -1243,6 +1243,15 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 31 8:02 PM ET, on the standing word (`53b5a96fe`, branch `small-watch`; no database change, the same Worker): release 5.70, the watch along's clock, its start and its end.** 6,153 tests: 6,148 pass, 5 skipped, none fail. Its pages opened in the package on a copy of live first. Somebody was in a watch along when it went out: the restart took 3 seconds, which Caddy holds requests through, and nothing the phone and server say to each other changed.
+  - **Starting part way asks where you are first** (1128): nothing starts, and nothing locks, till "Start at 23:10". A start by mistake can be taken back for as long as nothing about the episode has reached that phone; the server allows that only for somebody one behind it (`undoLockFor`, the lock-in route).
+  - **The length somebody types is the clock's** (1158, 1119): its bar, its end, and what comes by it. Everything timed to the show's last minutes has reached them by then (`placeAt`).
+  - **The end leaves you where you are** (1149): "Episode N ended", "Not over yet?" and See the results; the talk, the questions and Score it stay.
+  - **Back as well as on** (1174): a minute or ten seconds either way, and what's after that time is hidden again till you get there.
+  - **The way back in is the yellow** (1147): "Rejoin Episode N" with your time, straight in. "I've seen it" still asks, and is never yellow.
+  - One time box with its own colons everywhere (1120); no standings before the reveal (1152, 1159); no "Feeling better or worse?" (1151); "Rate Episode N", with the numbers right under it (1150).
+  - **Way back:** rollback.sh; nothing is kept in a new shape.
+
 - **December 31 7:30 PM ET, on the user's word ("apply the survivor change as the default scoring (include our added scoring moments)"; `ce7b082aa`, branch `survivor-default`, migration 0560; the same Worker): release 5.69, Season 51's numbers are every Survivor season's.** 6,147 tests: 6,142 pass, 5 skipped, none failed.
   - **One number a moment, chosen by hand, however a game's drafted** (the format in `src/lib/game/formats/survivor.js` and the blocks beside it), and on every list the show has, for the moments that season had. A season's twist of its own is still priced by the app; Australian Survivor and every other show are as they were.
   - **0560** writes the numbers as data and asks for the show's 51 lists to be gone over once by the app itself, with no notice to anybody. On a copy of what's live: 51 lists in 19 s, none failed, nothing in anybody's notifications. On the live site, by hand straight after: 61 s, 7 s, then nothing left; no trouble in the log.

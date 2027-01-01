@@ -17,9 +17,10 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.69, ce7b082aa, December 31, 2026, 7:30 PM ET)
+## Live (production = release 5.70, 53b5a96fe, December 31, 2026, 8:02 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **The watch along's clock, start and end: live since 5.70, December 31.** The length somebody types is their clock's, going back hides what's after it again, and the end leaves them where they are. One watch along for the couch and the public is being drawn (1146 and the nine with it).
 - **Results that can't be true wait: live since 5.68, December 31** (`src/lib/game/results-sanity.js`, `-rules.js`; `src/lib/server/results-odd.ts`). The rules are about a contest and a vote, never about a show. What it doesn't do yet is under 1173 in BACKLOG.md.
 - **A show's points are twice as big, and Survivor's finish is chosen by hand: live since 5.67, December 31** (`src/lib/game/formats/scale.js`, migration 0559). One place says how big a show's points are; what's kept says which size it's in (`points_scale`), so nothing's doubled twice. A number a person chose for good is marked (`momentNotes.fixed`) and no pass moves it. Survivor's are, on every season's list, since 5.69 (`0560_survivor_worked_out.sql`): the next known show is one file like it, BACKLOG 1183. An advantage pays for what it did, read from the votes.
 - **What moments are worth: live since 5.64, December 30** (`src/lib/game/formats/moment-worth.js`, `src/lib/server/follow-prices.ts`, `db/prices.js`). Our own moments have set prices and an AI prices only what it adds; rarity is counted from results; points go by the person's own side where roles are secret; what always comes together is priced as one. The user's rule: every different fact kept, the same fact never twice, then judge the points. What's left: BACKLOG 1168.
