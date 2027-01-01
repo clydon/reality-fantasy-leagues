@@ -162,9 +162,9 @@ export function colourOf(seasonId: string, src: string | null): Promise<string> 
         const g = c.getContext("2d", { willReadFrequently: true })!;
         g.drawImage(img, 0, 0, 24, 24);
         const d = g.getImageData(0, 0, 24, 24).data;
-        // (A fifth of its upper two thirds is enough: which part a phone's narrow header shows isn't known here.)
+        // (Near white over a fifth of its upper two thirds, a sunset isn't: which part a phone's narrow header shows isn't known here.)
         let pale = 0;
-        for (let i = 0; i < 24 * 16 * 4; i += 4) if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] > 150) pale++;
+        for (let i = 0; i < 24 * 16 * 4; i += 4) if (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2] > 190) pale++;
         lights.set(seasonId, pale > 24 * 16 * 0.2);
         let x = 0;
         let y = 0;
