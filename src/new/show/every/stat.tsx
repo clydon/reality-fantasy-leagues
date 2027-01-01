@@ -5,7 +5,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronDown, Plus, SlidersHorizontal } from "lucide-react";
-import { VOTES, allOf, isPoints, missingOf, nightNumber, nightsOf, numberOf, rankOf, topOf, valueOf, type Cell, type Person, type Standing, type Stat } from "@/lib/stats/every";
+import { VOTES, allOf, isPoints, missingOf, nightNumber, nightsOf, noneSaid, numberOf, rankOf, topOf, valueOf, type Cell, type Person, type Standing, type Stat } from "@/lib/stats/every";
 import { listed } from "../record/moments";
 import { useNav } from "../../nav";
 import { openFace } from "../../face/open";
@@ -115,7 +115,7 @@ export function StatPage({ ctx, s }: { ctx: Ctx; s: Stat }) {
       ) : (
         <SeasonGrid {...view} />
       )}
-      {!faces && rank.length > 0 && none.length > 0 && <NoneRow s={s} none={none} yet={out.length > 0} gone={without.length - none.length} />}
+      {!faces && rank.length > 0 && noneSaid(s, none, eps, out.length > 0).map(([words, of], i) => <NoneRow key={words} words={words} none={of} gone={i ? 0 : without.length - none.length} />)}
       {picking && <Picker ctx={ctx} on={s.key} onClose={() => setPicking(false)} onStat={(key) => (over ? over.swapStat(key) : setTimeout(() => nav.replace(paths.stat(seasonId, key)), AFTER))} onPerson={(name) => setTimeout(() => openFace(seasonId, name), AFTER)} />}
       <Sheet open={filter} onOpenChange={setFilter} title="Who and when">
         <div className="flex flex-col gap-4 pb-5 pt-1">
@@ -230,9 +230,8 @@ function Total({ ctx, s, eps, open, lit, r, big, gap, top, night }: Omit<ViewPro
 }
 
 /** Whoever has none, folded: their faces, and their names on a tap. */
-function NoneRow({ s, none, gone, yet }: { s: Stat; none: Person[]; /** How many had left before the first time it happened. */ gone: number; /** Some of its nights aren't in, so nobody's never. */ yet: boolean }) {
+function NoneRow({ words, none, gone }: { words: string; none: Person[]; /** How many had left before the first time it happened. */ gone: number }) {
   const [all, setAll] = useState(false);
-  const words = yet && s.unit !== "share" ? "with none so far" : isPoints(s) ? "scored nothing" : s.unit === "share" ? "have no vote known" : s.key === VOTES.stayed || s.key === VOTES.most ? "never survived a vote against them" : s.noun ? `never got a ${s.noun[0]}` : "never did";
   return (
     <button type="button" data-none={none.length} aria-expanded={all} onClick={() => setAll(!all)} className={`${press} flex min-h-[60px] w-full items-center gap-3 border-b border-border px-4 py-2`}>
       <span className="min-w-0 flex-1">

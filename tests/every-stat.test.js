@@ -64,6 +64,14 @@ test("nights with no votes are out of the nights they were at a vote, and level 
   assert.deepEqual(r.map((x) => E.nightsOf(s, x, E.allOf(4))), ["Never got a vote", "Got votes in Ep 4", "Got votes in Ep 2 and 4"]);
   assert.deepEqual(E.topOf(s, r).map((x) => x.first), ["Ann"], "level on nights, first by the share");
   assert.equal(E.placeWords(s, r, "Cy Kim"), "2nd");
+  // Whoever has none of them got votes every time they were at one, or was never at one: "never did" read as never having had a vote.
+  const none = b.people.filter((p) => !r.some((x) => x.name === p.name));
+  const said = (who, eps, yet = false) => E.noneSaid(s, who, eps, yet).map(([words, of]) => [words, of.map((p) => p.first)]);
+  assert.deepEqual(said(none, E.allOf(4)), [["got votes every time", ["Di", "Ed"]]]);
+  assert.deepEqual(said(none, [3]), [["got votes every time", ["Di"]], ["was never at a vote", ["Ed"]]]);
+  assert.deepEqual(said(none, E.allOf(4), true), [["with none so far", ["Di", "Ed"]]]);
+  assert.deepEqual(said([], E.allOf(4)), []);
+  assert.deepEqual(E.noneSaid(b.by.get("won"), none, E.allOf(4), false).map(([words]) => words), ["never did"]);
   // More nights still beats a better share.
   const more = book({ mark: 4, did: [...did, [4, 1, "none", 1]].filter(([ep, who, k]) => !(ep === 4 && who === 1 && k === "stayed")), missing: [], votes: [] });
   assert.equal(rank(more, "none")[0].first, "Bo");

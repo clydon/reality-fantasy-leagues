@@ -6,6 +6,7 @@
 import { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { tileArt } from "@/lib/game/adding";
 import { howMany, lobbyPaths, nameSaid, others } from "@/lib/lobbies";
 import { hourSaid, topTiles, type Follows, type MineTile, type OpenTile, type TopTile } from "@/lib/play-live-top";
 import { Versus } from "@/lib/team-look/view";
@@ -86,7 +87,7 @@ function Tile({ t }: { t: TopTile }) {
     <NavLink data-lobby={lobby.kind} data-on={t.on} href={t.href} className={`nd-press relative flex flex-col overflow-hidden bg-[#1b2233] text-left ${TILE} ${FOCUS}`}>
       <span className="relative block w-full flex-none">
         <span className="relative block h-[92px] overflow-hidden">
-          {m ? <Versus g={{ league: m.league, away: m.away, home: m.home }} w={150} h={92} letters={30} mark={28} lay="corners" pad={9} className="!size-full" /> : <ShowArt seasonId={`lobby-${s!.id}`} artUrl={s!.artUrl} name={s!.name} bare className="absolute inset-0 size-full" position="50% 30%" />}
+          {m ? <Versus g={{ league: m.league, away: m.away, home: m.home }} w={150} h={92} letters={30} mark={28} lay="corners" pad={9} className="!size-full" /> : <ShowArt seasonId={`lobby-${s!.id}`} artUrl={tileArt({ wide: s!.backdropUrl, poster: s!.artUrl })} name={s!.name} bare className="absolute inset-0 size-full" position="50% 30%" />}
         </span>
         {/* (A show's name runs right across its picture, so when it's on goes under that and never over it; two teams' letters keep to their corners.) */}
         {plate && (

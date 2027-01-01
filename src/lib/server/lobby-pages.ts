@@ -1,4 +1,5 @@
 import FRONT from "@/front2/shows.json";
+import { tileArt } from "@/lib/game/adding";
 import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 import { dayOnly } from "@/lib/game/day-only";
 import { sameShow } from "@/lib/game/listing";
@@ -96,7 +97,7 @@ export interface WallPoster {
 }
 export interface Wall {
   posters: WallPoster[];
-  /** The open lobbies, in order: a show's, or a football game's. `art`: the show's own picture, for where its people can't be drawn. `only`: its only season, which goes by the show's name. `now`: it's on this minute. */
+  /** The open lobbies, in order: a show's, or a football game's. `art`: the show's own picture, its wide one where it has one (adding.ts tileArt), for where its people can't be drawn. `only`: its only season, which goes by the show's name. `now`: it's on this minute. */
   tiles: ({ show: FrontTile; only: boolean; now: boolean; art: string | null; cast: { name: string; photo: string | null }[] } | { match: LobbyMatch; lobby: LobbyTile })[];
 }
 
@@ -160,7 +161,7 @@ async function readWall(now: number): Promise<Wall> {
   const weeks = new Map(await Promise.all([...new Set(on.map((m) => m.league))].map(async (l) => [l, await leagueNow(l).then((x) => x?.weeks ?? [], () => [])] as const)));
   const weekOf = (m: LobbyMatch) => [leagueName(m.league), m.at && weekAt(weeks.get(m.league) ?? [], easternDay(new Date(m.at)))?.label].filter(Boolean).join(", ");
   const own = (show: FrontTile) => all.find((p) => p.season === show.season.id);
-  const ordered = inOrder(tiles.map((show, i) => ({ show, only: own(show)?.under === null, now: own(show)?.when === "live", art: own(show)?.art ?? smaller(show.season.artUrl, 342), cast: casts[i] })), (t) => t.show.lobby.kind);
+  const ordered = inOrder(tiles.map((show, i) => ({ show, only: own(show)?.under === null, now: own(show)?.when === "live", art: (show.season.backdropUrl && smaller(tileArt({ wide: show.season.backdropUrl }), 342)) || (own(show)?.art ?? smaller(show.season.artUrl, 342)), cast: casts[i] })), (t) => t.show.lobby.kind);
   // Where there are real people comes first, among what's on now and tonight and then among the rest; and with nobody in any, a show's, football's, then the rest: the first two are what most people come for.
   const soon = (t: { show: { airs: string | null }; now: boolean }) => t.now || (!!t.show.airs && easternDay(new Date(t.show.airs)) === today);
   const most = (a: LobbyTile, b: LobbyTile) => realIn(b) - realIn(a);
