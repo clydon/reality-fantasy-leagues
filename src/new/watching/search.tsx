@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { findShows, type Found } from "@/lib/find-shows";
+import { tileArt } from "@/lib/game/adding";
 import { likeliest, longOver, nameKey, sameShow, whenAndWhere } from "@/lib/game/listing";
 import { startsLine } from "@/lib/shelf";
 import { useListingSearch, type CatalogSeason, type ListingHit } from "../data";
@@ -185,7 +186,7 @@ export function OnNowBeside({ catalog, has, onPick }: { catalog: readonly Catalo
       <div className="mt-2 grid grid-cols-3 gap-1.5">
         {shows.map((s) => (
           <button key={s.seasonId} type="button" data-beside={s.label} onClick={() => onPick(s)} className="nd-press flex min-w-0 flex-col overflow-hidden rounded-[4px] bg-foreground/[.07] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
-            <ShowArt seasonId={`beside-${s.seasonId}`} artUrl={s.artUrl} name={s.show} position="50% 25%" className="h-[72px] w-full text-row" />
+            <ShowArt seasonId={`beside-${s.seasonId}`} artUrl={tileArt({ wide: s.wideUrl, poster: s.artUrl })} name={s.show} position="50% 25%" className="h-[72px] w-full text-row" />
             <span className="block px-2 pb-2 pt-1.5">
               <b className="line-clamp-2 text-body-small font-bold leading-tight">{s.label}</b>
               <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{whenLine(s)}</small>

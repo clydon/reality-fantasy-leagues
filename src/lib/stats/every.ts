@@ -522,6 +522,20 @@ export function leadWords(s: Stat, rank: Standing[]): string {
   const top = topOf(s, rank);
   return rank.length === 1 ? `Only ${rank[0].first}` : listed(top.map((r) => r.first));
 }
+/**
+ * Whoever has none of it, as it's said of them ("2 never did"): [words, who]. Of one that's out of how many (nights with no votes), having none of them is two
+ * different things: votes every time they were at one, and never at one. `yet`: some of its nights aren't in, so nobody's never.
+ */
+export function noneSaid(s: Stat, none: Person[], eps: number[], yet: boolean): [words: string, who: Person[]][] {
+  if (!none.length) return [];
+  if (s.of && !yet) {
+    const was = (p: Person) => eps.some((ep) => s.of!(p.name, ep));
+    const [there, not] = [none.filter(was), none.filter((p) => !was(p))];
+    return ([[`${(s.nights?.miss ?? "Missed").toLowerCase()} every time`, there], [`${not.length === 1 ? "was" : "were"} never at a vote`, not]] as [string, Person[]][]).filter(([, who]) => who.length);
+  }
+  const words = yet && s.unit !== "share" ? "with none so far" : isPoints(s) ? "scored nothing" : s.unit === "share" ? "have no vote known" : s.key === VOTES.stayed || s.key === VOTES.most ? "never survived a vote against them" : s.noun ? `never got a ${s.noun[0]}` : "never did";
+  return [[words, none]];
+}
 /** What tells of the season someone had, so a screen can say who leads it: never how they left, a game's points, who voted for whom, a secret's
  *  half-told count, or the votes against someone told again. */
 export const tellingOf = (book: Pick<Book, "parts">): Stat[] =>

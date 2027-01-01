@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { Shuffle } from "lucide-react";
+import { tileArt } from "@/lib/game/adding";
 import { seasonTail } from "@/lib/game/season-name.js";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { leagueName } from "@/lib/sports/matchup";
@@ -58,7 +59,7 @@ export function useOns(home: Home | undefined): On[] | null {
   const known = nows.map((q) => (q.data ? `${q.data.on}${q.data.pre}` : q.isLoading ? "?" : "-")).join();
   return useMemo(() => {
     if (!home) return null;
-    const ofShows = shows.map((s): On => ({ id: s.seasonId, name: short(s.show.name), art: s.show.artUrl, seasonId: s.seasonId }));
+    const ofShows = shows.map((s): On => ({ id: s.seasonId, name: short(s.show.name), art: tileArt({ wide: s.show.backdropUrl, poster: s.show.artUrl }), seasonId: s.seasonId }));
     // (In together: a league that came in after would push the shows along from under a thumb. From Home it's all here already.)
     if (sporty && (read.isLoading || known.includes("?"))) return null;
     const ofLeagues = leagues.flatMap((league, i): On[] => ((n) => (n && (n.on || n.pre) ? [{ id: league, name: n.leagueName ?? leagueName(league), art: null, seasonId: null, league, lnow: n }] : []))(nows[i].data));
@@ -70,7 +71,7 @@ export function useOns(home: Home | undefined): On[] | null {
     const cut = Math.min(1, airing < 0 ? shows.length : airing);
     if (!none) return [...named.slice(0, cut), ...ofLeagues, ...named.slice(cut)];
     const open = library?.filter((s) => s.ready && s.shelf);
-    return open ? [...open.filter((s) => s.status === "airing"), ...open.filter((s) => s.status === "upcoming")].slice(0, 12).map((s): On => ({ id: s.seasonId, name: short(s.show), art: s.artUrl, seasonId: s.seasonId })).concat(named) : null;
+    return open ? [...open.filter((s) => s.status === "airing"), ...open.filter((s) => s.status === "upcoming")].slice(0, 12).map((s): On => ({ id: s.seasonId, name: short(s.show), art: tileArt({ wide: s.wideUrl, poster: s.artUrl }), seasonId: s.seasonId })).concat(named) : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `known` is what of `nows` this goes by; the list itself is new each time
   }, [home, shows, leagues, known, library, sporty, read.isLoading, none]);
 }
@@ -85,7 +86,7 @@ function LeagueArt({ on }: { on: On }) {
   return <TeamVersus league={on.league!} away={sides[0]} home={sides[1]} size="poster" className="absolute inset-0" />;
 }
 
-/** What to play it on: each by its own poster, the one it's on lit, and always whole in its row. */
+/** What to play it on: each by its own picture, the one it's on lit, and always whole in its row. */
 function Posters({ ons, at, onPick }: { ons: On[]; at: string; onPick: (id: string) => void }) {
   const row = useRef<HTMLDivElement>(null);
   const up = useRef(false);
