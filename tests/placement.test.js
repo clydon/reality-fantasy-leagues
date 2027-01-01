@@ -72,6 +72,8 @@ const OPENED = [
   // questions beside it, only they wait (a stage alongside), as beside a pool.
   { why: "a pick each episode, one or several, scored by what they do", test: (n) => /^pick(-never|-two)?\|moments(-cap|-times)?\|(total|total-teams|total-hc|matchups|matchups-po|matchups-teams|matchups-hc)\|/.test(n),
     to: (was, n) => (n.endsWith("|none") ? (n.includes("|moments-cap|") ? "pp-" : "p--") : ".-w") },
+  // BACKLOG 1186: a captain on best ball (whoever of the best few is captain counts more), where it was a lineup's alone.
+  { why: "a captain on best ball", test: (n) => /^[a-z]+-best\|moments-cap\|/.test(n), to: only },
   // G3 part 3b: a pool of some teams' players (a sport's: PoolLogic) plays as the same game picking from everyone still in.
   { why: "a pool of some teams' players", test: (n) => /^parts\|[^|]+\|teams$/.test(n), to: (was, n, now) => now(n.replace(/teams$/, "anyone")) },
   // C6, money: a stake beside a share or a rollover, and a parlay's staked leg (the stake a line of its own; a parlay multiplies it
@@ -144,7 +146,8 @@ test("the placement corpus: every verdict as the seven shapes gave it, but the c
   // as its twin asking who goes home: 22 playing now (15 games of questions, 7 drafts asking it), the rest held back as their twin is.
   // G3 part 3b's 7: a pool of some teams' players on each kind of game, every one playing as its twin picking from anyone.
   // E3 p25's 30 (the user's call, 2026-11-19): a parlay's leg on a split pot, each losing only that refusal.
-  assert.equal(moved.length, 169 + 770 + 819 + 215 + 354 + 15 + 66 + 500 + 14 + 198 + 69 + 68 + 7 + 30);
+  // BACKLOG 1186's 78: a captain on best ball, each losing only that refusal.
+  assert.equal(moved.length, 169 + 770 + 819 + 215 + 354 + 15 + 66 + 500 + 14 + 198 + 69 + 68 + 7 + 30 + 78);
   // What plays: 933 before part 4, and every opening that plays now (none played before: each had a problem or a wait).
   assert.ok(moved.every((i) => !C.plays(was[i])));
   assert.equal(now.filter(C.plays).length, 933 + moved.filter((i) => C.plays(now[i])).length);

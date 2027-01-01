@@ -749,11 +749,15 @@ async function matchupGame(r) {
     if (!seat) return;
     await asSeat(seat, r.couchId, async (p) => {
       await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
-      const make = p.locator("button[data-make-captain]").first();
-      if (!(await make.waitFor({ timeout: 30000 }).then(() => true).catch(() => false))) return (r.problems.push(`${seat.label}: no Make captain on the game page before kickoff`), undefined);
-      const id = await make.getAttribute("data-make-captain");
+      // (Your captain, under your team, with Change: ui/captain.tsx CaptainDoor; saved on the tap.)
+      const change = p.locator("button[data-captain-change]").first();
+      if (!(await change.waitFor({ timeout: 30000 }).then(() => true).catch(() => false))) return (r.problems.push(`${seat.label}: no Change beside your captain on the game page before kickoff`), undefined);
+      await change.click();
+      const make = p.locator('[data-captain-pick] [data-captain][aria-checked="false"]:not([disabled])').first();
+      await make.waitFor({ timeout: 15000 });
+      const id = await make.getAttribute("data-captain");
       await make.click();
-      await p.locator(`button[data-make-captain="${id}"]`).waitFor({ state: "detached", timeout: 20000 }).catch(() => {});
+      await p.locator(`[data-captain-door="${id}"]`).waitFor({ timeout: 20000 }).catch(() => {});
       const st = await stateOf(r.leagueId);
       const named = (st.episodes.find((e) => e.number === 1)?.captains || {})[r.pids[seat.username]];
       r.captainNamed = { seat: seat.label, id, ok: named === id };
@@ -866,8 +870,8 @@ async function matchupAtMark(r, mark, k, { dirName = `mark-${mark}`, into = r.ma
       await fullShot(p, path.join(dir, `${tag}-1-game-full.jpg`));
       const text = (await p.locator("body").innerText()).replace(/\s+/g, " ");
       const grid = await sportGridOf(p);
-      // The captain Your team marks (BACKLOG 471, 13): the name beside its C.
-      const captain = CAPTAIN ? await p.locator("[data-team-captain]").first().evaluate((el) => el.closest("b")?.querySelector("span")?.textContent ?? null).catch(() => null) : null;
+      // The captain Your team marks (BACKLOG 471, 13): the name over its "Captain".
+      const captain = CAPTAIN ? await p.locator("[data-team-captain]").first().evaluate((el) => el.closest("li")?.querySelector("b span")?.textContent ?? null).catch(() => null) : null;
       for (const [key, url] of [["2-league-games", `${BASE}/league/${LEAGUE}/games`], ["3-home", `${BASE}/home`]]) {
         await p.goto(url, { waitUntil: "domcontentloaded" });
         await settle(p, null, { quiet: 500, max: 6000 });

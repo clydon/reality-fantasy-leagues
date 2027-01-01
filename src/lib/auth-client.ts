@@ -65,6 +65,7 @@ function forgetKept() {
     localStorage.removeItem("gys.kept-reads");
     localStorage.removeItem(KEPT_ME);
     localStorage.removeItem("gys.sports");
+    localStorage.removeItem("gys-talk");
     // And which games were just them, with what they said and answered there (src/new/just-me.ts, sports/alone.ts): never the next person's on this phone.
     for (const k of Object.keys(localStorage)) if (/^gys-(just-me|alone):/.test(k)) localStorage.removeItem(k);
     indexedDB.deleteDatabase("gys-kept");

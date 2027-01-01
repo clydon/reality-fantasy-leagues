@@ -11,6 +11,7 @@ import { gameMark } from "../ui/game-mark";
 import { Btn } from "../ui/parts";
 import { useNow } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
+import { CaptainTag } from "../ui/captain";
 import { SwipePager, type PagerHandle } from "../ui/swipe-pager";
 import { castName, faceIn, openMoves } from "./moves";
 import { Face } from "./parts";
@@ -233,9 +234,13 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
             <div className="flex flex-wrap gap-2">
               {faces.map((id) => {
                 const c = faceIn(g, id);
+                const mine = r.you && g.twists?.captain?.episode === it.n && g.twists.captain.castawayId === id ? g.twists.captain : null;
                 return (
                   <span key={id} className="w-[62px]">
-                    <Face src={c?.photo ?? null} name={c?.name} draggable={false} out={c?.knocked} className="size-[62px] rounded-[3px] text-2xl" />
+                    <span className="relative block size-[62px] overflow-hidden rounded-[3px]">
+                      <Face src={c?.photo ?? null} name={c?.name} draggable={false} out={c?.knocked} className="size-[62px] text-2xl" />
+                      {mine && <CaptainTag times={mine.times} />}
+                    </span>
                     <small className="mt-1.5 block text-detail font-semibold">
                       <FitName px={13}>{castName(c, g)}</FitName>
                     </small>
@@ -300,7 +305,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
         <div data-week-rows={started.length}>
           {bySlots(started.map((s) => s.id), g.lineup?.lineupSlots).map((id) => {
             const s = started.find((x) => x.id === id)!;
-            return <AthleteRow key={id} g={g} id={id} spot={spots.get(id)} points={s.points} line={[cap?.id === id ? `Captain ×${cap.times}` : null, s.why.length ? shortWhy(s.why[0]) : null].filter(Boolean).join(" · ")} onFace={onFace} attrs={{ "data-starter": id }} />;
+            return <AthleteRow key={id} g={g} id={id} spot={spots.get(id)} points={s.points} captain={cap?.id === id ? cap.times : null} line={[cap?.id === id ? "Captain" : null, s.why.length ? shortWhy(s.why[0]) : null].filter(Boolean).join(" · ")} onFace={onFace} attrs={{ "data-starter": id }} />;
           })}
         </div>
       ) : (
@@ -314,7 +319,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
             <FaceDoor key={s.id} id={s.id} onFace={onFace} attrs={{ "data-starter": s.id, ...(captain ? { "data-week-captain": "" } : {}) }}>
               <span className="relative block">
                 <Face src={c?.photo ?? null} name={c?.name} draggable={false} className="aspect-square w-full rounded-[3px] text-[30px]" />
-                {captain && <span className="type-kicker absolute left-1.5 top-1.5 rounded-[2px] bg-foreground px-1.5 py-0.5 text-background">Captain ×{cap!.times}</span>}
+                {captain && <CaptainTag times={cap!.times} size="card" />}
               </span>
               <div className="mt-[7px] flex items-baseline justify-between gap-1.5">
                 <b className="min-w-0 text-row font-semibold">
@@ -323,7 +328,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
                 <b className="type-num flex-none text-num">{signed(s.points)}</b>
               </div>
               {/* What scored most: a rulebook's labels run long ("Voted with the majority (voted for who went home)"). */}
-              {s.why.length > 0 && <small className="mt-1 line-clamp-2 text-[12px] leading-[1.3] text-muted-foreground">{shortWhy(s.why[0])}{captain ? ` ×${cap!.times}` : ""}</small>}
+              {(captain || s.why.length > 0) && <small className="mt-1 line-clamp-2 text-[12px] leading-[1.3] text-muted-foreground">{[captain ? "Captain" : null, s.why.length ? shortWhy(s.why[0]) : null].filter(Boolean).join(" · ")}</small>}
             </FaceDoor>
           );
         })}
@@ -374,12 +379,15 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
 
 /** An athlete in a week that's been played: his spot (else his position), his face, his surname and number, his team and what scored most, and his
  *  points. */
-function AthleteRow({ g, id, spot, points, line, onFace, attrs, quiet = false, plain = false, className = "" }: { g: GameView; id: string; spot?: string; points: number; line: string; onFace?: (id: string) => void; attrs: Record<string, string>; /** The bench: it didn't count. */ quiet?: boolean; /** A sum, not what one week gave: no plus. */ plain?: boolean; className?: string }) {
+function AthleteRow({ g, id, spot, points, line, captain = null, onFace, attrs, quiet = false, plain = false, className = "" }: { /** Their captain: how many times over. */ captain?: number | null; g: GameView; id: string; spot?: string; points: number; line: string; onFace?: (id: string) => void; attrs: Record<string, string>; /** The bench: it didn't count. */ quiet?: boolean; /** A sum, not what one week gave: no plus. */ plain?: boolean; className?: string }) {
   const c = faceIn(g, id);
   return (
     <FaceDoor id={id} onFace={onFace} attrs={attrs} className={`flex min-h-14 w-full items-center gap-2.5 border-t border-border py-1 ${className}`}>
       <span className={`type-caption grid h-7 w-10 flex-none place-items-center rounded-[3px] text-detail tracking-[0.02em] ${quiet ? "text-muted-foreground" : "bg-secondary"}`}>{spot ?? slotWord(c?.role)}</span>
-      <Face src={c?.photo ?? null} name={c?.name} draggable={false} className={`size-10 flex-none rounded-[3px] bg-secondary text-detail ${quiet ? "opacity-60" : ""}`} />
+      <span className="relative block size-10 flex-none overflow-hidden rounded-[3px]">
+        <Face src={c?.photo ?? null} name={c?.name} draggable={false} className={`size-10 bg-secondary text-detail ${quiet ? "opacity-60" : ""}`} />
+        {captain && <CaptainTag times={captain} />}
+      </span>
       <span className="min-w-0 flex-1">
         <span className="type-row flex min-w-0 items-baseline gap-1.5 font-bold">
           <span className="min-w-0">

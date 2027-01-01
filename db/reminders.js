@@ -151,8 +151,8 @@ async function remindKickoff(pool, leagues, now, opts) {
       const times = StateLogic.ActiveRosterLogic.captainTimes(st);
       const what = game.title ? String(game.title).replace(/^(.*) at (.*)$/, (_, a, b) => `${surname(a)} at ${surname(b)}`) : league.name;
       for (const seat of seats) {
-        // In the order they drafted them.
-        const n = new Map((st.draftLog || []).filter((e) => e.playerId === seat.player_id).map((e) => [e.castawayId, e.n]));
+        // In the order they picked them, however they picked (PickOrder: a private draft's own order too).
+        const n = new Map(StateLogic.PickOrder.of(st, seat.player_id).map((id, i) => [id, i]));
         const team = (st.castaways || []).filter((c) => (c.ownerIds || []).includes(seat.player_id)).sort((a, b) => (n.get(a.id) ?? 99) - (n.get(b.id) ?? 99));
         if (!team.length) continue;
         const cap = times && ep ? StateLogic.ActiveRosterLogic.captainFor(st, ep.id, seat.player_id) : null;

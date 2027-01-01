@@ -11,7 +11,7 @@
 const TILE_GROUPS = [
   { id: 'team', name: 'Pick a team', tiles: ['fantasy', 'h2h', 'outlast', 'draft', 'bestball', 'cap', 'hat'] },
   { id: 'each', name: 'Each episode', tiles: ['see', 'pool', 'sheet', 'confidence', 'bank', 'host'] },
-  { id: 'other', name: 'Other ways to play', tiles: ['seasonpred', 'coop', 'traitors'] },
+  { id: 'other', name: 'Other ways to play', tiles: ['seasonpred', 'coop'] },
 ];
 const TILES = TILE_GROUPS.flatMap((g) => g.tiles);
 
@@ -62,7 +62,7 @@ const FOLDS = {
 
 /** Where the rest went (G5): played in the moment (the watch along), a ritual for the night (Tonight), or dropped. None is a tile or
  *  an option; games already made of them keep working, since a game's pages read its spec, never the gallery. */
-const MOVED = { bingo: 'watch', livecalls: 'watch', quote: 'watch', trivia: 'tonight', bingotrivia: 'dropped', twist: 'dropped', vsbot: 'dropped' };
+const MOVED = { bingo: 'watch', livecalls: 'watch', quote: 'watch', trivia: 'tonight', bingotrivia: 'dropped', twist: 'dropped', vsbot: 'dropped', traitors: 'dropped' };
 
 /** The name a game made from an option carries: the option's own, less a leading "A"/"An" ("An auction draft" is "Auction draft");
  *  null for a base that isn't an option. */
@@ -86,7 +86,7 @@ const KIND_GROUPS = [
   { id: 'each', name: 'Each episode', kinds: ['see', 'pool', 'sheet', 'out', 'picks', 'lives', 'confidence', 'overunder', 'majority', 'norepeat', 'objectives', 'calls', 'beatbot', 'solo', 'host'] },
   { id: 'bets', name: 'Bets', kinds: ['bank', 'double', 'pot', 'jackpot', 'props', 'parlay'] },
   { id: 'season', name: 'Guess the season', kinds: ['seasonpred', 'most', 'bootorder', 'pairs', 'seal', 'split', 'callearly'] },
-  { id: 'twist', name: 'With a twist', kinds: ['h2h', 'guillotine', 'traitors', 'coop', 'teams', 'h2hpicks', 'twovone', 'minis', 'halves', 'redraft', 'twoshows'] },
+  { id: 'twist', name: 'With a twist', kinds: ['h2h', 'guillotine', 'coop', 'teams', 'h2hpicks', 'twovone', 'minis', 'halves', 'redraft', 'twoshows'] },
 ];
 
 /** The groups with the kinds that can be started here (they play, or play with computer players to make up the count). */
@@ -142,7 +142,6 @@ const KIND_LINES = {
   callearly: 'Before the end',
   h2h: 'You vs a friend',
   guillotine: 'Lowest is out',
-  traitors: 'Two have secrets',
   coop: 'All vs the show',
   teams: 'Split into sides',
   h2hpicks: 'Pick vs pick',

@@ -1,0 +1,2085 @@
+{
+ "_recorded": "ESPN summary of MLB game 401814706 (2026), from the top of the 6th, which ends on a runner caught stealing, to the top of the 7th's first batter; its pitches left out (tests/sports-spot.test.js)",
+ "header": {
+  "id": "401814706",
+  "season": {
+   "year": 2026,
+   "type": 2
+  },
+  "competitions": [
+   {
+    "status": {
+     "type": {
+      "state": "post",
+      "completed": true,
+      "detail": "Final"
+     }
+    },
+    "competitors": [
+     {
+      "homeAway": "home",
+      "score": "2",
+      "team": {
+       "id": "25",
+       "displayName": "San Diego Padres",
+       "abbreviation": "SD"
+      }
+     },
+     {
+      "homeAway": "away",
+      "score": "5",
+      "team": {
+       "id": "6",
+       "displayName": "Detroit Tigers",
+       "abbreviation": "DET"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "boxscore": {
+  "players": [
+   {
+    "team": {
+     "id": "6",
+     "abbreviation": "DET"
+    },
+    "statistics": [
+     {
+      "type": "batting",
+      "labels": [],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "42714",
+         "displayName": "Kerry Carpenter"
+        },
+        "batOrder": 1,
+        "starter": true,
+        "position": {
+         "abbreviation": "RF"
+        }
+       },
+       {
+        "athlete": {
+         "id": "33804",
+         "displayName": "Gleyber Torres"
+        },
+        "batOrder": 2,
+        "starter": true,
+        "position": {
+         "abbreviation": "DH"
+        }
+       },
+       {
+        "athlete": {
+         "id": "38420",
+         "displayName": "Zach McKinstry"
+        },
+        "batOrder": 3,
+        "starter": true,
+        "position": {
+         "abbreviation": "2B"
+        }
+       },
+       {
+        "athlete": {
+         "id": "34958",
+         "displayName": "Jahmai Jones"
+        },
+        "batOrder": 3,
+        "starter": false,
+        "position": {
+         "abbreviation": "PH"
+        }
+       },
+       {
+        "athlete": {
+         "id": "4683384",
+         "displayName": "Colt Keith"
+        },
+        "batOrder": 3,
+        "starter": false,
+        "position": {
+         "abbreviation": "3B"
+        }
+       },
+       {
+        "athlete": {
+         "id": "42179",
+         "displayName": "Riley Greene"
+        },
+        "batOrder": 4,
+        "starter": true,
+        "position": {
+         "abbreviation": "LF"
+        }
+       },
+       {
+        "athlete": {
+         "id": "4424286",
+         "displayName": "Spencer Torkelson"
+        },
+        "batOrder": 5,
+        "starter": true,
+        "position": {
+         "abbreviation": "1B"
+        }
+       },
+       {
+        "athlete": {
+         "id": "5149072",
+         "displayName": "Kevin McGonigle"
+        },
+        "batOrder": 6,
+        "starter": true,
+        "position": {
+         "abbreviation": "SS"
+        }
+       },
+       {
+        "athlete": {
+         "id": "4345620",
+         "displayName": "Dillon Dingler"
+        },
+        "batOrder": 7,
+        "starter": true,
+        "position": {
+         "abbreviation": "C"
+        }
+       },
+       {
+        "athlete": {
+         "id": "41223",
+         "displayName": "Parker Meadows"
+        },
+        "batOrder": 8,
+        "starter": true,
+        "position": {
+         "abbreviation": "CF"
+        }
+       },
+       {
+        "athlete": {
+         "id": "41636",
+         "displayName": "Matt Vierling"
+        },
+        "batOrder": 8,
+        "starter": false,
+        "position": {
+         "abbreviation": "CF"
+        }
+       },
+       {
+        "athlete": {
+         "id": "32127",
+         "displayName": "Javier Baez"
+        },
+        "batOrder": 9,
+        "starter": true,
+        "position": {
+         "abbreviation": "2B"
+        }
+       }
+      ]
+     },
+     {
+      "type": "pitching",
+      "labels": [],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "36581",
+         "displayName": "Framber Valdez"
+        },
+        "batOrder": 0,
+        "starter": true,
+        "position": {
+         "abbreviation": "P"
+        }
+       },
+       {
+        "athlete": {
+         "id": "41513",
+         "displayName": "Enmanuel De Jesus"
+        },
+        "batOrder": 0,
+        "starter": false,
+        "position": {
+         "abbreviation": "P"
+        }
+       },
+       {
+        "athlete": {
+         "id": "36543",
+         "displayName": "Kyle Finnegan"
+        },
+        "batOrder": 0,
+        "starter": false,
+        "position": {
+         "abbreviation": "P"
+        }
+       },
+       {
+        "athlete": {
+         "id": "29630",
+         "displayName": "Kenley Jansen"
+        },
+        "batOrder": 0,
+        "starter": false,
+        "position": {
+         "abbreviation": "P"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "team": {
+     "id": "25",
+     "abbreviation": "SD"
+    },
+    "statistics": [
+     {
+      "type": "batting",
+      "labels": [],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "35983",
+         "displayName": "Fernando Tatis Jr."
+        },
+        "batOrder": 1,
+        "starter": true,
+        "position": {
+         "abbreviation": "RF"
+        }
+       },
+       {
+        "athlete": {
+         "id": "31606",
+         "displayName": "Xander Bogaerts"
+        },
+        "batOrder": 2,
+        "starter": true,
+        "position": {
+         "abbreviation": "SS"
+        }
+       },
+       {
+        "athlete": {
+         "id": "31097",
+         "displayName": "Manny Machado"
+        },
+        "batOrder": 3,
+        "starter": true,
+        "position": {
+         "abbreviation": "3B"
+        }
+       },
+       {
+        "athlete": {
+         "id": "4872691",
+         "displayName": "Jackson Merrill"
+        },
+        "batOrder": 4,
+        "starter": true,
+        "position": {
+         "abbreviation": "CF"
+        }
+       },
+       {
+        "athlete": {
+         "id": "33743",
+         "displayName": "Miguel Andujar"
+        },
+        "batOrder": 5,
+        "starter": true,
+        "position": {
+         "abbreviation": "DH"
+        }
+       },
+       {
+        "athlete": {
+         "id": "35142",
+         "displayName": "Ramon Laureano"
+        },
+        "batOrder": 6,
+        "starter": true,
+        "position": {
+         "abbreviation": "LF"
+        }
+       },
+       {
+        "athlete": {
+         "id": "35591",
+         "displayName": "Ty France"
+        },
+        "batOrder": 7,
+        "starter": true,
+        "position": {
+         "abbreviation": "1B"
+        }
+       },
+       {
+        "athlete": {
+         "id": "40700",
+         "displayName": "Gavin Sheets"
+        },
+        "batOrder": 7,
+        "starter": false,
+        "position": {
+         "abbreviation": "PH"
+        }
+       },
+       {
+        "athlete": {
+         "id": "36364",
+         "displayName": "Jake Cronenworth"
+        },
+        "batOrder": 8,
+        "starter": true,
+        "position": {
+         "abbreviation": "2B"
+        }
+       },
+       {
+        "athlete": {
+         "id": "40521",
+         "displayName": "Luis Campusano"
+        },
+        "batOrder": 9,
+        "starter": true,
+        "position": {
+         "abbreviation": "C"
+        }
+       },
+       {
+        "athlete": {
+         "id": "31187",
+         "displayName": "Nick Castellanos"
+        },
+        "batOrder": 9,
+        "starter": false,
+        "position": {
+         "abbreviation": "PH"
+        }
+       }
+      ]
+     },
+     {
+      "type": "pitching",
+      "labels": [],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "40429",
+         "displayName": "Michael King"
+        },
+        "batOrder": 0,
+        "starter": true,
+        "position": {
+         "abbreviation": "P"
+        }
+       },
+       {
+        "athlete": {
+         "id": "40917",
+         "displayName": "Adrian Morejon"
+        },
+        "batOrder": 0,
+        "starter": false,
+        "position": {
+         "abbreviation": "P"
+        }
+       },
+       {
+        "athlete": {
+         "id": "41014",
+         "displayName": "Jeremiah Estrada"
+        },
+        "batOrder": 0,
+        "starter": false,
+        "position": {
+         "abbreviation": "P"
+        }
+       },
+       {
+        "athlete": {
+         "id": "36036",
+         "displayName": "Wandy Peralta"
+        },
+        "batOrder": 0,
+        "starter": false,
+        "position": {
+         "abbreviation": "P"
+        }
+       },
+       {
+        "athlete": {
+         "id": "5270578",
+         "displayName": "David Morgan"
+        },
+        "batOrder": 0,
+        "starter": false,
+        "position": {
+         "abbreviation": "P"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "plays": [
+  {
+   "id": "4018147061000000059",
+   "text": "Top of the 6th inning",
+   "wallclock": "2026-03-28T03:01:48Z",
+   "atBatId": "4018147061001",
+   "summaryType": "I",
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "start-inning"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   }
+  },
+  {
+   "id": "4018147061001010001",
+   "text": "Michael King pitches to Gleyber Torres",
+   "wallclock": "2026-03-28T03:01:48Z",
+   "atBatId": "4018147061001",
+   "summaryType": "A",
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "start-batterpitcher"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40429"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "33804"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061001990057",
+   "text": "Torres walked.",
+   "wallclock": "2026-03-28T03:03:30Z",
+   "atBatId": "4018147061001",
+   "summaryType": "N",
+   "atBatPitchNumber": 6,
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 4,
+    "strikes": 2
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40429"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "33804"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "33804"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061001990099",
+   "wallclock": "2026-03-28T03:03:30Z",
+   "atBatId": "4018147061001",
+   "atBatPitchNumber": 6,
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 4,
+    "strikes": 2
+   },
+   "type": {
+    "type": "end-batterpitcher"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40429"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "33804"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "33804"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061002000457",
+   "text": "Jones hit for McKinstry",
+   "wallclock": "2026-03-28T03:06:34Z",
+   "atBatId": "4018147061002",
+   "summaryType": "N",
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   }
+  },
+  {
+   "id": "4018147061002001157",
+   "text": "Morejon relieved King",
+   "wallclock": "2026-03-28T03:06:34Z",
+   "atBatId": "4018147061002",
+   "summaryType": "C",
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40917"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061002010001",
+   "text": "Adrian Morejon pitches to Jahmai Jones",
+   "wallclock": "2026-03-28T03:06:34Z",
+   "atBatId": "4018147061002",
+   "summaryType": "A",
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "start-batterpitcher"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40917"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "34958"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "33804"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061002990057",
+   "text": "Jones grounded into fielder's choice to third, Torres safe at second on fielding error by third baseman Machado.",
+   "wallclock": "2026-03-28T03:08:04Z",
+   "atBatId": "4018147061002",
+   "summaryType": "N",
+   "atBatPitchNumber": 4,
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 1,
+    "strikes": 2
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40917"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "34958"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "34958"
+     }
+    },
+    {
+     "type": "onSecond",
+     "athlete": {
+      "id": "33804"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061002990099",
+   "wallclock": "2026-03-28T03:08:04Z",
+   "atBatId": "4018147061002",
+   "atBatPitchNumber": 4,
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 1,
+    "strikes": 2
+   },
+   "type": {
+    "type": "end-batterpitcher"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40917"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "34958"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "34958"
+     }
+    },
+    {
+     "type": "onSecond",
+     "athlete": {
+      "id": "33804"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061003010001",
+   "text": "Adrian Morejon pitches to Riley Greene",
+   "wallclock": "2026-03-28T03:08:40Z",
+   "atBatId": "4018147061003",
+   "summaryType": "A",
+   "outs": 2,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "start-batterpitcher"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40917"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "42179"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "34958"
+     }
+    },
+    {
+     "type": "onSecond",
+     "athlete": {
+      "id": "33804"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061003990057",
+   "text": "Greene grounded into double play, pitcher to shortstop to first, Jones out at second, Torres to third.",
+   "wallclock": "2026-03-28T03:08:40Z",
+   "atBatId": "4018147061003",
+   "summaryType": "N",
+   "atBatPitchNumber": 1,
+   "outs": 2,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40917"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "42179"
+     }
+    },
+    {
+     "type": "onThird",
+     "athlete": {
+      "id": "33804"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061003990099",
+   "wallclock": "2026-03-28T03:08:40Z",
+   "atBatId": "4018147061003",
+   "atBatPitchNumber": 1,
+   "outs": 2,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "end-batterpitcher"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40917"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "42179"
+     }
+    },
+    {
+     "type": "onThird",
+     "athlete": {
+      "id": "33804"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061004010001",
+   "text": "Adrian Morejon pitches to Spencer Torkelson",
+   "wallclock": "2026-03-28T03:09:33Z",
+   "atBatId": "4018147061004",
+   "summaryType": "A",
+   "outs": 2,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "start-batterpitcher"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40917"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "4424286"
+     }
+    },
+    {
+     "type": "onThird",
+     "athlete": {
+      "id": "33804"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061004990057",
+   "text": "Torkelson singled to left, Torres scored.",
+   "wallclock": "2026-03-28T03:11:39Z",
+   "atBatId": "4018147061004",
+   "summaryType": "S",
+   "atBatPitchNumber": 6,
+   "outs": 2,
+   "scoreValue": 1,
+   "scoringPlay": true,
+   "resultCount": {
+    "balls": 3,
+    "strikes": 2
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40917"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "4424286"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "4424286"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061004990099",
+   "wallclock": "2026-03-28T03:11:39Z",
+   "atBatId": "4018147061004",
+   "atBatPitchNumber": 6,
+   "outs": 2,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 3,
+    "strikes": 2
+   },
+   "type": {
+    "type": "end-batterpitcher"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40917"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "4424286"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "4424286"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061005010001",
+   "text": "Adrian Morejon pitches to Kevin McGonigle",
+   "wallclock": "2026-03-28T03:11:59Z",
+   "atBatId": "4018147061005",
+   "summaryType": "A",
+   "outs": 3,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "start-batterpitcher"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40917"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "5149072"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "4424286"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061005060242",
+   "text": "Torkelson caught stealing second, catcher to shortstop.",
+   "wallclock": "2026-03-28T03:13:36Z",
+   "atBatId": "4018147061005",
+   "atBatPitchNumber": 5,
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "caught-stealing"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40917"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061005060298",
+   "text": "Torkelson caught stealing second, catcher to shortstop.",
+   "wallclock": "2026-03-28T03:13:36Z",
+   "atBatId": "4018147061005",
+   "summaryType": "N",
+   "atBatPitchNumber": 5,
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Top",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40917"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061099990058",
+   "text": "Middle of the 6th inning",
+   "wallclock": "2026-03-28T03:13:36Z",
+   "atBatId": "4018147061005",
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "end-inning"
+   },
+   "period": {
+    "type": "Mid",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   }
+  },
+  {
+   "id": "4018147061100000059",
+   "text": "Bottom of the 6th inning",
+   "wallclock": "2026-03-28T03:16:02Z",
+   "atBatId": "4018147061101",
+   "summaryType": "I",
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "start-inning"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   }
+  },
+  {
+   "id": "4018147061101000457",
+   "text": "Keith at third base.",
+   "wallclock": "2026-03-28T03:15:07Z",
+   "atBatId": "4018147061101",
+   "summaryType": "N",
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   }
+  },
+  {
+   "id": "4018147061101000757",
+   "text": "McGonigle at shortstop.",
+   "wallclock": "2026-03-28T03:15:07Z",
+   "atBatId": "4018147061101",
+   "summaryType": "N",
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   }
+  },
+  {
+   "id": "4018147061101001057",
+   "text": "Báez at second base.",
+   "wallclock": "2026-03-28T03:15:07Z",
+   "atBatId": "4018147061101",
+   "summaryType": "N",
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "6"
+   }
+  },
+  {
+   "id": "4018147061101010001",
+   "text": "Framber Valdez pitches to Manny Machado",
+   "wallclock": "2026-03-28T03:16:02Z",
+   "atBatId": "4018147061101",
+   "summaryType": "A",
+   "outs": 1,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "start-batterpitcher"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "31097"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061101990057",
+   "text": "Machado lined out to third.",
+   "wallclock": "2026-03-28T03:16:43Z",
+   "atBatId": "4018147061101",
+   "summaryType": "N",
+   "atBatPitchNumber": 3,
+   "outs": 1,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 2
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "31097"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061101990099",
+   "wallclock": "2026-03-28T03:16:47Z",
+   "atBatId": "4018147061101",
+   "atBatPitchNumber": 3,
+   "outs": 1,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 2
+   },
+   "type": {
+    "type": "end-batterpitcher"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "31097"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061102010001",
+   "text": "Framber Valdez pitches to Jackson Merrill",
+   "wallclock": "2026-03-28T03:17:11Z",
+   "atBatId": "4018147061102",
+   "summaryType": "A",
+   "outs": 1,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "start-batterpitcher"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "4872691"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061102990057",
+   "text": "Merrill walked.",
+   "wallclock": "2026-03-28T03:18:47Z",
+   "atBatId": "4018147061102",
+   "summaryType": "N",
+   "atBatPitchNumber": 6,
+   "outs": 1,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 4,
+    "strikes": 2
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "4872691"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "4872691"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061102990099",
+   "wallclock": "2026-03-28T03:18:47Z",
+   "atBatId": "4018147061102",
+   "atBatPitchNumber": 6,
+   "outs": 1,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 4,
+    "strikes": 2
+   },
+   "type": {
+    "type": "end-batterpitcher"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "4872691"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "4872691"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061103010001",
+   "text": "Framber Valdez pitches to Miguel Andujar",
+   "wallclock": "2026-03-28T03:19:14Z",
+   "atBatId": "4018147061103",
+   "summaryType": "A",
+   "outs": 2,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "start-batterpitcher"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "33743"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "4872691"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061103990057",
+   "text": "Andujar flied out to left.",
+   "wallclock": "2026-03-28T03:19:45Z",
+   "atBatId": "4018147061103",
+   "summaryType": "N",
+   "atBatPitchNumber": 2,
+   "outs": 2,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 1
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "33743"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "4872691"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061103990099",
+   "wallclock": "2026-03-28T03:19:45Z",
+   "atBatId": "4018147061103",
+   "atBatPitchNumber": 2,
+   "outs": 2,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 1
+   },
+   "type": {
+    "type": "end-batterpitcher"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "33743"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "4872691"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061104010001",
+   "text": "Framber Valdez pitches to Ramon Laureano",
+   "wallclock": "2026-03-28T03:20:08Z",
+   "atBatId": "4018147061104",
+   "summaryType": "A",
+   "outs": 2,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "start-batterpitcher"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "35142"
+     }
+    },
+    {
+     "type": "onFirst",
+     "athlete": {
+      "id": "4872691"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061104020249",
+   "text": "Merrill to second on pickoff error by catcher Dingler.",
+   "wallclock": "2026-03-28T03:20:08Z",
+   "atBatId": "4018147061104",
+   "atBatPitchNumber": 1,
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "pick-off"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "onSecond",
+     "athlete": {
+      "id": "4872691"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061104020298",
+   "text": "Merrill to second on pickoff error by catcher Dingler.",
+   "wallclock": "2026-03-28T03:20:08Z",
+   "atBatId": "4018147061104",
+   "summaryType": "N",
+   "atBatPitchNumber": 1,
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "onSecond",
+     "athlete": {
+      "id": "4872691"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061104990057",
+   "text": "Laureano doubled to right, Merrill scored.",
+   "wallclock": "2026-03-28T03:22:34Z",
+   "atBatId": "4018147061104",
+   "summaryType": "S",
+   "atBatPitchNumber": 5,
+   "outs": 2,
+   "scoreValue": 1,
+   "scoringPlay": true,
+   "resultCount": {
+    "balls": 2,
+    "strikes": 2
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "35142"
+     }
+    },
+    {
+     "type": "onSecond",
+     "athlete": {
+      "id": "35142"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061104990099",
+   "wallclock": "2026-03-28T03:22:34Z",
+   "atBatId": "4018147061104",
+   "atBatPitchNumber": 5,
+   "outs": 2,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 2,
+    "strikes": 2
+   },
+   "type": {
+    "type": "end-batterpitcher"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "35142"
+     }
+    },
+    {
+     "type": "onSecond",
+     "athlete": {
+      "id": "35142"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061105010001",
+   "text": "Framber Valdez pitches to Ty France",
+   "wallclock": "2026-03-28T03:23:02Z",
+   "atBatId": "4018147061105",
+   "summaryType": "A",
+   "outs": 3,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "start-batterpitcher"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "35591"
+     }
+    },
+    {
+     "type": "onSecond",
+     "athlete": {
+      "id": "35142"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061105990057",
+   "text": "France struck out swinging.",
+   "wallclock": "2026-03-28T03:23:41Z",
+   "atBatId": "4018147061105",
+   "summaryType": "N",
+   "atBatPitchNumber": 3,
+   "outs": 3,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 3
+   },
+   "type": {
+    "type": "play-result"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "35591"
+     }
+    },
+    {
+     "type": "onSecond",
+     "athlete": {
+      "id": "35142"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061105990099",
+   "wallclock": "2026-03-28T03:23:41Z",
+   "atBatId": "4018147061105",
+   "atBatPitchNumber": 3,
+   "outs": 3,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 3
+   },
+   "type": {
+    "type": "end-batterpitcher"
+   },
+   "period": {
+    "type": "Bottom",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "36581"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "35591"
+     }
+    },
+    {
+     "type": "onSecond",
+     "athlete": {
+      "id": "35142"
+     }
+    }
+   ]
+  },
+  {
+   "id": "4018147061199990058",
+   "text": "End of the 6th inning",
+   "wallclock": "2026-03-28T03:23:41Z",
+   "atBatId": "4018147061105",
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "end-inning"
+   },
+   "period": {
+    "type": "End",
+    "number": 6
+   },
+   "team": {
+    "id": "25"
+   }
+  },
+  {
+   "id": "4018147061200000059",
+   "text": "Top of the 7th inning",
+   "wallclock": "2026-03-28T03:26:02Z",
+   "atBatId": "4018147061201",
+   "summaryType": "I",
+   "outs": 0,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "start-inning"
+   },
+   "period": {
+    "type": "Top",
+    "number": 7
+   },
+   "team": {
+    "id": "6"
+   }
+  },
+  {
+   "id": "4018147061201010001",
+   "text": "Adrian Morejon pitches to Kevin McGonigle",
+   "wallclock": "2026-03-28T03:26:02Z",
+   "atBatId": "4018147061201",
+   "summaryType": "A",
+   "outs": 1,
+   "scoreValue": 0,
+   "scoringPlay": false,
+   "resultCount": {
+    "balls": 0,
+    "strikes": 0
+   },
+   "type": {
+    "type": "start-batterpitcher"
+   },
+   "period": {
+    "type": "Top",
+    "number": 7
+   },
+   "team": {
+    "id": "6"
+   },
+   "participants": [
+    {
+     "type": "pitcher",
+     "athlete": {
+      "id": "40917"
+     }
+    },
+    {
+     "type": "batter",
+     "athlete": {
+      "id": "5149072"
+     }
+    }
+   ]
+  }
+ ]
+}

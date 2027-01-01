@@ -134,7 +134,7 @@ function verdictOf(spec, pg) {
   }
   // What nobody could play once it's made (no-screen.js): never a new game.
   if (!problems.length) {
-    const none = noScreen(spec);
+    const none = noScreen(spec, pg && pg.had);
     if (none) problems = [none.why];
   }
   // And what this one's sport has no screen for, as whoever asks says it (pageFacts `holds`).
@@ -892,7 +892,7 @@ const plainRank = (s) => dropRank(s.rank, 'by', 'race', 'cut', 'playoffs', 'odd'
  * not), whether this game has it (on), how it's made (apply, with its controls on their defaults), how it's taken off (off), its
  * controls, the VOCAB values it sets by itself (homes; a control's options name the rest), and `coming` for one the engine doesn't
  * make yet. Controls run in the order people change them; `more` ones sit under More options. `kept` (a change's, or a control's test of
- * the game) is for one with no screen for its next move yet (no-screen.js): shown only on a game that already has it.
+ * the game) is for one with no screen for its next move yet, or dropped (no-screen.js): shown only on a game that already has it.
  */
 const CHANGES = [
   // ---- Who's playing ----
@@ -1686,13 +1686,21 @@ const CHANGES = [
     off: (s) => ({ ...s, ask: asks(s).map((q) => { const { book, ...x } = q; void book; return x; }) }),
   },
   {
-    id: 'captain', row: 'scoring', kinds: ['draft'], name: 'A captain', line: 'One of yours scores double each week', icon: 'crown',
+    id: 'captain', row: 'scoring', kinds: ['draft'], name: 'A captain', line: 'One of yours counts twice', icon: 'crown',
     homes: { 'multiply.on': ['captain'] },
-    fits: (s) => fitsOr(T.captain.fits(s), 'A captain goes with choosing who plays'),
+    fits: (s) => fitsOr(S.canCaptain(s), 'A captain goes with a team that wins on points'),
     on: (s) => isObj(s.score) && isObj(s.score.captain),
-    apply: (s) => ({ ...s, score: { ...s.score, captain: { times: 2 } } }),
-    off: (s) => ({ ...s, score: Object.fromEntries(Object.entries(s.score).filter(([k]) => k !== 'captain')) }),
-    controls: [chips('times', 'Scores', [[1.5, '×1.5'], [2, '×2'], [3, '×3']], { min: 1.5, max: S.MAX_TIMES, step: 0.5 }, 2, field('score.captain.times', 2))],
+    apply: (s) => S.withCaptain(s, S.CAPTAIN_TIMES),
+    off: (s) => S.withCaptain(s, 0),
+    controls: [
+      chips('times', 'Scores', [[1.5, '×1.5'], [2, '×2'], [3, '×3']], { min: 1.5, max: S.MAX_TIMES, step: 0.5 }, S.CAPTAIN_TIMES, field('score.captain.times', S.CAPTAIN_TIMES)),
+      // On from when a captain is (game-spec withCaptain), until it's taken off.
+      toggle('rest', 'A new captain each time', true, {
+        when: (s) => !(s.span && s.span.from === s.span.to),
+        read: (s) => isObj(s.score.captain) && s.score.captain.rest === true,
+        write: (s, v) => { const { rest, ...captain } = s.score.captain; void rest; return { ...s, score: { ...s.score, captain: v ? { ...captain, rest: true } : captain } }; },
+      }),
+    ],
   },
   {
     id: 'times', row: 'scoring', kinds: ['draft', 'pick'], name: 'Points multiply', line: 'The finale, an episode or a stage counts more', icon: 'times',
@@ -1815,7 +1823,7 @@ const CHANGES = [
 
   // ---- Twists ----
   {
-    id: 'traitors', row: 'twists', kinds: ['draft'], name: 'Secret Traitors', line: 'Some of you secretly score off the rest', icon: 'mask',
+    id: 'traitors', row: 'twists', kept: true, kinds: ['draft'], name: 'Secret Traitors', line: 'Some of you secretly score off the rest', icon: 'mask',
     homes: { 'score.roles.deal': ['random'], 'score.roles.reveal': ['end'] },
     fits: (s, pg) => needCouch(3, pg, 'Secret Traitors') || fitsOr(T.roles.fits(s, pg), 'Traitors go with a draft scored by lasting or what they do'),
     on: (s) => isObj(s.score) && isObj(s.score.roles),
@@ -2742,7 +2750,7 @@ function changeStates(spec, row, pg) {
     let why = c.coming ? (c.coming === 'later' ? 'Coming' : `Coming (${c.coming})`) : null;
     if (!why && !on && c.fits) why = c.fits(spec, pg) || null;
     if (!why && !on && c.apply) {
-      const v = check(applyChange(spec, c.id, pg), pg);
+      const v = check(applyChange(spec, c.id, pg), { ...pg, had: spec });
       if (!v.ok) why = v.problems[0] || v.waits[0] || "Our check doesn't place it";
     }
     if (!why && !on && !c.apply && !c.sheet && !c.start) why = null;
@@ -2797,14 +2805,14 @@ function botsFit(s) {
 function applyChange(spec, id, pg) {
   const c = changeById(id);
   if (!c || !c.apply) return spec;
-  return inSteps(clone(spec), !!(pg && pg.sport), (s) => fitCouchWord(c.apply(s, pg), pg));
+  return S.captainFits(inSteps(clone(spec), !!(pg && pg.sport), (s) => fitCouchWord(c.apply(s, pg), pg)));
 }
 /** Whether a change could be put in: this game hasn't got it, and with it, it's a game that works. */
 function canPut(spec, id, pg) {
   const c = changeById(id);
   if (!c || !c.apply || c.coming || c.kept || (c.kinds && !c.kinds.includes(kindOf(spec))) || (c.sport && !(pg && pg.sport))) return false;
   try {
-    return !(c.on && c.on(spec, pg)) && !(c.fits && c.fits(spec, pg)) && plays(fitToLimits(applyChange(spec, id, pg), pg).spec, pg);
+    return !(c.on && c.on(spec, pg)) && !(c.fits && c.fits(spec, pg)) && plays(fitToLimits(applyChange(spec, id, pg), pg).spec, { ...pg, had: spec });
   } catch {
     return false;
   }
@@ -2814,9 +2822,9 @@ function dropChange(spec, id, pg) {
   const c = changeById(id);
   if (!c) return spec;
   const sport = !!(pg && pg.sport);
-  if (c.off) return inSteps(clone(spec), sport, (s) => fitCouchWord(c.off(s, pg), pg));
+  if (c.off) return S.captainFits(inSteps(clone(spec), sport, (s) => fitCouchWord(c.off(s, pg), pg)));
   const first = CHANGES.find((x) => x.row === c.row && x.apply);
-  return first ? inSteps(clone(spec), sport, (s) => fitCouchWord(first.apply(s, pg), pg)) : spec;
+  return first ? S.captainFits(inSteps(clone(spec), sport, (s) => fitCouchWord(first.apply(s, pg), pg))) : spec;
 }
 /** One control set on a change that's on. */
 function setControl(spec, id, controlId, value, pg) {
@@ -2825,7 +2833,7 @@ function setControl(spec, id, controlId, value, pg) {
   if (!k || !takesShape(k, value)) return spec;
   // Put where it is already, nothing changes (a way to play written again would have taken what was set beside it back to its start).
   if (c.on && c.on(spec, pg) && k.read && value !== null && typeof value !== 'object' && k.read(spec, pg) === value) return spec;
-  return keptBeside(spec, fitCouchWord(k.write(clone(spec), value, pg), pg), !!(pg && pg.sport));
+  return S.captainFits(keptBeside(spec, fitCouchWord(k.write(clone(spec), value, pg), pg), !!(pg && pg.sport)));
 }
 /** What a row says on the base's screen: its changes that are on, each in its own words. */
 function rowLine(row, spec, pg) {
@@ -2877,7 +2885,6 @@ const CHANGE_AKA = {
   keepers: "dynasty keep",
   redraft: "redraft new draft merge",
   shakeup: "redraft swap",
-  traitors: "mafia werewolf secret",
   bootcall: "boot who goes home vote",
   reverse: "worst flip upside down",
   only: "big moments only some",

@@ -9,6 +9,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { sportOf, defaultsFor, specContextOf, storedGame } = jiti("../src/lib/sports/index.ts");
 const { statLine, cents } = require("../src/lib/game/sequence/stats.js");
 const S = require("../src/lib/game/state-logic.js");
+const { twistsOf } = jiti("../src/lib/game/game-twists.ts");
 const G = require("../src/lib/game/game-spec/index.js");
 
 const SIXERS = require("./fixtures/espn/nba-401909093.json");
@@ -55,16 +56,16 @@ const linesIn = (s) => Object.fromEntries(Object.entries(kept.lines).map(([athle
 const score = (s, who) => S.computeScores(s).find((r) => r.playerId === who).total;
 const sum = (names) => names.map(phone).reduce((a, b) => a + b, 0);
 
-test("a whole team that counts can have a captain; best ball still can't", () => {
+test("a whole team that counts can have a captain, and best ball's can (1186)", () => {
   assert.deepEqual(G.specProblems(CAPTAIN, CTX), []);
-  assert.deepEqual(G.specProblems({ ...CAPTAIN, count: { best: 2 } }, CTX).map((p) => p.at), ["score.captain"]);
+  assert.deepEqual(G.specProblems({ ...CAPTAIN, count: { best: 2 } }, CTX), []);
   const s = league(CAPTAIN);
   assert.equal(S.ActiveRosterLogic.captainTimes(s), 1.5);
   assert.equal(S.ActiveRosterLogic.captainTimes(league(spec({}))), 0, "no captain unless the game has one");
   // Its words: the sentence and How it plays.
   const d = G.describeSpec(CAPTAIN, CTX);
   assert.match(d.sentence, /one of them a captain who scores 1½ times/);
-  assert.ok(d.rules.some((r) => /your captain: their points count 1½ times\. It's your first pick unless you name another before the/.test(r)), d.rules.join(" | "));
+  assert.ok(d.rules.includes("Your captain scores 1½ times as much. It's your first pick, until you choose somebody else."), d.rules.join(" | "));
 });
 
 test("nobody named: your first pick is captain, their points 1½×", () => {
@@ -94,6 +95,20 @@ test("a captain named before the game starts; refused once it has, or for someon
   assert.equal(S.setActiveRosterCaptain(late, ep1(late).id, "ann", cid(late, SIXERS_THREE[1])), false);
 });
 
+test("over two weeks with two captains, each player's number is what he brought you: doubled the week he was captain, and no other", () => {
+  const s = league(CAPTAIN, { airs: new Date(Date.now() + 3_600_000).toISOString() });
+  S.ensureEpisodeNumber(s, 2, false);
+  s.episodes.find((e) => e.number === 2).airsAt = new Date(Date.now() + 7 * 864e5).toISOString();
+  const [a, b, c] = SIXERS_THREE;
+  S.setActiveRosterCaptain(s, ep1(s).id, "ann", cid(s, b));
+  S.setActiveRosterCaptain(s, s.episodes.find((e) => e.number === 2).id, "ann", cid(s, c));
+  S.StatsLogic.stamp(s, { lines: { 1: linesIn(s), 2: linesIn(s) } });
+  const { made, castawayId } = twistsOf(s, "ann", 3, new Map()).captain;
+  assert.equal(castawayId, cid(s, c));
+  assert.deepEqual(made, { [cid(s, a)]: cents(phone(a) * 2), [cid(s, b)]: cents(cents(phone(b) * 1.5) + phone(b)), [cid(s, c)]: cents(cents(phone(c) * 1.5) + phone(c)) });
+  assert.equal(cents(Object.values(made).reduce((x, y) => x + y, 0)), score(s, "ann"), "and they add up to the total");
+});
+
 test("a named captain no longer on the team: the first pick still on it", () => {
   const s = league(CAPTAIN);
   const e = ep1(s).id;
@@ -102,7 +117,7 @@ test("a named captain no longer on the team: the first pick still on it", () => 
   assert.equal(S.ActiveRosterLogic.captainFor(s, e, "ann"), cid(s, SIXERS_THREE[0]));
 });
 
-test("a lineup's captain is as it was: a starter, none by default", () => {
+test("a lineup's captain is one of its starters: nobody set, nobody is", () => {
   const lineup = { ...CAPTAIN, count: { start: 2 }, score: { by: "stats", points: POINTS, captain: { times: 2 } } };
   const s = league(lineup);
   assert.equal(S.ActiveRosterLogic.captainFor(s, ep1(s).id, "ann"), null);

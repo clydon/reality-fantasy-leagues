@@ -31,7 +31,8 @@ const partsOf = (o: OnNow, key: [string, string]): Edge[] => (C.controlsFor(o.sp
 const more = (o: OnNow): boolean => !StateLogic.seasonEnded(o.s) && (o.pg.line?.total ?? Infinity) > o.gone;
 /** Whether a part of it is: an episode after the last that's aired, the finale, a stage that hasn't begun. */
 const ahead = (o: OnNow, at: Edge | "finale"): boolean => (typeof at === "number" ? at > o.gone : more(o) && (at === "finale" || (!!at && (o.pg.later ?? []).some((p) => p.id === at.phase))));
-const named = (o: OnNow): boolean => o.s.episodes.some((e) => e.number <= o.gone && Object.values((e as { captains?: Record<string, unknown> }).captains ?? {}).some(Boolean));
+/** Whether its captains have counted in one that's been: everybody has one, chosen or not, from where it's in. */
+const counted = (o: OnNow): boolean => { const c = o.spec.score?.captain; return !!c && o.gone >= Math.max(c.from ?? 1, StateLogic.startEpisode(o.s) ?? Infinity); };
 /** Where its playoffs would begin with this many in them: null for none. */
 const finalAt = (o: OnNow, teams: unknown): number | null => {
   const next = C.setControl(o.spec as C.Spec, "matchups", "playoffs", teams, o.pg);
@@ -40,8 +41,8 @@ const finalAt = (o: OnNow, teams: unknown): number | null => {
 
 /** What can be tapped, by change or by control ("captain" is all of it: put in, set, taken out), and to what. */
 export const SAFE: Record<string, (o: OnNow) => Can> = {
-  // Till one's been named in an episode that's been played: from then on it's what they scored by. (One that was named, and taken out of the game since, would count again there.)
-  captain: (o) => !named(o) && (!!o.spec.score?.captain || C.canPut(o.spec as C.Spec, "captain", o.pg)),
+  // Till one's been played with it: from then on it's what everybody scored by. Put in, it's from the next one on (putSafe).
+  captain: (o) => !counted(o) && (!!o.spec.score?.captain || C.canPut(o.spec as C.Spec, "captain", o.pg)),
   // What counts double: any part that's still to come, on or off; and by how much, while all of it is.
   times: (o) => { const on = partsOf(o, ["times", "on"]); return on.length ? on.every((x) => ahead(o, x)) : ahead(o, "finale") && !o.pg.sport && C.canPut(o.spec as C.Spec, "times", o.pg); },
   "times.on": (o) => {
@@ -137,7 +138,14 @@ export function putSafe(s: LeagueState, t: Tap, open: Open, pg: PageFacts, ctx: 
     }
     return made;
   }
-  return putFresh(s, t, pg, ctx);
+  const made = putFresh(s, t, pg, ctx);
+  if ("put" in t && t.put === "captain" && (StateLogic.startEpisode(s) ?? Infinity) < next) {
+    // Nobody had one in what's been played, and everybody would: it counts from the next on.
+    const spec = StateLogic.gameOf(s) as unknown as Spec;
+    const problems = StateLogic.setGame(s, { ...spec, score: { ...spec.score, captain: { ...spec.score.captain, from: next } } } as never, { ctx } as never);
+    if (problems.length) throw new HttpError(409, problems[0].problem ?? "That doesn’t make a game");
+  }
+  return made;
 }
 
 // ---------- the guard ----------

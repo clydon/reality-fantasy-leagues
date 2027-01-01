@@ -1,5 +1,4 @@
-// A lineup game's captain as a move of its own (lane 7 part 17): everyone's in and nobody counts double, so it's due ("Pick a captain"),
-// never "All set"; gone once one is picked; asked again when they go home or are benched. And the next episode that counts more, in words.
+// A lineup game's captain is never a move of its own: there's always one (BACKLOG 1186; tests/captain.test.js), so a full lineup is set. And the next episode that counts more, in words.
 // Run with `npm test`.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
 const test = require("node:test");
@@ -8,7 +7,6 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
 const S = require("../src/lib/game/state-logic.js");
 const { actionItems } = require("../src/lib/game/action-items.js");
-const { moveCard, dockWords } = jiti("../src/new/show/moves.ts");
 const M = jiti("../src/lib/game/modules.ts");
 
 function league(score = {}) {
@@ -24,39 +22,15 @@ function league(score = {}) {
 }
 const due = (s, who = "ann") => actionItems(s, who, 0).filter((x) => x.kind === "lineup");
 
-test("no captain is a move once the lineup is full, and goes when one is picked", () => {
+test("a full lineup is set, whoever its captain is; only a place still empty is due", () => {
   const s = league({ captain: { times: 2 } });
   s.episodes[0].lineups = { ann: ["c0"] };
   assert.match(due(s)[0]?.text ?? "", /^Set your episode 1 lineup/, "a place still empty is the lineup's own ask");
   s.episodes[0].lineups = { ann: ["c0", "c1"] };
-  const [ask] = due(s);
-  assert.equal(ask.text, "Pick a captain");
-  assert.equal(ask.captain, true);
-  assert.equal(S.ActiveRosterLogic.setCaptain(s, "e1", "ann", "c1"), true);
-  assert.deepEqual(due(s), []);
-});
-
-test("a captain who goes home, or is benched, is asked for again; a game with none never asks", () => {
-  const s = league({ captain: { times: 2 } });
-  s.episodes[0].lineups = { ann: ["c0", "c1"] };
+  assert.deepEqual(due(s), [], "nobody chose one: it's their first pick");
   s.episodes[0].captains = { ann: "c1" };
-  assert.equal(S.ActiveRosterLogic.captainNeeded(s, "e1", "ann"), false);
   S.ActiveRosterLogic.setLineup(s, "e1", "ann", ["c0", "c2"]);
-  assert.equal(S.ActiveRosterLogic.captainNeeded(s, "e1", "ann"), true);
-  assert.equal(due(s)[0].text, "Pick a captain");
-  const plain = league();
-  plain.episodes[0].lineups = { ann: ["c0", "c1"] };
-  assert.deepEqual(due(plain), []);
-  assert.equal(S.ActiveRosterLogic.captainNeeded(plain, "e1", "ann"), false);
-});
-
-test("its card and the dock's line say it, never '1 open slot'", () => {
-  const m = { kind: "lineup", captain: true, text: "Pick a captain", href: "/lineup", leagueId: "L", leagueName: "Tribe Lineup", episode: 6, deadline: null };
-  const c = moveCard(m, "s", true);
-  assert.equal(c.title, "Pick a captain");
-  assert.equal(c.line, "locks at airtime · Tribe Lineup");
-  assert.equal(c.tab, "lineup");
-  assert.equal(dockWords([m]), "No captain");
+  assert.deepEqual(due(s), [], "the one they chose sits: it's their next pick");
 });
 
 test("the next episode that counts more is said before the gap, in the finale's form", () => {

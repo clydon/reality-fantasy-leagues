@@ -144,6 +144,58 @@ interface Reading {
   loose: boolean;
 }
 
+/** What stops play without moving the ball: whoever's it was has it when play starts again. */
+const STOPS = new Set(["timeout", "substitution", "violation", "technical", "other"]);
+/** A foul whose free throws leave the ball with the side that was fouled. */
+const KEEPS = /flagrant|clear path|transition take|away from play/;
+
+/**
+ * Whose ball it is after each play (the live view's strip): the side with it, null while it's loose (a miss), undefined when the
+ * plays don't say. Kept apart from the possessions `readFeed` counts, which begin with the next play of the ball's and so still say
+ * the scorer at a timeout after his basket (right a quarter of the time over 953 timeouts: tests/sports-spot.test.js).
+ */
+function ballReader(sides: string[], quarters: boolean) {
+  const other = (team: string | null) => (team ? sides.find((s) => s !== team) : undefined);
+  let ball: string | null | undefined;
+  /** Who won the opening tip, and whether the free throws being taken leave the ball with who's taking them. */
+  let tip: string | undefined;
+  let keeps = false;
+  return (r: Reading, f: Pick<PlayFacts, "type" | "said" | "team" | "made" | "p">): string | null | undefined => {
+    const live = (x: string | null | undefined) => {
+      keeps = false;
+      return (ball = x);
+    };
+    if (r.kind === "period-end" || r.kind === "end") {
+      // The pros' quarters: the 2nd and 3rd are whoever lost the opening tip's, the 4th whoever won it's. Overtime's another tip.
+      const next = (num(f.p.period?.number) ?? 1) + 1;
+      return live(quarters && r.kind === "period-end" && tip && next <= 4 ? (next === 4 ? tip : other(tip)) : undefined);
+    }
+    if (r.kind === "jump-ball") {
+      if (r.offense && tip === undefined && (num(f.p.period?.number) ?? 1) === 1) tip = r.offense;
+      return live(r.offense ?? undefined);
+    }
+    if (r.kind === "free-throw") {
+      // A technical's: whoever had the ball has it still.
+      if (!r.offense) return ball;
+      const set = /(\d+) of (\d+)/.exec(f.said);
+      if (set ? set[1] !== set[2] : f.made && !r.ends) return (ball = f.team ?? undefined);
+      if (keeps || KEEPS.test(f.type)) return live(f.team ?? undefined);
+      // Made, the other side's; missed, loose (or, where the feed doesn't say which of how many it was, not known).
+      return live(f.made ? other(f.team) : set ? null : undefined);
+    }
+    if (r.kind === "foul") {
+      // Both sides' at once: as it was.
+      if (/double/.test(f.type)) return ball;
+      keeps = KEEPS.test(f.type);
+      return (ball = other(f.team));
+    }
+    if (r.offense) return live(r.ends ? other(r.offense) : f.p.shootingPlay === true ? null : r.offense);
+    // Play stopped with the ball loose, or a call overturned: it's somebody's, and nothing says whose till the next play.
+    if (STOPS.has(r.kind) && (ball === null || /overturned/.test(f.said))) ball = undefined;
+    return ball;
+  };
+}
+
 const typeOf = (p: EspnPlay) => (str(p.type?.text) ?? "").toLowerCase().replace(/\s+/g, " ");
 /** A play's deltas, and how to add to them. */
 function tally() {
@@ -187,6 +239,8 @@ export class Basketball extends TeamSport {
   readonly stats = [...STATS, ...kindStats(BASKETBALL_KINDS)];
   readonly kinds = BASKETBALL_KINDS;
   readonly periods: Periods = QUARTERS;
+  /** The opening tip settles who starts each quarter (the pros' rule); college's goes by an arrow the plays don't show. */
+  protected readonly quartersByTip: boolean = true;
   readonly runtime: number = 150;
   readonly leaders: SportLeaders | null = BASKETBALL_LEADERS;
   readonly lock: LockCadence = "daily";
@@ -278,7 +332,8 @@ export class Basketball extends TeamSport {
         if (ids[0] && !/team rebound/.test(said)) add(ids[0], { REB: 1, [offensive ? "OREB" : "DREB"]: 1 });
         offense = team;
         loose = !offensive;
-      } else if (/turnover/.test(type) || /\bturnover\b/.test(said)) {
+      } else if (/turnover|^traveling/.test(type) || /\bturnover\b/.test(said)) {
+        // A travel is filed as its own type, and one in three says no more than "McBride traveling": it's his turnover like any other.
         kind = "turnover";
         // A team's own (a shot clock, a 5-second violation) names nobody.
         if (ids[0] && !/^(?:team|5 second|8 second|shot clock)/.test(said)) add(ids[0], { TO: 1 });
@@ -318,6 +373,7 @@ export class Basketball extends TeamSport {
     let possession = 0;
     let owner: string | null = null;
     let over = true;
+    const ballAfter = ballReader(sides, this.quartersByTip);
     for (let i = 0; i < raw.length; i++) {
       const p = raw[i];
       const text = str(p.text) ?? "";
@@ -325,7 +381,8 @@ export class Basketball extends TeamSport {
       const made = p.scoringPlay === true;
       const points = made ? Math.max(0, num(p.scoreValue) ?? 0) : 0;
       const ids = (p.participants ?? []).map((x) => idOf(x.athlete?.id)).filter(Boolean);
-      const r = read({ p, i, raw, type: typeOf(p), text, said: text.toLowerCase().replace(/\s+/g, " "), team, made, points, ids });
+      const facts: PlayFacts = { p, i, raw, type: typeOf(p), text, said: text.toLowerCase().replace(/\s+/g, " "), team, made, points, ids };
+      const r = read(facts);
       if (r.loose) over = true;
       if (r.offense && (r.offense !== owner || (over && r.kind !== "free-throw"))) {
         possession++;
@@ -333,9 +390,8 @@ export class Basketball extends TeamSport {
         over = false;
       } else if (r.offense) over = false;
       if (made && points && team) score[team] = (score[team] ?? 0) + points;
-      // Who has the ball after it (the live view's strip): the other side once a possession ends, nobody's after a miss.
       const shot = p.shootingPlay === true && r.kind !== "free-throw";
-      const ball = r.ends ? (sides.find((s) => s !== owner) ?? null) : p.shootingPlay === true && !made ? null : owner;
+      const ball = ballAfter(r, facts);
       out.push({
         id: idOf(p.id) || `${i}`,
         at: str(p.wallclock),
@@ -349,7 +405,7 @@ export class Basketball extends TeamSport {
         people: [...new Set(r.people)],
         score: { ...score },
         deltas: cleanDeltas(r.deltas),
-        spot: { sport: "basketball", ball, shot: shot ? shotAt(p, made) : null },
+        spot: { sport: "basketball", ...(ball !== undefined ? { ball } : {}), shot: shot ? shotAt(p, made) : null },
       });
       if (r.ends) over = true;
     }
@@ -383,6 +439,7 @@ export class CollegeBasketball extends Basketball {
   readonly stats = [...STATS.filter((s) => s.key !== "PM"), ...kindStats(BASKETBALL_KINDS)];
   readonly kinds = BASKETBALL_KINDS;
   readonly periods: Periods;
+  protected readonly quartersByTip = false;
   readonly runtime: number = 120;
   // College's by-athlete numbers aren't mapped yet (hundreds of teams): no leaders.
   readonly leaders: SportLeaders | null = null;

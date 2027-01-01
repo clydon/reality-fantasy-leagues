@@ -2,6 +2,7 @@ import { markOn, type SaidIn } from "@/lib/game/said";
 import type { Gif } from "@/lib/game/watch-along";
 import { pool } from "./db";
 import { personName } from "./person-name";
+import type { Kept } from "./whose-copy";
 
 // The one way in for anything anybody typed (docs/PLAN-talk.md slice 2; tests/said-one-reader.test.js says so), as said.ts is the one way
 // out: a line says where it was typed, the episode it's on, and the minute when there was a clock (migration 0510).
@@ -35,6 +36,8 @@ export interface NewLine {
   episode: number | null;
   /** The minute of it, on its writer's own clock. */
   atMs?: number | null;
+  /** What's known of their copy of it (whose-copy.ts). */
+  kept?: Kept;
   text: string;
   gif?: Gif | null;
   /** How far its writer had seen, where Chat goes by that (chat.ts authorMark). */
@@ -68,12 +71,12 @@ export async function writeLine(db: Queryable, l: NewLine): Promise<WrittenLine>
   const s = l.sport;
   const { rows } = await db.query(
     `INSERT INTO chat_messages (couch_id, season_id, user_id, author_name, type, text, gif, author_seen, episode, at_ms, said_in,
-                                sports_league, sports_event, sports_event_at, sports_event_name, sports_moment, sports_call)
-     VALUES ($1, $2, $3, $4, 'message', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                                sports_league, sports_event, sports_event_at, sports_event_name, sports_moment, sports_call, copy_ms, aired_ms)
+     VALUES ($1, $2, $3, $4, 'message', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
      RETURNING id, user_id, author_name, type, text, gif, created_at, edited_at, at_ms, sports_event, sports_event_at, sports_event_name, sports_moment, sports_call`,
     [
       l.couchId, l.seasonId ?? null, l.user.id, personName(l.user), l.text, l.gif ? JSON.stringify(l.gif) : null, mark, l.episode, l.atMs ?? null, l.saidIn,
-      s?.league ?? null, s?.event ?? null, s?.eventAt ?? null, s?.eventName ?? null, s?.moment ?? null, s?.call ?? null,
+      s?.league ?? null, s?.event ?? null, s?.eventAt ?? null, s?.eventName ?? null, s?.moment ?? null, s?.call ?? null, l.kept?.copy ?? null, l.kept?.aired ?? null,
     ]
   );
   return rows[0] as WrittenLine;

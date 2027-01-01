@@ -65,11 +65,11 @@ function scorers(part: RevealPart): { who: string[]; points: number } | null {
 }
 
 /** Whether someone who finished 2nd would have won with their best lineup each episode, from the people they had (the person sheet's
- *  Bench cost): in a game of points where you choose who starts, by position nowhere and with no captain to choose. */
+ *  Bench cost): in a game of points where you choose who starts, by position nowhere. (With a captain, theirs stays whoever it was: it could only have been more.) */
 export function benchHadIt(view: LeagueState, me: string): boolean {
   const game = StateLogic.gameOf(view) as { count?: { start?: number; slots?: unknown }; rank?: { by?: string; race?: unknown; cut?: unknown; teams?: unknown } };
   const start = game.count?.start;
-  if (!start || game.count?.slots || StateLogic.ActiveRosterLogic.combines(view) || (game.rank?.by ?? "total") !== "total" || game.rank?.race || game.rank?.cut || game.rank?.teams) return false;
+  if (!start || game.count?.slots || StateLogic.ActiveRosterLogic.combines(view, "captain") || (game.rank?.by ?? "total") !== "total" || game.rank?.race || game.rank?.cut || game.rank?.teams) return false;
   const table = [...StateLogic.computeScores(StateLogic.spanView(view))].sort((a, b) => b.total - a.total);
   const at = table.findIndex((r) => r.playerId === me);
   if (at !== 1 || table[0].total <= table[1].total || table[2]?.total === table[1].total) return false;

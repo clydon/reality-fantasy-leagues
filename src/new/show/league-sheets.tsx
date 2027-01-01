@@ -5,6 +5,7 @@ import { epName } from "@/lib/game/show-words";
 import { firstName, glanceOf, num, playsOf, plural, signed, versusOf } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
 import type { ShowData } from "../screens/show-space";
+import { CaptainTag } from "../ui/captain";
 import { FitName } from "../ui/fit-line";
 import { HowItPlaysPictures, threeBeats } from "./life-cards";
 import { FantasyPoints } from "./scoring-page";
@@ -127,7 +128,10 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
                       const c = castOf(x.id);
                       return (
                         <button key={x.id} type="button" onClick={() => onCast(x.id)} className="my-1 grid w-full grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-1.5 text-left text-[13.5px]">
-                          <Face src={c?.photo ?? null} name={c?.name} className="size-[30px] rounded-[6px] text-[12px]" />
+                          <span className="relative block overflow-hidden rounded-[6px]">
+                            <Face src={c?.photo ?? null} name={c?.name} className="size-[30px] text-[12px]" />
+                            {x.captain && <CaptainTag times={x.captain} size="small" />}
+                          </span>
                           <span className="min-w-0">
                             <FitName px={13.5}>{firstName(c?.name)}</FitName>
                             {shared.has(x.id) && <em className="ml-1 text-[10.5px] font-extrabold uppercase not-italic tracking-[0.04em] text-muted-foreground">both</em>}
