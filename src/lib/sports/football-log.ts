@@ -183,7 +183,7 @@ export function footballLog(plays: Play[], sides: LogSide[]): LogDrive[] {
         const m = new RegExp(`^${NAME} sacked [^.]*?\\((?:sack split by )?${NAME}(?: and ${NAME})?`).exec(t);
         if (m) who = `${m[1]}, by ${m[2]}${m[3] ? ` and ${m[3]}` : ""}`;
       } else if (k === "spike") [type, who] = ["Spike", `${t.split(" ")[0]} stops the clock`];
-      else if (k === "kneel") [type, who] = ["Kneel", `${t.split(" ")[0]} takes a knee`];
+      else if (k === "kneel") [type, who] = ["Kneel", /^Kneel down by (?:#\d+ )?(?!Team\b)(\S+)/.exec(t)?.[1] ?? /^(\S+) kneels/.exec(t)?.[1] ?? ""];
       else {
         // "C.Williams FUMBLES (Aborted) at CHI 37, and recovers at CHI 34.", "M.Penix Aborted. R.Neuzil FUMBLES at ATL 19, recovered by ATL-M.Penix at ATL 15."
         type = "Fumbled snap";

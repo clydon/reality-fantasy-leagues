@@ -71,3 +71,11 @@ test("football: a play the replay changed is what it came out as, and a dropped 
   assert.equal(at("nfl-401873017", /RECOVERED by ATL-K\.Daniels/).words, "Fumble by Kittle, Daniels has it");
   assert.equal(at("nfl-401873105", /sack split by E\.Oliver/).words, "Sack, DeVito, by Oliver and Rousseau");
 });
+
+test("football: a kneel is said once, by who took it, in college's words too", () => {
+  const knees = (league, file) => read(league, file).told.filter((t) => /knee/i.test(t.words)).map((t) => t.words);
+  assert.deepEqual([...new Set(knees("football/nfl", "nfl-401873105"))], ["DeVito takes a knee"]);
+  const college = require("fs").readdirSync(path.join(__dirname, "fixtures", "espn")).filter((f) => /^college-football.*\.json$/.test(f) && require(`./fixtures/espn/${f}`).header).flatMap((f) => knees("football/college-football", f.replace(/\.json$/, "")));
+  assert.ok(college.length > 2);
+  for (const w of college) assert.match(w, /^(?!Kneel)\S+ takes? a knee$/);
+});

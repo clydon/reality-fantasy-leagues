@@ -105,6 +105,12 @@ async function scene(pool, name, how) {
   let b = null, on = true;
   try {
     if (M.over == null) w.replay.set(now());
+    else {
+      // Over, and its final kept, as it is a minute after the whistle (finals-now.ts; only production does it by itself).
+      const providers = jiti("../../src/lib/server/sports/index.ts").sportsProviders({ base: w.espn.url });
+      const kept = await jiti("../../src/lib/server/sports/finals.ts").saveFinals({ providers, only: [{ provider: providers[0].id, league: w.league, event: w.event }] });
+      if (!kept.saved) console.log(`  (${name}: its final isn't kept: ${JSON.stringify(kept)})`);
+    }
     // (None on it: the one the fixture starts to have the game here at all.)
     if (!games_) await pool.query("DELETE FROM leagues WHERE id = $1", [w.leagueId]);
     if (arg("logos", "real") === "real") await pictures(pool, w, "real");

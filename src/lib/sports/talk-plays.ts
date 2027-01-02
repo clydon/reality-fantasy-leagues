@@ -42,6 +42,7 @@ export function toldPlays(league: string, plays: Play[], sides: LogSide[]): Told
         }
         // (A kick brought all the way back is his who brought it.)
         if (r.td && r.icon) return line(r.play, r.scored ?? team, `Touchdown, ${whoOf(r.who.replace(/^[^,]*, /, ""), false)}`, null, !!r.scored);
+        if (r.type === "Kneel") return line(r.play, team, r.who ? `${whoOf(r.who, false)} takes a knee` : "They take a knee", r.yards);
         const type = r.td ? "Touchdown" : r.type === "Penalty" ? "Flag" : r.note === "incomplete" ? "No catch" : [r.type, r.note === "no play" ? null : r.note].filter(Boolean).join(" ");
         return line(r.play, r.scored ?? team, [type, r.who && whoOf(r.who, r.type === "Penalty")].filter(Boolean).join(", "), r.icon ? null : r.yards, !!r.scored);
       });
