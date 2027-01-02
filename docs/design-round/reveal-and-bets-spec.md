@@ -38,7 +38,7 @@ You learn it once. What's stacked changes with the game; where you look doesn't.
 - A row for each game with news: whose face it turned on, the game's name, what happened in a line, your place, and a mark for up or down.
   Up first, then down, then the rest.
 - Then Your guesses, with how many were right. Then **No change**: the quiet games by name and place, two across. Any of them opens.
-- **News** is any of: your place changed, somebody of yours went home, a bet came to something, a line on your bingo card. Nothing else takes a turn.
+- **News** is any of: your place changed, somebody of yours went home, a pick or a guess of yours was right (a pick that stayed in is a run that grew), a bet came to something, a line on your bingo card, or you had the season's winner. Nothing else takes a turn.
 - The foot is "Next · Confidence picks", always the next one by name.
 
 ### Moving

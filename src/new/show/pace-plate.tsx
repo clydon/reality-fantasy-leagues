@@ -707,7 +707,7 @@ function RevealedSheet({ show, done, from = null, onClose: shut }: { show: ShowD
       return champ?.you ? "You won." : `${champ ? `${champ.name.split(" ")[0]} won` : "It's over"} · ${finishLine(x.table, y).replace(/^Finished/, "you finished")}.`;
     }
     const was = x.was?.[y.playerId] ?? null;
-    const place = placeWords(y.rank);
+    const place = placeWords(y.rank).toLowerCase();
     const moved = was == null || was === y.place ? `Still ${place}` : was > y.place ? `Up to ${place}` : `Down to ${place}`;
     const ahead = x.table.filter((t) => t.total > y.total).sort((a, b) => a.total - b.total)[0];
     const behind = x.table.filter((t) => t.playerId !== y.playerId && t.total < y.total).sort((a, b) => b.total - a.total)[0];
