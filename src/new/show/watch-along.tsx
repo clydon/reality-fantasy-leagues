@@ -2521,7 +2521,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
               onSoon={soon}
               onUndo={did.length ? undo : null}
               onSet={() => setSheet("time")}
-              skip={how.skips && !together ? { words: "Skipped ads", onTap: skip } : canCloser ? { words: "Too late?", closer: true, onTap: closer } : null}
+              skip={how.skips && !together ? { words: "Skipped ads", onTap: skip } : canCloser || (moved?.under && moved.way > 0) ? { words: "Too late?", closer: true, spent: !canCloser, onTap: closer } : null}
             />
           )}
           <TakeDown.Provider value={fromLobby.down}>

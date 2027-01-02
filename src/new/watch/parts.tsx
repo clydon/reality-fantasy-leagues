@@ -254,7 +254,7 @@ function Turns({ undo, name, says = "", widest = [], plate, onTap, onUndo, child
 export const LATE_PX = 48;
 /** One short line over the talk, and the two ways to put the clock right: back half a minute, when something beat their television, as often as it's tapped; and where they can skip the ads, on past those they've just skipped.
  *  Tapped, it says what it did, with Set it under that; the one tapped stays where it is for another, and the other way's place is Undo. */
-export function Late({ words, moved, onSoon, onUndo, onSet, lines = null, skip = null }: { /** Null: what it always is, a minute. */ words: string | null; moved: Moved | null; onSoon: () => void; /** None where nothing moved. */ onUndo: (() => void) | null; /** What their television says, for whoever can see its clock. */ onSet: () => void; /** How late it is, in two short lines: where there are two buttons beside it. */ lines?: [string, string] | null; /** What they've skipped (a show), or skipped to (a game), and the tap that says so. `closer`: Too late?, where theirs has no ads. */ skip?: { words: string; widest?: string[]; closer?: boolean; onTap: () => void } | null }) {
+export function Late({ words, moved, onSoon, onUndo, onSet, lines = null, skip = null }: { /** Null: what it always is, a minute. */ words: string | null; moved: Moved | null; onSoon: () => void; /** None where nothing moved. */ onUndo: (() => void) | null; /** What their television says, for whoever can see its clock. */ onSet: () => void; /** How late it is, in two short lines: where there are two buttons beside it. */ lines?: [string, string] | null; /** What they've skipped (a show), or skipped to (a game), and the tap that says so. `closer`: Too late?, where theirs has no ads. */ skip?: { words: string; widest?: string[]; closer?: boolean; /** As close as it goes: its place stays empty while what it did is said, so nothing's under a thumb that's still tapping. */ spent?: boolean; onTap: () => void } | null }) {
   const way = moved && onUndo ? moved.way : 0, undo = onUndo ?? (() => {});
   return (
     <div data-late className="mx-3 mt-1 flex h-11 flex-none items-center">
@@ -273,7 +273,9 @@ export function Late({ words, moved, onSoon, onUndo, onSet, lines = null, skip =
       ) : (
         <span className="min-w-0 flex-1 whitespace-nowrap text-body-small text-muted-foreground">{words ?? "Talk is a minute late, on purpose"}</span>
       )}
-      {skip ? (
+      {skip?.spent ? (
+        <span aria-hidden className={`${PLATE} invisible mx-1 max-[374px]:mx-0.5`}>{skip.words}</span>
+      ) : skip ? (
         <Turns undo={way < 0} name={skip.closer ? "closer" : "skipped"} says={skip.words} widest={skip.widest} plate={skip.closer ? "bg-card" : "bg-secondary"} onTap={skip.onTap} onUndo={undo}>{!skip.closer && <Forward />}{skip.words}</Turns>
       ) : way !== 0 && (
         <Turns undo name="skipped" plate="bg-secondary" onTap={undo} onUndo={undo}>Undo</Turns>

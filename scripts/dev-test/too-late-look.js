@@ -86,6 +86,7 @@ const ok = (cond, what, more = "") => (!cond && wrong++, console.log(`${cond ? "
     }
     y = await now(`${taps} more, and it's gone`);
     await shot("most");
+    ok((await see("[data-late-undo]").count()) === 1 && (await see("[data-late-undo]").boundingBox()).x > W - 130, "and where it was there's nothing to hit: Undo is in Too soon?'s place");
     ok(taps > 1 && taps < 6, "it stops by itself", String(taps));
     ok(y.last + 1 <= even(y.clock) + 2.2, "no more than two minutes past the ads spread evenly", [y.last, even(y.clock)]);
     await p.waitForTimeout(15_500);
