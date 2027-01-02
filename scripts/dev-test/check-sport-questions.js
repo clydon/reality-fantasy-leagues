@@ -669,6 +669,7 @@ async function taped() {
         if (JSON.stringify(last?.what ?? null) !== JSON.stringify(now)) window.__up.push({ t: Date.now(), what: now });
       }, 100);
     });
+    const lastUp = async () => (await alex.page.evaluate(() => window.__up.slice(-5))).map((u) => `${t2(u.t)} ${u.what ? (u.what.came?.slice(0, 50) ?? `${u.what.key} ${u.what.phase}`) : "nothing"}`).join(" | ");
     const away = (b) => b.page.goto(`${BASE}/icons/icon-192.png`).catch(() => {});
     const bank = (b) => b.page.locator("[data-mid-bank]").first().getAttribute("data-mid-bank", { timeout: 15000 }).catch(() => null);
     await watch(alex, w);
@@ -724,6 +725,7 @@ async function taped() {
         console.log(`  ${nn} ${t2(x.at)} ${x.view.lead}. ${x.view.ask}  heard ${s(x.heard - x.at)} after the whistle, up ${s(nowIn(w) - at)} after that; ${x.shuts ? `the play that shuts it was run ${s(x.shuts - at)} after it came up, and heard ${s(x.shutHeard - x.shuts)} after that` : "never shut"}`);
         const was = await bank(alex);
         const tapped = await alex.page.locator(`${ASK} [data-mid-answer]`).nth(n % 2).click({ timeout: 4000 }).then(() => nowIn(w), (e) => (wrong.push(`alex couldn't tap at ${nn}: ${e.message.split("\n")[0]}`), null));
+        if (tapped == null) console.log(`     ${nn} no tap landed by ${t2(nowIn(w))}; last up ${await lastUp()}`);
         await alex.page.waitForTimeout(3600);
         await shot(alex.page, `tape-${nn}-alex`);
         // Up once the next play had been run already, ESPN being as late as it is.
@@ -762,8 +764,7 @@ async function taped() {
           await goes(alex.page, "[data-mid-result]", 9000);
         } else {
           wrong.push(`alex wasn't told how ${nn} came out`);
-          const last = await alex.page.evaluate(() => window.__up.slice(-5));
-          console.log(`     ${nn} never told: known at ${t2(x.settled.at)}, heard ${t2(x.cameHeard)}, looked for from ${t2(at - 45_000)}; last up ${last.map((u) => `${t2(u.t)} ${u.what ? (u.what.came?.slice(0, 50) ?? `${u.what.key} ${u.what.phase}`) : "nothing"}`).join(" | ")}`);
+          console.log(`     ${nn} never told: known at ${t2(x.settled.at)}, heard ${t2(x.cameHeard)}, looked for from ${t2(at - 45_000)}; last up ${await lastUp()}`);
           await shot(alex.page, `tape-${nn}-untold`);
         }
       }
