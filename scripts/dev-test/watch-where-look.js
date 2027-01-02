@@ -304,6 +304,7 @@ async function main() {
       ok(/Clock moved on/.test(await says("[data-clock-on]")), "and its line says so");
       await tap("[data-undo]", 2000);
       ok((await clock()) < from + MIN, "one Undo takes back both", [(await clock()) / MIN]);
+    }
     if (wants("back")) {
       // The phone's own Back, out of each sheet of its, then out of it, then to where they came from.
       const back = async () => { await p.evaluate(() => history.back()); await p.waitForTimeout(1100); };
