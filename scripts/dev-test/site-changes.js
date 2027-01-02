@@ -49,7 +49,7 @@ async function main() {
   await pool.query(`UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '12 minutes')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '12 minutes')::time WHERE id = $1`, [fx.seasonId]);
   const PEOPLE = { alex: { ep: 6 }, sam: { ep: 4 }, jordan: { ep: 4 }, casey: { ep: 5 }, riley: { ep: 6, stays: true } };
   await pool.query(`UPDATE show_follows SET seen_through = LEAST(seen_through, v.n) FROM (VALUES ('zt_nd_jordan', 3), ('zt_nd_casey', 4)) v(u, n) JOIN "user" u ON u.username = v.u WHERE show_follows.user_id = u.id AND show_follows.season_id = $1`, [fx.seasonId]);
-  await pool.query(`UPDATE league_memberships m SET results_seen_through = 3 FROM "user" u, leagues l WHERE u.id = m.user_id AND l.id = m.league_id AND u.username = 'zt_nd_jordan' AND l.season_id = $1`, [fx.seasonId]);
+  await pool.query(`UPDATE league_memberships m SET results_seen_through = 3 FROM "user" u WHERE u.id = m.user_id AND u.username = 'zt_nd_jordan'`);
   let release = "";
   const phones = {};
   async function phone(who) {
