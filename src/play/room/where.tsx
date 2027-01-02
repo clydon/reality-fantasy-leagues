@@ -5,7 +5,7 @@
 // behind as that moment is. Nobody's named in any of it: how many are watching, never who.
 import { useEffect, useState, type ReactNode } from "react";
 import { footballLog } from "../../lib/sports/football-log";
-import { atOf, backTo, likelyAt, nextWords, onTo, WIDEST } from "../../lib/sports/tv-game";
+import { atOf, backTo, kindOf, likelyAt, nextWords, onTo, WIDEST } from "../../lib/sports/tv-game";
 import { span, type Copy } from "../../lib/game/tv-clock";
 import type { Play } from "../../lib/sports/sport";
 import { StartWord } from "../../lib/sports/make-game";
@@ -17,12 +17,15 @@ import { keepBehind, usualBehind } from "../../new/watch/kept";
 import { Away, Ended, Gone, Head, Late, Stopped, With } from "../../new/watch/parts";
 import { GameTv, type Board } from "../../new/watch/sheets";
 import { useTouched } from "../../new/watch/touch";
-import { LEAGUE } from "../sports";
+import { isFootball, sportOf } from "../sports";
 import { plainly } from "./plainly";
 import type { Together } from "./together";
 
-const KIND = "football";
-const PARTS = 4;
+/** Which sport's clock it is, and how many quarters or periods it has. */
+const clockOf = (g: Together) => {
+  const league = g.facts.league, parts = sportOf(league)?.periods.regulation ?? 4;
+  return { LEAGUE: league, PARTS: parts, KIND: kindOf(league, parts) ?? "football" };
+};
 /** Too soon?: half a minute back, as often as it's tapped. */
 const BACK_S = 30;
 
@@ -33,7 +36,7 @@ interface Was { way: number; by: number; behind: number; copy?: Copy; put?: Toge
 
 /** What the corner of their television says: the play they're at, or the one it's been taken to the start of. */
 function cornerAt(g: Together, at: number, to?: number | null): string {
-  const timed = g.timed().filter((p) => !p.final);
+  const { KIND, LEAGUE } = clockOf(g), timed = g.timed().filter((p) => !p.final);
   const goes = to != null && at < to ? timed.find((p) => Date.parse(p.at!) === to) : undefined;
   const p: Play | undefined = goes ?? timed[atOf(KIND, timed, at).i];
   return p ? cornerOf(KIND, LEAGUE, p) : "";
@@ -69,7 +72,7 @@ export function useWhere({ g, now, on }: { g: Together | null; now: number; /** 
   const { idle } = useTouched({ on: on && !!g && !g.finished && g.stand !== "away", onIdle: gone, onBack: gone });
   if (!on || !g) return { idle: false, away: false as const, is: null };
 
-  const { mine } = g;
+  const { mine } = g, { KIND, LEAGUE, PARTS } = clockOf(g);
   const copy: Copy = mine.copy ?? "live";
   const at = g.spot, home = g.facts.sides.find((s) => s.home)?.id ?? g.facts.sides[1].id;
   const corner = cornerAt(g, at, mine.put?.to) || "the start";
@@ -147,7 +150,7 @@ export function useWhere({ g, now, on }: { g: Together | null; now: number; /** 
     <GameTv copy={copy} airing behind={copy === "live" ? Math.round(g.behind) * 1_000 : usualBehind("game")} board={tv.board} guess={tv.guess} onDone={setFromTv} onClose={() => setTv(null)} />
   );
   // (What they'll see on it as they put it back there.)
-  const last = g.stoppedAt === null ? null : footballLog(g.plays, g.facts.sides).flatMap((d) => d.rows).findLast((r) => r.kind === "play");
+  const last = g.stoppedAt === null || !isFootball(LEAGUE) ? null : footballLog(g.plays, g.facts.sides).flatMap((d) => d.rows).findLast((r) => r.kind === "play");
   const under = last?.kind === "play" ? [last.note === "incomplete" ? "No catch" : last.type, plainly(last.who)].filter(Boolean).join(", ") : undefined;
   return {
     idle,
@@ -160,14 +163,14 @@ export type Where = NonNullable<ReturnType<typeof useWhere>["is"]>;
 /** All of it covered: nobody's touched it for twenty minutes, or they left it that long. */
 export const Covered = ({ w, onLeave }: { w: Where; onLeave: () => void }) => (
   <>
-    <Away title={<Marks league={LEAGUE} sides={w.g.facts.sides} />} by={<span className="mt-1 block text-detail text-muted-foreground">The score&rsquo;s covered too</span>} at={w.corner} now={w.nowWords} all="Hold to see how it ended" onBack={w.backThere} onNow={w.stayed} onAll={w.stayed} onOther={w.openTv} onLeave={onLeave} />
+    <Away title={<Marks league={w.g.facts.league} sides={w.g.facts.sides} />} by={<span className="mt-1 block text-detail text-muted-foreground">The score&rsquo;s covered too</span>} at={w.corner} now={w.nowWords} all="Hold to see how it ended" onBack={w.backThere} onNow={w.stayed} onAll={w.stayed} onOther={w.openTv} onLeave={onLeave} />
     {w.sheet}
   </>
 );
 
 /** The top: the score and how many are watching, the game's clock and Pause; yellow while it's stopped; and the one ending. */
 export function Top({ w, x, n, onWho, onLeave, onResults }: { w: Where; x: AtTop; /** How many are watching it here. */ n: number; onWho: () => void; onLeave: () => void; onResults: () => void }) {
-  const { g } = w;
+  const { g } = w, LEAGUE = g.facts.league;
   const over = g.finished;
   const live = w.copy === "live" && g.stoppedAt === null && !over && g.behind < 180;
   const how = g.off ? "Called off" : g.stopped ? "Ended early" : "Final";
@@ -199,6 +202,6 @@ export function Top({ w, x, n, onWho, onLeave, onResults }: { w: Where; x: AtTop
 /** Over the talk: how late it runs and the two ways to put it right; and where they've been gone a few minutes, asked where it would go on. */
 export const TalkLate = ({ w }: { w: Where }) =>
   !w.g.plays.length || w.g.stoppedAt !== null || w.g.finished ? null : (
-    <Late words={w.copy === "live" ? (w.g.behind >= 15 ? `${span(w.g.behind * 1_000)} behind live, like your TV` : "As it happens") : null} moved={w.moved} onSoon={w.back30} onUndo={w.undo} onSet={w.openTv} skip={w.onWords === null ? null : { words: w.onWords, widest: WIDEST[KIND], onTap: w.skip }} />
+    <Late words={w.copy === "live" ? (w.g.behind >= 15 ? `${span(w.g.behind * 1_000)} behind live, like your TV` : "As it happens") : null} moved={w.moved} onSoon={w.back30} onUndo={w.undo} onSet={w.openTv} skip={w.onWords === null ? null : { words: w.onWords, widest: WIDEST[clockOf(w.g).KIND], onTap: w.skip }} />
   );
 export const TalkGone = ({ w }: { w: Where }) => (w.g.stand === "gone" ? <Gone at={w.corner} now={w.nowWords ?? "I saw it end"} onBack={w.backThere} onNow={w.stayed} /> : null);
