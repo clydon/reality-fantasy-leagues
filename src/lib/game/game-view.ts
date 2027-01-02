@@ -317,7 +317,7 @@ export interface SheetMove {
   /** It asks one thing, a trivia round: played, not answered (lane 7 part 17). */
   trivia?: boolean;
   /** docs/PLAN-story-games.md: it asks an episode's five questions: how many, and how many you've said. */
-  see?: { of: number; said: number; /** They're a ceremony's awards: in with one pick, and the rest guessed till they're picked. */ ballot?: true };
+  see?: { of: number; said: number; /** They're a ceremony's awards: in with one pick, and the rest guessed till they're picked. */ ballot?: true; /** ...or played with films dealt out of a hat: none said till they've been dealt, and then how many awards yours are up for. */ films?: true };
   /** How many that round asks. */
   round?: number;
   /** The episode this week's questions are for, or null (only the game's own). */

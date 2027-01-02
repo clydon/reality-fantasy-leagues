@@ -25,7 +25,7 @@ import { EVERYTHING, seenThrough } from "./guard";
 import { readStates } from "./league-states";
 import { games } from "./show-space";
 import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyView } from "./cast-props";
-import { nomineeFaces } from "./award-facts";
+import { nomineeFaces, nomineePosters } from "./award-facts";
 import { showTable } from "@/lib/stats/show";
 import { pluralWord } from "@/lib/game/show-words";
 import { phasesFrom, seasonRules, type SeasonBook } from "./phase-starts";
@@ -313,7 +313,7 @@ export async function seasonStats(user: SessionUser | null, seasonId: string, co
     properties: views,
     cast,
     // (An award show has nobody in it: who's up for something is who its games are drawn with.)
-    ...(which?.kind === "awards" ? { nominees: await nomineeFaces(seasonId) } : {}),
+    ...(which?.kind === "awards" ? { nominees: await nomineeFaces(seasonId), posters: await nomineePosters(seasonId) } : {}),
     seenThrough,
     pointsFrom: f.pointsFrom,
     unsure: Object.fromEntries([...unsure].map(([n, people]) => [n, Object.fromEntries(people)])),

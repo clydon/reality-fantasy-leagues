@@ -134,9 +134,9 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
     if (!inv.onIt) setCouch((await couchApi.join(code)).couchId);
     await enter(inv.couch.id);
   };
-  // An award show's ballot: nobody picks once it's started, at the one pace it's played live.
-  const shut = !!g.ballot?.begun && !g.ownPace;
-  const label = playing ? (g.ballot ? "Your ballot" : "Open it") : late || shut ? "See how it’s going" : g.mode === "ask" && !g.you?.letIn ? `Ask ${runner} to let you in` : g.ballot ? "Start picking" : "Play it";
+  // An award show's ballot: nobody picks once it's started, at the one pace it's played live. (Dealt films, whoever comes late is given theirs.)
+  const shut = !!g.ballot?.begun && !g.ballot.films && !g.ownPace, picking = !!g.ballot && !g.ballot.films;
+  const label = playing ? (picking ? "Your ballot" : "Open it") : late || shut ? "See how it’s going" : g.mode === "ask" && !g.you?.letIn ? `Ask ${runner} to let you in` : picking ? "Start picking" : g.ballot ? "I\u2019m in" : "Play it";
   const wayInto = <InviteWayIn code={code} inv={{ ...inv, seasons: [season] }} way={way} welcome={welcome} game={{ leagueId: g.leagueId, name, label, from: g.ownPace && !g.sport ? g.start : null, open: enter }} />;
   const playNow = (
     <Btn tone="must" wide data-invite-play action={play} busyLabel="Getting you in…">
@@ -187,7 +187,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
       );
   if (g.ballot)
     return (
-      <BallotDoor id={g.leagueId} ballot={g.ballot} from={inv.from} host={g.faces.find((f) => f.name === inv.from) ?? null} show={season.name} who={who} faces={faces} home={way.me ? paths.home : paths.welcome} note={playing || closed || asked ? null : shut ? "Picks closed when the show started." : g.ownPace ? "You can change a pick till you’ve seen who won it." : "You can change your picks till it starts."}>
+      <BallotDoor id={g.leagueId} ballot={g.ballot} from={inv.from} host={g.faces.find((f) => f.name === inv.from) ?? null} show={season.name} who={who} faces={faces} home={way.me ? paths.home : paths.welcome} note={playing || closed || asked ? null : g.ballot.films ? (g.ballot.begun ? "Whatever’s still to be given out counts for you." : null) : shut ? "Picks closed when the show started." : g.ownPace ? "You can change a pick till you’ve seen who won it." : "You can change your picks till it starts."}>
         {act}
       </BallotDoor>
     );

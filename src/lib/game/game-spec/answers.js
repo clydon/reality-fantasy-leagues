@@ -438,8 +438,8 @@ function seeVerdict(episode, facts) {
   if (!key.length) return facts.episodes.has(episode) ? off("There was nothing asked about it: it doesn't count either way") : WAITING;
   const each = {};
   // (Each by its own choices, more than one of them right where two did it; and worth what it was dealt at: story-shapes.ts pointsFor. An award's choices are each worth their own: awards/ballot.js.)
-  // (One somebody left is filled in for them: `award`, the question itself, for awards/ballot.js withLeft.)
-  for (const t of key) if (Array.isArray(t.right)) each[t.id] = { ...known(t.right), worth: isNum(t.points) ? t.points : 1, ...(isObj(t.worth) ? { worths: t.worth } : {}), ...(t.left ? { award: { id: t.id, options: t.options, left: t.left, fill: t.fill, draw: t.draw } } : {}) };
+  // (One somebody left is filled in for them, and in a game played with films it's whichever of theirs is up for it: `award`, the question itself, for awards/ballot.js withLeft.)
+  for (const t of key) if (Array.isArray(t.right)) each[t.id] = { ...known(t.right), worth: isNum(t.points) ? t.points : 1, ...(isObj(t.worth) ? { worths: t.worth } : {}), ...(t.films ? { award: { id: t.id, films: t.films, right: t.right, given: t.given } } : t.left ? { award: { id: t.id, options: t.options, left: t.left, fill: t.fill, draw: t.draw } } : {}) };
   if (Object.keys(each).length) return { state: 'known', right: [], each };
   return facts.over ? off("Nobody settled them: they don't count either way") : WAITING;
 }

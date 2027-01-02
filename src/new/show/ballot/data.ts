@@ -17,9 +17,9 @@ export async function readJson<T>(url: string): Promise<T> {
   return body as T;
 }
 
-/** The whole of it (`seat`: as somebody typed in on this phone has it), read again every so often: friends fill theirs in, and on the night winners come in. */
+/** The whole of it (`seat`: as somebody typed in on this phone has it), read again every so often: friends fill theirs in, and on the night winners come in. (Sooner while everybody's waiting for somebody to deal.) */
 export function useBallot(seasonId: string, leagueId: string, seat: string | null = null): { b: Ballot | null; failed: boolean; again: () => void } {
-  const r = useQuery({ queryKey: ballotKey(seasonId, leagueId, seat), queryFn: () => readJson<BallotPage>(`${urlOf(seasonId, leagueId)}${seat ? `&for=${encodeURIComponent(seat)}` : ""}`), staleTime: 15_000, refetchInterval: (x) => (x.state.data?.night.begun && !x.state.data.ended ? 20_000 : 90_000) });
+  const r = useQuery({ queryKey: ballotKey(seasonId, leagueId, seat), queryFn: () => readJson<BallotPage>(`${urlOf(seasonId, leagueId)}${seat ? `&for=${encodeURIComponent(seat)}` : ""}`), staleTime: 15_000, refetchInterval: (x) => (x.state.data?.films?.dealt === false ? 6_000 : x.state.data?.night.begun && !x.state.data.ended ? 20_000 : 90_000) });
   const b = useMemo(() => (r.data ? ballotFrom(r.data) : null), [r.data]);
   const { refetch } = r;
   return { b, failed: r.isError && !r.data, again: useCallback(() => void refetch(), [refetch]) };
@@ -84,6 +84,11 @@ export function useNight(seasonId: string, leagueId: string) {
       void client.invalidateQueries({ queryKey: key });
     };
     return {
+      /** Out of a hat: everybody's, and then the page with them on it. */
+      deal: async () => {
+        await post<{ dealt: number }>({ do: "deal" });
+        await client.invalidateQueries({ queryKey: key });
+      },
       won: async (award: string, winners: string[]) => put(await post<Night>({ do: "won", award, winners })),
       open: async (award: string) => put(await post<Night>({ do: "open", award })),
       deserved: async (award: string, pick: string | null) => {

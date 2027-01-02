@@ -13,7 +13,9 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const H = require("../../src/lib/game/awards/hat.js");
+const H = { ...require("../../src/lib/game/awards/hat.js"), ...require("../../src/lib/game/awards/works.js") };
+/** Each award's nominees from somebody's films. */
+const nomineesIn = (works, hand) => works.filter((w) => hand.includes(w.key)).flatMap((w) => w.in).reduce((o, x) => ({ ...o, [x.award]: [...(o[x.award] || []), x.nominee] }), {});
 
 const opt = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const flag = (k) => process.argv.includes(`--${k}`);
@@ -73,7 +75,7 @@ function play(c, n) {
     out.big += works.filter((w) => w.big && !held.has(w.key)).length;
     out.top.push(people.filter((p) => hands[p].includes(works[0].key)).length);
     const order = ordered(c);
-    const mine = people.map((p) => ((k) => order.map(({ a }) => new Set(k[a.key] || [])))(H.picksOf(works, hands[p])));
+    const mine = people.map((p) => ((k) => order.map(({ a }) => new Set(k[a.key] || [])))(nomineesIn(works, hands[p])));
     const wins = people.map(() => 0);
     const score = (won) => {
       const hit = mine.map((m) => won.map((k, i) => (k.some((x) => m[i].has(x)) ? 1 : 0)));

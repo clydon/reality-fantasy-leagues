@@ -11,6 +11,7 @@ import { stampProjections } from "./sports/projections";
 import { stampCastProps } from "./cast-props";
 import { stampPositionGroups } from "./sports/position-groups";
 import { botsDue } from "./bots";
+import { handsDue } from "./award-hands";
 import { guessesDue } from "./guesses";
 import { seatsShowing } from "./sport-pace";
 import { stopwatch } from "./timing";
@@ -188,6 +189,12 @@ async function dueStamped(leagueId: string, state: LeagueState, sw?: ReturnType<
       console.error(`[league-read] couldn't tell whether a guess is due in ${leagueId}:`, e);
       return false;
     });
+  // An award show's films nobody dealt before it started (award-hands.ts).
+  const handsWaiting = () =>
+    handsDue(pool, leagueId, state).catch((e) => {
+      console.error(`[league-read] couldn't tell whether films are due in ${leagueId}:`, e);
+      return false;
+    });
   // A sport's game whose latest episode's results arrive with no write (its finals, stamped on the read: stampStats): its next episode
   // is made once they're in, as a write's would be (withLeagueLock stamps them first). Before this a game nobody wrote to (every seat a
   // computer player, a Pick'em nobody touched that week) never got its next week (step 2.7's check found it). Asked only once the
@@ -196,7 +203,7 @@ async function dueStamped(leagueId: string, state: LeagueState, sw?: ReturnType<
   const nextDue = async () =>
     !!latest && !StateLogic.episodeHasResults(latest) && StateLogic.hasAired(latest) && StateLogic.ensureNextEpisode(await stampStats(copyState(state)));
   sw?.mark("pace");
-  const quiet = !StateLogic.ensureNextEpisode(copyState(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !openDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await guessWaiting()) && !(await nextDue());
+  const quiet = !StateLogic.ensureNextEpisode(copyState(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !openDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await guessWaiting()) && !(await handsWaiting()) && !(await nextDue());
   sw?.mark("due");
   return !quiet;
 }

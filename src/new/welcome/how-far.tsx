@@ -1,6 +1,6 @@
 "use client";
 
-import { epName } from "@/lib/game/show-words";
+import { epName, isOneNight } from "@/lib/game/show-words";
 import { useState } from "react";
 import { numbersOf } from "@/lib/game/adding";
 import { SeasonGrid, type Standing } from "../watching/season-grid";
@@ -47,7 +47,7 @@ export function FarChoices({
 }) {
   const top = whereCap(aired);
   const known = aired != null;
-  const numbers = numbersOf(aired, total);
+  const numbers = numbersOf(aired, total), night = isOneNight({ episode: word });
   // A number tapped and not finished with yet, where there's a Done to finish it.
   const [tapped, setTapped] = useState(false);
   const waits = !!onDone && !!numbers && seen > 0 && (tapped || (said && seen < top));
@@ -76,8 +76,8 @@ export function FarChoices({
   return (
     <div role="group" aria-label={`How far are you in ${label}?`}>
       <div className="grid grid-cols-2 gap-1.5">
-        {end("none", finished && top === 1 ? "Haven’t seen it" : "Haven’t started", 0)}
-        {end("all", finished ? (top === 1 ? "Seen it" : "Seen it all") : "All caught up", top)}
+        {end("none", (finished && top === 1) || night ? "Haven’t seen it" : "Haven’t started", 0)}
+        {end("all", night ? "Seen it" : finished ? (top === 1 ? "Seen it" : "Seen it all") : "All caught up", top)}
       </div>
       {known && numbers && (
         <>

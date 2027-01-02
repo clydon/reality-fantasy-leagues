@@ -33,18 +33,20 @@ export function Lettering({ n, w, h, left, short }: { n: Nominee; w: number; h: 
   const all = titleOf(n), title = short && all.length > 30 ? all.split(": ")[0] : all;
   if (src) return <img src={src} alt={title} draggable={false} className={`object-contain ${left ? "object-left" : "mx-auto"}`} style={{ maxWidth: w, maxHeight: h, filter: `${dark ? "brightness(0) invert(1) " : ""}drop-shadow(0 2px 10px rgba(0,0,0,.55))` }} />;
   const size = Math.min(h * 0.62, 46);
-  return <span className={`type-caption block [text-shadow:0_2px_12px_rgba(0,0,0,.6)] ${left ? "text-left" : "text-center"}`} style={{ width: w, maxWidth: "100%" }}><FitLine two="first" least={13} leading={0.95} sizes={[size, size * 0.86, size * 0.74, size * 0.62, size * 0.5].map(Math.round)}>{title}</FitLine></span>;
+  return <span className={`type-caption block [text-shadow:0_2px_12px_rgba(0,0,0,.6)] ${left ? "text-left" : "text-center"}`} style={{ width: w, maxWidth: "100%" }}><FitLine two="first" least={13} leading={0.95} lines={h < 60 ? 2 : 3} sizes={[size, size * 0.86, size * 0.74, size * 0.62, size * 0.5].map(Math.round)}>{title}</FitLine></span>;
 }
 
+/** In a small place, what comes after the colon in a long title, or in brackets, is left off. */
+export const brief = (t: string) => (t.length > 30 ? t.split(/: | \(/)[0] : t);
 /** A small picture of whoever or whatever it is, filling its box: a face, a still, a cover; none at all: its name, set large on its own colour. */
-export function Thumb({ n, still, named, eyes = 12, size = "w342", className = "", style }: { n: Nominee; still?: boolean; named?: boolean; /** how far down a face the box looks, in hundredths: further where a name covers the foot of it */ eyes?: number; size?: "w185" | "w342"; className?: string; style?: CSSProperties }) {
+export function Thumb({ n, still, named, foot = 4, eyes = 12, size = "w342", className = "", style }: { n: Nominee; still?: boolean; named?: boolean; /** how much of its foot has something else written on it (px): its name stays above that */ foot?: number; /** how far down a face the box looks, in hundredths: further where a name covers the foot of it */ eyes?: number; size?: "w185" | "w342"; className?: string; style?: CSSProperties }) {
   const tint = useTint(n);
   const src = n.kind === "person" ? sized(n.picture, size) : n.kind === "cover" || (n.kind === "song" && n.picture && !still) ? n.picture : still ? sized(n.still, "w780") : (sized(n.poster ?? n.picture, size) ?? sized(n.still, "w300"));
   const back = n.kind === "person" && !src ? sized(n.still, "w300") : null;
   return (
     <span className={`${className.includes("absolute") ? "" : "relative"} block overflow-hidden ${className}`} style={{ background: `linear-gradient(160deg, ${tint}, #10151f)`, ...style }}>
       {src ? <img src={src} alt="" draggable={false} className="absolute inset-0 size-full object-cover" style={{ objectPosition: n.kind === "person" ? `50% ${eyes}%` : "50% 30%" }} /> : back ? <img src={back} alt="" draggable={false} className="absolute inset-0 size-full object-cover opacity-60" /> : null}
-      {!src && named !== false && <span className="type-title absolute inset-x-1.5 top-2"><FitLine two="first" least={10} leading={0.9} sizes={[26, 22, 19, 16, 13]}>{n.name}</FitLine></span>}
+      {!src && named !== false && <span className="type-title absolute inset-x-1.5 top-2" style={{ bottom: foot }}><FitLine two="first" tall least={7} leading={0.9} sizes={[26, 22, 19, 16, 14, 13, 12, 11]}>{brief(n.name)}</FitLine></span>}
     </span>
   );
 }
@@ -91,7 +93,7 @@ export const unpictured = (n: Nominee) => !(n.picture ?? (n.kind === "person" ? 
 export function Small({ a, n, onClick, i = 0, lit, who, covered, className = "" }: { a: Award; n?: Nominee; onClick: () => void; i?: number; lit?: "right" | "wrong" | null; who?: Friend[]; /** something's said over it, so a name isn't */ covered?: boolean; className?: string }) {
   return (
     <button type="button" data-small={a.key} onClick={onClick} aria-label={`${a.called}: ${n ? n.name : "not picked"}`} className={`bal-tile relative block overflow-hidden bg-card text-left ${className}`} style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}>
-      {n && <Thumb n={n} named={!covered} eyes={24} className={`absolute inset-0 ${lit === "wrong" ? "opacity-35 grayscale" : ""}`} />}
+      {n && <Thumb n={n} named={!covered} foot={who?.length ? 74 : 40} eyes={24} className={`absolute inset-0 ${lit === "wrong" ? "opacity-35 grayscale" : ""}`} />}
       <i aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,9,14,.1)_30%,rgba(6,9,14,.6)_62%,rgba(6,9,14,.95))]" />
       {lit === "right" && <i aria-hidden className="absolute inset-x-0 top-0 h-[4px] bg-good" />}
       {!!who?.length && <span className={`absolute left-1.5 ${n && unpictured(n) ? "bottom-[42px]" : "top-2"}`}><Faces who={who} size={28} max={3} /></span>}

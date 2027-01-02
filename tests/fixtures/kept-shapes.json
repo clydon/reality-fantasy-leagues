@@ -5,15 +5,15 @@
   },
   "games": {
     "n": 5,
-    "shape": "84985d5c1290"
+    "shape": "58b524befd30"
   },
   "game": {
     "n": 5,
-    "shape": "07c65295a31c"
+    "shape": "e7c8f1f1d377"
   },
   "games-others": {
     "n": 5,
-    "shape": "e6c7d455c33f"
+    "shape": "9744317ae6b3"
   },
   "episodes": {
     "n": 1,
@@ -25,7 +25,7 @@
   },
   "answers": {
     "n": 3,
-    "shape": "eb46ef28050c"
+    "shape": "413fea4ad022"
   },
   "waivers": {
     "n": 3,
@@ -37,7 +37,7 @@
   },
   "stats": {
     "n": 2,
-    "shape": "1e174e8e7aab"
+    "shape": "fcd99cb707ee"
   },
   "every-stat": {
     "n": 2,
@@ -129,7 +129,7 @@
   },
   "couch-games": {
     "n": 1,
-    "shape": "5c94e46e883e"
+    "shape": "b4fe7ab69c2f"
   },
   "episode-games": {
     "n": 1,

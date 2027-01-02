@@ -5,13 +5,16 @@ import { Check, ChevronRight, Send } from "lucide-react";
 import { useApp } from "./app";
 import { Art } from "./award";
 import { calledIt, hasIn, isUpset, listed, madeOf, nightOf, nomineeOf, ord, paidTo, paysFor, points, winnersOf, type Award, type Friend, type Nominee } from "./model";
+import { FilmEnd } from "./films/end";
 import { Places, mostOf, named } from "./night";
 import { Faces, Face, FitLine, Lettering, Press, Small, Thumb, Top, unpictured } from "./parts";
 import { useTint } from "./pictures";
 
 const SIDE = "absolute inset-0 bg-[linear-gradient(90deg,rgba(6,9,14,.9),rgba(6,9,14,.25))]";
 
-export function End() {
+/** However it was played. */
+export const End = () => (useApp().b.page.films ? <FilmEnd /> : <BallotEnd />);
+function BallotEnd() {
   const { b, couch, go, up } = useApp(), { page } = b;
   const people = page.people.filter((p) => p.playing), [x, y] = people, me = people.find((p) => p.you), alone = people.length < 2;
   const night = nightOf(b), of = night.length, long = page.longShots;
@@ -55,14 +58,14 @@ export function End() {
     </main>
   );
 }
-const awardsOf = (name: string | undefined, alone: boolean) => (alone || !name ? "Your own awards" : `The ${name.replace(/^the /i, "")} Awards`);
+export const awardsOf = (name: string | undefined, alone: boolean) => (alone || !name ? "Your own awards" : `The ${name.replace(/^the /i, "")} Awards`);
 function Name({ a, keyOf }: { a: Award; keyOf: string }) {
   const n = nomineeOf(a, keyOf)!;
   return n.kind === "work" ? <Lettering n={n} w={190} h={46} left /> : <b className="type-bar-title">{n.name}</b>;
 }
 /** One across the whole width: the picture of whoever it was, and what it's about over it. */
-function Wide({ a, keyOf, onClick, className, children }: { a: Award; keyOf?: string; onClick: () => void; className: string; children: React.ReactNode }) {
-  const n = nomineeOf(a, keyOf ?? a.pick), tint = useTint(n);
+export function Wide({ a, n: of, keyOf, onClick, className, children }: { a?: Award; /** itself, where it isn't up for one award */ n?: Nominee; keyOf?: string; onClick: () => void; className: string; children: React.ReactNode }) {
+  const n = of ?? nomineeOf(a, keyOf ?? a?.pick), tint = useTint(n);
   return (
     <button type="button" onClick={onClick} className={`nd-press relative block h-[172px] w-full overflow-hidden text-left ${className}`} style={{ background: tint }}>
       {n && <Thumb n={n} still={n.kind !== "person"} named={false} className={n.kind === "person" ? "!absolute inset-y-0 right-0 w-[62%]" : "absolute inset-0"} />}
@@ -120,7 +123,7 @@ export function CouchAwards() {
   return (
     <main data-at="awards" className="mx-auto min-h-full max-w-[480px] bg-background pb-10">
       <section className="relative h-[600px] overflow-hidden" style={{ background: tint }}>
-        <div className="absolute inset-0"><Art n={top.n} /></div>
+        <div className="absolute inset-0"><Art n={top.n} named={false} /></div>
         <i aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,9,14,.78),rgba(6,9,14,.15)_38%,transparent_48%,rgba(6,9,14,.75)_78%,var(--background))]" />
         <Top back="How it ended" onBack={() => up("end")} />
         <h1 className="type-title relative px-4 pt-1"><FitLine two="first" sizes={awardsOf(couch?.name, alone).length > 18 ? [44, 40, 36] : [62, 56, 50, 44]} least={28} leading={0.86}>{awardsOf(couch?.name, alone)}</FitLine></h1>

@@ -91,9 +91,12 @@ test('Start a game offers an award show only what plays with nobody in a cast, a
   const { galleryFor } = require('../src/lib/game/start-gallery/index.js');
   const ctx = { moments: [], results: false, winner: false, roles: [], grouped: false, couch: 4 };
   const offered = (more) => galleryFor({ ctx: { ...ctx, ...more }, pack: { kind: 'show', cast: [], episodes: { aired: 0, next: { number: 1 }, total: 1 } } }).filter((v) => v.state === 'plays').map((v) => v.id);
-  assert.deepEqual(offered({ awards: true }), ['winners', 'bingo']);
+  assert.deepEqual(offered({ awards: true }), ['winners', 'films-hat', 'bingo']);
+  assert.deepEqual(offered({ awards: true, works: 'films', chances: true }), ['winners', 'films-hat', 'bingo']);
+  assert.deepEqual(offered({ awards: true, works: false }), ['winners', 'bingo'], 'no films to deal at a music night');
+  assert.deepEqual(offered({ awards: true, chances: false }), ['winners', 'bingo'], 'nor evenly, till somebody’s said who’s likely');
   assert.deepEqual(offered({ awards: true, nominees: false }), ['bingo'], 'no ballot till who’s nominated is out');
-  assert.ok(!offered({}).includes('winners'), 'and nowhere else');
+  assert.ok(!offered({}).some((id) => ['winners', 'films-hat'].includes(id)), 'and nowhere else');
   assert.ok(offered({}).length > 3);
 });
 

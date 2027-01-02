@@ -2,9 +2,10 @@
 // whose ballots are as far along as you say. For the pages' pictures, and for walking them by hand.
 //
 //   DB=<a copy's address> node scripts/dev-test/ballot-copy.js ceremony --season=<id> --list=<json> --facts=<json> [--words=<json>] [--flat]
-//   DB=...                node scripts/dev-test/ballot-copy.js game --season=<id> --people=6 [--way=right|long] [--mine=none|five|all|<n>] [--bots=1] [--pace=live|own] [--none=1: no game yet]
+//   DB=...                node scripts/dev-test/ballot-copy.js game --season=<id> --people=6 [--way=right|long|hat [--dealt=1]] [--mine=none|five|all|<n>] [--bots=1] [--pace=live|own] [--none=1: no game yet]
 //   DB=...                node scripts/dev-test/ballot-copy.js night --season=<id> --at=before|on|over [--given=12]      when it starts, and how many winners are in (who won is made up: the favorite 6 in 10)
 //   DB=...                node scripts/dev-test/ballot-copy.js told --season=<id> [--opened=10]                          how many of those everybody here has uncovered
+//   DB=...                node scripts/dev-test/ballot-copy.js bare --season=<id> [--long=1]                           no pictures of anything; and every film and show by one of the longest names there've been
 //   DB=...                node scripts/dev-test/ballot-copy.js down                                                     the made-up people, their couch and games
 //
 // --list: { awards: [{ id, name, big, onTv, nominees: [{ id, name, kind, with, chance }] }] } (chance 0 to 1, or null). --facts: { works, people, nominee, songs } with pictures as file names ("img/x-w780.jpg").
@@ -96,14 +97,20 @@ async function game() {
   // --none=1: they all follow it, and nobody's started a game.
   if (arg("none")) return console.log(JSON.stringify({ leagueId: null, couch, you: "zt_bal_you", people }));
   const way = arg("way", "right");
-  const spec = { spec: 1, span: { from: 1, to: 1 }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "see", ask: "Pick the winners", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1, awards: true, ...(way === "long" ? { longShots: true } : {}) }] };
+  const spec = { spec: 1, span: { from: 1, to: 1 }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "see", ask: way === "hat" ? "Out of a hat" : "Pick the winners", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1, awards: true, ...(way === "long" ? { longShots: true } : way === "hat" ? { films: "hat" } : {}) }] };
   const before = (await q("SELECT air_at FROM season_episodes WHERE season_id = $1", [season]))[0]?.air_at;
   await q("UPDATE season_episodes SET air_at = now() + interval '9 days' WHERE season_id = $1", [season]);
-  const made = await lib("lib/server/start-spec.ts").startFromSpec({ id: "zt_bal_you", name: "Joss", username: "zt_bal_you" }, season, couch, { spec, name: "Pick the winners", pace: arg("pace", "live"), tell: false, another: true, ...(bots ? { bots } : {}) });
+  const made = await lib("lib/server/start-spec.ts").startFromSpec({ id: "zt_bal_you", name: "Joss", username: "zt_bal_you" }, season, couch, { spec, name: spec.ask[0].ask, pace: arg("pace", "live"), tell: false, another: true, ...(bots ? { bots } : {}) });
   // (Whoever starts it has a seat; everybody else taps in, as they would.)
   for (const p of who.slice(1)) await lib("lib/server/couch-joins.ts").joinGame({ id: p.id, name: p.name, username: p.id }, couch, made.leagueId, {}, { quiet: true });
   while (globalThis.__afterPending.length) await globalThis.__afterPending.shift();
   await q("UPDATE season_episodes SET air_at = $2 WHERE season_id = $1", [season, before]);
+  // (Dealt by somebody else, so you've yet to see it.)
+  if (way === "hat") {
+    const by = who[1] ?? who[0];
+    if (arg("dealt")) await lib("lib/server/ballot.ts").dealHands({ id: by.id, name: by.name, username: by.id }, season, made.leagueId);
+    return console.log(JSON.stringify({ leagueId: made.leagueId, couch, you: "zt_bal_you", people, way }));
+  }
   const awards = await sheet();
   const seats = await q("SELECT m.player_id, m.user_id FROM league_memberships m WHERE m.league_id = $1", [made.leagueId]);
   for (const s of seats) {
@@ -153,12 +160,20 @@ async function told() {
   for (const a of said) for (const p of people) { const to = drawn(a.nominees.slice(0, 3), `deserved ${a.key} ${p.id}`); await q("INSERT INTO award_deserved (user_id, season_id, award_key, key) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING", [p.id, season, a.key, to.key]); }
   console.log(JSON.stringify({ told: awards.length, deserved: said.length }));
 }
+/** The longest there have been, as they were printed. */
+const LONG = ["Summer of Soul (...Or, When the Revolution Could Not Be Televised)", "The 100-Year-Old Man Who Climbed out the Window and Disappeared", "An Ostrich Told Me the World Is Fake and I Think I Believe It", "Only Murders in the Building", "Everything Everywhere All at Once", "Three Billboards outside Ebbing, Missouri", "The Only Living Pickpocket in New York", "Shang-Chi and the Legend of the Ten Rings", "The Boy, the Mole, the Fox and the Horse", "Springsteen: Deliver Me from Nowhere", "Teenage Sex and Death at Camp Miasma", "Last Week Tonight with John Oliver", "The Unbreakable Boy"];
+/** Nobody and nothing has a picture (an award show nobody's looked up yet), and with --long=1 every film and show has one of the longest names there have been. `ceremony` again puts it right. */
+async function bare() {
+  await q("UPDATE award_nominees SET fact = NULL, work_fact = NULL WHERE season_id = $1", [season]);
+  if (arg("long")) for (const a of await q("SELECT key FROM season_awards WHERE season_id = $1 AND kind IN ('film', 'show') ORDER BY position", [season])) for (const [i, n] of (await q("SELECT key FROM award_nominees WHERE season_id = $1 AND award_key = $2 ORDER BY key", [season, a.key])).entries()) await q("UPDATE award_nominees SET name = $4 WHERE season_id = $1 AND award_key = $2 AND key = $3", [season, a.key, n.key, LONG[(i + Math.floor(luck(a.key) * LONG.length)) % LONG.length]]);
+  console.log(JSON.stringify({ bare: true, long: !!arg("long") }));
+}
 async function down() {
   await q("DELETE FROM leagues WHERE couch_id IN (SELECT id FROM couches WHERE created_by = 'zt_bal_you')");
   await q("DELETE FROM couches WHERE created_by = 'zt_bal_you'");
   await q(`DELETE FROM "user" WHERE id LIKE 'zt\\_bal%'`);
 }
-({ ceremony, game, night, told, down })[process.argv[2]]()
+({ ceremony, game, night, told, bare, down })[process.argv[2]]()
   .then(() => pool.end())
   .then(() => process.exit(0))
   .catch((e) => (console.error(e), process.exit(1)));

@@ -48,7 +48,7 @@ import { EpisodeAskHost } from "../show/episode-ask";
 import { FaceHost } from "../face/face-host";
 import { ShowNotifySheet } from "../show/notify-sheet";
 import { openShowOptions, ShowOptionsButton } from "../settings/show-options";
-import { epTitle } from "@/lib/game/show-words";
+import { epTitle, isOneNight } from "@/lib/game/show-words";
 import { MovesRun } from "../show/moves-run";
 import { PickHost } from "../show/replace/host";
 import { CastPage, HeldTab } from "../show/every/page";
@@ -323,7 +323,7 @@ function CouchLine({ show }: { show: ShowData }) {
   const seasonId = show.header?.seasonId ?? null;
   const { known, quiet } = marksOf(couchPeople(show, me.id), { id: me.id, name: me.name, seen: knownMark(show) });
   const where = !show.readOnly && !show.solo && !!show.couch && !!seasonId && show.latestAired > 0 && known.some((w) => !w.you);
-  const pace: Pace = { aired: show.latestAired, total: show.header?.episodeCount ?? 0, ownPace: show.ownPace };
+  const pace: Pace = { aired: show.latestAired, total: show.header?.episodeCount ?? 0, ownPace: show.ownPace, word: show.words.episode };
   return (
     <>
       <CouchText show={show} faces={where ? null : faces} watchers={watchers} games={games} />
@@ -398,7 +398,7 @@ function WhereLine({ known, quiet, pace, couchId, seasonId }: { known: Where[]; 
             <span className={`rounded-[3px] ${w.you ? "outline-2 outline-offset-1 outline-white" : ""} ${w.seen == null ? "opacity-45 grayscale" : ""}`}>
               <Avatar id={w.userId} name={w.name} size={24} />
             </span>
-            <span className={`type-num text-[12px] leading-none ${w.seen != null && atEnd(w.seen, pace) ? "font-bold text-white" : "text-white/85"}`}>
+            <span className={`${isOneNight({ episode: pace.word ?? "" }) ? "hidden" : ""} type-num text-[12px] leading-none ${w.seen != null && atEnd(w.seen, pace) ? "font-bold text-white" : "text-white/85"}`}>
               {w.seen == null ? " " : w.seen > 0 ? w.seen : "–"}
             </span>
           </span>

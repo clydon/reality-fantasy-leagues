@@ -55,7 +55,8 @@ function beatsOf(spec) {
   // A call draws its kind of answer: an over/under's line, yes or no, a face.
   const callOf = (q) => (q ? { answer: q.answer || null, line: n(q.line) } : {});
   const ballot = asks.find((q) => q.awards === true);
-  if (ballot) out.push({ when: 'start', pic: 'ask', n: 1, words: 'Pick each award' });
+  if (ballot && ballot.films) out.push({ when: 'start', pic: 'draft', words: 'Get dealt yours' });
+  else if (ballot) out.push({ when: 'start', pic: 'ask', n: 1, words: 'Pick each award' });
   else if (once.length && !each.length) out.push({ when: 'start', pic: 'ask', n: once.length, ...callOf(once.length === 1 ? once[0] : null), words: calls(once.length) });
   if (Array.isArray(spec.stages) && spec.stages.length) out.push({ when: 'start', pic: 'stages', n: spec.stages.length, words: `${spec.stages.length} stages` });
   // Each episode: your move.
@@ -80,7 +81,7 @@ function beatsOf(spec) {
   else if (score.by === 'stats') out.push({ when: 'watch', pic: 'stats', words: 'Their stats score' });
   else if (score.by === 'place') out.push({ when: 'watch', pic: 'place', words: score.reverse ? 'Out first scores' : '+1 a boot' });
   else if (score.by === 'survive') out.push({ when: 'watch', pic: n(score.lives) ? 'lives' : 'streak', n: n(score.lives), words: n(score.lives) ? lives(score.lives) : 'Streak +1' });
-  else if (score.by === 'answers') out.push({ when: 'watch', pic: n(score.lives) ? 'lives' : 'right', n: n(score.lives), words: n(score.lives) ? `${lives(score.lives)}, shared` : ballot ? (ballot.longShots ? '1 to 10 points' : 'A point each') : 'Right: points' });
+  else if (score.by === 'answers') out.push({ when: 'watch', pic: n(score.lives) ? 'lives' : 'right', n: n(score.lives), words: n(score.lives) ? `${lives(score.lives)}, shared` : ballot ? (ballot.films ? 'A point a win' : ballot.longShots ? '1 to 10 points' : 'A point each') : 'Right: points' });
   else if (score.by === 'lines') out.push({ when: 'watch', pic: 'tick', words: 'Tick it off' });
   else if (score.by === 'squares') out.push({ when: 'watch', pic: 'quarters', n: Array.isArray(score.pays) ? score.pays.length : null, words: 'Digits pay' });
   // To win.
@@ -93,6 +94,7 @@ function beatsOf(spec) {
     : rank.by === 'standing' ? { pic: 'standing', words: 'Last one in' }
     : score.by === 'lines' ? { pic: 'most', words: 'Most lines' }
     : score.by === 'survive' ? { pic: 'most', words: 'Longest streak' }
+    : ballot && ballot.films ? { pic: 'most', words: 'Most awards' }
     : ballot && !ballot.longShots ? { pic: 'most', words: 'Most right' }
     : { pic: 'most', words: 'Most points' };
   out.push({ when: 'win', ...win });

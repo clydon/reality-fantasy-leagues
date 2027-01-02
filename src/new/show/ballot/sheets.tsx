@@ -21,12 +21,12 @@ interface Place { name: string; logo: string | null }
 interface Whole { person: { known?: { id: string; name: string; part?: string | null; picture?: string | null }[]; imdb?: string | null } | null; work: Work | null }
 
 /** Everything about one of them, and where else they're up tonight. Nothing about who won is in it. */
-export function More({ a, n, open, onOpenChange, onPlay }: { a: Award; n: Nominee; open: boolean; onOpenChange: (o: boolean) => void; onPlay: () => void }) {
+export function More({ a, n, as = n.key, up, open, onOpenChange, onPlay }: { a: Award; n: Nominee; /** a film by itself: whichever of the award's nominees it's asked about as */ as?: string; /** every award it's up for, in place of what else they're up for */ up?: ReactNode; open: boolean; onOpenChange: (o: boolean) => void; onPlay: () => void }) {
   const { b, seasonId, leagueId, go } = useApp();
-  const { data } = useQuery({ queryKey: ["new-design", "ballot-more", seasonId, a.key, n.key], queryFn: () => readJson<Whole>(`/api/seasons/${seasonId}/ballot?league=${leagueId}&award=${a.key}&more=${encodeURIComponent(n.key)}`), enabled: open, staleTime: 3_600_000 });
+  const { data } = useQuery({ queryKey: ["new-design", "ballot-more", seasonId, a.key, as], queryFn: () => readJson<Whole>(`/api/seasons/${seasonId}/ballot?league=${leagueId}&award=${a.key}&more=${encodeURIComponent(as)}`), enabled: open, staleTime: 3_600_000 });
   const person = n.kind === "person", w = data?.work ?? null, music = w?.is === "song" || w?.is === "album" || w?.is === "podcast";
   const also = b.awards.flatMap((x) => x.nominees.filter((m) => (n.work ? m.work === n.work : m.self === n.self) && !(x.key === a.key && m.key === n.key)).map((m) => ({ a: x, n: m })));
-  const known = data?.person?.known ?? [], cast = (w?.cast ?? []).filter((c) => c.name !== n.name), faces = cast.filter((c) => c.picture), bare = cast.filter((c) => !c.picture);
+  const known = (!up && data?.person?.known) || [], cast = (w?.cast ?? []).filter((c) => c.name !== n.name), faces = cast.filter((c) => c.picture), bare = cast.filter((c) => !c.picture);
   const watch = w?.watch ? ([["Stream", w.watch.stream], ["Free", w.watch.free], ["Rent", w.watch.rent]] as const).flatMap(([how, l]) => (l ?? []).map((p) => ({ how, ...p }))).filter((p, i, all) => all.findIndex((x) => x.name === p.name) === i).slice(0, 6) : [];
   const imdb = (person && data?.person?.imdb) || w?.imdb || null;
   const facts = [!person && n.kind === "work" && w?.year, hours(w?.minutes)].filter(Boolean).join(", ");
@@ -44,7 +44,8 @@ export function More({ a, n, open, onOpenChange, onPlay }: { a: Award; n: Nomine
       {!person && n.line && <p className="type-body mt-4">{n.line}</p>}
       {!data && <div aria-busy className="mt-6 h-40 animate-pulse rounded-[3px] bg-secondary" />}
       {!!known.length && <><Head>You might know them from</Head><div className="bal-swipe -mx-4 flex gap-2.5 overflow-x-auto px-4">{known.map((k) => <span key={k.id} className="w-[104px] flex-none">{k.picture && <img src={k.picture} alt="" loading="lazy" className="h-[156px] w-[104px] rounded-[3px] object-cover" />}<b className="type-small mt-1.5 block font-semibold leading-[1.2]">{k.name}</b>{k.part && <span className="type-small mt-0.5 block leading-[1.2] text-muted-foreground">{k.part}</span>}</span>)}</div></>}
-      {data && !!also.length && (
+      {up && <><Head>Up for</Head>{up}</>}
+      {data && !up && !!also.length && (
         <>
           <Head aside={`${also.length + 1} in all`}>Also up for</Head>
           <div className="-mx-4">

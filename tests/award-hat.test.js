@@ -2,8 +2,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { worksOf, hopes, handOf, dealOut, dealLate, hatOf, picksOf, hatPoints } = require('../src/lib/game/awards/hat.js');
-const { levelBy } = require('../src/lib/game/awards/ballot.js');
+const { hopes, handOf, dealOut, dealLate, handsFor } = require('../src/lib/game/awards/hat.js');
+const { worksOf, sheetOf } = require('../src/lib/game/awards/works.js');
+const { levelBy, wayOf, withLeft } = require('../src/lib/game/awards/ballot.js');
+const Spec = require('../src/lib/game/game-spec/index.js');
 
 const nom = (name, likely, more = {}) => ({ key: `${name}-${more.for || more.who || ''}`.toLowerCase().replace(/[^a-z]+/g, '-'), name, for: '', who: '', likely, state: 'in', ...more });
 const CHANCES = [55, 20, 10, 8, 7];
@@ -109,26 +111,66 @@ test("somebody who's late gets a hand of their own, about as good, with whatever
   assert.ok(Object.values(many).every((h) => [...h].sort().join() !== [...hand].sort().join()));
 });
 
+const ASK = { id: 'see', ask: 'Who wins each award?', answer: 'see', points: 1, settle: { by: 'see' }, asked: 'each', closes: 'start', awards: true, films: 'hat' };
+const HAT = wayOf(ASK);
+test('whoever has none is given theirs: everybody at once, then whoever comes, and nobody else\u2019s changes', () => {
+  const works = worksOf(night());
+  const first = handsFor(works, people(4), {}, 'g');
+  assert.deepEqual(first, dealOut(works, people(4), 'g'));
+  const more = handsFor(works, people(6), first, 'g');
+  assert.deepEqual(Object.keys(more), ['p4', 'p5']);
+  assert.ok(Object.values(more).every((h) => h.length === first.p0.length));
+  assert.deepEqual(handsFor(works, people(6), { ...first, ...more }, 'g'), {});
+  // More of you than it deals at once: everybody has theirs all the same.
+  assert.equal(Object.keys(handsFor(works, people(33), {}, 'g')).length, 33);
+});
+
 test('a point for every award your films win, a long shot the same as a favorite, and one where two of yours are up or two tie', () => {
   const awards = night();
   const works = worksOf(awards);
   const key = (a, j) => awards[a].nominees[j].key;
-  const ballot = hatOf(awards, { 'award-0': [key(0, 0)], 'award-1': [key(1, 4)], 'award-3': [key(3, 0), key(3, 1)] }, { 'award-0': 1000, 'award-1': 2000, 'award-3': 3000 });
+  const won = { 'award-0': [key(0, 0)], 'award-1': [key(1, 4)], 'award-3': [key(3, 0), key(3, 1)] };
+  const sheet = sheetOf(awards, won, { 'award-0': 1000, 'award-1': 2000, 'award-3': 3000 }, HAT);
   const whose = (a, j) => works.find((w) => w.in.some((x) => x.award === `award-${a}` && x.nominee === key(a, j))).key;
-  const both = picksOf(works, [whose(3, 0), whose(3, 1)], ballot);
-  assert.equal(both['award-3'].length, 2);
-  assert.equal(hatPoints(ballot, both), whose(0, 0) === whose(3, 0) ? 2 : 1);
-  assert.equal(hatPoints(ballot, picksOf(works, [whose(1, 4)], ballot)), 1);
-  assert.equal(hatPoints(ballot, picksOf(works, [], ballot)), 0);
-  // Dealt in after the first two: those weren't theirs.
-  assert.deepEqual(['award-0', 'award-1', 'award-3'].map((k) => k in picksOf(works, works.map((w) => w.key), ballot, 2500)), [false, false, true]);
+  const facts = { see: new Map([[1, sheet]]), episodes: new Map() };
+  const points = (answer) => Spec.pointsFor(ASK, Spec.verdictOf(ASK, 1, facts), [{ playerId: 'p0', answer }], facts).get('p0') ?? 0;
+  const both = [whose(3, 0), whose(3, 1)];
+  assert.equal(points({ films: both }), whose(0, 0) === whose(3, 0) ? 2 : 1);
+  assert.equal(points({ films: [whose(1, 4)] }), 1);
+  assert.equal(points({ films: [] }), 0);
+  assert.equal(points(null), 0);
+  // Given theirs after the first two were read out: those weren't theirs.
+  assert.equal(points({ films: works.map((w) => w.key) }), 3);
+  assert.equal(points({ films: works.map((w) => w.key), from: 2500 }), 1);
+});
+
+test('two of yours up for one award: the one that won it, and till that\u2019s known the likelier', () => {
+  const awards = night().slice(0, 1);
+  const works = worksOf(awards), [a, b] = [0, 2].map((j) => works.find((w) => w.in[0].nominee === awards[0].nominees[j].key).key);
+  const has = (won) => withLeft(sheetOf(awards, won, {}, HAT), { films: [b, a] }, 'p0').had['award-0'];
+  assert.equal(has({}), awards[0].nominees[0].key);
+  assert.equal(has({ 'award-0': [awards[0].nominees[2].key] }), awards[0].nominees[2].key);
+  assert.equal(has({ 'award-0': [awards[0].nominees[4].key] }), awards[0].nominees[0].key);
+  // (None of theirs is up for it: nobody, and nothing's guessed for them.)
+  const none = withLeft(sheetOf(awards, {}, {}, HAT), { films: ['another'] }, 'p0');
+  assert.deepEqual(none, { playing: true, picked: {}, left: {}, had: {} });
 });
 
 test("level: the last award that told them apart, by the ballot's own rule", () => {
   const awards = night().slice(0, 2);
   const won = { 'award-0': [awards[0].nominees[0].key], 'award-1': [awards[1].nominees[0].key] };
-  const level = levelBy(hatOf(awards, won, { 'award-0': 2000, 'award-1': 1000 }));
+  const level = levelBy(sheetOf(awards, won, { 'award-0': 2000, 'award-1': 1000 }, HAT));
   assert.equal(level.on[0], 'Award 0');
-  assert.deepEqual(level.key({ 'award-0': ['nobody', won['award-0'][0]] }), [1, 0]);
-  assert.deepEqual(level.key({ 'award-1': [won['award-1'][0]] }), [0, 1]);
+  assert.deepEqual(level.key({ 'award-0': won['award-0'][0] }), [1, 0]);
+  assert.deepEqual(level.key({ 'award-1': won['award-1'][0] }), [0, 1]);
+});
+
+test('a game played with films: nothing else about a ballot goes with it, and only where there are films and how likely each is has been said', () => {
+  const of = (more = {}, ctx = {}) => Spec.specProblems({ spec: 1, span: { from: 1, to: 1 }, get: { by: 'none' }, ask: [{ ...ASK, ...more }], score: { by: 'answers' }, rank: { by: 'total' } }, { awards: true, chances: true, works: true, ...ctx }).map((p) => p.problem).join();
+  assert.equal(of(), '');
+  assert.match(of({ films: 'lucky' }), /films is hat/);
+  assert.match(of({ longShots: true }), /Nobody picks/);
+  assert.match(of({ awards: undefined }), /Only an award show/);
+  assert.match(of({}, { works: false }), /isn't films/);
+  assert.match(of({}, { chances: false }), /how likely/);
 });
