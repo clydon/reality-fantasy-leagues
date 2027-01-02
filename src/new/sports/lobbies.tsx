@@ -101,7 +101,9 @@ export function useOnNow(games: readonly OnGame[], now: number, watching: readon
   if (ids.join() !== up.join()) setUp(ids);
   // (Room for one only where there's one to be on: the game may be only about to begin.)
   const held = (of: (league: string) => boolean) => room && games.some((g) => g.moment === "on" && hasLobbies(g.league) && of(g.league));
-  return { on, room: held(() => true), closed, band: { x: bandOf(on, { mine, back }), room: held(alwaysUp) } };
+  const x = bandOf(on, { mine, back });
+  // (Its place is kept for football's from the first. One of the others' has it once it's known there's one to stand there.)
+  return { on, room: held(() => true), closed, band: { x, room: !!x || held(alwaysUp) } };
 }
 
 // ---------- in, by whichever door ----------
