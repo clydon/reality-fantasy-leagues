@@ -419,7 +419,8 @@ export function nightOf(facts: RevealFacts[], o: { n: number; episode: string; s
   });
   const order = (c: Card) => { const w = c.cols[0].who; return !w.was || w.place === w.was ? 2 : w.place < w.was ? 0 : 1; };
   const up = cards.filter((c) => order(c) === 0).length, down = cards.filter((c) => order(c) === 1).length;
-  const headline = up && down ? `Up in ${word(up)}, down in ${word(down)}` : up ? `Up in ${word(up)} ${up > 1 ? "games" : "game"}` : down ? `Down in ${word(down)}` : cards.some((c) => c.cols[0].who.place) ? "You held on everywhere" : o.episode;
+  // (Where you stand, and no more than that: somebody of yours may have gone home on a night no place changed.)
+  const headline = up && down ? `Up in ${word(up)}, down in ${word(down)}` : up ? `Up in ${word(up)} ${up > 1 ? "games" : "game"}` : down ? `Down in ${word(down)}` : cards.some((c) => c.cols[0].who.place) ? (cards.length > 1 ? "You kept every place" : "You kept your place") : o.episode;
   const guesses = guessesOf(facts, o.calls?.mine);
   // How many each of you had right, in the games you all answered (your own counts everything).
   const right = new Map<string, { id: string; name: string; bot?: boolean; n: number }>();

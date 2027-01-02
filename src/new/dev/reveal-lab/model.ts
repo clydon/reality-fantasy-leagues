@@ -345,7 +345,7 @@ export function nightOf(n: number, { people = 6, long = false, late = [], asks, 
   const order = (c: Card) => { const w = c.cols[0].who; return w.place < w.was ? 0 : w.place > w.was ? 1 : 2; };
   const up = cards.filter((c) => c.cols[0].who.place < c.cols[0].who.was).length, down = cards.filter((c) => c.cols[0].who.place > c.cols[0].who.was).length;
   const told = (k: number) => WORD[k] ?? String(k);
-  const headline = up && down ? `Up in ${told(up)}, down in ${told(down)}` : up ? `Up in ${told(up)} ${up > 1 ? "games" : "game"}` : down ? `Down in ${told(down)}` : "You held on everywhere";
+  const headline = up && down ? `Up in ${told(up)}, down in ${told(down)}` : up ? `Up in ${told(up)} ${up > 1 ? "games" : "game"}` : down ? `Down in ${told(down)}` : "You kept every place";
 
   // Your guesses: each question once, everything you said to it beside what it was.
   const me = (id: string) => t.games[id].find((r) => r.who === "jo")!;

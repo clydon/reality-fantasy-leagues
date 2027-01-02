@@ -192,6 +192,11 @@ test("your guesses are everybody's games' in one place: one question once, each 
   assert.deepEqual(t.guesses.map((g) => [g.ask, g.was?.name, g.said.map((s) => [s.name, s.state])]), [["Who goes home?", "Ben", [["Ben", "right"], ["Ada", "wrong"]]], ["Does it rain?", "Yes", [["Yes", "right"]]]]);
 });
 
+test("a night no place of yours changed says that, and never that you held on: somebody of yours may have gone home", () => {
+  const still = asked({ people: [somebody("ann", { you: true }), somebody("bo", { place: 2, was: 2 })] }), headline = (l) => nightOf(l, { n: 6, episode: "Episode 6", colour: () => "#fff" }).headline;
+  assert.deepEqual([headline([still]), headline([still, { ...still, leagueId: "other" }])], ["You kept your place", "You kept every place"]);
+});
+
 test("what you called while you watched is in your guesses, and everybody's right ones are counted with it", () => {
   const calls = { mine: [{ ask: "Who wins immunity?", was: [{ name: "Cleo", photo: null }], said: { name: "Cleo", photo: null, state: "right", paid: "" }, from: "Watch along" }], right: { "u-bo": 2 } };
   const without = nightOf([asked()], { n: 6, episode: "Episode 6", colour: () => "#fff" }), t = nightOf([asked()], { n: 6, episode: "Episode 6", colour: () => "#fff", calls });

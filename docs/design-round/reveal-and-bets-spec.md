@@ -34,7 +34,7 @@ You learn it once. What's stacked changes with the game; where you look doesn't.
 
 ### The list
 
-- The headline counts your night: "Up in four, down in one". Nobody moved: "You held on everywhere".
+- The headline counts your night: "Up in four, down in one". Nobody moved: "You kept every place".
 - A row for each game with news: whose face it turned on, the game's name, what happened in a line, your place, and a mark for up or down.
   Up first, then down, then the rest.
 - Then Your guesses, with how many were right. Then **No change**: the quiet games by name and place, two across. Any of them opens.
