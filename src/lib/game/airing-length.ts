@@ -13,6 +13,14 @@ const onTheClock = (min: number): boolean => min % 5 === 0;
 /** One that could be either (70 minutes) is the show's own when it's this near the ones that can't be a night's. */
 const NEAR = 4;
 
+/** A channel whose ads are measured: 43 minutes of show to an hour, to half a minute, in 582 episodes of 613 (CBS's; ninety minutes of it is 1:04). */
+const KNOWN = /^cbs$/i;
+/** How long a show is by itself, in whole minutes as its player says it, where that's known: the listing gave that and not its airing, or it's on a channel that's measured. Null: nobody's said. */
+export function showAlone(listed: number | null, aired: number | null, network: string | null | undefined): number | null {
+  if (listed !== null && aired !== null && listed < aired) return listed;
+  return aired !== null && aired >= 30 && onTheClock(aired) && KNOWN.test((network ?? "").trim()) ? Math.floor((aired * 43) / 60) : null;
+}
+
 /** `minutes`: each episode's, in order, as listed (null: not said). `network`: where it airs. */
 export function airingLengths(minutes: readonly (number | null)[], network: string | null | undefined): (number | null)[] {
   // (With no ads of its own, or nobody knows: then how long it is, is how long it was on.)

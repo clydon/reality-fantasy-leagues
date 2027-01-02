@@ -1,5 +1,5 @@
 import * as Air from "@/lib/game/air-schedule.js";
-import { airingLengths } from "@/lib/game/airing-length";
+import { airingLengths, showAlone } from "@/lib/game/airing-length";
 import { dayBegun, dayNoon, dayOf, dayOnly, dayStart, dropNoHour, saysNoHour, seenFrom } from "@/lib/game/day-only";
 import { once } from "./request-once";
 import { finalResultsAt } from "@/lib/game/final-results.js";
@@ -24,7 +24,7 @@ export interface ScheduledEpisode {
   said: boolean;
   /** How long it runs: research's figure for this episode, else the season's episode length (0066). */
   runtimeMin: number | null;
-  /** How long the show is without its ads, for one the listing gave that of (airing-length.ts). */
+  /** How long the show is without its ads, where that's known (airing-length.ts). */
   showMin?: number;
   title: string | null;
   note: string | null;
@@ -110,7 +110,8 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
     }
     const listed = Array.from({ length: Math.min(last, MAX_EPISODES) }, (_, i) => (Number.isInteger(runtimes[i + 1]) ? runtimes[i + 1] : ((r.episode_minutes as number | null) ?? null)));
     // (Some are listed without their ads: airing-length.ts. All at once, or a game, and there's no usual night.)
-    const aired = r.release === "binge" || r.kind === "sport" ? listed : airingLengths(listed, r.network as string | null);
+    const once = r.release === "binge" || r.kind === "sport";
+    const aired = once ? listed : airingLengths(listed, r.network as string | null);
     const episodes: ScheduledEpisode[] = [];
     for (let n = 1; n <= Math.min(last, MAX_EPISODES); n++) {
       const at = airAt(n);
@@ -122,7 +123,7 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
         ...(locks ? { locksAt: locks.toISOString() } : {}),
         said: dates[n] != null || r.release === "binge",
         runtimeMin: aired[n - 1],
-        ...(aired[n - 1] !== listed[n - 1] && listed[n - 1] !== null ? { showMin: listed[n - 1]! } : {}),
+        ...((min) => (min ? { showMin: min } : {}))(once ? null : showAlone(listed[n - 1], aired[n - 1], r.network as string | null)),
         title: extra[n]?.title ?? wikiTitles[n] ?? null,
         note: extra[n]?.note ?? null,
       });
