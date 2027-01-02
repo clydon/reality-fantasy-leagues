@@ -478,7 +478,9 @@ async function main() {
     const may = new Set(facts.plays.filter((q) => Date.parse(q.at) <= t).map((q) => q.id));
     for (const id of x.rows) if (!may.has(id)) bad(`${s.name}'s page, ${s.behind} s behind, has a play early: ${facts.plays.find((q) => q.id === id)?.text}`);
     if (x.score) {
-      const was = facts.plays.filter((q) => Date.parse(q.at) <= t).slice(-4);
+      // (A page asks every five seconds, and a free throw can have four more lines after it by then.)
+      const run = facts.plays.filter((q) => Date.parse(q.at) <= t);
+      const was = run.slice(Math.min(-4, -1 - run.filter((q) => Date.parse(q.at) > t - 8_000).length));
       const scores = new Set(was.map((q) => sides.map((z) => q.score[z.id] ?? 0).join("-")));
       if (was.length && !scores.has(x.score)) bad(`${s.name}'s page, ${s.behind} s behind, has ${x.score} and not ${[...scores].join(" or ")}`);
     }
