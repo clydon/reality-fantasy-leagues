@@ -15,13 +15,15 @@ import { Face, FitLine, Going, Press, Thumb, Top } from "./parts";
 const NAME_MAX = 15;
 
 export function WhoFor() {
-  const { b, seasonId, leagueId, hand, up } = useApp();
+  const { b, seasonId, leagueId, hand, up, go, homeName } = useApp(), films = b.page.films;
   const here = useHere(seasonId, leagueId);
   const [name, setName] = useState(""), [problem, setProblem] = useState<string | null>(null);
   const on = b.others.filter((f) => f.yours);
   const across = async () => {
     try {
       const r = await here.add(name.trim());
+      // (Nothing for them to do on it: they're in, and dealt theirs.)
+      if (films) return up("your-ballot");
       hand(r.id, "pick", b.awards[0].key);
     } catch (e) {
       setProblem((e as Error).message);
@@ -29,19 +31,19 @@ export function WhoFor() {
   };
   return (
     <main data-at="pass-who" className="bal-page mx-auto flex max-w-[480px] flex-col bg-background">
-      <Top back="Your ballot" onBack={() => up("your-ballot")} />
+      <Top back={homeName} onBack={() => up("your-ballot")} />
       <div className="px-4 pt-1">
-        <h1 className="type-title"><FitLine two="first" sizes={[50, 46, 42]}>Who&rsquo;s it for?</FitLine></h1>
-        <p className="type-body mt-2.5 text-[#c9d1e0]">Type their name and hand them this phone. They pick on it just as you did, and their picks stand with everybody&rsquo;s.</p>
+        <h1 className="type-title"><FitLine two="first" sizes={[50, 46, 42]}>{films ? "Who else is here?" : "Who\u2019s it for?"}</FitLine></h1>
+        <p className="type-body mt-2.5 text-[#c9d1e0]">{films ? "Somebody in the room with no phone. Type their name and they\u2019re in it, with theirs dealt to them like everybody\u2019s." : "Type their name and hand them this phone. They pick on it just as you did, and their picks stand with everybody\u2019s."}</p>
         <form className="mt-6" onSubmit={(e) => { e.preventDefault(); (e.currentTarget.querySelector("[data-hand-over]") as HTMLButtonElement | null)?.click(); }}>
           <Field id="pass-name" label="Their name" value={name} onChange={(e) => { setName(e.target.value); setProblem(null); }} autoComplete="off" autoCapitalize="words" spellCheck={false} maxLength={NAME_MAX} says={problem} />
-          <Btn tone="must" wide className="mt-2.5" data-hand-over disabled={!name.trim()} action={across} quiet busyLabel="Just a second…">Hand it over</Btn>
+          <Btn tone="must" wide className="mt-2.5" data-hand-over disabled={!name.trim()} action={across} quiet busyLabel="Just a second…">{films ? "Put them in" : "Hand it over"}</Btn>
         </form>
       </div>
       {!!on.length && (
         <div className="mt-8 px-4 pb-6">
           <h2 className="type-section">On your phone</h2>
-          <div className="mt-2">{on.map((f) => <button key={f.id} type="button" data-on-phone={f.name} onClick={() => hand(f.id, "your-ballot")} className="nd-press flex min-h-[60px] w-full items-center gap-3 text-left"><Face f={f} size={44} /><span className="min-w-0 flex-1"><b className="type-row block truncate">{f.name}</b><span className="type-small block text-[#c9d1e0]">{f.picked ? `${f.picked} of ${b.awards.length} picked` : "None picked yet"}</span></span><ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden /></button>)}</div>
+          <div className="mt-2">{on.map((f) => <button key={f.id} type="button" data-on-phone={f.name} onClick={() => (films ? go("friend", f.id) : hand(f.id, "your-ballot"))} className="nd-press flex min-h-[60px] w-full items-center gap-3 text-left"><Face f={f} size={44} /><span className="min-w-0 flex-1"><b className="type-row block truncate">{f.name}</b><span className="type-small block text-[#c9d1e0]">{films ? (films.dealt ? `Up for ${f.picked} of the ${b.awards.length} awards` : "Nothing dealt yet") : f.picked ? `${f.picked} of ${b.awards.length} picked` : "None picked yet"}</span></span><ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden /></button>)}</div>
         </div>
       )}
     </main>

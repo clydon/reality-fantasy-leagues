@@ -647,6 +647,10 @@ async function main() {
   check(seen1?.episode === 1 && !(seen1.out ?? []).length && (await N.toldTo(bo.id, lan)) === "all" && (await N.toldTo(ann.id, lan)) !== "all", "I've seen it: told everything, and only them", seen1?.message ?? seen1);
   await N.answerSaid(lan, "desk", Object.fromEntries((await A.askableAwards(lan)).map((a) => [a.key, [a.nominees[0].key]])), ann.id);
   check((await stamped()).over, "every award has a winner: the ballot's over", await stamped());
+  {
+    const end = await page(bo);
+    check(end.ended && (end.settledBy === null || end.awards.some((x) => x.key === end.settledBy)), "ended: what settled it is one of the awards, by its key", [end.ended, end.settledBy]);
+  }
   // ---- a party: in by the game's link with only a name ----
   await q("UPDATE season_episodes SET air_at = now() + interval '1 hour' WHERE season_id = $1", [lan]);
   const G = lib("lib/server/game-guest.ts");
@@ -662,6 +666,68 @@ async function main() {
   check(more12.every((x) => x.cookies), "a party: thirteen from one Wi-Fi all get in", more12.filter((x) => !x.cookies));
   check((await page(ann)).people.some((x) => x.name === "GuestL"), "a party: and they're on everybody's ballot");
   await q("DELETE FROM leagues WHERE id = $1", [two.id]);
+
+  // ---- out of a hat: everybody's dealt films, once, and a film of yours winning is a point ----
+  {
+    const Db = lib("lib/server/db.ts");
+    /** A game of it for Ann and Bo, or for only Ann. */
+    const hat = async (slug, code, n = 2) => {
+      const s = JSON.parse(JSON.stringify(st));
+      s.players = s.players.slice(0, n);
+      const no = S.setGame(s, { spec: 1, span: { from: 1, to: 1 }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ ...plainAsk, ask: "Out of a hat", films: "hat" }] }, { ctx: { moments: [], results: false, winner: false, roles: [], grouped: false } });
+      if (no?.length) throw new Error(JSON.stringify(no));
+      const [l] = await q("INSERT INTO leagues (name, slug, join_code, state, created_by, couch_id) VALUES ('ZT Hat', $4, $5, $1, $2, $3) RETURNING id", [JSON.stringify(s), ann.id, couch.id, slug, code]);
+      await q("INSERT INTO league_memberships (league_id, user_id, role, player_id) SELECT $1, x.u, 'member', x.p FROM (VALUES ($2, 'p-ann'), ($3, 'p-bo')) x(u, p) LIMIT $4", [l.id, ann.id, bo.id, n]);
+      return l.id;
+    };
+    await q("DELETE FROM award_told WHERE season_id = $1", [lan]);
+    await q("DELETE FROM award_voices WHERE season_id = $1", [lan]);
+    await q("DELETE FROM award_deserved WHERE season_id = $1", [lan]);
+    await q("UPDATE show_follows SET seen_through = 0 WHERE season_id = $1", [lan]);
+    const alone = await hat("zt-hat0", "ZTHAT0", 1);
+    check((await refused(B.dealHands(ann, lan, alone))) === 409, "out of a hat: it takes two");
+    const game = await hat("zt-hat1", "ZTHAT1");
+    const see = (u) => B.ballotPage(u, lan, game);
+    let f = await see(ann);
+    check(f.films && !f.films.dealt && !f.open && !Object.keys(f.films.hands).length && f.films.list.length > 2 && f.awards.every((x) => x.pick === null && x.guess === null), "out of a hat: nothing's dealt till somebody deals, and nobody picks", f.films);
+    check(f.films.list.some((x) => x.favorite.length), "out of a hat: what's the favorite is said from the start", f.films.list.map((x) => [x.key, x.up, x.favorite]));
+    check((await refused(B.pickAward(ann, lan, { league: game, award: actress, pick: nom("Best Actress", "Edie Frost") }))) === 409 && (await refused(B.dealHands({ id: "zt_aw_nobody", name: "No", username: "no" }, lan, game))) === 404, "out of a hat: a pick's refused, and a deal from somebody who isn't in it");
+    const both = await Promise.all([B.dealHands(ann, lan, game), B.dealHands(bo, lan, game)]);
+    f = await see(bo);
+    const hands = JSON.stringify(f.films.hands);
+    const all = Object.values(f.films.hands).flat();
+    check(both.map((x) => x.dealt).sort().join() === "0,2" && f.films.dealt && f.films.hands["p-ann"].length === f.films.hands["p-bo"].length && new Set(all).size === all.length && !Object.keys(f.films.from).length, "out of a hat: dealt by both of them at once it's dealt once, the same number each and none twice", [both, f.films.hands]);
+    await B.dealHands(ann, lan, game);
+    check(JSON.stringify((await see(ann)).films.hands) === hands, "out of a hat: dealt again, everybody has what they had");
+    // A winner.
+    await q("UPDATE season_episodes SET air_at = now() - interval '1 hour' WHERE season_id = $1", [lan]);
+    const mine = f.films.hands["p-ann"].map((k) => f.films.list.find((x) => x.key === k)).find((x) => x.up.length);
+    const prize = mine.up[0];
+    const winner = f.awards.find((x) => x.key === prize).nominees.find((n) => n.films?.includes(mine.key)).key;
+    await B.sayAward(ann, lan, { league: game, award: prize, winners: [winner] });
+    await q("UPDATE award_voices SET since = since - interval '2 minutes' WHERE season_id = $1", [lan]);
+    const [hers, his] = [await see(ann), await see(bo)];
+    const pts = (p) => Object.fromEntries(p.people.map((x) => [x.id, x.points]));
+    check(hers.awards.find((x) => x.key === prize).won?.winners[0] === winner && pts(hers)["p-ann"] === 1 && pts(hers)["p-bo"] === 0, "out of a hat: a film of yours wins an award, and it's a point", [pts(hers), hers.awards.find((x) => x.key === prize).won]);
+    check(!his.awards.some((x) => x.won) && his.awards.find((x) => x.key === prize).covered && pts(his)["p-ann"] === 0, "out of a hat: and whoever hasn't uncovered it sees neither who won nor a point of it", [pts(his), his.awards.map((x) => [x.key, x.covered, x.won])]);
+    // Somebody late.
+    const lateId = "p-late";
+    await Db.withLeagueLock(game, async (s) => void s.players.push({ id: lateId, name: "Late", color: "#222" }));
+    const late3 = await see(ann);
+    check(late3.films.hands[lateId]?.length > 0 && late3.films.from[lateId] > 0 && JSON.stringify([late3.films.hands["p-ann"], late3.films.hands["p-bo"]]) === JSON.stringify([f.films.hands["p-ann"], f.films.hands["p-bo"]]) && pts(late3)[lateId] === 0, "out of a hat: somebody who comes once it's on is dealt some too, and nothing that was out before them is theirs", [late3.films.hands, late3.films.from, pts(late3)]);
+    // Nobody pressed it.
+    const own2 = await hat("zt-hat2", "ZTHAT2");
+    await q("UPDATE leagues SET created_at = now() - interval '1 day' WHERE id = $1", [own2]);
+    const dueNow = async () => lib("lib/server/award-hands.ts").handsDue(lib("lib/server/pool.ts").pool, own2, (await q("SELECT state FROM leagues WHERE id = $1", [own2]))[0].state);
+    await q("UPDATE season_episodes SET air_at = now() + interval '1 hour' WHERE season_id = $1", [lan]);
+    const before = await dueNow();
+    await q("UPDATE season_episodes SET air_at = now() - interval '1 minute' WHERE season_id = $1", [lan]);
+    const after = await dueNow();
+    await Db.withLeagueLock(own2, async () => undefined);
+    const dealtIt = (await B.ballotPage(bo, lan, own2)).films;
+    check(!before && after && dealtIt.dealt && !Object.keys(dealtIt.from).length && !(await dueNow()), "out of a hat: nobody dealt, and as the show starts they're dealt", [before, after, dealtIt.hands, dealtIt.from]);
+    await q("DELETE FROM leagues WHERE id = ANY($1)", [[alone, game, own2]]);
+  }
   await q("UPDATE season_episodes SET air_at = $2 WHERE season_id = $1", [lan, aired[0].air_at]);
 
   // ---- not announced yet ----

@@ -45,6 +45,7 @@ import { WallStop, WallWaiting } from "./stop";
 import { useOn } from "./use-on";
 import { useStart } from "./use-start";
 import { AlsoRow } from "./wall";
+import { FilmsStart } from "./films";
 import { Winners } from "./winners";
 import { askedFor } from "../couch/gallery-bold/ai-jobs";
 import { askFor, LookFor, Words, type Untold } from "./words";
@@ -332,6 +333,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
         return sipPage(isOpen, over);
       case "one": {
         if (!x) return null;
+        if (x.base.id === "films-hat") return <FilmsStart key="films-hat" open={isOpen} onBack={back} on={on} x={x} busy={starting.busy} onStart={() => void starting.start(on, x)} posters={stats?.posters ?? []} when={here?.upNext?.airAt ?? null} />;
         if (x.base.id === "winners") return <Winners key="winners" open={isOpen} onBack={back} on={on} x={x} onChange={setX} busy={starting.busy} onStart={() => void starting.start(on, x)} faces={(stats?.nominees ?? []).map((n) => ({ name: n.name, photo: n.photo }))} when={here?.upNext?.airAt ?? null} />;
         const mine = askedOf(x);
         const lead = (

@@ -1,12 +1,13 @@
 "use client";
 
-import { epName, type GameLabel } from "@/lib/game/show-words";
+import { epName, isOneNight, type GameLabel } from "@/lib/game/show-words";
 import { useAfterWatching, watching } from "../data";
 import { toast } from "../ui/toast";
 
 /** "Through Ep 4 on Survivor 51", "The Amazing Race 38 added to your shows" (one name for the mark: settings Round 2's PFD R4). */
 function savedLine(label: string, following: boolean, seen: number, ep = "Ep", names?: Record<number, GameLabel> | null) {
   if (!following) return `${label} added to your shows`;
+  if (isOneNight({ episode: ep })) return `${seen ? "You’ve" : "You haven’t"} seen ${label}`;
   return seen ? `Through ${epName({ episode: ep, ep, names }, seen, "short")} on ${label}` : `Not started on ${label}`;
 }
 

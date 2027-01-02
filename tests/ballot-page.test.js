@@ -1,4 +1,5 @@
 // What a ballot's pages make of the server's page (src/new/show/ballot/model.ts): a tap drawn before it's heard back, whose a winner was, and our guesses told apart from what somebody picked.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
@@ -45,4 +46,45 @@ test("a right one pays its worth where long shots pay more, and a point where th
   // Nobody was expected, and nothing's said of it.
   const b = M.ballotFrom(page([award("x", { pick: "c", won: won(["a"]) })], [me]));
   assert.equal(M.isUpset(b.awards[0]), false);
+});
+
+// ---------- the games played with the night's films (src/new/show/ballot/films/films.ts) ----------
+const F = jiti("../src/new/show/ballot/films/films.ts");
+const film = (key, up, o = {}) => ({ key, look: nominee(key), at: { award: up[0], nominee: "a" }, up, favorite: [], ...o });
+/** Salt's up for two awards and Tide for one: you have Salt, Kim has Tide, and Theo came in once it had started. */
+const films = (awards, o = {}) => {
+  const people = [person("me", { you: true }), person("kim"), person("theo")];
+  return page(awards.map((a) => ({ ...a, nominees: [{ ...nominee("a"), films: ["salt"] }, { ...nominee("b"), films: ["tide"] }, { ...nominee("c"), films: ["salt", "gone"] }] })), people, {
+    films: { how: "hat", are: "films", each: 1, dealt: true, list: [film("salt", ["x", "y"]), film("tide", ["x", "y"]), film("gone", ["y"])], hands: { me: ["salt"], kim: ["tide"], theo: ["gone"] }, from: { theo: 50 }, ...o },
+  });
+};
+
+test("a film's awards: to come till they're told, then won by whoever has what won, a song with two on it both", () => {
+  const b = M.ballotFrom(films([award("x", { won: won(["c"], { given: 60 }) }), award("y")])), x = F.filmsIn(b), [me, kim] = b.page.people;
+  const [salt] = F.handOf(x, me), [tide] = F.handOf(x, kim);
+  assert.deepEqual(b.awards.map((a) => [F.stands(x, a, salt, me), F.stands(x, a, tide, kim)]), [["won", "lost"], ["open", "open"]]);
+  assert.deepEqual([F.wonOf(x, salt, me), F.wonOf(x, tide, kim), F.isOver(salt)], [1, 0, false]);
+  assert.deepEqual(F.ownersFor(b, x, b.byKey.x.nominees[2]).map((p) => p.id), ["me", "theo"]);
+  assert.deepEqual(F.ownersOf(b, x, "tide").map((p) => p.id), ["kim"]);
+});
+
+test("somebody who came once it had started: what was given out before them isn't theirs, and what's given after is", () => {
+  for (const [given, stands] of [[40, "lost"], [60, "won"]]) {
+    const b = M.ballotFrom(films([award("y", { won: won(["c"], { given }) })])), x = F.filmsIn(b), [me, , theo] = b.page.people;
+    assert.equal(F.stands(x, b.byKey.y, x.by.get("gone"), theo), stands);
+    assert.equal(F.before(x, b.byKey.y, me), false);
+  }
+});
+
+test("before they're dealt nobody has any, and a plain ballot has no films at all", () => {
+  const b = M.ballotFrom(films([award("x")], { dealt: false, hands: {}, from: {} }));
+  assert.deepEqual([F.handOf(F.filmsIn(b), b.page.people[0]), F.ownersOf(b, F.filmsIn(b), "salt")], [[], []]);
+  assert.equal(F.filmsIn(M.ballotFrom(page([award("x")], [person("me", { you: true })]))) ?? null, null);
+});
+
+test("what they're called: films, shows, or neither where the night's for both", () => {
+  const said = (are) => ((w) => [w.yours, w.count(1), w.count(3), w.theirs("Kim"), w.all])(F.wordsFor(are));
+  assert.deepEqual(said("films"), ["Your films", "1 film", "3 films", "Kim’s films", "Everybody’s films"]);
+  assert.deepEqual(said("shows"), ["Your shows", "1 show", "3 shows", "Kim’s shows", "Everybody’s shows"]);
+  assert.deepEqual(said("both"), ["Yours", "1 of them", "3 of them", "Kim’s", "Who had what"]);
 });

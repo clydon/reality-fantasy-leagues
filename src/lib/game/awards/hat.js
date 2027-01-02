@@ -1,103 +1,20 @@
 // Out of a hat on an award night (docs/PLAN-award-shows.md, section 6): everybody's dealt films (shows at a TV night, artists at a music one), and scores a point for every award theirs win. Nobody chooses
-// anything, so the deal is the whole game, and these are its rules.
+// anything, so the deal is the whole game, and these are its rules. What there is to deal: works.js worksOf.
 //
-//   worksOf    what there is to deal: each film once, with every award it's up for, by itself or by somebody in it, and how many it's likely to win
 //   dealOut    everybody's films. Every one up for a big award is somebody's; the same number each; and by what they're likely to win, as near to even as chance allows
 //   dealLate   films for somebody who comes after
-//   hatOf      the awards as questions (ballot.js ballotOf), each answered by its winner's films
-//   picksOf    somebody's films as a pick an award, for the points (hatPoints) and for who's ahead when two are level (ballot.js levelBy)
+//   handsFor   whoever has none yet given theirs: everybody at once, or whoever's come since
 //
 // How even it comes out: scripts/dev-test/award-hat.js. Plain CommonJS, pure. tests/award-hat.test.js.
 
-/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, like the formats */
-const { ballotOf } = require('./ballot.js');
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, like the formats */
 const { fnv1a } = require('../fnv.js');
-const { plain, sameTitle } = require('./names.js');
-/* eslint-enable @typescript-eslint/no-require-imports */
 
 const FEWEST_PEOPLE = 2;
 const MOST_PEOPLE = 30;
 /** As many as somebody can hold in their head, unless the big awards need more hands than there are; and no fewer than this, however many are playing. */
 const HAND = 8;
 const LEAST = 5;
-/** Where nobody's said which awards are the big ones, they're this many: the best known, or with nobody saying that either, the first. */
-const BIG = 8;
-
-/** Whatever's printed is too modest about favorites: over the 120 awards with chances in print, 97 favorites won where the numbers said 68 in 100. This is how much sharper what's true is. */
-const SHARP = 1.45;
-
-const num = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
-const list = (v) => (Array.isArray(v) ? v : []);
-const upFor = (a) => a.nominees.filter((n) => !n.state || n.state === 'in');
-
-/** Artists under one name, each by themselves. ("Tyler, the Creator" and "Florence and the Machine" are one.) */
-const artists = (v) => String(v || '').split(/\s*(?:,|&|\b(?:and|feat\.?|featuring|with)\b)\s*(?!the\b)/i).map((x) => x.trim()).filter(Boolean);
-/** Whose a nominee is: the film or show somebody's up for it for, a song's film or its artist, an album's artist, and otherwise itself. */
-function named(a, n) {
-  if (n.for) return n.for;
-  if (a.kind === 'song' || a.kind === 'album') return n.sings || n.who || n.name;
-  return n.name;
-}
-
-/**
- * awards: a ceremony's list (lists.js askable's), the one people care about most first.
- * -> [{ key, name, in: [{ award, nominee, chance, at }], likely, big }], the likeliest to win most first. likely: how many awards it can expect. big: it's up for one of the big ones.
- * Two artists on one song are each of them where either's up for something alone; else the two of them are one.
- *   known   how widely each award is known, 1 to 4, by its key (as sheetOrder has it)
- * @param {any[]} awards
- * @param {Map<string, number | null>} [known] */
-function worksOf(awards, known = new Map()) {
-  const whole = awards.flatMap((a) => upFor(a).map((n) => named(a, n)));
-  const alone = new Set(whole.map(plain));
-  /** @type {Map<string, any>} */
-  const works = new Map();
-  const find = (name) => {
-    const k = plain(name);
-    if (works.has(k)) return works.get(k);
-    const near = [...works.values()].find((w) => sameTitle(w.name, name));
-    if (near) return near;
-    const w = { key: k, name, in: [], likely: 0, big: false };
-    works.set(k, w);
-    return w;
-  };
-  const marked = awards.filter((a) => a.big === true);
-  const bigs = new Set(marked.length ? marked : awards.map((a, i) => ({ a, i })).sort((x, y) => (known.get(y.a.key) ?? 0) - (known.get(x.a.key) ?? 0) || x.i - y.i).slice(0, BIG).map((x) => x.a));
-  const of = awards.map((a) =>
-    upFor(a).map((n) => {
-      const name = named(a, n);
-      const each = a.kind === 'song' || a.kind === 'album' ? artists(name) : [name];
-      const split = each.length > 1 && each.some((x) => alone.has(plain(x)));
-      return { n, works: [...new Set((split ? each : [name]).map(find))] };
-    })
-  );
-  const ups = new Map();
-  for (const a of of) for (const x of a) for (const w of x.works) ups.set(w, (ups.get(w) || 0) + 1);
-  awards.forEach((a, i) => {
-    const chance = chances(of[i].map((x) => ({ likely: x.n.likely, ups: Math.max(...x.works.map((w) => ups.get(w))) })));
-    of[i].forEach((x, j) => {
-      for (const w of x.works) {
-        w.in.push({ award: a.key, nominee: x.n.key, chance: chance[j], at: i });
-        w.likely += chance[j];
-        if (bigs.has(a)) w.big = true;
-      }
-    });
-  });
-  return [...works.values()].sort((a, b) => b.likely - a.likely || (a.key < b.key ? -1 : 1));
-}
-/** One award's chances, to 1 between them. Where nobody's said, what's up for the most is likeliest: it's all there is to go by, and it's right more often than not. */
-function chances(up) {
-  const sum = up.reduce((t, n) => t + (num(n.likely) ? n.likely : 0), 0);
-  if (!sum) {
-    const all = up.reduce((t, n) => t + n.ups, 0);
-    return up.map((n) => n.ups / all);
-  }
-  const blank = up.filter((n) => !num(n.likely)).length;
-  const scale = !blank || sum > 100 ? 1 / sum : 0.01;
-  const left = blank ? Math.max(0, 1 - sum * scale) / blank : 0;
-  const said = up.map((n) => Math.max(0.004, num(n.likely) ? n.likely * scale : left) ** SHARP);
-  const all = said.reduce((t, x) => t + x, 0);
-  return said.map((x) => x / all);
-}
 
 /** What a hand can expect: how many awards (mean), how widely that swings, and how likely it is to win nothing at all. */
 function hopes(hand) {
@@ -287,7 +204,7 @@ function dealOut(works, people, seed) {
 
 /**
  * Films for somebody who comes after the deal: as many as everybody has, those nobody holds and those the fewest do first, and likely to win about as many as anybody else's. Nobody else's hand changes.
- * What was given before they came isn't theirs: their points start from when they were dealt in (picksOf's `from`).
+ * What was given before they came isn't theirs: their points start from when they were dealt in (their hand's `from`: ballot.js withLeft).
  * @param {any[]} works
  * @param {Record<string, string[]>} hands
  * @param {string} seed
@@ -319,27 +236,20 @@ function dealLate(works, hands, seed) {
 }
 
 /**
- * The awards as the ballot has them, a point each whoever wins: a film that's a long shot pays no more than a favorite, since nobody chose it.
- * @param {any[]} awards
- * @param {Record<string, string[]>} [won] only what whoever's asking has been told
- * @param {Record<string, number>} [given] */
-const hatOf = (awards, won = {}, given = {}) => ballotOf(awards, won, given).map((q) => ({ ...q, left: null }));
-
-/**
- * Somebody's films as a ballot's answer: for each award, whichever of its nominees are theirs (two, where both are). from: when they were dealt in, if that was after the start: an award given before isn't.
+ * Hands for whoever's in it and has none: everybody's at once the first time, then one each for whoever comes after. More than the most it deals at once: the rest as if they'd come after.
  * @param {any[]} works
- * @param {string[]} hand
- * @param {{ id: string, given?: number | null }[]} [ballot]
- * @param {number | null} [from]
- * @returns {Record<string, string[]>} */
-function picksOf(works, hand, ballot = [], from = null) {
-  const before = new Set(from === null ? [] : ballot.filter((q) => q.given && q.given < from).map((q) => q.id));
+ * @param {string[]} people everybody in it now
+ * @param {Record<string, string[]>} held
+ * @param {string} seed the game's own
+ * @returns {Record<string, string[]>} only the new ones */
+function handsFor(works, people, held, seed) {
   /** @type {Record<string, string[]>} */
-  const out = {};
-  for (const w of works) if (list(hand).includes(w.key)) for (const x of w.in) if (!before.has(x.award)) out[x.award] = [...new Set([...(out[x.award] || []), x.nominee])];
-  return out;
+  const had = { ...held };
+  const first = Object.keys(held).length ? [] : people.slice(0, MOST_PEOPLE);
+  if (first.length) Object.assign(had, dealOut(works, first, seed));
+  // (By who somebody is and not by when they're dealt in: the same however many come at once.)
+  for (const p of people) if (!had[p]) had[p] = dealLate(works, had, `${seed}|${p}`);
+  return Object.fromEntries(people.filter((p) => !held[p]).map((p) => [p, had[p]]));
 }
-/** What somebody's films have come to: a point an award, whether one of theirs won it or two that tied did. */
-const hatPoints = (ballot, picks) => ballot.filter((q) => list(q.right).some((k) => list(picks[q.id]).includes(k))).length;
 
-module.exports = { FEWEST_PEOPLE, MOST_PEOPLE, worksOf, hopes, handOf, dealOut, dealLate, hatOf, picksOf, hatPoints };
+module.exports = { FEWEST_PEOPLE, MOST_PEOPLE, chanceFrom, shuffled, hopes, handOf, dealOut, dealLate, handsFor };

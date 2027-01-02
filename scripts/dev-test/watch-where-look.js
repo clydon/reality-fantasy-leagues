@@ -5,6 +5,7 @@
 //
 //   sam, Episode 4 on his own copy, with 5 out too: start start-seen start-seen-more start-open start-typing start-slip start-part | first late rec-twice where where-past paused asleep asleep-where gone ended
 //   and scoring at its foot (src/new/watch/score.tsx): card scored any them again name phrase rec-right
+//   back: the phone's own Back, out of each of its sheets, then out of it, then to where he came from
 //   alex, Episode 6 to come: soon-start days-off (three days) soon (three hours)
 //   alex, Episode 6 on the air: start-live live where-live live-moved live-late
 //   sam with 2, 6 and 12 in it, and alex's start with 1, 2 and 10 games that lock as he does (both put into what the app reads, so nobody's made for it):
@@ -303,6 +304,37 @@ async function main() {
       ok(/Clock moved on/.test(await says("[data-clock-on]")), "and its line says so");
       await tap("[data-undo]", 2000);
       ok((await clock()) < from + MIN, "one Undo takes back both", [(await clock()) / MIN]);
+    if (wants("back")) {
+      // The phone's own Back, out of each sheet of its, then out of it, then to where they came from.
+      const back = async () => { await p.evaluate(() => history.back()); await p.waitForTimeout(1100); };
+      const there = () => p.evaluate(() => ({ sheets: [...document.querySelectorAll("[role=dialog][data-open]")].filter((e) => e.getBoundingClientRect().width && !e.querySelector("[data-watch-along]") && !e.closest("[data-watch-along]")).length, along: !!document.querySelector("[data-watch-along]"), at: location.pathname + location.search }));
+      await go(4, null, { copy: "stream", lengths: { 4: 64 * MIN }, counts: false });
+      await p.goto(`${BASE}/show/${fx.seasonId}/episodes`, { waitUntil: "load" });
+      await p.waitForTimeout(2500);
+      await p.goto(`${BASE}/show/${fx.seasonId}/tonight`, { waitUntil: "load" });
+      await p.locator('[data-start-go="4"]').filter({ visible: true }).first().click({ timeout: 30_000 });
+      await p.locator("[data-watch-along]").waitFor({ timeout: 30_000 });
+      await p.waitForTimeout(1500);
+      const out = async (what, sel) => {
+        const before = await there();
+        await tap(sel, 900);
+        const open = await there();
+        ok(open.sheets > before.sheets, `back: ${what} opens`, open);
+        await back();
+        const now = await there();
+        ok(now.sheets === before.sheets && now.along && now.at === before.at, `back: out of ${what}, and it's the watch along`, now);
+      };
+      await out("part way through", '[data-start="set"]');
+      await tap('[data-start="stream"]', 1500);
+      await out("the clock's sheet", "[data-clock]");
+      await out("who's with you", "[data-watch-head] [data-who]");
+      await tap("[data-pause]", 900);
+      await back();
+      const left = await there();
+      ok(!left.along && /\/tonight$/.test(left.at), "back: out of the watch along, and it's Tonight", left);
+      ok(await p.locator('[data-watch-rejoin="4"]').filter({ visible: true }).count(), "back: with the way in again on its button");
+      await back();
+      ok(/\/episodes$/.test((await there()).at), "back: then where he came from", (await there()).at);
     }
     if (wants("soon", "soon-start", "days-off")) {
       // Episode 6, three days off; then three hours.

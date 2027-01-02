@@ -156,7 +156,7 @@ function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
     );
   const { known, quiet } = marksOf(couchPeople(show, me.id), { id: me.id, name: me.name, seen: knownMark(show) });
   const others = known.filter((w) => !w.you && w.seen != null).map((w) => ({ id: w.userId, name: w.name, seen: w.seen ?? 0, now: watching.get(w.userId) === (w.seen ?? 0) + 1 ? (w.seen ?? 0) + 1 : null }));
-  const w = couchWords(others, lab.mark, { complete: lab.stage === "complete", quiet: quiet.length, aired: show.latestAired > 0, name: (n) => n.split(" ")[0] });
+  const w = couchWords(others, lab.mark, { complete: lab.stage === "complete", quiet: quiet.length, night: show.header?.show.kind === "awards", aired: show.latestAired > 0, name: (n) => n.split(" ")[0] });
   if (!w.together && !w.elsewhere.length && !w.quiet) return tags ? <p className="mt-2.5 flex gap-2 px-4">{tags}</p> : null;
   const seasonId = show.header!.seasonId;
   const couchId = show.couch?.id ?? null;

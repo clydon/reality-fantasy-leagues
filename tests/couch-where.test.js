@@ -345,3 +345,20 @@ test("your own mark: yours when you follow or play it and it's known", () => {
   assert.equal(knownMark({ following: true, seenThrough: null }), null, "results straight away: not guessed");
   assert.equal(knownMark({ following: true, seenThrough: Infinity }), null);
 });
+
+test("somebody watching a show that's one night, on their sheet: that and nothing else", () => {
+  const night = { latestAired: 1, episodeCount: 1, show: { ...show("n", "Night").show, kind: "awards", terms: { castaway: null, tribe: null, episode: "Show" } } };
+  const home = { shows: [mine("n", "Night", { ...night, seenThrough: 0 })], couchShows: [], user: { id: "alex" } };
+  const member = { userId: "riley", name: "Riley", watching: ["n"], at: { n: 0 } };
+  const at = (now) => personShows(home, { games: [], members: [member] }, "riley", now).map((x) => [x.where, x.line]);
+  assert.deepEqual(at([{ userId: "riley", seasonId: "n", episode: 1 }]), [["", "Watching now"]]);
+  assert.deepEqual(at([]), [["Hasn\u2019t seen it", null]]);
+});
+
+test("a show that's one night, on somebody's sheet: seen it or not, and never a number", () => {
+  const one = { aired: 1, total: 1, ownPace: false, word: "Show" };
+  assert.deepEqual([0, 1].map((n) => whereWords(n, one, "full")), ["Hasn’t seen it", "Seen it"]);
+  assert.equal(whereWords(0, { ...one, aired: 0 }, "full"), "Not on yet");
+  const on = { ...one, ownPace: true };
+  assert.equal(whereWords(1, on, "full"), "Seen it");
+});

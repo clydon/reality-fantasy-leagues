@@ -344,6 +344,8 @@ export interface SpecQuestion {
   longShots?: true;
   /** What a ballot's award goes to for somebody who's picked another and left it: their own guess, by how likely each of them is (left out), or its favorite. */
   left?: "guess" | "favorite";
+  /** The awards played with films and not with picks (awards/works.js): a film of yours wins one, and it's the question's points. How each of you comes by yours: dealt out of a hat. */
+  films?: "hat";
   /** A9 (asked once, closing at the finale): its points shrink by `points` for each of the game's episodes that had started when
    *  the answer was made, or each change made once the game started; never below 0. */
   shrink?: { points: number; per: "episode" | "change" };
@@ -538,6 +540,8 @@ export interface SeeKeyItem {
   left?: "guess" | "favorite" | null;
   fill?: string | null;
   draw?: Record<string, number>;
+  /** In a game played with films: which each nominee is, the likeliest to win first (awards/works.js sheetOf). Somebody's answer is their films, and withLeft says which nominee that is. */
+  films?: [string, string[]][] | null;
   /** When an award was read out, once whoever's looking has been told it (ms). */
   given?: number | null;
   /** Whose picture it wears (their name in the cast), or null: the show's own. */
@@ -853,6 +857,8 @@ export interface SpecContext {
   awards?: true;
   /** ...and whether anybody's said how likely its nominees are, which a long shot's points and a favorite come from. Left out: not checked. */
   chances?: boolean;
+  /** ...and what's nominated, for a game played with it: films, shows or both, and false where it's neither (music, games). Left out: not checked. */
+  works?: "films" | "shows" | "both" | false;
   /** An award show's: whether who's nominated is in (false: not yet, so there's no ballot). Left out: not checked. */
   nominees?: boolean;
   /** docs/PLAN-story-games.md: whether the show's from a book, as its listing says (shows.from_book), for questions out of it. Left out: not checked. */

@@ -873,7 +873,7 @@ export const DRAW: Record<string, Draw> = {
 };
 /** The catalogue's own ids (a show's, a sport's), and a matchup's own (`mk-`), for the drawings above; any other goes by its own. */
 export const SAME: Record<string, string> = {
-  winners: "few", sheet: "three", bank: "bets", overunder: "ou", bingotrivia: "bingo", livecalls: "live", twist: "redraft", vsbot: "beatbot",
+  winners: "few", "films-hat": "hat", sheet: "three", bank: "bets", overunder: "ou", bingotrivia: "bingo", livecalls: "live", twist: "redraft", vsbot: "beatbot",
   "sp-league": "h2h", "sp-points": "fantasy", "sp-bestball": "bestball", "sp-cats": "cats", "sp-roto": "cats", "sp-guillotine": "guillotine", "sp-keeper": "keeper", "sp-dynasty": "keeper", "sp-auction": "auction", "sp-cap": "cap", "sp-week-draft": "draft", "sp-game-draft": "draft",
   "sp-playoff-draft": "fantasy", "sp-pickem": "winner", "sp-pickem-team": "winner", "sp-ats": "margin", "sp-survivor": "norepeat", "sp-confidence": "confidence", "sp-h2h-pickem": "h2hpicks", "sp-pick-a-few": "few", "sp-scorer-pool": "scores", "sp-hr-pool": "most", "sp-streak": "lives",
   "sp-props": "three", "sp-ou": "ou", "sp-totals": "ou", "sp-margin": "margin", "sp-score": "margin", "sp-first-scorer": "scores", "sp-squares": "squares", "sp-bank": "bets", "sp-parlay": "parlay", "sp-bracket": "bracket", "sp-cup-bracket": "bracket", "sp-weeks": "weeks", "sp-live": "live",

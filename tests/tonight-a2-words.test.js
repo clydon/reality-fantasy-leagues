@@ -226,6 +226,12 @@ test("the couch in words: one person, nobody started, the finale, nobody else", 
   const sam = couchWords([{ id: "s", name: "Sam", seen: 0 }], 4);
   assert.equal(sam.together, null);
   assert.equal(sam.elsewhere[0].line, "Not started · 4 behind");
+  // An award show's one night, and it's never an episode or a finale.
+  const at = (...seen) => seen.map((n, i) => ({ id: `p${i}`, name: ["Riley", "Jordan", "Casey", "Alex"][i], seen: n }));
+  assert.equal(couchWords(at(0), 0, { night: true }).together, "Riley hasn't seen it either");
+  assert.equal(couchWords(at(1, 1), 1, { night: true, complete: true }).together, "Riley and Jordan have seen it too");
+  assert.equal(couchWords(at(0), 0, { night: true, aired: false }).together, "Watching with Riley");
+  assert.deepEqual(couchWords(at(0, 1), 1, { night: true }).elsewhere, [{ ids: ["p0"], name: "Riley", line: "Hasn’t seen it" }]);
   assert.deepEqual(couchWords([], 4), { together: null, elsewhere: [], quiet: null });
 });
 

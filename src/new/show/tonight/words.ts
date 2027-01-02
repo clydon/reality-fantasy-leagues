@@ -6,7 +6,7 @@ import { finishedAs, type Finish } from "@/lib/game/finished";
 import { headlineAgrees, keepCounts, namesAnyone, onlyWhoLeft, sentenceCase } from "@/lib/game/recap-text";
 import { didWin, partMark } from "@/lib/game/part-words";
 import { someNamed } from "@/lib/game/people-named";
-import { allOutWords } from "@/lib/game/show-words";
+import { allOutWords, nightWords } from "@/lib/game/show-words";
 import { dayOnly, dayPoint } from "@/lib/game/day-only";
 
 /** "8 PM", "8:30 PM". */
@@ -358,7 +358,7 @@ export type CouchMark = { id: string; name: string; seen: number; now?: number |
  * ahead on 8 share one line, never four), whoever's watching one this minute before them all ("Riley · watching Ep 9 now"), then how
  * many play here without sharing their place ("2 not sharing"). `others` excludes you; `name` gives the name to show.
  */
-export function couchWords(others: CouchMark[], mine: number, { complete = false, quiet = 0, aired = true, name = (n: string) => n.split(" ")[0] }: { complete?: boolean; quiet?: number; /** Something has aired: before a season's first night, nobody could have started. */ aired?: boolean; name?: (n: string) => string } = {}): { together: string | null; elsewhere: { ids: string[]; name: string; line: string; live?: boolean }[]; quiet: string | null } {
+export function couchWords(others: CouchMark[], mine: number, { complete = false, quiet = 0, night = false, aired = true, name = (n: string) => n.split(" ")[0] }: { complete?: boolean; quiet?: number; /** An award show: it's one night, seen or not. */ night?: boolean; /** Something has aired: before a season's first night, nobody could have started. */ aired?: boolean; name?: (n: string) => string } = {}): { together: string | null; elsewhere: { ids: string[]; name: string; line: string; live?: boolean }[]; quiet: string | null } {
   const watching = others.filter((p) => p.now != null);
   const still = others.filter((p) => p.now == null);
   const level = still.filter((p) => p.seen === mine);
@@ -370,6 +370,8 @@ export function couchWords(others: CouchMark[], mine: number, { complete = false
     ? null
     : !mine && !aired
       ? `Watching with ${all ? "everyone here" : names}`
+      : night
+      ? mine ? (all ? "Everyone has seen it" : `${names} ${many ? "have" : "has"} seen it too`) : all ? "Nobody has seen it yet" : `${names} ${many ? "haven't" : "hasn't"} seen it either`
       : !mine
       ? all ? "Nobody has started yet" : `${names} ${many ? "haven't" : "hasn't"} started either`
       : complete
@@ -377,13 +379,13 @@ export function couchWords(others: CouchMark[], mine: number, { complete = false
         : all ? `Everyone is with you on ${mine}` : `${names} ${many ? "are" : "is"} with you on ${mine}`;
   const live = [...new Set(watching.map((p) => p.now!))].sort((a, b) => a - b).map((ep) => {
     const on = watching.filter((p) => p.now === ep);
-    return { ids: on.map((p) => p.id), name: someNamed(on.map((p) => name(p.name))), line: `watching Ep ${ep} now`, live: true };
+    return { ids: on.map((p) => p.id), name: someNamed(on.map((p) => name(p.name))), line: night ? nightWords(ep, true) : `watching Ep ${ep} now`, live: true };
   });
   const eps = [...new Set(still.filter((p) => p.seen !== mine).map((p) => p.seen))].sort((a, b) => a - b);
   const elsewhere: { ids: string[]; name: string; line: string; live?: boolean }[] = eps.map((seen) => {
     const on = still.filter((p) => p.seen === seen);
     const gap = Math.abs(seen - mine);
-    return { ids: on.map((p) => p.id), name: someNamed(on.map((p) => name(p.name))), line: `${seen ? `Ep ${seen}` : "Not started"} · ${gap} ${seen < mine ? "behind" : "ahead"}` };
+    return { ids: on.map((p) => p.id), name: someNamed(on.map((p) => name(p.name))), line: night ? (!seen && on.length > 1 ? "Haven’t seen it" : nightWords(seen)) : `${seen ? `Ep ${seen}` : "Not started"} · ${gap} ${seen < mine ? "behind" : "ahead"}` };
   });
   // A line a place, three at most (l7-p18-twelve-shape.md T11): whoever's watching now, then the nearest to you; the rest are one line, so
   // the move that's due under them stays in the first view whatever the couch looks like.

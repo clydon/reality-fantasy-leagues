@@ -93,6 +93,7 @@ test("level, on the table: a place each and why, and the same picks share one", 
   S.setGame(s, GAME(), { ctx: { moments: [], results: false, winner: false, roles: [], grouped: false } });
   const picks = { ann: { score: 'a' }, bo: { picture: 'c' }, cy: { picture: 'c' } };
   const by = levelBy(NIGHT);
+  assert.deepEqual([by.awards.length, by.awards.every((k) => NIGHT.some((q) => q.id === k))], [by.on.length, true], 'and by its key, for a page that says which');
   const right = Object.assign(() => 1, { level: { on: by.on, key: (p) => by.key(picks[p]) } });
   const rows = tableOf(s, 'ann', () => null, right);
   assert.deepEqual(rows.map((r) => [r.playerId, r.rank, r.total]), [['bo', 'T1', 1], ['cy', 'T1', 1], ['ann', '3', 1]]);

@@ -488,6 +488,7 @@ test("the reveal's night slide (lane 6 part 54): one game alone says its own out
   assert.equal(nightsHead([g(2, 1, { rank: "T2" })]), "T2 in the Pick'em");
   assert.equal(nightsHead([g(1)]), "You won the Pick'em");
   assert.equal(nightsHead([g(1, 2)]), "You shared the Pick'em");
+  assert.equal(nightsHead([{ ...g(1), kind: "Out of a hat" }]), "You won Out of a hat");
   assert.equal(nightsHead([g(1, 1, { nobody: true })]), "Nobody won outright");
   // Several: as before.
   assert.equal(nightsHead([g(2), g(3)]), "No wins for you in 2");
