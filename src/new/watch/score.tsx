@@ -100,7 +100,9 @@ export function CastRow({ sc, order, tonight, out, asking = false, onPick, onAny
 /** What they're likeliest to have just done. `few`: over the keys, three of them and the rest. */
 function Moments({ sc, list, few = 6, onScore, onMore }: { sc: ScoreIt; list: Likely[]; few?: number; onScore: (m: Likely) => void; onMore: (() => void) | null }) {
   const cells = list.slice(0, few);
-  const h = few < 6 ? "h-12" : onMore ? "h-[62px]" : "h-[58px]";
+  const h = few < 6 ? "h-12" : onMore ? "h-[62px]" : "min-h-[58px] py-2";
+  // (Words that don't fit in two lines go in three, a size down; the whole list's as tall as its words.)
+  const words = (card: string) => (!onMore ? "text-body-small" : few === 6 && card.length > 34 ? "line-clamp-3 text-detail" : "line-clamp-2 text-body-small sm:text-row");
   // (An odd one out takes the line it's on.)
   const alone = (i: number) => (i === cells.length - 1 && cells.length % 2 === 1 && !(onMore && few < 6) ? "col-span-2" : "");
   return (
@@ -108,8 +110,8 @@ function Moments({ sc, list, few = 6, onScore, onMore }: { sc: ScoreIt; list: Li
       {cells.map((m, i) => {
         const w = worthOf(sc, m);
         return (
-          <button key={`${m.entry}:${m.card}`} type="button" data-moment={m.entry} onClick={() => onScore(m)} className={`nd-press flex ${h} ${alone(i)} items-center justify-between gap-2 bg-secondary px-3 text-left ${m.done ? "text-muted-foreground" : ""} ${RING}`}>
-            <b className="line-clamp-2 min-w-0 text-body-small font-bold leading-tight sm:text-row">{m.card}</b>
+          <button key={`${m.entry}:${m.card}`} type="button" data-moment={m.entry} data-asks={m.asks || undefined} onClick={() => onScore(m)} className={`nd-press flex ${h} ${alone(i)} items-center justify-between gap-2 bg-secondary px-3 text-left ${m.done ? "text-muted-foreground" : ""} ${RING}`}>
+            <b className={`min-w-0 font-bold leading-tight ${words(m.card)}`}>{m.card}</b>
             {m.done ? <Check className="size-4 flex-none" strokeWidth={3} aria-label="Scored already" /> : w !== null && w !== 0 && <span className="type-num flex-none text-num-row text-muted-foreground">{signed(w)}</span>}
           </button>
         );

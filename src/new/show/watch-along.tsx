@@ -2254,8 +2254,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       {/* One you're past, said to friends who may not be: the same warning its page gives. (That nobody hears you is said on the talk's edge.) */}
       {phase === "on" && !toYourself && info?.scope === "couch" && show.seenThrough != null && show.seenThrough > n && <WhoItReaches show={show} n={n} mark={show.seenThrough} className="relative z-20 flex-none border-t border-border bg-background px-4 pt-2" />}
       {/* The foot: everybody still in, a tap what they just did, or what's being typed in the box reads as; then the box. */}
-      {phase === "on" && !preAir && !lobby && scores && counted && (said ? <Typed said={said} night={scores} onScore={(...x) => (setText(""), scoreIt(...x))} onMore={(name) => (setText(""), openFace(name))} /> : <CastRow sc={scores.sc} asking={nightAsks.faces} order={castOrder} tonight={tonightOf(scores.sc, shown)} out={goneTonight} onPick={openFace} onAny={() => openFace(null)} />)}
-      {phase === "on" && !lobby && !preAir && !scAsked && !sc && <div aria-hidden data-wa-waiting="score" className="h-[86px] flex-none border-t border-border" />}
+      {/* (Yours are first in it, so it waits for your games: a face never moves once it's there to tap.) */}
+      {phase === "on" && !preAir && !lobby && scores && counted && info && (said ? <Typed said={said} night={scores} onScore={(...x) => (setText(""), scoreIt(...x))} onMore={(name) => (setText(""), openFace(name))} /> : <CastRow sc={scores.sc} asking={nightAsks.faces} order={castOrder} tonight={tonightOf(scores.sc, shown)} out={goneTonight} onPick={openFace} onAny={() => openFace(null)} />)}
+      {phase === "on" && !lobby && !preAir && (sc ? counted && !info : !scAsked) && <div aria-hidden data-wa-waiting="score" className="h-[86px] flex-none border-t border-border" />}
       {phase === "on" && !lobby && (
       <form
         data-toast-floor

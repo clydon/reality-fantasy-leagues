@@ -57,7 +57,7 @@ export function likelyFor(src: ReadSource, who: { name: string; group: string | 
     // (What they keep doing is as likely again.)
     const had = m.of.type === "count" ? false : group ? mine.some((x) => x.group === group) : !!who && mine.some((x) => x.people.includes(who.name));
     const answered = m.outcome && mine.length > 0 && !(at.twice ?? []).includes(m.entry);
-    return { ...m, card: group && m.how.as === "group" ? groupSays(m.label, group) : m.label, done: had || answered, asks: !who && m.how.as !== "none" && !group, far: off + under + often + (had || answered ? 2 : 0) };
+    return { ...m, card: group && m.how.as === "group" ? groupSays(m.label, group) : cardSays(m.label), done: had || answered, asks: !who && m.how.as !== "none" && !group, far: off + under + often + (had || answered ? 2 : 0) };
   };
   // (Once there are no tribes, what was a tribe's to win is somebody's: the reward after the merge.)
   const theirs = who && src.groups.some((g) => g.name === who.group) ? who.group : null;
@@ -68,6 +68,12 @@ export function likelyFor(src: ReadSource, who: { name: string; group: string | 
     .map((x, i) => ({ x, i }))
     .sort((a, b) => a.x.far - b.x.far || (at.worth?.(b.x) ?? 0) - (at.worth?.(a.x) ?? 0) || a.i - b.i)
     .map(({ x: { far: _, ...x } }) => x);
+}
+
+/** A moment in as many words as a button holds. What a play did is what tells two of them apart, and it's at the end: "Played an idol or advantage that saved someone from going home" is "Saved someone from going home". */
+export function cardSays(label: string): string {
+  const did = /^Played .+? that (?!was|were|is\b|did|had|has\b|got)(\w.+)$/i.exec(label.trim())?.[1];
+  return did ? did[0].toUpperCase() + did.slice(1) : label;
 }
 
 /** "Won Immunity" of a group: "Toka won Immunity". */

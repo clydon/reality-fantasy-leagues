@@ -87,3 +87,9 @@ test("every show in the library has something to offer a face at any point of it
     }
   }
 });
+
+test("two plays that start alike are told apart on a button: what it did, not what it was", () => {
+  assert.equal(L.cardSays("Played an idol or advantage that saved someone from going home"), "Saved someone from going home");
+  assert.equal(L.cardSays("Played an idol or advantage that canceled votes"), "Canceled votes");
+  for (const same of ["Played an idol or advantage", "Played an idol that wasn't needed", "Found something that saved them", "Won Immunity"]) assert.equal(L.cardSays(same), same);
+});

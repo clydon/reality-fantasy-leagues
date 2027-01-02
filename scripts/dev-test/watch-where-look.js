@@ -220,23 +220,24 @@ async function main() {
           await tap("[data-read-fix]", 1500);
           await seen("[data-scored] [data-undo]").waitFor({ timeout: 15_000 });
           const now = await mine();
-          ok(now.length === had + 1 && now[0].people.join() === second, "a mistake put right is one answer, theirs", now.map((x) => x.people.join()));
+          // (Where it's a tribe's, it's everybody in it.)
+          ok(now.length === had + 1 && now[0].people.includes(second) && !now[0].people.includes(first), "a mistake put right is one answer, theirs", now.map((x) => x.people.join()));
           await tap("[data-undo]", 1800);
           const back = await mine();
-          ok(back.length === had + 1 && back[0].people.join() === first, "and put back, it's what it was", back.map((x) => x.people.join()));
+          ok(back.length === had + 1 && back[0].people.join() === one[0].people.join(), "and put back, it's what it was", back.map((x) => x.people.join()));
         }
       }
       await p.keyboard.press("Escape").catch(() => {});
       await tap("[data-score-it]", 700);
       await look(p, "any");
       // One that can be several people's.
-      const several = seen("[data-score-card=any] [data-moment]"), n = await several.count();
+      const several = seen("[data-score-card=any] [data-asks]"), n = await several.count();
       let whom = false;
       for (let i = 0; i < n && !whom; i++) {
         await several.nth(i).click();
         await p.waitForTimeout(500);
         if ((await seen("[data-whose]").count()) > 2 && /everybody/.test(await p.locator("[role=dialog]").last().innerText())) whom = true;
-        else if (await seen("[data-whose]").count()) { await p.locator("[role=dialog] button[aria-label*=Back], [role=dialog] [data-sheet-back]").first().click(); await p.waitForTimeout(400); }
+        else if (await seen("[data-sheet-back]").count()) { await tap("[data-sheet-back]", 400); }
         else break;
       }
       if (whom) {
@@ -263,8 +264,8 @@ async function main() {
       await p.waitForTimeout(500);
       ok(!(await seen("[data-typed]").count()) && (await seen("[data-cast]").count()), "and talk is talk");
       await p.locator("[data-watch-say]").fill("");
-      // Somebody whose clock is sure had the same thing later on: theirs is put right, and one Undo takes back both.
-      await go(4, kept(24, 0), { copy: "rec", lengths: {}, counts: false });
+      // Somebody whose clock is sure had the same thing later on, by less than a break: theirs is put right, and one Undo takes back both.
+      await go(4, kept(26, 0), { copy: "rec", lengths: {}, counts: false });
       const third = await seen("[data-cast] [data-pick]").nth(2).getAttribute("data-pick");
       const score = async () => { await tap(`[data-pick="${third}"]`, 700); await seen("[data-score-card] [data-moment]:not([data-moment^=tribalCouncil])").last().click(); await seen("[data-undo]").waitFor({ timeout: 15_000 }); await p.waitForTimeout(1200); };
       await score();
@@ -275,7 +276,7 @@ async function main() {
       await score();
       const to = await clock();
       await look(p, "rec-right");
-      ok(to - from > 3 * MIN && to < 29.5 * MIN, "what they scored puts a recording's clock right", [from / MIN, to / MIN]);
+      ok(to - from > 2 * MIN && to < 29.5 * MIN, "what they scored puts a recording's clock right", [from / MIN, to / MIN]);
       ok(/Clock moved on/.test(await says("[data-clock-on]")), "and its line says so");
       await tap("[data-undo]", 2000);
       ok((await clock()) < from + MIN, "one Undo takes back both", [(await clock()) / MIN]);
