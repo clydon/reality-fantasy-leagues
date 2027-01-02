@@ -1298,7 +1298,10 @@ function LiveChat(p: {
   const room = p.just ? p.alone : p.ended ? undefined : roomRead.data;
   // The calls on this game (step 5): each a card in the line.
   const callIds = new Set((room?.messages ?? []).filter((m) => m.event === p.event && m.call).map((m) => m.call as string));
-  const couchGames = useCouchGames(p.couchId, !!p.couchId && callIds.size > 0, { calls: true }).data?.games ?? [];
+  const couchRead = useCouchGames(p.couchId, !!p.couchId && callIds.size > 0, { calls: true }), couchGames = couchRead.data?.games ?? [];
+  // One just asked isn't among the couch's games as they were last read: read once more for it, and it leads Your games too.
+  const unread = couchRead.data ? [...callIds].filter((id) => !couchGames.some((g) => g.leagueId === id)).join(" ") : "", again = couchRead.refetch;
+  useEffect(() => void (unread && again()), [unread, again]);
   const callsIn = couchGames.filter((g) => callIds.has(g.leagueId) && g.you?.playing && g.seasonId).map((g) => ({ seasonId: g.seasonId as string, leagueId: g.leagueId }));
   // Read again as they play out: the strip, the count and the plate share these reads.
   useGamesQuestions(callsIn, 20_000);

@@ -583,6 +583,9 @@ export function Talk({
     mineWas.current = mineLast;
     const el = list.current;
     if (!el || touching.current) return;
+    // Reddit's newest may be one line or two, so the room for two is kept: under everything, never as a hole in the middle of the talk.
+    const [now, spare] = [el.querySelector<HTMLElement>("[data-talk-now]"), el.querySelector<HTMLElement>("[data-talk-spare]")];
+    if (spare) spare.style.height = `${Math.max(0, TWO_LINES - (now?.offsetHeight ?? TWO_LINES))}px`;
     const line = wasOn.current && el.querySelector<HTMLElement>(`[data-k="${CSS.escape(wasOn.current.k)}"]`);
     if (line) {
       pinned.current = false;
@@ -699,7 +702,7 @@ export function Talk({
             {on && reddit.earlier && said.length > 0 && start === 0 && <Coming top tall={said.length < 6 ? room / 2 : 90} />}
             {drawn.map((r, i) =>
               r.said ? (
-                <li key={r.key} data-k={r.key} data-talk-now={r.key !== newest ? undefined : small ? "two" : "plain"} style={small && r.key === newest ? { minHeight: TWO_LINES } : undefined} className="flex-none">
+                <li key={r.key} data-k={r.key} data-talk-now={r.key !== newest ? undefined : small ? "two" : "plain"} className="flex-none">
                   {draw(r.said, { fresh: settled && i >= drawn.length - 3, hint: r.key === newest })}
                 </li>
               ) : r.left ? (
@@ -727,6 +730,7 @@ export function Talk({
             )}
             {!rows.length && !since && !coming && !waiting && empty}
             {footEl}
+            {small && since && <li data-talk-spare aria-hidden className="-mt-2.5 flex-none" />}
           </ol>
           {(away.below > 0 || away.above || away.back) && (
             <div className="absolute inset-x-0 bottom-2 z-[2] flex justify-center">
