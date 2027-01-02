@@ -10,6 +10,7 @@
 //   alex, Episode 6 on the air: start-live live where-live live-moved live-late
 //   sam with 2, 6 and 12 in it, and alex's start with 1, 2 and 10 games that lock as he does (both put into what the app reads, so nobody's made for it):
 //     people-2-start people-2 people-2-who people-2-paused, people-6…, people-12…, games-1 games-2 games-10
+//   sam 41 minutes in, with people talking, a thread that's busy (fake-reddit.js: a server that takes the x-gys-reddit header) and something scored: night-2 night-2-games night-6 night-12
 //   --look: pictures alone, nothing checked
 //
 // Needs the dev server (BASE) on the same local database as AUTH_DATABASE_URL here; zt rows only, taken out after. Exits 1 with what was wrong.
@@ -77,6 +78,11 @@ async function look(p, name) {
 const CROWD = ["Christopher", "Jo", "Priya", "Maximilian", "Dana", "Theo", "Nina", "Beatriz", "Omar", "Harriet", "Lee"];
 /** So many in it with you (you're one of them): one a little ahead, one behind, one stopped. */
 const crowd = (n, at) => CROWD.slice(0, n - 1).map((name, i) => ({ userId: `zt-crowd-${i}`, name, episode: 4, mode: "stream", at: Math.max(0, at + [1, -2, 200, 0, -150][i % 5] * 1000), running: i % 5 !== 3, ad: false }));
+// What people say on a night: the crowd's, then a thread's.
+const TALKS = ["I can’t watch this", "that’s my whole team sorted then", "look at his face", "so who’s it going to be", "I have a list", "don’t tell me, don’t tell me", "read us the list", "nobody is safe", "I said this would happen", "wait, what did I miss", "she knows"];
+const THREAD = ["So happy right now", "My legs hurt watching this", "TWO LEFT", "Did not even wobble. Not once", "Every single person just changed their vote", "Back to my notes", "Split the vote, go on", "They won’t split it", "I need a second to work out who’s safe", "Somebody is lying and I can’t tell who", "The editing is so good this season", "That was the whole plan?", "I would be so bad at this", "Nobody’s even looking at the clock"];
+/** Said by them up to where he is, one every couple of minutes, the newest just now. */
+const talked = (n, at) => Array.from({ length: 24 }, (_, i) => ({ id: `zt-say-${i}`, runtimeMs: at - (i * 97 + 20) * 1000, userId: `zt-crowd-${i % (n - 1)}`, name: CROWD[i % (n - 1)], mine: false, kind: "text", text: TALKS[i % TALKS.length], gif: null })).filter((r) => r.runtimeMs > 0).reverse();
 /** What the app's read, with something put in it. */
 const put = async (p, re, change) => {
   await p.unroute(re).catch(() => {});
@@ -96,8 +102,9 @@ async function main() {
   const pool = new Pool({ connectionString: DB });
   const fx = await fixture.up(pool);
   const open1 = [];
-  const person = async (who) => {
-    const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: WIDTHS[0], height: H, headers: { "x-gys-gifs": "off" } });
+  let reddit = null;
+  const person = async (who, headers = {}) => {
+    const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: WIDTHS[0], height: H, headers: { "x-gys-gifs": "off", ...headers } });
     open1.push(b);
     const p = b.page;
     await p.context().addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.appendChild(Object.assign(document.createElement("style"), { textContent: "nextjs-portal{display:none!important}" }))));
@@ -126,6 +133,35 @@ async function main() {
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg', listing = coalesce(listing, '{}') || '{"network":"CBS"}' WHERE slug = 'zt-nd-survivor'`);
     // (Scoring at its foot goes by the season's rulebook.)
     await ensureSeasonRulebook(pool, fx.seasonId);
+    for (const n of [2, 6, 12].filter((x) => wants(`night-${x}`, `night-${x}-games`))) {
+      await pool.query("UPDATE shows SET subreddit = 'zt_survivor' WHERE slug = 'zt-nd-survivor'");
+      const { rows: [{ at: air }] } = await pool.query("SELECT (premiere_date + 21 + air_time) AT TIME ZONE air_tz AS at FROM show_seasons WHERE id = $1", [fx.seasonId]);
+      const airAt = new Date(air).getTime();
+      reddit ??= await require("./fake-reddit").start({
+        threads: [{ sub: "zt_survivor", id: "ztnight", title: "ZT Survivor 51 | E4 | Eastern Time Discussion", created: airAt - 15 * MIN }],
+        comments: { ztnight: Array.from({ length: 300 }, (_, k) => ({ id: `ztn${k}`, at: airAt + (k + 1) * 18_000, score: [12, 44, 96, 402, 215, 6, 13, 20, 34, 52, 8][k % 11] + (k % 7), body: THREAD[(k * 5) % THREAD.length] })) },
+      });
+      const him = await person("sam", { "x-gys-reddit": reddit.url }), q = him.p, began = Date.now(), start = 41.2 * MIN;
+      await put(q, /\/api\/seasons\/[^/]+\/watch(\/4(\/session)?)?\?/, (body) => {
+        if (!body || !("now" in body)) return;
+        const at = start + Date.now() - began;
+        body.now = crowd(n, at);
+        if (body.reactions) body.reactions = [...body.reactions, ...talked(n, start)];
+      });
+      await him.go(4, kept(41.2, 0), { copy: "stream", lengths: { 4: 64 * MIN }, counts: false });
+      await him.seen("[data-talk] [data-reddit-id]").first().waitFor({ timeout: 40_000 }).catch(() => ok(false, `night-${n}: a thread in the talk`));
+      await him.tap("[data-cast] [data-pick]", 800);
+      await him.seen("[data-score-card] [data-moment]:not([data-moment^=tribalCouncil])").first().click();
+      await him.seen("[data-scored] [data-undo]").waitFor({ timeout: 15_000 });
+      await q.waitForTimeout(9000);
+      await look(q, `night-${n}`);
+      await him.tap("[data-night]", 1200);
+      await look(q, `night-${n}-games`);
+      await q.keyboard.press("Escape");
+      await pool.query("DELETE FROM live_results WHERE season_id = $1", [fx.seasonId]);
+      await open1.pop().close();
+    }
+    if (ONLY.length && ONLY.every((x) => x.startsWith("night-"))) return summary();
     const sam = await person("sam"), { p, go, tap, clock, slide, seen } = sam;
     for (const n of [2, 6, 12]) {
       if (!wants(...["-start", "", "-who", "-paused"].map((x) => `people-${n}${x}`))) continue;
@@ -379,6 +415,7 @@ async function main() {
     throw e;
   } finally {
     for (const b of open1) await b.close().catch(() => {});
+    await reddit?.close().catch(() => {});
     await fixture.down(pool).catch((e) => console.error(e));
     await pool.end();
   }

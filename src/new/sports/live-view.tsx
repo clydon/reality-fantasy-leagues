@@ -1336,6 +1336,7 @@ function LiveChat(p: {
     if (!going) return { ahead: 0, state: "paused" };
     return { ahead: (h.live ? wall : (h.at ?? 0) + h.agoMs) - (p.live || !Number.isFinite(p.moment) ? wall : p.moment), state: "on" };
   }
+  // (Behind a tap, whoever came by the letters and isn't on it just now as well, so they can be taken out: the line under the score is who's here.)
   const withYou = [...inHere, ...letters.away(inHere.map((h) => h.id))];
   const signal = useSignalLine(p.mid.missed);
   const act = useRoomActions(p.league, p.room);
@@ -1454,7 +1455,7 @@ function LiveChat(p: {
     <>
       {elsewhere?.sheet}
       <GifSheet open={gifs} subtitle={p.name} onOpenChange={setGifs} onPick={(g) => (setGifs(false), say("GIF", g))} />
-      {p.beside && createPortal(<WithLine here={withYou} door={p.door} signal={signal} />, p.beside)}
+      {p.beside && createPortal(<WithLine here={inHere} door={p.door} signal={signal} />, p.beside)}
       {p.whoOpen && (
         <WithYou
           at={null}
@@ -1558,7 +1559,7 @@ function LiveChat(p: {
           onFocus={() => setTyping(true)}
           onBlur={() => setTyping(false)}
           disabled={!says}
-          placeholder={!says ? "Chat's for a couch's games" : p.onLeave ? "Say something" : tellsWho(withYou, p.just)}
+          placeholder={!says ? "Chat's for a couch's games" : p.onLeave ? "Say something" : tellsWho(inHere, p.just)}
           maxLength={p.onLeave ? 140 : 500}
           aria-label="Chat"
           className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground disabled:opacity-60"

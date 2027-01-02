@@ -34,7 +34,7 @@ const flat = (s) => (s ?? "").replace(/\s+/g, " ").trim();
 async function as(who, w) {
   const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: W, height: 760, headers: w.headers, motion: "reduce" });
   await b.page.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}&go=live`, { waitUntil: "domcontentloaded" });
-  await b.page.locator("[data-sport-chat-input]").waitFor({ timeout: 60_000 });
+  await b.page.locator("[data-sport-chat-input]").waitFor({ timeout: 60_000 }).catch(async (e) => { if (OUT) await b.page.screenshot({ path: path.join(OUT, "stopped-here.png") }); await b.close(); throw e; });
   await b.page.waitForTimeout(1500);
   return b;
 }

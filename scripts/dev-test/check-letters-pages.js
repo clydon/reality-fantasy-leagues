@@ -308,7 +308,7 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
       check((await face(sam.p, "Dev")) === (await dev.p.locator("[data-chat-mine] [data-face-of] img").first().getAttribute("src")), "his face on Sam's phone is the one on his own");
       await dev.list();
       const his = await dev.text("[data-with]");
-      check(/^You /.test(his) && / Sam With you/.test(his) && / Leave$/.test(his) && !(await dev.p.locator("[data-couch-switch], [data-come-in-open]").count()), "who's with him, on Dev's: Sam, and a way out, and nothing of the couch's to turn", his);
+      check(/^You /.test(his) && / Sam Right where you are/.test(his) && / Leave$/.test(his) && !(await dev.p.locator("[data-couch-switch], [data-come-in-open]").count()), "who's with him, on Dev's: Sam, and a way out, and nothing of the couch's to turn", his);
       await dev.shot("7-dev-list");
       await dev.p.mouse.click(W / 2, 30);
       const told = dev.got.filter(([, t]) => t.includes(w.couchId) || t.includes(saidBefore)).map(([u]) => u);
@@ -337,7 +337,7 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
         await r.shot("9-list");
         // (His team is its letters, drawn.)
         const hers = await r.text("[data-with]");
-        check(/Dev With you Sam’s letters Take out/.test(hers) && (await r.p.locator("[data-with] svg[data-letters]").count()) === 1 && /Who can join The couch, [A-Z]{4}$/.test(hers), "his row: whose letters, who he says, and out", hers);
+        check(/Dev Right where you are Sam’s letters Take out/.test(hers) && (await r.p.locator("[data-with] svg[data-letters]").count()) === 1 && /Who can join The couch, [A-Z]{4}$/.test(hers), "his row: whose letters, who he says, and out", hers);
         await r.p.locator('[data-guest-out="Dev"]').click();
         check(await until(async () => !(await r.p.locator('[data-talk-person="Dev"]').count()) && !(await r.p.locator("[data-guest-note]").count())), "out: he's gone from hers, with what he said");
         check(await until(async () => /^You’re out of Sam’s watch along$|^You're out of Sam's watch along$/.test(await dev.text("[data-ended]"))), "his phone says so", await dev.text("[data-ended]"));
