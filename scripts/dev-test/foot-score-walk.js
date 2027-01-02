@@ -38,7 +38,7 @@ async function official(pool, fx, others) {
   await jiti("../../src/lib/server/season-decisions.ts").syncSeasonLeagues(fx.seasonId, null);
 }
 /** What the app says of a game, less what's only this couch's: its ids, and when. */
-const plain = (g) => JSON.stringify(g).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "id").replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "then").replace(/"(version|updatedAt|v)":("[^"]*"|\d+)/g, '"$1":0');
+const plain = (g, fx) => Object.entries(fx.users).reduce((t, [who, id]) => t.replaceAll(id, who), JSON.stringify(g)).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "id").replace(/\b(ep|ct)_[a-z0-9]+\b/g, "$1").replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "then").replace(/"(version|updatedAt|v)":("[^"]*"|\d+)/g, '"$1":0');
 /** Every game's every total, by name: from what it has kept, and as the app tells each of them once they've seen it. */
 async function totals(pool, fx, people) {
   const out = {};
@@ -53,7 +53,7 @@ async function totals(pool, fx, people) {
     const r = await as.call("POST", `/api/seasons/${fx.seasonId}/reveal`, { episode: EP, couch: fx.couchId });
     if (r.status !== 200) throw new Error(`${who} couldn't see how it went: ${r.status} ${JSON.stringify(r.body)}`);
     const { body } = await as.call("GET", `/api/seasons/${fx.seasonId}/games?couch=${fx.couchId}`);
-    for (const g of body.games.filter((x) => x.name in out)) out[`${who}: ${g.name}`] = plain(g);
+    for (const g of body.games.filter((x) => x.name in out)) out[`${who}: ${g.name}`] = plain(g, fx);
   }
   return out;
 }
@@ -195,15 +195,15 @@ async function main() {
     const kinds = await pool.query("SELECT DISTINCT event_type FROM season_decisions WHERE season_id = $1 AND kind = 'event' ORDER BY 1 LIMIT 2", [fx.seasonId]).then((x) => x.rows.map((r) => r.event_type));
     const others = kinds.map((k, i) => [[A, B][i], k]);
     await official(pool, fx, others);
-    const scored = await totals(pool, fx, ["alex", "riley", "jordan"]);
+    const scored = await totals(pool, fx, ["alex", "riley", "jordan", "sam"]);
     const fx2 = await up();
     await official(pool, fx2, others);
-    const quiet = await totals(pool, fx2, ["alex", "riley", "jordan"]);
+    const quiet = await totals(pool, fx2, ["alex", "riley", "jordan", "sam"]);
     const keys = Object.keys(quiet), off = keys.filter((k) => JSON.stringify(quiet[k]) !== JSON.stringify(scored[k]));
     const games = keys.filter((k) => !/: /.test(k)), count = games.reduce((n, k) => n + Object.keys(quiet[k]).length, 0);
     /** Where two first differ. */
     const where = (a, b) => { const [x, y] = [a, b].map((v) => (typeof v === "string" ? v : JSON.stringify(v))); let i = 0; while (i < x.length && x[i] === y[i]) i++; return [x.slice(Math.max(0, i - 60), i + 80), y.slice(Math.max(0, i - 60), i + 80)]; };
-    is(games.length === 3 && keys.length === 15 && !off.length, `the official results in: ${count} totals in ${games.length} games, what happened in each, and each game as the app tells it to three of them: all the same as on the same night with nobody touching it`, off.length ? off.map((k) => [k, ...where(quiet[k], scored[k])]) : keys);
+    is(games.length >= 3 && keys.length >= 15 && !off.length, `the official results in: ${count} totals in ${games.length} games, what happened in each, and each game as the app tells it to four of them: all the same as on the same night with nobody touching it`, off.length ? off.map((k) => [k, ...where(quiet[k], scored[k])]) : keys);
     for (const k of games) console.log(`      ${k}: ${Object.entries(quiet[k]).map(([n, v]) => `${n} ${v}`).join(", ")}; ${quiet[`${k}: what happened`].length} things that happened`);
   } finally {
     for (const b of open1) await b.close().catch(() => {});

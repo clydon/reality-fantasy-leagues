@@ -904,7 +904,8 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   // main session, 2026-12-21: a basketball game with no plays drew an empty brown block): when it starts, in the sport's word; once on
   // with no plays in (a provider with none yet), the score in words when you see it ("Liberty lead 61–58"), and that none are in.
   const restWords = (() => {
-    if (!started) return game.startsAt ? `${StartWord(league)} ${new Date(game.startsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : "Starts soon";
+    // (When it starts is beside the score: this is how long that is.)
+    if (!started) return ((min) => (min === null ? "Starts soon" : min < 1 ? "Any minute now" : min < 90 ? `In ${min} min` : `In ${Math.round(min / 60)} hours`))(game.startsAt ? Math.ceil((game.startsAt - now) / 60_000) : null);
     // On your own clock, short of the first play: it hasn't begun where you are ("Under way" said it had: the live test of 12-22).
     if (!atEnd && clock?.mode === "synced" && !seenPlays.length && game.plays.length) return `${StartWord(league)} hasn't reached you yet`;
     const [a, b] = sides;

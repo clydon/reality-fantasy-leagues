@@ -110,9 +110,9 @@ export function Stopped({ title, by, time, word = "Paused", go = "Watch", under,
           <button type="button" aria-label="Leave the watch along" onClick={onLeave} className="nd-press pointer-events-auto grid size-11 flex-none place-items-center rounded-full bg-chyron-foreground text-foreground focus-visible:outline-2 focus-visible:outline-black">
             <X className="size-5" aria-hidden />
           </button>
-          <span className="min-w-0">
-            <b className="type-caption block text-num">{title}</b>
-            <span className="[&_span]:!text-chyron-foreground/80">{by}</span>
+          <span className="min-w-0 [&_[data-with-words]]:!text-chyron-foreground/85">
+            {typeof title === "string" ? <b className="type-caption block text-num">{title}</b> : title}
+            {by}
           </span>
           {onSet && <button type="button" data-set onClick={once(onSet)} className="nd-press pointer-events-auto ml-auto flex h-11 flex-none items-center gap-2 rounded-[3px] bg-chyron-foreground px-3.5 text-row font-bold text-foreground focus-visible:outline-2 focus-visible:outline-black">Set it<Pencil className="size-3.5" aria-hidden /></button>}
         </div>
@@ -163,7 +163,7 @@ export function Ended({ title, by, results, over, onResults, onOver, onLeave }: 
           <X className="size-5" aria-hidden />
         </button>
         <span className="min-w-0 flex-1">
-          <b className="type-caption block text-num-lead">{title}</b>
+          {typeof title === "string" ? <b className="type-caption block text-num-lead">{title}</b> : title}
           {by}
         </span>
       </div>

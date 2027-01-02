@@ -126,24 +126,6 @@ const until = async (f, ms = 20_000) => {
   return false;
 };
 
-/** The Game-night draft drafted before the start, each person's turn the best ranked left (its computer players take their own). */
-async function drafted(pool, w, d, jordan) {
-  const alex = await api({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers: w.headers });
-  const url = `/api/seasons/${d.seasonId}/draft`;
-  const st = await alex.call("POST", url, { leagueId: d.leagueId, action: "start" });
-  if (st.status !== 200) throw new Error(`the draft didn't open: ${st.status} ${JSON.stringify(st.body).slice(0, 200)}`);
-  const seats = new Map((await pool.query(`SELECT m.player_id, u.username FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1`, [d.leagueId])).rows.map((x) => [x.player_id, x.username]));
-  for (let i = 0; i < 60; i++) {
-    const g = ((await alex.call("GET", `${url}?couch=${w.couchId}`)).body.games ?? []).find((x) => x.leagueId === d.leagueId);
-    if (!g || g.phase !== "live") return;
-    const who = seats.get(g.turns[g.made]);
-    const left = g.cast.filter((f) => !(g.owners?.[f.id] ?? []).length).sort((x, y) => (x.rank ?? 999) - (y.rank ?? 999));
-    for (const f of who ? left.slice(0, 5) : []) if ((await (who === fixture.username("jordan") ? jordan : alex).call("POST", url, { leagueId: d.leagueId, action: "pick", castawayId: f.id, n: g.made + 1 })).status === 200) break;
-    if (!who) await new Promise((r) => setTimeout(r, 300));
-  }
-  throw new Error("the draft never finished");
-}
-
 (async () => {
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   let world = null;
@@ -170,7 +152,7 @@ async function drafted(pool, w, d, jordan) {
         if (holder) await join("sam", [w.leagueId, w.also[1].leagueId]);
         if (held) {
           const me = await join("jordan", [w.leagueId, w.also.at(-1).leagueId]);
-          await drafted(pool, w, w.also.at(-1), me);
+          await live.drafted(pool, w, w.also.at(-1), { jordan: me });
           // A side each in the Pick'em, so the matchup has "Your pick" and its lock.
           const other = await api({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers: w.headers });
           const url = `/api/seasons/${w.seasonId}/answers?league=${w.leagueId}`;

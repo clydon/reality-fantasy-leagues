@@ -10,7 +10,7 @@
 //   alex, Episode 6 on the air: start-live live where-live live-moved live-late
 //   sam with 2, 6 and 12 in it, and alex's start with 1, 2 and 10 games that lock as he does (both put into what the app reads, so nobody's made for it):
 //     people-2-start people-2 people-2-who people-2-paused, people-6…, people-12…, games-1 games-2 games-10
-//   sam 41 minutes in, with people talking, a thread that's busy (fake-reddit.js: a server that takes the x-gys-reddit header) and something scored: night-2 night-2-games night-6 night-12
+//   sam 41 minutes in, with people talking, a thread that's busy (fake-reddit.js: a server that takes the x-gys-reddit header) and something scored: night-2 night-2-games night-6 night-12, and its end: night-ended
 //   --look: pictures alone, nothing checked
 //
 // Needs the dev server (BASE) on the same local database as AUTH_DATABASE_URL here; zt rows only, taken out after. Exits 1 with what was wrong.
@@ -133,7 +133,7 @@ async function main() {
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg', listing = coalesce(listing, '{}') || '{"network":"CBS"}' WHERE slug = 'zt-nd-survivor'`);
     // (Scoring at its foot goes by the season's rulebook.)
     await ensureSeasonRulebook(pool, fx.seasonId);
-    for (const n of [2, 6, 12].filter((x) => wants(`night-${x}`, `night-${x}-games`))) {
+    for (const n of [2, 6, 12].filter((x) => wants(`night-${x}`, `night-${x}-games`, ...(x === 6 ? ["night-ended"] : [])))) {
       await pool.query("UPDATE shows SET subreddit = 'zt_survivor' WHERE slug = 'zt-nd-survivor'");
       const { rows: [{ at: air }] } = await pool.query("SELECT (premiere_date + 21 + air_time) AT TIME ZONE air_tz AS at FROM show_seasons WHERE id = $1", [fx.seasonId]);
       const airAt = new Date(air).getTime();
@@ -141,7 +141,8 @@ async function main() {
         threads: [{ sub: "zt_survivor", id: "ztnight", title: "ZT Survivor 51 | E4 | Eastern Time Discussion", created: airAt - 15 * MIN }],
         comments: { ztnight: Array.from({ length: 300 }, (_, k) => ({ id: `ztn${k}`, at: airAt + (k + 1) * 18_000, score: [12, 44, 96, 402, 215, 6, 13, 20, 34, 52, 8][k % 11] + (k % 7), body: THREAD[(k * 5) % THREAD.length] })) },
       });
-      const him = await person("sam", { "x-gys-reddit": reddit.url }), q = him.p, began = Date.now(), start = 41.2 * MIN;
+      const him = await person("sam", { "x-gys-reddit": reddit.url }), q = him.p, began = Date.now();
+      let start = 41.2 * MIN;
       await put(q, /\/api\/seasons\/[^/]+\/watch(\/4(\/session)?)?\?/, (body) => {
         if (!body || !("now" in body)) return;
         const at = start + Date.now() - began;
@@ -158,6 +159,12 @@ async function main() {
       await him.tap("[data-night]", 1200);
       await look(q, `night-${n}-games`);
       await q.keyboard.press("Escape");
+      if (wants("night-ended") && n === 6) {
+        start = 64 * MIN;
+        await him.go(4, kept(64, 0), { copy: "stream", lengths: { 4: 64 * MIN }, counts: false });
+        await q.waitForTimeout(9000);
+        await look(q, "night-ended");
+      }
       await pool.query("DELETE FROM live_results WHERE season_id = $1", [fx.seasonId]);
       await open1.pop().close();
     }

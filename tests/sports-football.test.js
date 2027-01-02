@@ -13,6 +13,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { sportOf, sportById, defaultsFor, allSports, defenseId, playoffsEndBefore } = jiti("../src/lib/sports/index.ts");
 const { playNames, sentencesOf } = jiti("../src/lib/sports/football.ts");
+const { asOf } = require("../scripts/dev-test/espn-replay.js");
 
 const football = sportOf("football/nfl");
 const FALCONS = require("./fixtures/espn/nfl-401873017.json");
@@ -425,6 +426,22 @@ test("Football's defaults are data the spec reads: Yahoo's half-PPR points, kick
     assert.equal(spec.spec, 1);
     assert.equal(spec.score.by, "stats");
     assert.deepEqual(spec.score.points, d.scoring.points);
+  }
+});
+
+test("in the break after a score, with no next play yet: the kickoff's next, as it reads once it's been kicked, never the down that scored", () => {
+  for (const file of ["nfl-401873105", "nfl-401872999", "nfl-401873031"]) {
+    const game = require(`./fixtures/espn/${file}.json`), whole = football.timeline(game), by = new Map(whole.map((p) => [p.id, p]));
+    const spot = (p) => [p.spot.ball, p.spot.down, p.spot.distance, p.spot.yardLine, p.spot.driveFrom, p.spot.drivePlays];
+    let scores = 0;
+    for (const [i, p] of whole.entries()) {
+      if (!p.at || p.final || !i || JSON.stringify(p.score) === JSON.stringify(whole[i - 1].score)) continue;
+      const then = football.timeline(asOf(game, Date.parse(p.at) + 500, { sport: football })).filter((x) => !x.final).at(-1);
+      assert.deepEqual(spot(then), spot(by.get(then.id)), `${file}: ${p.text}`);
+      assert.equal(then.spot.down, null);
+      scores++;
+    }
+    assert.ok(scores > 6, `${file}: ${scores} scores`);
   }
 });
 

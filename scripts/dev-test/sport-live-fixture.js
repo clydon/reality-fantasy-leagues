@@ -6,7 +6,7 @@
 // the game is moved to having started `into` minutes ago, as a live Sunday has it.
 //
 //   const live = require("./sport-live-fixture");
-//   const world = await live.up(pool, { into: 70, speed: 1, sport: "nfl" });   // into: minutes past the first play; speed: 1 real
+//   const world = await live.up(pool, { into: 70, speed: 1, sport: "nfl" });   // into: minutes past the first play (less than none: that long before it, still to come); speed: 1 real
 //                                                    // time, 60 fast; sport: "nfl" (49ers-Cardinals), "mlb" (Red Sox at Yankees), "nba", "nhl"
 //                                                    // game: another of the sport's recordings in tests/fixtures/espn/ in place of
 //                                                    // its default ("nfl-401873105.json": Bills at Patriots, 2026-12-06, 26-24, the
@@ -229,8 +229,9 @@ async function up(pool, { signedIn = signIn, into: asked = 70, speed = 1, sport:
   const from = b.first + into * MIN;
   const kickoff = new Date(Date.now() - into * MIN).toISOString();
   const done = over != null ? sport.reduce(sport.timeline(s), b.end, teams.map((t) => t.id)) : null;
-  Object.assign(ev, { at: kickoff, state: done ? "post" : "in", ...(done ? { score: [done.score[teams[0].id] ?? 0, done.score[teams[1].id] ?? 0] } : {}) });
-  await pool.query("UPDATE sports_events SET starts_at = $2, state = $3 WHERE league = $1", [LEAGUE, kickoff, done ? "post" : "in"]).catch(() => {});
+  const state = done ? "post" : into < 0 ? "pre" : "in";
+  Object.assign(ev, { at: kickoff, state, ...(done ? { score: [done.score[teams[0].id] ?? 0, done.score[teams[1].id] ?? 0] } : {}) });
+  await pool.query("UPDATE sports_events SET starts_at = $2, state = $3 WHERE league = $1", [LEAGUE, kickoff, state]).catch(() => {});
   await pool.query("UPDATE season_events SET starts_at = $2 WHERE league = $1", [LEAGUE, kickoff]);
   // The game's episode airs at the kickoff too (the season's page reads it: Tonight, the strip).
   await pool.query(
@@ -320,6 +321,24 @@ async function up(pool, { signedIn = signIn, into: asked = 70, speed = 1, sport:
   };
 }
 
+/** The Game-night draft drafted before the start, each person's turn the best ranked left (its computer players take their own). `w` is what `before` is given, `d` one of its games, `others` whoever else is in it, signed in. */
+async function drafted(pool, w, d, others = {}) {
+  const alex = await signIn({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers: w.headers });
+  const url = `/api/seasons/${d.seasonId}/draft`;
+  const st = await alex.call("POST", url, { leagueId: d.leagueId, action: "start" });
+  if (st.status !== 200) throw new Error(`the draft didn't open: ${st.status} ${JSON.stringify(st.body).slice(0, 200)}`);
+  const seats = new Map((await pool.query(`SELECT m.player_id, u.username FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1`, [d.leagueId])).rows.map((x) => [x.player_id, x.username]));
+  for (let i = 0; i < 60; i++) {
+    const g = ((await alex.call("GET", `${url}?couch=${w.couchId}`)).body.games ?? []).find((x) => x.leagueId === d.leagueId);
+    if (!g || g.phase !== "live") return;
+    const who = seats.get(g.turns[g.made]);
+    const left = g.cast.filter((f) => !(g.owners?.[f.id] ?? []).length).sort((x, y) => (x.rank ?? 999) - (y.rank ?? 999));
+    for (const f of who ? left.slice(0, 5) : []) if ((await (Object.entries(others).find(([x]) => fixture.username(x) === who)?.[1] ?? alex).call("POST", url, { leagueId: d.leagueId, action: "pick", castawayId: f.id, n: g.made + 1 })).status === 200) break;
+    if (!who) await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error("the draft never finished");
+}
+
 async function down(pool, world) {
   await world?.espn?.close().catch(() => {});
   await world?.reddit?.close().catch(() => {});
@@ -328,4 +347,4 @@ async function down(pool, world) {
   await fixture.down(pool);
 }
 
-module.exports = { up, down, LEAGUE, SPORTS };
+module.exports = { up, down, drafted, LEAGUE, SPORTS };

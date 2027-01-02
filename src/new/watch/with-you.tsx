@@ -37,10 +37,12 @@ const place = (w: Beside) => (w.state === "paused" ? "Paused" : w.state === "awa
 /** The one thing worth saying of them, the fullest way first: whoever's stopped, then whoever's furthest from you. */
 export function sayOf(here: Beside[], door: CouchDoor | null, coming: string | null = null): string[] {
   if (!here.length) return [coming ?? (!door ? "Just you" : door.on ? JOIN : ALONE), "Just you"];
+  // (With more than one face in front of it, words with no name could be anybody's: a line there's no room for is left out, and a tap says it.)
+  const few = here.length > 1;
   const odd = here.find((w) => w.state === "lost" || w.state === "away") ?? here.find((w) => w.state === "paused");
-  if (odd) return ((x) => [`${odd.name} ${x}`, `${here.length > 1 ? `${odd.name} ` : ""}${x}`, x])(odd.state === "paused" ? "paused" : odd.state === "away" ? "is away" : "dropped off");
+  if (odd) return ((x) => [`${odd.name} ${x}`, ...(few ? [`${odd.name} ${x.replace(/^is /, "")}`, ""] : [x])])(odd.state === "paused" ? "paused" : odd.state === "away" ? "is away" : "dropped off");
   const far = [...here].sort((a, b) => Math.abs(b.ahead) - Math.abs(a.ahead))[0];
-  if (minutes(far)) return [`${far.name} is ${apart(far)}`, apart(far)];
+  if (minutes(far)) return [`${far.name} is ${apart(far)}`, ...(few ? [`${far.name} ${apart(far)}`, ""] : [apart(far)])];
   return here.length === 1 ? [`${far.name} is with you`, "With you"] : ["With you"];
 }
 /** What the box you type in says: who hears it. */
