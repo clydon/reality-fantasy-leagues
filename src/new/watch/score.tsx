@@ -4,7 +4,7 @@
 // did: six things, likeliest first (score-likely.ts), each a tap that scores it at the time the face was tapped. Score it opens the same with nobody chosen. What's typed in the one box there is reads the same way,
 // over the keys (score-read.ts, on the phone). What it did is said on its line in the talk, with Undo.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight, Plus, Undo2 } from "lucide-react";
 import { bodiesFor, namesAlone, readTyped, type Read, type ReadBody, type ReadSource } from "@/lib/game/score-read";
 import { likelyFor, type Likely } from "@/lib/game/score-likely";
@@ -13,6 +13,7 @@ import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { Avatar } from "../ui/bars";
 import { FitLine } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
+import { toast } from "../ui/toast";
 import { firstOf, GroupChip, whatOf, whoCan } from "../show/live-view";
 import { RING } from "./parts";
 
@@ -178,6 +179,8 @@ export function Card({ night, who, says, ask = null, top = null, onScore, onAske
   const [whose, setWhose] = useState<string[]>([]);
   // (The night goes on behind it: what's offered is what was likeliest as it opened, so nothing moves under a thumb.)
   const [list] = useState(() => likelyOf(night, who));
+  // (Something just said, "Locked in for Episode 12", would sit over the middle of it.)
+  useEffect(() => toast.dismiss(), []);
   const first = who ? firstOf(sc, who) : null;
   const can = what ? whoCan(sc, what.of.who, night.results).names : [];
   // (A way out, a win one person has: one of them; the rest can be several at once.)

@@ -102,7 +102,7 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
   const over = moment ? moment.over : game?.status === "post" && !held;
   const nextPay = pays.find((p) => p.state === "waiting");
   // "Open" is a square you can take before the lock; after it, a square nobody holds is nobody's (part 15's check).
-  const whose = (seat: string | null) => (!seat ? "nobody's square" : seat === me ? "your square" : `${seats.get(seat)?.name ?? "someone"}'s square`);
+  const whose = (seat: string | null) => (!seat ? "nobody’s square" : seat === me ? "your square" : `${seats.get(seat)?.name ?? "someone"}’s square`);
   // A pair of digits in the scoreboard's order, the away side first (across the top), then the home side (down the side).
   const digits = (s: [number, number] | null) => (s ? `${s[1] % 10}–${s[0] % 10}` : "");
   const kick = at ? `${dayOf(at)} ${clockOf(at)}` : null;
