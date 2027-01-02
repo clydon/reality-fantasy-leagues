@@ -161,7 +161,7 @@ function useStepTo(show: ShowData, seasonId: string, seen: number, play: boolean
       try {
         await watching.follow(seasonId, { seenThrough: through });
       } catch (e) {
-        return failed("Didn't save", e);
+        return failed("Didn’t save", e);
       }
     }
     try {
@@ -169,12 +169,12 @@ function useStepTo(show: ShowData, seasonId: string, seen: number, play: boolean
     } catch (e) {
       // Its results never came: the reveal's own way (it asks for them). A recap that didn't come is asked for again by its own screen,
       // which says so: the mark has moved. Anything else is said here.
-      if (play && !lacksResults(e)) return failed("Didn't reveal", e);
+      if (play && !lacksResults(e)) return failed("Didn’t reveal", e);
     }
     onReveal(start, through);
     if (!play) {
       void after();
-      toast(`You're through ${epName(show.words, through, "long")}`, {
+      toast(`You’re through ${epName(show.words, through, "long")}`, {
         undo: async () => {
           // Not watched after all: nothing about it stays open (its recaps, the GIF sheet over them).
           closeGif();
@@ -242,7 +242,7 @@ export function StepGuard({
   const next = seen + 1;
   const missed = show.moves
     .filter((m) => m.late && m.episode != null && m.episode <= (picking ? draft : next) && (m.kind === "lineup" || m.kind === "pick"))
-    .map((m) => `Your ${epName(show.words, m.episode!, "short")} ${m.kind === "pick" ? "pick" : "lineup"} in ${m.leagueName} isn't in, so it counts as none.`);
+    .map((m) => `Your ${epName(show.words, m.episode!, "short")} ${m.kind === "pick" ? "pick" : "lineup"} in ${m.leagueName} isn’t in, so it counts as none.`);
   const finish = async (to: number, start?: number) => {
     // The guard stays up, waiting, until the reveal is drawn over it; then it goes under it.
     if (await go(to, start))
@@ -323,7 +323,7 @@ export function StepGuard({
             <>
               <p className="text-row leading-normal text-muted-foreground">
                 {play
-                  ? `${runOf(show.words, next, draft)}'s results: one at a time, or straight to ${epName(show.words, draft, "short")}'s. Your games move to ${epName(show.words, draft, "short")} either way.`
+                  ? `${runOf(show.words, next, draft)}’s results: one at a time, or straight to ${epName(show.words, draft, "short")}’s. Your games move to ${epName(show.words, draft, "short")} either way.`
                   : `${runOf(show.words, next, draft)}: recap each in turn, or skip to ${epName(show.words, draft, "short")}'s.`}
               </p>
               {failed}
@@ -339,8 +339,8 @@ export function StepGuard({
         <div data-step-guard={next} className="flex flex-col gap-2">
           <p className="text-row leading-normal text-muted-foreground">
             {play
-              ? `${epTitle(show.words, next, "short")}'s results play next, every game at once.${more ? ` ${epName(show.words, next + 1, "short")}'s are there after it, when you want them.` : ""}`
-              : `${epTitle(show.words, next, "short")}'s recap plays next: what happened, who left, the couch's GIFs.`}
+              ? `${epTitle(show.words, next, "short")}’s results play next, every game at once.${more ? ` ${epName(show.words, next + 1, "short")}’s are there after it, when you want them.` : ""}`
+              : `${epTitle(show.words, next, "short")}’s recap plays next: what happened, who left, the couch’s GIFs.`}
           </p>
           {missed.map((m) => (
             <p key={m} className="text-row leading-normal">
