@@ -4,8 +4,9 @@
 //
 //   node scripts/dev-test/ads-hold.js [--runs=20000]
 //
-// Each slot twice: the copy's real length typed, and the guess (guessCopyMs) whatever the real one is. Fails over 1 episode in 100
-// with a comment early, or one more than 3 minutes early.
+// Each slot twice: the copy's real length typed, and the guess (guessCopyMs) whatever the real one is. Early is told by the show: what's
+// said in a break is about what came before it, so it's how much of what they haven't seen had been on by then. Fails over 1 episode in
+// 100 with more than a minute of it, or one with more than two.
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
 const W = jiti("../../src/lib/game/watch-along.ts");
@@ -24,7 +25,19 @@ function airing(slot, ads) {
   const g = Array.from({ length: n }, () => 0.4 + R() * 1.2);
   const at = [first];
   for (let i = 0; i < n - 1; i++) at.push(at[i] + (g[i] / g.reduce((a, b) => a + b)) * (len - first));
-  return { len, aired: (p) => p + at.reduce((a, t, i) => a + (t < p ? breaks[i] : 0), 0) };
+  // How much of the show had been on by minute b of the airing: it stands still in a break.
+  const shown = (b) => {
+    let [c, t] = [0, 0];
+    for (let i = 0; i < n; i++) {
+      if (b <= t + at[i] - c) return c + Math.max(0, b - t);
+      t += at[i] - c;
+      c = at[i];
+      if (b <= t + breaks[i]) return c;
+      t += breaks[i];
+    }
+    return Math.min(len, c + b - t);
+  };
+  return { len, shown, aired: (p) => p + at.reduce((a, t, i) => a + (t < p ? breaks[i] : 0), 0) };
 }
 
 let failed = 0;
@@ -32,23 +45,24 @@ for (const [slot, lo, hi] of [[60, 12, 18], [90, 18, 26], [120, 25, 36]]) {
   for (const how of ["typed", "guess"]) {
     let any = 0;
     let worst = 0;
-    const behind = [];
+    const behind = [], ending = [];
     for (let i = 0; i < RUNS; i++) {
       const a = airing(slot, lo + R() * (hi - lo));
       const copy = how === "typed" ? a.len * MIN : W.guessCopyMs(slot * MIN);
       let early = 0;
       for (let p = 1; p <= a.len; p++) {
-        const e = W.broadcastAt(p * MIN, slot * MIN, copy) / MIN - 1 - a.aired(p);
-        early = Math.max(early, e);
+        const upTo = W.broadcastAt(p * MIN, slot * MIN, copy) / MIN - 1, e = upTo - a.aired(p);
+        early = Math.max(early, a.shown(upTo) - p);
         if (i % 40 === 0) behind.push(-e);
+        if (i % 10 === 0 && a.len - p <= 3) ending.push(-e);
       }
-      if (early > 0) any++;
+      if (early > 1) any++;
       worst = Math.max(worst, early);
     }
-    behind.sort((x, y) => x - y);
-    const ok = any / RUNS <= 0.01 && worst <= 3;
+    for (const of of [behind, ending]) of.sort((x, y) => x - y);
+    const ok = any / RUNS <= 0.01 && worst <= 2;
     if (!ok) failed++;
-    console.log(`${ok ? "PASS" : "FAIL"}  ${slot}-minute slot, length ${how}: ${((100 * any) / RUNS).toFixed(2)}% of episodes with a comment early, ${worst.toFixed(1)} min at worst; usually ${behind[behind.length >> 1].toFixed(1)} min behind`);
+    console.log(`${ok ? "PASS" : "FAIL"}  ${slot}-minute slot, length ${how}: ${((100 * any) / RUNS).toFixed(2)}% of episodes with a minute of the show early, ${worst.toFixed(1)} at worst; usually ${behind[behind.length >> 1].toFixed(1)} min behind, and ${ending[ending.length >> 1].toFixed(1)} in its last three minutes`);
   }
 }
 process.exitCode = failed ? 1 : 0;

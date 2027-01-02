@@ -31,5 +31,5 @@ test("what it was for: fifty-four minutes into a copy without the ads, an airing
   const [min, copy] = [60_000, 69 * 60_000];
   const at = (slot) => Math.round(broadcastAt(54 * min, slot * min, copy) / min);
   assert.equal(at(68), 54);
-  assert.equal(at(airingLengths([90, 68, 90, 90], "Network 10")[1]), 64);
+  assert.equal(at(airingLengths([90, 68, 90, 90], "Network 10")[1]), 65);
 });
