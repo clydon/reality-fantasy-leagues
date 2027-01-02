@@ -2,6 +2,7 @@
 // picture of each. `walk` and `own` join one, as anybody would, so a made-up account and its seat are in that database until it's done: it takes out whoever walked in while it ran.
 //
 //   node scripts/play/build.js && BASE=http://localhost:3000 node scripts/dev-test/look-lobbies.js [--size=412x760,360x640,320x568] [--only=front,show,dots,later,soon,door,private,watch,match,walk,own,story,signed] [--out=.ui-atlas/lobbies]
+//        talk (not among the defaults): a public lobby's watch along with nine more in it and Reddit's talk kept, somebody new in it, what they tap, and its end. Needs its stand-in Reddit answered (serve-routes.js --pages, or page-here.js)
 //        [--season=survivor:51] [--airing=below-deck:13] [--user=zt_x --pass=...: `signed`]
 //
 // Needs the app on $BASE, .play built beside it, and a local database with those seasons and migration 0546. A football game is on it where the app's rooms are up: ROOMS_URL and ROOMS_ON_FILE to a stand-in's (--rooms=8797 is one, with 128 in every game, or --here=2) say so. Says of every page: words cut off, anything sideways, targets
@@ -58,7 +59,7 @@ const seen = (page) =>
   const t0 = (await pool.query("SELECT now() AS t")).rows[0].t;
   for (const [width, height] of SIZES) {
     const at = `${width}x${height}`;
-    const t = await open({ width, height, motion: "on", ...(ONLY.includes("signed") ? { user: arg("user"), pass: arg("pass") } : {}) });
+    const t = await open({ width, height, motion: "on", ...(ONLY.includes("talk") ? { headers: { "x-gys-reddit": "http://127.0.0.1:59999" } } : {}), ...(ONLY.includes("signed") ? { user: arg("user"), pass: arg("pass") } : {}) });
     const { page } = t;
     // What's asked for and refused while they're nobody: a page that asks who somebody is only of somebody. (Once they've joined one they have an account.)
     const refused = [];
@@ -278,15 +279,17 @@ const seen = (page) =>
       await page.waitForSelector("[data-watch-clock]", { timeout: 60_000 });
       ok((await page.locator("[data-leave]").count()) === 0, `${at} walk: started, and there's no leaving it`);
       await page.waitForTimeout(6000);
-      const watch = await page.evaluate(() => ({ clock: Number(document.querySelector("[data-watch-clock]")?.dataset.watchClock), typed: document.querySelectorAll("[data-watch-say], [data-watch-bar] form, form[data-watch-bar]").length, yours: document.querySelectorAll("[data-lobby-foot] img, [data-lobby-foot] b").length, here: document.querySelector("[data-lobby-here]")?.textContent ?? "" }));
+      const watch = await page.evaluate(() => ({ clock: Number(document.querySelector("[data-watch-clock]")?.dataset.watchClock), typed: document.querySelectorAll("[data-watch-say], [data-watch-bar] form, form[data-watch-bar]").length, yours: document.querySelectorAll("[data-night] img, [data-night] b").length, here: document.querySelector("[data-lobby-here]")?.textContent ?? "" }));
       ok(watch.clock >= 3 && watch.clock < 60, `${at} walk: the clock's running from the start`, watch);
-      ok(!watch.typed && watch.yours >= 4 && /1\s*watching/.test(watch.here), `${at} walk: nowhere to type, their three at the foot, and how many are here`, watch);
+      ok(!watch.typed && watch.yours >= 4 && /Just you|\d+\s*watching/.test(watch.here), `${at} walk: nowhere to type, their three over the talk, and how many are here`, watch);
       await shot("watching");
       // Twenty minutes in, by its own clock: there are comments, and one's taken down.
       await along.set(page, "20:00");
       await page.waitForTimeout(700);
       const line = page.locator("[data-reddit-id]").last(); // (the newest: the first may be under the ones above it, or going)
-      if (ok(await line.waitFor({ timeout: 25_000 }).then(() => true, () => false), `${at} walk: Reddit's comments, at their moment`)) {
+      // (Only where this database has kept any of it.)
+      const any = (await pool.query("SELECT 1 FROM reddit_comments LIMIT 1")).rowCount;
+      if (any && ok(await line.waitFor({ timeout: 25_000 }).then(() => true, () => false), `${at} walk: Reddit's comments, at their moment`)) {
         await page.waitForTimeout(1200);
         await shot("watching-comments");
         const id = await line.getAttribute("data-reddit-id");
@@ -333,7 +336,7 @@ const seen = (page) =>
         await page.waitForSelector("[data-watch-clock]", { timeout: 60_000 });
         await page.waitForTimeout(1200);
         if (kind === "see") await shot("watching-see");
-        await page.locator('button[aria-label="Close"]').click();
+        await page.locator('button[aria-label="Leave the watch along"]').click();
         await page.waitForSelector('[data-next="finish"]', { timeout: 30_000 });
         if (kind === "pot") await look("between");
         await page.locator('[data-next="finish"]').click();
@@ -352,6 +355,64 @@ const seen = (page) =>
         }
       }
     });
+    await part("talk", async () => {
+      // Nine more who've been through it, what they tapped at their moments, and Reddit's talk of the night, kept as the app keeps it.
+      const N = 3, MIN = 60_000, was = (await pool.query("SELECT air_at FROM season_episodes WHERE season_id = $1 AND number = $2", [over, N])).rows[0].air_at.getTime();
+      const SAID = ["Oh this is going to be good", "I had that wrong all week", "Who let them near the fire", "Nobody's sleeping tonight", "He's so calm about it", "My dog just left the room", "That was quick", "I'd have said nothing", "They know. They all know", "Best episode so far, easily", "Wait, go back", "I need a snack for this"];
+      const clear = async () => {
+        await pool.query("DELETE FROM reddit_threads WHERE id = 'ztlook'");
+        await pool.query("DELETE FROM reddit_picks WHERE thread_id = 'ztlook'");
+        await pool.query(`DELETE FROM "user" WHERE id LIKE 'zt-look-%'`);
+      };
+      await clear();
+      try {
+        await pool.query("INSERT INTO reddit_threads (id, sub, title, backfilled_at) VALUES ('ztlook', 'survivor', 'ZT', now())");
+        await pool.query("INSERT INTO reddit_comments (thread_id, id, at, score, body, url) SELECT 'ztlook', 'ztl' || i, to_timestamp($1 / 1000.0 + i * 11), 3 + (i * 37) % 290, ($2::text[])[1 + (i * 5) % 12], '' FROM generate_series(1, 420) i", [was, SAID]);
+        await pool.query("INSERT INTO reddit_picks (key, sub, thread_id, title, url) VALUES ($1, 'survivor', 'ztlook', 'ZT', 'https://www.reddit.com/r/survivor/comments/ztlook/zt/')", [`ep:${over}:${N}`]);
+        await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified") SELECT 'zt-look-' || i, 'ZT ' || i, 'zt-look-' || i || '@example.invalid', false FROM generate_series(1, 9) i`);
+        await pool.query("INSERT INTO lobby_cheers (user_id, season_id, episode, at_ms, emoji) SELECT 'zt-look-' || i, $1, $2, ((3 + k * 2.4) * 60000 + i * 700)::int, (ARRAY['😂','😱','👏','🔥','😭'])[1 + (k + i / 4) % 5] FROM generate_series(1, 9) i, generate_series(0, 24) k WHERE (i + k) % 3 > 0", [over, N]);
+        await joined("few", N);
+        await choose("few");
+        await page.locator('[data-next="begin"]').click();
+        await page.waitForSelector("[data-watch-clock]", { timeout: 60_000 });
+        await page.waitForTimeout(3000);
+        await shot("talk-new");
+        await along.set(page, "20:00");
+        await page.locator("[data-reddit-id]").last().waitFor({ timeout: 30_000 });
+        await page.waitForTimeout(6000);
+        await shot("talk");
+        const [lines, cheers] = [await page.locator("[data-reddit-id]").count(), await page.locator("[data-cheers]").count()];
+        ok(lines > 3 && cheers > 0, `${at} talk: Reddit's lines and what the others tapped, at their moments`, { lines, cheers });
+        ok(!(await page.locator("[data-watch-bar], form[data-watch-bar]").count()), `${at} talk: nowhere to type`);
+        // Two taps quickly are one.
+        await page.locator("[data-cheer]").first().dblclick();
+        await page.waitForTimeout(1500);
+        const mine = async () => (await pool.query("SELECT emoji, at_ms FROM lobby_cheers WHERE season_id = $1 AND episode = $2 AND user_id NOT LIKE 'zt-look-%' AND said_at >= $3", [over, N, t0])).rows;
+        ok((await page.locator("[data-cheer-mine]").count()) === 1 && (await mine()).length === 1, `${at} talk: an emoji tapped twice quickly is said once, with your face`, await mine());
+        await shot("talk-mine");
+        await page.locator("[data-cheer-more]").click();
+        await page.waitForTimeout(500);
+        await shot("talk-more");
+        await page.locator("[data-cheer-more]").click();
+        await page.locator("[data-night]").first().click();
+        await page.waitForTimeout(900);
+        await shot("talk-yours");
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(600);
+        await along.pause(page);
+        await shot("talk-paused");
+        await along.go(page);
+        await along.over(page);
+        await page.waitForTimeout(1500);
+        await shot("talk-ended");
+        await page.locator("[data-results]").click();
+        await page.waitForSelector("[data-went]", { timeout: 60_000 });
+        await page.waitForTimeout(1500);
+        await shot("talk-went");
+      } finally {
+        await clear();
+      }
+    });
     await part("story", async () => {
       // One our results can't answer for: what happened is asked first.
       await page.goto(`${BASE}/lobbies/show/${airing}/see?episode=${arg("story", "5")}`, { waitUntil: "load" });
@@ -362,7 +423,7 @@ const seen = (page) =>
       await choose("see");
       await page.locator('[data-next="begin"]').click();
       await page.waitForSelector("[data-watch-clock]", { timeout: 60_000 });
-      await page.locator('button[aria-label="Close"]').click();
+      await page.locator('button[aria-label="Leave the watch along"]').click();
       await page.waitForSelector('[data-next="finish"]', { timeout: 30_000 });
       await page.locator('[data-next="finish"]').click();
       await page.waitForSelector("[data-went], [data-what-happened]", { timeout: 30_000 });
@@ -462,7 +523,7 @@ const seen = (page) =>
     ok(!errors.length, `${at}: no errors`, errors.slice(0, 5).map((e) => (/hydrated/.test(e) ? `hydrated otherwise: ${e.split("\n").filter((x) => /^\s*[+-] {2,}/.test(x)).join(" | ").replace(/\s+/g, " ")}` : e)));
     await t.close();
   }
-  if (["walk", "own", "story", "switch"].some((x) => ONLY.includes(x))) {
+  if (["walk", "own", "story", "switch", "talk"].some((x) => ONLY.includes(x))) {
     const { rowCount } = await pool.query(`DELETE FROM "user" WHERE id IN (SELECT user_id FROM new_accounts WHERE way = 'lobby' AND made_at >= $1) OR username = ANY($2::text[])`, [t0, kept]);
     await pool.query("DELETE FROM lobbies l WHERE made_at >= $1 AND NOT EXISTS (SELECT 1 FROM lobby_seats s WHERE s.lobby_id = l.id)", [t0]);
     console.log(`  (${rowCount} who walked in, taken out again)`);
