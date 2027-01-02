@@ -1946,7 +1946,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     on: !!lobby && phase === "on" && !covered,
     seasonId,
     episode: n,
-    where: { at: heldAt, slot: runtimeMs, copy: mode === "live" ? null : copySaid, aired: mode === "live" ? heldAt : null, hold },
+    where: { at: heldAt, slot: runtimeMs, copy: mode === "live" ? null : copySaid, aired: mode === "live" ? heldAt : null, hold, by: adsBy },
     now: () => ((at) => ({ at, copy: mode === "live" ? null : copySaid, aired: mode === "live" ? at : null, late: furtherBy(how, spot, at) }))(placeNow(wallClock())),
     upTo,
   });
