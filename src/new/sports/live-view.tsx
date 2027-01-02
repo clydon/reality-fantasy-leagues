@@ -10,7 +10,7 @@ import { atOf, backTo, kindOf as gameKind, likelyAt, nextWords as nextOn, onTo, 
 import { fullLines } from "@/lib/sports/full-lines";
 import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { keepBehind, readAnswer, usualBehind, writeAnswer } from "../watch/kept";
-import { Away, Ended, Gone, Head, Late, Stopped } from "../watch/parts";
+import { Away, Ended, Gone, Head, Late, LATE_PX, Stopped } from "../watch/parts";
 import { GameTv, type Board } from "../watch/sheets";
 import { useTouched } from "../watch/touch";
 import { CatchingUp, OLD, STEP } from "./catching-up";
@@ -2314,7 +2314,8 @@ function LiveChat(p: {
           end: () => sp.keep(0.8),
         }}
       />
-      {!typing && p.late}
+      {/* (On a short phone a question has its place while it's up: a minute at the most, and the card's over the talk it's about.) */}
+      {!typing && (!p.mid.takes || p.mid.chat - LATE_PX >= p.mid.takes) && p.late}
       <Talk
         pane={talkPane}
         list={talkList}

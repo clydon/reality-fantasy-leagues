@@ -152,7 +152,12 @@ const cut = (p) =>
         await b.page.setViewportSize({ width, height });
         await wait(350);
         await b.page.screenshot({ path: path.join(OUT, `${width}-${name}.png`) });
-        const bad = await cut(b.page);
+        // (Its chips and Skip, where there's a card: not under what you say with.)
+        const under = await b.page.evaluate(() => {
+          const foot = document.querySelector("form[data-toast-floor]")?.getBoundingClientRect().top ?? innerHeight;
+          return [...document.querySelectorAll("[data-mid-place] button")].map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width && r.bottom - 6 > foot).map(([e]) => `${(e.getAttribute("aria-label") ?? e.innerText).trim().slice(0, 30)} is under the foot`);
+        });
+        const bad = [...(await cut(b.page)), ...under];
         say(!bad.length, `${name} at ${width}`, bad.join("; "));
       }
       if (SIZES.length > 1) await b.page.setViewportSize({ width: SIZES[0][0], height: SIZES[0][1] });

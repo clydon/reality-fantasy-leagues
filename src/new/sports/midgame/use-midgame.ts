@@ -757,6 +757,8 @@ export function useMidgame(o: {
     setChat,
     chat,
     short,
+    /** How much of the chat the card that's over it takes; none, or one in the row: 0. */
+    takes: !up || up.row || up.leaving ? 0 : up.item?.view.answers.length === 2 ? TWO_PX : SHORT_PX,
     /** Up to your moment. */
     plays,
     choose,
