@@ -366,7 +366,7 @@ const seen = (page) =>
       };
       await clear();
       try {
-        await pool.query("INSERT INTO reddit_threads (id, sub, title, backfilled_at) VALUES ('ztlook', 'survivor', 'ZT', now())");
+        await pool.query("INSERT INTO reddit_threads (id, sub, title, more_ids, read_to, backfilled_at) VALUES ('ztlook', 'survivor', 'ZT', '{}', now(), now())");
         await pool.query("INSERT INTO reddit_comments (thread_id, id, at, score, body, url) SELECT 'ztlook', 'ztl' || i, to_timestamp($1 / 1000.0 + i * 11), 3 + (i * 37) % 290, ($2::text[])[1 + (i * 5) % 12], '' FROM generate_series(1, 420) i", [was, SAID]);
         await pool.query("INSERT INTO reddit_picks (key, sub, thread_id, title, url) VALUES ($1, 'survivor', 'ztlook', 'ZT', 'https://www.reddit.com/r/survivor/comments/ztlook/zt/')", [`ep:${over}:${N}`]);
         await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified") SELECT 'zt-look-' || i, 'ZT ' || i, 'zt-look-' || i || '@example.invalid', false FROM generate_series(1, 9) i`);
@@ -378,11 +378,11 @@ const seen = (page) =>
         await page.waitForTimeout(3000);
         await shot("talk-new");
         await along.set(page, "20:00");
-        await page.locator("[data-reddit-id]").last().waitFor({ timeout: 30_000 });
+        await page.locator("[data-reddit-id]").last().waitFor({ timeout: 20_000 }).catch(() => {});
         await page.waitForTimeout(6000);
         await shot("talk");
         const [lines, cheers] = [await page.locator("[data-reddit-id]").count(), await page.locator("[data-cheers]").count()];
-        ok(lines > 3 && cheers > 0, `${at} talk: Reddit's lines and what the others tapped, at their moments`, { lines, cheers });
+        ok(lines > 3 && cheers > 0, `${at} talk: Reddit's lines and what the others tapped, at their moments`, { lines, cheers, told: await page.evaluate((u) => fetch(u).then((r) => r.text()).then((x) => x.slice(0, 300)), `/api/lobbies/cheers?season=${over}&episode=${N}&from=0&to=1200000`) });
         ok(!(await page.locator("[data-watch-bar], form[data-watch-bar]").count()), `${at} talk: nowhere to type`);
         // Two taps quickly are one.
         await page.locator("[data-cheer]").first().dblclick();
