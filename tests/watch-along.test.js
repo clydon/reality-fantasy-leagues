@@ -183,21 +183,25 @@ test("a copy without the ads: further into the airing than its clock, held back 
   assert.equal(W.guessCopyMs(slot), 70 * MIN);
   assert.equal(W.guessCopyMs(60 * MIN), 47 * MIN);
   const at = (m, copy = 70 * MIN, s = slot) => Math.round(W.broadcastAt(m * MIN, s, copy) / MIN);
-  assert.deepEqual([0, 10, 20, 40, 55, 70].map((m) => at(m)), [0, 10, 20, 45, 65, 84]);
+  assert.deepEqual([0, 10, 20, 40, 55, 70].map((m) => at(m)), [0, 10, 21, 46, 66, 85]);
   assert.equal(at(40, null), 40, "with the ads: your clock is the airing's");
   assert.equal(at(40, 90 * MIN), 40, "as long as the slot: there were none");
   assert.equal(at(40, 100 * MIN), 40, "longer than the slot: never behind your own clock");
   assert.equal(at(40, 20 * MIN), 40, "a slip of a length says nothing");
   assert.ok(W.copyTooShort(50 * MIN, slot) && !W.copyTooShort(60 * MIN, slot));
-  assert.equal(at(80, 94 * MIN, 120 * MIN), 94, "a longer slot holds 8 minutes back");
+  assert.equal(at(80, 94 * MIN, 120 * MIN), 96, "a longer slot holds 6 minutes back");
+  // A length they've typed: with the last break gone by there's nothing left to guess, so as it ends they're where the airing was.
+  assert.deepEqual([20, 40, 55, 63, 66, 67, 69].map((m) => at(m, 69 * MIN)), [21, 47, 67, 79, 82, 87, 89]);
   // There and back: a comment let in at a moment is placed at that moment or before it, and time only goes forward.
-  let was = -1;
-  for (let m = 0; m <= 75; m += 0.5) {
-    const b = W.broadcastAt(m * MIN, slot, 70 * MIN);
-    assert.ok(b >= was && b >= m * MIN, `never back at ${m}`);
-    const c = W.copyAt(b, slot, 70 * MIN);
-    assert.ok(c <= m * MIN + 2 && c >= m * MIN - 2, `back to ${m}: ${c / MIN}`);
-    was = b;
+  for (const copy of [70 * MIN, 69 * MIN, 66 * MIN + 12_345]) {
+    let was = -1;
+    for (let m = 0; m <= 75; m += 0.25) {
+      const b = W.broadcastAt(m * MIN, slot, copy);
+      assert.ok(b >= was && b >= m * MIN, `never back at ${m}`);
+      const c = W.copyAt(b, slot, copy);
+      assert.ok(c <= m * MIN + 2 && c >= m * MIN - 2, `back to ${m} of ${copy / MIN}: ${c / MIN}`);
+      was = b;
+    }
   }
 });
 
