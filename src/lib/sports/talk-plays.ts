@@ -20,8 +20,8 @@ export const spoken = (t: ToldPlay): string => (t.n == null || t.play.kind === "
 
 /** Who it was, by their last names: which way they went is on the grass. */
 const whoOf = (who: string, flag: boolean): string => {
-  const s = who.replace(/\b[A-Z][a-z]?\.(?=[A-Z])/g, "").replace(/, (short|deep) (left|middle|right)$/, "").replace(/\.$/, "").replace(/\.,/g, ",");
-  return flag ? s.replace(/ \([A-Z]+\)$/, "").replace(/^[A-Z]/, (c) => c.toLowerCase()) : s.replace(/^(\S+(?: [JS]r\.)?) for /, "$1 to ");
+  const s = who.replace(/\b[A-Z][a-z]{0,3}\.(?=[A-Z])/g, "").replace(/, (short|deep) (left|middle|right)$/, "").replace(/\.$/, "").replace(/\.,/g, ",");
+  return flag ? s.replace(/ \([A-Z&]+\)$/, "").replace(/^[A-Z]/, (c) => c.toLowerCase()) : s.replace(/^(\S+(?: [JS]r\.)?) for /, "$1 to ");
 };
 
 export function toldPlays(league: string, plays: Play[], sides: LogSide[]): ToldPlay[] {
@@ -34,6 +34,14 @@ export function toldPlays(league: string, plays: Play[], sides: LogSide[]): Told
       .flatMap((d) => d.rows.map((r) => ({ r, team: d.team })))
       .map(({ r, team }) => {
         if (r.kind === "marker") return line(r.play, null, r.words);
+        // The ball gone over is said as that, by who has it now: how far the play had got by then is nobody's gain.
+        if (r.noteBad && /^(intercepted|fumble lost)$/.test(r.note ?? "")) {
+          const [took, from] = [r.took && whoOf(r.took, false), whoOf(r.who.split(",")[0], false)];
+          const words = r.note === "intercepted" ? [`Intercepted${took ? ` by ${took}` : ""}`, from] : [`Fumble${from ? ` by ${from.split(" to ").at(-1)}` : ""}`, took ? `${took} has it` : "lost"];
+          return line(r.play, r.scored ?? team, [r.td && "Touchdown", ...words].filter(Boolean).join(", ").replace(/^(Touchdown, )(\w)/, (_, t: string, c: string) => t + c.toLowerCase()), null, !!r.scored);
+        }
+        // (A kick brought all the way back is his who brought it.)
+        if (r.td && r.icon) return line(r.play, r.scored ?? team, `Touchdown, ${whoOf(r.who.replace(/^[^,]*, /, ""), false)}`, null, !!r.scored);
         const type = r.td ? "Touchdown" : r.type === "Penalty" ? "Flag" : r.note === "incomplete" ? "No catch" : [r.type, r.note === "no play" ? null : r.note].filter(Boolean).join(" ");
         return line(r.play, r.scored ?? team, [type, r.who && whoOf(r.who, r.type === "Penalty")].filter(Boolean).join(", "), r.icon ? null : r.yards, !!r.scored);
       });

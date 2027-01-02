@@ -51,3 +51,23 @@ test("only what it's given: a game up to a moment says nothing after it", () => 
   const upTo = plays.slice(0, 40), ids = new Set(upTo.map((p) => p.id));
   assert.ok(toldPlays("football/nfl", upTo, sides).every((t) => ids.has(t.play.id)));
 });
+
+test("football: our own words, never the feed's sentence, in every play of seven real games", () => {
+  const games = [..."401872958 401872999 401873017 401873031 401873105".split(" ").map((x) => ["football/nfl", `nfl-${x}`]), ["football/college-football", "college-football-401856727"], ["football/college-football", "college-football-401856835"]];
+  for (const [league, file] of games) {
+    const { told } = read(league, file);
+    assert.ok(told.length > 100, file);
+    for (const t of told) assert.ok(!/[A-Z]{4,}|\(|\bat [A-Z]{2,4} ?\d|eligible|snap to|[a-z]\.[A-Z]|pushed|ran ob|undefined|, $/.test(t.words) && t.words.length < 65, `${file} ${t.play.id}: ${t.words} (${t.play.text})`);
+  }
+});
+
+test("football: a play the replay changed is what it came out as, and a dropped snap or a ball gone over says who has it", () => {
+  const at = (file, re) => read("football/nfl", file).told.find((t) => re.test(t.play.text));
+  const back = at("nfl-401873105", /TOUCHDOWN\.The Replay Official reviewed the runner broke the plane/);
+  assert.deepEqual([back.words, back.n, back.score], ["Pass, DeVito to Raridon", 60, null]);
+  assert.equal(at("nfl-401873017", /J\.Watkins for 23 yards, TOUCHDOWN\.The Replay Official/).words, "No catch, Purdy to Watkins");
+  assert.equal(at("nfl-401872999", /FUMBLES \(Aborted\)/).words, "Fumbled snap, Williams gets it back");
+  assert.equal(at("nfl-401873031", /INTERCEPTED by A\.Hooker at TEN 5/).words, "Intercepted by Hooker, Burrow to Chase");
+  assert.equal(at("nfl-401873017", /RECOVERED by ATL-K\.Daniels/).words, "Fumble by Kittle, Daniels has it");
+  assert.equal(at("nfl-401873105", /sack split by E\.Oliver/).words, "Sack, DeVito, by Oliver and Rousseau");
+});
