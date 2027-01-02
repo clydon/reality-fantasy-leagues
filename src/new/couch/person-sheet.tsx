@@ -106,9 +106,11 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
               <ShowArt seasonId={`person-${p.seasonId}`} artUrl={p.season.show.artUrl} name={plainName(p.season.show.name)} className="h-10 w-14 flex-none rounded-[3px] text-[15px]" />
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-row font-semibold">{p.label}</b>
-                <small className="block text-detail" data-person-where>
-                  {p.where}
-                </small>
+                {p.where && (
+                  <small className="block text-detail" data-person-where>
+                    {p.where}
+                  </small>
+                )}
                 {p.line && (
                   <small data-person-line className={`block text-detail ${p.now ? "font-semibold text-good" : "text-muted-foreground"}`}>
                     {p.line}

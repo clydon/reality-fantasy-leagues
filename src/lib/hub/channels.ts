@@ -791,16 +791,19 @@ export interface Stop {
   dot: { n: number; solid: boolean } | null;
 }
 
-/** How far some of us are in a show that's one night: "Riley hasn’t seen it", "You’re watching now", "Seen it". */
-const nightLabel = (p: Person, many: number, n: number, on: boolean): string => {
-  if (many > 1) return n ? nightWords(n, on) : "Haven’t seen it";
-  if (n && on) return p.you ? "You’re watching now" : `${p.name}’s watching now`;
+/** Where somebody in the middle of it stands, on a show that's one night: between those who haven't seen it and those who have. */
+const HALFWAY = 0.5;
+/** How far some of us are in one: "Riley hasn’t seen it", "You’re watching now", "Seen it". `short`: there are three of these in the row, so nobody's named. */
+const nightLabel = (p: Person, many: number, n: number, short: boolean): string => {
+  const on = n === HALFWAY;
+  if (many > 1 || short) return n ? nightWords(n, on) : many > 1 || p.you ? "Haven’t seen it" : "Hasn’t seen it";
+  if (on) return p.you ? "You’re watching now" : `${p.name}’s watching now`;
   return p.you ? `${n ? "You’ve" : "You haven’t"} seen it` : `${p.name} ${n ? "has" : "hasn’t"} seen it`;
 };
 /** Up to five of us, each by name over the episode we're on, the next one waiting at the end of the line. Six or more: who's behind, me
  *  with whoever's level, who's ahead; one person alone in a group is their name. Alone on it: none (the season is the company). */
 export function stopsOf(w: Watch, here: Now[], now: number): Stop[] {
-  const night = awardNight(w), on = w.next?.live ? w.next.n : 0;
+  const night = awardNight(w), live = w.next?.live ? w.next.n : 0, on = night ? HALFWAY : live;
   const me = w.who.find((x) => x.p.you);
   if (!w.who.length || (w.who.length === 1 && me)) return [];
   const called = (p: Person) => (p.you ? "You" : p.name);
@@ -820,7 +823,7 @@ export function stopsOf(w: Watch, here: Now[], now: number): Stop[] {
   const groups = [...by.entries()];
   const stops = groups.map(([n, ps]) => {
     const label =
-      night && (w.out > 0 || on) ? nightLabel(ps[0], ps.length, n, n === on)
+      night && (w.out > 0 || live || n === on) ? nightLabel(ps[0], ps.length, n, groups.length > 2)
       : w.out === 0 ? `${ps.length > 2 ? "All of you" : ps.map(called).join(" and ")} ${ps.length > 1 || ps[0].you ? "are" : "is"} watching it`
       : n === 0 ? (ps.length > 1 ? "Not started" : `${called(ps[0])}, not started`)
       : groups.length === 1 && ps.length > 1 ? (ps.length === 2 ? "Both on" : "All on")

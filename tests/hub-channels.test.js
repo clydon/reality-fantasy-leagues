@@ -211,6 +211,7 @@ test("a show that's one night: who's seen it, who hasn't and who's watching now,
   assert.deepEqual(stops(0, { a: 1, b: 1, c: 0, d: 0, e: 0, f: 1 }, o), ["4: Haven\u2019t seen it", "3: Seen it"]);
   const live = { ...o, latestAired: 1, upNext: { number: 1, airAt: at(0, 19), runtimeMin: 180, live: true }, hub: { games: [], watching: [{ userId: "casey", name: "Casey", what: "s", seasonId: "s" }] } };
   assert.deepEqual(stops(0, { riley: 0, casey: 0 }, live), ["2: Haven\u2019t seen it", "1: Casey\u2019s watching now"]);
+  assert.deepEqual(stops(0, { riley: 1, casey: 0 }, live), ["1: Haven\u2019t seen it", "1: Watching now", "1: Seen it"], "three of them: nobody\u2019s named, and who\u2019s in the middle of it hasn\u2019t seen it");
 });
 
 test("someone who doesn't share where they are is on none of it", () => {

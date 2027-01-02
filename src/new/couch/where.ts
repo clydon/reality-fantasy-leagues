@@ -72,8 +72,9 @@ export function personShows(
     const word = showWords(s.show.terms).episode;
     const pace = ownPace({ release: s.release, status: s.status, played: played(s) });
     const night = isOneNight({ episode: word });
-    const where = night && userId === me && seen <= 0 && s.latestAired > 0 ? "Not seen yet" : whereWords(seen, { aired: s.latestAired, total: s.episodeCount ?? 0, ownPace: pace, word }, "full") ?? "Not on yet";
     const on = userId === me ? undefined : now.find((w) => w.userId === userId && w.seasonId === seasonId);
+    // (Watching it is the whole of it: nobody in the middle of the one night has seen it, or hasn't.)
+    const where = night && on ? "" : night && userId === me && seen <= 0 && s.latestAired > 0 ? "Not seen yet" : whereWords(seen, { aired: s.latestAired, total: s.episodeCount ?? 0, ownPace: pace, word }, "full") ?? "Not on yet";
     const yours = mine.get(seasonId);
     let line: string | null = null;
     if (priv) line = priv;
