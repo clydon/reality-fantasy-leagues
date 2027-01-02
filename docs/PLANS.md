@@ -1,6 +1,6 @@
 # Plans
 
-Every plan and working doc, with where it stands, and the order of the big work. Gone through against the code, git and [HOSTING.md](HOSTING.md)'s changelog on January 1, 2027 (release 5.79).
+Every plan and working doc, with where it stands, and the order of the big work. Gone through against the code, git and [HOSTING.md](HOSTING.md)'s changelog on January 1, 2027 (release 5.80).
 
 The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in hand is in [HANDOFF.md](HANDOFF.md). A plan's own first lines say the same as its row here; what's under them may be older.
 
@@ -10,8 +10,8 @@ The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in han
 
 The same as HANDOFF's "Next", which has the detail.
 
-1. **The Golden Globes on January 10** (1225; [PLAN-award-shows.md](PLAN-award-shows.md)): both games are live, Pick the winners and Out of a hat. Two small things are left.
-2. **One watch along (1146), before everything else** (the user, January 1: "I do feel like the watch along should be prioritized because it's such a big part of the public side of the site (and frankly the hook into the signed in couch)"), a piece at a time: where you are (Saturday, January 2); a public room's game on the same page (straight after Sunday's football); scoring at the foot; your night and your games, and with them a show's public lobby. **With it, the way from a public watch along into a couch of your own:** today a visitor is offered to keep a score and is never shown what a couch is. Being drawn; built once the user's said yes. Then watching it again (1228). The reveal, betting, Salary cap and Take a sip, yes'd the same day, are live.
+1. **The Golden Globes on January 10** (1225; [PLAN-award-shows.md](PLAN-award-shows.md)): both games are live, Pick the winners and Out of a hat. Nothing's left for it but the night itself.
+2. **One watch along (1146), before everything else** (the user, January 1: "I do feel like the watch along should be prioritized because it's such a big part of the public side of the site (and frankly the hook into the signed in couch)"), a piece at a time: where you are (live, 5.80); a public room's game on the same page (straight after Sunday's football); scoring at the foot; your night and your games, and with them a show's public lobby. **With it, the way from a public watch along into a couch of your own:** today a visitor is offered to keep a score and is never shown what a couch is. Being drawn; built once the user's said yes. Then watching it again (1228). The reveal, betting, Salary cap and Take a sip, yes'd the same day, are live.
 3. **The rest of the list for Thursday,** at the top of BACKLOG, in its groups.
 4. **The big ones nobody's started, by what they'd do for an evening and not by date** (the user asked for that order January 1, and was told this one; the watch along would come before them all and is being built, and Reddit's comments are paused):
    1. Rechecking the library (1166, 1167, 1140): every score rests on it. Asked of the user January 1; it waits for their word.

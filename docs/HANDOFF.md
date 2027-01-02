@@ -14,9 +14,11 @@ The product side, without code: the [User Manual & Product Guide](https://claude
 
 ---
 
-## Live (production = release 5.79, 31350c10f, January 1, 2027, 9:26 PM ET)
+## Live (production = release 5.80, f277c49d7, January 1, 2027, 10:12 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **The watch along, where you are: live since 5.80, January 1, 2027** (`src/new/show/watch-along.tsx`, `src/new/watch/`, `src/lib/game/tv-clock.ts` the clock, `two-copies.ts` what two people are to each other, `watch-along.ts` where the crowd's talk falls; migrations 0590, 0593; `scripts/dev-test/watch-where-look.js`, `watch-evening.js`, `tv-clock-nights.js`, `check-two-copies.js`, `ads-hold.js`, `too-late-look.js`; docs/design-round/watch-along-one-spec.md; 1146, 1229, 1230, 1247, 1248).
+  - *Left:* scoring at the foot; your night and your games; a public room's game and a show's public lobby on the same page; then learning where a show's ads are.
 - **The reveal, a list of your games and a card each: live since 5.78, January 1, 2027** (`src/new/show/night/`, `src/lib/game/reveal-cards.ts`, `src/lib/server/reveal-cards.ts`; `scripts/dev-test/check-night.js`, `reveal-kinds.js`, `reveal-copy.js`; docs/design-round/reveal-and-bets-spec.md; 1154, 1178, 1214, 1217).
   - *Left:* sports, head to head and a finale's winners keep their older slides; on a 640 px tall phone several bets slide under the numbers.
 - **Asking in a couch's football watch along: live since 5.78** (`src/new/sports/midgame/couch-ask.tsx`, `asks.ts`, migration 0580; `tests/couch-asks.test.js`; 1212, and what's left 1242).
@@ -25,7 +27,6 @@ Newest first. The plan or archive section named holds the detail.
 - **Basketball and hockey in rooms and playing alone: live since 5.78** (`src/lib/sports/ask-breaks.ts`, `ask-basketball.ts`, `ask-hockey.ts`, `pace-breaks.ts`, `src/play/sports.ts`, `break-log.tsx`; `scripts/dev-test/room-game.js` walks a whole game in a room; docs/design-round/other-sports-questions-spec.md; 1212). *Left:* baseball, and Ask for them on a couch.
 - **What each kind of show leads with: live since 5.78** (`src/lib/game/start-gallery/leads.js`; `scripts/dev-test/plays-well.js` measures a kind on real seasons; 1222).
 - **Out of a hat, for an award night: live since 5.79, January 1, 2027** (`src/lib/game/awards/hat.js`, `src/lib/server/award-hands.ts`, `src/new/show/ballot/films/`, `src/new/start/films.tsx`; `scripts/dev-test/award-hat.js`, `check-films-gone.js`, `ballot-pages.js`; docs/PLAN-award-shows.md; 1225).
-  - *Left, being done for January 10 (`awards-small`, rfl-clean):* the reveal's last card doesn't say which award settled a tie; with some awards still missing after the night, the show's table can call two people level while the ballot puts one ahead.
 - **Award shows' ballot, Pick the winners: live since 5.77, January 1** (`src/new/show/ballot/`, `src/lib/game/awards/`, `src/lib/server/ballot.ts`; `scripts/dev-test/ballot-copy.js`, `ballot-pages.js`; docs/design-round/award-shows-spec.md; 1223, 1231, 1233). Most right wins; "Long shots pay more" is the maker's other choice; what you leave is guessed for you, drawn a little loose (0.6) so stopping at five never wins more than its share.
   - *To do:* Salary cap with five films, a draft of films; a lock for each award and the watch along (by the Grammys, February 7).
 - **Betting pools: chips are the bet, live since 5.77, January 1** (`src/new/show/bets.tsx`, `src/lib/game/chips.ts`, `src/new/ui/chip-tray.tsx`; `scripts/dev-test/check-bets.js`; docs/design-round/reveal-and-bets-spec.md; 1135, 1181).
@@ -108,11 +109,10 @@ The whole entries, with who asked for what in their words, are in the [archive](
 
 ## In flight
 
-As of January 1, 2027, 9:26 PM ET. A folder is a worktree beside this one (`C:/Users/conor/<folder>`). Each one's brief is in `C:/Users/conor/.gys/small/`, on this PC only.
+As of January 1, 2027, 10:12 PM ET. A folder is a worktree beside this one (`C:/Users/conor/<folder>`). Each one's brief is in `C:/Users/conor/.gys/small/`, on this PC only.
 
 **Being built (the user said yes to every drawing here January 1, 8:19 AM):**
-- `awards-small` (rfl-clean): two small things on the ballot for January 10. Then the other film games and a lock for each award with the watch along, by the Grammys (February 7), behind the first three of the big ones below (`awards-build`, unfinished). Plan `docs/PLAN-award-shows.md`, spec `docs/design-round/award-shows-spec.md`.
-- **The watch along comes first** (the user, January 1: "I do feel like the watch along should be prioritized because it's such a big part of the public side of the site (and frankly the hook into the signed in couch)"). `watch-build` (rfl-hotfix): one watch along for the couch and the public. The first piece, where you are, is built and goes live by itself on Saturday evening, January 2, so it's there for Sunday's football and episode. Scoring at the foot is built; your night and your games, and a show's public lobby on the same page (`watch-build-2`), are being checked.
+- **The watch along comes first** (the user, January 1: "I do feel like the watch along should be prioritized because it's such a big part of the public side of the site (and frankly the hook into the signed in couch)"). `watch-build` (rfl-hotfix): one watch along for the couch and the public. The first piece, where you are, is live (5.80). Scoring at the foot is built; your night and your games, and a show's public lobby on the same page (`watch-build-2`), are being checked.
 - `public-watch` (rfl-nights, off `watch-build`): **a public room's game on the same page,** football, basketball and hockey, built on `watch-build-2` and brought out by itself so it needn't wait: live after Sunday's football, never during. On the same branch **the way from a public watch along into a couch** is being drawn. Today a visitor is offered "Keep this night" (`src/play/room/keep-line.tsx`) or "Keep my score" (`src/new/lobbies/went.tsx`), and a couch is never shown to them. Nothing of it is built before the user's yes.
 
 **Paused by the user January 1, to pick up later:** what takes over from Reddit's comments when its access ends, January 12 at the soonest (1107, 1234 to 1239). Nothing is built, tested or sent till they bring it back. Where it stands is in `REDDIT-NOTES.md`, on this PC only.
@@ -127,7 +127,7 @@ As of January 1, 2027, 9:26 PM ET. A folder is a worktree beside this one (`C:/U
 
 ## Next
 
-1. **One watch along,** a piece at a time: the first on Saturday evening, January 2 (release 5.80, by itself, so going back from it takes nothing else with it); the public room's game straight after Sunday's football; then the rest. And the way from it into a couch, once it's drawn and the user's said yes.
+1. **One watch along,** a piece at a time: the first is live (5.80); the public room's game straight after Sunday's football; then the rest. And the way from it into a couch, once it's drawn and the user's said yes.
 2. **The front page's and `/play`'s copied phone screens** made again with `scripts/front/screens.js`, once the new watch along is out: they're Home, a party and watch alongs.
 3. **Nobody's on:** one look for empty places and for what's chosen (1194), the front page's wall of posters (1185), and smaller things (1209, 1210, 1240 to 1244).
 4. **The big ones nobody's started, by what they'd do for an evening and not by date** (the user asked for that order January 1, and was told this one; the watch along would come before them all and is being built, and Reddit's comments are paused):
