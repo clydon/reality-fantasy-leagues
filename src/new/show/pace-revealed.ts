@@ -60,13 +60,23 @@ export function usePaceRevealedAgain(season: string, user: string | null): [{ do
   useEffect(() => {
     if (!user) return;
     // (Never taken down by this: a Back may pass over more entries than the one that says so.)
-    const look = () => {
+    const look = (show: (k: Kept) => void) => {
       const k = up ? null : kept(season, user);
-      if (k) setAgain(k);
+      if (k) show(k);
     };
-    look();
-    window.addEventListener("popstate", look);
-    return () => window.removeEventListener("popstate", look);
+    look(setAgain);
+    // A Back: up once everybody's heard it. On a page loaded here this hears it before the sheets do (ui/sheet-history.ts hearSteps), and a reveal that went up in the middle of it was taken for
+    // the sheet being left: back a card, so from the end of an episode's results to its last game, after Watch the next one and Back (2027-01-01).
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    const landed = () =>
+      look((k) => {
+        soon = setTimeout(() => setAgain(k));
+      });
+    window.addEventListener("popstate", landed);
+    return () => {
+      clearTimeout(soon);
+      window.removeEventListener("popstate", landed);
+    };
   }, [season, user]);
   return [again, () => setAgain(null)];
 }
