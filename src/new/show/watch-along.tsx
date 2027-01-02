@@ -412,7 +412,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   }
   // What the number on their television counts, and what stops it: the answer, and how long it says it is. On a night's one clock it's everybody's, and it stops for nobody's ads.
   const withAds = header.release === "binge" ? false : airedWithAds(header.show.network);
-  const ep = useMemo<Length>(() => lengthFor(runtimeMs, header.release === "binge" ? "Netflix" : header.show.network), [runtimeMs, header.release, header.show.network]);
+  const showMin = info?.showMin ?? (card.data?.episode === n ? card.data.showMin : null) ?? null;
+  const ep = useMemo<Length>(() => lengthFor(runtimeMs, header.release === "binge" ? "Netflix" : header.show.network, showMin && showMin * 60_000), [runtimeMs, header.release, header.show.network, showMin]);
   const own = answer.copy ?? notSaid(withAds);
   const copy: Copy = mode === "live" ? "live" : own;
   const typed = ((ms) => (ms != null && !slip(ms, ep) ? ms : null))(answer.lengths[n] ?? null);
