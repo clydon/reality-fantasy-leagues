@@ -298,6 +298,7 @@ What the user sends from December 28 on, in their words, written down and not lo
   - A later migration can drop the table `sip_taps` and the old columns `cards`, `sat_out` and `again`, with `BEFORE` in `src/lib/server/sip.ts`.
   - The watch along's own "Take a sip" button comes with the one watch along.
   - Keeping the screen lit, and sending the list to somebody, haven't been tried on a real phone.
+- **1245** **After an episode's results, back to the show comes first.** "When revealing an episode I watching idk if watch next episode should be the primary button. I think the default is back to the show." January 1, 7:55 PM, on a show they only watch: the last page had Watch Episode 10 in yellow, Your GIF under it, and Back to Below Deck in small gray words. (It was the other way round till release 5.76; the reveal's drawing swapped the two.) Built the same evening: Back to the show is the yellow button and Watch Episode 10 is under it, outlined. A move that's due still comes before both. Games at your own pace said "Done for now" there, and say the same words now. (Pictures, on this PC only: 1245-1.jpg.)
 <!-- thursday: new ones go above this line -->
 
 ---
