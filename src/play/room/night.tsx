@@ -6,10 +6,13 @@
 import { Fragment, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, FastForward } from "lucide-react";
 import type { Line, Reddit, Who } from "../../../rooms/src/protocol";
+import { breakLog, foldRows, type RowItem, type RowsItem } from "../../lib/sports/break-log";
 import { bigPlay, footballLog, type LogPlay } from "../../lib/sports/football-log";
 import { ledgerOf } from "../../lib/sports/call-points";
 import { viewOf } from "../../lib/sports/call-view";
 import type { Side } from "../../new/sports/live-strip";
+import { BreakFold, BreakLine, BreakMoment, pointsIn } from "../break-log";
+import { isFootball } from "../sports";
 import { Team, TeamCode } from "../team";
 import { cameOf, label, LandingContext, shortOf, snapped, Yours } from "../game";
 import { movedOf } from "../record";
@@ -157,7 +160,8 @@ function CameLine({ g, id, now, names: who }: { g: Together; id: string; now: nu
           {had.slice(0, 5).map((x) => (
             <Pet key={x.who} id={x.you ? "you" : x.who} size={18} />
           ))}
-          <span className={`min-w-0 truncate ${had.length ? "ml-1" : ""}`}>{c.off ? (g.standing(a, now).why ? `Called off. ${cameOf(g, a, v, now).what}` : "It counts for nobody") : !had.length ? "Nobody had it" : had.length > 2 ? `${had.length} of ${c.answers.length} had it` : `${names.join(" and ")} had it`}</span>
+          {/* (Why it was called off is a sentence, and has a second line for it.) */}
+          <span className={`min-w-0 ${c.off ? "" : "truncate"} ${had.length ? "ml-1" : ""}`}>{c.off ? (g.standing(a, now).why ? `Called off. ${cameOf(g, a, v, now).what}` : "It counts for nobody") : !had.length ? "Nobody had it" : had.length > 2 ? `${had.length} of ${c.answers.length} had it` : `${names.join(" and ")} had it`}</span>
         </span>
       </span>
       {!!mine?.bet && !c.off && <b className={`type-num gl-22 flex-none ${mine.came === "won" ? "text-good" : "text-muted-foreground"}`}>{mine.came === "won" ? `+${mine.win}` : `−${mine.bet}`}</b>}
@@ -190,7 +194,8 @@ export const CameIn = ({ j, className = "" }: { j: Joined; className?: string })
   </li>
 );
 
-type Item = { t: number; key: string } & ({ k: "joined"; j: Joined } | { k: "play"; r: LogPlay } | { k: "drive"; f: Fold } | { k: "part"; words: string } | { k: "line"; l: Line } | { k: "came"; id: string } | { k: "late"; id: string; who: string } | { k: "toolate"; id: string; snap: boolean } | { k: "crown"; x: CrownLine });
+type Item = RowItem | RowsItem | Football;
+type Football = { t: number; key: string } & ({ k: "joined"; j: Joined } | { k: "play"; r: LogPlay } | { k: "drive"; f: Fold } | { k: "part"; words: string } | { k: "line"; l: Line } | { k: "came"; id: string } | { k: "late"; id: string; who: string } | { k: "toolate"; id: string; snap: boolean } | { k: "crown"; x: CrownLine });
 /** How much of the night it keeps: enough to scroll back through a few drives and what was said over them. */
 const PLAYS = 60;
 /** Up the column and not touching it this long: they've read it, or a thumb slipped. */
@@ -251,12 +256,19 @@ export function Column({ g, now, names, lines, joined, unsaid, taps, crowned, fa
   const at = g.link.time(now);
   const dripped = [...stream.values()].filter((c) => hearsSub(fans!, c.sub) && at >= g.fan(c).from).map(keyOf).join("\n");
   const items = useMemo<(Item | Woven)[]>(() => {
-    const log = plays.length ? footballLog(plays, g.facts.sides) : [];
+    const { league, sides, people } = g.facts;
+    const football = isFootball(league);
+    const log = plays.length && football ? footballLog(plays, sides) : [];
+    const rest = plays.length && !football ? breakLog(league, plays, people) : [];
     const out: Item[] = [
       ...log
         .flatMap((d) => d.rows)
         .slice(-PLAYS)
         .flatMap((r): Item[] => (r.kind === "play" ? (r.play.id === landing ? [] : [{ k: "play", r, t: g.upAt(r.play.id), key: r.play.id }]) : /^(End of|Halftime)/.test(r.words) ? [{ k: "part", words: r.words, t: g.upAt(r.play.id), key: `p${r.play.id}` }] : [])),
+      ...rest
+        .flatMap((s) => s.rows.map((r) => ({ r, of: s.id })))
+        .slice(-PLAYS)
+        .flatMap(({ r, of }): Item[] => (r.kind === "part" ? [{ k: "part", words: r.words, t: g.upAt(r.play.id), key: `p${r.play.id}` }] : r.play.id === landing ? [] : [{ k: "row", r, of, t: g.upAt(r.play.id), key: r.play.id }])),
       ...lines.map((l): Item => ({ k: "line", l, t: g.lineAt(l), key: `l${l.id}` })),
       ...joined.map((j): Item => ({ k: "joined", j, t: g.reachedAt(j.t, j.who[0].behind), key: j.key })),
       ...(told ? told.split(",") : []).map((id): Item => ({ k: "came", id, t: g.toldAt(id), key: `c${id}` })).filter((x) => x.t > 0),
@@ -274,6 +286,7 @@ export function Column({ g, now, names, lines, joined, unsaid, taps, crowned, fa
     // A big play's one from each side is never folded away in the rest of what they said.
     const bigs = said.length ? new Set(out.flatMap((x) => (x.k === "play" && !quiet(x.r) ? (reddit?.[x.r.play.id] ?? []).map(keyOf) : []))) : null;
     const withFans = said.length ? woven(out, said, { keep: (c) => bigs!.has(keyOf(c)), open }) : out;
+    if (!football) return foldRows(withFans, open, NEWEST) as (Item | Woven)[];
     return folded(withFans, (r) => heardOf(r).length > 0, (unit) => g.facts.sides.find((s) => s.id === team.get(unit ?? "")) ?? null, open);
   }, [plays, landing, lines, joined, told, late, missed, crown, heardOf, stream, dripped, reddit, g, open]);
   useEffect(() => {
@@ -343,6 +356,8 @@ export function Column({ g, now, names, lines, joined, unsaid, taps, crowned, fa
                 </Fragment>
               );
             }
+            if (x.k === "row") return x.r.head ? <BreakMoment key={x.key} r={x.r} sides={g.facts.sides} /> : <BreakLine key={x.key} r={x.r} sides={g.facts.sides} points={pointsIn(g.facts.league)} />;
+            if (x.k === "rows") return <BreakFold key={x.key} rows={x.rows} sides={g.facts.sides} points={pointsIn(g.facts.league)} onOpen={() => setOpen((s) => new Set([...s, x.key]))} />;
             if (x.k === "fan") return <FromReddit key={x.key} x={x.c} g={g} stream />;
             if (x.k === "fans") return <MoreFans key={x.key} n={x.n} onOpen={() => setOpen((s) => new Set([...s, x.key]))} />;
             if (x.k === "drive") return <Drive key={x.key} f={x.f} onOpen={() => setOpen((s) => new Set([...s, x.key]))} />;
@@ -357,7 +372,7 @@ export function Column({ g, now, names, lines, joined, unsaid, taps, crowned, fa
               return (
                 <li key={x.key} data-too-late={x.id} className="flex flex-none items-center gap-2.5 text-body-small font-semibold">
                   <Pet id="you" size={22} />
-                  {x.snap ? snapped(g.saved.asked.find((a) => a.q.id === x.id)!) : "Your answer got here too late to count"}
+                  {x.snap ? snapped(g.saved.asked.find((a) => a.q.id === x.id)!, g.facts.league) : "Your answer got here too late to count"}
                 </li>
               );
             if (x.k === "came") return <CameLine key={x.key} g={g} id={x.id} now={now} names={names} />;
@@ -535,7 +550,7 @@ export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, 
           {host && (
             <div className="mb-3">
               <Rules door={m.door} onDoor={(door) => g.link.send({ k: "set", door })} type={m.type} onType={(type) => g.link.send({ k: "set", type })}>
-                {m.game.mode === "live" && <TriviaSwitch on={m.quiz} live onChange={(quiz) => g.link.send({ k: "set", quiz })} />}
+                {m.game.mode === "live" && isFootball(m.game.league) && <TriviaSwitch on={m.quiz} live onChange={(quiz) => g.link.send({ k: "set", quiz })} />}
               </Rules>
             </div>
           )}

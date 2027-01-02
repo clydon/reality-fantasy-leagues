@@ -2,7 +2,7 @@
 
 // One room on this phone (docs/PLAN-guests.md, "A room"): the line to it (link.ts), its game read from ESPN as playing alone reads one, the two
 // put together once it starts (together.ts), and what's kept so a reload, a call or a locked phone is back in the same seat.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { LiveGame } from "../../lib/sports/live";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Side } from "../../new/sports/live-strip";
@@ -12,7 +12,7 @@ import { kept, KEPT } from "../kept";
 import { readRoom, writeRoom, type Me } from "../keep";
 import { dealtFace } from "../../lib/faces";
 import { calledOf } from "../me";
-import { football, LEAGUE } from "../sports";
+import { isFootball, NFL, sportOf } from "../sports";
 import type { Trouble } from "../use-game";
 import { RoomLink } from "./link";
 import { listOf, pacedOf } from "./questions";
@@ -62,6 +62,8 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
   });
   const [game, setGame] = useState<Together | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // (What's drawn is read straight off the line. Two messages in one millisecond are one `now`, and React lets a draw go that has nothing new in it, with whatever should have come of it: the game never began.)
+  const [, anew] = useReducer((n: number) => n + 1, 0);
   const [trouble, setTrouble] = useState<Trouble>(null);
   const [ready, setReady] = useState(false);
   const [away, setAway] = useState(false);
@@ -78,7 +80,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
 
   // The line, and the clock everything's drawn by.
   useEffect(() => {
-    link.start(() => setNow(Date.now()));
+    link.start(() => (setNow(Date.now()), anew()));
     let [version, second] = [-1, 0];
     const timer = window.setInterval(() => {
       const at = Date.now();
@@ -88,6 +90,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
       if ((g?.version ?? 0) === version && s === second) return;
       [version, second] = [g?.version ?? 0, s];
       setNow(at);
+      anew();
     }, TICK_MS);
     const seen = () => {
       const g = ref.current;
@@ -117,7 +120,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
   }, [link]);
 
   const on = link.s.meta?.game;
-  const [event, mode] = [on?.event ?? null, on?.mode ?? null];
+  const [event, mode, league] = [on?.event ?? null, on?.mode ?? null, on?.league ?? NFL];
   const started = link.s.meta?.started ?? null;
   const begin = useCallback(() => {
     const { facts, averages: a, pool } = read.current;
@@ -137,8 +140,9 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
     let live = true;
     let poller: LiveGame | null = null;
     // Either page not here, and there's nobody from one side to ask about: asked for again, for the lobby's sake and half-time's.
+    // (It's football's players it's about, and what's played beside the calls is football's too: room.tsx.)
     const trivia = (sides: Side[], year: number | null, tries = 0): void =>
-      void teamPages(sides, year).then((p) => {
+      isFootball(league) ? void teamPages(sides, year, league).then((p) => {
         if (!live) return;
         setPages(p);
         if (p.every((x) => x)) {
@@ -147,9 +151,9 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
           if (ref.current) ref.current.pool = read.current.pool;
           setPool(read.current.pool);
         } else if (tries < 6) window.setTimeout(() => live && trivia(sides, year, tries + 1), 15_000);
-      });
+      }) : undefined;
     const learn = (sides: Side[], year: number | null, less: Facts | null) =>
-      averages(sides, year, less && linesOf(less)).then(({ players, whole }) => {
+      averages(sides, year, less && linesOf(less), league).then(({ players, whole }) => {
         if (!live) return;
         read.current.averages = players;
         ref.current?.learn(players);
@@ -165,8 +169,8 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
           setFacts(k.facts);
           trivia(k.facts.sides, seasonOfDay(k.facts.starts));
         } else {
-          const s = await summary(event);
-          const facts = factsOf(event, s);
+          const s = await summary(event, undefined, league);
+          const facts = factsOf(event, s, league);
           if (!facts) throw new Error("no plays");
           read.current.facts = facts;
           setFacts(facts);
@@ -181,8 +185,8 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
       let asked = false;
       let had: number | null = null;
       poller = new LiveGame({
-        sport: football,
-        league: LEAGUE,
+        sport: sportOf(league)!,
+        league,
         event,
         every: EVERY_MS,
         visible: () => document.visibilityState === "visible",
@@ -190,7 +194,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
           if (sides.length !== 2) sides = sidesOf(s);
           year ??= seasonOf(s);
           boxed.current = (s.boxscore as { teams?: BoxTeam[] } | undefined)?.teams ?? null;
-        }, (c) => ref.current?.hear(c)),
+        }, (c) => ref.current?.hear(c), league),
         onChange: (x) => {
           if (!live) return;
           // ESPN or the whole line? The room's the one to ask: no answer from it either, and it's no signal.
@@ -201,7 +205,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
           // An ask that failed brings nothing, and the answer before it isn't news.
           if (x.asOf === had) return;
           had = x.asOf;
-          const facts = factsNow(x, sides);
+          const facts = factsNow(x, sides, league);
           read.current.facts = facts;
           setFacts((had) => (had?.starts === facts.starts && had?.sides.length === facts.sides.length && had?.total === facts.total && had?.injuries.length === facts.injuries.length ? had : facts));
           setBegun(x.status !== "pre");
@@ -231,7 +235,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
       poller?.stop();
       document.removeEventListener("visibilitychange", seen);
     };
-  }, [event, mode, link]);
+  }, [event, mode, league, link]);
 
   // The line's back: so are the plays, at once and not when the next look at them was due.
   const lost = link.way === "lost";

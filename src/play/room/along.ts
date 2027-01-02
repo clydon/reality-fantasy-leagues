@@ -10,7 +10,7 @@ import type { Stats } from "../../lib/sports/sport";
 import type { TeamPage } from "../espn";
 import { linesOf } from "../espn";
 import type { Facts } from "../facts";
-import { football, LEAGUE } from "../sports";
+import { football, NFL } from "../sports";
 
 /** What a player does is worth what it's worth in a one-game draft in the app: half a point a catch, and the rest of Yahoo's. */
 const TABLE = FOOTBALL.specs.short.spec.score as Parameters<typeof statLine>[0];
@@ -24,7 +24,7 @@ export const WHAT: Record<Along, { name: string; line: string; how: string }> = 
   winner: { name: "Who wins", line: "Pick a side", how: "Pick a side" },
   three: { name: "Three picks", line: "Winner, star, total", how: "The winner, the most fantasy points, and the total" },
   td: { name: "Touchdowns", line: "Who’ll score?", how: "Any three. A point for each touchdown they score" },
-  squares: { name: "Squares", line: "Pure luck", how: `The numbers are drawn at ${startWord(LEAGUE)}. 20 points a quarter, 40 at the end` },
+  squares: { name: "Squares", line: "Pure luck", how: `The numbers are drawn at ${startWord(NFL)}. 20 points a quarter, 40 at the end` },
 };
 
 export interface Man {

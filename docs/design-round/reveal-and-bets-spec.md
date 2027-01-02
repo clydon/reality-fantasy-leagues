@@ -144,16 +144,18 @@ This is the page for "what did I even say?". It takes the place of the sheet's, 
 
 ## 5. The end, and Back
 
-**The end.** One yellow button, and it's the next thing to do. Results are never the yellow, and neither is going back.
+**The end.** One yellow button, and it's what most people do next: back to the show. Results are never the yellow.
 
 | | Yellow | Outlined | Plain words |
 |---|---|---|---|
-| There's another episode | Watch Episode 8 | Your GIF, Share | Back to Survivor |
+| There's another episode | Back to Survivor | Watch Episode 8, Your GIF, Share | |
 | A move is due first | Pick somebody new for Brady | Watch Episode 8, Your GIF, Share | Back to Survivor |
-| Nothing to watch yet | none | Your GIF, Share, Back to Survivor | |
+| Nothing to watch yet | Back to Survivor | Your GIF, Share | |
+| Partway through several they asked for | none | Reveal Episode 9, Your GIF, Share | Back to Survivor |
 
-Today with no move due, "Back to Survivor" is the yellow and Watch is outlined beside Share (`data-reveal-back` and `data-watch-next` in `reveal.tsx`). They
-change places. Back is the quiet way out: plain words, last, 44px tall. It's a button only when there's nothing else to go on to.
+Release 5.76 made Watch the yellow and Back plain words. The user, after living with it (January 1, release 5.78): "idk if watch next episode should be the
+primary button. I think the default is back to the show." So with no move due, Back is the yellow and Watch is the outline under it. With a move due, the move is
+the yellow and Back is plain words, last, 44px tall. Games at your own pace end the same way, in the same words (`reveal-end.tsx`).
 
 **The phone's Back.** From a card or your guesses: to the list. From the list: a card at a time through the episode's own cards, then out. That's what
 it does today (release 5.67), and it stays.

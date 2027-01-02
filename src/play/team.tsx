@@ -12,15 +12,16 @@ import { TeamMark } from "../new/sports/parts";
 import { useTeamPicture } from "../new/ui/team-pictures";
 import type { Card } from "./board";
 import { faced } from "../lib/team-look/named";
-import { LEAGUE } from "./sports";
+import { useLeague } from "./league";
+import { NFL } from "./sports";
 
 /** `field`: it lies on its own team's half, at that step, and needs no square of its own. `tonight`: in the score, where a picture somebody put up themselves has an edge of the color the team has in this game. */
-export const Team = ({ side, size, field, tonight }: { side: Pick<Side, "id" | "abbr" | "color" | "alt">; size?: "xs" | "sm" | "md"; field?: "lit" | "rest" | "lost"; tonight?: boolean }) => <TeamMark tonight={tonight} abbr={side.abbr} color={side.color} alt={side.alt} size={size} team={teamKeyOf(LEAGUE, side.id)} on={field ? stepped(teamLook(side).main, field) : null} />;
+export const Team = ({ side, size, field, tonight }: { side: Pick<Side, "id" | "abbr" | "color" | "alt">; size?: "xs" | "sm" | "md"; field?: "lit" | "rest" | "lost"; tonight?: boolean }) => <TeamMark tonight={tonight} abbr={side.abbr} color={side.color} alt={side.alt} size={size} team={teamKeyOf(useLeague(), side.id)} on={field ? stepped(teamLook(side).main, field) : null} />;
 
 /** Its letters in a line of words. The picture lies over them and takes no room of its own, so a line's the same length either way: it begins where
  *  they do, so one under another they're in line whatever their letters. */
 export function TeamCode({ side }: { side: Pick<Side, "id" | "abbr"> }) {
-  const picture = useTeamPicture(teamKeyOf(LEAGUE, side.id));
+  const picture = useTeamPicture(teamKeyOf(useLeague(), side.id));
   const [came, setCame] = useState<string | null>(null);
   const here = !!picture && came === picture;
   return (
@@ -33,10 +34,10 @@ export function TeamCode({ side }: { side: Pick<Side, "id" | "abbr"> }) {
 }
 
 /** A game's two teams along the top of its tile, on their own halves of it: their letters, or for somebody signed in whose couch has a picture for one, that; and the sport's mark on the split between them. */
-export function TileTeams({ teams, className = "" }: { teams: Card["teams"]; className?: string }) {
+export function TileTeams({ teams, league = NFL, className = "" }: { teams: Card["teams"]; league?: string; className?: string }) {
   const two = faced(teams);
-  const [a, h] = [useTeamPicture(two[0]?.id ? teamKeyOf(LEAGUE, two[0].id) : null), useTeamPicture(two[1]?.id ? teamKeyOf(LEAGUE, two[1].id) : null)];
-  const sport = sportOf(LEAGUE);
+  const [a, h] = [useTeamPicture(two[0]?.id ? teamKeyOf(league, two[0].id) : null), useTeamPicture(two[1]?.id ? teamKeyOf(league, two[1].id) : null)];
+  const sport = sportOf(league);
   if (two.length !== 2 || !two.every((t) => t.abbr)) return null;
   return (
     <span aria-hidden data-tile-teams className={`relative flex h-[26px] w-full flex-none items-center justify-between ${className}`}>

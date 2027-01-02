@@ -86,6 +86,8 @@ export interface FactPerson {
   bingo?: { on: number[]; line: number[]; words?: string[] };
   /** Their people. */
   team?: string[];
+  /** Everybody they had was gone before it began, and nobody comes in. */
+  spent?: true;
   /** They left it, and this is the guess put in for them. */
   guessed?: true;
 }
@@ -359,7 +361,9 @@ export function factsIn(o: {
       const rest = round((p.night ?? 0) - scored.reduce((t, x) => t + x.points, 0) - b.predictions);
       const more = [...(b.predictions ? [{ label: "Predictions", points: round(b.predictions) }] : []), ...(rest && !byWeeks && !p.said ? [{ label: "Everything else", points: rest }] : [])];
       const bench = b.benched.filter((l) => l.c.status !== "eliminated" || (goneAt(l.c) ?? n) >= n).map((l) => line(l, true));
-      return { scored: [...scored, ...bench], ...(more.length ? { more } : {}) };
+      const theirs = view.castaways.filter((c) => c.ownerIds.includes(p.id));
+      const spent = !scored.length && theirs.length > 0 && theirs.every((c) => c.status === "eliminated" && (goneAt(c) ?? n) < n);
+      return { scored: [...scored, ...bench], ...(more.length ? { more } : {}), ...(spent ? { spent: true as const } : {}) };
     });
     return as("stack", {});
   }

@@ -20,7 +20,7 @@ import { calledOf, MeRow } from "./me";
 import { useNowish, whenOf } from "./open-door";
 import { Bar, Fields, Fit } from "./parts";
 import { Face, FacesContext } from "./pet";
-import { LEAGUE } from "./sports";
+import { NFL } from "./sports";
 
 /** Somebody with no name, who hasn't been asked for one. Signed in, they've the app's. */
 export const nobodyYet = () => !readHere() && !readMe()?.name.trim() && !readNamed();
@@ -89,7 +89,7 @@ export function WhoGoes({ me, onMe, title, into, line, off, finding = false, let
           </div>
         </form>
       )}
-      {into && <HowItGoes />}
+      {into && <HowItGoes league={into.card?.league ?? into.game?.league ?? NFL} />}
     </main>
   );
 }
@@ -111,7 +111,7 @@ function Which({ into, teams, finding }: { finding: boolean; into: Into; teams?:
           const t = card?.teams[i];
           return (
             <span key={i} className="flex h-[118px] min-w-0 flex-col items-center">
-              <span className="grid size-16 place-items-center">{t?.abbr && <TeamMark abbr={t.abbr} color={t.color} alt={t.alt} size="lg" team={t.id ? teamKeyOf(LEAGUE, t.id) : null} />}</span>
+              <span className="grid size-16 place-items-center">{t?.abbr && <TeamMark abbr={t.abbr} color={t.color} alt={t.alt} size="lg" team={t.id ? teamKeyOf(card?.league ?? NFL, t.id) : null} />}</span>
               <b className="type-title mt-2 block w-full leading-none">{teams && <Fit max={40}>{teams[i][0]}</Fit>}</b>
             </span>
           );
@@ -163,7 +163,8 @@ const DOWN: (OnTable & { at: number })[] = [
   { who: "demo-mo", name: "Mo", you: false, answer: "no", bet: 10, at: 3_800 },
 ];
 const [SHUTS, TOLD_AT, AGAIN] = [5_200, 6_800, 12_500];
-function HowItGoes() {
+function HowItGoes({ league }: { league: string }) {
+  const demo = DEMO[league.split("/")[0]] ?? DEMO.football;
   const [still] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [run, setRun] = useState({ n: 0, step: still ? DOWN.length : 0 });
   useEffect(() => {
@@ -180,11 +181,16 @@ function HowItGoes() {
       <h2 className="type-head">A question every few minutes</h2>
       <div data-how-it-goes inert aria-hidden className="mt-2 h-[262px] overflow-hidden">
         <FacesContext value={faces}>
-          <Table key={run.n} id={`demo${run.n}`} lead="Say, for example" ask="A touchdown on this drive?" mark={null} league={LEAGUE} answers={ANSWERS} phase={told ? "told" : shut ? "closed" : on.some((x) => x.you) ? "mine" : "ask"} bet={20} left={200} on={on} told={told ? RIGHT : null} />
+          <Table key={run.n} id={`demo${run.n}`} lead="Say, for example" ask={demo.ask} mark={null} league={league} answers={demo.answers} phase={told ? "told" : shut ? "closed" : on.some((x) => x.you) ? "mine" : "ask"} bet={20} left={200} on={on} told={told ? demo.told : null} />
         </FacesContext>
       </div>
     </section>
   );
 }
-const ANSWERS = [{ value: "yes", label: "Yes", pc: 38 }, { value: "no", label: "No", pc: 62 }];
-const RIGHT = { right: "yes", fact: "Touchdown", points: winOf(20, 38) };
+/** One of each sport's own, at about the odds it's asked at, and Yes it was. */
+const demoOf = (ask: string, pc: number, fact: string) => ({ ask, answers: [{ value: "yes", label: "Yes", pc }, { value: "no", label: "No", pc: 100 - pc }], told: { right: "yes", fact, points: winOf(20, pc) } });
+const DEMO: Record<string, ReturnType<typeof demoOf>> = {
+  football: demoOf("A touchdown on this drive?", 38, "Touchdown"),
+  basketball: demoOf("Does the next trip down the floor score?", 47, "Three-pointer"),
+  hockey: demoOf("Does anybody score in the next 5 minutes?", 39, "Goal"),
+};

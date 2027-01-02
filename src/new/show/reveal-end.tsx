@@ -7,27 +7,33 @@ import { Btn } from "../ui/parts";
 type Way = { label: ReactNode; go: () => void; busy?: boolean; data?: Record<`data-${string}`, string | number> };
 
 /**
- * A reveal's end (docs/design-round/reveal-and-bets-spec.md §5). One yellow, the next thing to do: a move that's due, and with none due, the
- * next episode to watch. Never the results, and never going back: "Back to Survivor" is plain words, last, and a button only where there's
- * nothing else to go on to. Another episode's results (`reveal`: a sport's week, the rest of a run) are an outline under whichever it is; so is
- * a second move (`also`).
+ * A reveal's end (docs/design-round/reveal-and-bets-spec.md §5). One yellow, what most people do next: back to the show (the user, January 1: an
+ * episode told is the end of an evening more often than the start of the next one). A move that's due comes before it, and Back is plain words then,
+ * last. The next episode to watch, and another one's results (`reveal`), are outlines under whichever it is, and so is a second move (`also`).
+ * `going`: partway through several they asked for, where the next of them is the way on, and Back is plain words.
  */
-export function RevealEnd({ move, also, watch, reveal, gif, onShare, back }: { move?: Way | null; also?: Way | null; watch?: Way | null; reveal?: Way | null; /** Your GIF's own button (react.tsx). */ gif?: ReactNode; onShare?: (() => void) | null; back?: Way | null }) {
-  const on = !!(move || watch || reveal);
+export function RevealEnd({ move, also, watch, reveal, going = false, gif, onShare, back }: { move?: Way | null; also?: Way | null; watch?: Way | null; reveal?: Way | null; going?: boolean; /** Your GIF's own button (react.tsx). */ gif?: ReactNode; onShare?: (() => void) | null; back?: Way | null }) {
+  const [due, second] = move ? [move, also] : [also, null];
+  const quiet = !!due || going;
   return (
     <>
-      {move && (
-        <Btn tone="must" wide onClick={move.go} {...move.data}>
-          {move.label}
+      {due && (
+        <Btn tone="must" wide onClick={due.go} {...due.data}>
+          {due.label}
         </Btn>
       )}
-      {also && (
-        <Btn wide onClick={also.go} {...also.data}>
-          {also.label}
+      {back && !quiet && (
+        <Btn tone="must" wide data-reveal-back onClick={back.go} {...back.data}>
+          {back.label}
+        </Btn>
+      )}
+      {second && (
+        <Btn wide onClick={second.go} {...second.data}>
+          {second.label}
         </Btn>
       )}
       {watch && (
-        <Btn tone={move ? "optional" : "must"} wide onClick={watch.go} {...watch.data}>
+        <Btn wide onClick={watch.go} {...watch.data}>
           {watch.label}
         </Btn>
       )}
@@ -47,16 +53,11 @@ export function RevealEnd({ move, also, watch, reveal, gif, onShare, back }: { m
           )}
         </div>
       )}
-      {back &&
-        (on ? (
-          <button type="button" data-reveal-back onClick={back.go} {...back.data} className="nd-press h-11 text-row font-semibold text-muted-foreground">
-            {back.label}
-          </button>
-        ) : (
-          <Btn wide data-reveal-back onClick={back.go} {...back.data}>
-            {back.label}
-          </Btn>
-        ))}
+      {back && quiet && (
+        <button type="button" data-reveal-back onClick={back.go} {...back.data} className="nd-press h-11 text-row font-semibold text-muted-foreground">
+          {back.label}
+        </button>
+      )}
     </>
   );
 }

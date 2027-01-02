@@ -5,15 +5,15 @@
 
 /** What that answer is. */
 export interface LobbiesNow {
-  /** There are lobbies tonight, for any football game that's on or to come today, whether or not anybody's in its yet. False: nothing's shown anywhere. */
+  /** There are lobbies tonight, for any game of these leagues' that's on or to come today, whether or not anybody's in its yet. False: nothing's shown anywhere. */
   open: boolean;
   /** Those with somebody in them, fullest first. `here`: people, never computers. */
   games: { league: string; event: string; here: number; href: string }[];
 }
 
-/** The leagues a lobby can be for. */
-const WITH_LOBBIES = new Set(["football/nfl"]);
-export const hasLobbies = (league: string) => WITH_LOBBIES.has(league);
+/** The leagues a lobby can be for, those the party's own page plays (src/play/sports.ts), in the order they're put anywhere. */
+export const WITH_LOBBIES = ["football/nfl", "basketball/nba", "hockey/nhl"];
+export const hasLobbies = (league: string) => WITH_LOBBIES.includes(league);
 
 /** Asked for from this long before a kickoff. */
 const ABOUT_TO_MS = 45 * 60_000;
@@ -32,7 +32,7 @@ export interface OnNow<G, P> {
 }
 
 /**
- * The football games on now, the first of them first: the one you were just in the lobby of (`back`), then the one your couch is in, then your team's, then the fullest, then whichever began first; the ones already up
+ * The games on now, the first of them first: the one you were just in the lobby of (`back`), then the one your couch is in, then your team's, then the fullest, then whichever began first; the ones already up
  * (`up`) keep their places among themselves, so one doesn't change under a thumb as the numbers do. Each is there
  * while the lobbies are open, somebody in it or not (the first one in makes it); closed, none are, nor is there any word of them.
  */
@@ -53,14 +53,20 @@ export function onNow<G extends { id: string; league: string; at: number; moment
     .sort((a, b) => Number(!!o.back?.has(b.game.id)) - Number(!!o.back?.has(a.game.id)) || Number(b.couch.length > 0) - Number(a.couch.length > 0) || Number(yours(b.game)) - Number(yours(a.game)) || place(a.game) - place(b.game) || (b.here ?? 0) - (a.here ?? 0) || a.game.at - b.game.at || a.game.id.localeCompare(b.game.id));
 }
 
+/** The one that stands on Home, whichever show you're on, if any does. Football's whoever's in it: it's an evening or two a week. Basketball and hockey are on every night, so one of theirs only with
+ *  somebody in it, or where it's your team's or one you were just in. */
+export const bandOf = <G extends { id: string; league: string; away: { id: string }; home: { id: string } }, P>(on: readonly OnNow<G, P>[], o: { mine?: ReadonlySet<string>; back?: ReadonlySet<string> } = {}): OnNow<G, P> | null =>
+  on.find((x) => alwaysUp(x.game.league) || x.couch.length > 0 || x.here != null || !!o.back?.has(x.game.id) || [x.game.away, x.game.home].some((t) => !!o.mine?.has(`${x.game.league}|${t.id}`))) ?? null;
+export const alwaysUp = (league: string) => league.startsWith("football/");
+
 const listed = (names: string[], most = 2) => (names.length <= 1 ? (names[0] ?? "") : names.length <= most ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : `${names.slice(0, most - 1).join(", ")} and ${names.length - most + 1} more`);
 /** Your couch's door: "Rose and Mo are in", "Rose is in", or that they can come. */
 export const couchLine = (names: string[]) => (names.length ? `${listed(names, 3)} ${names.length === 1 ? "is" : "are"} in` : "Nobody’s in yet");
 
 /** "Vikings at Lions", and where it is where its score may be said, from the hub's words for the clock ("4:12 left · 2nd"): ", 2nd quarter". */
-export const gameLine = (name: string, clock: string | null) => {
+export const gameLine = (name: string, clock: string | null, league = "football/nfl") => {
   const at = clock?.replace(/^.* left · /, "") ?? null;
-  return at ? `${name}, ${/^\d\w\w$/.test(at) ? `${at} quarter` : at.charAt(0).toLowerCase() + at.slice(1)}` : name;
+  return at ? `${name}, ${/^\d\w\w$/.test(at) ? `${at} ${league.startsWith("hockey/") ? "period" : "quarter"}` : at.charAt(0).toLowerCase() + at.slice(1)}` : name;
 };
 
 /** Which of the three you chose for a game, so coming back goes straight in (`room`: a private room of your own; `all`: everybody). */
@@ -137,8 +143,9 @@ export function usedRoom(): void {
   }
 }
 
-/** Whether there's anybody on a couch with them, for the rooms' own page, which asks our server nothing: with nobody there's no couch to offer. */
-const COUCH = "gys.couch";
+/** Whether there's anybody on a couch with them, for the rooms' own page, which asks our server nothing: with nobody there's no couch to offer.
+ *  (Its own name: `gys.couch` is which couch the hub shows, data.ts.) */
+const COUCH = "gys.with-couch";
 export const keptCouch = (): boolean => {
   try {
     return store()?.getItem(COUCH) === "1";

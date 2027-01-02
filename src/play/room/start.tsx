@@ -1,13 +1,13 @@
 "use client";
 
 // Start a room: what are you watching? (docs/design-round/guests-shape.md, "Start a room"; drawn in the lab: tonight.tsx.) The games on now or
-// within the hour, then finished ones to play back together. Football alone for now: another sport is one more list, a show is the search.
+// within the hour, every sport's, then finished ones to play back together, which are football's alone. A show is the search.
 import { useEffect, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import type { GameOn } from "../../../rooms/src/protocol";
-import { gameOf, type Card } from "../board";
+import { bySport, gameOf, saidOf, type Card } from "../board";
 import { Fit, Halves } from "../parts";
-import { LEAGUE } from "../sports";
+import { leagueName } from "../sports";
 
 const HOUR = 3_600_000;
 /** The half hour after a game should have begun, it still might. */
@@ -48,6 +48,9 @@ export function StartRoom({ list, busy, why, onBack, onPick }: { /** Null while 
 
 function Part({ title, line, soon = false, live = false, cards, busy, onPick }: { title: string; line?: string; soon?: boolean; live?: boolean; cards: Card[] | undefined; busy: string | null; onPick: (c: Card) => void }) {
   if (!cards?.length) return null;
+  // A night with several sports is a sport at a time, each under its name.
+  const sports = bySport(cards);
+  const several = sports.length > 1;
   return (
     <section className="gl-fade mb-7">
       <h2 className={`gl-20 flex items-center gap-2 font-bold ${line ? "" : "mb-2.5"}`}>
@@ -55,20 +58,25 @@ function Part({ title, line, soon = false, live = false, cards, busy, onPick }: 
         {title}
       </h2>
       {line && <p className="mb-2.5 mt-0.5 text-body-small text-white/85">{line}</p>}
-      <ul className="grid grid-cols-2 gap-1.5">
-        {cards.map((c, i) => {
-          const wide = i === 0 && cards.length % 2 === 1;
-          return (
-            <li key={c.event} className={wide ? "col-span-2" : ""}>
-              <button type="button" data-watching={c.event} disabled={!!busy} onClick={() => onPick(c)} className={`nd-press relative isolate flex h-full w-full flex-col justify-end overflow-hidden rounded-[3px] px-3 py-2.5 text-left transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${wide ? "min-h-[92px]" : "min-h-[84px]"} ${busy && busy !== c.event ? "opacity-45" : ""}`}>
-                <Halves teams={c.teams} />
-                <b className={`type-caption flex-none leading-none [text-shadow:0_1px_6px_rgba(0,0,0,.5)] ${wide ? "gl-26" : "gl-20 line-clamp-2"}`}>{c.teams.map((t) => t.name).join(" at ")}</b>
-                <span className="mt-1.5 text-detail font-semibold">{busy === c.event ? "Opening it" : soon ? c.when.replace(/^Today, /, "Starts at ") : c.when}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {sports.map(([league, games]) => (
+        <div key={league} className="[&+&]:mt-4">
+          {several && <h3 className="mb-1.5 text-row font-bold">{leagueName(league)}</h3>}
+          <ul className="grid grid-cols-2 gap-1.5">
+            {games.map((c, i) => {
+              const wide = i === 0 && games.length % 2 === 1;
+              return (
+                <li key={c.event} className={wide ? "col-span-2" : ""}>
+                  <button type="button" data-watching={c.event} disabled={!!busy} onClick={() => onPick(c)} className={`nd-press relative isolate flex h-full w-full flex-col justify-end overflow-hidden rounded-[3px] px-3 py-2.5 text-left transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${wide ? "min-h-[92px]" : "min-h-[84px]"} ${busy && busy !== c.event ? "opacity-45" : ""}`}>
+                    <Halves teams={c.teams} />
+                    <b className={`type-caption flex-none leading-none [text-shadow:0_1px_6px_rgba(0,0,0,.5)] ${wide ? "gl-26" : "gl-20 line-clamp-2"}`}>{c.teams.map((t) => t.name).join(" at ")}</b>
+                    <span className="mt-1.5 text-detail font-semibold">{busy === c.event ? "Opening it" : ((w) => (several ? w : saidOf(c, w)))(soon ? c.when.replace(/^Today, /, "Starts at ") : c.when)}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </section>
   );
 }

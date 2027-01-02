@@ -113,6 +113,16 @@ test("more than one under the line are said together, and a tap has each", () =>
   assert.deepEqual(say(night({ people: [somebody("ann", { you: true, night: 4, total: 4, scored: scored(["c1", 6], ["c2", -2]) })] })).cols[0].under.map((s) => s.name), ["Ben"]);
 });
 
+test("nobody left to play isn't a lineup somebody forgot", () => {
+  const two = (mine, theirs) => say(night({ people: [somebody("ann", { you: true, ...mine }), somebody("bo", { place: 2, was: 2, ...theirs })] }));
+  const c = two({ night: 4, total: 9, scored: scored(["c1", 4]) }, { scored: [], spent: true });
+  assert.deepEqual(c.cols.map((x) => x.none), [undefined, "Nobody left"]);
+  const me = two({ scored: [], spent: true }, { night: 4, total: 9, scored: scored(["c1", 4]) });
+  assert.deepEqual([me.headline, me.line], ["You’ve nobody left", "You’ve nobody left"]);
+  const forgot = two({ scored: [] }, { night: 4, total: 9, scored: scored(["c1", 4]) });
+  assert.deepEqual([forgot.headline, forgot.cols[0].none], ["No lineup this time", "No lineup"]);
+});
+
 test("a season's last night: whoever won it is never said to be lost, nor drawn as gone, and a finalist is where they finished", () => {
   const last = { c1: { name: "Ada", photo: null, out: 6, place: 1 }, c2: { name: "Ben", photo: null, out: 6 }, c3: { name: "Cleo", photo: null, out: 6, place: 3 }, c4: { name: "Dov", photo: null, out: 3 } };
   const mine = (...l) => say(night({ cast: last, people: [somebody("ann", { you: true, night: 8, total: 8, scored: scored(...l) }), somebody("bo", { night: 2, total: 2, place: 2, was: 2, scored: scored(["c4", 2]) })] }));
@@ -128,7 +138,7 @@ test("a season's last night: whoever won it is never said to be lost, nor drawn 
   assert.deepEqual([team("c2", "c4"), team("c4"), team("c3", "c2")], ["Ben went home", "Yours went before the finale", "Cleo finished 3rd"]);
   // (Nor does "Four went home" say who stayed.)
   const streak = say(night({ kind: "weeks", unit: "streak", lasts: true, crown: ["c1"], cast: last, asks: [{ id: "night", ask: "Who stays?", was: ["c2", "c3"] }], people: [somebody("ann", { you: true, total: 1, run: 1, weeks: [{ episode: 6, ids: ["c1"], stayed: true }] })] }));
-  assert.equal(streak.ask.was, "Ada won");
+  assert.deepEqual([streak.ask.was, streak.headline, streak.line], ["Ada won", "Ada won it all", "Ada won it all"]);
 });
 
 test("a pick that stayed in is news, as one that went home is; one still to come isn't", () => {
