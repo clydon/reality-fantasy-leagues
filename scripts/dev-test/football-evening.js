@@ -108,6 +108,9 @@ async function scene(pool, name, how) {
     else {
       // Over, and its final kept, as it is a minute after the whistle (finals-now.ts; only production does it by itself).
       const providers = jiti("../../src/lib/server/sports/index.ts").sportsProviders({ base: w.espn.url });
+      const day = new Date(w.espn.events.find((e) => e.id === w.event).at).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+      await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
+      await jiti("../../src/lib/server/sports/matchup.ts").storeEvents(providers[0].id, w.league, (await providers[0].eventsOn(w.league, day)).filter((e) => e.id === w.event));
       const kept = await jiti("../../src/lib/server/sports/finals.ts").saveFinals({ providers, only: [{ provider: providers[0].id, league: w.league, event: w.event }] });
       if (!kept.saved) console.log(`  (${name}: its final isn't kept: ${JSON.stringify(kept)})`);
     }

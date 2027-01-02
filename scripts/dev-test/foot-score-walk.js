@@ -37,8 +37,8 @@ async function official(pool, fx, others) {
   for (const [who, type] of others) await pool.query("INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, method, event_type, status, from_research, decided_at, post_merge) VALUES ($1, $2, 'event', $3, '', $4, 'accepted', true, now(), false)", [fx.seasonId, EP, who, type]);
   await jiti("../../src/lib/server/season-decisions.ts").syncSeasonLeagues(fx.seasonId, null);
 }
-/** What the app says of a game, less what's only this couch's: its ids, and when. */
-const plain = (g, fx) => Object.entries(fx.users).reduce((t, [who, id]) => t.replaceAll(id, who), JSON.stringify(g)).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "id").replace(/\b(ep|ct)_[a-z0-9]+\b/g, "$1").replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "then").replace(/"(version|updatedAt|v)":("[^"]*"|\d+)/g, '"$1":0');
+/** What the app says of a game, less what's only this couch's: its ids, when, and who hasn't seen the episode yet (they'd put it on, the one night, and not the other). */
+const plain = ({ waiting: _, ...g }, fx) => Object.entries(fx.users).reduce((t, [who, id]) => t.replaceAll(id, who), JSON.stringify(g)).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "id").replace(/\b(ep|ct)_[a-z0-9]+\b/g, "$1").replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "then").replace(/"(version|updatedAt|v)":("[^"]*"|\d+)/g, '"$1":0');
 /** Every game's every total, by name: from what it has kept, and as the app tells each of them once they've seen it. */
 async function totals(pool, fx, people) {
   const out = {};
@@ -67,6 +67,7 @@ async function main() {
     const fx = await night.up(pool, { phase: "aired", moves: "set" });
     await pool.query("UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'");
     await ensureSeasonRulebook(pool, fx.seasonId);
+    await pool.query(`UPDATE "user" SET name = initcap(replace(username, 'zt_nd_', '')) WHERE username LIKE 'zt\\_nd\\_%'`);
     // (sam's the one behind: on this episode too, and only into it.)
     await pool.query("UPDATE show_follows SET seen_through = 5 WHERE season_id = $1 AND user_id = $2", [fx.seasonId, fx.users.sam]);
     await pool.query("UPDATE league_memberships SET results_seen_through = 5 WHERE user_id = $1 AND league_id = ANY($2::uuid[])", [fx.users.sam, Object.values(fx.leagues)]);

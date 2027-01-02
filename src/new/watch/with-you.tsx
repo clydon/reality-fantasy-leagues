@@ -43,7 +43,7 @@ export function sayOf(here: Beside[], door: CouchDoor | null, coming: string | n
   if (odd) return ((x) => [`${odd.name} ${x}`, ...(few ? [`${odd.name} ${x.replace(/^is /, "")}`, ""] : [x])])(odd.state === "paused" ? "paused" : odd.state === "away" ? "is away" : "dropped off");
   const far = [...here].sort((a, b) => Math.abs(b.ahead) - Math.abs(a.ahead))[0];
   if (minutes(far)) return [`${far.name} is ${apart(far)}`, ...(few ? [`${far.name} ${apart(far)}`, ""] : [apart(far)])];
-  return here.length === 1 ? [`${far.name} is with you`, "With you"] : ["With you"];
+  return here.length === 1 ? [`${far.name} is with you`, "With you"] : ["With you", ""];
 }
 /** What the box you type in says: who hears it. */
 export function tellsWho(here: Beside[], alone: boolean): string {

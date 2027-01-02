@@ -396,6 +396,13 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
       setNow(wall);
     };
   });
+  // Live with no clock of ours running on (before the start, or a sport whose clock is the scoreboard's): what's told by how long it's been, or is to go, still moves.
+  const still = !running && clock?.mode === "live";
+  useEffect(() => {
+    if (!still) return;
+    const t = window.setInterval(() => setNow(Date.now()), 10_000);
+    return () => window.clearInterval(t);
+  }, [still]);
   useEffect(() => {
     if (!running) return;
     const held = onTick.current;
