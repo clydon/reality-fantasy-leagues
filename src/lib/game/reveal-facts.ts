@@ -126,6 +126,8 @@ export interface RevealFacts {
   cast: Record<string, { name: string; photo: string | null; out?: number; /** Where a finalist finished. */ place?: number }>;
   people: FactPerson[];
   asks?: FactAsk[];
+  /** Played with an award show's films, which were dealt: nobody guessed, so nothing of theirs is "right". */
+  films?: true;
   /** What a list is out of; what everybody has free to bet with an episode. */
   of?: number;
   free?: number;
@@ -191,7 +193,7 @@ export function factsIn(o: {
   const last = StateLogic.lastEpisode(view);
   if (last !== null && last < n) return null;
   const pieces = StateLogic.piecesOf(view);
-  const g = StateLogic.gameOf(view) as { get?: { repeat?: string }; score?: { by?: string; bank?: { start?: number; bonus?: number } }; rank?: { by?: string } };
+  const g = StateLogic.gameOf(view) as { ask?: { films?: string }[]; get?: { repeat?: string }; score?: { by?: string; bank?: { start?: number; bonus?: number } }; rank?: { by?: string } };
   const table = o.table ?? part.table;
   const here = new Set(table.rows.filter((r) => !late.has(r.playerId)).map((r) => r.playerId));
   const byWeeks = !!table.rows[0]?.weeks;
@@ -275,7 +277,7 @@ export function factsIn(o: {
     each((p) => ({ answers: asked.by[p.id] ?? [], ...(asked.covered[p.id] ? { more: [{ label: "Free chips", points: asked.covered[p.id] }] } : {}), ...(asked.guessed.includes(p.id) ? { guessed: true as const } : {}) }));
     const bank = typeof g.score?.bank?.start === "number";
     if (bank || asked.staked) return as("bets", { asks: asked.asks, free: g.score?.bank?.bonus ?? 0 });
-    return as(asked.ranked ? "rank" : "grid", { asks: asked.asks, ...(asked.ranked ? { of: asked.ranked } : {}) });
+    return as(asked.ranked ? "rank" : "grid", { asks: asked.asks, ...(g.ask?.[0]?.films ? { films: true as const } : {}), ...(asked.ranked ? { of: asked.ranked } : {}) });
   }
 
   if (pieces.hasWeeklyPicks) {

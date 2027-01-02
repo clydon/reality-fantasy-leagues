@@ -17,7 +17,7 @@ const { BUILT_IN_BLOCKS } = require("../src/lib/game/formats/blocks/index.js");
 const ctx = contextOf(BUILT_IN_BLOCKS.survivor);
 
 /** The episode looked at, where a game's over sooner than the sixth. */
-const NIGHT = { guillotine: 2, coop: 1, winners: 1 };
+const NIGHT = { guillotine: 2, coop: 1, winners: 1, "films-hat": 1 };
 const GAMES = C.BASES.filter((b) => b.spec);
 const LATE = ["cy", "di"];
 /** Where the night is everybody's: what somebody who hasn't watched did can be the heart it saved, or what most of you said. That much is told, and never whose it was or what. */
@@ -56,6 +56,8 @@ for (const base of GAMES) {
         if (p.late) assert.deepEqual(Object.keys(p).filter((k) => !["id", "face", "name", "total", "before", "place", "was", "late", "said"].includes(k)), [], `${base.id}: ${p.name} has only where they've got to`);
       }
       const card = cardOf(f, { episode: `Episode ${n}` });
+      // (Nobody guesses at what they're dealt.)
+      if (base.id === "films-hat") assert.ok(!/right|guess/i.test([card.headline, card.line, ...card.cols.map((c) => c.says)].join()), `films-hat: ${card.headline}`);
       for (const c of card.cols) if (LATE.includes(c.who.name)) assert.deepEqual([c.slices, c.none, c.cells, c.bets, c.ranks, c.lines, c.top], [[], "Hasn’t watched yet", undefined, undefined, undefined, undefined, undefined], base.id);
     }
   });

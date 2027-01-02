@@ -290,7 +290,7 @@ function asksCell(s: Spec, se: BoardSeason, bank: any): Cell {
   const ballot = (first as { awards?: boolean } | undefined)?.awards === true;
   const films = ballot && !!(first as { films?: string }).films;
   const n = calls ? 2 : first?.answer === "see" ? 5 : asks.length;
-  const lead = bank ? null : films ? "A point for every award yours win" : ballot ? ((first as { longShots?: boolean }).longShots ? "Long shots pay more" : "Most right wins") : `${calls ? "calls" : n === 1 ? "question" : "questions"}${once(s) ? "" : season ? ", once" : ` each ${se.part}`}`;
+  const lead = bank ? null : films ? "Dealt to you" : ballot ? ((first as { longShots?: boolean }).longShots ? "Long shots pay more" : "Most right wins") : `${calls ? "calls" : n === 1 ? "question" : "questions"}${once(s) ? "" : season ? ", once" : ` each ${se.part}`}`;
   return {
     id: "asks",
     w: 12,
