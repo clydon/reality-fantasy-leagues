@@ -130,6 +130,9 @@ const until = async (fn, ms = 20_000) => {
       check(r.status >= 400 && r.status < 500, "a couch he isn't on refuses him", r.status);
     }
     for (const [i, b] of phones.entries()) check(!b.errors.filter((e) => !e.includes("/score-it")).length, `no errors on ${["alex", "jordan", "sam"][i]}'s page`, b.errors.slice(0, 3));
+  } catch (e) {
+    for (const [i, b] of phones.entries()) await b.page.screenshot({ path: path.join(OUT, `stopped-here-${i}.png`) }).catch(() => {});
+    throw e;
   } finally {
     for (const b of phones) await b.close().catch(() => {});
     await reddit?.close().catch(() => {});
