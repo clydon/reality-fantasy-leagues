@@ -205,7 +205,7 @@ const SAID_NOTHING = "never said";
         const by = `${m.kind} > ${p.kind}`;
         if (!late.has(by)) late.set(by, []);
         late.get(by).push((real - m.real) / MIN);
-        if (real - m.real > 30 * MIN) outliers.push(`${m.kind} > ${p.kind}: ${m.what} ${String(id).slice(0, 8)}, done at ${(m.real / MIN).toFixed(1)} (their night's ${((m.w - all.find((x) => x.id === m.by).start) / MIN).toFixed(1)}), there at ${(real / MIN).toFixed(1)}`);
+        if (real - m.real > 30 * MIN) outliers.push({ what, id, said: `${m.kind} > ${p.kind}: ${m.what} ${String(id).slice(0, 8)}, done at ${(m.real / MIN).toFixed(1)} (their night's ${((m.w - all.find((x) => x.id === m.by).start) / MIN).toFixed(1)}), there at ${(real / MIN).toFixed(1)}` });
       }
       if (real < m.real && m.kind !== SAID_NOTHING) early.push({ what, from: m.kind, to: p.kind, min: +((m.real - real) / MIN).toFixed(1) });
     };
@@ -264,7 +264,7 @@ const SAID_NOTHING = "never said";
         // (Where they were when it came up: an answer given within two minutes of that is about the question, and reaches the others as they're asked it, as it always has.)
         // (A clock that's been put on gets there sooner than the evening does.)
         let when = 0;
-        while (when < t && p.own(when) < asked) when += 1000;
+        while (when < asked && p.own(when) < asked) when += 1000;
         if (r.status === 200) keep("a poll", `${q.key} ${p.id}`, p, p.real(when));
         else throw new Error(`a poll: ${r.status} ${r.text}`);
       }
@@ -322,7 +322,11 @@ const SAID_NOTHING = "never said";
     const mid = (xs) => xs.sort((a, b) => a - b)[xs.length >> 1];
     console.log("\n  how long after they'd passed it, in minutes of the airing         soonest  usually  latest   things");
     for (const [k, xs] of [...late].sort((a, b) => a[0].localeCompare(b[0]))) console.log(`  ${k.padEnd(62)} ${Math.min(...xs).toFixed(1).padStart(8)} ${mid(xs).toFixed(1).padStart(8)} ${Math.max(...xs).toFixed(1).padStart(7)} ${String(xs.length).padStart(8)}`);
-    for (const x of outliers.slice(0, WHY)) console.log(`      ${x}`);
+    for (const x of outliers.slice(0, WHY)) {
+      console.log(`      ${x.said}`);
+      // (Who's scored it, and at which minute of theirs it's kept.)
+      if (x.what === "a moment") for (const t of (await pool.query("SELECT user_id, runtime_ms, late_ms, taken_back_at FROM live_result_taps WHERE result_id = $1 ORDER BY runtime_ms", [x.id])).rows) console.log(`        ${all.find((p) => p.id === t.user_id)?.kind}: ${(t.runtime_ms / MIN).toFixed(1)}${t.late_ms ? ` and up to ${(t.late_ms / MIN).toFixed(1)} on` : ""}${t.taken_back_at ? ", taken back" : ""}`);
+    }
     console.log("");
     if (OLD) return;
 
