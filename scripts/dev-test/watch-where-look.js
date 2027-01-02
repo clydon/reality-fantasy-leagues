@@ -77,7 +77,8 @@ const crowd = (n, at) => CROWD.slice(0, n - 1).map((name, i) => ({ userId: `zt-c
 const put = async (p, re, change) => {
   await p.unroute(re).catch(() => {});
   await p.route(re, async (route) => {
-    const res = await route.fetch().catch(() => null);
+    // (With the phone's own cookies said: a release's are for https alone, and only a browser takes localhost for that.)
+    const res = await route.request().allHeaders().then((headers) => route.fetch({ headers })).catch(() => null);
     if (!res || !res.ok()) return route.continue().catch(() => {});
     const body = await res.json();
     change(body);
