@@ -11,7 +11,7 @@ import { COMPUTERS } from "../../../play/computers";
 import { MeContext } from "../../../play/pet";
 import { FromFans } from "../../../play/room/foot";
 import type { Fans } from "../../../play/room/fans";
-import { LEAGUE } from "../../../play/sports";
+import { NFL as LEAGUE } from "../../../play/sports";
 import { Team } from "../../../play/team";
 import { YouRow } from "../../../play/you-row";
 import { SpotStrip, type FieldState, type Side } from "../../sports/live-strip";
