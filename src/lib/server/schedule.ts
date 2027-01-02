@@ -24,6 +24,8 @@ export interface ScheduledEpisode {
   said: boolean;
   /** How long it runs: research's figure for this episode, else the season's episode length (0066). */
   runtimeMin: number | null;
+  /** How long the show is without its ads, for one the listing gave that of (airing-length.ts). */
+  showMin?: number;
   title: string | null;
   note: string | null;
 }
@@ -120,6 +122,7 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
         ...(locks ? { locksAt: locks.toISOString() } : {}),
         said: dates[n] != null || r.release === "binge",
         runtimeMin: aired[n - 1],
+        ...(aired[n - 1] !== listed[n - 1] && listed[n - 1] !== null ? { showMin: listed[n - 1]! } : {}),
         title: extra[n]?.title ?? wikiTitles[n] ?? null,
         note: extra[n]?.note ?? null,
       });
