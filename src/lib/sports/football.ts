@@ -1480,8 +1480,13 @@ export function readDrives(summary: EspnSummary, raw: DrivePlay[], read: (p: Esp
     const endLine = num(p.end?.yardLine);
     const ended = endDown != null && endDown >= 1 && endDown <= 4 && endLine != null && endLine > 0 && endLine < 100 ? p.end : null;
     const next = ended ? null : (raw.slice(i + 1).find((x) => !isMarker(x.p) && num(x.p.start?.yardLine) != null) ?? null);
-    const to = ended ?? next?.p.start ?? p.start;
-    const same = ended ? !idOf(ended.team?.id) || idOf(ended.team?.id) === offense : !next || next.drive === drive;
+    // While the break after a score's on there's no next play yet, and the one that scored began at a down that's over: it's their kickoff next, from their own 35. (After a safety the side that gave it up
+    // kicks, from its 20.)
+    const scorer = ended || next ? null : (teams.find((t) => (after[t.id] ?? 0) > (before[t.id] ?? 0))?.id ?? null), safety = !!scorer && scorer !== offense && after[scorer] - (before[scorer] ?? 0) === 2;
+    const kicker = safety ? offense : scorer, from = safety ? 20 : 35;
+    const kicks: EspnPlay["start"] | null = kicker ? { team: { id: kicker }, down: 0, distance: 0, yardLine: kicker === home ? from : 100 - from } : null;
+    const to = ended ?? next?.p.start ?? kicks ?? p.start;
+    const same = kicks ? false : ended ? !idOf(ended.team?.id) || idOf(ended.team?.id) === offense : !next || next.drive === drive;
     const down = num(to?.down) || null;
     // A marker (the end of a quarter, a timeout, the two-minute warning) moves nothing: the spot stays where it was.
     const spot: Spot = isMarker(p) && lastSpot ? lastSpot : {

@@ -27,6 +27,7 @@ const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const { atRest, words } = require("./page-at-rest");
 const live = require("./sport-live-fixture");
+const tv = require("./sport-where");
 const fixture = require("./new-fixture");
 const args = process.argv.slice(2);
 const arg = (k, d = "") => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
@@ -174,7 +175,7 @@ async function recorded(pool) {
       await alex.page.locator("[data-sport-clock]").waitFor();
       await alex.launch("/home");
       ok(alex.at() === GAME, "on it again, closed again: back on it", alex.at());
-      await alex.page.locator('[data-watch-along] button[aria-label^="Close"], [data-watch-along] [data-sport-close], [data-watch-along] button').first().click();
+      await alex.page.locator('[data-watch-along] button[aria-label^="Close"], [data-watch-along] button').first().click();
       await alex.page.waitForTimeout(1200);
       ok(alex.at() === "/home", "its x: Home", alex.at());
       await alex.launch("/home");
@@ -239,24 +240,23 @@ async function recorded(pool) {
       ok(nowAt && Math.abs(wasAt[1] - nowAt[1]) < 6 && !/Line 24/.test(nowAt[0]), "how far back you'd read", `${JSON.stringify(wasAt)}, now ${JSON.stringify(nowAt)}`);
       ok((await riley.page.locator("[data-sport-chat-input]").inputValue()) === "Here we g", "the line half typed", await riley.page.locator("[data-sport-chat-input]").inputValue());
       await riley.shot("7-hands-after");
-      const door = () => riley.page.locator('[data-sport-door="stats"]');
-      await door().click();
-      await riley.page.waitForTimeout(1500);
-      await riley.page.evaluate(() => document.querySelector("[data-live-top]")?.scrollTo({ top: 260 }));
-      await riley.page.waitForTimeout(700);
-      // (Where the look's first part stands on the phone, whatever the pinned overview's height over it.)
-      const down = () => riley.page.evaluate(() => Math.round(document.querySelector("[data-live-top] [data-wa-part]")?.getBoundingClientRect().top ?? NaN));
-      const deep = await down();
+      // What was open of their night, in its sheet.
+      const open1 = () => riley.page.locator("[role=dialog] h2").first().innerText({ timeout: 4000 }).then((t) => t.trim(), () => "nothing");
+      await tv.games(riley.page, "stats");
       await riley.shot("7-look-before");
       await riley.crash();
       await riley.launch("/home", HOUR);
-      ok((await door().getAttribute("aria-expanded")) === "true" && Math.abs((await down()) - deep) < 4, "the look that was open, as far down as it was", `${deep}, now ${await down()}`);
+      ok((await open1()) === "Stats", "the look that was open", await open1());
       await riley.shot("7-look-after");
+      await tv.shut(riley.page);
+      await tv.games(riley.page, "stats");
+      await riley.page.evaluate(() => history.back());
+      await riley.page.waitForTimeout(600);
       await riley.page.evaluate(() => history.back());
       await riley.page.waitForTimeout(1200);
       await riley.launch(room);
       await riley.page.locator("[data-sport-chat-input]").waitFor();
-      ok(!(await riley.page.locator("[data-sport-chat-input]").inputValue()) && (await door().getAttribute("aria-expanded")) !== "true", "left on purpose, it isn't kept for the next time");
+      ok(!(await riley.page.locator("[data-sport-chat-input]").inputValue()) && !(await riley.page.locator("[role=dialog]").count()), "left on purpose, it isn't kept for the next time");
 
       }
 

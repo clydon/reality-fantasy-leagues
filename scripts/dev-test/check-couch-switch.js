@@ -50,7 +50,7 @@ const ok = (yes, what, more = "") => (yes || bad++, console.log(`${yes ? "PASS" 
       const start = p.locator("[data-start=stream]").first();
       await start.or(p.locator("[data-watch-say]")).first().waitFor({ timeout: 90_000 });
       if (await start.count()) await start.click();
-      await p.locator("[data-here-open]").waitFor();
+      await p.locator("button[data-who]").waitFor();
       await b.quiet();
     };
     /** Every frame's word on a switch for a while after a tap. */
@@ -93,11 +93,11 @@ const ok = (yes, what, more = "") => (yes || bad++, console.log(`${yes ? "PASS" 
       const url = p.url();
       ok(!(await seen()), "kept to yourself: no friend's phone is told you're watching");
       await shot("watch-1-off");
-      await p.locator("[data-here-open]").click();
-      const row = p.locator("[data-talk-here-list] [data-couch-switch], [data-talk-here-list] [data-couch-elsewhere]");
+      await p.locator("button[data-who]").click();
+      const row = p.locator("[role=dialog] [data-couch-switch], [role=dialog] [data-couch-elsewhere]");
       await row.waitFor();
       await shot("watch-2-open");
-      const sw = "[data-talk-here-list] [data-couch-switch]";
+      const sw = "[role=dialog] [data-couch-switch]";
       const has = (await p.locator(sw).count()) === 1;
       ok(has, "the watch along has the switch itself, not the way to Settings", await row.innerText());
       if (!has) {
@@ -121,17 +121,17 @@ const ok = (yes, what, more = "") => (yes || bad++, console.log(`${yes ? "PASS" 
         await p.unroute(/\/api\//);
         ok(p.url() === url && (await p.locator("[data-watch-clock]").count()) === 1, "and you never left the episode", p.url());
         ok((await kept()) === true || !(await seen()), "off, nobody's told");
-        // The one over the talk says the same.
+        // The line under what's on says the same.
         await p.keyboard.press("Escape");
-        ok(/watching alone/i.test(await p.locator("[data-here-open]").innerText()), "and over the talk: watching alone", await p.locator("[data-here-open]").innerText());
+        ok(/watching alone/i.test(await p.locator("button[data-who]").innerText()), "and under what's on: watching alone", await p.locator("button[data-who]").innerText());
       }
     }
 
     if (PARTS.includes("double")) {
       await keep(true);
       await enter();
-      await p.locator("[data-here-open]").click();
-      const sw = p.locator("[data-talk-here-list] [data-couch-switch]");
+      await p.locator("button[data-who]").click();
+      const sw = p.locator("[role=dialog] [data-couch-switch]");
       await sw.waitFor();
       await sw.evaluate((el) => (el.click(), el.click()));
       await p.waitForTimeout(3000);
@@ -143,8 +143,8 @@ const ok = (yes, what, more = "") => (yes || bad++, console.log(`${yes ? "PASS" 
       await keep(true);
       await enter();
       await p.route(/\/api\/me\/follows/, (r) => r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"Something went wrong"}' }));
-      await p.locator("[data-here-open]").click();
-      const sw = p.locator("[data-talk-here-list] [data-couch-switch]");
+      await p.locator("button[data-who]").click();
+      const sw = p.locator("[role=dialog] [data-couch-switch]");
       await sw.waitFor();
       await sw.click();
       await p.waitForTimeout(2500);

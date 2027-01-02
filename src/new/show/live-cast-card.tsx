@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronRight } from "lucide-react";
 import type { LiveSeen, ScoreIt } from "../data";
 import { CastShell, type CastSide } from "../ui/cast-card";
 import { StatTable } from "../stats/stat-table";
@@ -175,47 +174,6 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
   );
 }
 
-/** Everybody still in, and who's gone after them, greyed: the shelf's panel (ui/shelf.tsx), a face and a name each and no more. Six across,
- *  or seven where that's what puts everybody still in on two rows.
- *  Its head says the groups by their colour; Stats is the cast card's own side, further down the top. A face opens that person's sheet. */
-export function CastPanel({ sc, results, n, onOpen, onStats }: { sc: ScoreIt; results: LiveSeen[]; n: number; onOpen: (name: string) => void; /** Absent on a story: nobody in one is counted. */ onStats?: () => void }) {
-  const { left, did, groupDid } = tonightOf(results, sc);
-  const { groups, out, stillIn } = peopleOf(sc, left, n);
-  const named = groups.filter((g) => g.name);
-  const leaves = leavesOf(sc, left);
-  return (
-    <div data-cast-panel className="px-2.5 pb-2">
-      <div className="flex h-[30px] items-center gap-3 text-detail text-muted-foreground">
-        {named.length > 1 ? (
-          named.map((g) => (
-            <span key={g.name} data-cast-legend={g.name!} className="flex min-w-0 items-center gap-1.5">
-              <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: sc.groups.find((x) => x.name === g.name)?.color ?? "var(--muted-foreground)" }} />
-              <span className="truncate">
-                {g.name}
-                {groupDid.get(g.name!) ? `, ${groupDid.get(g.name!)}` : ` ${g.people.length}`}
-              </span>
-            </span>
-          ))
-        ) : (
-          <span className="truncate">{leaves ? `${stillIn} still in${out.length ? `, ${out.length} out` : ""}` : cap(sc.words.people)}</span>
-        )}
-        {onStats && (
-          <button type="button" data-cast-stats onClick={onStats} className="nd-press relative ml-auto flex h-8 flex-none items-center gap-0.5 font-bold after:absolute after:-inset-x-2 after:-inset-y-1.5">
-            Stats
-            <ChevronRight className="size-4" aria-hidden />
-          </button>
-        )}
-      </div>
-      <ul aria-label={cap(sc.words.people)} className={`grid gap-y-1 ${stillIn > 12 ? "grid-cols-7" : "grid-cols-6"}`}>
-        {[...groups.flatMap((g) => g.people), ...out].map((p) => (
-          <li key={p.name}>
-            <Face p={p} sc={sc} n={n} size="rail" onOpen={onOpen} did={did.get(p.name) ?? null} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 /** What the cast's door says: how many are still in where people leave, else how many there are. */
 export function castCount(sc: ScoreIt, results: LiveSeen[], n: number): { n: number; unit?: string } {
   const { left } = tonightOf(results, sc);
@@ -247,7 +205,7 @@ export function CastCard({
   seasonId: string;
   couchId: string | null;
   onOpen: (name: string) => void;
-  onFold: () => void;
+  onFold: (() => void) | null;
   just?: boolean;
   going?: Going | null;
   /** Opened for its Stats (the shelf's cast has the faces). */

@@ -34,40 +34,35 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
     if (k) await p.locator(`[data-reddit-amount=${k}]`).click();
   };
   const door = async (id) => {
-    const on = p.locator("[data-wa-yours] [role=tab][aria-selected=true]");
-    if (id === "closed") await on.first().click();
-    else {
-      const chip = id ? p.locator(`[data-wa-chip="${id}"]`) : p.locator('[data-wa-chips] [role=tab]').nth(Number(opt("nth", "0")));
-      if ((await chip.getAttribute("aria-selected")) !== "true") await chip.click();
-    }
-    await p.waitForTimeout(700);
-    const [talk, shelf] = await p.evaluate(() => [document.querySelector("[data-talk]"), document.querySelector("[data-shelf-panel][data-open]")].map((x) => Math.round(x?.getBoundingClientRect().height ?? 0)));
-    console.log(`   the talk ${talk} px, ${((100 * talk) / p.viewportSize().height).toFixed(1)}%; the panel ${shelf} px`);
+    if (id === "closed") return tv.shut(p);
+    await tv.games(p, id);
+    const talk = await p.evaluate(() => Math.round(document.querySelector("[data-talk]").getBoundingClientRect().height));
+    console.log(`   the talk ${talk} px under it, ${((100 * talk) / p.viewportSize().height).toFixed(1)}%`);
   };
   const STEPS = {
     first: async () => {},
     stretch: async () => {
-      if (await p.locator("[data-talk-here-list]").count()) await p.mouse.click(200, 90);
+      await tv.shut(p);
       const all = p.locator("[data-talk-stretch]");
       await all.nth(Math.max(0, (await all.count()) - 2)).click();
       await p.waitForTimeout(500);
       await p.locator("[data-talk-stretch-open]").evaluate((el) => el.scrollIntoView({ block: "start" }));
     },
     pick: () => amount(null),
-    // The shelf over the talk: each door opened, whatever's open closed; the talk's share of the phone said beside each.
+    // Your games over the talk, and what else there is, each in the same sheet; the talk's share of the phone said beside each.
     game: () => door(null),
-    tonight: () => door("tonight"),
+    plays: () => door("plays"),
     cast: () => door("cast"),
     calls: () => door("calls"),
     players: () => door("players"),
     closed: () => door("closed"),
-    more: () => p.locator("[data-wa-more]").click().then(() => p.waitForTimeout(400)),
+
     // Reddit's panel: one thread switched off (--off=<sub>), adding one (what's busy now, words, a link that's no thread, one picked).
     silenceall: async () => {
       if (!(await p.locator("[data-reddit-panel]").count())) await amount(null);
       await p.evaluate(() => localStorage.setItem("gys-reddit-silenced", [...document.querySelectorAll("[data-reddit-switch]")].map((x) => x.dataset.redditSwitch.toLowerCase()).join(",")));
       await p.reload({ waitUntil: "load" });
-      await p.locator("[data-talk-none]").waitFor({ timeout: 60000 }).catch(() => {});
+      await p.locator("[data-talk]").waitFor({ timeout: 60000 }).catch(() => {});
     },
     silence: () => p.locator(`[data-reddit-switch="${opt("off")}"]`).click(),
     add: async () => {
@@ -114,7 +109,7 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
       await p.waitForTimeout(20000);
       console.log(`   scrolled back 260: what's read moved ${Math.round((await top()) - was)} px in 20 s`);
     },
-    people: () => p.locator("button[data-here-open], button[data-talk-here]").first().click(),
+    people: () => p.locator("button[data-who]").first().click(),
   };
   try {
     await p.goto(BASE + url, { waitUntil: "load", timeout: 120000 });
@@ -125,7 +120,7 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
     if (behind && !game) {
       await along.start(p, { copy: "ads", at: behind });
     } else for (const c of opt("click", game ? "jump to live>show it" : "live").split(">")) await p.getByRole("button", { name: new RegExp(c, "i") }).first().click({ timeout: 45000 }).catch(() => {});
-    await p.locator("[data-talk-head]").waitFor({ timeout: 90000 });
+    await p.locator("[data-night]").waitFor({ timeout: 90000 });
     if (behind && game) {
       const [period, at] = behind.split(",");
       await p.waitForTimeout(3000);

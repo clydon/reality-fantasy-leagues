@@ -590,8 +590,10 @@ RUN.end = async (T) => {
   for (const p of all.slice(0, 4)) p.send({ k: "start" });
   for (const x of [s, b]) await x.p.waitForSelector(`[data-lobby="${t.event}"]`), await tap(x.p, `[data-lobby="${t.event}"]`);
   ok(await there(s.p, "[data-watch-along]", 25_000), "in for the end of it");
-  const over = await s.p.waitForSelector("[data-podium],[data-winner],[data-end]", { timeout: 240_000 }).catch(() => null);
-  ok(!!over, "it's over by itself");
+  ok(await there(s.p, "[data-results]", 240_000), "it's over by itself, and who won is a tap away");
+  await shot(s, "end-first");
+  await tap(s.p, "[data-results]");
+  ok(await there(s.p, "[data-podium],[data-winner],[data-end]"), "and there they are");
   await looked(s, "the end");
   await shot(s, "end");
   await s.p.mouse.wheel(0, 700);

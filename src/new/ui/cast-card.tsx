@@ -30,17 +30,18 @@ export function CastShell({
   /** The first side's word: "Faces" on a show, "Status" on sports. */
   first: string;
   onSide: (s: CastSide) => void;
-  onFold: () => void;
+  /** Null in a sheet, which has its name and its way out. */
+  onFold: (() => void) | null;
   /** It opened itself on a change (someone went home): "Just now". */
   just?: boolean;
   children: ReactNode;
   data?: Record<string, string | undefined>;
 }) {
   return (
-    <section {...data} data-cast-card={side} aria-label={title} className="rounded-[12px] bg-card px-4 pb-4 pt-3">
+    <section {...data} data-cast-card={side} aria-label={title} className={onFold ? "rounded-[12px] bg-card px-4 pb-4 pt-3" : ""}>
       <header className="flex min-h-10 items-center gap-2">
         <span className="flex min-w-0 flex-1 items-baseline gap-2">
-          <b className="truncate text-body">{title}</b>
+          {onFold && <b className="truncate text-body">{title}</b>}
           {/* It opened itself: "Just now" says why, in the count's place (the header has room for one). */}
           {just ? (
             <JustNow />
@@ -63,7 +64,7 @@ export function CastShell({
             onPick={onSide}
           />
         </span>
-        <FoldButton onFold={onFold} label={title} />
+        {onFold && <FoldButton onFold={onFold} label={title} />}
       </header>
       {children}
     </section>

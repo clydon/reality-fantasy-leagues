@@ -63,6 +63,21 @@ test("what reaches each person: their own at once, the couch's 30 s after its mo
   assert.deepEqual(L.reaching([theirs], viewer(21 * MIN, { hidden: new Set(["t"]) }), null, new Set()), [], "Hide it for me");
 });
 
+test("a friend's word comes at your own moment, and settles nothing of yours till it's yours too", () => {
+  const viewer = (at, o = {}) => ({ userId: "ann", at, revealed: new Set(), hidden: new Set(), told: true, ...o });
+  const dina = result("t", { entry: "reward", moment: "rewardWon", people: ["Dina Example"], segment: "reward", slot: "reward:won", taps: [tap("bo", 10 * MIN, 2)] });
+  assert.deepEqual(L.reaching([dina], viewer(10 * MIN + 29_000), null, new Set()), [], "not before it could have been on yours");
+  const [told] = L.reaching([dina], viewer(11 * MIN), null, new Set());
+  assert.deepEqual([told.covered, told.counts, told.result, told.told.people, told.by], [true, false, undefined, ["Dina Example"], ["bo"]]);
+  // Me too: your own tap on it, at the moment they said.
+  const [both] = L.reaching([{ ...dina, taps: [...dina.taps, tap("ann", 10 * MIN, 3)] }], viewer(11 * MIN), null, new Set());
+  assert.deepEqual([both.covered, both.counts, both.told, both.result.people, both.mine], [false, true, undefined, ["Dina Example"], true]);
+  // Somebody else's other answer, put in after yours, takes nothing of yours away.
+  const savu = { ...dina, id: "m", people: ["Savu Example"], taps: [tap("ann", 9 * MIN, 1)] };
+  const seen = L.reaching([savu, dina], viewer(11 * MIN), null, new Set());
+  assert.deepEqual(seen.map((s) => [s.id, s.counts, s.split, !!s.told]), [["m", true, undefined, false], ["t", false, undefined, true]]);
+});
+
 test("yours stays yours: someone agreeing ahead of your clock never takes it away, nor shows early", () => {
   const savu = result("s", { people: ["Savu Example"], taps: [tap("ann", 5 * MIN, 1), tap("bo", 5 * MIN + 20_000, 2)] });
   const viewer = (at) => ({ userId: "ann", at, revealed: new Set(), hidden: new Set() });

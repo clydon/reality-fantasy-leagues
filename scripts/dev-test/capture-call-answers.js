@@ -78,7 +78,7 @@ async function rename(pool, sid, map, colour) {
         await start.click();
         await p.waitForTimeout(11000);
       }
-      await p.locator("[data-call-game]").click({ timeout: 10000 });
+      await require("./sport-where").games(p, "ask");
       await p.waitForTimeout(2000);
       await p.screenshot({ path: path.join(OUT, `squares-${W}.png`) });
       await p.locator("[data-call-square] button").first().click({ timeout: 8000 });

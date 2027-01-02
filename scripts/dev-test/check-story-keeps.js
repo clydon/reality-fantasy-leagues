@@ -183,11 +183,9 @@ const LINEUP = { spec: 1, span: { from: 1, to: null }, ...require("../../src/lib
           await p.page.waitForTimeout(2500);
           await p.page.screenshot({ path: path.join(OUT, `${name}.png`) });
           const pill = await p.page.locator("[data-score-it]").count();
-          const said = pill ? await p.page.evaluate(() => { const s = document.querySelector("[data-score-next] span"); return s ? [s.textContent, s.offsetWidth <= s.parentElement.clientWidth] : null; }) : null;
           const text = (await p.page.locator("[data-watch-along], [data-layer], [role=dialog]").first().innerText().catch(() => "")) || (await p.page.innerText("body"));
           if (doors) check(!/Not scored/i.test(text) && !pill, `${name}: nothing says it isn't scored, and no button to score it`, text.slice(0, 500));
-          else check(!said || said[1], `${name}: the yellow button's words are whole`, said);
-          console.log(name, "pill:", said);
+          console.log(name, "the cast at the foot:", pill);
         } finally {
           await p.close();
         }

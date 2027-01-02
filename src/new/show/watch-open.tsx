@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useWatchCard } from "../data";
@@ -52,7 +52,7 @@ export function WatchAlongPage({ show }: { show: ShowData }) {
   const params = useSearchParams();
   const nav = useNav();
   const asked = Number(params.get("ep")) || null;
-  const plan = (asked && params.get("plan")) || null;
+  const planned = (asked && params.get("plan")) || null;
   const seasonId = show.header?.seasonId ?? null;
   // Come to from a lobby (../lobbies/watching.tsx): that's where it goes back to, and never to the show's own pages under it.
   const from = params.get("lobby");
@@ -60,10 +60,15 @@ export function WatchAlongPage({ show }: { show: ShowData }) {
   const couchId = show.couch?.id ?? null;
   const card = useWatchCard(seasonId, couchId, page.open && !asked);
   const mounted = useSyncExternalStore(noop, () => true, () => false);
-  const episode = asked ?? card.data?.episode ?? null;
+  // A link to one that's further on than your next (a friend's night, a notification from last week): your next, with its own ways to say you've seen more. Settled as it opens, so finishing it doesn't change which it is.
+  const [link, setLink] = useState<{ asked: number; episode: number } | null>(null);
+  const next = from || show.seenThrough === null || show.header?.show.kind === "sport" ? Infinity : Math.max(0, show.seenThrough) + 1;
+  if (asked === null ? link !== null : show.space && link?.asked !== asked) setLink(asked === null ? null : { asked, episode: Math.min(asked, next) });
+  const episode = (asked === null ? card.data?.episode : link?.asked === asked ? link.episode : asked <= next ? asked : null) ?? null;
   // The couch's people each in a colour of their own here (the chat's names and faces), as the game page gives its seats: two whose
   // ids land on one colour get two (PFD's check: Riley and Jordan were one green).
   const look = usePeopleLook((show.couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })));
+  const plan = episode === asked ? planned : null;
   const passed = usePassedStart(seasonId, episode, page.open, page.close);
   if (!mounted || !page.open || !show.header || passed) return null;
   return createPortal(
@@ -77,7 +82,7 @@ export function WatchAlongPage({ show }: { show: ShowData }) {
     ) : (
       <Layer>
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-          {card.isPending ? (
+          {asked || card.isPending ? (
             <div aria-busy className="h-40 w-full animate-pulse rounded-[4px] bg-card" />
           ) : (
             <>

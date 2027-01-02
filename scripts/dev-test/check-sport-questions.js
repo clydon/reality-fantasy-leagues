@@ -157,24 +157,23 @@ async function watch(b, w, at = null, said = false) {
 const sits = (p) =>
   p.evaluate(() => {
     const wrong = [];
-    const el = document.querySelector("[data-mid-plate] > div") ?? document.querySelector("[data-mid-row]");
+    const el = document.querySelector("[data-mid-plate] > div");
     if (!el) return ["nothing there"];
     const all = el.getBoundingClientRect();
     const place = el.closest("[data-mid-place]")?.getBoundingClientRect();
     const plate = { left: all.left, right: all.right, bottom: all.bottom, top: Math.max(all.top, place?.top ?? all.top) };
     if (plate.left < -1 || plate.right > innerWidth + 1) wrong.push("past the edge");
-    if (el.closest("[data-mid-plate]"))
-      for (const sel of ["[data-sport-top]", "[data-wa-overview]", "[data-wa-row]", "[data-wa-chip]", "[data-sport-chat-input]", "[data-sport-chat-send]"])
-        for (const x of document.querySelectorAll(sel)) {
-          const r = x.getBoundingClientRect();
-          if (r.width && r.height && r.left < plate.right - 1 && r.right > plate.left + 1 && r.top < plate.bottom - 1 && r.bottom > plate.top + 1) wrong.push(`over ${sel}`);
-        }
+    for (const sel of ["[data-clock]", "[data-night]", "[data-sport-field]", "[data-sport-chat-input]", "[data-sport-chat-send]"])
+      for (const x of document.querySelectorAll(sel)) {
+        const r = x.getBoundingClientRect();
+        if (r.width && r.height && r.left < plate.right - 1 && r.right > plate.left + 1 && r.top < plate.bottom - 1 && r.bottom > plate.top + 1) wrong.push(`over ${sel}`);
+      }
     for (const x of el.querySelectorAll("*")) {
       const r = x.getBoundingClientRect();
       if (!r.width || !r.height || !x.textContent.trim()) continue;
       const css = getComputedStyle(x);
       if (css.textOverflow === "ellipsis" && css.overflowX !== "visible" && x.scrollWidth > x.clientWidth + 1) wrong.push(`cut off: "${x.textContent.trim().slice(0, 60)}"`);
-      if (!x.children.length && (r.left < -1 || r.right > innerWidth + 1) && !x.closest("[data-mid-row]")) wrong.push(`past the edge: "${x.textContent.trim().slice(0, 40)}"`);
+      if (!x.children.length && (r.left < -1 || r.right > innerWidth + 1)) wrong.push(`past the edge: "${x.textContent.trim().slice(0, 40)}"`);
     }
     if (document.documentElement.scrollWidth > innerWidth + 1) wrong.push("the page goes sideways");
     return [...new Set(wrong)];
@@ -220,7 +219,7 @@ async function game(o, run) {
   }
 }
 
-const scoreOn = (p) => p.evaluate(() => [...document.querySelectorAll("[data-sport-top] [data-sport-score]")].map((x) => x.textContent.trim()).join("-"));
+const scoreOn = (p) => p.evaluate(() => [...document.querySelectorAll("[data-watch-along] header [data-sport-score], [data-stopped] [data-sport-score]")].map((x) => x.textContent.trim()).join("-"));
 
 async function whole() {
   console.log("\n== the whole game: alex live, riley live and never touching it, sam behind");
@@ -254,7 +253,7 @@ async function whole() {
       for (const c of (await r.json().catch(() => null))?.calls ?? []) if ((c.answers ?? []).some((a) => !a.you && a.answer)) heard.add(c.play);
     });
     /** Your points, as the Calls chip has them. */
-    const points = (b) => b.page.locator("[data-mid-bank]").first().getAttribute("data-mid-bank", { timeout: 15000 }).catch(() => "no points");
+    const points = (b) => text(b.page, "[data-night]").then((x) => /Points\s*(\d+)/.exec(x)?.[1] ?? "no points");
     let again = null;
     for (const b of [alex, riley]) await watch(b, w);
     await shot(alex.page, "whole-00-alex-opens");
@@ -417,7 +416,7 @@ async function sizes() {
         const fine = async (what) => {
           await p.waitForTimeout(600);
           const bad = await sits(p);
-          ok(!bad.length, `${people} at ${width}: ${what}`, bad.join(", ") || (await text(p, "[data-mid-plate], [data-mid-row]")).slice(0, 150));
+          ok(!bad.length, `${people} at ${width}: ${what}`, bad.join(", ") || (await text(p, "[data-mid-plate]")).slice(0, 150));
           await shot(p, `${name}-${what.replace(/\W+/g, "-")}`);
         };
         await watch(b, w, look.at - 5_000, true);
@@ -433,9 +432,9 @@ async function sizes() {
           await fine("how it came out");
           await goes(p, "[data-mid-result]", 9000);
         }
-        await p.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 4000 }).catch(() => {});
-        await p.waitForTimeout(900);
-        await shot(p, `${name}-row`);
+        await tv.games(p, "calls");
+        await shot(p, `${name}-calls`);
+        await tv.shut(p);
         await db.query("DELETE FROM midgame_call_answers WHERE who = $1 AND call_id = (SELECT id FROM midgame_calls WHERE couch_id = $2 AND play = $3)", [four[0], w.couchId, look.id]);
         // (Time enough for a slow page: the card comes as the game ends, for ten seconds.)
         await watch(b, w, w.last - 20_000);
@@ -560,14 +559,14 @@ async function look() {
         await b.page.getByRole("button", { name: /^carry on/i }).click({ timeout: 2500 }).catch(() => {});
         await b.page.waitForTimeout(11000);
         await shot(b.page, `look-${width}-${i + 1}`);
-        if (NONE) ok(!(await b.page.locator("[data-mid-plate], [data-mid-ask], [data-mid-chip]").count()), `nothing asked at ${t2(at)}`);
+        if (NONE) ok(!(await b.page.locator("[data-mid-plate], [data-mid-ask], [data-riding]").count()), `nothing asked at ${t2(at)}`);
       }
       console.log(`       our server was asked for its questions ${reads} times`);
       if (NONE) {
         ok(reads === 0, "nothing's read for it");
-        await b.page.locator('[data-sport-door="plays"]').click();
-        await b.page.waitForTimeout(700);
-        ok((await b.page.locator('[data-chat-switch="prompts"]').count()) === 0, "no switch for it");
+        await tv.games(b.page);
+        ok((await b.page.locator('[data-more="calls"]').count()) === 0, "no switch for it");
+        await tv.shut(b.page);
       }
       await toMoment(w, w.last + 70_000);
       await b.page.waitForTimeout(6000);

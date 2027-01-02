@@ -1,34 +1,34 @@
 "use client";
 
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronUp, Clock, Loader, X } from "lucide-react";
-import { countWords, foldTalk, footFor, isQuiet, nextNow, plainSince, readNext, standsFor, tallOf, topOf, TWO_LINES, type Count, type Placed, type Stretch } from "@/lib/talk";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Clock, Loader, SmilePlus, X } from "lucide-react";
+import { countWords, foldTalk, footFor, isQuiet, nextNow, plainSince, readNext, tallOf, topOf, TWO_LINES, type Count, type Left, type Placed } from "@/lib/talk";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { RedditWindow } from "../data";
-import { inkOf } from "../games";
 import { inHand } from "../in-hand";
-import { Avatar, usePersonColour } from "./bars";
+import { Avatar } from "./bars";
 import { RedditBody } from "./live-chat";
 import { onlyEmoji } from "@/play/room/emoji";
-import { pieces, type NameCover } from "./name-cover";
+import { RedditMark } from "@/play/room/foot";
+import type { NameCover } from "./name-cover";
 import type { Finder } from "./reddit-find";
-import { AMOUNTS, RedditPanel, useAmount, useSilenced, type PanelThread } from "./reddit-panel";
+import { RedditPanel, useAmount, useSilenced, type PanelThread } from "./reddit-panel";
 
-// The watch along's talk (docs/PLAN-watch-along-talk.md): one conversation, and people always win. A show's watch along and a game's draw
-// it alike, as one list in order of time. What friends say keeps its place, on a plate with a face; Reddit between two of them is one row that
-// opens where it is; since the last of them it's plain lines, as many as leave their words in sight, over a row that opens the rest. With no
-// friends there it's plain lines all the way back, and a poll or a result is one more of them (1142, 1175). The rules are src/lib/talk.ts; this draws
-// them and holds the list still: at the newest while you're there, and where you left it when you aren't.
+// The watch along's talk (docs/design-round/watch-along-one-spec.md, "The talk" and "Reddit"): one conversation, and people always win. A show's watch along and a game's draw it
+// alike, as one list in order of time, the newest at the bottom. What friends say has their face; Reddit is quieter, with its mark: between two of them its best three and any somebody
+// here put their face on, and what that leaves out is a line with its number once there's enough of it. Since the last of them it's as many as leave their words in sight, and with no
+// friends there it's every one. A tap on one of Reddit's puts your face on it, where friends see it; its votes are Reddit's own, in a column of their own, and open it there. The
+// rules are src/lib/talk.ts; this draws them and holds the list still: at the newest while you're there, and where you left it when you aren't.
+// With no Reddit at all it's whole: friends, what's been scored or played, and your games' own lines (the access it's read by ends in the first months of 2027).
 
 export type TalkLine = {
   key: string;
-  /** Where it sits, in ms (the episode's clock, or a game's), and the words for that. */
+  /** Where it sits, in ms (the episode's clock, or a game's). */
   place: number;
-  when: string;
   /** Arrived after the talk opened: it rises in. */
   fresh: boolean;
   /** What a person said, or anything else (a result, a call, a covered one), drawn by whoever has it. */
-  person?: { id: string; name: string; mine: boolean; body: React.ReactNode; onTakeBack?: () => void };
+  person?: { id: string; name: string; mine: boolean; body: React.ReactNode; /** Said after their name, where there's something to say of it ("4 min behind", "only you", "Waiting to send"). */ note?: string | null; onTakeBack?: () => void };
   node?: React.ReactNode;
 };
 /** Reddit's part: what's come (in order, up to your moment), the count between two places, and the read behind "See all". */
@@ -55,12 +55,13 @@ export type TalkReddit = {
   mine?: string | null;
 };
 
-const ORANGE = "#ff4500";
-/** Whose fans are talking: a comment's dot is its team's colour on a game, Reddit's orange on a show. `mine`: your own team's. */
-const Dots = createContext<{ of: (sub: string) => string; mine: string | null }>({ of: () => ORANGE, mine: null });
-function Dot({ sub, className = "" }: { sub: string; className?: string }) {
-  return <i aria-hidden className={`size-2 flex-none rounded-full ${className}`} style={{ background: useContext(Dots).of(sub) }} />;
-}
+/** Whose face is on which of Reddit's, by its id. `put`: yours on it, or off; null where there's nobody to see it. */
+export type TalkFaces = { of: ReadonlyMap<string, { id: string; name: string }[]>; mine: ReadonlySet<string>; you: { id: string; name: string }; put: (c: RedditComment, on: boolean) => void };
+
+/** Reddit's orange, as quiet as the rest of its line. */
+const ORANGE = "#8a2f0d";
+/** Whose fans are talking: a comment's mark is on its team's colour on a game, and on Reddit's orange on a show. `mine`: your own team's. */
+const Dots = createContext<{ of: (sub: string) => string; team: (sub: string) => boolean; mine: string | null }>({ of: () => ORANGE, team: () => false, mine: null });
 
 /** A link as its words, or the site it's to: a picture's address ran three lines of letters. */
 const linked = (t: string) =>
@@ -71,29 +72,11 @@ const plain = (t: string) =>
     .replace(/(?<!\\)(\*{1,3}|~~)(\S[^*~]*?)\1/g, "$2")
     // The slash that kept a mark from being one ("5\* chef").
     .replace(/\\([*_~^#>\\])/g, "$1");
-/** A comment's words on one line, its line breaks and markup taken out. */
-const flat = (t: string) =>
-  plain(t.replace(/!\[[^\]]*\]\([^)]*\)/g, "GIF"))
-    .replace(/\s+/g, " ")
-    .trim();
 /** Nothing but an emoji or a few is as large as people know it from their messages, as it is in a room (play/room/foot.tsx Words). */
 const said = (body: React.ReactNode) => ((n) => (n ? <span data-only-emoji={n} className={`inline-block align-middle leading-[1.15] ${n > 3 ? "text-num" : "text-headline-card"}`}>{body}</span> : body))(typeof body === "string" ? onlyEmoji(body) : 0);
 /** Taking a comment down, where whoever's here may (a lobby's watch along: ../lobbies/watching.tsx): one tap, on a line that's open. Null: nobody's offered it. */
 export const TakeDown = createContext<((id: string) => void) | null>(null);
 type Words = { text: (t: string) => string; cover: NameCover | null };
-/** ...and what's covered (a spoiler tag, a hidden name) still covered: a row can't be the way round a cover. */
-function OneLine({ body, text, cover }: { body: string } & Words) {
-  return pieces(text(flat(body)), cover).map((p, i) =>
-    p.kind === "plain" ? (
-      p.text
-    ) : (
-      <span key={i} role="img" data-cover={p.kind} aria-label={p.kind === "spoiler" ? "a spoiler" : "a name"} className="held-hatch rounded-[2px] text-transparent select-none">
-        {" ".repeat(Math.max(1, Math.round(p.text.length / 2)))}
-      </span>
-    )
-  );
-}
-
 /** Where it starts, in a line across the talk: what's over it was said before anybody had seen any of it. */
 export const Begins = ({ children }: { children: React.ReactNode }) => (
   <li data-talk-begins className="flex items-center gap-3 py-1 text-detail font-bold text-foreground before:h-px before:flex-1 before:bg-edge/50 before:content-[''] after:h-px after:flex-1 after:bg-edge/50 after:content-['']">
@@ -135,143 +118,168 @@ function Coming({ tall, top }: { tall: number; top?: boolean }) {
 
 const RISE = "motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both]";
 
-/** A person's message: their face where a time used to be, their name in their colour, the time beside it. `tight`: within seconds of the
- *  one before, a smaller face and the words beside the name, so twelve typing at once still fit. */
-function PersonLine({ k, p, when, fresh, tight }: { k: string; p: NonNullable<TalkLine["person"]>; when: string; fresh: boolean; tight: boolean }) {
-  const colour = usePersonColour(p.id);
-  const rise = fresh ? RISE : "";
-  if (p.mine)
-    return (
-      <li data-k={k} data-talk-person={p.name} data-chat-mine className={`flex flex-col items-end gap-0.5 ${rise}`}>
-        <span className="flex max-w-[86%] items-start gap-1">
-          {p.onTakeBack && (
-            <button type="button" data-take-back onClick={p.onTakeBack} aria-label="Take it back" className="relative -my-1 grid size-9 flex-none place-items-center text-muted-foreground before:absolute before:-inset-1 before:content-['']">
-              <X className="size-3.5" aria-hidden />
-            </button>
-          )}
-          <span className="chosen min-w-0 rounded-[4px] px-2.5 py-1.5 text-row leading-[1.35] [overflow-wrap:anywhere]">{said(p.body)}</span>
-        </span>
-        <small className="type-num text-detail text-muted-foreground">{when}</small>
-      </li>
-    );
-  if (tight)
-    return (
-      <li data-k={k} data-talk-person={p.name} data-tight className={`-mt-1.5 flex items-start gap-2 rounded-[4px] bg-card px-2.5 py-1 ${rise}`}>
-        <Avatar id={p.id} name={p.name} size={20} />
-        <span className="min-w-0 flex-1 text-row leading-[1.35] [overflow-wrap:anywhere]">
-          <b className="mr-1.5 text-detail font-bold" style={{ color: inkOf(colour) }}>
-            {p.name}
-          </b>
-          {said(p.body)}
-        </span>
-      </li>
-    );
+/** What somebody said: their face, their name over it, and their words, yours among them. `tight`: within seconds of the one before, a smaller face and the name beside the words, so twelve
+ *  typing at once still fit. */
+function PersonLine({ k, p, fresh, tight }: { k: string; p: NonNullable<TalkLine["person"]>; fresh: boolean; tight: boolean }) {
+  const name = p.mine ? "You" : p.name;
+  const back = p.mine && p.onTakeBack && (
+    <button type="button" data-take-back onClick={p.onTakeBack} aria-label="Take it back" className="relative -my-1 ml-auto grid size-9 flex-none place-items-center text-muted-foreground before:absolute before:-inset-1 before:content-['']">
+      <X className="size-3.5" aria-hidden />
+    </button>
+  );
   return (
-    <li data-k={k} data-talk-person={p.name} className={`flex items-start gap-2.5 rounded-[4px] bg-card px-2.5 py-2 ${rise}`}>
-      <Avatar id={p.id} name={p.name} size={32} />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-baseline gap-2 text-detail font-bold leading-none" style={{ color: inkOf(colour) }}>
-          {p.name}
-          <span className="type-num text-detail text-muted-foreground">{when}</span>
-        </span>
-        <span className="mt-1 block text-row leading-[1.3] [overflow-wrap:anywhere]">{said(p.body)}</span>
+    <li data-k={k} data-talk-person={p.name} data-chat-mine={p.mine || undefined} data-tight={tight || undefined} className={`flex items-start gap-2.5 ${tight ? "-mt-1" : ""} ${fresh ? RISE : ""}`}>
+      <span className="grid w-8 flex-none justify-items-center">
+        <Avatar id={p.id} name={p.name} size={tight ? 20 : 32} />
       </span>
+      <span className="min-w-0 flex-1 text-body leading-snug [overflow-wrap:anywhere]">
+        {tight ? (
+          <b className="mr-1.5 text-detail font-semibold text-muted-foreground">{name}</b>
+        ) : (
+          <small className="block text-detail font-semibold leading-tight text-muted-foreground">
+            {name}
+            {p.note && <span className="font-normal">, {p.note}</span>}
+          </small>
+        )}
+        {said(p.body)}
+        {tight && p.note && <small className="ml-1.5 text-detail text-muted-foreground">{p.note}</small>}
+      </span>
+      {back}
     </li>
   );
 }
 
-/** A comment. `two`: no more than two lines of it, on its own under your friends' words, so it says whose it is (the cold read took it for
- *  one of theirs). A tap opens it: whole, with the way to answer it on Reddit. */
-const Comment = memo(function Comment({ c, text, cover, fresh, two, open, onOpen }: { c: RedditComment; fresh?: boolean; two?: boolean; open: boolean; onOpen: (id: string) => void } & Words) {
+/** About how many letters of a comment's three lines there are at the narrowest: over it, and it's measured. */
+const LONG = 90;
+/** One of Reddit's. `few`: with people talking, no more than three lines of it, the rest a tap on More away. A tap anywhere else on it puts your face on it, by any friend's (`hint`: the newest has
+ *  the sign for that); where there's nobody to see one, it opens what can be done with it. */
+const Comment = memo(function Comment({ c, text, cover, fresh, few, open, onOpen, theirs, on, hint, put }: { c: RedditComment; fresh?: boolean; few?: boolean; open: boolean; onOpen: (id: string) => void; theirs: { id: string; name: string }[]; on: { id: string; name: string } | null; hint: boolean; put: TalkFaces["put"] | null } & Words) {
   const down = useContext(TakeDown);
-  return (
-    <div data-reddit-id={c.id} data-reddit-sub={c.sub} data-reddit-at={c.at} onClick={() => onOpen(c.id)} className={`flex flex-none gap-2 ${fresh ? "motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both]" : ""}`}>
-      <Dot sub={c.sub} className="mt-1.5" />
-      <span className="min-w-0 flex-1 text-body-small leading-[1.4] text-foreground/75 [overflow-wrap:anywhere]">
-        <span className={two && !open ? "line-clamp-2" : ""}>
-          {two && <span className="mr-1.5 text-detail text-muted-foreground">Reddit</span>}
-          <RedditBody body={plain(c.body)} text={text} cover={cover} />
+  const { of, team } = useContext(Dots);
+  const box = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState(false);
+  const clamp = !!few && !open;
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && clamp && c.body.length > LONG) setCut(el.scrollHeight > el.clientHeight + 2);
+  }, [clamp, c.body]);
+  const many = theirs.length > 2;
+  const faces = (
+    <>
+      {theirs.map((w) => (
+        <span key={w.id} className="flex-none">
+          <Avatar id={w.id} name={w.name} size={26} />
         </span>
-        <a
-          href={c.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-reddit-out
-          onClick={(e) => e.stopPropagation()}
-          className={open ? "mt-1 flex h-11 items-center text-detail font-bold text-foreground underline underline-offset-[3px]" : "sr-only focus:not-sr-only"}
-        >
-          Upvote or reply on Reddit
-        </a>
-        {open && down && (
-          <button
-            type="button"
-            data-take-down={c.id}
-            onClick={(e) => {
-              e.stopPropagation();
-              down(c.id);
-            }}
-            className="-mt-1 flex h-11 items-center text-detail font-bold text-foreground underline underline-offset-[3px]"
-          >
-            Take it down
-          </button>
-        )}
-      </span>
-      {c.score >= 5 && (
-        <span data-reddit-votes={c.score} className="type-num flex flex-none items-center gap-0.5 self-start pt-1 text-detail text-muted-foreground">
-          <svg viewBox="0 0 10 10" aria-hidden className="size-[9px] fill-current">
-            <path d="M5 1.5 9.2 8.2H.8z" />
-          </svg>
-          {c.score.toLocaleString("en-US")}
-          <span className="sr-only"> upvotes</span>
+      ))}
+      {on && (
+        <span className="tk-on flex-none">
+          <Avatar id={on.id} name={on.name} size={26} />
         </span>
       )}
+    </>
+  );
+  const tap = put ? () => put(c, !on) : () => onOpen(c.id);
+  return (
+    <div data-reddit-id={c.id} data-reddit-sub={c.sub} data-reddit-at={c.at} className={`flex flex-none items-start ${fresh ? "motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both]" : ""}`}>
+      <div onClick={tap} className="nd-press -my-[9px] flex min-h-11 min-w-0 flex-1 items-start gap-2.5 rounded-[3px] py-[9px] pl-1.5">
+        <span className="mt-0.5 flex-none">
+          <RedditMark size={20} on={of(c.sub)} edge={team(c.sub)} />
+        </span>
+        <span className="min-w-0 flex-1 text-body leading-snug text-[color-mix(in_oklab,var(--foreground)_80%,var(--background))] [overflow-wrap:anywhere]">
+          <span ref={box} className={clamp ? "line-clamp-3" : ""}>
+            <RedditBody body={plain(c.body)} text={text} cover={cover} />
+          </span>
+          {few && c.body.length > LONG && (cut || open) && (
+            <button
+              type="button"
+              data-reddit-more
+              aria-expanded={open}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen(c.id);
+              }}
+              className="relative block h-7 text-detail font-bold text-muted-foreground before:absolute before:-inset-x-2 before:-inset-y-2 before:content-['']"
+            >
+              {open ? "Less" : "More"}
+            </button>
+          )}
+          {many && <span className="mt-1 flex gap-1 overflow-x-auto [scrollbar-width:none]">{faces}</span>}
+          {open && down && (
+            <button
+              type="button"
+              data-take-down={c.id}
+              onClick={(e) => {
+                e.stopPropagation();
+                down(c.id);
+              }}
+              className="flex h-11 items-center text-detail font-bold text-foreground underline underline-offset-[3px]"
+            >
+              Take it down
+            </button>
+          )}
+        </span>
+        {put && !many && (
+          <button
+            type="button"
+            data-face={on ? "on" : "off"}
+            aria-pressed={!!on}
+            aria-label={on ? "Take your face off it" : "Put your face on it"}
+            onClick={(e) => {
+              e.stopPropagation();
+              tap();
+            }}
+            className={`-my-0.5 flex flex-none gap-1 ${theirs.length || on || hint ? "" : "sr-only"}`}
+          >
+            {faces}
+            {hint && !on && <SmilePlus className="mt-0.5 size-[22px] text-muted-foreground" strokeWidth={1.75} aria-hidden />}
+          </button>
+        )}
+      </div>
+      <a
+        href={c.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-reddit-out
+        data-reddit-votes={c.score >= 5 ? c.score : undefined}
+        aria-label={`${c.score >= 5 ? `${c.score.toLocaleString("en-US")} votes. ` : ""}Open it on Reddit`}
+        className="type-num -my-[9px] flex h-11 w-12 flex-none items-start justify-end gap-px pt-[13px] text-detail text-muted-foreground"
+      >
+        <ArrowUp className={`size-3 ${c.score >= 5 ? "" : "opacity-60"}`} strokeWidth={2.5} aria-hidden />
+        {c.score >= 5 && short(c.score)}
+      </a>
     </div>
   );
   // (The list's drawn with every tick of the clock, and each read brings the same comments as new things: the same words are left alone.)
-}, (a, b) => a.c.id === b.c.id && a.c.score === b.c.score && a.c.body === b.c.body && a.text === b.text && a.cover === b.cover && a.two === b.two && a.open === b.open && a.onOpen === b.onOpen);
+}, (a, b) => a.c.id === b.c.id && a.c.score === b.c.score && a.c.body === b.c.body && a.text === b.text && a.cover === b.cover && a.few === b.few && a.open === b.open && a.onOpen === b.onOpen && a.on === b.on && a.hint === b.hint && a.put === b.put && a.theirs === b.theirs);
+/** "402", "12k": its column holds four of them. */
+const short = (n: number) => (n < 1000 ? String(n) : n < 10_000 ? `${(Math.floor(n / 100) / 10).toFixed(1).replace(/\.0$/, "")}k` : `${Math.floor(n / 1000)}k`);
+const NO_FACES: { id: string; name: string }[] = [];
 
-/** The best of a stretch shown first... */
+/** The best of what was left out shown first... */
 const FIRST = 6;
 
-/** A stretch of Reddit's under somebody's words: how many, and one of them. A tap opens it in place, six of it first, then all of it, a read's
- *  worth at a time. */
-function StretchRow({ s, reddit, off, open, onToggle, ...words }: { s: Stretch; reddit: TalkReddit; off: string[]; open: boolean; onToggle: () => void } & Words) {
+/** What was left out of Reddit's, in a line with its number. A tap opens it in place, six of it first, then all of it, a read's worth at a time. */
+function LeftRow({ left: s, alone, reddit, off, open, onToggle, draw }: { left: Left; /** Nothing of Reddit's own is showing over it. */ alone: boolean; reddit: TalkReddit; off: string[]; open: boolean; onToggle: () => void; draw: (c: Placed) => React.ReactNode }) {
   const mine = useContext(Dots).mine;
-  const [held, setHeld] = useState<string | null>(null);
-  const hold = useCallback((id: string) => setHeld((x) => (x === id ? null : id)), []);
   // All of it, as far as it's been read (`to`, the thread's own time); null: the best of it alone.
   const [whole, setWhole] = useState<{ cs: Placed[]; to: number } | null>(null);
   const [state, setState] = useState<"reading" | "failed" | null>(null);
   const to = Math.min(s.to, reddit.end);
-  const counted = reddit.count(s.from, to);
-  const count: Count = { ...counted, n: Math.max(counted.n, s.cs.length) };
-  const one = standsFor(s.cs, mine)!;
-  if (!open)
-    return (
-      <li data-k={s.key}>
-        <button
-          type="button"
-          data-talk-stretch={count.n}
-          aria-expanded={false}
-          onClick={onToggle}
-          className="nd-press relative flex h-7 w-full items-center gap-2 text-left text-detail before:absolute before:-inset-y-2 before:inset-x-0 before:content-['']"
-        >
-          <Dot sub={one.sub} className="opacity-60" />
-          {(count.n > 1 || count.more) && <span className="flex-none text-muted-foreground">{countWords(count)} from Reddit</span>}
-          <span className="min-w-0 flex-1 truncate text-foreground/75">
-            <OneLine body={one.body} {...words} />
-          </span>
-          <ChevronRight className="size-3.5 flex-none text-muted-foreground" aria-hidden />
-        </button>
-      </li>
-    );
+  const count = s.count;
+  const word = `${countWords(count)} more${alone ? " from Reddit" : ""}`;
+  const button = (
+    <button type="button" data-talk-stretch={count.n} aria-expanded={open} onClick={onToggle} className="nd-press -my-3 flex h-11 items-center gap-1.5 rounded-[3px] pl-9 pr-3 text-body-small text-muted-foreground">
+      {word}
+      {open ? <ChevronUp className="size-4" aria-hidden /> : <ChevronDown className="size-4" aria-hidden />}
+    </button>
+  );
+  if (!open) return <li data-k={s.key}>{button}</li>;
   // Its end on the thread's own clock: the last of what's here at least (live, an ad break has put your clock behind the thread's).
-  const end = Math.max(reddit.momentOf(to), s.cs[s.cs.length - 1].at + 1);
+  const end = Math.max(reddit.momentOf(to), (s.cs[s.cs.length - 1]?.at ?? 0) + 1);
   const known = whole ? [...new Map([...s.cs, ...whole.cs].map((c) => [c.id, c])).values()].filter((c) => c.at < whole.to).sort((a, b) => a.at - b.at) : topOf(s.cs, FIRST, mine);
   const more = whole ? whole.to < end : count.n > known.length;
-  const done = !!whole && !more;
   const readOn = async () => {
-    const from = whole?.to ?? s.cs[0].at;
+    const from = whole?.to ?? s.cs[0]?.at ?? reddit.momentOf(s.from);
     const win = readNext(from, end, (a, b) => reddit.count(Math.max(s.from, reddit.placeOf(a)), Math.min(to, reddit.placeOf(b))).n);
     const here = s.cs.filter((c) => c.at >= win.from && c.at < win.to);
     let got: Placed[] = [];
@@ -279,7 +287,9 @@ function StretchRow({ s, reddit, off, open, onToggle, ...words }: { s: Stretch; 
     if (here.length < reddit.count(Math.max(s.from, reddit.placeOf(win.from)), Math.min(to, reddit.placeOf(win.to))).n) {
       setState("reading");
       try {
-        got = (await reddit.read(win)).map((c) => ({ ...c, place: reddit.placeOf(c.at) })).filter((c) => c.at >= win.from && c.at < win.to && c.place >= s.from && c.place < to && c.score > -3 && !off.includes(c.sub.toLowerCase()));
+        got = (await reddit.read(win))
+          .map((c) => ({ ...c, place: reddit.placeOf(c.at) }))
+          .filter((c) => c.at >= win.from && c.at < win.to && c.place >= s.from && c.place < to && c.score > -3 && !s.shown.has(c.id) && !off.includes(c.sub.toLowerCase()));
       } catch {
         setState("failed");
         return;
@@ -290,16 +300,11 @@ function StretchRow({ s, reddit, off, open, onToggle, ...words }: { s: Stretch; 
   };
   return (
     <li data-k={s.key} data-talk-stretch-open={known.length}>
-      <button type="button" aria-expanded onClick={onToggle} className="flex h-11 w-full items-center gap-2 text-detail font-bold text-muted-foreground">
-        {whole || known.length >= count.n ? `${countWords(done ? { n: known.length, more: false } : count)} from Reddit` : `${known.length} of ${countWords(count)} from Reddit`}
-        <ChevronUp className="ml-auto size-4" aria-hidden />
-      </button>
-      <div className="flex flex-col gap-2.5">
-        {known.map((c) => (
-          <Comment key={c.id} c={c} {...words} open={held === c.id} onOpen={hold} />
-        ))}
+      {button}
+      <div className="mt-2.5 flex flex-col gap-2.5">
+        {known.map(draw)}
         {more && (
-          <button type="button" data-talk-all disabled={state === "reading"} onClick={readOn} className="flex h-11 items-center gap-2 self-start text-detail font-bold">
+          <button type="button" data-talk-all disabled={state === "reading"} onClick={readOn} className="-my-1.5 flex h-11 items-center gap-2 self-start pl-9 text-body-small font-bold">
             {state === "reading" && <Loader className="size-3.5 motion-safe:animate-spin" aria-hidden />}
             <span className="underline underline-offset-[3px]">{state === "failed" ? "Reddit didn't answer. Try again" : whole ? "See more" : `See all ${countWords(count)}`}</span>
           </button>
@@ -350,22 +355,18 @@ function useQuiet(here: number, last: { key: string; place: number; fresh: boole
   return isQuiet(here, last?.place ?? null, now - came.wall);
 }
 
-/** How much of Reddit: a word on the talk's edge, and the way to its threads. */
-function AmountWord({ amount, none, open, onOpen }: { amount: (typeof AMOUNTS)[number]["k"]; none: boolean; open: boolean; onOpen: () => void }) {
+/** Whether anything of Reddit's is heard here: how much you've said, and every thread here switched off is off. */
+export function useRedditOn(threads: PanelThread[]) {
+  const [amount] = useAmount();
+  const [silenced] = useSilenced();
+  return amount !== "off" && !(threads.length > 0 && threads.every((t) => silenced.includes(t.sub.toLowerCase())));
+}
+/** Reddit at the foot, beside the box you type in: whose, how much, and the way to another thread. Lit while you hear it, as in a room (play/room/foot.tsx FromFans). */
+export function RedditButton({ threads, open, onOpen }: { threads: PanelThread[]; open: boolean; onOpen: () => void }) {
+  const on = useRedditOn(threads);
   return (
-    <button
-      type="button"
-      data-talk-reddit={amount}
-      aria-expanded={open}
-      aria-haspopup="dialog"
-      onClick={onOpen}
-      className="nd-press relative z-[6] ml-auto flex h-10 flex-none items-center gap-1.5 pl-2 text-detail font-bold text-muted-foreground before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-['']"
-    >
-      {/* (Its room is who's here's, on the narrowest phones: the word after it says the same.) */}
-      <i aria-hidden className={`size-1.5 rounded-full max-[359px]:hidden ${amount === "off" || none ? "bg-edge" : "bg-[#ff4500]"}`} />
-      Reddit {/* (With none, the talk's foot says so, and has the way to add one.) */}
-      {!none && <span className="text-foreground">{AMOUNTS.find((x) => x.k === amount)!.word.toLowerCase()}</span>}
-      <ChevronDown className="size-4" aria-hidden />
+    <button type="button" data-talk-reddit={on ? "on" : "off"} aria-expanded={open} aria-haspopup="dialog" aria-label={`Reddit, ${on ? "on" : "off"}. Whose, and how much`} onClick={onOpen} className="nd-press grid size-12 flex-none place-items-center rounded-full">
+      {on ? <RedditMark size={32} on="#ff4500" /> : <RedditMark size={32} on="var(--card)" ink="var(--muted-foreground)" />}
     </button>
   );
 }
@@ -385,14 +386,15 @@ export function Talk({
   list,
   text,
   cover,
-  left,
+  faces = null,
+  panel,
+  setPanel,
   empty,
   over,
   hidden = false,
   still = false,
   attrs,
   finder,
-  onPanel,
 }: {
   lines: TalkLine[];
   /** Your moment, as a place. */
@@ -400,8 +402,11 @@ export function Talk({
   reddit: TalkReddit;
   pane: React.RefObject<HTMLDivElement | null>;
   list: React.RefObject<HTMLOListElement | null>;
-  /** On the talk's edge, across from Reddit's word. */
-  left?: React.ReactNode;
+  /** Whose face is on which of Reddit's. Null: nobody's to put one on, or see it. */
+  faces?: TalkFaces | null;
+  /** Reddit's panel, opened from the foot (RedditButton): its page, or the finding of another thread. */
+  panel: "main" | "find" | null;
+  setPanel: (x: "main" | "find" | null) => void;
   /** What's said with nothing in it, and nothing on its way. */
   empty?: React.ReactNode;
   /** Over the talk (a call that asks). */
@@ -415,22 +420,16 @@ export function Talk({
   /** Finding another thread, in Reddit's panel. Null for somebody who adds none here (a guest, by a friend's letters): then with no thread there's nothing said
    *  of Reddit at all. */
   finder: Finder | null;
-  onPanel?: (open: boolean) => void;
 } & Words) {
   const [amount, setAmount] = useAmount();
   const [silenced] = useSilenced();
   // Every thread here switched off: Reddit's off, for as long as that's so.
   const allOff = reddit.threads.length > 0 && reddit.threads.every((t) => silenced.includes(t.sub.toLowerCase()));
-  const [panel, setPanel] = useState<"main" | "find" | null>(null);
-  const openPanel = (x: "main" | "find" | null) => {
-    setPanel(x);
-    onPanel?.(x != null);
-  };
   const inks = JSON.stringify(reddit.tints ?? {});
   const mine = reddit.mine ?? null;
   const dots = useMemo(() => {
     const of = JSON.parse(inks) as Record<string, string | null>;
-    return { of: (s: string) => (of[s.toLowerCase()] ? `color-mix(in oklab, #${of[s.toLowerCase()]} 68%, white)` : ORANGE), mine };
+    return { of: (s: string) => (of[s.toLowerCase()] ? `#${of[s.toLowerCase()]}` : ORANGE), team: (s: string) => !!of[s.toLowerCase()], mine };
   }, [inks, mine]);
   const words: Words = { text, cover };
 
@@ -460,7 +459,8 @@ export function Talk({
   }, []);
 
   const said = amount === "off" ? NONE : reddit.said;
-  const placed = lines.map((l) => ({ key: l.key, place: l.place, when: l.when, fresh: l.fresh, person: !!l.person, of: l }));
+  const placed = lines.map((l) => ({ key: l.key, place: l.place, fresh: l.fresh, person: !!l.person, of: l }));
+  const on = amount !== "off" && !allOff;
   const people = lines.filter((l) => l.person);
   const latest = people[people.length - 1] ?? null;
   const quiet = useQuiet(here, latest && { key: latest.key, place: latest.place, fresh: latest.fresh });
@@ -492,6 +492,16 @@ export function Talk({
     for (const row of el?.querySelectorAll<HTMLElement>("[data-k]") ?? []) m.set(row.dataset.k!, row.offsetTop - el!.scrollTop);
     tops.current = m;
   }, [list]);
+  // At the newest, a line that would be cut across at the top isn't there till there's room for it. Read back, everything is.
+  const whole = useCallback(() => {
+    const el = list.current;
+    if (!el) return;
+    const top = pinned.current ? el.scrollTop : -1;
+    for (const row of el.children as Iterable<HTMLElement>) {
+      const cut = top > 0 && row.offsetTop < top && row.offsetTop + row.offsetHeight > top && row.offsetHeight < el.clientHeight / 2;
+      if (cut !== (row.style.visibility === "hidden")) row.style.setProperty("visibility", cut ? "hidden" : "");
+    }
+  }, [list]);
   const look = useCallback(() => {
     const el = list.current;
     if (!el) return;
@@ -501,6 +511,7 @@ export function Talk({
     topWas.current = el.scrollTop;
     tell();
     mark();
+    whole();
     const box = el.getBoundingClientRect();
     const at = [...el.querySelectorAll<HTMLElement>("[data-talk-person]")].map((r) => r.getBoundingClientRect());
     const next = pinned.current ? { below: 0, above: false, back: false } : { back: el.scrollHeight - el.scrollTop - el.clientHeight > 90, below: at.filter((r) => r.top > box.bottom - 24).length, above: at.some((r) => r.bottom < box.top + 8) };
@@ -514,11 +525,12 @@ export function Talk({
       const [k, y] = seen.find(([key]) => key.startsWith("c:")) ?? seen[0] ?? [];
       inHand.put("read", k === undefined ? null : { k, up: el.clientHeight - y });
     }, 300);
-  }, [list, mark, tell]);
+  }, [list, mark, tell, whole]);
   const settle = useCallback(() => {
     const el = list.current;
     if (el && pinned.current && !touching.current) el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
-  }, [list]);
+    whole();
+  }, [list, whole]);
 
   // Reddit's plain lines' room, under what friends last said. They keep their two lines in the moment after someone speaks, before anyone on Reddit
   // has; it never changes with a finger on the talk.
@@ -537,7 +549,8 @@ export function Talk({
   // nothing you're reading folds or goes: it does once you're back.
   const [edge, setEdge] = useState<{ from: number; first: string | null }>({ from: Infinity, first: null });
   const from = atNow ? plainSince(placed, said, small ? Math.min(foot, 1) : foot, (c) => tallOf(c, wide), picked) : edge.from;
-  const rows = foldTalk(placed, said, from, picked);
+  const faced = useMemo(() => new Set([...(faces?.of.keys() ?? []), ...(faces?.mine ?? [])]), [faces]);
+  const rows = foldTalk(placed, said, { plainFrom: from, picked, faced, mine, count: (a, b) => reddit.count(a, Math.min(b, reddit.end)) });
   const at = (key: string | null | undefined) => (key == null ? -1 : rows.findIndex((r) => r.key === key));
   const newestOf = Math.max(0, rows.length - DRAWN);
   const backTo = at(atNow ? wasAt?.k : edge.first);
@@ -570,6 +583,9 @@ export function Talk({
     mineWas.current = mineLast;
     const el = list.current;
     if (!el || touching.current) return;
+    // Reddit's newest may be one line or two, so the room for two is kept: under everything, never as a hole in the middle of the talk.
+    const [now, spare] = [el.querySelector<HTMLElement>("[data-talk-now]"), el.querySelector<HTMLElement>("[data-talk-spare]")];
+    if (spare) spare.style.height = `${Math.max(0, TWO_LINES - (now?.offsetHeight ?? TWO_LINES))}px`;
     const line = wasOn.current && el.querySelector<HTMLElement>(`[data-k="${CSS.escape(wasOn.current.k)}"]`);
     if (line) {
       pinned.current = false;
@@ -643,53 +659,30 @@ export function Talk({
     else if (dir > 0) toNow();
   };
 
-  // (Its own thread isn't up yet, and what's said before it is here: nothing's missing.)
-  const none = reddit.ready && !reddit.threads.length && !(reddit.said.length && reddit.said[reddit.said.length - 1].place < here);
-  const on = amount !== "off" && !allOff;
   // On its way: with nothing of it here (or not drawn yet: At a few are chosen a moment after they're in), the room it will have; else a line or two under what's here already.
   const coming = on && !reddit.failed && (reddit.coming || (amount === "few" && said.length > 0 && !chosen.size));
   const comingTall = !coming ? 0 : !alone ? 20 : said.length && reddit.coming === "more" ? 60 : room;
-  const waiting = on && !coming && !reddit.failed && reddit.wait !== undefined;
+  // (When the first is, to somebody with nobody else here to read. With none at all there's nothing said of Reddit: it's whole without.)
+  const waiting = on && alone && !lines.length && !coming && !reddit.failed && reddit.wait !== undefined;
   const footEl = coming ? (
       <Coming tall={comingTall} />
     ) : waiting ? (
       <li data-talk-wait className="flex h-11 flex-none items-center gap-2 text-body-small text-muted-foreground">
         <Clock className="size-3.5 flex-none" aria-hidden />
-        {reddit.wait ? `${alone ? "First comment" : "Reddit’s first comment"} ${reddit.wait}` : alone ? "No comments yet" : "Nothing from Reddit yet"}
+        {reddit.wait ? `First comment ${reddit.wait}` : "No comments yet"}
       </li>
     ) : foot > 0 && (since || lately) ? (
-      // (Its two lines held for whoever on Reddit's next, so nothing moves as they come.)
+      // (Its lines held for whoever on Reddit's next, so nothing moves as they come.)
       small && !since && <li data-talk-now="two" aria-hidden style={{ minHeight: TWO_LINES }} className="flex-none" />
-    ) : amount !== "off" && reddit.failed ? (
-      <li data-talk-none="failed" className="flex h-11 flex-none items-center gap-2 text-body-small text-muted-foreground">
-        <Loader className="size-3.5" aria-hidden />
-        Reddit isn&rsquo;t answering. Trying again.
-      </li>
-    ) : amount !== "off" && none && finder ? (
-      <li data-talk-none="none" className="flex-none">
-        <button type="button" onClick={() => openPanel("find")} className="flex h-11 w-full items-center gap-2 text-left text-body-small text-muted-foreground">
-          <i aria-hidden className="size-1.5 flex-none rounded-full bg-edge" />
-          No Reddit thread found
-          <span className="font-bold text-foreground underline underline-offset-[3px]">Add one</span>
-        </button>
-      </li>
-    ) : amount !== "off" && allOff ? (
-      <li data-talk-none="off" className="flex-none">
-        <button type="button" onClick={() => openPanel("main")} className="flex h-11 w-full items-center gap-2 text-left text-body-small text-muted-foreground">
-          <i aria-hidden className="size-1.5 flex-none rounded-full bg-edge" />
-          {reddit.threads.length > 1 ? (reddit.threads.length === 2 ? "Both threads are off" : "Every thread is off") : `r/${reddit.threads[0].sub} is off`}
-          <span className="font-bold text-foreground underline underline-offset-[3px]">Turn on</span>
-        </button>
-      </li>
     ) : null;
+
+  const draw = (c: Placed, o: { fresh?: boolean; hint?: boolean } = {}) => (
+    <Comment c={c} {...words} fresh={o.fresh} few={!alone} open={held === c.id} onOpen={hold} theirs={faces?.of.get(c.id) ?? NO_FACES} on={faces?.mine.has(c.id) ? faces.you : null} hint={!!o.hint && !!faces} put={faces?.put ?? null} />
+  );
 
   return (
     <Dots.Provider value={dots}>
       <div ref={pane} style={{ flex: "1 1 0" }} className="relative flex min-h-0 flex-col">
-        <div data-talk-head className="flex h-10 flex-none items-center gap-2 px-4">
-          {left}
-          {(finder || !none) && <AmountWord amount={allOff ? "off" : amount} none={none && amount !== "off"} open={panel != null} onOpen={() => openPanel("main")} />}
-        </div>
         {/* What friends say, said once to a screen reader; Reddit's lines never interrupt it. */}
         <p aria-live="polite" data-talk-said className="sr-only">
           {!hidden && latest?.fresh && !latest.person!.mine && typeof latest.person!.body === "string" ? `${latest.person!.name}: ${latest.person!.body}` : ""}
@@ -704,21 +697,22 @@ export function Talk({
             onTouchEnd={lift}
             onTouchCancel={lift}
             aria-label="Chat"
-            className="relative flex h-full flex-col gap-2.5 overflow-y-auto overscroll-contain px-4 pb-2 [overflow-anchor:none] [&>:first-child]:mt-auto"
+            className="relative flex h-full flex-col gap-2.5 overflow-y-auto overscroll-contain px-3 py-2.5 [overflow-anchor:none] [scrollbar-width:none] [&>:first-child]:mt-auto"
           >
             {on && reddit.earlier && said.length > 0 && start === 0 && <Coming top tall={said.length < 6 ? room / 2 : 90} />}
             {drawn.map((r, i) =>
               r.said ? (
-                <li key={r.key} data-k={r.key} data-talk-now={r.key !== newest ? undefined : small ? "two" : "plain"} style={small && r.key === newest ? { minHeight: TWO_LINES } : undefined} className="flex-none">
-                  <Comment c={r.said} {...words} fresh={settled && i >= drawn.length - 3} two={small && r.key === newest} open={held === r.said.id} onOpen={hold} />
+                <li key={r.key} data-k={r.key} data-talk-now={r.key !== newest ? undefined : small ? "two" : "plain"} className="flex-none">
+                  {draw(r.said, { fresh: settled && i >= drawn.length - 3, hint: r.key === newest })}
                 </li>
-              ) : r.stretch ? (
-                <StretchRow
+              ) : r.left ? (
+                <LeftRow
                   key={r.key}
-                  s={r.stretch}
+                  left={r.left}
+                  alone={!drawn[i - 1]?.said}
                   reddit={reddit}
                   off={silenced}
-                  {...words}
+                  draw={(c) => <div key={c.id}>{draw(c)}</div>}
                   open={openAt === r.key}
                   onToggle={() => {
                     pinned.current = false;
@@ -727,7 +721,7 @@ export function Talk({
                   }}
                 />
               ) : r.line.of.person ? (
-                <PersonLine key={r.key} k={r.key} p={r.line.of.person} when={r.line.when} fresh={r.line.fresh} tight={r.tight} />
+                <PersonLine key={r.key} k={r.key} p={r.line.of.person} fresh={r.line.fresh} tight={r.tight} />
               ) : (
                 <li key={r.key} data-k={r.key}>
                   <ul className="flex flex-col gap-2.5">{r.line.of.node}</ul>
@@ -736,6 +730,7 @@ export function Talk({
             )}
             {!rows.length && !since && !coming && !waiting && empty}
             {footEl}
+            {small && since && <li data-talk-spare aria-hidden className="-mt-2.5 flex-none" />}
           </ol>
           {(away.below > 0 || away.above || away.back) && (
             <div className="absolute inset-x-0 bottom-2 z-[2] flex justify-center">
@@ -764,7 +759,7 @@ export function Talk({
             dotOf={dots.of}
             finder={finder}
             start={panel}
-            onClose={() => openPanel(null)}
+            onClose={() => setPanel(null)}
           />
         )}
         {over}

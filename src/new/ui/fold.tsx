@@ -1,52 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ChevronDown, CircleHelp, Check, Gamepad2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronDown, CircleHelp, Check } from "lucide-react";
 import type { CallLineStatus } from "./live-chat";
 
 export { gameMark, markGames } from "./game-mark";
 
-// The live views' folding (docs/PLAN-watch-along-split.md W2), one part for a show's watch along and a sport's live view: every card
-// and call in the top folds to one line (its mark, one fact, your place, a chevron) unless it's waiting on you or just changed.
-// The rules: a call waiting on you opens full, outlined; a card that just changed says so on its line (a light sweeps it, the
-// points count up, "+5" floats off, its chip pops), then opens itself for 8 s with the change marked and a line draining, and
-// folds; one card opens itself at a time, and nothing opens itself over a call waiting on you (the change says itself on its line).
-// Whatever you open or fold yourself stays so for the night. Four games or more are one line of their own (FoldGroup), opened by a tap. Folding moves only the top: the chat's pane never changes size.
+// A card or a call that folds to one line (its mark, one fact, your place, a chevron) unless it's waiting on you or just changed: one that has says so on its line (a light
+// sweeps it, the points count up, "+5" floats off, its chip pops).
 // Reduced motion: it all simply switches.
 
-/** How long a card that just changed stays open by itself, and how long its line says the change. */
-export const AUTO_MS = 8000;
-const SAID_MS = 30_000;
-/** The line plays the change first (sweep, count, chip), then the card opens. */
-const LINE_MS = 1150;
-const KEY = "gys-folds";
 const still = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** What changed on a card: `key` is new each time it changes; `line` replaces the card's fact for a while ("Linnea +5 · Reward"),
  *  `chip` its place ("Now 1st", white: Score it is the screen's one yellow), `plus` floats off ("+5"), and the points count from
  *  `from` to `to`. `arrived`: a card new since the last read opens itself too (a call you just made: decision 36). */
 export type FoldChange = { key: string; line?: string | null; chip?: string | null; plus?: string | null; from?: number | null; to?: number | null; arrived?: boolean };
-/** `waiting`: a call waiting on you (open, outlined; nothing opens itself over it). `first`: open until you fold it (the cast card
- *  for a watcher with no games). */
-export type FoldItem = { id: string; waiting?: boolean; first?: boolean; change?: FoldChange | null };
-
-// What you opened or folded yourself, for the night (the last few nights kept, so another night starts fresh).
-type Kept = { night: string; open: Record<string, boolean> }[];
-function readKept(night: string): Record<string, boolean> {
-  try {
-    return (JSON.parse(localStorage.getItem(KEY) ?? "[]") as Kept).find((k) => k.night === night)?.open ?? {};
-  } catch {
-    return {};
-  }
-}
-function writeKept(night: string, open: Record<string, boolean>) {
-  try {
-    const all = (JSON.parse(localStorage.getItem(KEY) ?? "[]") as Kept).filter((k) => k.night !== night);
-    localStorage.setItem(KEY, JSON.stringify([{ night, open }, ...all].slice(0, 4)));
-  } catch {
-    // A private window: your say lasts the visit.
-  }
-}
 
 export interface Folds {
   isOpen: (id: string) => boolean;
@@ -60,76 +29,6 @@ export interface Folds {
   /** This card opened itself and is draining (the opened card marks the change: "Just now"). */
   auto: (id: string) => boolean;
   waiting: (id: string) => boolean;
-}
-
-/**
- * The top's folding, for one night (`night`: the episode or the game). `items` in the order they stack; each change to an item's
- * `change.key` after the first read is a change. A waiting item you haven't folded is open; the rest are folded unless they just
- * changed or you opened them.
- */
-export function useFolds(night: string, items: FoldItem[]): Folds {
-  const [mine, setMine] = useState<{ night: string; open: Record<string, boolean> }>(() => ({ night, open: readKept(night) }));
-  const kept = mine.night === night ? mine.open : readKept(night);
-  if (mine.night !== night) setMine({ night, open: kept });
-  const [auto, setAuto] = useState<{ id: string; phase: "line" | "open" } | null>(null);
-  const [said, setSaid] = useState<Record<string, FoldChange & { n: number; until: number }>>({});
-  const seen = useRef<Map<string, string | null> | null>(null);
-  const n = useRef(0);
-  const waitingIds = new Set(items.filter((i) => i.waiting).map((i) => i.id));
-  const firstIds = new Set(items.filter((i) => i.first).map((i) => i.id));
-  const callOpen = items.some((i) => i.waiting && kept[i.id] !== false);
-  const sig = items.map((i) => `${i.id}=${i.change?.key ?? ""}`).join("|");
-  useEffect(() => {
-    const before = seen.current;
-    seen.current = new Map(items.map((i) => [i.id, i.change?.key ?? null]));
-    // The first read, and a card that's only just arrived, aren't changes (unless it says it `arrived`: a call you just made).
-    if (!before) return;
-    const fresh = items.filter((i) => i.change && (before.has(i.id) ? before.get(i.id) !== i.change.key : !!i.change.arrived));
-    if (!fresh.length) return;
-    const now = Date.now();
-    setSaid((s) => {
-      const x = { ...s };
-      for (const i of fresh) x[i.id] = { ...i.change!, n: ++n.current, until: now + SAID_MS };
-      return x;
-    });
-    // One opens itself, never over a call waiting on you, never one you've opened or folded yourself.
-    const pick = fresh.find((i) => kept[i.id] === undefined && !i.waiting);
-    if (pick && !callOpen) setAuto((a) => a ?? { id: pick.id, phase: still() ? "open" : "line" });
-    // Only a change in the items' changes: the rest is read as it stands.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig]);
-  // The line plays, the card opens, it drains, it folds.
-  useEffect(() => {
-    if (!auto) return;
-    const t = setTimeout(() => setAuto(auto.phase === "line" ? { ...auto, phase: "open" } : null), auto.phase === "line" ? LINE_MS : AUTO_MS);
-    return () => clearTimeout(t);
-  }, [auto]);
-  // A call comes to wait on you: what opened itself folds, so the call's in view.
-  if (auto && callOpen) setAuto(null);
-  // A line says its change for a while, then its fact again.
-  const nextEnd = Math.min(Infinity, ...Object.values(said).map((s) => s.until));
-  useEffect(() => {
-    if (!Number.isFinite(nextEnd)) return;
-    const t = setTimeout(() => setSaid((s) => Object.fromEntries(Object.entries(s).filter(([, v]) => v.until > Date.now()))), Math.max(0, nextEnd - Date.now()) + 50);
-    return () => clearTimeout(t);
-  }, [nextEnd]);
-  const isOpen = (id: string) => kept[id] ?? (waitingIds.has(id) || firstIds.has(id) || (auto?.id === id && auto.phase === "open"));
-  const say = (id: string, to: boolean, forget: string[] = []) => {
-    const open = { ...kept, [id]: to };
-    for (const x of forget) delete open[x];
-    setMine({ night, open });
-    writeKept(night, open);
-    if (auto && (auto.id === id || forget.includes(auto.id))) setAuto(null);
-  };
-  return {
-    isOpen,
-    toggle: (id) => say(id, !isOpen(id)),
-    toggleGroup: (id, inside) => say(id, !isOpen(id), isOpen(id) ? inside : []),
-    open: (id) => kept[id] !== true && say(id, true),
-    said: (id) => said[id] ?? null,
-    auto: (id) => auto?.id === id && auto.phase === "open" && kept[id] === undefined,
-    waiting: (id) => waitingIds.has(id),
-  };
 }
 
 /** A number counting from one value to another as a change lands (eased, 700 ms); still, it's simply the new one. */
@@ -222,51 +121,6 @@ export function FoldCard({ id, folds, line, folded, outline = false, children, a
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-/** Your games fold into one line from here up: fewer are a line each, as short as the line that would hold them. */
-const GROUP_FROM = 4;
-const GROUP = "games";
-
-/**
- * Your games in a live view, as one line once there are several ("10 games" over their names; the user, 2026-12-15: "a games expander
- * so we don't have a ton of game cluttering the view"). A tap opens the list under it and it stays so for the night. Folded, it
- * speaks for them: a game that moves says so on this line (the sweep, "Outlast · Linnea +5", its new place), then that game's card
- * opens itself beneath for its 8 s and goes; several at once say how many.
- */
-export function FoldGroup({ folds, items }: { folds: Folds; items: { id: string; name: string; el: React.ReactNode }[] }) {
-  if (items.length < GROUP_FROM) return <>{items.map((i) => i.el)}</>;
-  const open = folds.isOpen(GROUP);
-  const moved = open ? [] : items.flatMap((i) => { const s = folds.said(i.id); return s ? [{ name: i.name, s }] : []; });
-  const last = moved.length ? moved.reduce((a, b) => (b.s.n > a.s.n ? b : a)) : null;
-  const what = last && (last.s.line ?? last.s.plus);
-  const said = !last ? null : moved.length > 1 ? { key: "", n: last.s.n, line: `${moved.length} games moved` } : { key: "", n: last.s.n, line: what ? `${last.name} · ${what}` : last.name, chip: last.s.chip, plus: last.s.plus };
-  return (
-    <div data-fold-games={open ? "1" : "0"} className="flex flex-col [&_[data-fold]]:!animate-none">
-      <FoldLine
-        mark={
-          <FoldMark color="var(--color-secondary)">
-            <Gamepad2 className="text-foreground" />
-          </FoldMark>
-        }
-        name={`${items.length} games`}
-        fact={open ? "" : items.map((i) => i.name).join(" · ")}
-        said={said}
-        open={open}
-        onOpen={() => folds.toggleGroup(GROUP, items.map((i) => i.id))}
-      />
-      {items.map((i) => {
-        const shown = open || folds.isOpen(i.id);
-        return (
-          <div key={i.id} data-fold-in={shown ? "1" : "0"} inert={!shown} aria-hidden={!shown || undefined} className={`grid transition-[grid-template-rows,opacity] duration-[340ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"}`} style={{ gridTemplateRows: shown ? "1fr" : "0fr" }}>
-            <div className="min-h-0 overflow-hidden">
-              <div className="pt-1.5">{i.el}</div>
-            </div>
-          </div>
-        );
-      })}
     </div>
   );
 }

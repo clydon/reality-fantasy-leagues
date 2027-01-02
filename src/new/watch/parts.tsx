@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FastForward, Pause, Pencil, Play, X } from "lucide-react";
 import { Avatar } from "../ui/bars";
 import { isBotSeat } from "../ui/bot-seats";
+import { Glass } from "../sip/glass";
 import { FitFirst, FitLine } from "../ui/fit-line";
 
 export const RING = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
@@ -19,7 +20,7 @@ export const Forward = ({ className = "size-[17px]" }: { className?: string }) =
 /** More faces than there's room for: one line, slid along, the last cut by the edge. */
 const SLIDE = "flex min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-width:none]";
 /** Who's with you, in the line under what's on: their faces, then the one thing worth saying about them, the fullest way there's room for. More than a few, and it's their faces. */
-export function With({ who, words }: { who: Who[]; words: string[] }) {
+export function With({ who, words, signal = false }: { who: Who[]; words: string[]; /** What's said is that there's none, or that something's waiting for it. */ signal?: boolean }) {
   if (who.length > 3)
     return (
       <span data-slides className={`-mr-2.5 mt-1 h-5 gap-1.5 self-stretch ${SLIDE}`}>
@@ -29,7 +30,7 @@ export function With({ who, words }: { who: Who[]; words: string[] }) {
   return (
     <span className="mt-1 flex h-5 min-w-0 items-center gap-1.5 self-stretch">
       {who.map((w) => <Face key={w.id} w={w} size={20} />)}
-      <span data-with-words className="min-w-0 flex-1 text-detail text-muted-foreground"><FitFirst>{words}</FitFirst></span>
+      <span data-with-words data-signal={signal || undefined} className={`min-w-0 flex-1 text-detail ${signal ? "font-semibold text-foreground" : "text-muted-foreground"}`}><FitFirst>{words}</FitFirst></span>
     </span>
   );
 }
@@ -109,9 +110,9 @@ export function Stopped({ title, by, time, word = "Paused", go = "Watch", under,
           <button type="button" aria-label="Leave the watch along" onClick={onLeave} className="nd-press pointer-events-auto grid size-11 flex-none place-items-center rounded-full bg-chyron-foreground text-foreground focus-visible:outline-2 focus-visible:outline-black">
             <X className="size-5" aria-hidden />
           </button>
-          <span className="min-w-0">
-            <b className="type-caption block text-num">{title}</b>
-            <span className="[&_span]:!text-chyron-foreground/80">{by}</span>
+          <span className="min-w-0 [&_[data-with-words]]:!text-chyron-foreground/85">
+            {typeof title === "string" ? <b className="type-caption block text-num">{title}</b> : title}
+            {by}
           </span>
           {onSet && <button type="button" data-set onClick={once(onSet)} className="nd-press pointer-events-auto ml-auto flex h-11 flex-none items-center gap-2 rounded-[3px] bg-chyron-foreground px-3.5 text-row font-bold text-foreground focus-visible:outline-2 focus-visible:outline-black">Set it<Pencil className="size-3.5" aria-hidden /></button>}
         </div>
@@ -162,7 +163,7 @@ export function Ended({ title, by, results, over, onResults, onOver, onLeave }: 
           <X className="size-5" aria-hidden />
         </button>
         <span className="min-w-0 flex-1">
-          <b className="type-caption block text-num-lead">{title}</b>
+          {typeof title === "string" ? <b className="type-caption block text-num-lead">{title}</b> : title}
           {by}
         </span>
       </div>
@@ -250,11 +251,20 @@ function Turns({ undo, name, says = "", widest = [], plate, onTap, onUndo, child
     </button>
   );
 }
+const SHORT = "Talk is late, on purpose";
+/** Take a sip's list, by the people who are here (docs/design-round/take-a-sip-list-spec.md). */
+function SipDoor({ onTap }: { onTap: () => void }) {
+  return (
+    <button type="button" data-sip-watch onClick={onTap} className={`nd-press -ml-1 flex h-11 flex-none items-center rounded-[3px] px-1 max-[374px]:-ml-0.5 max-[374px]:px-0.5 ${RING}`}>
+      <span className={`${PLATE} whitespace-nowrap bg-secondary`}><span className="flex items-center gap-1.5"><span className="max-[374px]:hidden"><Glass size={18} /></span>Take a sip</span></span>
+    </button>
+  );
+}
 /** How much of the page the line over the talk takes (Late). */
 export const LATE_PX = 48;
 /** One short line over the talk, and the two ways to put the clock right: back half a minute, when something beat their television, as often as it's tapped; and where they can skip the ads, on past those they've just skipped.
  *  Tapped, it says what it did, with Set it under that; the one tapped stays where it is for another, and the other way's place is Undo. */
-export function Late({ words, moved, onSoon, onUndo, onSet, lines = null, skip = null }: { /** Null: what it always is, a minute. */ words: string | null; moved: Moved | null; onSoon: () => void; /** None where nothing moved. */ onUndo: (() => void) | null; /** What their television says, for whoever can see its clock. */ onSet: () => void; /** How late it is, in two short lines: where there are two buttons beside it. */ lines?: [string, string] | null; /** What they've skipped (a show), or skipped to (a game), and the tap that says so. `closer`: Too late?, where theirs has no ads. */ skip?: { words: string; widest?: string[]; closer?: boolean; /** As close as it goes: its place stays empty while what it did is said, so nothing's under a thumb that's still tapping. */ spent?: boolean; onTap: () => void } | null }) {
+export function Late({ words, moved, onSoon, onUndo, onSet, lines = null, skip = null, sip = null }: { /** Null: what it always is, a minute. */ words: string | null; moved: Moved | null; onSoon: () => void; /** None where nothing moved. */ onUndo: (() => void) | null; /** What their television says, for whoever can see its clock. */ onSet: () => void; /** How late it is, in two short lines: where there are two buttons beside it. */ lines?: [string, string] | null; /** What they've skipped (a show), or skipped to (a game), and the tap that says so. `closer`: Too late?, where theirs has no ads. */ skip?: { words: string; widest?: string[]; closer?: boolean; /** As close as it goes: its place stays empty while what it did is said, so nothing's under a thumb that's still tapping. */ spent?: boolean; onTap: () => void } | null; /** Take a sip, once there's a list: it opens over this. */ sip?: (() => void) | null }) {
   const way = moved && onUndo ? moved.way : 0, undo = onUndo ?? (() => {});
   return (
     <div data-late className="mx-3 mt-1 flex h-11 flex-none items-center">
@@ -268,11 +278,15 @@ export function Late({ words, moved, onSoon, onUndo, onSet, lines = null, skip =
           <b className="block w-full text-row font-bold leading-none"><FitLine sizes={[15, 14, 13, 12]}>{moved.words}</FitLine></b>
           <span className="flex h-[22px] w-fit items-center gap-1.5 rounded-[3px] bg-card px-2 text-body-small font-bold leading-none">Set it<Pencil className="size-3 text-muted-foreground" aria-hidden /></span>
         </button>
-      ) : skip || lines ? (
-        <span className="min-w-0 flex-1 text-detail leading-[1.25] text-muted-foreground">{(lines ?? ["Talk is late,", "on purpose"]).map((x) => <span key={x} className="block whitespace-nowrap">{x}</span>)}</span>
+      ) : skip && sip ? (
+        <span className="min-w-0 flex-1"><SipDoor onTap={sip} /></span>
+      ) : skip || sip || lines ? (
+        // (Short, and on two lines, where there's something beside it.)
+        <span className="min-w-0 flex-1 text-detail leading-[1.25] text-muted-foreground">{(lines ?? (skip ? SHORT : (words ?? SHORT)).split(/(?<=,) /)).map((x) => <span key={x} className="block whitespace-nowrap">{x}</span>)}</span>
       ) : (
         <span className="min-w-0 flex-1 whitespace-nowrap text-body-small text-muted-foreground">{words ?? "Talk is a minute late, on purpose"}</span>
       )}
+      {sip && !skip && !moved && <SipDoor onTap={sip} />}
       {skip?.spent ? (
         <span aria-hidden className={`${PLATE} invisible mx-1 max-[374px]:mx-0.5`}>{skip.words}</span>
       ) : skip ? (

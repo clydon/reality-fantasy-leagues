@@ -3,15 +3,15 @@
 // nobody an admin.
 //
 //   walked     at --width (390) by 844, live and alone: asked 8 seconds after a break, clear of the field; chips that add up, one taken back, the other answer, all of it his to change till
-//              the minute's up; two computer players' answers; then only the face to the Calls chip; the row and its bar; the result back for
-//              four seconds with +1 or how close; the chip's count and "Calls tonight" the same
+//              the minute's up; two computer players' answers; then only the face to its line over the talk, and its bar; the result back for
+//              four seconds with +1 or how close; how you stand and the calls' table the same
 //   quick      one about the next few minutes: what it says, its line on the grass while he's something on it, and how it came out
-//   ignored    it goes by itself, waits in the Calls row till the next play, and can be answered there; skipped, fewer are offered
+//   ignored    it goes by itself, waits with your calls (in Your games) till the next play, and can be answered from there; skipped, fewer are offered
 //   together   riley live and sam behind on a clock of their own: the same question at the same play, who's answered but not what, till theirs is in;
 //              riley's own call over the app's
-//   short      at 390 by 667 the row asks, and tells how it went; reduced: the plate fades in, nothing slides
+//   short      at 390 by 667 and by 600 it's whole over the talk, clear of where you type; reduced: the plate fades in, nothing slides
 //   called     somebody's hurt just as he's asked about: called off, answered or not, with why and whose points came back
-//   off        the switch, first in the panel the sliders open
+//   off        the switch, with your calls
 //   shielded   nothing of it in the couch's hub, its chat, its games, the bell or a push
 //
 //   node scripts/dev-test/check-call-prompts.js [--width=390] [--out=<dir for screenshots>] [--only=walked,quick,called,together,short,off] [--keep]
@@ -24,6 +24,7 @@ const { Pool } = require("pg");
 const { open, api: signIn } = require("./browser");
 const fixture = require("./new-fixture");
 const live = require("./sport-live-fixture");
+const tv = require("./sport-where");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
 const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
 const { lineOn } = jiti("../../src/lib/sports/quick-football.ts");
@@ -183,7 +184,7 @@ async function main() {
         await goes(p, PLATE, 9000);
         await p.waitForTimeout(1500);
         if (!i) {
-          ok((await p.locator("[data-mid-bank]").first().getAttribute("data-mid-bank")) === "200", "...and he has his 200");
+          ok(/Points\s*200/.test(await said(p, "[data-night]")), "...and he has his 200", await said(p, "[data-night]"));
           // The server's own word for it, at its next look at the plays (half a minute old at most) that somebody's read asks for.
           for (let k = 0; k < 90 && r[0]?.came == null; k++) (await p.waitForTimeout(1000), (r = await rows()));
           ok(r.length === 1 && r[0].came === "off", "one kept, with nobody right or wrong", JSON.stringify(r));
@@ -211,7 +212,6 @@ async function main() {
       await shot(p, "q2-mine");
       await there(p, '[data-mid-phase="said"]', 65000);
       await goes(p, PLATE, 8000);
-      if ((await p.locator('[data-wa-chip="calls"]').getAttribute("aria-selected")) !== "true") await p.locator('[data-wa-chip="calls"]').click();
       ok(await there(p, `[data-line-at="${lineOn(x.make, w.home.id)}"]`, 5000), "where they have to get to is on the grass");
       await p.waitForTimeout(700);
       await shot(p, "q3-riding");
@@ -221,7 +221,7 @@ async function main() {
         w.replay.set(Date.parse(mid.at) + 2000);
         await p.waitForTimeout(13_000);
         await shot(p, "q4-nearer");
-        console.log(`        ${await said(p, '[data-wa-row="calls"]')}`);
+        console.log(`        ${await said(p, "[data-riding]")}`);
       }
       w.replay.set(end.at + 1500);
       ok(await there(p, "[data-mid-plate] [data-mid-result]", 30000), "settled, it comes back", await said(p, "[data-mid-result]"));
@@ -247,14 +247,14 @@ async function main() {
       await p.waitForTimeout(900);
       await shot(p, "1-ask");
       if (!(await p.locator(PLATE).count())) throw new Error(`no plate at ${await said(p, "[data-sport-where]")}: ${await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /prompt/.test(k))))}`);
-      const [plate, top, chat, field] = [await box(p, "[data-mid-plate] > div"), await box(p, "[data-sport-top]"), await box(p, "[data-sport-chat]"), await box(p, "[data-wa-overview]")];
-      ok(plate.y >= top.y + top.height - 1 && plate.y >= field.y + field.height - 1, "it hangs from the field's edge, clear of the field and the score", `${Math.round(plate.y)} under ${Math.round(top.y + top.height)}`);
-      ok(plate.height <= 270 && plate.y + plate.height < chat.y + chat.height * 0.7, "...over the chat's oldest lines, and the last ones clear of it", `${Math.round(plate.height)} px`);
+      const [plate, chat, field, say] = [await box(p, "[data-mid-plate] > div"), await box(p, "[data-sport-chat]"), await box(p, "[data-sport-field]"), await box(p, "[data-sport-chat-input]")];
+      ok(plate.y >= field.y + field.height - 1, "it hangs under the field, clear of it and the score", `${Math.round(plate.y)} under ${Math.round(field.y + field.height)}`);
+      ok(plate.height <= 270 && plate.y + plate.height < say.y, "...over the talk's oldest lines, clear of where you type", `${Math.round(plate.height)} px of ${Math.round(chat.height)}`);
       // (Off the plate: a pointer resting on it holds its time.)
       await p.mouse.move(4, 4);
       await p.waitForTimeout(1_200);
-      const over = () => p.locator("[data-calls-next]").innerText({ timeout: 2000 }).catch(() => "");
-      ok(/^(1:00|0:[45]\d) to call$/i.test(await over()), "how long there is, over the Calls chip", await over());
+      const over = () => said(p, "[data-night]");
+      ok(/Points\s*200/.test(await over()) && /(1:00|0:[45]\d) to answer/i.test(await over()), "his points, and how long there is, in how he stands", await over());
       const odds = await p.locator(`${PLATE} [data-mid-odds]`).evaluateAll((els) => els.map((e) => Number(e.dataset.midOdds)));
       ok(odds.length === 2 && odds[0] + odds[1] === 100, "each answer says how likely it is", odds.join(" and "));
       ok(await p.locator(`${PLATE} [data-mid-answer]`).evaluateAll((els) => els.length === 2 && els.every((e) => e.getBoundingClientRect().height >= 48 && [...e.querySelectorAll("b")].every((b) => b.scrollWidth <= b.clientWidth))), "two answers, 48 px and whole");
@@ -297,22 +297,19 @@ async function main() {
       await p.waitForTimeout(250);
       await shot(p, "3b-flies");
       ok(await goes(p, PLATE, 8000), "the plate goes");
-      ok(await there(p, "[data-mid-chip]", 4000), "...whose it is in the Calls chip");
-      ok(/^Call (in \d+:\d\d|at break|at half)$/i.test(await over()), "...and when the next one comes over it", await over());
+      ok(await there(p, "[data-riding]", 4000), "...and it's a line over the talk, watched", await said(p, "[data-riding]"));
+      ok(/Next call (in \d+:\d\d|at a break|at the half|in the 3rd quarter)/i.test(await over()), "...and when the next one comes is in how he stands", await over());
       const mine = Object.entries(r[0].said).find(([k]) => !k.startsWith("bot:"))[1];
-      // (The shelf's door: open already, a tap would close it.)
-      if ((await p.locator('[data-wa-chip="calls"]').getAttribute("aria-selected")) !== "true") await p.locator('[data-wa-chip="calls"]').click();
-      ok(await there(p, "[data-mid-row] [data-riding]", 4000), "Calls chosen, the row watches it", await said(p, "[data-mid-row]"));
-      ok(/(Yes|No)\s*20 wins \d+/.test(await said(p, "[data-mid-row] [data-riding]")) && (await p.locator("[data-mid-row] [data-mid-climb]").count()) === 1, "...the number so far, the one to reach, what he said");
+      ok(/(Yes|No)\s*20 wins \d+/.test(await said(p, "[data-riding]")) && (await p.locator("[data-riding] [data-mid-climb]").count()) === 1, "...the number so far, the one to reach, what he said");
       // Something gained since, and it's on the bar.
       const end = settles(x);
       const climbs = plays.filter((y) => Date.parse(y.at) > x.at && Date.parse(y.at) < end.at && y.deltas?.[x.people[0]]);
       const some = climbs.find((y) => Object.values(y.deltas[x.people[0]]).some((v) => v > 3));
       if (some) {
-        const was = await p.locator("[data-mid-row] [data-mid-climb]").getAttribute("data-mid-climb");
+        const was = await p.locator("[data-riding] [data-mid-climb]").getAttribute("data-mid-climb");
         w.replay.set(Date.parse(some.at) + 2000);
         // The next read brings it: 6 to 11 s by the page's own clock (2026-12-22), so it's waited for, 15 at most.
-        const climb = () => p.locator("[data-mid-row] [data-mid-climb]").getAttribute("data-mid-climb").catch(() => null);
+        const climb = () => p.locator("[data-riding] [data-mid-climb]").getAttribute("data-mid-climb").catch(() => null);
         for (let i = 0; i < 30 && [null, was].includes(await climb()); i++) await p.waitForTimeout(500);
         const now = await climb();
         ok(now !== null && now !== was, "the bar follows the play", `${was} to ${now}`);
@@ -328,16 +325,15 @@ async function main() {
       ok((await p.locator("[data-mid-plate] [data-mid-result]").getAttribute("data-mid-result").catch(() => null)) === (right ? "right" : "wrong"), right ? "...right" : "...wrong, with how close", `${end.answer}, he said ${mine}`);
       ok(await goes(p, "[data-mid-plate] [data-mid-result]", 7000), "...for four seconds");
       await p.waitForTimeout(1500);
-      const chip = await said(p, '[data-wa-chip="calls"]');
-      await p.locator('[data-wa-door="calls"]').click();
+      const stands = await over();
+      await tv.games(p, "calls");
       await there(p, "[data-sport-calls-card] [data-mid-table]", 6000);
       const tally = await said(p, "[data-sport-calls-card] [data-mid-table]");
-      const bank = await p.locator('[data-wa-chip="calls"] [data-mid-bank]').getAttribute("data-mid-bank").catch(() => null);
-      ok(tally.includes(`You${right ? 1 : 0} of 1 right${bank}`) && (right ? Number(bank) > 200 : Number(bank) === 180), "the chip and the table say the same", `${chip} | ${tally}`);
+      const bank = /Points\s*(\d+)/.exec(stands)?.[1] ?? null;
+      ok(tally.includes(`You${right ? 1 : 0} of 1 right${bank}`) && (right ? Number(bank) > 200 : Number(bank) === 180), "how he stands and the table say the same", `${stands} | ${tally}`);
       await p.waitForTimeout(900);
       await shot(p, "6b-the-calls");
-      await p.locator('[data-wa-chip="calls"]').click();
-      await p.waitForTimeout(900);
+      await tv.shut(p);
       await shot(p, "6-counted");
 
       // Ignored, then let go by.
@@ -349,20 +345,21 @@ async function main() {
       await shot(p, "7-another");
       ok(!(await goes(p, PLATE, 40000)), "forty seconds on it's still there: there's a minute to answer");
       ok(await goes(p, PLATE, 30000), "left alone, it goes by itself");
-      ok(await there(p, "[data-mid-open]", 3000), "...and waits in the Calls row, unmarked", await said(p, "[data-mid-row]"));
-      ok(!/miss|answer/i.test(await said(p, "[data-mid-row]")), "...with nothing asking twice");
+      ok(!/miss/i.test(await over()), "...with nothing asking twice", await over());
       await shot(p, "8-ignored");
       await p.waitForTimeout(3000);
       ok((await p.locator(PLATE).count()) === 0, "...it doesn't come back");
-      await p.locator("[data-mid-open]").click();
-      ok(await there(p, "[data-mid-row] [data-mid-answer]", 3000), "a tap asks it there");
-      await p.waitForTimeout(500);
-      await shot(p, "8b-row-asks");
-      await p.locator("[data-mid-row] [data-mid-answer]").first().click();
+      await tv.games(p, "calls");
+      ok(await there(p, "[data-call-open]", 3000), "...and waits with his calls", await said(p, "[data-call-open]"));
+      await shot(p, "8b-waits");
+      await p.locator("[data-call-open]").click();
+      ok(await there(p, `${PLATE} [data-mid-answer]`, 4000), "a tap, and it's asked again where it was");
+      await p.waitForTimeout(700);
+      await p.locator(`${PLATE} [data-mid-answer]`).first().click();
       for (let n = 0; n < 24 && (await rows()).length < 2; n++) await p.waitForTimeout(500);
-      ok((await rows()).length === 2, "...and it's answered there");
-      // (His for its minute there too. Here the next comes eleven minutes on in a few seconds, so that's waited out.)
-      await there(p, "[data-mid-row] [data-riding]", 64000);
+      ok((await rows()).length === 2, "...and it's answered");
+      // (His for its minute. Here the next comes eleven minutes on in a few seconds, so that's waited out.)
+      await there(p, "[data-riding]", 64000);
       const half = plan.find((y) => y.kind === "half") ?? plan.find((y) => y.at > next.at + 5 * 60_000);
       // The 2nd half's own comes eleven minutes into half-time with no play to bring it: a phone counts those by its own clock, so that's what's moved on here.
       const since = plays.findLast((y) => Date.parse(y.at) <= half.at);
@@ -379,27 +376,19 @@ async function main() {
       await p.locator('[data-fewer="offer"] button').click();
       await p.waitForTimeout(300);
       ok(/Only the big ones now/.test(await said(p, '[data-fewer="done"]')), "...and only the big ones come", await said(p, '[data-fewer="done"]'));
-      // Whether they come up is with your calls: the Plays door, your calls' card (its own, with none yet).
-      const toCalls = async () => {
-        if (!(await p.locator('[data-often="all"]').count())) await p.locator('[data-sport-door="plays"]').click();
-        await p.waitForTimeout(700);
-        if (!(await p.locator('[data-often="all"]').count())) await p.locator("[data-sport-yours-calls] button").first().click();
-        await p.waitForTimeout(500);
-        // Out from under the pinned overview, for the tap.
-        await p.locator('[data-often="all"]').evaluate((el) => el.scrollIntoView({ block: "end" }));
-        await p.waitForTimeout(300);
-      };
-      await toCalls();
+      // Whether they come up is with your calls.
+      await tv.games(p, "calls");
+      await p.locator('[data-often="all"]').scrollIntoViewIfNeeded();
       const sw = p.locator('[data-often="all"]');
       ok((await sw.getAttribute("aria-checked")) === "false" && (await p.locator('[data-often="big"]').getAttribute("aria-checked")) === "true", "the same three ways, with your calls");
       await sw.evaluate((el) => el.click());
       ok((await sw.getAttribute("aria-checked")) === "true", "...every ad break again");
       await p.waitForTimeout(300);
       await shot(p, "11-switch");
-      await p.locator('[data-sport-door="plays"]').click();
+      await tv.shut(p);
       // To the end: the night's count.
       w.replay.set(w.last + 60_000);
-      await there(p, "[data-mid-tally], [data-sport-recap]", 40000);
+      await there(p, "[data-mid-tally]", 40000);
       ok(await there(p, "[data-mid-tally]", 15000), "at the final, the night's calls", await said(p, "[data-mid-tally]"));
       await p.waitForTimeout(500);
       await shot(p, "12-tally");
@@ -409,7 +398,7 @@ async function main() {
       await p.waitForTimeout(400);
       const line = await said(p, "[data-call-tally]");
       const mineN = /You (\d+)/.exec(line)?.[1];
-      ok(mineN != null && new RegExp(`You\\d of \\d right${mineN}`).test(ends), "...the same points in the line after", `${ends} | ${line} | ${await said(p, '[data-wa-chip="calls"]')}`);
+      ok(mineN != null && new RegExp(`You\\d of \\d right${mineN}`).test(ends), "...the same points in the line after", `${ends} | ${line} | ${await over()}`);
       r = await rows();
       ok(r[0].came === end.answer, "...and the server has what was right, kept", r.map((y) => y.came).join());
       const after = await outside();
@@ -452,8 +441,8 @@ async function main() {
       ok(await goes(p, PLATE, 70000), "it shuts in his own time");
       ok((await rows()).length === 1 && Object.keys((await rows())[0].said).length === 2, "one call, two people's answers, no computer players");
       await p.waitForTimeout(1500);
-      const [told, chip] = [await p.locator("[data-mid-result]").count(), await p.locator("[data-mid-chip]").count()];
-      ok(told === 0 && chip === 1, "its result held from him, though the live game has it", `${told} told, ${chip} on the chip`);
+      const [told, rides] = [await p.locator("[data-mid-result]").count(), await p.locator("[data-riding]").count()];
+      ok(told === 0 && rides === 1, "its result held from him, though the live game has it", `${told} told, ${rides} watched`);
       await p.close();
 
       // Two first answers in the same moment: one call; and none from riley, who's had the game live since. And what can't be one is refused.
@@ -502,42 +491,23 @@ async function main() {
     if (ONLY.includes("short")) {
       await pool.query("DELETE FROM midgame_calls WHERE couch_id = $1", [w.couchId]);
       const x = plan.find((y) => y.kind === "player" && y.make.call !== "quick") ?? plan[0];
-      // Two answers fit a 667 px phone's chat, chips and all: the card. On one shorter still, the row.
-      const { page: s } = await as("alex", w, { height: 667, motion: "reduce" });
-      await back(x.at - 60_000);
-      await goLive(s, w);
-      await upTo(x, s);
-      ok(await there(s, PLATE), "a 667 px phone: the card", await words(s));
-      await s.waitForTimeout(500);
-      const [card, pane] = [await box(s, `${PLATE} [data-tray]`), await box(s, "[data-sport-chat]")];
-      ok(card.y + card.height <= pane.y + pane.height, "...whole, clear of where you type", `${Math.round(card.y + card.height)} over ${Math.round(pane.y + pane.height)}`);
-      await shot(s, "29-short-card");
-      await s.close();
-      const { page: p } = await as("alex", w, { height: 600, motion: "reduce" });
-      await back(x.at - 60_000);
-      await goLive(p, w);
-      await p.waitForTimeout(500);
-      const room = (await box(p, "[data-sport-chat]")).height;
-      await upTo(x, p);
-      ok(await there(p, "[data-mid-row] [data-mid-answer]"), `on a shorter one (${Math.round(room)} px of chat) the row asks`, await said(p, "[data-mid-row]"));
-      ok((await p.locator(PLATE).count()) === 0, "...and no plate");
-      await p.waitForTimeout(500);
-      await shot(p, "30-short");
-      ok(await p.locator("[data-mid-row] [data-mid-answer]").evaluateAll((els) => els.length === 2 && els.every((e) => e.getBoundingClientRect().height >= 44 && e.getBoundingClientRect().width >= 44)), "both answers 44 px");
-      await p.locator("[data-mid-row] [data-mid-answer]").first().click();
-      await p.waitForTimeout(3300);
-      // (Three seconds are his to change it; theirs show once the server has his, which a busy PC is slower to say.)
-      for (const until = Date.now() + 7000; Date.now() < until && !/Ada|Max/.test(await said(p, "[data-mid-row]")); ) await p.waitForTimeout(250);
-      await shot(p, "31-short-said");
-      ok(/Ada|Max/.test(await said(p, "[data-mid-row]")), "...then what they said", await said(p, "[data-mid-row]"));
-      const end = settles(x);
-      w.replay.set(end.at - 20_000);
-      await p.waitForTimeout(9000);
-      w.replay.set(end.at + 1500);
-      ok(await there(p, "[data-mid-row] [data-mid-result]", 25000), "...and how it went", await said(p, "[data-mid-row]"));
-      await p.waitForTimeout(400);
-      await shot(p, "32-short-settled");
-      await p.close();
+      // (Each on the same question, so what the first phone said is taken out before the next.)
+      let end = null;
+      for (const [height, name] of [[667, "29-short-card"], [600, "30-shorter-card"]]) {
+        await pool.query("DELETE FROM midgame_calls WHERE couch_id = $1", [w.couchId]);
+        const { page: s } = await as("alex", w, { height, motion: "reduce" });
+        await back(x.at - 60_000);
+        await goLive(s, w);
+        await upTo(x, s);
+        ok(await there(s, PLATE), `a ${height} px phone: the card`, await words(s));
+        await s.waitForTimeout(500);
+        const [card, say] = [await box(s, `${PLATE} [data-tray]`), await box(s, "[data-sport-chat-input]")];
+        ok(card.y + card.height <= say.y, "...whole, clear of where you type", `${Math.round(card.y + card.height)} over ${Math.round(say.y)}`);
+        ok(await s.locator(`${PLATE} [data-mid-answer]`).evaluateAll((els) => els.length === 2 && els.every((e) => e.getBoundingClientRect().height >= 44 && e.getBoundingClientRect().width >= 44)), "...both answers 44 px");
+        await shot(s, name);
+        end = settles(x);
+        await s.close();
+      }
       const { page: t } = await as("alex", w, { motion: "reduce" });
       const y = plan.find((z) => z.at > end.at + 5 * 60_000 && z.kind !== "half");
       await back(y.at - 60_000);

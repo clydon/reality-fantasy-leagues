@@ -46,7 +46,7 @@ const walker = (b, name) => {
     // Escape for a sheet; the talk's own two panels go at a tap beside them.
     await p.keyboard.press("Escape");
     await p.waitForTimeout(400);
-    const beside = p.locator("[data-talk-here-list], [data-reddit-panel]");
+    const beside = p.locator("[role=dialog]:has([data-with]), [data-reddit-panel]");
     if (await beside.count()) await p.mouse.click(W / 2, 30);
     await p.waitForTimeout(400);
   } };
@@ -150,7 +150,7 @@ async function game(which) {
       const on = await p.evaluate(() => ({ asks: !!document.querySelector("[data-watch-from]"), clock: document.querySelector("[data-sport-clock]")?.dataset.sportClock, word: document.querySelector("[data-sport-sync]")?.dataset.sportWhere }));
       console.log(`  scores hidden, there before kickoff: ${JSON.stringify(on)}`);
       await step("2-kicked-off");
-      await step("3-who", () => tap("[data-here-open], [data-talk-here]"));
+      await step("3-who", () => tap("[data-who]"));
       await esc();
       await step("4-box", () => tap("[data-emoji-open]"));
       await step("5-fire", async () => (await tap("[data-emoji] >> nth=3"), await tap("[data-emoji] >> nth=3"), await tap("[data-emoji-open]"), await wait(2500)));
@@ -183,7 +183,7 @@ async function game(which) {
       // The calls come by themselves, at a break: a picture as each part of one comes, answered once, for three minutes.
       const seen = new Set();
       for (const from = Date.now(); Date.now() - from < 190_000; await wait(1200)) {
-        const at = await p.evaluate(() => [...document.querySelectorAll("[data-mid-phase], [data-mid-result], [data-mid-row]")].map((x) => x.dataset.midPhase ?? (x.dataset.midResult ? `result-${x.dataset.midResult}` : "row")).join("-"));
+        const at = await p.evaluate(() => [...document.querySelectorAll("[data-mid-phase], [data-mid-result], [data-riding]")].map((x) => x.dataset.midPhase ?? (x.dataset.midResult ? `result-${x.dataset.midResult}` : "riding")).join("-"));
         if (!at || seen.has(at)) continue;
         seen.add(at);
         await step(`2-call-${seen.size}-${at}`);
@@ -196,14 +196,14 @@ async function game(which) {
       await step("3-second-chip", () => tap("[data-wa-chips] [role=tab] >> nth=1"));
       await step("4-calls", () => tap("[data-wa-chip=calls]"));
       await step("5-players", () => tap("[data-wa-chip=players]"));
-      await step("6-plays", () => tap("[data-sport-door=plays]"));
-      await step("7-stats", () => tap("[data-sport-door=stats]"));
-      await tap("[data-sport-door=stats]").catch(() => {});
+      await step("6-plays", () => tv.games(p, "plays"));
+      await step("7-stats", () => tv.games(p, "stats"));
+      await tv.shut(p);
       await step("8-reddit", () => tap("[data-talk-reddit]"));
       await esc();
       await step("9-clock", () => tap("[data-sport-sync]"));
       await esc();
-      await step("10-make", () => tap("[data-make-door]"));
+      await step("10-make", () => tv.games(p, "make"));
       await esc();
       await step("11-typing", () => p.locator("[data-sport-chat-input]").fill("That was a great throw"));
     }
@@ -316,7 +316,7 @@ async function show() {
     await step("4-game", () => tap("[data-wa-chips] [role=tab] >> nth=0"));
     await step("4-more", () => tap("[data-wa-more]"));
     await esc();
-    await step("5-who", () => tap("[data-here-open], [data-talk-here]"));
+    await step("5-who", () => tap("[data-who]"));
     await esc();
     await step("6-reddit", () => tap("[data-talk-reddit]"));
     await esc();
@@ -366,7 +366,7 @@ async function show() {
         await esc();
       }
     }
-    await step("10-make", () => tap("[data-call-game], [data-live-calls]"));
+    await step("10-make", () => tv.games(p, "ask"));
     await esc();
     await step("11-score", () => tap("[data-watch-bar] button >> nth=0"));
     await esc();
@@ -443,9 +443,9 @@ async function story() {
     await mo.call("POST", `/api/seasons/${sid}/watch/${EP}?couch=${fx.couchId}`, { at: 4000, kind: "text", text: "Best opening so far" });
     await wait(33000);
     await step("4-said");
-    await step("5-sip", () => tap("[data-call-game], [data-live-calls]"));
+    await step("5-sip", () => tv.games(p, "ask"));
     await esc();
-    await step("6-who", () => tap("[data-here-open], [data-talk-here]"));
+    await step("6-who", () => tap("[data-who]"));
     await esc();
     await step("7-clock", () => along.open(p));
     await step("8-end", async () => (await p.keyboard.press("Escape"), await wait(500), await along.over(p)));

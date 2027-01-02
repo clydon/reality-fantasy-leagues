@@ -174,6 +174,8 @@ export interface LiveGame {
   life: { state: LifeState; line: string; chip: string } | null;
   /** The season's places (a lineup game's; the others' `rows` are the season's already). */
   season: LiveGameRow[];
+  /** Your place as tonight began, and whether anybody was behind you then: what "Up from 2 tonight" counts from (lib/game/night-stand.ts). */
+  began?: { place: number; leads: boolean } | null;
   /** The door's ladder (lane 7 part 4); absent where the card draws as before. */
   door?: LiveDoor;
   /** Lane 3 part 3 (season-calls): your season call made ("Who wins?": the person, and whether they're out in the draft of
@@ -694,13 +696,13 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       })
     )
   );
-  // How far everybody in a head to head has watched: who can still change who they start tonight (docs/design-round/h2h-spec.md).
+  // How far everybody in a game with a lineup has watched: who can still change who they start tonight (docs/design-round/h2h-spec.md; every game of them, not only a head to head).
   const memo: MarkMemo = new Map();
   const marks = new Map(
     await Promise.all(
       leagues.map(async (l) => {
         const st = StateLogic.migrateLeagueState(structuredClone(states.get(l.id))) as LeagueState;
-        return [l.id, StateLogic.MatchupLogic.on(st) && StateLogic.piecesOf(st).hasActiveRoster ? await paceMarks(l.id, st, pool, memo).catch(() => new Map<string, number>()) : null] as const;
+        return [l.id, StateLogic.piecesOf(st).hasActiveRoster ? await paceMarks(l.id, st, pool, memo).catch(() => new Map<string, number>()) : null] as const;
       })
     )
   );
@@ -711,7 +713,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     // As you've seen it: through the episode before this one (tonight's research, if it's in, stays out of your copy).
     const out = outside.get(l.id) ?? null;
     const copy = StateLogic.GhostLogic.viewFor(state, l.player_id, n - 1) as LeagueState;
-    // Who somebody else starts tonight is theirs till it locks: as it airs, and head to head till they've started watching too.
+    // Who somebody else starts tonight is theirs till it locks: as it airs, and at your own pace till they've started watching too.
     const airs = copy.episodes.find((e) => e.number === n)?.airsAt;
     const early = !!airs && Date.parse(airs) > Date.now();
     const pace = marks.get(l.id);
@@ -889,6 +891,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       life: life && isOneNight(showWords({ episode: l.term })) ? { ...life, line: inShowWords(life.line, showWords({ episode: l.term })) } : life,
       door,
       season: pictured?.kind === "lineup" ? standing.map(rowOf) : [],
+      began: ((m) => (m ? { place: m.place, leads: m.place === 1 && m.outAt == null && began.some((r) => r.place > 1) } : null))(began.find((r) => r.you)),
     };
   });
   // Games still playing first; a game over before tonight after them (lane 7 part 5).

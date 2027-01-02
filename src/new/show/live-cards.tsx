@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight, VenetianMask } from "lucide-react";
 import { Avatar } from "../ui/bars";
 import { Hearts } from "../ui/hearts";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
-import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldItem, type FoldLineProps } from "../ui/fold";
+import { FoldButton, FoldMark, JustNow, gameMark, type FoldChange, type FoldLineProps } from "../ui/fold";
 import { CaptainTag } from "../ui/captain";
 import { FitLine, FitName } from "../ui/fit-line";
 import { Goals, GroupTag, MovedLine, StageTrack } from "./night-parts";
@@ -15,7 +15,7 @@ import { called } from "@/lib/game/cast-name.js";
 import { signed } from "@/lib/game/glance";
 import { cutLineAt } from "@/lib/game/cut-stand";
 import { benchLeft, compareOf, reasonsOf, splitOf, splitWords } from "@/lib/game/lineup-night";
-import { CastCard, momentsOf, tonightOf, type Going } from "./live-cast-card";
+import { momentsOf, tonightOf } from "./live-cast-card";
 import { BingoDoor } from "./bingo";
 import { SheetDoor } from "./questions";
 import { CallRows } from "./calls";
@@ -84,7 +84,7 @@ function Count({ value, delay }: { value: number; delay: number }) {
   return <>{fmt(shown)}</>;
 }
 
-function Card({ game, sc, results, onFace, fold, own: part = null }: { game: Game; sc: ScoreIt | null; results: LiveSeen[]; onFace?: (name: string) => void; fold: { onFold: () => void; just: boolean }; /** A game whose night is its own part (a sheet, a bank, a ranking, calls, a card; lane 7 part 5): drawn under the head, the standings under it. */ own?: React.ReactNode }) {
+function Card({ game, sc, results, onFace, fold, own: part = null }: { game: Game; sc: ScoreIt | null; results: LiveSeen[]; onFace?: (name: string) => void; fold: { onFold: () => void; just: boolean } | null; /** A game whose night is its own part (a sheet, a bank, a ranking, calls, a card; lane 7 part 5): drawn under the head, the standings under it. */ own?: React.ReactNode }) {
   const say = useSay();
   const goals = game.door?.goals ?? null;
   // A game played on goals: tonight's, over its standings (lane 8 part 3, A5).
@@ -170,19 +170,20 @@ function Card({ game, sc, results, onFace, fold, own: part = null }: { game: Gam
 
   const picks = pic?.kind === "picks" ? pic.picks : null;
   return (
-    <section data-game-card={game.leagueId} className="rounded-[4px] bg-card p-4">
-      <header className="flex items-center gap-2">
-        <b className="min-w-0 truncate text-row">{game.name}</b>
-        {fold.just && <JustNow />}
+    <section data-game-card={game.leagueId} className={fold ? "rounded-[4px] bg-card p-4" : ""}>
+      {/* (In a sheet, its name and the way back are the sheet's.) */}
+      <header className={fold ? "flex items-center gap-2" : "contents"}>
+        {fold && <b className="min-w-0 truncate text-row">{game.name}</b>}
+        {fold?.just && <JustNow />}
         {door?.bars === "finish" && door.to && !door.need ? <span className="ml-auto flex-none text-detail text-muted-foreground">First to {door.to}</span> : null}
         {/* A pool's picks are settled by who goes home, never early or final (A14: the tag goes). */}
-        {!over && (!picks || (pic?.kind === "picks" && pic.scored)) && (
+        {fold && !over && (!picks || (pic?.kind === "picks" && pic.scored)) && (
           <span className="ml-auto flex flex-none items-center rounded-[2px] bg-secondary px-1.5 py-[2px] text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
             So far
           </span>
         )}
         {(over || (picks && !(pic?.kind === "picks" && pic.scored))) && <span className="ml-auto" />}
-        <FoldButton onFold={fold.onFold} label={game.name} />
+        {fold && <FoldButton onFold={fold.onFold} label={game.name} />}
       </header>
       {/* What makes you win at the finale, else what a rule did to tonight, in the ink (A4); the game's standing rules quiet under it. */}
       {[door?.need ?? door?.rule, door?.need ? door.rule : null, ...(door?.rules ?? [])].map((x, i) => x && (
@@ -1015,111 +1016,30 @@ export function useGameChanges(games: Game[], sc: ScoreIt | null): Map<string, F
   return new Map(games.map((g) => [g.leagueId, now[g.leagueId]?.change ?? null]));
 }
 
-/** Someone you've just seen go home (tonight's leavers grew since the first read): who, with a new `n` each time. */
-function useGoing(left: Set<string> | null): Going | null {
-  const key = left ? [...left].sort().join(",") : null;
-  const [was, setWas] = useState<{ key: string | null; going: Going | null }>({ key, going: null });
-  if (was.key !== key) {
-    const before = new Set(was.key ? was.key.split(",") : []);
-    const names = key ? key.split(",").filter((x) => x && !before.has(x)) : [];
-    setWas({ key, going: names.length && was.key !== null ? { names, n: (was.going?.n ?? 0) + 1 } : was.going });
-  }
-  return was.going;
-}
-
-/** A call in the stack, as the watch along hands it over: its line, its card, whether it waits on you, and what changed. */
-export type StackCall = { id: string; line: FoldLineProps; waiting: boolean; change: FoldChange | null; card: (f: { onFold: () => void; just: boolean }) => React.ReactNode };
-
-/**
- * The watch along's top (docs/PLAN-watch-along-split.md W2): the cast card pinned first, tonight's calls (newest first: they're the
- * moment's, and folded they're a line each), then your games, each a fold line that opens to its card (four or more behind one line: FoldGroup). `night`: the season and episode, for what you open or fold yourself. `show`: the chat's call line asking for its card (a new
- * `n` each time): it opens and comes into view.
- */
-export function LiveStack({ night, n, games: all, sc, cast = null, calls, after, show, focus, lead = null, flat = false, deeper = false, tail = null }: { night: string; n: number; games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void; seasonId: string; couchId: string | null; at: string } | null; calls: StackCall[]; after?: React.ReactNode; show?: { id: string; n: number } | null; focus?: string | null; lead?: string | null; flat?: boolean; /** Under the overview: what comes before the cast card (Tonight's feed). */ tail?: React.ReactNode; /** Under the watch along's overview (wa-overview-shape.md): the cast is on its shelf, so the cast card comes last, a line when folded, never opening by itself. */ deeper?: boolean }) {
-  // A game opened on its own (the layout round's sheet): its card first, the rest as lines after it.
-  const games = lead ? [...all.filter((g) => g.leagueId === lead), ...all.filter((g) => g.leagueId !== lead)] : all;
-  const changes = useGameChanges(games, sc);
-  const castId = cast && sc ? "cast" : null;
-  const going = useGoing(cast && sc ? tonightOf(cast.results, sc).left : null);
-  const gameItems: FoldItem[] = games.map((g) => ({ id: `g:${g.leagueId}`, change: changes.get(g.leagueId) ?? null }));
-  const callItems: FoldItem[] = calls.map((c) => ({ id: `c:${c.id}`, waiting: c.waiting, change: c.change }));
-  // The cast card first, open for a watcher with no games; someone going home (once you've seen it) is its change: it opens itself.
-  const castItem: FoldItem | null = castId ? { id: castId, first: !games.length && !deeper, change: going && !deeper ? { key: `out:${going.names.join(",")}` } : null } : null;
-  const items: FoldItem[] = deeper ? [...callItems, ...gameItems, ...(castItem ? [castItem] : [])] : [...(castItem ? [castItem] : []), ...callItems, ...gameItems];
-  const folds = useFolds(night, items);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!show) return;
-    folds.open(`c:${show.id}`);
-    requestAnimationFrame(() =>
-      box.current?.querySelector(`[data-fold="c:${CSS.escape(show.id)}"]`)?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
-    );
-    // Only a new ask.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show?.n]);
-  // The watch along's layout round (wa-layout-shape.md): opened from a chip in a sheet, that card open and in view.
-  useEffect(() => {
-    if (!focus) return;
-    folds.open(focus);
-    requestAnimationFrame(() => box.current?.querySelector(`[data-fold="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: "nearest" }));
-    // Only a new focus.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus]);
-  if (!items.length && !after) return null;
-  const callEls = calls.map((c) => (
-    <FoldCard key={c.id} id={`c:${c.id}`} folds={folds} line={c.line} outline={c.waiting} attrs={{ "data-call-line": c.id }}>
-      {(f) => c.card({ onFold: f.fold, just: f.just })}
-    </FoldCard>
-  ));
-  const gameEls = games.map((g) => ({ id: `g:${g.leagueId}`, name: g.name, el: (
-    <FoldCard key={g.leagueId} id={`g:${g.leagueId}`} folds={folds} line={gameLine(g, sc, n)} attrs={{ "data-game-line": g.leagueId }}>
-      {(f) =>
-        // Lane 5 (C21, C35): a game whose night is outside its state opens its own: the bingo card, or your calls; a game of questions
-        // its sheet's own card (SheetDoor), never the ladder.
-        // The game's own part, then its standings (lane 7 part 5: every door ends on the ladder in the game's unit).
-        <Card
-          game={g}
-          sc={sc}
-          results={cast?.results ?? []}
-          onFace={cast ? cast.onOpen : undefined}
-          fold={{ onFold: f.fold, just: f.just }}
-          own={
-            cast && g.picture?.kind === "sheet" ? (
-              <div data-game-door="sheet">
-                <SheetDoor target={{ seasonId: cast.seasonId, leagueId: g.leagueId, episode: n, game: g.name }} gone={[...(sc?.gone ?? []).map((x) => ({ name: x.name, episode: x.episode })), ...(sc ? [...tonightOf(cast.results, sc).left].map((name) => ({ name, episode: n })) : [])]} night={momentsOf(cast.results, sc)} />
-              </div>
-            ) : cast && (g.picture?.kind === "card" || g.picture?.kind === "calls") ? (
-              <div data-game-door={g.picture.kind}>
-                {g.picture.kind === "card" ? (
-                  <BingoDoor target={{ seasonId: cast.seasonId, couchId: cast.couchId, episode: n, label: g.name, solo: !cast.couchId }} />
-                ) : (
-                  <CallRows target={{ seasonId: cast.seasonId, couchId: cast.couchId, episode: n, label: g.name, solo: !cast.couchId }} />
-                )}
-              </div>
-            ) : null
-          }
-        />
-      }
-    </FoldCard>
-  ) }));
-  const castEl = castId ? (
-    <FoldCard
-      id={castId}
-      folds={folds}
-      line={{ mark: sc!.cast[0] ? <CastFace name={sc!.cast[0].name} sc={sc!} size={30} /> : <FoldMark color="var(--secondary)">{(sc!.words.people[0] ?? "C").toUpperCase()}</FoldMark>, name: sc!.words.people.charAt(0).toUpperCase() + sc!.words.people.slice(1), fact: "Faces · Stats", place: null }}
-      attrs={{ "data-cast-fold": "" }}
-    >
-      {(f) => <CastCard sc={sc!} results={cast!.results} n={n} at={cast!.at} seasonId={cast!.seasonId} couchId={cast!.couchId} onOpen={cast!.onOpen} onFold={f.fold} just={f.just} going={going} stats={focus === "cast"} />}
-    </FoldCard>
-  ) : null;
+/** One game, opened: its own part (a bingo card, a sheet of questions, the show's calls), then its standings in the game's unit (lane 7 part 5). `fold`: back to its line; null in a sheet of its own (watch/night.tsx). */
+export function GameDoor({ g, sc, n, cast, fold }: { g: Game; sc: ScoreIt | null; n: number; cast: { results: LiveSeen[]; onOpen: (id: string) => void; seasonId: string; couchId: string | null } | null; fold: { onFold: () => void; just: boolean } | null }) {
   return (
-    <div ref={box} data-live-stack className="mx-4 mt-3 flex flex-col gap-1.5">
-      {!deeper && castEl}
-      {callEls}
-      {flat ? gameEls.map((g) => g.el) : <FoldGroup folds={folds} items={gameEls} />}
-      {after}
-      {deeper && tail}
-      {deeper && castEl}
-    </div>
+      <Card
+        game={g}
+        sc={sc}
+        results={cast?.results ?? []}
+        onFace={cast?.onOpen}
+        fold={fold}
+        own={
+          cast && g.picture?.kind === "sheet" ? (
+            <div data-game-door="sheet">
+              <SheetDoor target={{ seasonId: cast.seasonId, leagueId: g.leagueId, episode: n, game: g.name }} gone={[...(sc?.gone ?? []).map((x) => ({ name: x.name, episode: x.episode })), ...(sc ? [...tonightOf(cast.results, sc).left].map((name) => ({ name, episode: n })) : [])]} night={momentsOf(cast.results, sc)} />
+            </div>
+          ) : cast && (g.picture?.kind === "card" || g.picture?.kind === "calls") ? (
+            <div data-game-door={g.picture.kind}>
+              {g.picture.kind === "card" ? (
+                <BingoDoor target={{ seasonId: cast.seasonId, couchId: cast.couchId, episode: n, label: g.name, solo: !cast.couchId }} />
+              ) : (
+                <CallRows target={{ seasonId: cast.seasonId, couchId: cast.couchId, episode: n, label: g.name, solo: !cast.couchId }} />
+              )}
+            </div>
+          ) : null
+        }
+      />
   );
 }

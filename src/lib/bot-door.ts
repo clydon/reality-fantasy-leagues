@@ -7,6 +7,8 @@ export interface Seen {
   ok: number | null;
   error: number | null;
   out: boolean;
+  /** Signed out, and answering all the same, without its account. */
+  still?: boolean;
 }
 /** Kept between looks. `since`: the first ask that found it signed out, `told`: when the admins last were. `back`: signed in again, and when it first answered. */
 export type Door = { since: number; told: number | null } | { back: number };
@@ -39,14 +41,14 @@ function left(backup: { used: number; resetsAt: string | null } | null, tz: stri
   return n > 0 ? `has ${n}% of its month left${again ? `, and starts again on ${again}` : ""}` : `has nothing left${again ? ` till ${again}` : ""}, so nothing’s being looked up`;
 }
 
-export function signedOutWords(d: { since: number }, backup: { used: number; resetsAt: string | null } | null, tz: string) {
+export function signedOutWords(d: { since: number }, backup: { used: number; resetsAt: string | null } | null, tz: string, still = false) {
   const has = left(backup, tz);
   const n = backup && Math.max(0, Math.round(100 - backup.used));
   return {
-    push: { title: "Our bot’s been signed out of ChatGPT", body: `${n === null ? "It’s on its backup" : n > 0 ? `It’s on its backup, with ${n}% of the month left` : "Its backup has nothing left"}. ${SIGN_IN}` },
+    push: { title: "Our bot’s been signed out of ChatGPT", body: still ? `It’s still answering, without its account. ${SIGN_IN}` : `${n === null ? "It’s on its backup" : n > 0 ? `It’s on its backup, with ${n}% of the month left` : "Its backup has nothing left"}. ${SIGN_IN}` },
     mail: {
       subject: "Our bot’s been signed out of ChatGPT",
-      lines: [`Our bot’s been signed out of ChatGPT, since ${at(d.since, tz)}.`, has ? `It’s answering from its backup, which ${has}.` : "It’s answering from its backup.", SIGN_IN],
+      lines: [`Our bot’s been signed out of ChatGPT, since ${at(d.since, tz)}.`, still ? "It’s still answering, without its account, which ChatGPT only allows for so long." : has ? `It’s answering from its backup, which ${has}.` : "It’s answering from its backup.", SIGN_IN],
       button: "See our bot",
       small: ["You get this because you run Game Your Show. If it’s still signed out in three days, we’ll say so again."],
     },

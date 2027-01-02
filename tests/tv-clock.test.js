@@ -133,6 +133,21 @@ test("and by Too soon?, twice in one episode", () => {
   assert.deepEqual([b.n, b.counts, C.furtherBy(none, b.spot, b.n)], [29 * MIN, false, MIN], "anybody else goes back, and may be as far on as they were");
 });
 
+test("what they score puts a recording right, and nothing else does", () => {
+  const rec = C.reading("rec", null, SHOW), spot = C.spotAt(0), n = 39 * MIN + 20 * SEC;
+  const right = C.scoredAt(rec, spot, n, 51 * MIN + 52 * SEC);
+  assert.equal(right.n, 51 * MIN + 52 * SEC, "twelve minutes of breaks nobody'd said");
+  assert.deepEqual([right.spot.told, right.spot.taps.length], [right.n, 0], "everything before it's settled");
+  assert.equal(C.scoredAt(rec, spot, n, 30 * MIN), null, "scored late: nothing's taken away");
+  assert.equal(C.scoredAt(rec, spot, n, n + 10 * SEC), null);
+  assert.equal(C.scoredAt(rec, spot, n, 80 * MIN), null, "a hunch, half an hour early");
+  assert.equal(C.scoredAt(rec, C.spotAt(n), n, n + 9 * MIN), null, "they've just put their number in");
+  const ads = C.reading("ads", null, SHOW);
+  assert.equal(C.scoredAt(ads, spot, 40 * MIN, 43 * MIN).n, 43 * MIN);
+  assert.equal(C.scoredAt(ads, spot, 40 * MIN, 46 * MIN), null, "a stream with ads, four minutes at the most");
+  assert.equal(C.scoredAt(C.reading("stream", null, SHOW), spot, 40 * MIN, 42 * MIN), null, "no ads in it: theirs was never wrong");
+});
+
 test("Too late?: none in theirs, and what comes by the airing's clock a minute closer each time, as far as is likely", () => {
   const slot = 90 * MIN, copy = 69 * MIN, n = 30 * MIN, far = (s, at = n, c = copy) => W.broadcastAt(at, slot, c, s.by) / MIN;
   const late = (s, at = n) => Math.round(C.lateBy(s, at, slot, copy) / MIN) || 0;

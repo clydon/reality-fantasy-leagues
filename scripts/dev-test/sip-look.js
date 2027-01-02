@@ -14,6 +14,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
+const tv = require("./sport-where");
 
 const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 const list = (k, d) => arg(k, d).split(",").filter(Boolean);
@@ -268,18 +269,26 @@ async function look(world, users, couchId, size) {
         await page.goto(`${process.env.BASE}/show/${world.seasonId}/tonight?page=watch&ep=${world.n}`);
         // (Left a moment ago, it just goes on: there's nothing to start.)
       } else await page.goto(`${process.env.BASE}/home?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}&go=live`);
-      const make = page.locator("[data-call-game], [data-live-calls]").first();
-      await make.waitFor({ timeout: 30_000 });
+      const night = page.locator("[data-night]").first();
+      await night.waitFor({ timeout: 30_000 });
       await phone.quiet();
       say(!(await page.locator("[data-sip-foot], [data-sip-tile]").count()), `${tag}: nothing of it's over the talk`);
-      await make.click();
-      await page.locator("[data-sip-open]").waitFor();
+      // Its row's in Your games, behind your night.
+      await tv.games(page);
       await shot("watch-door");
-      await page.locator("[data-sip-open]").click();
+      await page.locator('[data-games] [data-more="sip"]').click();
       await up();
       await reads("over the watch along");
       await gone();
-      say(await make.isVisible(), `${tag}: Back is the watch along`);
+      // There's a list now: its button's by the people who are here.
+      const button = page.locator("[data-sip-watch]").first();
+      await button.waitFor({ timeout: 20_000 }).catch(() => {});
+      say(await button.isVisible(), `${tag}: once there's a list, it's a button over the talk`);
+      await shot("watch-button");
+      await button.click({ timeout: 5_000 });
+      await up();
+      await gone();
+      say(await night.isVisible(), `${tag}: Back is the watch along`);
     }
 
     // ---------- no signal ----------

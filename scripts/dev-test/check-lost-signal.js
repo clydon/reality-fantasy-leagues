@@ -107,7 +107,7 @@ async function show(quiet) {
     await b.page.locator('[data-start="join-live"], [data-talk]').first().waitFor({ timeout: 60_000 });
     if (!(await b.page.locator("[data-talk]").count())) await along.start(b.page);
     await b.page.locator("[data-talk]").waitFor({ timeout: 60_000 });
-    await until(async () => (await b.page.locator("[data-talk-here]").count()) > 0, 20_000);
+    await until(async () => (await b.page.locator("button[data-who]").count()) > 0, 20_000);
     await wait(3000);
     return b;
   };
@@ -164,7 +164,7 @@ async function show(quiet) {
   try {
     if ([1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, "say"].some(want)) b = await watch(844);
     const p = b?.page;
-    const place = () => p.evaluate(() => (document.querySelector("[data-signal]") ?? document.querySelector("[data-talk-here]"))?.getBoundingClientRect().toJSON());
+    const place = () => p.evaluate(() => (document.querySelector("button[data-who] [data-with-words]"))?.getBoundingClientRect().toJSON());
 
     if (want(1)) {
       const c = await call("ZT does it rain?");
@@ -180,12 +180,6 @@ async function show(quiet) {
       check(await mine(p, c), "1: the answer's yours as you tap");
       check((await foot(p, c)) === "Waiting to send" && (await edge(p)) === "No signal. 1 waiting to send", "1: ...and says it's waiting to be sent", `${await foot(p, c)} · ${await edge(p)}`);
       await p.screenshot({ path: path.join(OUT, "1-waiting.png") });
-      await p.locator(EDGE).click();
-      await p.locator("[data-signal-list]").waitFor({ timeout: 4000 });
-      await wait(400);
-      await p.screenshot({ path: path.join(OUT, "1-list.png") });
-      await p.keyboard.press("Escape").catch(() => {});
-      await p.getByRole("button", { name: "Close" }).last().click({ timeout: 2000 }).catch(() => {});
       await wait(15_000);
       check(!(await answers(c)).length, "1: nothing's reached the couch meanwhile");
       await back(p);
@@ -193,7 +187,7 @@ async function show(quiet) {
       await p.screenshot({ path: path.join(OUT, "1-back.png") });
       const a = await answers(c);
       check(a.length === 1 && a[0].answer === "Yes" && Math.abs(a[0].at_ms - at) < 4000 && !a[0].late, "1: one answer, at the moment of the tap, and not late", { a, at });
-      check(await until(async () => !(await edge(p)) && (await p.locator("[data-talk-here]").count()) > 0, 9000), "1: ...then the faces are back");
+      check(await until(async () => !(await edge(p)) && (await p.locator("button[data-who]").count()) > 0, 9000), "1: ...then who's there is back");
     }
     if (want(2)) {
       const c = await call("ZT is there an ad break?");

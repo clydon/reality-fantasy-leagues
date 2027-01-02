@@ -101,7 +101,7 @@ export function sweep(root: HTMLElement, right: string, at: number): () => void 
  *  the table's own place is cut off at the field. */
 export function flyHome(root: HTMLElement, all: boolean) {
   const host = root.closest<HTMLElement>("[data-watch-along]") ?? document.body;
-  const pile = host.querySelector<HTMLElement>("[data-pile]") ?? host.querySelector<HTMLElement>('[data-wa-chip="calls"]');
+  const pile = host.querySelector<HTMLElement>("[data-pile]") ?? host.querySelector<HTMLElement>("[data-night]");
   const go = (el: HTMLElement | null, to: Element | null, wait: number, grow = 0.6) => {
     if (!el) return;
     const [a, b] = [el.getBoundingClientRect(), to?.getBoundingClientRect()];

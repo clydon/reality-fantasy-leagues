@@ -26,7 +26,6 @@ const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const OUT = path.resolve(arg("out", ".ui-atlas/couch-score")), LOOK = args.includes("--look"), LOGOS = arg("logos", "real"), ONLY = arg("only", "").split(",").filter(Boolean);
 const WIDTHS = arg("widths", "412,390,360").split(",").map(Number), SPORT = arg("sport", "nfl"), H = Number(arg("height", "760")), MIN = 60_000;
-fs.mkdirSync(OUT, { recursive: true });
 let [passed, failed] = [0, 0];
 const ok = (cond, what, more = "") => {
   cond ? passed++ : failed++;
@@ -34,9 +33,9 @@ const ok = (cond, what, more = "") => {
 };
 
 /** The couch's pictures of both teams, as its owner's one-off load leaves them: a finished square each, and the logo by itself for each of the team's colors. */
-async function pictures(pool, w) {
+async function pictures(pool, w, logos = LOGOS) {
   const { rows } = await pool.query("SELECT user_id FROM couch_members WHERE couch_id = $1 LIMIT 1", [w.couchId]);
-  const list = LOGOS === "real" ? (await espnTeams("football/nfl")) : [];
+  const list = logos === "real" ? (await espnTeams("football/nfl")) : [];
   const put = (key, bytes) => pics.setCouchPicture(w.couchId, key, { bytes, type: "image/webp" }, rows[0].user_id, "load");
   const get = async (url) => Buffer.from(await (await fetch(url)).arrayBuffer());
   const made = (fill) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><ellipse cx="150" cy="100" rx="140" ry="90" fill="${fill}"/></svg>`)).png().toBuffer();
@@ -84,6 +83,7 @@ const AT = {
 };
 
 async function main() {
+  fs.mkdirSync(OUT, { recursive: true });
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL ?? "")) throw new Error("a local database only");
   // The recording, its moments moved to today: the play it's got to is now, so a clock of your own is so many minutes behind it.
@@ -201,7 +201,9 @@ async function main() {
   console.log(LOOK ? `pictures in ${OUT}` : failed ? `${failed} wrong, ${passed} right` : `ALL RIGHT: ${passed}`);
   if (failed) process.exitCode = 1;
 }
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+if (require.main === module)
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+module.exports = { pictures, places };

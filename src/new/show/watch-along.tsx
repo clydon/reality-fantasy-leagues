@@ -4,16 +4,14 @@ import { dayOnly } from "@/lib/game/day-only";
 import { gifGoes } from "@/lib/game/told-night";
 import { called } from "@/lib/game/cast-name.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, ImageIcon, Play, Plus, Send, Tv, Undo2, Users, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, GlassWater, Grid3x3, Hand, ImageIcon, MessageCircleQuestion, Play, Plus, Send, Tv, Users, X, type LucideIcon } from "lucide-react";
 import {
-  airSaid,
   adoptClock,
   airedWithAds,
   BEAT_MS,
   broadcastAt,
   changeLine,
   clockAt,
-  copyAt,
   COUNTDOWN_MS,
   LATE_MS,
   liveAt,
@@ -38,15 +36,13 @@ import {
   TOGETHER_SLOW_MS,
   TOGETHER_STOP_AFTER_MS,
   watcherAt,
-  type AdsBy,
   type Clock,
   type Dropped,
   type LeftAt,
   type TogetherChange,
   type Watcher,
-  type AirSaid,
 } from "@/lib/game/watch-along";
-import { carry, copyMsOf, furtherBy, holdOf, lateBy, laterAgain, lengthFor, reading, shownBy, skipAds, slip, SOON, span, spotAt, tooLate, tooSoon, putAt, type Copy, type Length, type Spot } from "@/lib/game/tv-clock";
+import { carry, copyMsOf, furtherBy, holdOf, lateBy, laterAgain, lengthFor, reading, scoredAt, shownBy, skipAds, slip, SOON, span, spotAt, tooLate, tooSoon, putAt, type Copy, type Length, type Spot } from "@/lib/game/tv-clock";
 import { AWAY_MS, backAfter, liveSince, unsaid as notSaid, type Answer } from "@/lib/game/watch-saved";
 import { joinAt, nearFor, type Where } from "@/lib/game/two-copies";
 import { airTime, comingTime } from "../clock";
@@ -57,11 +53,6 @@ import {
   togetherApi,
   useAfterSave,
   useAfterWatching,
-  readReddit,
-  redditWindow,
-  useKeepTalk,
-  useRedditThread,
-  useRedditAdded,
   useEpisodeBingo,
   useRefreshBingo,
   useRefreshChatBadge,
@@ -80,7 +71,6 @@ import {
   type LiveGames,
   type LiveLock,
   type LiveSeen,
-  type OpenAt,
   type ScoreIt,
   useStoryCounts,
 } from "../data";
@@ -90,26 +80,24 @@ import { useMe } from "../session";
 import type { ShowData } from "../screens/show-space";
 import { Avatar, useNow } from "../ui/bars";
 import { Layer } from "../ui/live-layer";
-import { useNameCover, useRedditText } from "../ui/reddit-words";
-import { ChatCallLine, ChatNote, Seam, useStops, type CallLineStatus } from "../ui/live-chat";
-import { ShelfPanels, UNDER, useShelf, useShelfLayout } from "../ui/shelf";
-import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
-import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
-import { Begins, TakeDown, Talk, type TalkLine } from "../ui/talk";
+import { ChatCallLine, ChatNote, type CallLineStatus } from "../ui/live-chat";
+import { useOutside } from "./outside";
+import { useTalkFaces } from "../watch/talk-faces";
+import { Begins, RedditButton, TakeDown, Talk, type TalkLine } from "../ui/talk";
+import { CheerFoot, useCheers } from "../lobbies/cheers";
 import { useLobbyWatch, type FromLobby } from "../lobbies/watching";
 import { useSignalLine } from "../ui/signal";
 import { keepBehind, readAnswer, readSaved, usualBehind, writeAnswer, writeSaved } from "../watch/kept";
 import { Away, Ended, Gone, Head, Late, RING, Stopped, With, type Moved } from "../watch/parts";
 import { Copies, GUESS_LINE, YourTv, type Told } from "../watch/sheets";
 import { FitLine } from "../ui/fit-line";
+import { answered as hasAnswer, Card as FaceCard, CastRow, orderOf, yoursFirst, Photo, Scored, Told as TheirWord, tonightOf, Typed, typedOf, type Ask, type Night as ScoreNight, type Saved } from "../watch/score";
+import { CardWords, NightRow, nightSays, YourGames, type More } from "../watch/night";
 import { useTouched } from "../watch/touch";
-import { WithLine, WithYou, type Beside } from "../watch/with-you";
+import { tellsWho, WithLine, WithYou, type Beside } from "../watch/with-you";
 import { doneAndTells } from "@/lib/who-hears";
 import { useEpisodeSwitch } from "../couch-sees";
 import { ALONE, couchDoor, JOIN } from "../ui/couch-door";
-import { REDDIT_DELAY } from "@/lib/sports/reddit-delay";
-import { cameIn, firstOf, intoFor, type Stood } from "@/lib/talk";
-import type { RedditComment } from "@/lib/server/reddit";
 import type { NightNext, NightStart } from "@/lib/server/night";
 import { Btn } from "../ui/parts";
 import { kickerOf } from "../ui/title-card";
@@ -129,29 +117,24 @@ import { useWakeLock } from "../ui/keep-awake";
 import { useUncover, useWatching } from "../last-page";
 import { useWentBack } from "../ui/page";
 import { EmojiButton } from "../ui/emoji-button";
-import { useHand, useInHand, useLookInHand } from "../in-hand";
-import { LiveStack } from "./live-cards";
-import { fullLines } from "@/lib/game/bingo";
+import { useHand, useInHand } from "../in-hand";
+import { rootFor } from "@/lib/game/night-stand";
 import { openBingo } from "./bingo";
-import { DoorCount, DoorFaces, GameChips, MomentCard, TonightPanel, useChipChanges, YoursPanel, YoursRow, type ShelfDoor, type YourCall } from "./watch-overview";
-import { castCount, CastPanel, momentsOf } from "./live-cast-card";
-import { callLine } from "../ui/fold";
+import { CastCard, castCount, momentsOf } from "./live-cast-card";
 import { carriedOn, carryingOn, endWatching, reopened, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
 import { catchingUpOn, lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
 import { epName, epTitle } from "@/lib/game/show-words";
 import { CountWall } from "./story/count";
-import { ResultFeed, ScoreItSheet, ScorePill, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
+import { firstOf, ScoreItSheet, type ScoreActions, type ScoreOpen } from "./live-view";
 import { StageSheet, type StageActions, type StageOpen } from "./score-stages";
-import { ScoreTyped } from "./score-typed";
 import type { Landing } from "@/lib/game/score-stages";
 import type { ReadBody } from "@/lib/game/score-read";
-import { ChatHeld, CoveredDivider } from "./covered";
-import { heldFrom, nextStage, stagesOf } from "@/lib/game/score-stages";
+import { stagesOf } from "@/lib/game/score-stages";
 import { CallPlate } from "./call-plate";
 import { shutPolls, useNightPolls } from "./night-polls";
 import { through } from "@/lib/game/night-polls";
-import { CallsWaiting, GameButton, MakeCallSheet, ShowCallCard, scoreFor, waitingOf, type CardActs, type MakeCallBody } from "./show-calls";
+import { CallsWaiting, MakeCallSheet, ShowCallCard, scoreFor, waitingOf, type CardActs, type MakeCallBody } from "./show-calls";
 import { CallTally } from "../sports/call-card";
 import { openStartGame } from "../couch/start-game";
 import { openGif, showLabel } from "./react";
@@ -160,7 +143,7 @@ import { useSeenAlready } from "./seen-already";
 import { buzz } from "./buzz";
 import { SipRow } from "../sip/door";
 import { openSip } from "../sip/host";
-import { heardSip, type SipPlace } from "../sip/table";
+import { heardSip, useSip, type SipPlace } from "../sip/table";
 import { sayCopy, type MyCopy } from "./my-copy";
 import { useSay } from "./say";
 // (Its motion, and a game's: here and in sports/live-view.tsx, which are only loaded as they're opened, and not in watch/, whose parts are in pages that are always there.)
@@ -186,7 +169,7 @@ import "../watch/watch.css";
 
 const isLine = (r: Reaction) => r.kind === "text" || r.kind === "gif" || r.kind === "note";
 /** A line of the chat as it's kept here: `fresh` once it arrived after the chat opened (it rises in). */
-type Line = Reaction & { fresh?: boolean };
+type Line = Reaction & { fresh?: boolean; /** From somebody behind you, as you were here: where it came to you, since its own minute's long off the top. */ came?: number };
 /** The wall clock, read when something's said (a handler a sheet calls back, never while drawing). */
 const wallClock = () => Date.now();
 /** The furthest each episode's clock has been on this phone, for as long as the app's open. */
@@ -219,11 +202,8 @@ const withUnsent = (r: CallsRead | null, unsent: Errand[]): CallsRead | null => 
 const AGAIN_MS = 5000;
 /** What was on its way to the couch as you turned its switch off has got there by now, so leaving is said once more, after it. */
 const LANDED_MS = 2000;
-const NO_COMMENTS: RedditComment[] = [];
 /** How far our guess at how long an episode is could be out. */
 const GUESS_OUT_MS = 4 * 60_000;
-/** Live, as far behind as this is still the newest's. */
-const LAG_LIVE = 3 * 60_000;
 
 // ---------- the layer ----------
 
@@ -232,23 +212,11 @@ const airedNow = (w: Watcher, sinceMs: number) => ({ ...(w.aired != null && { ai
 
 type Mode = "stream" | "live";
 
-/** How far back the pacer looks when you open or jump: past the minute the history was asked up to (useRedditThread), so nothing
- *  between it and your moment is skipped, however slow the first read was. */
-const REDDIT_CATCH_UP = 150_000;
-
 /** A tap that moved the clock: by how much, and what it was before, for the way back. Null where nothing moved. `says`: in place of how far. */
 /** `talk`: how much sooner what the airing's watchers say comes for it (ms), where it's that that was moved and not the clock. */
 type Step = { on: number; talk?: number; was: { spot: Spot; answer: Answer } | null; says?: string };
 /** Covered, since nobody's touched it for twenty minutes or it was left and come back to; asked where they are where the talk would go on; or stopped till their television's put where they were. */
 type Stand = "away" | "gone" | "put" | null;
-
-/** Where a moment of the thread's sits in the talk: its place in your copy, that much later where what you've said of yours leaves it unsure. */
-const usePlace = (airAt: number, runtimeMs: number, copyMs: number | null, hold: number, adsBy: AdsBy | null) =>
-  // (What was said before it began is before it, in the order it was said.)
-  useCallback((at: number) => (at < airAt ? at - airAt : Math.max(0, copyAt(at - airAt, runtimeMs, copyMs, adsBy)) + hold), [airAt, runtimeMs, copyMs, hold, adsBy]);
-
-/** Your clock, and how long there is to go before it starts (less than nothing), for somebody waiting. */
-const waitedAt = (c: Clock, wall: number) => (c.since !== null && c.since > wall ? c.at - (c.since - wall) : clockAt(c, wall));
 
 const isWords = (x: unknown) => typeof x === "string";
 const isYes = (x: unknown) => x === true;
@@ -320,19 +288,10 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // The split and the talk (W1; docs/PLAN-watch-along-talk.md): the top's share, the talk's two boxes, how much of Reddit.
   const talkPane = useRef<HTMLDivElement>(null);
   const talkList = useRef<HTMLOListElement>(null);
-  const [amount] = useAmount();
-  const [silenced] = useSilenced();
-  const redditOff = amount === "off";
-  const sp = useStops("show", useMe().id ?? null);
-  // The overview (docs/design-round/wa-overview-shape.md): the chosen chip, kept per season; the pinned overview and its people row,
-  // measured for the split's stops; a door's look into the top (the part it opened, and a game's card to open there).
+  /** Your games are open: the list (""), or the one game or line of it. */
+  const [gamesOpen, setGamesOpen] = useInHand<string | null>("games", null, (x) => typeof x === "string");
   // Bingo for everyone watching (the gallery pass, part 3): the episode's card, dealt when the watch along opens, no game to start.
   const bingoQ = useEpisodeBingo(seasonId, couchId, n, show.ready && !lobby);
-  const topRef = useRef<HTMLDivElement>(null);
-  const overRef = useRef<HTMLDivElement>(null);
-  const shelfRef = useRef<HTMLDivElement>(null);
-  const shelfOf = useShelf(seasonId, String(n));
-  const [deep, setDeep] = useState<{ part: string; focus: string | null } | null>(null);
   // Community scoring (docs/PLAN-community-scoring.md slice 3): the season's Score it, the couch's results as they reach you (the
   // poll's `rv` keeps them: nothing new while their version holds), where Score it is open, and the reactions you haven't seen.
   const [sc, setSc] = useState<ScoreIt | null>(null);
@@ -343,23 +302,16 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const [scAsked, setScAsked] = useState(false);
   const [results, setResults] = useState<LiveSeen[]>([]);
   const [games, setGames] = useState<LiveGames | null>(null);
-  // The overview's chips: each game's change for 8 s (watch-overview.tsx).
-  const chipChanges = useChipChanges(games?.games ?? [], sc);
-  useLookInHand({ ready: phase === "on" && scAsked, look: sp.looking ? deep : null, top: topRef, open: (part, focus) => (setDeep({ part, focus }), sp.widen(0.8)) });
   // The cast card's faces open the app's cast sheet (game-sheets.tsx, the Cast tab's drill) over the live view.
   const drill = useGameDrill(show);
   const rvRef = useRef("");
   const scoring = useRef(false);
   const [scoreOpen, setScoreOpen] = useState<ScoreOpen | null>(null);
-  // Score it by stage (docs/PLAN-watch-along-split.md W4): the pill opens the stages above the bar, a stage its sheet; what saves
-  // is where your clock was when you opened them.
-  const [stagesOpen, setStagesOpen] = useInHand("stages", false, isYes);
+  /** What a face in the row opened over the foot, or Score it (nobody in particular): timed from that tap, whenever it's found. */
+  const [face, setFace] = useState<{ who: string | null; at: number; says: string; far: number; ask?: Ask } | null>(null);
+  // What needs more than a tap (votes, an order of finish), saved at where your clock was when you opened it.
   const [stageOpen, setStageOpen] = useState<StageOpen | null>(null);
   const [startedAt, setStartedAt] = useState(0);
-  // Score it, typed: its words, kept while it's closed until they're saved.
-  const [scoreWords, setScoreWords] = useInHand("scored", "", isWords);
-  // Covered until you say (W5): the covered line in Tonight opened to its second level (from its tap, or the chat's line).
-  const [coverOpen, setCoverOpen] = useState<string | null>(null);
   // Show calls (docs/PLAN-show-calls.md step 5): what's offered at your point and the episode's calls, read while it's on.
   const [callsRead, setCalls] = useState<CallsRead | null>(null);
   // An answer still to send stands on its call as yours (a read meanwhile hasn't heard of it).
@@ -369,9 +321,10 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // Take a sip (src/new/sip): the calls' read brings it.
   const sipPlace = useMemo<SipPlace>(() => ({ seasonId, n, couchId }), [seasonId, n, couchId]);
   useEffect(() => heardSip(sipPlace, callsRead?.sip), [sipPlace, callsRead]);
+  const sipList = useSip(sipPlace);
   const [typing, setTyping] = useState(false);
   /** Reddit's panel is open over the talk. */
-  const [talkPanel, setTalkPanel] = useState(false);
+  const [talkPanel, setTalkPanel] = useState<"main" | "find" | null>(null);
   const sayBox = useRef<HTMLInputElement>(null);
   const [emojiUp, setEmojiUp] = useState(false);
   const [undone, setUndone] = useState(0);
@@ -379,14 +332,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // Opened from a Make a game door (Tonight, the Games tab): the sheet opens once you're watching (the Start sheet first if you
   // hadn't started), once.
   const makeDone = useRef(false);
-  // A result scored from a call (its shortcut, its card): its landed plate says the call's decided, not Score it's draft.
-  const [fromCall, setFromCall] = useState<string | null>(null);
-  // The one you just scored (Round 2g: the line lit, the toast at the thumb with Undo), for a few seconds.
-  const [landed, setLanded] = useState<string | null>(null);
-  // What the save did, said on its toast (BACKLOG 569: "2nd immunity tonight", "Replaced Cristian"), and yours it replaced (Undo
-  // puts it back).
-  const [landing, setLanding] = useState<Landing | null>(null);
-  const landedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // What you just scored, till the next: the one that says Undo. All of it, where one tap scored several; what it took the place of (Undo puts it back); and how far it put your clock on, and from where (that goes back too).
+  const [landed, setLanded] = useState<{ ids: string[]; restore: string | null; on: number; was: Step["was"] } | null>(null);
   // Who else on the couch is watching this episode along now, as last read (`at`: when, on this phone's clock).
   // `gone`: whoever's dropped off it without closing it, for a few minutes.
   const [watchers, setWatchers] = useState<{ list: Watcher[]; gone: Dropped[]; away: LeftAt[]; at: number }>({ list: [], gone: [], away: [], at: 0 });
@@ -449,23 +396,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const lag = mode === "live" && airFrom !== null ? Math.max(0, now - airFrom - heldAt) : 0;
   // Nobody's touched it for twenty minutes: nothing's read, and nothing but the question's on it.
   const covered = phase === "on" && stand === "away";
-  // Reddit for shows (docs/PLAN-live-view.md): the show's subreddit's live thread for the episode, a comment at a time at your place
-  // in it (its time less the airtime), sharing the line above the thumb with the couch's (whichever said something later there).
-  // Behind live (your own clock), the kept copy around your place (whole minutes, from the airtime the first read gave); live, the newest.
-  const [airHeard, setAirHeard] = useState<AirSaid | null>(null);
-  const redditAir = airHeard?.at ?? null;
-  const redditLive = mode === "live";
-  const redditWin = redditAir != null && !redditLive ? redditWindow(redditAir + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs, adsBy)) : lag > LAG_LIVE ? redditWindow(now - lag) : null;
-  const redditPlace = { season: seasonId, n };
-  const redditAdded = useRedditAdded(redditPlace, theirs, phase !== "end", just);
-  // The thread up to your mark (the user, 2026-12-20: "the previous comments to show up from my starting time"), all of it asked at once as you open the watch along or jump, and
-  // from the Start on already, for where you'd most likely go in, so it's there as it opens (1199).
-  const [mark, setMark] = useState<OpenAt | null>(null);
-  const [firstAt] = useState<OpenAt>(() => ({ into: intoFor(saved ? broadcastAt(left?.at ?? clockAt(saved.clock, Date.now()), runtimeMs, copyMs, adsBy) : 0, REDDIT_DELAY) }));
-  const thread = useRedditThread(redditPlace, { at: phase === "end" ? null : phase === "on" && mark ? mark : firstAt, on: phase === "on" && !covered, win: redditWin, every: 20_000, added: redditAdded });
-  const reddit = thread.read;
-  const aired = airSaid(airHeard, reddit?.airAt, thread.readAt);
-  if (aired !== airHeard) setAirHeard(aired);
   const fromLobby = useLobbyWatch(lobby, seasonId, n, phase);
   const seen = useRef(new Set<string>());
   const since = useRef(-1);
@@ -711,12 +641,13 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           // Text and GIFs only: a quick reaction from before they went (W1) stays in its row, unshown.
           const added = r.reactions.filter((x) => !seen.current.has(x.id) && isLine(x));
           for (const x of r.reactions) seen.current.add(x.id);
-          // One from a moment you'd passed (a slow signal, a friend behind you) goes in at it, quietly: there's nothing new at the foot.
-          // Nor is what came while there was no signal: it's all there at once.
-          const news = (x: Reaction) => x.runtimeMs > from && !outbox.justBack();
+          // One from a minute you'd passed is from a friend behind you: it comes where you are, and says how far behind. (Opened again, it's at its own minute.)
+          // What came while there was no signal isn't new: it's all there at once.
+          const news = (x: Reaction) => !outbox.justBack() && (x.runtimeMs > from || !x.mine);
+          const came = (x: Reaction) => (news(x) && at - x.runtimeMs > 60_000 ? { came: at } : null);
           if (added.some((x) => !x.mine && news(x)) && Date.now() > quietUntil.current) buzz("chat");
           if (added.length) {
-            setLines((l) => [...l, ...added.filter((x) => !l.some((y) => y.id === x.id)).map((x) => ({ ...x, fresh: news(x) }))].sort((a, b) => a.runtimeMs - b.runtimeMs));
+            setLines((l) => [...l, ...added.filter((x) => !l.some((y) => y.id === x.id)).map((x) => ({ ...x, fresh: news(x), ...came(x) }))].sort((a, b) => a.runtimeMs - b.runtimeMs));
             setPins((p) => [...p, ...added.map((x) => x.runtimeMs)]);
           }
         }
@@ -1241,11 +1172,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     setSpot(r);
     setSteps((x) => [...x, { on: 0, talk: broadcastAt(at, runtimeMs, copyMs, r.by) - broadcastAt(at, runtimeMs, copyMs, spot.by), was: { spot, answer } }]);
   };
-  // Whose it is that's held: Reddit's, or what a friend says who's on a copy with the ads, or on the airing. Nobody's here, and there's nothing to bring closer.
-  const crowd = reddit?.threads.length && !redditOff ? "Reddit" : null;
-  const late = mode !== "live" && how.copy === "stream" && (crowd || watchers.list.some((w) => w.aired != null || (w.copy != null && w.copy >= runtimeMs))) ? lateBy(spot, Math.max(0, heldAt - hold), runtimeMs, copyMs) : null;
-  const lateMin = Math.max(1, Math.round((late ?? 0) / 60_000)), lateWords = `about ${lateMin > 1 ? `${lateMin} min` : "a minute"} behind you`;
-  const canCloser = late !== null && !!tooLate(spot, Math.max(0, heldAt - hold), runtimeMs, copyMs);
   const sizeOf = (x: Step) => x.talk ?? x.on;
   const did = steps.filter((x) => sizeOf(x) && x.was);
   const undo = () => {
@@ -1258,14 +1184,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     if (mode === "live" && !together) keepBehind("show", Math.max(0, behind + last.on));
     setSteps(did.slice(0, -1));
   };
-  /** What the last few taps come to, said: those one way, since the last the other. */
-  const moved = ((): Moved | null => {
-    if (!steps.length) return null;
-    const last = steps.at(-1)!, now = did.at(-1), way = Math.sign(now ? sizeOf(now) : 0);
-    const by = did.slice(did.findLastIndex((x) => Math.sign(sizeOf(x)) !== way || !x.talk !== !now?.talk) + 1).reduce((x, y) => x + sizeOf(y), 0);
-    if (last.talk) return { way, words: `${crowd ?? "Talk"} comes ${span(Math.abs(by))} ${way > 0 ? "sooner" : "later"}`, under: lateWords };
-    return { way, words: last.says ?? (last.on ? `Moved ${way > 0 ? "on" : "back"} ${span(Math.abs(by))}` : "Already moved on") };
-  })();
   /** Live, as of now, as far behind as theirs runs. */
   const goLive = (by: number) => {
     setMode("live");
@@ -1453,17 +1371,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       toast.quiet(e.message || "That didn't go through");
       hear(r);
     });
-  };
-
-  // Score it, typed: each save a read makes, timed at the moment the panel opened; the last one lands as today's do (Undo).
-  const scoreTyped = async (bodies: ReadBody[], how?: Landing) => {
-    let ok = false;
-    for (const b of bodies) {
-      const id = await scoreAct.add({ ...b, at: startedAt }, how);
-      if (!id) break;
-      ok = true;
-    }
-    return ok;
   };
 
   const send = () => {
@@ -1724,11 +1631,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     say: (v, a) => tapped(showCallsApi.tap(seasonId, couchId, n, v.id, { said: a, at: placeNow(wallClock()) }), a),
     score: (v, a) => {
       const body = scoreFor(v, a);
-      if (body)
-        void scoreAct.add(body).then((id) => {
-          setFromCall(id);
-          return loadCalls();
-        });
+      if (body) void scoreAct.add(body).then(() => loadCalls());
     },
     end: (v) => void callWrite(() => showCallsApi.act(seasonId, couchId, n, v.id, { end: true })),
     remove: (v) =>
@@ -1749,13 +1652,25 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     rvRef.current = "";
     await load(seenNow(), false);
   };
-  const scoreAct: ScoreActions = {
-    add: async (body, how) => {
+  /** What they scored puts their clock right: somebody whose own is sure had it at `sure` by this one. Only ever on, and never by more than they could have been. */
+  const putRight = (sure: number, at: number): { by: number; was: Step["was"] } | null => {
+    if (mode === "live" || together) return null;
+    const t = clockAt(clockRef.current, Date.now()), r = scoredAt(how, spot, t, sure + Math.max(0, t - at));
+    if (!r) return null;
+    const was = { spot, answer };
+    setWait((x) => x ?? t);
+    setSteps([]);
+    moveTo(r.n, r.spot);
+    return { by: r.n - t, was };
+  };
+  /** One saved; `after`: others the same tap saved before it. */
+  const putIn = async (body: Parameters<ScoreActions["add"]>[0], how?: Landing, after: string[] = []) => {
       if (scoring.current) return null;
       scoring.current = true;
       try {
-        const sent = scoreApi.add(seasonId, couchId, n, { ...body, at: body.at ?? placeNow(wallClock()), mode });
-        const got = await orWaiting<{ id: string }>(sent);
+        const at = body.at ?? placeNow(wallClock());
+        const sent = scoreApi.add(seasonId, couchId, n, { ...body, at, mode });
+        const got = await orWaiting<{ id: string; sure?: number }>(sent);
         if (got === "waiting") {
           void sent.done.then(
             (r) => {
@@ -1768,13 +1683,10 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           return `${UNSENT}${sent.key}`;
         }
         const r = got.body;
+        const on = r.sure === undefined ? null : putRight(r.sure, at);
         await refresh();
-        // Votes read land as one toast, when who's out does (Round 2e); every other result at once.
-        if (body.votes != null) return r.id;
-        if (landedTimer.current) clearTimeout(landedTimer.current);
-        setLanded(r.id);
-        setLanding(how ?? null);
-        landedTimer.current = setTimeout(() => setLanded(null), 3500);
+        // (Votes read land once, when who's out does: Round 2e.)
+        if (body.votes == null) setLanded({ ids: [...after, r.id], restore: how?.restore ?? null, on: on?.by ?? 0, was: on?.was ?? null });
         return r.id;
       } catch (e) {
         toast.quiet((e as Error).message);
@@ -1782,7 +1694,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       } finally {
         scoring.current = false;
       }
-    },
+  };
+  const scoreAct: ScoreActions = {
+    add: (body, how) => putIn(body, how),
     takeBack: async (id) => {
       try {
         if (id.startsWith(UNSENT)) {
@@ -1826,6 +1740,34 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     await refresh();
     return false;
   };
+  /** The last one you scored, taken back whole. */
+  const unscore = () => {
+    if (!landed) return;
+    const { ids, restore, on, was } = landed;
+    setLanded(null);
+    if (on && was) {
+      if (was.answer !== answer) keepAnswer(was.answer);
+      setWait(null);
+      moveTo(clockAt(clockRef.current, Date.now()) - on, was.spot);
+    }
+    void (async () => {
+      for (const id of ids) await scoreAct.takeBack(id);
+      // (A fix of yours: yours stands again.)
+      if (restore) await confirmed(restore, shown.find((r) => r.id === restore)?.at ?? placeNow(wallClock())).catch(() => null);
+    })();
+  };
+  /** A tap on what somebody did: saved at once and the card's away, or where its part of the night has an answer, asked which it is. */
+  const putAll = (bodies: ReadBody[], at: number, how?: Landing) => {
+    setFace(null);
+    void (async () => {
+      const ids: string[] = [];
+      for (const b of bodies) {
+        const id = await putIn({ ...b, at }, how, ids);
+        if (!id) break;
+        ids.push(id);
+      }
+    })();
+  };
   const stageAct: StageActions = {
     read: async (entry, at) => {
       try {
@@ -1839,10 +1781,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     confirm: async (id, at) => {
       try {
         if (await confirmed(id, at)) return true;
-        if (landedTimer.current) clearTimeout(landedTimer.current);
-        setLanded(id);
-        setLanding(null);
-        landedTimer.current = setTimeout(() => setLanded(null), 3500);
+        setLanded({ ids: [id], restore: null, on: 0, was: null });
         return true;
       } catch (e) {
         toast.quiet((e as Error).message);
@@ -1865,20 +1804,13 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     },
     say: (words) => toast.quiet(words),
   };
-  const reveal = async (rs: LiveSeen[]) => {
+  /** A friend's word for what happened is yours too: at the moment they said, in place of another answer of yours where you'd one. */
+  const meToo = async (r: LiveSeen) => {
+    const slot = r.told?.slot, was = slot ? shown.find((x) => x.mine && !x.covered && x.id !== r.id && x.result?.slot === slot) : undefined;
     try {
-      await Promise.all(rs.map((r) => scoreApi.reveal(seasonId, couchId, n, r.id)));
-      await refresh();
-      setCoverOpen(null);
-      return true;
-    } catch (e) {
-      toast.quiet(noSignal(e) ? "No signal. It opens when you're back" : (e as Error).message);
-      return false;
-    }
-  };
-  const side = async (r: LiveSeen) => {
-    try {
-      await confirmed(r.id, placeNow(wallClock()));
+      const waiting = await confirmed(r.id, r.at);
+      if (was) await scoreAct.takeBack(was.id);
+      if (!waiting) setLanded({ ids: [r.id], restore: was?.id ?? null, on: 0, was: null });
     } catch (e) {
       toast.quiet((e as Error).message);
     }
@@ -1913,9 +1845,19 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // Together: who stopped it for everybody, where that wasn't you.
   const stopped = together && paused && tg?.change && (tg.change.what === "pause" || tg.change.what === "ad") && tg.change.by && tg.change.userId !== me ? tg.change.by : null;
   const shown = results.filter((r) => r.at <= pos);
-  // The episode's stages from its rulebook (W4): the pill opens them; its "next:" names the first you've seen nothing in.
+  // The episode's stages from its rulebook (W4).
   const stages = sc ? stagesOf(sc) : [];
-  const upNext = stages.length ? nextStage(stages, shown) : null;
+  /** Scoring from the foot (src/new/watch/score.tsx): what it goes by, how far in they could be by now with it. */
+  const scores: ScoreNight | null = sc && { sc, stages, results: shown, far: Math.min(1, (mode === "live" ? pos / runtimeMs : (pos + furtherBy(how, spot, pos)) / how.end) || 0) };
+  const openFace = (name: string | null, ask?: Ask) => {
+    if (!scores) return;
+    setFace({ who: name, at: Math.floor(placeNow(wallClock()) / 1000) * 1000, says: mode === "live" ? `${Math.floor(clockPos / 60_000)} min in` : runtimeText(clockPos), far: scores.far, ...(ask && { ask }) });
+  };
+  const scoreIt: Saved = (m, bodies, whose) => {
+    if (!scores) return;
+    if (hasAnswer(scores, m.entry)) return face ? setFace({ ...face, ask: { m, bodies, whose } }) : openFace(null, { m, bodies, whose });
+    putAll(bodies, face?.at ?? Math.floor(placeNow(wallClock()) / 1000) * 1000);
+  };
 
   // ---- the night's polls (night-polls.tsx; docs/PLAN-show-nights.md) ----
   // They come with the calls' read. When each is due is this phone's to know: on live television by how long it's been on, which is what your clock is then; else by your own.
@@ -1941,7 +1883,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     // (Where how long theirs is is only our guess, a few minutes past it: how it came out isn't asked about while it may still be on.)
     over: ended && (copySaid !== null || clockPos >= end + GUESS_OUT_MS),
     // A friend's call goes first, while it's coming down.
-    quiet: talkPanel || emojiUp || makeOpen || stagesOpen || !!stageOpen || !!scoreOpen || !!sheet || who || !!landed || sp.looking || (calls?.calls ?? []).some((v) => !v.maker.you && !v.yours && v.openness === "open" && pos - v.madeAtMs < 30_000),
+    quiet: !!talkPanel || emojiUp || makeOpen || !!face || !!stageOpen || !!scoreOpen || !!sheet || who || gamesOpen !== null || (calls?.calls ?? []).some((v) => !v.maker.you && !v.yours && v.openness === "open" && pos - v.madeAtMs < 30_000),
     here: here.filter((h) => h.state === "on" && Math.abs(h.ahead) < 120_000).map((h) => ({ id: h.id, name: h.name })),
     colour: showColour,
     onSay: (key, answer, asked) => {
@@ -1974,89 +1916,45 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // One timeline in the episode's time, oldest first, newest by the bar, nothing past your moment: what the couch said (yours on
   // the right), Reddit's episode thread as it's paced in, tonight's results as dividers, and each call where it was made.
   const upTo = pos + 1000;
-  type Moment = { at: number; line: Line } | { at: number; result: LiveSeen } | { at: number; call: CallView } | { at: number; covered: LiveSeen } | { at: number; poll: { key: string; node: React.ReactNode } };
-  // Covered until you say (W5; the user, 2026-12-04, round 5: whoever timed it): the earliest covered result that has reached you
-  // is a line in the chat at its moment, and everything after it but your own waits behind one line until you've seen it.
-  const coverAt = sc ? heldFrom(shown, pos) : null;
-  const firstCovered = coverAt == null ? null : (shown.find((r) => r.covered && r.at === coverAt) ?? null);
-  const allTalk: Moment[] = [
-    ...lines.filter((r) => r.runtimeMs <= upTo).map((line) => ({ at: line.runtimeMs, line })),
+  type Moment = { at: number; line: Line } | { at: number; result: LiveSeen } | { at: number; call: CallView } | { at: number; poll: { key: string; node: React.ReactNode } };
+  // A friend's result is their word, at your own minute, with Me too beside it. Anything else we know about the night (research's) says nothing here, not even that there is one: it waits for the results.
+  const talk: Moment[] = [
+    ...lines.filter((r) => r.runtimeMs <= upTo).map((line) => ({ at: Math.max(line.runtimeMs, Math.min(line.came ?? 0, pos)), line })),
     // Yours still on their way: there as you send them.
     ...unsaid(unanswered, `watch:${seasonId}:${n}:${couchId}`, me, myName).filter((r) => r.runtimeMs <= upTo && !lines.some((l) => l.mine && l.runtimeMs === r.runtimeMs && l.text === r.text)).map((line) => ({ at: line.runtimeMs, line })),
-    ...(sc ? shown.filter((r) => !r.covered && r.result).map((result) => ({ at: result.at, result })) : []),
+    ...(sc ? shown.filter((r) => (r.covered ? r.told : r.result)).map((result) => ({ at: result.at, result })) : []),
     ...(calls?.calls ?? []).filter((v) => v.openness !== "notYet" && v.madeAtMs <= upTo).map((call) => ({ at: call.madeAtMs, call })),
     ...nightAsks.lines.map((l) => ({ at: l.at, poll: l })),
-    ...(firstCovered ? [{ at: firstCovered.at, covered: firstCovered }] : []),
-  ].sort((a, b) => a.at - b.at || ("covered" in a ? -1 : "covered" in b ? 1 : 0));
-  const yoursToSay = (t: Moment) => ("line" in t && t.line.mine) || ("result" in t && t.result.mine) || ("call" in t && t.call.maker.you) || "covered" in t || "poll" in t;
-  // Anything at its very moment is held too: it may be about it.
-  const talk = coverAt == null ? allTalk : allTalk.filter((t) => t.at < coverAt || yoursToSay(t));
-  const redditText = useRedditText();
-  // Hide names (Settings): the season's cast (everyone it's had, read with the thread) covered in Reddit's comments.
-  const nameCover = useNameCover(reddit?.names ?? thread.opened?.names ?? []);
-  // Reddit's episode thread, each comment a minute after its moment and never past yours (ui/reddit-pacer.ts).
-  const airAt = reddit?.airAt ?? 0;
-  /** How far into the airing that is, by what's surely gone by on their copy; less than nothing while they wait for it to begin. */
-  const momentAt = (wall: number) => {
-    const at = Math.min(waitedAt(clockRef.current, wall), heldTo ?? Infinity);
-    return at < 0 ? at : broadcastAt(Math.max(0, at - hold), runtimeMs, copyMs, adsBy);
-  };
-  const came = useRedditPacer({
-    pool: !reddit || reddit.airAt == null || redditOff || phase !== "on" ? NO_COMMENTS : reddit.comments,
-    live: false,
-    held: paused || !!left,
-    moment: (_, wall) => (redditLive && airFrom === null ? wall : airAt + momentAt(wall)),
-    // (Waiting for it to start, there's nothing anybody could be ahead of.)
-    delay: preAir ? 0 : REDDIT_DELAY,
-    catchUp: REDDIT_CATCH_UP,
+  ].sort((a, b) => a.at - b.at);
+  // What people outside say about it, each at its moment: one source, which is Reddit's thread for the episode (outside.ts).
+  const outside = useOutside({ seasonId, n, theirs, just, open: phase !== "end", on: phase === "on", covered, live: mode === "live", preAir, still: paused || !!left, clock: clockRef, heldTo, heldAt, pos, upTo, hold, lag, now, runtimeMs, copyMs, adsBy, airFrom, firstAt: () => (saved ? (left?.at ?? clockAt(saved.clock, Date.now())) : 0), hidden: fromLobby.hidden });
+  // Whose it is that's held: Reddit's, or what a friend says who's on a copy with the ads, or on the airing. Nobody's here, and there's nothing to bring closer.
+  const crowd = outside.talk.threads.length && !outside.off ? "Reddit" : null;
+  const late = mode !== "live" && how.copy === "stream" && (crowd || watchers.list.some((w) => w.aired != null || (w.copy != null && w.copy >= runtimeMs))) ? lateBy(spot, Math.max(0, heldAt - hold), runtimeMs, copyMs) : null;
+  const lateMin = Math.max(1, Math.round((late ?? 0) / 60_000)), lateWords = `about ${lateMin > 1 ? `${lateMin} min` : "a minute"} behind you`;
+  const canCloser = late !== null && !!tooLate(spot, Math.max(0, heldAt - hold), runtimeMs, copyMs);
+  /** What the last few taps come to, said: those one way, since the last the other. */
+  const moved = ((): Moved | null => {
+    if (!steps.length) return null;
+    const last = steps.at(-1)!, now = did.at(-1), way = Math.sign(now ? sizeOf(now) : 0);
+    const by = did.slice(did.findLastIndex((x) => Math.sign(sizeOf(x)) !== way || !x.talk !== !now?.talk) + 1).reduce((x, y) => x + sizeOf(y), 0);
+    if (last.talk) return { way, words: `${crowd ?? "Talk"} comes ${span(Math.abs(by))} ${way > 0 ? "sooner" : "later"}`, under: lateWords };
+    return { way, words: last.says ?? (last.on ? `Moved ${way > 0 ? "on" : "back"} ${span(Math.abs(by))}` : "Already moved on") };
+  })();
+  // A public lobby's: nobody types, and an emoji's one tap.
+  const cheers = useCheers({
+    on: !!lobby && phase === "on" && !covered,
+    seasonId,
+    episode: n,
+    where: { at: heldAt, slot: runtimeMs, copy: mode === "live" ? null : copySaid, aired: mode === "live" ? heldAt : null, hold, by: adsBy },
+    now: () => ((at) => ({ at, copy: mode === "live" ? null : copySaid, aired: mode === "live" ? at : null, late: furtherBy(how, spot, at) }))(placeNow(wallClock())),
+    upTo,
   });
-  const placeOf = usePlace(airAt, runtimeMs, copyMs, hold, adsBy);
-  // How far of it has reached you: a minute short of your moment, those that came before you went back too.
-  // (And all that was said before it began: that waits for nothing.)
-  const redditTo = Math.min(upTo, Math.max(0, placeOf(airAt + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs, adsBy) - REDDIT_DELAY) + 1000));
-  const redditEnd = coverAt == null ? redditTo : Math.min(coverAt, redditTo);
-  const reached = useRedditTalk({ came, before: redditOff ? null : thread.opened, placeOf, end: redditEnd, off: silenced, threads: [...(reddit?.threads ?? []), ...(thread.opened?.before ?? [])].map((t) => t.id) });
-  // (Less whatever they've taken down.)
-  const redditSaid = fromLobby.hidden.size ? reached.said.filter((c) => !fromLobby.hidden.has(c.id)) : reached.said;
+  const faces = useTalkFaces(couchId && !toYourself && !lobby && phase === "on" ? { couch: couchId, season: seasonId, n } : null, me ? { id: me, name: myName } : null, here.length > 0);
   // Something about the episode has been shown here: somebody else's result, or their word or Reddit's from inside it. (What Reddit says before it's on is about nothing in it.)
-  if (!told && phase === "on" && (shown.some((r) => !r.mine) || lines.some((l) => !l.mine && l.runtimeMs <= upTo && l.runtimeMs > 0) || redditSaid.some((c) => c.place > 60_000))) setTold(true);
-  const heldCount = coverAt == null ? 0 : allTalk.length - talk.length + (redditOff ? 0 : reached.count(coverAt, redditTo).n);
-  // What stands here is kept for the next time in.
-  useKeepTalk(redditPlace, redditAdded.ids, reddit, thread.opened?.before, redditSaid, phase === "on" && !redditOff && thread.answered);
-  // None yet, from the episode itself: when the first is, if it's known (a minute after it was said, as each is).
-  const redditFirst = firstOf({ next: thread.opened?.next ?? [], pool: reddit?.comments ?? NO_COMMENTS, begins: airAt, off: silenced });
-  const firstPlace = redditFirst == null ? null : placeOf(redditFirst + REDDIT_DELAY);
-  const redditWait = !thread.answered || thread.coming || thread.filling || thread.failed || !reddit?.threads.length || redditSaid.some((c) => c.at >= airAt) ? undefined : firstPlace != null && firstPlace > pos ? `at ${runtimeText(firstPlace)}` : redditSaid.length ? undefined : null;
-  // Opened, or your moment jumped: the thread for where you are now. (Your own clock, how far into the airing; live, the thread's own time.)
-  const momentRef = useRef<(wall: number) => number>(() => 0);
-  useEffect(() => {
-    momentRef.current = (wall) => (!redditLive ? momentAt(wall) : airFrom === null ? wall : airFrom + momentAt(wall));
-  });
-  const airAtRef = useRef(reddit?.airAt);
-  useEffect(() => {
-    airAtRef.current = reddit?.airAt;
-  });
-  const marking = phase === "on" && !redditOff && !covered;
-  useEffect(() => {
-    if (!marking) return;
-    let last: Stood | null = null;
-    const tick = () => {
-      const wall = Date.now();
-      const moment = momentRef.current(wall);
-      if (cameIn(last, { moment, wall })) {
-        const cut = moment - REDDIT_DELAY;
-        // (Live, and only just on or not yet: everything from before it, up to now.)
-        const all = Math.min(wall, airAtRef.current ?? 0);
-        setMark(redditLive ? { upto: Math.max(Math.floor(all / 60_000) * 60_000, Math.min(wall, Math.ceil(cut / 60_000) * 60_000)), live: wall - moment <= LAG_LIVE } : { into: intoFor(moment, REDDIT_DELAY) });
-      }
-      last = { moment, wall };
-    };
-    tick();
-    const t = window.setInterval(tick, 1000);
-    return () => window.clearInterval(t);
-  }, [marking, redditLive]);
+  if (!told && phase === "on" && (shown.some((r) => !r.mine) || lines.some((l) => !l.mine && l.runtimeMs <= upTo && l.runtimeMs > 0) || outside.talk.said.some((c) => c.place > 60_000))) setTold(true);
   // Where it starts, under what people said before it (1200).
-  const begins: TalkLine | null = !counting && redditSaid.length > 0 && redditSaid[0].place < 0 ? { key: "begins", place: 0, when: "", fresh: false, node: <Begins>{epTitle(show.words, n)} starts</Begins> } : null;
+  const begins: TalkLine | null = !counting && outside.talk.said.length > 0 && outside.talk.said[0].place < 0 ? { key: "begins", place: 0, fresh: false, node: <Begins>{epTitle(show.words, n)} starts</Begins> } : null;
   const callStatus = (v: CallView): CallLineStatus => {
     const d = v.decision;
     if (d?.answer && !d.covered) return v.yours === d.answer ? { text: d.answer, mark: "won" } : { text: v.yours ? `${d.answer} · you missed` : d.answer, mark: null };
@@ -2064,150 +1962,57 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     if (v.yours) return { text: v.yours, mark: "mine" };
     return v.openness === "open" ? { text: "Answer", mark: "ask" } : { text: "See it", mark: null };
   };
-  // A call's line opens its card and brings it into view in the top, opened to at least half if the chat had been dragged up over it.
-  const [callAsk, setCallAsk] = useState<{ id: string; n: number } | null>(null);
+  // A call's line opens its card, with the night's others under it.
+  const [callFirst, setCallFirst] = useState<string | null>(null);
   const showCallCard = (id: string) => {
-    lookInto("stack", null);
-    // The stack opens it (folded, it's a line) and brings it into view.
-    setCallAsk((x) => ({ id, n: (x?.n ?? 0) + 1 }));
+    setCallFirst(id);
+    setGamesOpen("calls");
   };
-  // The night's parts, drawn where the layout puts them (today: the top pane; A and B: a sheet; C: a tab).
   const gamesShown = games?.games ?? [];
-  // A door's look into the top (a row's door, the cast's Stats, a call): the split opened for that one look (never
-  // kept), the shelf folded over it, the part scrolled into view under the pinned overview; the same door again, or a drag, puts the kept stop back.
-  const lookInto = (part: string, focus: string | null) => {
-    if (deep?.part === part && deep.focus === focus && sp.looking) {
-      setDeep(null);
-      sp.unwiden();
-      return;
-    }
-    setDeep({ part, focus });
-    sp.widen(0.8);
-    window.setTimeout(() => {
-      const t = topRef.current;
-      const el = t?.querySelector<HTMLElement>(focus ? `[data-fold="${CSS.escape(focus)}"]` : `[data-wa-part="${part}"]`);
-      if (t && el) t.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - t.getBoundingClientRect().top + t.scrollTop - (overRef.current?.offsetHeight ?? 0) - 6), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    }, 60);
-  };
-  const stackEl = (focus: string | null = null, lead: string | null = null, tail: React.ReactNode = null) => (
-    <>
-        {/* The stack (W2): the cast card pinned first, the calls, your games, each a fold line unless it waits on you or just changed
-            (live-cards.tsx LiveStack, src/new/ui/fold.tsx). */}
-        {!preAir && (games || sc || calls?.calls.length) ? (
-          <LiveStack
-            night={`${seasonId}:${n}`}
-            n={n}
-            games={gamesShown}
-            sc={sc}
-            cast={{ results: shown, onOpen: (name: string) => drill.open({ kind: "cast", name }), seasonId, couchId, at: runtimeText(Math.min(heldAt, end)) }}
-            calls={[...(calls?.calls ?? [])].reverse().map((v) => {
-              const status = callStatus(v);
-              const d = v.decision;
-              return {
-                id: v.id,
-                waiting: v.openness === "open" && !v.yours,
-                // A call you just made shows as its card, "Just now", for the stack's 8 s, then folds (decision 36; c-card).
-                change: d?.answer && !d.covered ? { key: `d:${d.answer}` } : v.maker.you && v.undoUntil ? { key: `made:${v.id}`, arrived: true } : null,
-                line: callLine({ by: { name: v.maker.name, mine: v.maker.you }, ask: v.question, status: status.mark === "won" ? { ...status, text: "+1" } : status, said: v.yours, state: v.openness === "open" ? "Open" : "Closed" }),
-                card: (f) => <ShowCallCard v={v} sc={sc} at={pos} acts={cardActs} busy={callBusy} fold={f} unsent={unsent.some((e) => e.slot === `call:${v.id}`)} />,
-              };
-            })}
-            after={calls?.calls.some((v) => v.decision?.answer) ? <CallTally rows={calls.tally} /> : null}
-            show={callAsk}
-            focus={focus}
-            lead={lead}
-            flat={!!lead}
-            deeper={overviewOn}
-            tail={tail}
-          />
-        ) : null}
-    </>
-  );
-  /** One of the night's stages, tapped before anything's scored there. */
-  const scoreStage = (id: string) => {
-    const st = stages.find((s) => s.id === id);
-    if (!st) return;
-    setStartedAt(Math.floor(placeNow(wallClock()) / 1000) * 1000);
-    if (st.outcome) setStageOpen({ k: "stage", stage: st });
-    else setScoreOpen({ k: "what", seg: st.id });
-  };
-  const feedEl = (
-    <>
-        {sc && shown.length ? (
-          <ResultFeed
-            results={shown}
-            sc={sc}
-            fresh={landed}
-            yours={games?.yours ?? {}}
-            onAnother={(r) => setScoreOpen({ k: "edit", r, adding: true })}
-            onTap={(r) => !r.research && setScoreOpen({ k: "edit", r })}
-            cover={{
-              pos,
-              open: coverOpen,
-              onOpen: setCoverOpen,
-              ask: (id) => scoreApi.covered(seasonId, couchId, n, id, placeNow(wallClock())).catch(() => null),
-              reveal: (r) => reveal([r]),
-            }}
-            onSide={(r) => void side(r)}
-          />
-        ) : sc && phase === "on" && !preAir && stages.length ? (
-          // Nothing scored yet: the night's stages as quiet slots, each its own door to scoring it (show, don't explain: the main
-          // session's catch, 2026-12-19). A slot's time is a dash until something's scored there.
-          <ul data-result-empty className="mx-4 mt-2 flex flex-wrap gap-1.5">
-            {stages.map((st) => (
-              <li key={st.id}>
-                <button
-                  type="button"
-                  data-result-slot={st.id}
-                  onClick={() => scoreStage(st.id)}
-                  className="nd-press relative flex h-9 items-center gap-2 rounded-[2px] px-2.5 text-detail font-bold uppercase tracking-[0.04em] text-muted-foreground outline-1 -outline-offset-1 outline-border after:absolute after:-inset-1"
-                >
-                  <Plus className="size-3.5" aria-hidden />
-                  {st.name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-    </>
-  );
-  const waiting = calls?.calls.find((v) => v.openness === "open" && !v.yours) ?? null;
-  /** A line of the talk: what someone said, or a moment of the night (a result covered or told, a call, a note). */
+  /** What's in the box, where it's somebody or what somebody did: nearly always it's only talk. */
+  const said = scores && phase === "on" && !preAir && !lobby ? typedOf(text, scores) : null;
+  /** Whose the foot's faces are first: yours, as your games had them when this opened. What's scored since puts them in another order there, and moves nobody here. */
+  const [castFirst, setCastFirst] = useState<string[] | null>(null);
+  if (info && !castFirst) setCastFirst(yoursFirst(gamesShown));
+  const castOrder = sc && castFirst ? orderOf(sc, castFirst) : [];
+  const goneTonight = new Set(shown.flatMap((r) => (!r.covered && r.result?.kind === "elimination" && r.verdict !== "contradicts" ? r.result.people : [])));
+  const tells = tellsWho(here, toYourself);
+  /** A line of the talk: what someone said, or a moment of the night (what you or a friend say happened, a call, a note). */
   const asLine = (t: Moment): TalkLine => {
     const when = runtimeText(Math.min(t.at, end));
-    if ("covered" in t)
+    if ("result" in t) {
+      // What was scored, at its own minute: what happened, and each of your games it moved.
+      const r = t.result, last = landed?.ids.at(-1) === r.id ? landed : null;
+      if (r.covered) return { key: `d:${r.id}`, place: t.at, fresh: false, node: <li className="list-none"><TheirWord r={r} sc={sc!} onToo={() => void meToo(r)} /></li> };
+      const moved = Object.entries(games?.moved?.[r.id] ?? {})
+        .map(([id, plus]) => ({ id, plus, name: gamesShown.find((g) => g.leagueId === id)?.name ?? "" }))
+        .filter((m) => m.name && m.plus);
+      const mine = r.result && !r.covered ? (calls?.calls ?? []).find((v) => v.yours && v.entry === r.result!.entry && v.decision?.answer && !v.decision.covered) : null;
       return {
-        key: `h:${t.covered.id}`,
+        key: `d:${r.id}`,
         place: t.at,
-        when,
         fresh: false,
-        // Its line opens it in Tonight (the top widened to half if the chat had been dragged up over it; the line brings itself into view).
         node: (
-          <>
-            <CoveredDivider
-              at={t.at}
-              onOpen={() => {
-                setCoverOpen(t.covered.id);
-                lookInto("tonight", null);
-              }}
+          <li className="list-none">
+            <Scored
+              r={r}
+              sc={sc!}
+              moved={moved}
+              on={last?.on ? span(last.on) : null}
+              settles={mine && mine.yours !== mine.decision!.answer && (r.result!.people.includes(mine.decision!.answer!) || r.result!.group === mine.decision!.answer) ? `You guessed ${sc!.cast.some((c) => c.name === mine.yours) ? firstOf(sc!, mine.yours!) : mine.yours}.` : null}
+              undo={last ? unscore : null}
+              back={last?.restore ? "Put it back" : undefined}
+              onTap={r.research ? undefined : () => setScoreOpen({ k: "edit", r })}
             />
-            <ChatHeld count={heldCount} />
-          </>
+          </li>
         ),
       };
-    if ("result" in t) {
-      // A scored moment as a card at its time (wa-overview-shape.md): what happened, who scored it, each of your games it moved.
-      const moved = Object.entries(games?.moved?.[t.result.id] ?? {})
-        .map(([id, plus]) => ({ id, plus, name: gamesShown.find((g) => g.leagueId === id)?.name ?? "" }))
-        .filter((m) => m.name && m.plus > 0);
-      return { key: `d:${t.result.id}`, place: t.at, when, fresh: false, node: <MomentCard r={t.result} sc={sc!} when={when} moved={moved} onTap={t.result.research ? undefined : () => setScoreOpen({ k: "edit", r: t.result })} /> };
     }
-    if ("poll" in t) return { key: t.poll.key, place: t.at, when, fresh: false, node: t.poll.node };
+    if ("poll" in t) return { key: t.poll.key, place: t.at, fresh: false, node: t.poll.node };
     if ("call" in t)
       return {
         key: `c:${t.call.id}`,
         place: t.at,
-        when,
         fresh: false,
         node: (
           <li data-chat-call>
@@ -2222,12 +2027,13 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         ),
       };
     const r = t.line;
-    const line = { key: `l:${r.id}`, place: t.at, when: r.id.startsWith(UNSENT) && unsent.some((e) => e.key === r.id.slice(UNSENT.length)) ? "Waiting to send" : when, fresh: !!r.fresh };
+    const line = { key: `l:${r.id}`, place: t.at, fresh: !!r.fresh };
+    const note = r.id.startsWith(UNSENT) && unsent.some((e) => e.key === r.id.slice(UNSENT.length)) ? "waiting to send" : r.alone ? "only you" : r.came ? `${Math.max(1, Math.round((r.came - r.runtimeMs) / 60_000))} min behind` : null;
     if (r.kind === "note")
       return {
         ...line,
         node: (
-          <ChatNote data-chat-note={r.id} when={line.when} name={r.name} mine={r.mine}>
+          <ChatNote data-chat-note={r.id} when={when} name={r.name} mine={r.mine}>
             {r.text}
           </ChatNote>
         ),
@@ -2240,81 +2046,14 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         r.text
       );
     // One you said by yourself, with the couch on again: still yours alone, and it says so.
-    return { ...line, when: r.alone ? `${line.when} · only you` : line.when, person: { id: r.userId, name: r.name, mine: r.mine, body, onTakeBack: r.mine ? () => takeBack(r) : undefined } };
+    return { ...line, person: { id: r.userId, name: r.name, mine: r.mine, body, note, onTakeBack: r.mine ? () => takeBack(r) : undefined } };
   };
-  // The overview (wa-overview-shape.md): the shelf, pinned at the top's head while you watch; the deeper parts scroll under it once the
-  // split's open.
   const overviewOn = phase === "on" && !preAir;
-  const settle = useShelfLayout({ top: topRef, pane: talkPane, over: overRef, panel: shelfRef, stop: sp.stop, nonce: sp.nonce, pad: 6, on: overviewOn && !lobby });
-  const yourCalls: YourCall[] = (calls?.calls ?? []).map((v) => ({ id: v.id, question: v.question, yours: v.yours, openness: v.openness, segmentName: v.segmentName, decision: v.decision ? { answer: v.decision.answer, covered: v.decision.covered } : null }));
-  const callsDecided = yourCalls.filter((c) => c.yours && c.decision?.answer && !c.decision.covered);
-  // A Bingo Night game already has the card on its own chip; otherwise the card is pinned last when the show has squares.
+  const guesses = (calls?.calls ?? []).filter((v) => v.yours && v.decision?.answer && !v.decision.covered), guessedRight = guesses.filter((v) => v.decision!.answer === v.yours).length;
+  // A Bingo Night game already has the card on its own line.
   const bingoCard = bingoQ.data && bingoQ.data.status !== "none" && bingoQ.data.squares.length && !gamesShown.some((g) => g.picture?.kind === "card") ? bingoQ.data : null;
-  // The shelf (ui/shelf.tsx): your games, Tonight and the cast, one open at a time over the talk. While a door's look has the top further
-  // open, that's the one thing open, and the shelf's folded over it.
-  // Nobody scores a story: its night has a door only once there's something in it (a call, a bingo card, something somebody put in), and the yellow button to put things in is there for a game
-  // that counts them, or something somebody's added of their own to count.
+  // Nobody scores a story: the faces to put things in by are there for a game that counts them, or something somebody's added of their own to count.
   const counted = !sc?.story || sc.story === "own" || gamesShown.some((g) => !!g.picture && ["lineup", "team", "picks"].includes(g.picture.kind));
-  const nightDoor = !!sc && (!sc.story || yourCalls.length > 0 || shown.length > 0 || !!bingoCard);
-  const doorIds = [...gamesShown.map((g) => g.leagueId), ...(sc ? (nightDoor ? ["cast", "tonight"] : ["cast"]) : [])];
-  const shelf = shelfOf({ ids: doorIds, ask: waiting ? "tonight" : null, ready: !!info && scAsked && !!calls });
-  const shelfOpen = sp.looking ? null : shelf.open;
-  const closeShelf = () => {
-    setDeep(null);
-    sp.keep("reference");
-    shelf.close();
-  };
-  const openShelf = (id?: string) => {
-    if (sp.looking) {
-      setDeep(null);
-      sp.unwiden();
-    }
-    shelf.show(id);
-  };
-  const row = { sc, n, night: { seasonId, couchId, ...momentsOf(shown, sc) }, onFace: (name: string) => drill.open({ kind: "cast", name }), onAnswer: showCallCard };
-  const panels: Record<string, React.ReactNode> = {};
-  for (const g of gamesShown) panels[g.leagueId] = <YoursRow {...row} game={g} calls={null} onDoor={() => lookInto("stack", `g:${g.leagueId}`)} />;
-  const doors: ShelfDoor[] = [];
-  if (sc) {
-    const right = callsDecided.filter((c) => c.decision!.answer === c.yours).length;
-    const lines = bingoCard ? (bingoCard.calls ? bingoCard.called.length : fullLines(bingoCard.squares, new Set(bingoCard.ticked)).length) : 0;
-    const cast = castCount(sc, shown, n);
-    if (nightDoor)
-      doors.push({
-        id: "tonight",
-        label: "Tonight",
-        width: 64,
-        // What it counts, in words: your calls once they've come in, else what's happened.
-        value: callsDecided.length ? <DoorCount n={right} unit="right" /> : shown.length ? <DoorCount n={shown.length} unit={shown.length === 1 ? "result" : "results"} /> : sc.story ? <DoorCount n={bingoCard?.ticked.length ?? yourCalls.length} unit={bingoCard ? "ticked" : yourCalls.length === 1 ? "call" : "calls"} /> : <small className="self-center whitespace-nowrap text-badge font-semibold text-muted-foreground">Not scored</small>,
-        aria: `Tonight, ${callsDecided.length ? `${right} of ${callsDecided.length} right` : shown.length ? `${shown.length} ${shown.length === 1 ? "result" : "results"}` : "nothing scored yet"}${waiting ? ", one waits for your answer" : ""}`,
-        news: `${shown.length}|${callsDecided.length}|${lines}`,
-        waiting: !!waiting,
-      });
-    doors.push(
-      { id: "cast", label: sc.story ? show.words.people : "Cast", width: sc.story ? 72 : 52, value: <DoorCount {...cast} />, aria: `The ${sc.words.people}, ${cast.n}${cast.unit ? " still in" : ""}`, news: String(cast.n), alone: <DoorFaces people={sc.cast} /> }
-    );
-    panels.tonight = (
-      <TonightPanel
-        calls={yourCalls.length ? <YoursRow {...row} game={null} calls={yourCalls} onDoor={() => lookInto("stack", null)} /> : null}
-        bingo={bingoCard ? <YoursRow {...row} game={null} calls={null} bingo onDoor={() => openBingo({ seasonId, couchId, episode: n, label, solo: show.solo })} /> : null}
-        results={shown}
-        sc={sc}
-        stages={stages}
-        onStage={scoreStage}
-        onCovered={(id) => {
-          setCoverOpen(id);
-          lookInto("tonight", null);
-        }}
-        onFace={(name) => drill.open({ kind: "cast", name })}
-        onAll={() => lookInto("tonight", null)}
-      />
-    );
-    // On a story it's who you tap as they do it, where there's anything to count (story/count.tsx).
-    const eye = sc.story ? counts.data : null;
-    if (eye?.watch.length) panels.cast = <CountWall seasonId={seasonId} couchId={couchId} ep={n} people={sc.cast.map((c) => ({ name: c.name, first: called(c.name), photo: c.photo }))} now className="px-2.5 pb-3 pt-2.5" />;
-    else panels.cast = <CastPanel sc={sc} results={shown} n={n} onOpen={(name) => drill.open({ kind: "cast", name })} onStats={sc.story ? undefined : () => lookInto("stack", "cast")} />;
-  }
-  const stopText = typeof sp.stop === "number" ? "Overview open" : shelf.open ? "Overview" : "Chat largest";
   const openDeal = () => {
     setMakeOpen(false);
     openSip({
@@ -2324,6 +2063,51 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       on: { seasonId, art: header.show.backdropUrl || header.show.artUrl, name: showName },
     });
   };
+
+  // ---- your night, and your games behind it (watch/night.tsx) ----
+  const happened = { seasonId, couchId, ...momentsOf(shown, sc) };
+  // Won something that keeps them in tonight, by the rulebook: a game that only needs them to stay is done with them.
+  const keeps = (segment: string | null | undefined, moment: string | null | undefined) => ((p) => !!p?.safe && p.won.includes(moment ?? ""))(segment ? sc?.parts?.[segment] : undefined);
+  const safe = new Set(shown.flatMap((r) => (sc && !r.covered && r.result && r.verdict !== "contradicts" && keeps(r.result.segment, r.result.moment) ? (r.result.group && !r.result.people.length ? sc.cast.filter((c) => c.group === r.result!.group).map((c) => c.name) : r.result.people) : [])));
+  const riding = sc && !ended ? rootFor(gamesShown, { out: goneTonight, safe, tonight: tonightOf(sc, shown) }) : null;
+  const waits = calls?.calls.find((v) => v.openness === "open" && !v.yours) ?? null;
+  const openCall = calls?.calls.find((v) => v.openness === "open") ?? null;
+  const more: More[] = [];
+  if (calls?.calls.length)
+    more.push({
+      id: "calls",
+      mark: <MessageCircleQuestion className="size-6" aria-hidden />,
+      name: calls.calls.length === 1 ? "Tonight’s question" : "Tonight’s questions",
+      under: waits ? waits.question : guesses.length ? `${guessedRight} of ${guesses.length} right` : openCall ? "You’ve answered" : `${calls.calls.length} asked`,
+      right: waits ? <b className="flex-none rounded-[3px] bg-secondary px-3.5 py-2.5 text-row font-bold">Answer</b> : undefined,
+      card: (
+        <div data-calls className="flex flex-col gap-2">
+          {[...calls.calls].reverse().sort((a, b) => Number(b.id === callFirst) - Number(a.id === callFirst)).map((v) => (
+            <ShowCallCard key={v.id} v={v} sc={sc} at={pos} acts={cardActs} busy={callBusy} unsent={unsent.some((e) => e.slot === `call:${v.id}`)} />
+          ))}
+          {calls.calls.some((v) => v.decision?.answer) && <CallTally rows={calls.tally} />}
+        </div>
+      ),
+    });
+  if (bingoCard) more.push({ id: "bingo", mark: <Grid3x3 className="size-6" aria-hidden />, name: "Your bingo card", under: <CardWords n={n} seasonId={seasonId} couchId={couchId} />, onTap: () => openBingo({ seasonId, couchId, episode: n, label, solo: show.solo }) });
+  // On a story it's who you tap as they do it, where there's anything to count (story/count.tsx).
+  if (sc?.story && counts.data?.watch.length) more.push({ id: "count", mark: <Hand className="size-6" aria-hidden />, name: "Count what they do", under: counts.data.watch.slice(0, 3).map((w) => w.label).join(", "), title: "Tap whoever just did it", card: <CountWall seasonId={seasonId} couchId={couchId} ep={n} people={sc.cast.map((c) => ({ name: c.name, first: called(c.name), photo: c.photo }))} now /> });
+  if (sc)
+    more.push({
+      id: "ask",
+      mark: <Plus className="size-6" aria-hidden />,
+      name: couchId ? "Ask your friends" : "Make a guess",
+      under: "Who wins, who goes home, how many times",
+      onTap: () => {
+        setGamesOpen(null);
+        setMakeOpen(true);
+        void loadCalls();
+      },
+    });
+  more.push({ id: "sip", mark: <GlassWater className="size-6" aria-hidden />, name: "Take a sip", under: "When somebody does it, everybody drinks", onTap: () => (setGamesOpen(null), openDeal()) });
+  if (sc?.cast.length)
+    more.push({ id: "cast", mark: <Users className="size-6" aria-hidden />, name: sc.words.people[0].toUpperCase() + sc.words.people.slice(1), under: ((x) => (x.unit ? `${x.n} still in, and what each has done` : "What each has done"))(castCount(sc, shown, n)), card: <CastCard sc={sc} results={shown} n={n} at={runtimeText(Math.min(heldAt, end))} seasonId={seasonId} couchId={couchId} onOpen={(name) => drill.open({ kind: "cast", name })} onFold={null} /> });
+  const says = nightSays(gamesShown, more, guesses.length ? { right: guessedRight, of: guesses.length } : null);
 
   // ---- where you are, at the top (watch/parts.tsx) ----
   const seen1 = useSeenAlready(show, n, () => (finish(), onClose()));
@@ -2415,37 +2199,14 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           {flash.line}
         </p>
       )}
+      {/* Your night: how you stand and who to root for, and your games behind a tap on it. What isn't read yet holds its place, without a word. */}
+      {phase === "on" && lobby && fromLobby.night}
+      {overviewOn && !lobby && ((!info || !scAsked) ? <div aria-busy data-wa-waiting="yours" className="mx-3 mt-2.5 h-[60px] flex-none animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" /> : says && <NightRow says={says} root={riding && sc ? { name: firstOf(sc, riding.who), face: <Photo sc={sc} name={riding.who} className="size-11" /> } : null} onOpen={() => setGamesOpen("")} />)}
       {/* The night's polls come down from under the bar, over the overview and the talk's oldest lines, and nothing under them moves. */}
       {overviewOn && stand !== "gone" && nightAsks.card && <div className="relative z-[15] h-0">{nightAsks.card}</div>}
-      {/* The split (W1; the overview round, wa-overview-shape.md): on top the overview, pinned (Yours, then the cast rail), at its own
-          height so the seam never cuts a row; the deeper parts (a waiting call, the games' cards, Tonight, the cast card) scroll under it
-          once the split's open; the chat under the seam with about two thirds of the phone. */}
       {/* (From a lobby there's none of it: the talk has the phone.) */}
-      {!(lobby && phase !== "start" && !preAir) && (
-      <div
-        ref={topRef}
-        data-live-top
-        data-watch-pane
-        className={`relative min-h-0 ${overviewOn ? "pt-1.5" : `mt-2 overflow-y-auto ${phase === "on" ? "flex-1 pb-7 [mask-image:linear-gradient(#000_calc(100%-28px),transparent)]" : "flex-1"}`}`}
-      >
-        {overviewOn && (
-          <div ref={overRef} data-wa-overview className="sticky top-0 z-[3] flex flex-col gap-1.5 bg-background pb-1.5 before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-background">
-            {/* Its ground reaches up over the pane's top padding (lane 7 part 4: a card's words showed through above the chips). */}
-            {/* What isn't read yet holds its place, without a word, so nothing on the screen changes what it is. */}
-            {!info || !scAsked ? (
-              <div aria-busy data-wa-waiting="yours" className={`mx-4 animate-pulse rounded-[4px] bg-card motion-reduce:animate-none ${shelf.open === null && doorIds.length ? "h-12" : "h-[107px]"}`} />
-            ) : (
-              doorIds.length > 0 && (
-                <YoursPanel
-                  chips={<GameChips games={gamesShown} doors={doors} chosen={sp.looking && deep ? (deep.focus?.startsWith("g:") ? deep.focus.slice(2) : deep.focus === "cast" ? "cast" : "tonight") : shelfOpen} onChoose={(id) => (id === shelfOpen ? closeShelf() : openShelf(id))} fresh={chipChanges.fresh} />}
-                  row={<ShelfPanels open={shelfOpen} panels={panels} moved={shelf.moved} boxRef={shelfRef} tall={sc?.story && counts.data?.watch.length ? "cast" : null} />}
-                  said={chipChanges.line}
-                />
-              )
-            )}
-          </div>
-        )}
-        {preAir && (
+      {preAir && !lobby && (
+      <div data-watch-pane className="relative mt-2 min-h-0 flex-1 overflow-y-auto">
           <div data-watch-early className="mx-4 mt-3 flex flex-col items-center gap-2 rounded-[4px] bg-card px-4 py-7">
             {/* (A day off and more, it's the day that says when: nobody counts eighty hours.) */}
             {daysOff ? (
@@ -2467,52 +2228,11 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
               </span>
             )}
           </div>
-        )}
-        {/* Under the overview: a waiting call, the games' cards, Tonight, then the cast card (the cold read: the cast card came first). */}
-        {(() => {
-          const tonight = (
-            <div data-wa-part="tonight" className={overviewOn ? `-mx-4 pb-2 ${UNDER}` : "pb-4"}>
-              {sc && phase === "on" && !preAir && <h2 className="mx-4 mt-4 type-label text-muted-foreground">Tonight</h2>}
-              {feedEl}
-            </div>
-          );
-          const stack = stackEl(deep?.focus ?? null, null, overviewOn ? tonight : null);
-          return (
-            <>
-              {/* A door's look (lane 7 part 4): room under the last card, so the game it opened can come up under the overview (the last
-                  games' doors showed the bottom of the game before them). Only while looking; it goes with the look. */}
-              <div data-wa-part="stack" className={`pb-4 ${overviewOn ? UNDER : ""}`} style={deep?.focus ? { paddingBottom: "70dvh" } : undefined}>
-                {stack}
-              </div>
-              {(!overviewOn || !stack) && tonight}
-            </>
-          );
-        })()}
       </div>
       )}
 
       {phase === "on" && (
         <>
-          {overviewOn && !lobby && (
-            <Seam
-              split={typeof sp.stop === "number" ? sp.stop : 0.3}
-              onKeep={(v, px) => {
-                const to = settle(v, px);
-                if (to === "closed") return closeShelf();
-                setDeep(null);
-                sp.keep(to === "open" ? "reference" : to);
-                if (to === "open") shelf.show();
-              }}
-              chat={{ pane: talkPane, list: talkList }}
-              stops={{
-                text: stopText,
-                reset: () => (sp.keep("reference"), shelf.show()),
-                step: (dir) => (typeof sp.stop === "number" ? dir < 0 && sp.keep("reference") : dir < 0 ? closeShelf() : shelf.open ? sp.keep(0.6) : shelf.show()),
-                home: closeShelf,
-                end: () => sp.keep(0.8),
-              }}
-            />
-          )}
           {running && !counting && !ended && !typing && stand !== "gone" && (
             <Late
               lines={late !== null ? [`${crowd ?? "Talk"} is about ${lateMin > 1 ? `${lateMin} min` : "a minute"}`, "behind you, on purpose"] : null}
@@ -2522,108 +2242,55 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
               onUndo={did.length ? undo : null}
               onSet={() => setSheet("time")}
               skip={how.skips && !together ? { words: "Skipped ads", onTap: skip } : canCloser || (moved?.under && moved.way > 0) ? { words: "Too late?", closer: true, spent: !canCloser, onTap: closer } : null}
+              sip={sipList ? openDeal : null}
             />
           )}
           <TakeDown.Provider value={fromLobby.down}>
           <Talk
             pane={talkPane}
             list={talkList}
-            text={redditText}
-            cover={nameCover}
+            text={outside.text}
+            cover={outside.cover}
             here={pos}
             still={paused || !!left}
             attrs={{ "data-watch-chat": true }}
-            onPanel={setTalkPanel}
+            panel={talkPanel}
+            setPanel={setTalkPanel}
             over={
               <CallPlate meId={me ?? "you"}
                 // (Never one the talk's holding behind something covered.)
                 calls={talk.flatMap((t) => ("call" in t ? [t.call] : []))}
                 sc={sc}
                 at={pos}
-                quiet={talkPanel || emojiUp || makeOpen || stagesOpen || !!stageOpen || !!scoreOpen || !!sheet || who || !!landed || sp.looking}
+                quiet={!!talkPanel || emojiUp || makeOpen || !!face || !!stageOpen || !!scoreOpen || !!sheet || who || gamesOpen !== null}
                 unsent={(id) => unsent.some((e) => e.slot === `call:${id}`)}
                 onAnswer={(v, a) => cardActs.answer(v, a)}
                 onCard={showCallCard}
               />
             }
-            lines={begins ? [begins, ...talk.map(asLine)] : talk.map(asLine)}
-            reddit={{
-              said: redditSaid,
-              count: reached.count,
-              end: redditEnd,
-              threads: panelThreads(reddit?.threads ?? [], redditAdded.added, { behind: !redditLive, takeOut: redditAdded.takeOut }),
-              ready: thread.answered && !thread.coming,
-              failed: thread.failed,
-              coming: thread.coming,
-              earlier: thread.filling,
-              wait: redditWait,
-              momentOf: (place) => airAt + (place < 0 ? place : broadcastAt(Math.max(0, place - hold), runtimeMs, copyMs, adsBy)),
-              placeOf,
-              read: (win) => readReddit({ season: seasonId, n }, redditAdded.ids, win).then((cs) => cs.filter((c) => !fromLobby.hidden.has(c.id))),
-            }}
-            finder={lobby ? null : {
-              subs: reddit?.subs ?? [],
-              at: reddit?.airAt ?? null,
-              couch: !!couchId,
-              behind: !redditLive,
-              look: (ask) => redditAdded.look(ask, redditLive ? null : airAt + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs, adsBy)),
-              add: (t) => redditAdded.add(t.url),
-            }}
-            left={null}
+            lines={((x) => (begins ? [begins, ...x] : x))(lobby ? cheers.lines : talk.map(asLine))}
+            reddit={outside.talk}
+            faces={faces}
+            finder={lobby ? null : { ...outside.finder, couch: !!couchId }}
             empty={
               (
                 <li data-watch-chat-empty className="pb-1 text-detail leading-snug text-muted-foreground">
-                  {words.as(lobby ? (redditOff ? "Everybody’s comments land here, each at its moment." : "No comments found for this episode.") : toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode.")}
+                  {words.as(lobby ? "Tap one as it happens. Whoever watches after you gets it right there." : toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode.")}
                 </li>
               )
             }
           />
           </TakeDown.Provider>
           {stand === "gone" && left && <Gone at={runtimeText(left.at)} now={nowWords ?? "I saw it end"} onBack={backTo} onNow={() => (nowWords ? stayed() : sawAll())} />}
-          {lobby && fromLobby.foot}
         </>
       )}
 
-      {/* Your result, just scored (Round 2g): what landed and Undo, at the thumb for a few seconds. */}
-      {sc && landed && shown.find((r) => r.id === landed)?.result && (
-        <div data-landed data-toast-floor className="mx-4 mb-2 flex flex-none items-center gap-2.5 rounded-[4px] bg-plate py-3 pl-4 pr-2.5 text-plate-foreground shadow-[0_10px_28px_rgba(0,0,0,.45)]">
-          <span className="min-w-0 flex-1">
-            <b className="block text-row leading-snug">
-              {(() => {
-                const x = shown.find((r) => r.id === landed)!.result!;
-                const w = whatOf(x, sc);
-                return x.group ? `${w.who} ${w.what}` : w.who;
-              })()}
-            </b>
-            <small className="block truncate text-detail text-plate-muted">{fromCall === landed ? "The call's decided · research confirms by noon" : landing?.note ? `${landing.note} · couch draft` : "Couch draft · research confirms by noon"}</small>
-          </span>
-          <button
-            type="button"
-            data-landed-undo
-            onClick={() => {
-              const id = landed;
-              const back = landing?.restore ?? null;
-              setLanded(null);
-              void scoreAct.takeBack(id).then(async () => {
-                // A fix of yours: yours stands again.
-                if (!back) return;
-                const was = shown.find((r) => r.id === back);
-                await confirmed(back, was?.at ?? placeNow(wallClock())).catch(() => null);
-              });
-            }}
-            className="flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-3.5 text-row font-bold outline-1 -outline-offset-1 outline-edge"
-          >
-            <Undo2 className="size-4" aria-hidden />
-            {landing?.restore ? "Put it back" : "Undo"}
-          </button>
-        </div>
-      )}
-
-      {/* The bar (W1): Score it at the thumb (the screen's one yellow), the chat's input with its emoji and GIFs, which give way to
-          Send as you type, and the game button. A show with nothing to score has the chat's filter at its left, as on sports. The start and
-          the end are panels of their own. */}
       {/* One you're past, said to friends who may not be: the same warning its page gives. (That nobody hears you is said on the talk's edge.) */}
       {phase === "on" && !toYourself && info?.scope === "couch" && show.seenThrough != null && show.seenThrough > n && <WhoItReaches show={show} n={n} mark={show.seenThrough} className="relative z-20 flex-none border-t border-border bg-background px-4 pt-2" />}
+      {/* The foot: everybody still in, a tap what they just did, or what's being typed in the box reads as; then the box. */}
+      {/* (Yours are first in it, so it waits for your games: a face never moves once it's there to tap.) */}
+      {phase === "on" && !preAir && !lobby && scores && counted && castFirst && (said ? <Typed said={said} night={scores} onScore={(...x) => (setText(""), scoreIt(...x))} onMore={(name) => (setText(""), openFace(name))} /> : <CastRow sc={scores.sc} asking={nightAsks.faces} order={castOrder} tonight={tonightOf(scores.sc, shown)} out={goneTonight} onPick={openFace} onAny={() => openFace(null)} />)}
+      {phase === "on" && !lobby && !preAir && (sc ? counted && !castFirst : !scAsked) && <div aria-hidden data-wa-waiting="score" className="h-[86px] flex-none border-t border-border" />}
       {phase === "on" && !lobby && (
       <form
         data-toast-floor
@@ -2632,26 +2299,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           e.preventDefault();
           void send();
         }}
-        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0"
+        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0 [[data-cast]+&]:border-t-0 [[data-typed]+&]:border-t-0"
       >
-        {sc && !counted ? null : sc || preAir ? (
-          <ScorePill
-            sc={sc}
-            results={shown}
-            next={stages.length ? (upNext?.name ?? null) : undefined}
-            expanded={stages.length ? stagesOpen : undefined}
-            opensAt={preAir ? outWords : null}
-            onScore={() => {
-              // Score it, typed (way in B): the panel over the bar, timed from now; a tap on the pill again closes it.
-              if (!stagesOpen) setStartedAt(Math.floor(placeNow(wallClock()) / 1000) * 1000);
-              setStagesOpen((o) => !o);
-            }}
-            waiting={calls ? waitingOf(calls.calls).length : 0}
-          />
-        ) : !scAsked ? (
-          <i aria-hidden data-wa-waiting="score" className="h-11 w-[98px] flex-none rounded-[4px] bg-card" />
-        ) : null}
-        <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 max-[359px]:pl-3 has-[input:focus]:outline-1 has-[input:focus]:outline-foreground">
+        <span className="flex h-12 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 max-[359px]:pl-3 has-[input:focus]:outline-1 has-[input:focus]:outline-foreground">
           <input
             ref={sayBox}
             data-watch-say
@@ -2661,7 +2311,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             disabled={phase !== "on"}
             onFocus={() => setTyping(true)}
             onBlur={() => setTyping(false)}
-            placeholder={toYourself ? "Say something…" : "Tell your friends…"}
+            placeholder={tells}
             aria-label="Chat at this moment"
             enterKeyHint="send"
             className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground max-[359px]:placeholder:text-detail disabled:opacity-60"
@@ -2675,60 +2325,51 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             </button>
           )}
         </span>
-        {!sc && !scAsked && !preAir && <i aria-hidden className="size-11 flex-none rounded-full bg-card" />}
-        {(sc || scAsked) && !preAir && (
-          <GameButton
-            bar
-            onClick={() => {
-              // (With no rulebook there's nothing to call: only this.)
-              if (!sc) return openDeal();
-              setMakeOpen(true);
-              void loadCalls();
-            }}
-            left={(() => {
-              const o = calls?.calls.find((v) => v.openness === "open");
-              return o ? Math.max(0, o.closesAtMs - pos) : null;
-            })()}
-            of={(() => {
-              const o = calls?.calls.find((v) => v.openness === "open");
-              return o ? o.closesAtMs - o.madeAtMs : 1;
-            })()}
-          />
-        )}
+        <RedditButton threads={outside.talk.threads} open={talkPanel !== null} onOpen={() => setTalkPanel((x) => (x ? null : "main"))} />
       </form>
       )}
 
-      {stagesOpen && sc && phase === "on" && (
-        <ScoreTyped
-          sc={sc}
-          stages={stages}
-          results={shown}
-          next={upNext}
-          waiting={calls ? waitingOf(calls.calls).length : 0}
-          at={startedAt}
-          text={scoreWords}
-          onText={setScoreWords}
-          onPick={(st, add) => {
-            setStagesOpen(false);
-            if (st.outcome) setStageOpen({ k: "stage", stage: st, add });
-            else setScoreOpen({ k: "what", seg: st.id });
-          }}
-          onOther={() => {
-            setStagesOpen(false);
+      {phase === "on" && lobby && (
+        <CheerFoot onSay={cheers.say}>
+          {outside.talk.threads.length > 0 && <RedditButton threads={outside.talk.threads} open={talkPanel !== null} onOpen={() => setTalkPanel((x) => (x ? null : "main"))} />}
+        </CheerFoot>
+      )}
+
+      {gamesOpen !== null && overviewOn && !lobby && (
+        <YourGames games={gamesShown} sc={sc} results={shown} n={n} night={happened} seasonId={seasonId} couchId={couchId} more={more} open={gamesOpen || null} onOpen={(id) => setGamesOpen(id ?? "")} onFace={(name) => drill.open({ kind: "cast", name })} onClose={() => (setGamesOpen(null), setCallFirst(null))} />
+      )}
+      {face && scores && (
+        <FaceCard
+          key={`${face.at}:${face.who}`}
+          night={{ ...scores, far: face.far }}
+          who={face.who}
+          says={face.says}
+          ask={face.ask}
+          top={
+            calls ? (
+              <CallsWaiting
+                calls={waitingOf(calls.calls)}
+                sc={scores.sc}
+                onScore={(v, a) => {
+                  const body = scoreFor(v, a);
+                  if (!body) return;
+                  setFace(null);
+                  void scoreAct.add({ ...body, at: face.at }).then(() => loadCalls());
+                }}
+              />
+            ) : null
+          }
+          onScore={scoreIt}
+          onAsked={(bodies, how) => putAll(bodies, face.at, how)}
+          onSame={(id) => (setFace(null), void stageAct.confirm(id, face.at))}
+          onPage={(name) => (setFace(null), drill.open({ kind: "cast", name }))}
+          onElse={() => {
+            setFace(null);
+            setStartedAt(face.at);
             if (stages.length) setStageOpen({ k: "other" });
             else setScoreOpen({ k: "what" });
           }}
-          onWaiting={() => {
-            setStagesOpen(false);
-            setScoreOpen({ k: "what" });
-          }}
-          onClose={() => setStagesOpen(false)}
-          onScore={scoreTyped}
-          onConfirm={(id) => stageAct.confirm(id, startedAt)}
-          onRead={(entry) => scoreApi.stage(seasonId, couchId, n, entry, startedAt).catch(() => null)}
-          onReveal={(id) => stageAct.reveal(id)}
-          onNote={async (words) => say("note", { text: words, at: startedAt })}
-          onChat={(words) => setText(words)}
+          onClose={() => setFace(null)}
         />
       )}
       {sc && <StageSheet sc={sc} open={stageOpen} startedAt={startedAt} results={shown} act={stageAct} onClose={() => setStageOpen(null)} />}
@@ -2739,23 +2380,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           results={shown}
           onClose={() => setScoreOpen(null)}
           act={scoreAct}
-          top={
-            calls ? (
-              <CallsWaiting
-                calls={waitingOf(calls.calls)}
-                sc={sc}
-                onScore={(v, a) => {
-                  const body = scoreFor(v, a);
-                  if (!body) return;
-                  setScoreOpen(null);
-                  void scoreAct.add(body).then((id) => {
-                    setFromCall(id);
-                    return loadCalls();
-                  });
-                }}
-              />
-            ) : null
-          }
         />
       )}
       <MakeCallSheet
@@ -2974,7 +2598,7 @@ function StartPanel({ plain = false, show, episode: n, e, sized, own, typed, ans
   const who = (
     <>
       <b className="type-title block whitespace-nowrap text-headline-card leading-none">{epTitle(show.words, n)}</b>
-      {!plain && <With who={signal ? [] : onIt.length ? onIt.map((w) => ({ id: w.userId, name: w.name })) : door?.on ? door.who.slice(0, 3) : []} words={signal ? [signal] : onIt.length ? [`${namesLine(onIt.map((w) => w.name))} ${onIt.length === 1 ? "is" : "are"} watching`, "Watching now"] : [!door ? "Just you" : door.on ? JOIN : ALONE]} />}
+      {!plain && <With who={signal ? [] : onIt.length ? onIt.map((w) => ({ id: w.userId, name: w.name })) : door?.on ? door.who.slice(0, 3) : []} words={signal ? [signal] : onIt.length ? [`${namesLine(onIt.map((w) => w.name))} ${onIt.length === 1 ? "is" : "are"} watching`, "Watching now"] : [!door ? "Just you" : door.on ? JOIN : ALONE]} signal={!!signal} />}
     </>
   );
   return (

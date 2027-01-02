@@ -41,19 +41,19 @@ export async function lookAtDoor(o: { bot?: string; now?: number } = {}): Promis
     );
     if (!rowCount || !tell || !isOut(is)) return;
     // No email went (Resend's away, or the day's are used up): again in an hour.
-    if (!(await say(is, o.bot))) await pool.query("UPDATE app_settings SET value = $2::jsonb WHERE key = $1 AND value = $3::jsonb", [KEY, JSON.stringify({ ...is, told: now - AGAIN_MS + 3_600_000 }), JSON.stringify(is)]);
+    if (!(await say(is, o.bot, seen?.still))) await pool.query("UPDATE app_settings SET value = $2::jsonb WHERE key = $1 AND value = $3::jsonb", [KEY, JSON.stringify({ ...is, told: now - AGAIN_MS + 3_600_000 }), JSON.stringify(is)]);
   } catch (e) {
     console.error("[bot-door]", (e as Error).message);
   }
 }
 
 /** To every site admin, both ways. False when there are addresses to write to and no email went. */
-async function say(d: { since: number }, bot?: string): Promise<boolean> {
+async function say(d: { since: number }, bot?: string, still = false): Promise<boolean> {
   const { rows: admins } = await pool.query<{ id: string; email: string; tz: string | null }>(
     `SELECT u.id, u.email, s.tz FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id WHERE u.role = 'admin' AND u.banned IS NOT TRUE`
   );
   const backup = await botAllowance({ bot });
-  const words = (tz: string | null | undefined) => signedOutWords(d, backup, tz || "America/New_York");
+  const words = (tz: string | null | undefined) => signedOutWords(d, backup, tz || "America/New_York", still);
   const home = (process.env.BETTER_AUTH_URL || "").replace(/\/+$/, "");
   // (Whatever else they've turned off: only they can put it right. It never throws.)
   await sendPush(pool, admins.map((a) => a.id), "arrival", (r: PushReader) => ({ ...words(r.tz).push, next: "/desk/settings", tag: "bot-door" }), { bell: false, ignorePrefs: true });

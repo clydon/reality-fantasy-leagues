@@ -137,6 +137,16 @@ export function skipAds(r: Reading, s: Spot, n: number): { n: number; spot: Spot
   return { n: to, spot: { ...s, taps: [...s.taps, to] } };
 }
 
+/* ---- What they scored ---- */
+/** Somebody whose clock is sure had the same thing at `x` by this one's: so that's where their television is. Only ever on, since scoring late is ordinary; and never further than the breaks they could have been through and
+ *  not said, so that a hunch scored half an hour early moves nothing and can't be used to find out. Null: it stays where it is. */
+export function scoredAt(r: Reading, s: Spot, n: number, x: number): { n: number; spot: Spot } | null {
+  const most = r.skips ? furtherBy(r, s, n) : r.pace < 1 ? Math.min(4 * MIN, furtherBy(r, s, n)) : 0;
+  if (x - n < SOON || x - n > most) return null;
+  const to = Math.min(r.end, x);
+  return to > n ? { n: to, spot: { ...spotAt(to), soon: s.soon } } : null;
+}
+
 /* ---- A box that plays every ad, and counts them in the time it shows ---- */
 /** It gives itself away: the numbers they put in are where a clock that never stopped would be, and not where ours is; or this is too soon for them, twice in one episode. Standing still for this long between them, it stops. */
 const STOOD = 15 * SEC;

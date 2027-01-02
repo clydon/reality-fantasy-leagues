@@ -136,6 +136,8 @@ function partsOf(name: string, goesBy?: string | null): string[] {
  *  face-off still go through their own sheets (the stage chips). */
 const TYPED = new Set(["lands", "tally", "tallyWho", "one", "any", "group", "order"]);
 const NO_ONE = new Set(["lands", "tally"]);
+/** And by a tap on somebody's face, where what's left to say is who: one more of something they keep doing, which of two it was, who they saved. */
+const TAPPED = new Set([...TYPED, "count", "faceOff", "save"]);
 
 interface Candidate {
   entry: Entry;
@@ -157,7 +159,7 @@ function shortLabel(label: string, stage: { name: string } | null): string {
   return label;
 }
 
-function candidates(src: ReadSource): Candidate[] {
+function candidates(src: ReadSource, kinds = TYPED): Candidate[] {
   const out: Candidate[] = [];
   const stageOf = new Map<string, { name: string; i: number }>();
   const outcomes = new Set(src.stages.map((s) => s.outcome?.key).filter(Boolean));
@@ -181,7 +183,7 @@ function candidates(src: ReadSource): Candidate[] {
       else out.push({ entry: e, moment: null, label: home, stems: new Set(everyday), rank, outcome: true, vote: true });
       return;
     }
-    if (!TYPED.has(e.type)) return;
+    if (!kinds.has(e.type)) return;
     // Places past first ask for a whole order: only the win is typed.
     const moments = e.type === "order" ? e.moments.slice(0, 1) : e.moments;
     for (const m of moments) {
@@ -291,6 +293,29 @@ export function readTyped(text: string, src: ReadSource): Read[] {
   return reads;
 }
 
+/** One of the night's moments for somebody (or a group) already named, as it would be saved. */
+export interface MomentChoice extends ReadChoice {
+  of: Entry;
+  /** The stage it's in, by its place tonight; null for what can happen any time. */
+  stage: number | null;
+  /** It's what its stage asks (who won it, who went home). */
+  outcome: boolean;
+}
+/** Every moment there is to score by a tap, for whoever's named (score-likely.ts puts them in order): one of each, and of a stage's two halves (the tribe's win, each person's) the one it asks tonight. */
+export function momentsOf(src: ReadSource, people: string[], group: string | null): MomentChoice[] {
+  const place = new Map<string, number>();
+  src.stages.forEach((s, i) => src.shapes.segments.find((g) => g.id === s.id)?.entries.forEach((e) => place.set(e.key, i)));
+  const halves = new Map(src.stages.flatMap((s) => (s.outcome ? [s.id, `${s.id}Group`].filter((k) => k !== s.outcome!.key).map((k) => [k, s.outcome!.key] as const) : [])));
+  const seen = new Set<string>();
+  return candidates(src, TAPPED)
+    .filter((c) => !halves.has(c.entry.key))
+    .filter((c) => !seen.has(c.label) && !!seen.add(c.label))
+    .map((c) => {
+      const how = howOf(c);
+      return { label: c.label, entry: c.entry.key, how, of: c.entry, stage: place.get(c.entry.key) ?? null, outcome: c.outcome, bodies: bodiesFor(c.entry.key, how, how.as === "group" && group ? [] : people, group, src.vote ?? 1) };
+    });
+}
+
 /** How a moment's save is made: a vote's, nobody's, a group's, one each (a moment each person has on their own), or everyone's in one. */
 function howOf(c: Candidate): ReadChoice["how"] {
   const e = c.entry;
@@ -298,7 +323,7 @@ function howOf(c: Candidate): ReadChoice["how"] {
   if (c.vote) return { ...(c.way ? { way: c.way } : {}), as: "vote" };
   if (NO_ONE.has(e.type)) return { moment, as: "none" };
   if (e.type === "group") return { moment, as: "group" };
-  if (e.type === "any" || e.type === "one") return { moment, as: "each" };
+  if (e.type === "any" || e.type === "one" || e.type === "count" || e.type === "faceOff" || e.type === "save") return { moment, as: "each" };
   return { moment, as: "all" };
 }
 

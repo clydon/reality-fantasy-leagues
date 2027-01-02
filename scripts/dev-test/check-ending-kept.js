@@ -80,11 +80,12 @@ async function watch(pool, name, opts, { to, more, sport }, over) {
     text = await words(p);
     check(!more.test(text), `${name}, ten minutes in: nothing says it went on`, around(text, more));
     for (const door of ["stats", "plays"]) {
-      await p.locator(`[data-sport-door="${door}"]`).click();
+      await tv.games(p, door);
       await p.waitForTimeout(1200);
       text = await words(p);
       check(!more.test(text), `...nor its ${door}`, around(text, more));
       await shot(`4-${door}`);
+      await tv.shut(p);
     }
     await tv.open(p);
     out.where = await choices(p, "[data-board] [role=radio]");

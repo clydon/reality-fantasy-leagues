@@ -9,9 +9,8 @@
 //             nothing from after there; a count never above what's reached you; paused, nothing comes; a spoiler tag's words are in
 //             no folded row
 //   off       Off takes Reddit out and leaves the friends; still Off after a reload
-//   room      the shelf over it (ui/shelf.tsx): one thing open at a time, in one movement that leaves the newest message where it is; the talk
-//             has half of an 844 phone with the tallest open (38% of a 667 one); everybody still in seen without a scroll; closed, it stays
-//             closed after a reload. Who's here is on the talk's edge, one hold button
+//   room      what's round it: half of an 844 phone is the talk's (38% of a 667 one), and nothing it holds is cut across at rest; your games and the cast come over it in a sheet and it's where it was once
+//             that's shut. Who's with you is a tap on what's on, one hold button
 //   said      a screen reader is told a friend's message and never one of Reddit's
 //
 //   node scripts/dev-test/watch-along-world.js up --into=44 --friends=3 --tags      (leave it running)
@@ -128,7 +127,7 @@ const drawn = (p) =>
         window.__early = [];
         const look = () => {
           if (document.querySelector("[data-watch-other]")) window.__asked = true;
-          if (!window.__asked && window.__early.length < 6) for (const el of document.querySelectorAll("[data-talk-person], [data-reddit-id], [data-talk], [data-wa-overview], [data-mid-ask]")) window.__early.push(el.outerHTML.slice(0, 70));
+          if (!window.__asked && window.__early.length < 6) for (const el of document.querySelectorAll("[data-talk-person], [data-reddit-id], [data-talk], [data-night], [data-mid-ask]")) window.__early.push(el.outerHTML.slice(0, 70));
           requestAnimationFrame(look);
         };
         requestAnimationFrame(look);
@@ -165,12 +164,9 @@ const drawn = (p) =>
       const [m3, on3] = [await moment(), await drawn(p)];
       check(on3.ats.length > 0 && on3.ats.every((x) => x <= m3 - MIN + 1500) && !/PICK SIX/.test(on3.text), `game, behind: late in the third nothing nearer than a minute (${on3.ats.length} drawn, the newest ${Math.round((m3 - Math.max(...on3.ats)) / 1000)} s before), nor a friend's word on what's coming`);
       await p.screenshot({ path: path.join(OUT, "game-behind.png") });
-      await p.locator("[data-sport-bar] ~ button").first().click();
-      await wait(700);
-      if (!(await p.locator("[data-chat-switch=prompts]").count())) await p.locator("[data-sport-yours-calls] button").first().click();
-      await wait(700);
-      check(await p.locator("[data-chat-switch=prompts]").isVisible(), "game: whether calls come up is with your calls");
-      await p.locator("[data-chat-switch=prompts]").scrollIntoViewIfNeeded();
+      await tv.games(p, "calls");
+      check(await p.locator("[data-often=all]").isVisible(), "game: whether calls come up is with your calls");
+      await p.locator("[data-often=all]").scrollIntoViewIfNeeded();
       await p.screenshot({ path: path.join(OUT, "game-calls.png") });
       check(!b.errors.length, "game: no page errors", b.errors.slice(0, 3).join(" | "));
     } finally {
@@ -210,65 +206,24 @@ const drawn = (p) =>
           check(d.wide <= 0, `loud, ${at}: nothing wider than the phone`);
         }
         if (on("room")) {
-          // The shelf over it: one thing open at a time, the talk's share with each, and the newest message still while one folds and another opens.
-          const share = () => p.evaluate(() => (100 * document.querySelector("[data-talk]").getBoundingClientRect().height) / innerHeight);
-          const opened = () => p.evaluate(() => [...document.querySelectorAll("[data-shelf-panel]")].filter((x) => x.getBoundingClientRect().height > 1).map((x) => x.dataset.shelfPanel));
-          const tap = async (id) => {
-            const moved = await p.evaluate(
-              (id) =>
-                new Promise((done) => {
-                  const foot = () => [...document.querySelectorAll("[data-talk-person]")].at(-1)?.getBoundingClientRect().bottom ?? 0;
-                  const was = foot();
-                  // Where it is in two reads running: one can come before that frame's own correction, which is never painted.
-                  let [most, last] = [0, 0];
-                  const t0 = performance.now();
-                  document.querySelector(`[data-wa-chip="${id}"]`).click();
-                  const tick = () => {
-                    const off = Math.abs(foot() - was);
-                    most = Math.max(most, Math.min(off, last));
-                    last = off;
-                    if (performance.now() - t0 < 600) requestAnimationFrame(() => setTimeout(tick));
-                    else done(most);
-                  };
-                  requestAnimationFrame(tick);
-                }),
-              id
-            );
-            return { moved, share: await share(), opened: await opened() };
-          };
-          const [least, shut] = height < 700 ? [38, 60] : [50, 69];
-          const first = await p.locator("[data-wa-chips] [role=tab]").first().getAttribute("data-wa-chip");
-          check(await p.locator(`[data-wa-chip="${first}"][aria-selected=true]`).count(), `room, ${at}: your first game is open on the shelf`);
-          for (const id of ["tonight", "cast", first]) {
-            const x = await tap(id);
-            check(x.opened.join() === id && x.share >= least && x.moved <= 4, `room, ${at}: ${id === first ? "a game" : id} opens alone, the talk has ${x.share.toFixed(1)}%, its newest message moves ${Math.round(x.moved)} px`, x.opened.join());
-            await p.screenshot({ path: path.join(OUT, `shelf-${id === first ? "game" : id}-${height}.png`) });
+          const share = await p.evaluate(() => (100 * document.querySelector("[data-talk]").getBoundingClientRect().height) / innerHeight);
+          check(share >= (height < 700 ? 38 : 50), `room, ${at}: the talk has ${share.toFixed(1)}% of the phone`);
+          const newest = () => p.evaluate(() => ((x) => (x ? [x.innerText.replace(/\s+/g, " ").slice(0, 60), Math.round(x.getBoundingClientRect().bottom)] : null))([...document.querySelectorAll("[data-talk-person]")].at(-1)));
+          for (const id of [null, "cast"]) {
+            const was = await newest();
+            await tv.games(p, id);
+            await p.screenshot({ path: path.join(OUT, `over-${id ?? "games"}-${height}.png`) });
+            await tv.shut(p);
+            const is = await newest();
+            check(!was || !is || was[0] !== is[0] || Math.abs(was[1] - is[1]) <= 4, `room, ${at}: ${id ?? "your games"} over it and shut again, and the newest message is where it was`, [was, is]);
           }
-          await tap("cast");
-          const inIt = await p.evaluate(() => {
-            const box = document.querySelector('[data-shelf-panel="cast"]').getBoundingClientRect();
-            return [...document.querySelectorAll('[data-shelf-panel="cast"] [data-cast-face]:not([data-out])')].filter((x) => x.getBoundingClientRect().bottom <= box.bottom + 2).length;
-          });
-          const said = Number((await p.locator('[data-wa-chip="cast"]').innerText()).match(/\d+/)?.[0]);
-          check(inIt === said, `room, ${at}: everybody still in is there without a scroll, by face and name (${inIt} of ${said})`);
-          const x = await tap("cast");
-          check(!x.opened.length && x.share >= shut, `room, ${at}: a tap on the open one closes the shelf, the talk has ${x.share.toFixed(1)}%`);
-          await p.screenshot({ path: path.join(OUT, `shelf-closed-${height}.png`) });
-          await p.reload({ waitUntil: "load" });
-          await p.getByRole("button", { name: /live/i }).first().click({ timeout: 20000 }).catch(() => {});
-          await p.locator("[data-wa-chip=cast]").waitFor({ timeout: 60000 });
-          await wait(2500);
-          check(!(await opened()).length, `room, ${at}: closed tonight, it's closed after a reload`);
-          await tap("cast");
           check((await p.locator("[data-watch-head] [data-pause]").count()) === 1 && (await p.locator("[data-watch-head][data-wake-lock]").count()) === 1, `room, ${at}: live, one button stops the clock; the screen stays on`);
-          await p.locator("button[data-here-open], button[data-talk-here]").first().click();
+          await p.locator("button[data-who]").first().click();
           await wait(400);
-          const friends = await p.locator("[data-talk-friend]").allInnerTexts();
+          const friends = await p.locator("[data-with] [data-person]:not([data-person=You])").allInnerTexts();
           await p.screenshot({ path: path.join(OUT, `here-${height}.png`) });
           check(friends.length === 3, `room, ${at}: who's here, a tap away (${friends.map((x) => x.replace(/\s+/g, " ")).join(" · ")})`);
-          await p.keyboard.press("Escape");
-          await p.mouse.click(200, 90);
-          await wait(300);
+          await tv.shut(p);
         }
         if (on("said")) check([...heard].some(Boolean) && [...heard].filter(Boolean).every((x) => d.people.some((y) => y.words.includes(x.split(": ")[1]))), `said, ${at}: a screen reader hears friends alone (${[...heard].filter(Boolean).join(" · ")})`);
         if (on("spoilers")) {

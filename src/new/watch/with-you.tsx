@@ -8,8 +8,7 @@ import { runtimeText as clock } from "@/lib/game/watch-along";
 import { useMe } from "../session";
 import { Avatar } from "../ui/bars";
 import { isBotSeat } from "../ui/bot-seats";
-import { ALONE, JOIN } from "../ui/couch-door";
-import type { CouchDoor } from "../ui/here";
+import { ALONE, JOIN, type CouchDoor } from "../ui/couch-door";
 import { Sheet } from "../ui/sheet";
 import { RING, With } from "./parts";
 
@@ -23,6 +22,8 @@ export interface Beside {
   ahead: number;
   /** `paused`, `away`: nobody's touched theirs for a while, or the phone's stopped answering; `at` is where they were. */
   state: "on" | "paused" | "away" | "lost";
+  /** Not one of your friends: whose letters they came in by, who they say wins, and the way to have them out (nobody's but the couch's). */
+  guest?: { by: string; mark: ReactNode; onOut: (() => void) | null };
 }
 const FACE = (w: { id: string; name: string }, size: number) => <Avatar id={w.id} name={w.name} size={size} bot={isBotSeat(w.id)} />;
 /** Under a minute apart is with you: nobody could tell. */
@@ -36,15 +37,24 @@ const place = (w: Beside) => (w.state === "paused" ? "Paused" : w.state === "awa
 /** The one thing worth saying of them, the fullest way first: whoever's stopped, then whoever's furthest from you. */
 export function sayOf(here: Beside[], door: CouchDoor | null, coming: string | null = null): string[] {
   if (!here.length) return [coming ?? (!door ? "Just you" : door.on ? JOIN : ALONE), "Just you"];
+  // (With more than one face in front of it, words with no name could be anybody's: a line there's no room for is left out, and a tap says it.)
+  const few = here.length > 1;
   const odd = here.find((w) => w.state === "lost" || w.state === "away") ?? here.find((w) => w.state === "paused");
-  if (odd) return ((x) => [`${odd.name} ${x}`, `${here.length > 1 ? `${odd.name} ` : ""}${x}`, x])(odd.state === "paused" ? "paused" : odd.state === "away" ? "is away" : "dropped off");
+  if (odd) return ((x) => [`${odd.name} ${x}`, ...(few ? [`${odd.name} ${x.replace(/^is /, "")}`, ""] : [x])])(odd.state === "paused" ? "paused" : odd.state === "away" ? "is away" : "dropped off");
   const far = [...here].sort((a, b) => Math.abs(b.ahead) - Math.abs(a.ahead))[0];
-  if (minutes(far)) return [`${far.name} is ${apart(far)}`, apart(far)];
-  return here.length === 1 ? [`${far.name} is with you`, "With you"] : ["With you"];
+  if (minutes(far)) return [`${far.name} is ${apart(far)}`, ...(few ? [`${far.name} ${apart(far)}`, ""] : [apart(far)])];
+  return here.length === 1 ? [`${far.name} is with you`, "With you"] : ["With you", ""];
 }
-/** The line itself: whoever's stopped or somewhere else first, where there's one thing said and it's about them. */
+/** What the box you type in says: who hears it. */
+export function tellsWho(here: Beside[], alone: boolean): string {
+  if (alone) return "Say something";
+  const near = here.filter((h) => h.state === "on").map((h) => h.name);
+  return near.length > 2 ? "Tell everybody" : near.length === 2 && near.join("").length < 15 ? `Tell ${near[0]} and ${near[1]}` : near.length === 1 && near[0].length < 15 ? `Tell ${near[0]}` : "Tell your friends";
+}
+
+/** The line itself. */
 export function WithLine({ here, door, coming, signal = null }: { here: Beside[]; door: CouchDoor | null; coming?: string | null; /** There's none, or something's waiting for it: then who's here isn't known. */ signal?: string | null }) {
-  return signal ? <With who={[]} words={[signal]} /> : <With who={here} words={sayOf(here, door, coming)} />;
+  return signal ? <With who={[]} words={[signal]} signal /> : <With who={here} words={sayOf(here, door, coming)} />;
 }
 
 export function WithYou({ at, on, here, door, onGo, onClose, more }: { /** The number on your television. */ at: number | null; /** "Episode 9". */ on: string; here: Beside[]; /** Your friends, as who can join you (ui/couch-door.ts). */ door: CouchDoor | null; /** Back to where somebody is; null on one clock for everybody. */ onGo: ((w: Beside) => void) | null; onClose: () => void; /** Under everybody, over the switch. */ more?: ReactNode }) {
@@ -54,16 +64,18 @@ export function WithYou({ at, on, here, door, onGo, onClose, more }: { /** The n
   const [order] = useState(() => nearest(here).map((w) => w.id));
   const place0 = (w: Beside) => ((i) => (i < 0 ? order.length : i))(order.indexOf(w.id));
   const rows = [...here].sort((a, b) => place0(a) - place0(b));
-  const beside = many ? rows.filter((w) => w.state === "on" && !minutes(w)) : [];
-  const row = (w: { id: string; name: string }, line: string, n: number | null, go?: () => void) => (
+  const beside = many ? rows.filter((w) => w.state === "on" && !minutes(w) && !w.guest) : [];
+  const row = (w: { id: string; name: string; guest?: Beside["guest"] }, line: string, n: number | null, go?: () => void) => (
     <div key={w.id} data-person={w.name} className={`flex ${many ? "min-h-[60px]" : "min-h-[64px]"} items-center gap-3 border-t border-border px-4 first:border-t-0`}>
       {FACE(w, 40)}
       <span className="min-w-0 flex-1">
-        <b className="block text-body font-bold leading-tight">{w.name}</b>
+        <b className="flex items-center gap-1.5 text-body font-bold leading-tight"><span className="min-w-0 [overflow-wrap:anywhere]">{w.name}</span>{w.guest?.mark}</b>
         <span data-person-where className="block whitespace-nowrap text-row text-muted-foreground">{line}</span>
+        {w.guest && <span className="block text-detail text-muted-foreground">{w.guest.by}</span>}
       </span>
       {n !== null && <b className="type-num flex-none text-num">{clock(n)}</b>}
       {go && <button type="button" data-go-to={w.name} aria-label={`Go back to ${w.name}`} onClick={go} className={`nd-press h-11 flex-none rounded-[3px] bg-secondary px-3.5 text-row font-bold ${RING}`}>Go back</button>}
+      {w.guest?.onOut && <button type="button" data-guest-out={w.name} aria-label={`Take ${w.name} out`} onClick={w.guest.onOut} className={`nd-press h-11 flex-none rounded-[3px] bg-secondary px-3.5 text-row font-bold ${RING}`}>Take out</button>}
     </div>
   );
   const foot = (

@@ -1,20 +1,20 @@
 import type { RedditComment } from "./server/reddit";
 
-// The watch along's talk as rows (docs/PLAN-watch-along-talk.md, "The rules"): one conversation in order of time, and people always win. What
-// people say keeps its place; Reddit between two of them is one row, and so is what there's no room for since the last of them. The rest of
-// it is plain lines, and with nobody there every one is. Pure, for a show's watch along and a game's alike (src/new/ui/talk.tsx draws them): a
-// place is where a line sits in the list, in ms (the episode's clock, or a game's).
+// The watch along's talk as rows (docs/design-round/watch-along-one-spec.md, "Reddit"): one conversation in order of time, and people always win. What people say, and the
+// app's own lines, keep their place; between two of them Reddit is its best three and any somebody here put their face on, and what that leaves out is one line with its number once
+// there's enough of it. Since the last of them it's plain lines, as many as there's room for, and with nobody there every one is. Pure, for a show's watch along and a game's
+// alike (src/new/ui/talk.tsx draws them): a place is where a line sits in the list, in ms (the episode's clock, or a game's).
 
 /** One of Reddit's, at its place in the list. */
 export type Placed = RedditComment & { place: number };
 /** Anything else in the talk: what a person said, or a moment of the night's own (a result, a call, a note). */
 export type Line = { key: string; place: number; person?: boolean };
-/** A run of Reddit's comments: from a place, up to another. `cs`: the ones there are words for (the count is counter's). */
-export type Stretch = { key: string; from: number; to: number; cs: Placed[] };
+/** What Reddit's left out of a piece of the talk: how many (by what came, not by the words kept), the ones there are words for, and the ones of that piece that do show. */
+export type Left = { key: string; from: number; to: number; count: Count; cs: Placed[]; shown: ReadonlySet<string> };
 export type Row<L extends Line> =
-  | { key: string; line: L; tight: boolean; stretch?: undefined; said?: undefined }
-  | { key: string; stretch: Stretch; line?: undefined; said?: undefined }
-  | { key: string; said: Placed; line?: undefined; stretch?: undefined };
+  | { key: string; line: L; tight: boolean; said?: undefined; left?: undefined }
+  | { key: string; said: Placed; line?: undefined; left?: undefined }
+  | { key: string; left: Left; line?: undefined; said?: undefined };
 
 /** People this close together are one burst: Reddit doesn't come between them (its comments wait for the next stretch)... */
 export const BURST_MS = 20_000;
@@ -27,37 +27,75 @@ export const TWO_LINES = 44;
 /** Under this much chat, friends and Reddit's row don't both fit: Reddit's is what goes. */
 const BOTH_FIT = 190;
 
+/** Of a stretch of Reddit's between two people, the ones that show... */
+const BEST = 3;
+/** ...and one or two more than that aren't worth leaving out. */
+const SPARE = 2;
+/** What's left out is a line once it's more than this many, and never between every two things that are said: this many people's words apart, or this long. */
+const ENOUGH = 8;
+const [APART, APART_MS] = [3, 5 * 60_000];
+
 /**
- * The talk as rows, both lists in order. `plainFrom`: Reddit's from there on are lines of their own, and before it they're folded into the
- * stretch they're in (nothing plain when it's left out; everything at -Infinity). `picked`: which of those are said, at A few.
+ * The talk as rows, both lists in order. `plainFrom`: Reddit's from there on are lines of their own, and before it a stretch is its best (nothing plain when it's left out;
+ * everything at -Infinity). `picked`: which of the plain ones are said, at Best ones. `faced`: somebody here put their face on it, so it shows wherever it is. `count`: how many
+ * came between two places.
  */
-export function foldTalk<L extends Line>(lines: L[], said: Placed[], plainFrom = Infinity, picked: (c: Placed) => boolean = () => true): Row<L>[] {
-  const rows: Row<L>[] = [];
-  let from = -Infinity;
-  let after = "";
+export function foldTalk<L extends Line>(
+  lines: L[],
+  said: Placed[],
+  { plainFrom = Infinity, picked = () => true, faced = NOBODY, mine = null, count = null }: { plainFrom?: number; picked?: (c: Placed) => boolean; faced?: ReadonlySet<string>; mine?: string | null; count?: ((from: number, to: number) => Count) | null } = {}
+): Row<L>[] {
+  // Each stretch is from one person's words (or a burst of several's) to the next's. The app's own lines are in it, each at its place.
+  type Part = { from: number; to: number; after: string; items: ({ line: L; tight: boolean } | { c: Placed })[] };
+  const parts: Part[] = [{ from: -Infinity, to: Infinity, after: "", items: [] }];
   let i = 0;
   let last = -Infinity;
-  const reddit = (upTo: number) => {
-    let j = i;
-    while (j < said.length && said[j].place < upTo && said[j].place < plainFrom) j++;
-    // (Its key is what it comes after, so one you've opened stays open as somebody speaks.)
-    if (j > i) rows.push({ key: `s:${after}`, stretch: { key: `s:${after}`, from, to: Math.min(upTo, plainFrom), cs: said.slice(i, j) } });
-    for (; j < said.length && said[j].place < upTo; j++) if (picked(said[j])) rows.push({ key: `r:${said[j].id}`, said: said[j] });
-    i = j;
+  const upTo = (place: number) => {
+    for (; i < said.length && said[i].place < place; i++) parts[parts.length - 1].items.push({ c: said[i] });
   };
   for (const line of lines) {
     const gap = line.person ? line.place - last : Infinity;
-    if (gap > BURST_MS) {
-      reddit(line.place);
-      from = line.place;
-      after = line.key;
+    if (gap > BURST_MS) upTo(line.place);
+    if (line.person && gap > BURST_MS) {
+      parts[parts.length - 1].to = line.place;
+      parts.push({ from: line.place, to: Infinity, after: line.key, items: [] });
     }
-    rows.push({ key: line.key, line, tight: gap < TIGHT_MS });
+    parts[parts.length - 1].items.push({ line, tight: gap < TIGHT_MS });
     if (line.person) last = line.place;
   }
-  reddit(Infinity);
+  upTo(Infinity);
+
+  const rows: Row<L>[] = [];
+  let left: (Left & { shown: Set<string> }) | null = null;
+  let since = { people: Infinity, place: -Infinity };
+  for (const part of parts) {
+    const folded = part.items.flatMap((x) => ("c" in x && x.c.place < plainFrom ? [x.c] : []));
+    const best = new Set([...topOf(folded, BEST, mine), ...folded.filter((c) => faced.has(c.id))].map((c) => c.id));
+    const keep = folded.length - best.size <= SPARE ? new Set(folded.map((c) => c.id)) : best;
+    for (const x of part.items) {
+      if ("line" in x) rows.push({ key: x.line.key, ...x });
+      else if (x.c.place < plainFrom ? keep.has(x.c.id) : picked(x.c) || faced.has(x.c.id)) rows.push({ key: `r:${x.c.id}`, said: x.c });
+    }
+    since = { ...since, people: since.people + 1 };
+    if (!folded.length) continue;
+    const to = Math.min(part.to, plainFrom);
+    const came = count?.(part.from, to) ?? { n: folded.length, more: false };
+    const n = Math.max(came.n, folded.length) - keep.size;
+    // (Its key is what it began after, so one you've opened stays open as somebody speaks.)
+    left ??= { key: `m:${part.after}`, from: part.from, to, count: { n: 0, more: false }, cs: [], shown: new Set() };
+    left.to = to;
+    left.count = { n: left.count.n + n, more: left.count.more || came.more };
+    left.cs.push(...folded.filter((c) => !keep.has(c.id)));
+    for (const k of keep) left.shown.add(k);
+    if (left.count.n > ENOUGH && (since.people >= APART || folded[folded.length - 1].place - since.place >= APART_MS)) {
+      rows.push({ key: left.key, left });
+      since = { people: 0, place: to };
+      left = null;
+    }
+  }
   return rows;
 }
+const NOBODY: ReadonlySet<string> = new Set();
 
 /**
  * Where the plain lines start, so nobody's words are moved off by them: with nobody there, at the start of it all; else the newest of what's come
@@ -79,11 +117,11 @@ export function plainSince(lines: Line[], said: Placed[], room: number, tall: (c
   return from;
 }
 
-/** About how tall a comment is, in a talk `width` px wide: its lines at 14 px, and a GIF's own height. Near enough to choose how many fit. */
+/** About how tall a comment is, in a talk `width` px wide: its lines at 16 px beside its mark and its votes, and a GIF's own height. Near enough to choose how many fit. */
 export function tallOf(c: RedditComment, width: number): number {
-  const across = Math.max(20, (width - 48 - (c.score >= 5 ? 44 : 0)) / 6.9);
+  const across = Math.max(20, (width - 24 - 36 - 48) / 7.7);
   const lines = c.body.split(/\n+/).reduce((n, t) => n + Math.max(1, Math.ceil(t.length / across)), 0);
-  return lines * 19.6 + 10 + (/!\[/.test(c.body) ? 110 : 0);
+  return lines * 22 + 10 + (/!\[/.test(c.body) ? 110 : 0);
 }
 
 // ---- how many ----

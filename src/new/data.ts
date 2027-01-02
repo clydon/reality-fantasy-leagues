@@ -1377,6 +1377,16 @@ async function post<T>(url: string, body?: unknown): Promise<T> {
   return out as T;
 }
 
+/** Whose face is on which line from outside in a watch along's talk (lib/server/talk-faces.ts), by the line: "reddit:<id>". */
+export type FacesOn = Record<string, { id: string; name: string }[]>;
+/** An episode's talk or a game's, on a couch. */
+export type TalkPlace = { couch: string; season: string; n: number } | { couch: string; league: string; event: string };
+const facesUrl = ({ couch, ...q }: TalkPlace) => `/api/couches/${couch}/faces?${new URLSearchParams(Object.entries(q).map(([k, v]) => [k, String(v)]))}`;
+export const talkFacesApi = {
+  read: (p: TalkPlace) => get<{ faces: FacesOn }>(facesUrl(p)),
+  put: (p: TalkPlace, what: string, on: boolean) => post<{ faces: FacesOn }>(facesUrl(p), { what, on }),
+};
+
 /** A friend's Nudge (BACKLOG 321, move-nudge.ts): the app's reminder of their open move in a game, with your name, once an episode. */
 export const nudges = {
   send: (leagueId: string, playerId: string) => post<{ episode: number; name: string }>(`/api/leagues/${leagueId}/nudge`, { playerId }),

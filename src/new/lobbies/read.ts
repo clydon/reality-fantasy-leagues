@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ONCE, type LobbyFace, type LobbyPage } from "@/lib/lobbies";
+import type { Cheered } from "@/lib/game/lobby-cheers";
 import type { LobbyRead } from "@/lib/server/show-lobbies";
 
 // What the lobbies' pages ask for (docs/PLAN-lobbies.md, "How it's built"). The page comes with its first answer in it (lib/server/lobby-pages.ts), so nothing's waited for; these keep it so.
@@ -100,4 +101,7 @@ export const finished = (id: string) => send<unknown>(`${AT}/${id}`, { do: "done
 /** One of Reddit's lines taken down: off this phone at once, whatever's decided for everybody else. */
 export const takeDown = (season: string, episode: number, line: string) => send<{ everybody: boolean }>(`${AT}/lines`, { season, episode, line });
 export const hiddenLines = (season: string, episode: number) => ask<{ hidden: string[] }>(`${AT}/lines?season=${season}&episode=${episode}`);
+/** An emoji, at its moment of the airing (ms); and what was tapped between two of them: how many of each, and your own. */
+export const sayCheer = (season: string, episode: number, at: number, emoji: string) => send<{ said: boolean }>(`${AT}/cheers`, { season, episode, at, emoji });
+export const cheersIn = (season: string, episode: number, from: number, to: number) => ask<{ all: Cheered[]; mine: { at: number; emoji: string }[] }>(`${AT}/cheers?season=${season}&episode=${episode}&from=${from}&to=${to}`);
 export const keepScore = (username: string, password: string) => send<{ username: string }>(`${AT}/keep`, { username, password });

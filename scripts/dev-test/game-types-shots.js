@@ -8,7 +8,7 @@
 //   where, gifs, chat, wastart   the couch on Tonight, its GIFs, its chat, and the next episode's start (couch-night.js up first)
 //   pick-W1.. pick someone new over the witness's page, where somebody of the viewer's is out (and -whole)
 //   chip-W1.. the overview with that witness's chip opened (its row: the fact, your people), before its door
-//   score     Score it opened on the night's last stage (who went home): the cast's faces to tap (nothing is saved)
+//   score     somebody's face tapped at the foot of the watch along: what they just did (nothing is saved)
 //   pages     every game's page and all its tabs in one browser, each tab's words in pages.json (--ws=W19,W5 --tabs=standings; the quick way)
 //   cards     every game's card on the Games tab, closed and opened, a frame each (closed-W1.png, open-W1.png) and their words in
 //             cards.json (--ws=W19,W5; the quick way); cards-top.png is the tab's first view (lane 7 part 16)
@@ -352,12 +352,9 @@ const STEPS = {
   score: {
     go: async (p) => {
       await watchIn(p);
-      if (!(await tap(p.locator("[data-score-it]").first()))) return "none";
-      await p.waitForTimeout(900);
-      // The night's last stage: who went home (an earlier one can be a tribe's).
-      const ids = await p.locator("[data-stage]:visible").evaluateAll((els) => els.map((e) => e.getAttribute("data-stage")).filter((s) => s !== "other"));
-      if (!ids.length || !(await tap(p.locator(`[data-stage="${ids.at(-1)}"]:visible`).first()))) return "none";
-      await p.locator("[data-stage-faces]").first().waitFor({ timeout: 8000 });
+      // (Somebody's face at the foot: what they just did.)
+      if (!(await tap(p.locator("[data-cast] [data-pick]").first()))) return "none";
+      await p.locator("[data-score-card] [data-moment]").first().waitFor({ timeout: 8000 });
       await p.waitForTimeout(900);
     },
   },

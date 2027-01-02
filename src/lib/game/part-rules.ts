@@ -10,6 +10,8 @@ export interface PartRule {
   /** The results that say who won it, by the season's own names for them: whoever won, their group, or, in an order, whoever came first. None where
    *  nobody can win it: a vote, somebody's pick, a score, a night's best and worst. */
   won: string[];
+  /** Winning it keeps you in tonight. */
+  safe?: true;
   /** A vote of the cast's: it sends somebody home ("out"), or only puts them up for it ("up": The Challenge's nominations). */
   vote?: "out" | "up";
   /** The result that says whom it put at risk, where that's what it does. */
@@ -43,7 +45,7 @@ export function partRules(blocks: RulebookBlocks, aliases?: Aliases): Record<str
       const won = (contest ? [`${s.id}GroupWon`, `${s.id}Won`, ...(s.decides === "fullOrder" ? [`${s.id}First`] : [])] : []).filter((id) => on.has(id)).map(ev);
       const vote = s.decidedBy === "vote" && s.voters === "cast" ? (s.onTheLine === "goingHome" || sendsHome.has(s.id) ? ("out" as const) : s.onTheLine === "atRisk" ? ("up" as const) : null) : null;
       const puts = s.onTheLine === "atRisk" ? [`${s.id}Picked`, `${s.id}AtRisk`].find((id) => on.has(id)) : undefined;
-      return [s.id, { won, ...(vote ? { vote } : {}), ...(puts ? { puts: ev(puts) } : {}), ...((board) => (board ? { board } : {}))(contest ? boardOf(s.id, s.decides) : null) }];
+      return [s.id, { won, ...(won.length && s.onTheLine === "safety" ? { safe: true as const } : {}), ...(vote ? { vote } : {}), ...(puts ? { puts: ev(puts) } : {}), ...((board) => (board ? { board } : {}))(contest ? boardOf(s.id, s.decides) : null) }];
     })
   );
 }

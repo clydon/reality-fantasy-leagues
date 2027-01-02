@@ -5,11 +5,10 @@
 //             opens the live view; as alex (a Pick'em on it): the bug opens its season's Tonight, whose watch button opens it too
 //   top       both sides' scores are the replay's at that moment (the app's own sport code works out what to expect); where the game
 //             is (a quarter and its clock); Live
-//   bar       a pin for every score so far
-//   cards     alex's Pick'em on the game as a card (its name, alex's place)
+//   night     how alex stands, and a tap on it is your games: alex's Pick'em a line, and its own table a tap further
 //   strip     the sport's strip under the score (live-strip.tsx): football's field and its line of scrimmage, baseball's count
-//   split     as it opens the chat has most of the phone, under your games and the field; Plays opens the top for a look
-//   feed      every play, newest first, by default; Just the scores narrows it to the scores, and back
+//   talk      as it opens it has most of the phone, under how you stand and the field; every scoring play's a line in it
+//   feed      Plays, in the sheet: every play, newest first, by default; Just the scores narrows it to the scores, and back
 //   chat      (behind live) Reddit's game threads come into the chat, stamped by the game; the filter hides a side, Reddit or swearing (a dot
 //             while something's left out); the live calls button is disabled and says they're coming; what alex says lands in it
 //   back      Back closes the view onto the sheet's page; nothing wider than the screen; no page errors
@@ -117,7 +116,6 @@ const check = (ok, what, detail = "") => {
     check(shown.join("-") === expect.join("-") || near.includes(shown.join("-")), `top: the score is the replay's (${shown.join("-")}, expected ${expect.join("-")})`);
     const where = await tv.corner(p);
     check((SPORT === "mlb" ? /^(Top|Bottom|Mid|End)/ : /^(Q\d|OT|Halftime)/).test(where.trim()), `top: where the game is (${where.trim()})`);
-    const pins = await p.locator("[data-sport-bar] [data-pin]").count();
     const scoredSoFar = (() => {
       let n = 0;
       let was = {};
@@ -129,15 +127,9 @@ const check = (ok, what, detail = "") => {
       }
       return n;
     })();
-    check(Math.abs(pins - scoredSoFar) <= 1, `bar: a pin a score (${pins}, expected ${scoredSoFar})`);
-    // As it opens: your games over the field, the chat with the most of the phone.
-    const shareOf = async () => {
-      const top = await p.locator("[data-sport-top]").boundingBox();
-      const chat = await p.locator("[data-sport-chat]").boundingBox();
-      return top && chat ? top.height / (top.height + chat.height) : 0;
-    };
-    const opens = await shareOf();
-    check(opens > 0.1 && opens < 0.5, `split: the chat has most of the phone as it opens (the top ${Math.round(opens * 100)}%)`);
+    // As it opens: how alex stands and the field over it, the talk with the most of the phone.
+    const share = await p.evaluate(() => (100 * document.querySelector("[data-talk]").getBoundingClientRect().height) / innerHeight);
+    check(share > 38, `talk: most of what's under the field is the talk's (${Math.round(share)}% of the phone)`);
     // The strip under the score (live-strip.tsx): football's field with its line of scrimmage, baseball's count.
     const strip = SPORT === "mlb" ? "baseball" : "football";
     check((await p.locator(`[data-sport-strip="${strip}"]`).count()) === 1, `strip: the ${strip === "baseball" ? "diamond" : "field"} under the score`);
@@ -150,13 +142,16 @@ const check = (ok, what, detail = "") => {
     }
     await wide("live");
     await shot("live");
-    // The Plays door: your games' cards and the plays, the top opened for a look.
-    await p.locator('[data-sport-door="plays"]').click();
-    await p.waitForTimeout(900);
-    const looking = await shareOf();
-    check(looking > opens + 0.2, `split: Plays opens the top (${Math.round(looking * 100)}%)`);
-    const card = await p.locator("[data-sport-card], [data-sport-line]").filter({ hasText: /Pick.em/ }).first().waitFor({ timeout: 20000 }).then(() => true, () => false);
-    check(card, "cards: alex's Pick'em on the game is a card");
+    // How alex stands, and your games a tap away: the Pick'em a line, its own table a tap further.
+    check(/\d|Winning|Picks/.test(await p.locator("[data-night]").innerText()), `night: how alex stands (${(await p.locator("[data-night]").innerText()).replace(/\s+/g, " ")})`);
+    await tv.games(p);
+    const line = p.locator("[data-games] [data-game]").filter({ hasText: /Pick.em/ }).first();
+    check(await line.waitFor({ timeout: 20000 }).then(() => true, () => false), "night: alex's Pick'em on the game is a line in your games");
+    await shot("games");
+    await line.click();
+    check(await p.locator("[role=dialog] [data-sport-card]").first().waitFor({ timeout: 8000 }).then(() => true, () => false), "night: and a tap on it is its table");
+    await shot("game");
+    await tv.games(p, "plays");
     // The feed opens on every play (the user, 2026-11-29); Just the scores narrows it to the scores, and back.
     const every = await p.locator("[data-sport-feed] [data-sport-play]").count();
     check(every > scoredSoFar, `feed: every play by default (${every})`);
@@ -168,15 +163,12 @@ const check = (ok, what, detail = "") => {
     await p.locator("[data-sport-all]").click();
     check((await p.locator("[data-sport-feed] [data-sport-play]").count()) >= every, "feed: and back to every play"); // (more, when one came in meanwhile)
 
-    // The same door shuts the look: the chat has the phone again.
-    await p.locator('[data-sport-door="plays"]').click();
-    await p.waitForTimeout(700);
-    check((await shareOf()) < looking - 0.2, "split: Plays again gives the chat back its space");
+    await tv.shut(p);
 
-    // The game button beside Send: Make a game on the rest of it (docs/PLAN-make-a-game.md step 4; it said "Coming soon" before).
-    await p.locator("[data-live-calls]").click({ force: true });
+    // Make a game on the rest of it (docs/PLAN-make-a-game.md step 4), from your games.
+    await tv.games(p, "make");
     const made = await p.locator(`[data-make-game="${world.event}"]`).waitFor({ timeout: 8000 }).then(() => true, () => false);
-    check(made, "chat: the game button opens Make a game on this game");
+    check(made, "night: Make a game, on this game");
     await p.waitForTimeout(400);
     await shot("live-calls");
     await p.keyboard.press("Escape");
@@ -260,15 +252,12 @@ const check = (ok, what, detail = "") => {
     await p.locator("[data-reddit-panel] button[aria-label=Close]").click();
     check(await reddit.first().waitFor({ timeout: 20000 }).then(() => true, () => false), "reddit: A few brings them back");
     check((await p.locator("[data-sport-waiting]").count()) === 0, "sync: no count of the plays still to come (the user, 2026-11-29: the clock button goes live)");
-    await p.locator('[data-sport-door="plays"]').click();
-    await p.waitForTimeout(900);
-    const row = p.locator("[data-sport-line]").filter({ hasText: /Pick.em/ }).first();
-    if (await row.count()) await row.click();
+    await tv.games(p);
+    await p.locator("[data-games] [data-game]").filter({ hasText: /Pick.em/ }).first().click();
     await p.waitForTimeout(600);
-    check((await p.locator("[data-sport-card]").filter({ hasText: /Pick.em/ }).count()) === 1, "sync: alex's Pick'em opens to its card");
+    check((await p.locator("[role=dialog] [data-sport-card]").filter({ hasText: /Pick.em/ }).count()) >= 1, "sync: alex's Pick'em opens to its table there too");
     await shot("synced-card");
-    await p.locator('[data-sport-door="plays"]').click();
-    await p.waitForTimeout(500);
+    await tv.shut(p);
     const behindScore = await p.locator("[data-sport-score]").allTextContents();
     check(behindScore.every((x, i) => Number(x) <= Number(shown[i])), `sync: the score at your moment is never ahead of live (${behindScore.join("-")}, live ${shown.join("-")})`);
     await wide("synced");
@@ -323,7 +312,7 @@ const check = (ok, what, detail = "") => {
       const asked = await q.locator("[data-watch-from]").waitFor({ timeout: 30000 }).then(() => true, () => false);
       const blank = (await q.locator("[data-sport-score]").allTextContents()).every((t) => t.trim() === "–");
       check(asked && blank, "as if live: it opens on Watch from, no score shown");
-      check((await q.locator("[data-sport-feed], [data-sport-cards]").count()) === 0, "as if live: no plays and no tables before you choose");
+      check((await q.locator("[data-sport-feed], [data-night]").count()) === 0, "as if live: no plays and no tables before you choose");
       await q.waitForTimeout(900);
       await q.screenshot({ path: path.join(OUT, "as-if-live.png") });
       // (On now, it opens on "I'm watching live": an answer about the ads says it's a copy of her own.)

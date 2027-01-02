@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { IN_HAND_KEY as KEY, pathToRemember } from "@/lib/resume-page";
 
-// What was in your hands in a watch along: a line half typed, the look that was open, how far back you'd read (BACKLOG 955). Kept on this phone as it changes,
+// What was in your hands in a watch along: a line half typed, how far back you'd read (BACKLOG 955). Kept on this phone as it changes,
 // so when the phone closes the app in the middle and it's opened again on it (last-page.tsx, lib/resume-page.ts), or the page is loaded again, it's as it was.
 // Only what's this phone's own: nothing here says how a game or an episode stands. A page you leave takes it with it (its x, Back, another page), and so does
 // signing out; one the phone closed never left, so it's still there.
@@ -95,47 +95,4 @@ export function downAgain(of: () => Element | null, to: (el: Element) => number,
   };
   for (const e of ["touchstart", "wheel", "keydown"]) window.addEventListener(e, stop, { passive: true });
   return stop;
-}
-
-/** The top of a watch along opened for one look, by a door: which part, what in it, and how far down it, or null at its top. Counted from what's under the pinned
- *  overview, not from the pane's own top: the overview is in there too, and as the app opens it grows and shrinks while your games come in. */
-type Look = { part: string; focus: string | null; y: number | null };
-const isLook = (x: unknown) => ((l) => typeof l?.part === "string" && (l.focus === null || typeof l.focus === "string") && (l.y === null || Number.isFinite(l.y)))(x as Look | null);
-/** How far down the pane what's under the overview begins. */
-const under = (el: Element) => ((p) => (p ? Math.round(p.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop) : 0))(el.querySelector("[data-wa-part]"));
-
-/** The look into the top that was open, open again once the view's `ready` for it, as far down as it was; and kept while there is one. */
-export function useLookInHand(o: { ready: boolean; look: { part: string; focus: string | null } | null; top: RefObject<HTMLElement | null>; open: (part: string, focus: string | null) => void }) {
-  const was = useRef(inHand.read<Look>("look", isLook));
-  const open = useRef(o.open);
-  useEffect(() => {
-    open.current = o.open;
-  });
-  const { ready, look, top } = o;
-  useEffect(() => {
-    const l = was.current;
-    if (!ready || !l) return;
-    was.current = null;
-    open.current(l.part, l.focus);
-    const y = l.y;
-    if (y !== null) return downAgain(() => top.current, (el) => under(el) + y, () => top.current?.querySelector<HTMLElement>("[data-wa-tail]") ?? null);
-  }, [ready, top]);
-  const [part, focus] = [look?.part ?? null, look?.focus ?? null];
-  useEffect(() => {
-    if (was.current) return;
-    const el = top.current;
-    const keep = () => put("look", part === null ? null : { part, focus, y: el && el.scrollTop > 0 ? Math.round(el.scrollTop) - under(el) : null });
-    keep();
-    if (part === null || !el) return;
-    let t: number | undefined;
-    const moved = () => {
-      window.clearTimeout(t);
-      t = window.setTimeout(keep, 300);
-    };
-    el.addEventListener("scroll", moved, { passive: true });
-    return () => {
-      window.clearTimeout(t);
-      el.removeEventListener("scroll", moved);
-    };
-  }, [part, focus, top]);
 }

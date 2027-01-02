@@ -84,12 +84,7 @@ const FRESH_MS = 2_500;
 const DRAWN_MS = 5_000;
 /** A win's chips go up to your bank and it has them as they land (midgame.tsx Won says when, `land`); by now whatever happened to them. */
 const LAND_MS = 3_000;
-/** Under this much chat (a small phone, the split drawn down) the plate would be most of it: the shelf's open row asks instead. */
-const SHORT_PX = 280;
-/** A question with two answers is less of it: its card comes up over any chat it fits in. */
-const TWO_PX = 240;
-
-/** A call as the plate, the row and the chip have it: the app's (`play`, its break) or a person's (`game`, its own). */
+/** A call as the plate and its line have it: the app's (`play`, its break) or a person's (`game`, its own). */
 export interface MidItem {
   key: string;
   at: number;
@@ -129,8 +124,7 @@ export interface Up {
   mine: string | null;
   /** What you put on it, once you've tapped: 0 for the count alone, null where it carries no points. */
   bet: number | null;
-  /** In your games' row, where the chat's too short for the plate, or where you opened it there (`stays`: till its window opens). */
-  row: boolean;
+  /** Opened from your calls, having been let go by: till its window opens. */
   stays: boolean;
   leaving: boolean;
   /** When its time's up (this phone's clock): later by as long as there's been a finger on it. */
@@ -398,7 +392,6 @@ export function useMidgame(o: {
     gone.current = window.setTimeout(() => setUp(null), GONE_MS);
   }, [setUp]);
   useEffect(() => () => window.clearTimeout(gone.current), []);
-  const short = chat < SHORT_PX;
   const quiet = typing || making || panel || paused;
   const count = countOf(list.map((x) => nightOf(x)));
   /** What's in your hand for the one that's up, or down on your answer to it, in the order it went. */
@@ -411,12 +404,11 @@ export function useMidgame(o: {
   useEffect(() => () => window.clearTimeout(lands.current), []);
   const land = useCallback(() => setLanding(0), [setLanding]);
   const bank = ledger.bank - landing - untold.reduce((n, x) => n + netOf(x.bet), 0);
-  const raise = (x: Omit<Up, "leaving" | "stays" | "row" | "bet" | "until"> & Partial<Pick<Up, "row" | "stays" | "bet" | "until">>) => {
+  const raise = (x: Omit<Up, "leaving" | "stays" | "bet" | "until"> & Partial<Pick<Up, "stays" | "bet" | "until">>) => {
     window.clearTimeout(gone.current);
-    const short = chat < (x.phase === "ask" && x.item?.view.answers.length === 2 ? TWO_PX : SHORT_PX);
     setHeld(false);
     heldAt.current = null;
-    setUp({ bet: null, row: short && !!document.querySelector("[data-shelf-panel][data-open] [data-wa-row]"), stays: false, leaving: false, until: Date.now() + UP_MS, ...x });
+    setUp({ bet: null, stays: false, leaving: false, until: Date.now() + UP_MS, ...x });
   };
 
   /** Asked on this phone already, by its break's time: only then is it one let go by. */
@@ -464,7 +456,7 @@ export function useMidgame(o: {
       }
       if (done && begun && !tallied && count.rows.length) {
         setTallied(true);
-        return raise({ item: null, phase: "tally", mine: null, row: false });
+        return raise({ item: null, phase: "tally", mine: null });
       }
       return;
     }
@@ -683,7 +675,7 @@ export function useMidgame(o: {
     if (!up?.item) return leave();
     if (up.item.by) setAway(new Set([...away, up.item.key]));
     // The first of a game: whether you'd like fewer is asked in its place, once.
-    if (up.item.by || up.row || often !== "all" || offeredFewer(event)) return leave();
+    if (up.item.by || up.stays || often !== "all" || offeredFewer(event)) return leave();
     nowOffered(event);
     setUp({ ...up, phase: "fewer" });
   };
@@ -696,8 +688,8 @@ export function useMidgame(o: {
     setOften("all");
     leave();
   };
-  /** The one let go by, opened from the Calls row, there till the next play. */
-  const reopen = () => q && raise({ item: q, phase: "ask", mine: null, row: true, stays: true });
+  /** The one let go by, opened from your calls, there till the next play. */
+  const reopen = () => q && raise({ item: q, phase: "ask", mine: null, stays: true });
 
   // ---- what's shown ----
   // Called off with nobody's answer on it: the couch has no such call, and why is worked out here.
@@ -705,8 +697,6 @@ export function useMidgame(o: {
   const inPlate = up && !up.leaving && up.phase !== "result" ? up.item?.key : null;
   /** Yours still going, whichever's known soonest first. */
   const running = soonestOf(stands.filter((x) => x.mine && !x.late && !x.s.answer && x.item.key !== inPlate), (x) => x.item.make);
-  /** The one of them that's watched. Just settled, it holds the row while it's told. */
-  const watched = (up?.phase === "result" ? stands.find((x) => x.item.key === up.item?.key) : null) ?? running[0] ?? null;
   const shown = up?.item ? (stands.find((x) => x.item.key === up.item!.key) ?? null) : null;
   /** How long the one that's up has, or when the next comes, for the Calls chip: a count only of what's known. By where you are in the game, so the same live and behind. */
   const soonest = on && asks && !over && (plays.length || starts != null) ? nextAsk(league, { plays, starts, asked: [...asked.map((at) => ({ at, off: offs.has(at) || stands.some((x) => x.s.why && x.item.at === at) })), ...stands.flatMap((x) => (x.item.play ? [{ at: x.item.at, off: !!x.s.why }] : []))], quiet: made.calls.reduce<number | null>((n, g) => Math.max(n ?? -Infinity, g.call!.at), null), over }) : null;
@@ -756,9 +746,8 @@ export function useMidgame(o: {
     setAside,
     setChat,
     chat,
-    short,
-    /** How much of the chat the card that's over it takes; none, or one in the row: 0. */
-    takes: !up || up.row || up.leaving ? 0 : up.item?.view.answers.length === 2 ? TWO_PX : SHORT_PX,
+    /** How much of the chat the card that's over it takes; none: 0. */
+    takes: !up || up.leaving ? 0 : up.item?.view.answers.length === 2 ? 240 : 280,
     /** Up to your moment. */
     plays,
     choose,
@@ -776,7 +765,6 @@ export function useMidgame(o: {
     list: stands,
     /** How a person's call came out by the plays you've seen: the server doesn't say to somebody holding the score, or on a clock of their own. */
     stoodOf: (leagueId: string) => stands.find((x) => x.item.game?.leagueId === leagueId)?.s.answer ?? null,
-    watched,
     /** Yours still going, whichever's known soonest first. */
     running,
     /** The break's one you haven't answered, once it's gone from the plate. */
@@ -827,7 +815,7 @@ export const netOf = (b: Bet | null) => (b?.came === "won" ? b.win : b?.came ===
 /** One, for the night's count. */
 export const nightOf = (x: Pick<MidStand, "said" | "s">): NightCall => ({ right: x.s.answer ? [x.s.answer] : null, off: x.s.answer === "off", answers: x.said });
 
-/** Your answers to the night's calls as the Calls row's chips and the door's list have them. */
+/** Your answers to the night's calls as the door's list has them. */
 export function midAnswers(list: MidStand[], sides: Side[], league: string, points: boolean): Answer[] {
   return list.flatMap(({ item, mine, s, bet, unsent, late, said: said_ }) => {
     if (!mine) return [];

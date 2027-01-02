@@ -29,6 +29,7 @@ const { Pool } = require("pg");
 const { open, api: signIn } = require("./browser");
 const fixture = require("./new-fixture");
 const live = require("./sport-live-fixture");
+const tv = require("./sport-where");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
 const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
 const { standingOf, viewOf } = jiti("../../src/lib/sports/call-view.ts");
@@ -121,16 +122,16 @@ async function onTheClock(b, w) {
 }
 /** The one that's asked as the half ends. (Nothing settles it till they're back, so it's up its whole minute.) */
 const atHalf = (plays, x) => plays.find((p) => p.id === x.id)?.kind === "end-of-half";
-/** What the plate lies over that it shouldn't: the score, the field, your games' row, the input, the seam's buttons. */
+/** What the plate lies over that it shouldn't: the score, how you stand, the field, where you type. */
 const covers = (p) =>
   p.evaluate(() => {
     const el = document.querySelector("[data-mid-plate] > div");
     const all = el?.getBoundingClientRect();
     // As much of it as its place lets out from behind the field.
     const plate = all ? { left: all.left, right: all.right, bottom: all.bottom, top: Math.max(all.top, el.closest("[data-mid-place]").getBoundingClientRect().top), height: all.height } : null;
-    if (!plate) return { row: !!document.querySelector("[data-mid-row] [data-mid-ask]"), over: [] };
+    if (!plate) return { row: false, over: [] };
     const over = [];
-    for (const sel of ["[data-sport-top]", "[data-wa-overview]", "[data-wa-row]", "[data-wa-chip]", "[data-sport-chat-input]", "[data-sport-chat-send]"])
+    for (const sel of ["[data-clock]", "[data-night]", "[data-sport-field]", "[data-sport-chat-input]", "[data-sport-chat-send]"])
       for (const el of document.querySelectorAll(sel)) {
         const r = el.getBoundingClientRect();
         if (r.width && r.height && r.left < plate.right - 1 && r.right > plate.left + 1 && r.top < plate.bottom - 1 && r.bottom > plate.top + 1) over.push(sel);
@@ -259,7 +260,7 @@ async function whole() {
         await toMoment(w, end.at + 1500);
         if (args.includes("--trace"))
           for (let k = 0; k < 20; k++) {
-            console.log(`       ${k * 2}s ${await alex.page.evaluate(() => JSON.stringify({ score: document.querySelector("[data-sport-score]")?.textContent ?? document.querySelector("[data-sport-top]")?.textContent.slice(0, 0), chip: document.querySelector('[data-wa-chip="calls"]')?.textContent, mark: !!document.querySelector("[data-mid-chip]"), result: !!document.querySelector("[data-mid-result]"), plate: !!document.querySelector("[data-mid-plate]"), told: Object.entries(localStorage).filter(([k2]) => /:told/.test(k2)).map((x) => x[1]).join()}))}`);
+            console.log(`       ${k * 2}s ${await alex.page.evaluate(() => JSON.stringify({ score: document.querySelector("[data-sport-score]")?.textContent, stands: document.querySelector("[data-night]")?.textContent, mark: !!document.querySelector("[data-riding]"), result: !!document.querySelector("[data-mid-result]"), plate: !!document.querySelector("[data-mid-plate]"), told: Object.entries(localStorage).filter(([k2]) => /:told/.test(k2)).map((x) => x[1]).join()}))}`);
             await alex.page.waitForTimeout(2000);
           }
         if (!(await there(alex.page, "[data-mid-result]", 25000))) {
@@ -311,13 +312,9 @@ async function both() {
     const said = await answersIn(w);
     ok(said.length === 1 && Object.keys(said[0].said).filter((k) => !k.startsWith("bot:")).length === 2, "one call, both answers", JSON.stringify(said));
     await a.page.waitForTimeout(8000);
-    for (const b of [a, r]) {
-      await b.page.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 3000 }).catch(() => {});
-      await b.page.waitForTimeout(600);
-    }
     await shot(a.page, "both-alex-row");
     await shot(r.page, "both-riley-row");
-    console.log(`       rows: ${await text(a.page, "[data-mid-row]")} | ${await text(r.page, "[data-mid-row]")}`);
+    console.log(`       their lines: ${await text(a.page, "[data-riding]")} | ${await text(r.page, "[data-riding]")}`);
   });
 }
 
@@ -412,7 +409,8 @@ function sumOf(bets, plan, settles, who, moment) {
   }
   return bank;
 }
-const bankOn = (p) => p.locator("[data-mid-bank]").first().getAttribute("data-mid-bank", { timeout: 4000 }).then(Number, () => null);
+/** Your points, in how you stand: "Points 200". */
+const bankOn = async (p) => ((m) => (m ? Number(m[1]) : null))(/Points\s*(\d+)/.exec(await text(p, "[data-night]")));
 /** The sizes, wherever this phone has them: under the answers, or in the Calls chip's place over the row. */
 const STAKE = "[data-mid-stake]";
 const stakeOn = (p) => p.locator(STAKE).first().getAttribute("data-mid-stake", { timeout: 2500 }).then(Number, () => null);
@@ -434,8 +432,8 @@ async function points() {
     await off.page.context().addInitScript(() => { try { localStorage.setItem("gys-call-points", "off"); } catch {} });
     for (const b of [alex, jordan, off]) await watch(b, w);
     const wrong = [];
-    ok((await bankOn(alex.page)) === 200, "200 before anything's asked, on the Calls chip");
-    ok(!(await off.page.locator("[data-mid-bank]").count()), "casey, with points off, has no bank");
+    ok((await bankOn(alex.page)) === 200, "200 before anything's asked, in how she stands");
+    ok((await bankOn(off.page)) === null, "casey, with points off, has no bank");
     let sam = null;
     let outAt = null;
     for (const [n, x] of plan.entries()) {
@@ -450,10 +448,9 @@ async function points() {
         sam = await onTheClock(await phone("sam", w), w);
         await toMoment(w, x.at + 60_000);
         await watch(sam, w);
-        await there(sam.page, "[data-mid-bank], [data-mid-stake]", 30000);
+        await there(sam.page, "[data-night]", 30000);
         const b = await bankOn(sam.page);
-        // With no game of his own here there's no chip for it till he's answered.
-        if (b !== 200 && (b != null || (await sam.page.locator('[data-wa-chip="calls"]').count()))) wrong.push(`sam at the half has ${b}`);
+        if (b !== 200) wrong.push(`sam at the half has ${b}`);
       }
       const here = [alex, jordan, off, sam].filter(Boolean);
       const on = await Promise.all(here.map((b) => there(b.page, `${ASK}[data-mid-phase="ask"]`, 40000)));
@@ -550,23 +547,23 @@ async function points() {
       }
       await riley.page.waitForTimeout(4500);
       const [has, want] = [await bankOn(riley.page), sumOf(await betsIn(w), plan, settles, fixture.username("riley"), x.at)];
-      // No game of her own here: the chip comes with her first answer.
-      if (has !== want && !(has == null && want === 200)) late.push(`at ${n + 1} hers is ${has}, not ${want}`);
-      await riley.page.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 800 }).catch(() => {});
-      await riley.page.waitForTimeout(300);
+      if (has !== want) late.push(`at ${n + 1} hers is ${has}, not ${want}`);
       await shot(riley.page, `points-behind-${String(n + 1).padStart(2, "0")}`);
-      // Everyone's, at her moment: her row's line has the first three.
-      const bets2 = await betsIn(w);
-      const row = await riley.page.locator('[data-wa-row="calls"]').first().innerText({ timeout: 2500 }).catch(() => "");
-      const then = ["alex", "jordan", "sam"].map((k) => sumOf(bets2, plan, settles, fixture.username(k), x.at));
-      const past = ["alex", "jordan", "sam"].map((k) => sumOf(bets2, plan, settles, fixture.username(k), Infinity));
-      const shown = [...row.matchAll(/(?:zt_nd_\w+|You)\s+(\d+)/g)].map((m) => Number(m[1]));
-      if (shown.length > 1 && !shown.every((v) => [has, ...then].includes(v))) late.push(`at ${n + 1} the table says ${shown}, at her moment ${then}, in the end ${past}`);
       if (n % 2) await sizeTo(riley.page, 40);
       await riley.page.locator(`${ASK} [data-mid-answer]`).nth(n % 2).click({ timeout: 4000 }).catch((e) => late.push(`couldn't tap at ${n + 1}: ${e.message.split("\n")[0]}`));
       await there(riley.page, '[data-mid-phase="said"]', 9000);
       await riley.page.waitForTimeout(300);
       await shot(riley.page, `points-behind-${String(n + 1).padStart(2, "0")}b`);
+      // Everyone's, at her moment: the table over her calls. (Looked at after she's answered: a question waits while a sheet's over it.)
+      const bets2 = await betsIn(w);
+      await tv.games(riley.page, "calls").catch((e) => late.push(`no calls to open at ${n + 1}: ${e.message.split("\n")[0]}`));
+      const row = await text(riley.page, "[data-sport-calls-card] [data-mid-table]");
+      const then = ["alex", "jordan", "sam"].map((k) => sumOf(bets2, plan, settles, fixture.username(k), x.at));
+      const past = ["alex", "jordan", "sam"].map((k) => sumOf(bets2, plan, settles, fixture.username(k), Infinity));
+      const hers = sumOf(bets2, plan, settles, fixture.username("riley"), x.at);
+      const shown = await riley.page.locator("[data-sport-calls-card] [data-mid-table] li").evaluateAll((els) => els.map((el) => Number(el.lastElementChild.textContent)));
+      if (!shown.length || !shown.every((v) => [has, hers, ...then].includes(v))) late.push(`at ${n + 1} the table says ${shown} (${row}), at her moment ${then}, in the end ${past}`);
+      await tv.shut(riley.page);
     }
     ok(!late.length, "her bank and everyone's are her moment's", late.join(" | "));
   });
@@ -605,17 +602,15 @@ async function twelve() {
         ok(await there(p, `${ASK}[data-mid-phase="ask"]`, 45000), `asked at ${height}`);
         await p.waitForTimeout(500);
         await shot(p, `twelve-${height}-ask`);
-        // Your place on the chip (over the row it's what's on it), as the sum has everyone's at that moment.
+        // Your place in how you stand, as the sum has everyone's at that moment.
         if (height === 844) {
           await p.waitForTimeout(5500);
           const bets = await betsIn(w);
           const everyone = [...new Set(bets.flatMap((k) => Object.keys(k.said ?? {})))].map((k) => [k, sumOf(bets, plan, settles, k, x.at)]);
           const me = everyone.find(([k]) => k === fixture.username("alex"))[1];
           const ahead = everyone.filter(([, n]) => n > me).length;
-          const chip = await text(p, '[data-wa-chip="calls"]');
-          // (Your 200 and your place are two things beside each other: read apart, or 114 and 12th are 11412th.)
-          const [bank, place] = await p.locator("[data-mid-bank]").first().evaluate((b) => [Number(b.dataset.midBank), parseInt(b.nextElementSibling?.textContent ?? "", 10)]).catch(() => []);
-          ok(place >= ahead + 1 && bank === me, "your place and your bank at that moment", `${chip}; ${ahead} ahead of ${me}: ${everyone.map(([k, n]) => `${k.replace("zt_nd_", "")} ${n}`).join(", ")}`);
+          const chip = await text(p, "[data-night]");
+          ok(Number((/(\d+)(st|nd|rd|th)/.exec(chip) ?? [])[1]) >= ahead + 1 && (await bankOn(p)) === me, "your place and your bank at that moment", `${chip}; ${ahead} ahead of ${me}: ${everyone.map(([k, n]) => `${k.replace("zt_nd_", "")} ${n}`).join(", ")}`);
         }
         await p.locator("[data-mid-answer]").first().click();
         await there(p, '[data-mid-phase="said"]', 9000);
@@ -787,13 +782,12 @@ async function others(sport) {
       for (const m of [60, 75, 100, 125]) {
         w.replay.set(w.first + m * 60_000);
         await b.page.waitForTimeout(13000);
-        if (await b.page.locator("[data-mid-plate], [data-mid-ask], [data-mid-chip]").count()) ok(false, `something asked at ${m} minutes`);
+        if (await b.page.locator("[data-mid-plate], [data-mid-ask], [data-riding]").count()) ok(false, `something asked at ${m} minutes`);
       }
       ok(reads === 0, "nothing asks, and nothing's read for it");
       await shot(b.page, `other-${sport}`);
-      await b.page.locator('[data-sport-door="plays"]').click();
-      await b.page.waitForTimeout(700);
-      ok((await b.page.locator('[data-chat-switch="prompts"]').count()) === 0, "no switch for it");
+      await tv.games(b.page);
+      ok((await b.page.locator('[data-more="calls"]').count()) === 0, "no switch for it");
       await shot(b.page, `other-${sport}-panel`);
       w.replay.set(w.last + 70_000);
       await b.page.waitForTimeout(16000);

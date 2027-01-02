@@ -81,7 +81,7 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("capture-
           await start.click();
           await p.waitForTimeout(11000);
         }
-        await p.locator("[data-call-game]").click({ timeout: 10000 });
+        await require("./sport-where").games(p, "ask");
         await p.waitForTimeout(2000);
         for (const chip of ONLY.includes("before") ? ["now", "calls"] : ["now", "calls", "ou", "h2h"]) {
           await p.locator(`[data-call-chip="${chip}"]`).click({ timeout: 6000 });

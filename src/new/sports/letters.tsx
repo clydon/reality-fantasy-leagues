@@ -8,7 +8,7 @@ import type { Pass } from "../pass";
 import { usePeopleLook, type Look } from "../show/people-look";
 import { Avatar } from "../ui/bars";
 import type { LettersOn } from "../ui/come-in";
-import type { InIt } from "../ui/here";
+import type { Beside } from "../watch/with-you";
 import type { TalkLine } from "../ui/talk";
 import { toast } from "../ui/toast";
 import { Faces } from "../welcome/invite-faces";
@@ -98,7 +98,7 @@ export function useGameLetters(o: {
   /** Your place in the talk, now (ms). */
   place: number;
   openedAt: number;
-}): { on: LettersOn | null; lines: TalkLine[]; row: (id: string) => InIt["guest"]; away: (here: string[]) => InIt[] } {
+}): { on: LettersOn | null; lines: TalkLine[]; row: (id: string) => Beside["guest"]; away: (here: string[]) => Beside[] } {
   const act = useLettersActions(o.couchId, o.league, o.event);
   // A switch answers its tap at once, and is what the server says as soon as that's known.
   const [tapped, setTapped] = useState<boolean | null>(null);
@@ -117,7 +117,7 @@ export function useGameLetters(o: {
     act.out(g.userId).then(() => toast(`${g.name}’s out, and the letters have changed`, { ms: 10_000, undo: () => void act.back(g.userId).then(() => toast(`${g.name}’s back`), failed) }), failed);
 
   const can = !!o.couchId && game.sides.length === 2;
-  const row = (id: string): InIt["guest"] => {
+  const row = (id: string): Beside["guest"] => {
     const g = guests.find((x) => x.userId === id);
     return g && { by: g.by ? (g.by.userId === o.me ? "Your letters" : `${g.by.name}’s letters`) : "By the letters", mark: <Says side={side(g.pick)} />, onOut: () => void out(g) };
   };
@@ -125,7 +125,7 @@ export function useGameLetters(o: {
     on: o.onCouch && game.sides.length === 2 && (!o.over || night?.open) ? { can, letters: night?.letters ?? null, open: can && (tapped ?? night?.open ?? false), turn, say: { title: game.name, text: `Watch ${game.name} with me.` } } : null,
     row,
     // Theirs still, and on nobody's screen just now: they can come back, so they can be taken out.
-    away: (here) => guests.filter((g) => g.in && !here.includes(g.userId)).map((g) => ({ id: g.userId, name: g.name, state: "away", where: "not here now", guest: row(g.userId) })),
+    away: (here) => guests.filter((g) => g.in && !here.includes(g.userId)).map((g) => ({ id: g.userId, name: g.name, at: null, ahead: 0, state: "away", guest: row(g.userId) })),
     lines: guests
       .filter((g) => g.in && met[g.userId] !== undefined)
       .map((g) => ({

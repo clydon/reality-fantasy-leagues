@@ -100,22 +100,35 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
         watch: async () => {
           await p.goto(`${BASE}/home?${new URLSearchParams({ page: "live", league: w.league, event: w.event, go: "live" })}`, { waitUntil: "domcontentloaded" });
           const ask = p.locator('[data-watch-other="live"]');
-          await p.locator("[data-talk-here]").or(ask).first().waitFor();
+          await p.locator("button[data-who]").or(ask).first().waitFor();
           if (await ask.count()) {
             await ask.click();
             await p.locator("[data-watch-show]").click({ timeout: 2500 }).catch(() => {});
           }
-          await p.locator("[data-talk-here]").first().waitFor();
+          await p.locator("button[data-who]").first().waitFor();
           await wait(900);
         },
         say: async (text) => {
           await p.locator("[data-sport-chat-input]").fill(text);
           await p.locator("[data-sport-chat-send]").click();
         },
+        /** What the line under the score says of who's with them (more than three, and it's their faces alone). */
+        line: () => p.evaluate(() => {
+          const el = document.querySelector("button[data-who]");
+          const words = el?.querySelector("[data-with-words]");
+          const shown = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
+          return !el ? "" : words ? [...words.querySelectorAll("span"), words].filter((e) => shown(e) && !e.children.length).map((e) => e.innerText.trim()).join(" ") : `${el.querySelectorAll("[data-face-of]").length} faces`;
+        }),
         list: async () => {
-          await p.locator("[data-here-open]").first().click();
-          await p.locator("[data-talk-here-list]").waitFor();
+          await p.locator("button[data-who]").first().click();
+          await p.locator("[data-with]").waitFor();
           await wait(350);
+        },
+        /** Who can join, from the list of who's with them. */
+        who: async () => {
+          await own.list();
+          await p.locator("[data-come-in-open]").click();
+          await p.locator("[data-come-in]").waitFor();
         },
         close: async () => {
           phones.delete(b);
@@ -126,6 +139,8 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
     };
     /** Where each of these is on the page, for what mustn't move. */
     const places = (p, sels) => p.evaluate((xs) => xs.map((x) => ((r) => (r ? [Math.round(r.top), Math.round(r.height)] : null))(document.querySelector(x)?.getBoundingClientRect())), sels);
+    /** Nobody's anywhere else. */
+    const WITH = /is with you$|^With you$/i;
     const until = async (f, ms = 12_000) => {
       const to = Date.now() + ms;
       while (Date.now() < to) {
@@ -150,14 +165,12 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
     console.log("\n-- Sam asks somebody in --");
     let sam = await phoneOf("sam");
     await sam.watch();
-    await sam.p.locator("[data-invite]").waitFor();
-    check((await sam.text("[data-invite]")) === "Invite" && /Friends can join you$/.test(await sam.text("[data-talk-here]")), "beside his face, a way to ask somebody in; his friends can join him", await sam.text("[data-talk-here]"));
-    const cut = () => sam.p.locator("[data-talk-here] span").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === "hidden").map((e) => e.innerText));
-    check(!(await cut()).length, "and none of it's cut", await cut());
+    check(/can join/.test(await sam.line()), "by himself: under the score, that his friends can join him", await sam.line());
     await sam.shot("1-alone");
-    await sam.p.locator("[data-invite]").click();
+    await sam.who();
+    if (await sam.p.locator('[data-letters-switch="off"]').count()) await sam.p.locator("[data-letters-switch]").click();
     await sam.p.locator('[data-come-in="letters"]').waitFor();
-    check(await until(async () => /^[AEUY][BCDFGHJKLMNPQRTWXZ]{3}$/.test((await sam.p.locator("div[data-letters]").getAttribute("data-letters")) ?? "")), "one tap, and there are four letters");
+    check(await until(async () => /^[AEUY][BCDFGHJKLMNPQRTWXZ]{3}$/.test((await sam.p.locator("div[data-letters]").getAttribute("data-letters")) ?? "")), "who's with him, who can join, and there are four letters");
     const letters = await sam.p.locator("div[data-letters]").getAttribute("data-letters");
     await wait(600);
     await sam.shot("2-letters");
@@ -198,7 +211,9 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
     }
     await sam.p.locator("[role=dialog] button[aria-label=Close]").last().click();
     await sam.p.locator("[data-come-in]").waitFor({ state: "detached" });
-    check((await sam.text("[data-invite]")) === letters, "and they're beside his face from then on", await sam.text("[data-talk-here]"));
+    await sam.list();
+    check((await sam.text("[data-come-in-open]")).endsWith(letters), "and they're behind his face from then on", await sam.text("[data-come-in-open]"));
+    await sam.p.locator("[role=dialog] button[aria-label=Close]").last().click();
 
     // ---------- Dev's phone ----------
     console.log("\n-- Dev's phone --");
@@ -266,16 +281,16 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
     } else await dev.p.locator("[data-door-pick]").nth(1).click();
     await dev.p.locator("#you-name").fill("Dev");
     await dev.p.locator("[data-door-go]").click();
-    await dev.p.locator("[data-talk-here]").first().waitFor({ timeout: 40_000 });
+    await dev.p.locator("button[data-who]").first().waitFor({ timeout: 40_000 });
     for (const r of await q(`SELECT id FROM "user" WHERE name = 'Dev' AND "createdAt" > now() - interval '10 minutes'`)) made.add(r.id);
-    await until(async () => /2 here/.test(await dev.text("[data-talk-here]")));
-    check(/^2 here$/.test(await dev.text("[data-talk-here]")) && !(await dev.p.locator("[data-invite]").count()) && !(await dev.p.locator("[data-watch-from]").count()), "in, live, with Sam, and nothing of the couch's to turn", await dev.text("[data-talk-here]"));
+    await until(async () => WITH.test(await dev.line()));
+    check(WITH.test(await dev.line()) && !(await dev.p.locator("[data-watch-from]").count()), "in, live, with Sam", await dev.line());
     // (The watch along is a dialog itself, over Home.)
     check((await dev.p.locator("[role=dialog]:visible").count()) === 1, "nothing's come up over it", await dev.p.locator("[role=dialog]:visible").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? e.innerText.slice(0, 80))));
     await wait(1500);
     // Nothing of Reddit's to add, nor a word that there's none: that's the couch's own (and theirs is there still).
-    const reddit = (x) => x.p.locator("[data-talk-none], [data-talk-reddit], [data-reddit-find]").count();
-    check((await reddit(dev)) === 0 && /Add one/.test(await sam.text("[data-talk-none]")), "no Reddit thread to add, on his; on Sam's, as ever", [await reddit(dev), await sam.text("[data-talk-none]")]);
+    const reddit = (x) => x.p.locator("[data-talk-reddit], [data-reddit-find]").count();
+    check((await reddit(dev)) === 0 && (await reddit(sam)) === 1, "nothing of Reddit's on his; on Sam's, its button", [await reddit(dev), await reddit(sam)]);
     await dev.shot("5-in");
     if (on("talk")) {
       check(!(await dev.text("[data-sport-chat]")).includes(saidBefore), "what was said before he came isn't there", await dev.text("[data-sport-chat]"));
@@ -290,9 +305,10 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
       await sam.shot("6-sam");
       await dev.shot("6b-dev");
       const face = (p, who) => p.locator(`[data-talk-person="${who}"] [data-face-of] img`).first().getAttribute("src");
-      check((await face(sam.p, "Dev")) === (await dev.p.locator("[data-talk-here] [data-face-of] img").first().getAttribute("src")), "his face on Sam's phone is the one on his own");
+      check((await face(sam.p, "Dev")) === (await dev.p.locator("[data-chat-mine] [data-face-of] img").first().getAttribute("src")), "his face on Sam's phone is the one on his own");
       await dev.list();
-      check(/^You Sam with you Leave$/.test(await dev.text("[data-talk-here-list]")), "who's here, on Dev's: Sam, and a way out", await dev.text("[data-talk-here-list]"));
+      const his = await dev.text("[data-with]");
+      check(/^You /.test(his) && / Sam Right where you are/.test(his) && / Leave$/.test(his) && !(await dev.p.locator("[data-couch-switch], [data-come-in-open]").count()), "who's with him, on Dev's: Sam, and a way out, and nothing of the couch's to turn", his);
       await dev.shot("7-dev-list");
       await dev.p.mouse.click(W / 2, 30);
       const told = dev.got.filter(([, t]) => t.includes(w.couchId) || t.includes(saidBefore)).map(([u]) => u);
@@ -315,12 +331,13 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
         check(/^Dev isn’t on the couch\. Sam sent the letters\. What you say here, Dev sees too\./.test(await r.text("[data-guest-note]")), "she's told who isn't on the couch, and who let him in", await r.text("[data-guest-note]"));
         const last = await r.p.locator("[data-sport-chat] > li").evaluateAll((els) => els.filter((e) => e.querySelector("[data-guest-note]") || e.dataset.talkPerson).map((e) => (e.dataset.talkPerson ? "said" : "note")).at(-1));
         check(last === "note", "at the foot of the talk, where the newest is", last);
-        check(/3 here/.test(await r.text("[data-talk-here]")), "three of them", await r.text("[data-talk-here]"));
+        check((await r.p.locator("button[data-who] [data-face-of]").count()) === 2, "the two of them, under the score", await r.line());
         await r.shot("8-riley");
         await r.list();
         await r.shot("9-list");
         // (His team is its letters, drawn.)
-        check(/Dev Sam’s letters with you Take out/.test(await r.text("[data-talk-here-list]")) && (await r.p.locator("[data-talk-here-list] svg[data-letters]").count()) === 1 && /Who can join The couch, [A-Z]{4}$/.test(await r.text("[data-talk-here-list]")), "his row: whose letters, who he says, and out", await r.text("[data-talk-here-list]"));
+        const hers = await r.text("[data-with]");
+        check(/Dev Right where you are Sam’s letters Take out/.test(hers) && (await r.p.locator("[data-with] svg[data-letters]").count()) === 1 && /Who can join The couch, [A-Z]{4}$/.test(hers), "his row: whose letters, who he says, and out", hers);
         await r.p.locator('[data-guest-out="Dev"]').click();
         check(await until(async () => !(await r.p.locator('[data-talk-person="Dev"]').count()) && !(await r.p.locator("[data-guest-note]").count())), "out: he's gone from hers, with what he said");
         check(await until(async () => /^You’re out of Sam’s watch along$|^You're out of Sam's watch along$/.test(await dev.text("[data-ended]"))), "his phone says so", await dev.text("[data-ended]"));
@@ -332,7 +349,7 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
         else await riley("POST", "/api/letters/out", { couch: w.couchId, league: w.league, event: w.event, who: [...made][0], undo: true });
         const words = on("talk") ? 1 : 0;
         check(await until(async () => !(await dev.p.locator("[data-ended]").count()) && (await dev.p.locator("[data-chat-mine]").count()) >= words, 15_000), "Undo: his phone's back in by itself, with what he'd said");
-        check(await until(async () => (await r.text("[data-invite]")) === letters, 8000), "and the letters are the ones Sam sent", await r.text("[data-invite]"));
+        check(await until(async () => (await r.text("[data-come-in-open]")).endsWith(letters), 8000), "and the letters are the ones Sam sent", await r.text("[data-come-in-open]"));
         // Opened again: he's been met.
         const at = () => r.p.locator("[data-guest-note]").evaluate((el) => el.closest("[data-k]").nextElementSibling?.dataset?.talkPerson ?? null);
         await riley("POST", room(), { text: "Fine, he can stay", event: w.event, eventAt: new Date(Date.now() - AGO * MIN).toISOString(), eventName: "x" }, w.headers);
@@ -353,8 +370,7 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
 
     // ---------- who's here, on one line, on every phone ----------
     if (on("line")) {
-      console.log("\n-- who's here and the letters, on one line --");
-      const him = await s.app.signIn(fixture.username("sam"), fixture.PASSWORD);
+      console.log("\n-- who's here, on one line --");
       const ids = Object.fromEntries((await q(`SELECT id, replace(username, 'zt_nd_', '') AS who FROM "user" WHERE username LIKE 'zt\\_nd\\_%'`)).map((r) => [r.who, r.id]));
       const came = [];
       for (const [i, name] of ["Ann", "Ben", "Christopher"].entries()) {
@@ -377,50 +393,40 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
       };
       const look = () =>
         sam.p.evaluate(() => {
-          const line = document.querySelector("[data-talk-here]");
-          const shown = (e) => e.getClientRects().length > 0;
-          const words = [...line.querySelectorAll("[data-whole]")].at(-1);
-          return {
-            cut: [...words.querySelectorAll("span")].filter((e) => shown(e) && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)).map((e) => e.innerText),
-            // Of blank, before Reddit's word (whose button has 8 of its own).
-            clear: Math.round(document.querySelector("[data-talk-reddit]").getBoundingClientRect().left + 8 - words.getBoundingClientRect().right),
-            faces: [...line.querySelectorAll("[data-face-of]")].filter(shown).length,
-            chip: Math.round(line.querySelector("[data-invite]").offsetWidth),
-          };
+          const el = document.querySelector("button[data-who]");
+          const shown = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
+          const words = el.querySelector("[data-with-words]");
+          const faces = [...el.querySelectorAll("[data-face-of]")].filter(shown);
+          return { cut: words ? [...words.querySelectorAll("span"), words].filter((e) => shown(e) && e.scrollWidth > e.clientWidth + 1).map((e) => e.innerText) : [], tall: Math.round(el.getBoundingClientRect().height), faces: faces.length, rows: new Set(faces.map((e) => Math.round(e.getBoundingClientRect().top))).size };
         });
-      const [{ game }] = await q("SELECT game FROM watch_letters WHERE letters = $1", [letters]);
-      const turn = (to) => him("POST", "/api/letters", { couch: w.couchId, league: w.league, event: w.event, on: to, game });
       const WIDTHS = [430, 412, 390, 375, 360, 320];
       const bad = [];
-      for (const [k, names, said, open_ = true] of [
-        ["1-one-each", ["Riley"], "3 here"],
-        ["2-two-each", ["Riley", "Jordan", "Ann"], "5 here"],
-        ["3-riley", ["Riley?", "Jordan"], "Riley dropped off"],
-        ["4-by-the-letters", ["Riley", "Christopher?"], "Christopher dropped off"],
-        ["5-crowd", ["Riley", "Jordan?", "Alex?", "Ann", "Ben"], "2 people dropped off"],
-        ["6-asking", ["Riley", "Jordan"], "4 here", false],
-        ["7-asking-riley", ["Riley?"], "Riley dropped off", false],
+      // (Dev's in it all along. The line is measured as it's drawn, so each width is a page of its own size from the start of a look.)
+      for (const [k, names, said, faces] of [
+        ["1-two", ["Riley"], WITH, 2],
+        ["2-five", ["Riley", "Jordan", "Ann"], null, 4],
+        ["3-riley", ["Riley?", "Jordan"], /dropped off/, 3],
+        ["4-by-the-letters", ["Riley", "Christopher?"], /dropped off/, 3],
+        ["5-crowd", ["Riley", "Jordan?", "Alex?", "Ann", "Ben"], null, 6],
       ]) {
-        if (open_ === false) await turn(false);
         put(names);
-        if (!(await until(async () => (await sam.text("[data-talk-here]")).includes(said) && ((await sam.text("[data-invite]")) === "Invite") === !open_))) bad.push([k, await sam.text("[data-talk-here]")]);
+        if (!(await until(async () => (await look()).faces === faces && (!said || said.test(await sam.line()))))) bad.push([k, await sam.line(), await look()]);
         const row = [];
         for (const w_ of WIDTHS) {
           await sam.p.setViewportSize({ width: w_, height: w_ < 360 ? 640 : H });
           await wait(350);
           const x = await look();
-          row.push(`${w_}: ${x.faces} faces, ${x.clear} clear`);
-          if (x.cut.length || x.clear < 8) bad.push([k, w_, x]);
-          if (SHOTS) await sam.p.locator("[data-talk-head]").screenshot({ path: path.join(String(SHOTS), `line-${k}-${w_}.png`) });
+          row.push(`${w_}: ${x.faces} faces${x.cut.length ? ", cut" : ""}`);
+          if (x.cut.length || x.rows !== 1 || x.tall > 58) bad.push([k, w_, x]);
+          if (SHOTS) await sam.p.locator("button[data-who]").screenshot({ path: path.join(String(SHOTS), `line-${k}-${w_}.png`) });
         }
         await sam.p.setViewportSize({ width: W, height: H });
         console.log(`      ${k}: ${row.join("; ")}`);
       }
-      check(!bad.length, "who's here or who's dropped off, every word of it, beside the letters or the way to ask for them, on every width of phone from 320", bad);
-      await turn(true);
+      check(!bad.length, "who's with him or who's dropped off, whole and on one line, on every width of phone from 320", bad);
       put([]);
       for (const c of came) await s.app.ask("POST", "/api/letters/leave", { pass: c.pass }, { cookie: c.cookie });
-      check(await until(async () => /2 here/.test(await sam.text("[data-talk-here]")) && (await sam.text("[data-invite]")) === letters), "and Sam and Dev again, by the same letters", await sam.text("[data-talk-here]"));
+      check(await until(async () => WITH.test(await sam.line())), "and Sam and Dev again", await sam.line());
     }
 
     // ---------- out by his own hand, and back ----------
@@ -428,15 +434,15 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
       console.log("\n-- out by his own hand, and back --");
       // Its x only closes it: he's in it still, and there's a way back wherever he goes.
       await dev.p.locator('[data-watch-along] header button[aria-label="Leave the watch along"]').click();
-      check(await until(async () => !(await dev.p.locator("[data-talk-here]").count())), "its x: it closes, and he's on Home");
+      check(await until(async () => !(await dev.p.locator("button[data-who]").count())), "its x: it closes, and he's on Home");
       check(await dev.p.locator("[data-pass-return]").waitFor().then(() => true, () => false), "with a bar that says whose he's in", await dev.text("body"));
       await wait(1500);
       await dev.shot("11-left");
       await dev.p.locator("[data-pass-return-open]").click();
-      check(await until(async () => /2 here/.test(await dev.text("[data-talk-here]"))), "a tap, and he's back in", await dev.text("[data-talk-here]"));
+      check(await until(async () => WITH.test(await dev.line())), "a tap, and he's back in", await dev.line());
       await dev.list();
       await dev.p.locator("[data-leave]").click();
-      check(await until(async () => !(await dev.p.locator("[data-talk-here]").count())) && (await until(async () => /You’ve left\. The same letters bring you back/.test(await dev.text("body")))), "Leave: it closes, and he hears how he'd come back");
+      check(await until(async () => !(await dev.p.locator("button[data-who]").count())) && (await until(async () => /You’ve left\. The same letters bring you back/.test(await dev.text("body")))), "Leave: it closes, and he hears how he'd come back");
       await wait(2500);
       check(!(await dev.p.locator("[data-pass-return]").count()), "and there's no bar: he's out");
       await dev.p.goto(`${BASE}/${letters}`, { waitUntil: "domcontentloaded" });
@@ -447,8 +453,8 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
       check(/As Dev/.test(await dev.text("[data-door-in]")) && !(await dev.p.locator("#you-name").count()), "the same letters, and no name asked", await dev.text("[data-door-in]"));
       await dev.shot("12-again");
       await dev.p.locator("[data-door-go]").click();
-      await dev.p.locator("[data-talk-here]").first().waitFor({ timeout: 40_000 });
-      check(await until(async () => /2 here/.test(await dev.text("[data-talk-here]"))), "and he's in", [await dev.text("[data-talk-here]"), await door_(), await sam.text("[data-talk-here]"), sam.p.url()]);
+      await dev.p.locator("button[data-who]").first().waitFor({ timeout: 40_000 });
+      check(await until(async () => WITH.test(await dev.line())), "and he's in", [await dev.line(), await door_(), await sam.line(), sam.p.url()]);
       await dev.p.goto(`${BASE}/${letters}`, { waitUntil: "domcontentloaded" });
       await dev.p.waitForURL(/page=live/);
       check(true, "in already, the letters go straight there");
@@ -468,7 +474,7 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
       await wait(800);
       await dev.shot("13-gone");
       await dev.p.reload({ waitUntil: "domcontentloaded" });
-      await dev.p.locator("[data-talk-here]").or(dev.p.locator("[data-watch-from]")).first().waitFor();
+      await dev.p.locator("button[data-who]").or(dev.p.locator("[data-watch-from]")).first().waitFor();
       await wait(2500);
       check(!(await dev.p.locator("[data-ended]").count()), "said once: opened again, it's his own game, and nobody's room");
     }
