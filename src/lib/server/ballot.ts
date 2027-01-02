@@ -632,6 +632,7 @@ export interface Night {
   awards: (Pick<BallotAward, "key" | "covered" | "won" | "left" | "deserved"> & Partial<Pick<BallotAward, "pick" | "picked" | "on">>)[];
   people: BallotPerson[];
   settledBy: string | null;
+  waits: number;
   ended: boolean;
   favorites: Favorites | null;
 }
