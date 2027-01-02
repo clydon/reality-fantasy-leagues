@@ -201,6 +201,18 @@ test("whoever's in the one that's on stands on it", () => {
   assert.deepEqual(stops(7, { riley: 7, casey: 7 }, o), ["2: You, Riley 7", "1: Casey 8"]);
 });
 
+test("a show that's one night: who's seen it, who hasn't and who's watching now, never a number, however many of us", () => {
+  const o = { latestAired: 1, episodeCount: 1, upNext: null, show: { kind: "awards", terms: { episode: "Show" } } };
+  assert.deepEqual(stops(0, { riley: 1, casey: 0 }, o), ["2: Haven\u2019t seen it", "1: Riley has seen it"]);
+  assert.deepEqual(stops(1, { riley: 0 }, o), ["1: Riley hasn\u2019t seen it", "1: You\u2019ve seen it"]);
+  // (Everybody's seen it: it's on the shelf.)
+  const shelf = make({ shows: [show("s", { seenThrough: 1, ...o })], people: couchOf({ riley: 1, casey: 1 }) });
+  assert.deepEqual(stopsOf(shelf.finished[0], shelf.here, shelf.now).map((x) => [x.label, x.ep]), [["Seen it", null]]);
+  assert.deepEqual(stops(0, { a: 1, b: 1, c: 0, d: 0, e: 0, f: 1 }, o), ["4: Haven\u2019t seen it", "3: Seen it"]);
+  const live = { ...o, latestAired: 1, upNext: { number: 1, airAt: at(0, 19), runtimeMin: 180, live: true }, hub: { games: [], watching: [{ userId: "casey", name: "Casey", what: "s", seasonId: "s" }] } };
+  assert.deepEqual(stops(0, { riley: 0, casey: 0 }, live), ["2: Haven\u2019t seen it", "1: Casey\u2019s watching now"]);
+});
+
 test("someone who doesn't share where they are is on none of it", () => {
   const h = make({ shows: [show("s")], people: [{ userId: "quinn", name: "Quinn" }, member("casey", { s: 7 })] });
   assert.ok(!JSON.stringify(stopsOf(the(h, "s").w, h.here, h.now)).includes("Quinn"));

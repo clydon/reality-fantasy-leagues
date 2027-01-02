@@ -12,7 +12,7 @@ import { hourOf } from "@/new/clock";
 import { foldSports } from "@/new/couch/where";
 import type { Couch, Home } from "@/new/data";
 import { guidePlans, guideShows } from "@/new/hub/guide-shows";
-import { epTitle, isOneNight } from "@/lib/game/show-words";
+import { epTitle, isOneNight, nightWords } from "@/lib/game/show-words";
 import { EpIn, epIn, lineOf, awardNight, type Hub, type Person, type Watch } from "./channels";
 import { versus, type Match, type Sports } from "./sports";
 import { agoOf, cap, DAY, names } from "./words";
@@ -259,10 +259,11 @@ const seenAll = ({ w, n }: Lately) => w.over && n >= w.total;
 export function saysOf(x: Lately, now: number): { does: string; under: string } {
   const { w, n, what, at } = x;
   const ago = at == null ? "" : cap(agoOf(at, now));
-  if (what === "started" || what === "watched") return { does: `${what} ${w.name}`, under: `${ago}, ${epIn(w, n)}` };
+  if (what === "started" || what === "watched") return { does: `${what} ${w.name}`, under: awardNight(w) ? ago : `${ago}, ${epIn(w, n)}` };
   if (what === "finished") return { does: `finished ${w.name}`, under: ago };
-  if (seenAll(x)) return { does: `has seen all of ${w.name}`, under: awardNight(w) ? "All of it" : `All ${w.total} ${w.word.toLowerCase()}s` };
-  return n && awardNight(w) ? { does: `has seen ${w.name}`, under: ago } : n ? { does: `is on ${w.name}`, under: `${EpIn(w, n)} of ${w.total}` } : { does: `is waiting for ${w.name}`, under: "Not started" };
+  if (awardNight(w)) return n ? { does: `has seen ${w.name}`, under: ago || nightWords(n) } : w.out ? { does: `hasn’t seen ${w.name}`, under: "It’s been on" } : { does: `is waiting for ${w.name}`, under: "Not on yet" };
+  if (seenAll(x)) return { does: `has seen all of ${w.name}`, under: `All ${w.total} ${w.word.toLowerCase()}s` };
+  return n ? { does: `is on ${w.name}`, under: `${EpIn(w, n)} of ${w.total}` } : { does: `is waiting for ${w.name}`, under: "Not started" };
 }
 /** How far they are, under its poster. */
-export const farOf = (x: Lately) => (seenAll(x) ? "Finished" : !x.n ? (awardNight(x.w) ? "Not seen yet" : "Not started") : awardNight(x.w) ? "Seen it" : `${EpIn(x.w, x.n)} of ${x.w.total}`);
+export const farOf = (x: Lately) => (awardNight(x.w) ? (x.w.out ? nightWords(x.n) : "Not on yet") : seenAll(x) ? "Finished" : !x.n ? "Not started" : `${EpIn(x.w, x.n)} of ${x.w.total}`);

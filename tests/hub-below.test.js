@@ -186,6 +186,16 @@ test("each of us by what's most worth knowing: a show I haven't got before one I
   assert.deepEqual(saysOf(people[2].lately, h.now), { does: "watched Mine", under: "An hour ago, Episode 7" });
 });
 
+test("a show that's one night, said of each of us: seen it or not, never an episode of one", () => {
+  const night = { latestAired: 1, episodeCount: 1, upNext: null, show: { kind: "awards", terms: { episode: "Show" } } };
+  const of = (n, moved, o = {}) => { const { people, h } = world({ couchShows: [show("Night", { ...night, ...o })], people: [member("riley", { Night: n }, { moved: { Night: moved } })] }); return people.length ? [farOf(people[0].lately), saysOf(people[0].lately, h.now).under, saysOf(people[0].lately, h.now).does] : null; };
+  for (const [n, far] of [[1, "Seen it"], [0, "Hasn\u2019t seen it"]]) {
+    const said = of(n, at(0, 19));
+    assert.equal(said?.[0], far);
+    assert.ok(!/Episode|\b1\b|Not started/.test(said.join(" ")), said.join(" | "));
+  }
+});
+
 test("what the first screen has just said of somebody isn't said again, where they have another thing as good", () => {
   const riley = (marks, moved) => world({ shows: [show("Mine")], couchShows: [show("New"), show("Newer")], people: [member("riley", marks, { moved })] }).people[0].lately.w.id;
   assert.equal(riley({ New: 7, Newer: 7 }, { New: at(-1, 21), Newer: at(0, 18) }), "New");

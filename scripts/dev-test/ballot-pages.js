@@ -6,6 +6,7 @@
 //     [--width=412] [--height=760] [--tag=6] [--as=zt_bal_you] [--scenes=fill,ballot,sheets,friend,menu,start,around] and, with winners in (ballot-copy.js night, told), [--scenes=night,tell,end,covered,send,taken];
 //     `night` wants some of them uncovered first (told --opened=3), or it opens them one at a time from "Don't look yet" itself. `taken`: somebody else (--by=<user>) takes back the one you're looking at
 //     a game played with films (ballot-copy.js --way=hat; --films=1, where who's likely is said from the start): [--scenes=hatstart,deal,films] and with winners in, [--scenes=filmnight,filmend,after]
+//     where everyone is on it: [--scenes=who --seen=<user,user> --on=<user>]
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 const crypto = require("crypto");
 const fs = require("fs");
@@ -427,6 +428,36 @@ function likelyIn(o, in_ = null, top = o) {
       const yes = page.locator("[data-reveal-yes]:visible,[data-watched-yes]:visible").first();
       if (await yes.count()) await yes.click();
       for (let i = 1; i <= 4; i++) { await shot(`after-reveal-${i}`, { wait: 3000, inside: "body" }); await page.mouse.click(W * 0.8, H * 0.5); }
+    },
+    // Where everyone is on it: --seen=<users>, --on=<users> have seen it and are watching it now (nobody else has); the line on the show's page, Home's, the sheet each opens, and somebody's card.
+    async who() {
+      const { Client: C } = require("pg"), two = new C({ connectionString: process.env.DB }), [seen, on] = ["seen", "on"].map((k) => arg(k).split(",").filter(Boolean));
+      await two.connect();
+      const couch = (await two.query("SELECT couch_id FROM leagues WHERE id = $1", [league])).rows[0].couch_id;
+      await two.query("DELETE FROM watch_sessions WHERE season_id = $1", [season]);
+      await two.query("UPDATE show_follows SET seen_through = CASE WHEN user_id = ANY($2) THEN 1 ELSE 0 END WHERE season_id = $1", [season, seen]);
+      for (const u of on) {
+        const { rows } = await two.query("INSERT INTO watch_sessions (season_id, episode, couch_id, started_by, mode, running_since) VALUES ($1, 1, $2, $3, 'live', now()) RETURNING id", [season, couch, u]);
+        await two.query("INSERT INTO watch_session_people (session_id, user_id, seen_at) VALUES ($1, $2, now() + interval '10 minutes')", [rows[0].id, u]);
+      }
+      await two.end();
+      const close = async () => { await page.goBack(); await still(900); };
+      await go(`${BASE}/show/${season}/tonight`);
+      await page.locator("[data-a2-couch]").first().waitFor({ timeout: 60000 });
+      await shot("who-show", { wait: 2500, inside: "body" });
+      const line = page.locator("button[data-a2-couch]").locator("visible=true").first();
+      if (await line.count()) {
+        await line.click();
+        await shot("who-show-sheet", { wait: 1600 });
+        const one = page.locator("[data-where-person]").locator("visible=true").first();
+        if (await one.count()) { await one.click(); await shot("who-card", { wait: 1600 }); await close(); }
+      }
+      await go(`${BASE}/home`);
+      await shot("who-home", { wait: 2500, inside: "body" });
+      const mine = page.locator("button[data-where]").locator("visible=true").first();
+      if (await mine.count()) { await mine.click(); await shot("who-home-sheet", { wait: 1600 }); await close(); }
+      await page.evaluate(() => { for (const e of document.querySelectorAll("*")) if (e.scrollHeight > e.clientHeight + 200 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTo(0, 99999); scrollTo(0, 99999); });
+      await shot("who-home-below", { wait: 1500, inside: "body" });
     },
     async start() {
       await go(`${BASE}/show/${season}/games`);

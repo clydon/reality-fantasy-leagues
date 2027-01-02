@@ -469,9 +469,9 @@ Nothing else is changed back: a show stays the kind 'awards', which 5.74 carries
 - **The one thing to run:** `UPDATE leagues SET deleted_at = '2099-01-01' WHERE settings->'game'->'ask' @> '[{"awards": true}]' AND deleted_at IS NULL;` It hides the ballots and nothing else. (That date, so the 30-day cleanup never takes them.)
 - **Forward again:** `UPDATE leagues SET deleted_at = NULL WHERE deleted_at = '2099-01-01';` Both *ran* on a copy: the picks were untouched. 0575 and 0576 can stay.
 
-### Out of a hat's release (5.78): its way back to 5.77
+### Out of a hat's release (5.79): its way back to 5.78
 
-*Read, not run.* 5.77 doesn't know a game can be played with films: it opens as a ballot nobody's picked on, with everybody's films kept under it untouched. Anybody who picks there has picks beside their films, and forward again only the films count. To hide them meanwhile: the line above, with `[{"films": "hat"}]` in place of `[{"awards": true}]`. No migration came with it.
+*Read, not run.* 5.78 doesn't know a game can be played with films: it opens as a ballot nobody's picked on, with everybody's films kept under it untouched. Anybody who picks there has picks beside their films, and forward again only the films count. To hide them meanwhile: the line above, with `[{"films": "hat"}]` in place of `[{"awards": true}]`. No migration came with it.
 
 ## 11. Settled, and still to settle
 

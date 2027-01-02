@@ -1,5 +1,5 @@
 import { ownPace } from "@/lib/game/streaming";
-import { epName, showWords } from "@/lib/game/show-words";
+import { epName, isOneNight, nightWords, showWords } from "@/lib/game/show-words";
 import { whereWords } from "@/lib/sharing";
 import { seasonTail } from "@/lib/game/season-name.js";
 import { leagueName, theLeague } from "@/lib/sports/matchup";
@@ -71,14 +71,15 @@ export function personShows(
     if (!s) return;
     const word = showWords(s.show.terms).episode;
     const pace = ownPace({ release: s.release, status: s.status, played: played(s) });
-    const where = whereWords(seen, { aired: s.latestAired, total: s.episodeCount ?? 0, ownPace: pace, word }, "full") ?? "Not on yet";
+    const night = isOneNight({ episode: word });
+    const where = night && userId === me && seen <= 0 && s.latestAired > 0 ? "Not seen yet" : whereWords(seen, { aired: s.latestAired, total: s.episodeCount ?? 0, ownPace: pace, word }, "full") ?? "Not on yet";
     const on = userId === me ? undefined : now.find((w) => w.userId === userId && w.seasonId === seasonId);
     const yours = mine.get(seasonId);
     let line: string | null = null;
     if (priv) line = priv;
-    else if (on) line = `Watching ${epName({ episode: word, names: s.gameNames }, on.episode)} now`;
+    else if (on) line = night ? nightWords(0, true) : `Watching ${epName({ episode: word, names: s.gameNames }, on.episode)} now`;
     else if (userId !== me && !yours) line = "You don't watch it";
-    else if (userId !== me && yours && seen > myMark(yours) && s.latestAired > 0) line = `${seen - myMark(yours)} ahead of you`;
+    else if (userId !== me && yours && seen > myMark(yours) && s.latestAired > 0) line = night ? "You haven’t seen it" : `${seen - myMark(yours)} ahead of you`;
     out.push({ seasonId, label: seasonLabel(s), season: s, word, where, line, now: !!on, yours: !!yours, private: !!priv });
   };
   const hidden = userId === me && !youShare ? NOT_SHARING : null;
@@ -305,6 +306,7 @@ export function whereGroups(known: Where[], p: Pace): { seen: number; title: str
 export function caughtUpLine(known: Where[], p: Pace): { top: string; under: string | null } {
   const caught = known.filter((w) => atEnd(w.seen, p)).length;
   const rest = known.length - caught;
+  if (isOneNight({ episode: p.word ?? "" })) return { top: !caught ? "Nobody’s seen it yet" : rest ? `${caught} seen it` : caught === 1 ? "Seen it" : `All ${caught} have seen it`, under: caught && rest ? `${rest} ${rest === 1 ? "hasn’t" : "haven’t"}` : null };
   const [done, going] = p.ownPace ? ["finished", "still watching"] : ["caught up", "catching up"];
   if (!caught) return { top: `${rest} ${going}`, under: null };
   if (!rest) return { top: caught === 1 ? done[0].toUpperCase() + done.slice(1) : `All ${caught} ${done}`, under: null };

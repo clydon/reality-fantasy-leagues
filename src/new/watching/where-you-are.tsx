@@ -11,7 +11,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { numbersOf, wideOf } from "@/lib/game/adding";
 import { calledOf } from "@/lib/game/cast-name.js";
-import { epName } from "@/lib/game/show-words";
+import { epName, isOneNight, nightWords } from "@/lib/game/show-words";
 import { namesLine } from "../couch/where";
 import { useAiredEpisodes, useOnNow } from "../data";
 import { useNav } from "../nav";
@@ -19,6 +19,7 @@ import { paths } from "../routes";
 import { useMe } from "../session";
 import { Avatar } from "../ui/bars";
 import { Go, GoOn } from "../ui/go";
+import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { whereCap } from "../way-in";
 import { HeadArt } from "./add-it";
@@ -77,9 +78,11 @@ function useWhere(t: WhereTarget | null, o: Doors): { title: string; hero: { art
   const me = useMe();
   // Who's watching an episode of it this minute, on the couch.
   const now = useOnNow(t?.couchId ?? null).data?.now;
+  // A show that's one night has no number to be on: it's seen or it isn't.
+  const night = isOneNight({ episode: t?.episodeWord ?? "" });
   const people = (t?.people ?? NOBODY).map((p): At => {
     const on = now?.find((x) => x.userId === p.userId && x.seasonId === t!.seasonId);
-    return on ? { ...p, line: `Watching ${epName({ episode: t!.episodeWord ?? "Episode", names: t!.names }, on.episode)} now`, now: true } : p;
+    return on ? { ...p, line: night ? nightWords(0, true) : `Watching ${epName({ episode: t!.episodeWord ?? "Episode", names: t!.names }, on.episode)} now`, now: true } : p;
   });
   const yours = !!t && (t.following || t.plays);
   const start = t ? Math.min(t.seen, whereCap(t.begun ?? t.aired)) : 0;
@@ -96,12 +99,12 @@ function useWhere(t: WhereTarget | null, o: Doors): { title: string; hero: { art
   const far = t.plays ? aired : (t.begun ?? aired);
   const word = { episode: t.episodeWord ?? "Episode", ep: t.epWord ?? "Ep", names: t.names };
   const one = (n: number) => epName(word, n, "long");
-  const words = { one, many: `${word.episode}s`, named: !!t.names, plays: t.plays };
+  const words = { one, many: `${word.episode}s`, named: !!t.names, plays: t.plays, night };
   // As far as a tap may go: on a season you play, from where you are to the last episode whose results are in.
   const last = t.plays ? (t.reveal != null ? (t.revealTo ?? t.reveal) : start) : whereCap(far);
   const [from, to] = !yours ? [1, 0] : t.plays ? (last > start ? [Math.max(1, start), last] : [1, 0]) : [1, last];
   const moved = yours && seen !== start;
-  const numbers = numbersOf(far, t.total, { least: 1, rows: TALL_ROWS });
+  const numbers = night ? null : numbersOf(far, t.total, { least: 1, rows: TALL_ROWS });
 
   // What the one you're on was: its day, and who left (else its title) only as far as you've seen: one can give an episode away.
   const e = (t.episodes ?? read.data?.episodes)?.find((x) => x.number === seen);
@@ -109,15 +112,29 @@ function useWhere(t: WhereTarget | null, o: Doors): { title: string; hero: { art
   const left = outs.length ? `${outs.map((c) => calledOf(c)).join(" and ")} left` : seen <= start && !t.names ? (e?.title ?? null) : null;
   const was = [t.names?.[seen] ? one(seen) : null, dayOf(e?.airAt)].filter(Boolean).join(", ");
   const moves = to > from || (to === from && to !== start);
-  const waits = t.plays && last < aired ? (last + 1 === aired ? `${one(aired)}’s results aren’t in yet` : `Results are in up to ${one(Math.max(1, last))}`) : null;
+  const waits = t.plays && last < aired ? night ? "The results aren’t in yet" : (last + 1 === aired ? `${one(aired)}’s results aren’t in yet` : `Results are in up to ${one(Math.max(1, last))}`) : null;
   const rows = [...people].sort((a, b) => Number(!!b.now) - Number(!!a.now) || b.seen - a.seen);
   const two = rows.some((p) => p.aside);
+  // One tap says it, where it's one night: what that shows is on the button.
+  const see = night && yours && !start && to > 0 && !moved ? { "data-where-see": true, line: whereChange(0, 1, words) } : null;
 
   return {
     title: people.length ? "Where everyone is" : "Where you are",
     hero: { art: <HeadArt key={t.seasonId} wide={wideOf({ ours: t.wideUrl, poster: t.artUrl })} id={t.seasonId} poster={t.artUrl} />, kicker: t.label, low: true },
     body: (
       <div data-where-ask data-where-plays={t.plays || undefined} data-where-at={yours ? seen : undefined} className="pt-4">
+        {night && yours && far > 0 && (
+          <div className="flex min-h-11 items-center justify-between gap-3 text-row">
+            <p data-where-was aria-live="polite" className="min-w-0 text-pretty">
+              <b className="font-bold">{seen ? "You’ve seen it" : "You haven’t seen it"}</b>
+            </p>
+            {!t.plays && start > 0 && seen > 0 && (
+              <button type="button" data-where-none onClick={() => go(0)} className="nd-press relative flex-none text-body-small font-semibold text-foreground underline underline-offset-[3px] before:absolute before:-inset-x-2 before:-inset-y-3 before:content-['']">
+                I haven’t seen it
+              </button>
+            )}
+          </div>
+        )}
         {numbers && (
           <>
             <SeasonGrid
@@ -164,10 +181,10 @@ function useWhere(t: WhereTarget | null, o: Doors): { title: string; hero: { art
           </>
         )}
         {rows.length > 0 && (
-          <ul className={numbers ? "mt-3 border-t border-border" : ""}>
+          <ul className={numbers ? "mt-3 border-t border-border" : night && yours && far > 0 ? "mt-2 border-t border-border" : ""}>
             {rows.map((p) => (
               <li key={p.userId} data-who-row={p.userId} className="flex items-center gap-2 border-b border-border last:border-b-0">
-                <Person p={p} aired={aired} two={two} onOpen={o.onPerson && (() => o.onPerson!(p.userId))} />
+                <Person p={p} aired={night ? far : aired} night={night} two={two} onOpen={o.onPerson && (() => o.onPerson!(p.userId))} />
                 {p.aside}
               </li>
             ))}
@@ -189,7 +206,7 @@ function useWhere(t: WhereTarget | null, o: Doors): { title: string; hero: { art
           </GoOn>
         ) : (
           <Go action={() => o.onSave(seen)} line={whereChange(start, seen, words)} data-where-save>
-            {seen ? `I’m on ${seen}` : "Not started"}
+            {night ? (seen ? "I’ve seen it" : "I haven’t seen it") : seen ? `I’m on ${seen}` : "Not started"}
           </Go>
         )}
       </div>
@@ -198,6 +215,33 @@ function useWhere(t: WhereTarget | null, o: Doors): { title: string; hero: { art
         <GoOn onClick={o.onAdd} data-where-add>
           Add to my shows
         </GoOn>
+      )
+    ) : see ? (
+      <div data-where-foot className="flex flex-col gap-2">
+        {/* (Where watching it is the thing to do, this is the other answer.) */}
+        {o.idle ? (
+          <Btn wide data-where-see onClick={t.plays ? () => o.onReveal(1, 1) : undefined} action={t.plays ? undefined : () => o.onSave(1)}>
+            I’ve seen it
+          </Btn>
+        ) : t.plays ? (
+          <GoOn onClick={() => o.onReveal(1, 1)} {...see}>
+            I’ve seen it
+          </GoOn>
+        ) : (
+          <Go action={() => o.onSave(1)} {...see}>
+            I’ve seen it
+          </Go>
+        )}
+        {o.idle}
+      </div>
+    ) : night ? (
+      (waits || o.idle) && (
+        <>
+          {waits && (
+            <p data-where-hint className="flex min-h-11 items-center justify-center text-balance text-center text-body-small font-semibold text-muted-foreground">{waits}</p>
+          )}
+          {o.idle}
+        </>
       )
     ) : (
       (moves || waits) && (
@@ -214,8 +258,8 @@ function useWhere(t: WhereTarget | null, o: Doors): { title: string; hero: { art
 
 /** One of the others: their face, their name, and what they've still to watch, or what they're watching now. `two`: with something to do beside them (Home's
  *  Ask, Leave a note), what's said of them goes under their name. */
-function Person({ p, aired, two, onOpen }: { p: At; aired: number; two: boolean; onOpen?: () => void }) {
-  const far = p.now && p.line ? p.line : [p.away ? `${p.seen ? `On ${p.seen}` : "Not started"} when last here` : farWords(p.seen, aired), p.news].filter(Boolean).join(". ");
+function Person({ p, aired, night, two, onOpen }: { p: At; aired: number; night: boolean; two: boolean; onOpen?: () => void }) {
+  const far = p.now && p.line ? p.line : [p.away && !night ? `${p.seen ? `On ${p.seen}` : "Not started"} when last here` : farWords(p.seen, aired, night), p.news].filter(Boolean).join(". ");
   const says = <span data-where-far className={`text-body-small font-semibold ${p.now ? "text-good" : "text-muted-foreground"} ${two ? "block" : "flex-none text-right"}`}>{far}</span>;
   const inside = (
     <>

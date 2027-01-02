@@ -26,6 +26,8 @@ export interface ShowWords {
 export const ONE_NIGHT = "Show";
 /** Whether it's one of those. */
 export const isOneNight = (words: { episode: string } | null | undefined): boolean => words?.episode === ONE_NIGHT;
+/** How far somebody is in one: there's no number to it. `now`: they're watching it this minute. */
+export const nightWords = (seen: number, now = false): string => (now ? "Watching now" : seen > 0 ? "Seen it" : "Hasn’t seen it");
 
 /** A sport's game by what it is (server sports/game-names.ts): "Week 11 at Bengals", "at Bengals", "@CIN". */
 export interface GameLabel {

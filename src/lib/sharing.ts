@@ -5,6 +5,8 @@
 // A show watched privately (its ⋯ menu) stays hidden whatever these say, and your games always show: picks once they lock,
 // calls, bingo, polls and scores are what the games need.
 
+import { isOneNight, nightWords } from "@/lib/game/show-words";
+
 export type ShareSwitch = "where" | "now" | "gifs" | "reactions";
 export type Sharing = Record<ShareSwitch, boolean>;
 export type SharePreset = "all" | "games" | "min";
@@ -40,7 +42,7 @@ export function sharingFrom(raw: unknown, now: Sharing): Sharing | null {
  * streaming.js progress): a weekly show "Caught up", "Up to Episode 5", "Not started"; one watched at your own pace "Finished", "Ep
  * 4 of 8". `short` for a chip ("caught up", "Ep 5", "finished"). Null before anything has aired: there's nowhere to be yet.
  * "full" for a sheet's line, which says which one and how many ("Caught up · Episode 7", "Up to Episode 5 of 7", "Up to Episode 4
- * of 8", "Not on yet" before it airs: the person sheet, couch/person-sheet.tsx). `word` is what the show calls an episode.
+ * of 8", "Not on yet" before it airs: the person sheet, couch/person-sheet.tsx). `word` is what the show calls an episode (a show that's one night has no number: "Seen it").
  * "Up to", not "On" (the user's pick of the 2026-11-01 mocks): "on Episode 5" reads as halfway through it.
  */
 export function whereWords(seen: number, o: { aired: number; total: number; ownPace: boolean; word?: string }, style: boolean | "full" = false): string | null {
@@ -48,6 +50,7 @@ export function whereWords(seen: number, o: { aired: number; total: number; ownP
   const full = style === "full";
   const word = o.word ?? "Episode";
   if (o.aired <= 0) return full ? "Not on yet" : null;
+  if (isOneNight({ episode: word })) return short ? nightWords(seen).toLowerCase() : nightWords(seen);
   if (seen <= 0) return short ? "not started" : "Not started";
   if (o.ownPace) {
     if (o.total > 0 && seen >= o.total) return short ? "finished" : "Finished";

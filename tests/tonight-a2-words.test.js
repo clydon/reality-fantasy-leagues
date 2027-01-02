@@ -231,7 +231,7 @@ test("the couch in words: one person, nobody started, the finale, nobody else", 
   assert.equal(couchWords(at(0), 0, { night: true }).together, "Riley hasn't seen it either");
   assert.equal(couchWords(at(1, 1), 1, { night: true, complete: true }).together, "Riley and Jordan have seen it too");
   assert.equal(couchWords(at(0), 0, { night: true, aired: false }).together, "Watching with Riley");
-  assert.deepEqual(couchWords(at(0, 1), 1, { night: true }).elsewhere, [{ ids: ["p0"], name: "Riley", line: "not yet" }]);
+  assert.deepEqual(couchWords(at(0, 1), 1, { night: true }).elsewhere, [{ ids: ["p0"], name: "Riley", line: "Hasn’t seen it" }]);
   assert.deepEqual(couchWords([], 4), { together: null, elsewhere: [], quiet: null });
 });
 
