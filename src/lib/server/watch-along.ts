@@ -118,6 +118,8 @@ export interface WatchCard {
   status: WatchStatus | null;
   airAt: string | null;
   runtimeMin: number;
+  /** How long it is without its ads, where the listing says that. */
+  showMin?: number;
   /** Who on the couch has said something on it: names, as it may be told (lib/game/said.ts), and never how much. */
   left: HeldBy;
   /** Who else on the couch has a watch along of this season open right now (any episode), and where their clock is. */
@@ -130,6 +132,7 @@ export interface WatchRead {
   status: WatchStatus;
   airAt: string | null;
   runtimeMin: number;
+  showMin?: number;
   /** Where your clock was read at (ms), and how far into the episode the couch's reactions were sent (-1: none yet). */
   at: number;
   through: number;
@@ -329,6 +332,11 @@ async function nowOn(user: SessionUser, seasonId: string, ctx: Context, episode?
 }
 
 const runtimeOf = (schedule: SeasonSchedule, n: number) => schedule.episodes.find((e) => e.number === n)?.runtimeMin ?? DEFAULT_RUNTIME_MIN;
+/** How long it was on for, and how long it is by itself where that's known. */
+const runsFor = (schedule: SeasonSchedule, n: number): { runtimeMin: number; showMin?: number } => {
+  const showMin = schedule.episodes.find((e) => e.number === n)?.showMin;
+  return { runtimeMin: runtimeOf(schedule, n), ...(showMin ? { showMin } : {}) };
+};
 const airAtOf = (schedule: SeasonSchedule, n: number) => schedule.episodes.find((e) => e.number === n)?.airAt ?? null;
 
 /** How long ago episode n first aired, in ms (null before then); at the longest, where only its day is known: from as it began. */
@@ -359,7 +367,7 @@ export async function watchCard(user: SessionUser, seasonId: string, couchId: st
     episode: pick.episode,
     status: pick.status,
     airAt: airAtOf(ctx.schedule, pick.episode),
-    runtimeMin: runtimeOf(ctx.schedule, pick.episode),
+    ...runsFor(ctx.schedule, pick.episode),
     left,
     now: watching,
   };
@@ -420,7 +428,7 @@ export async function watchRead(
     episode: n,
     status: may.status,
     airAt: airAtOf(ctx.schedule, n),
-    runtimeMin: runtimeOf(ctx.schedule, n),
+    ...runsFor(ctx.schedule, n),
     at,
     asOf: now.getTime(),
     scope: (ctx.others ? "couch" : "solo") as "couch" | "solo",

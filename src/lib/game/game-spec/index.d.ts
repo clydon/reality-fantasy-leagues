@@ -544,6 +544,9 @@ export interface SeeKeyItem {
   films?: [string, string[]][] | null;
   /** When an award was read out, once whoever's looking has been told it (ms). */
   given?: number | null;
+  /** What an award's called for short ("Best Drama"), and whether nobody ever said who won it and it's not waited for (awards/ballot.js giveUp). */
+  called?: string;
+  gaveUp?: boolean;
   /** Whose picture it wears (their name in the cast), or null: the show's own. */
   who?: string | null;
   /** Out of the book. */

@@ -1,5 +1,5 @@
 import { readWinners } from "@/lib/game/awards/ask.js";
-import { wayOf } from "@/lib/game/awards/ballot.js";
+import { GIVE_UP_DAYS, giveUp, wayOf } from "@/lib/game/awards/ballot.js";
 import { sheetOf } from "@/lib/game/awards/works.js";
 import { readPage } from "@/lib/game/awards/page.js";
 import { decide, givenAt, MOST_WINNERS, onPage, reached } from "@/lib/game/awards/winners.js";
@@ -165,7 +165,7 @@ export async function winnersDue(now = new Date()): Promise<{ seasonId: string; 
     `SELECT ss.id, GREATEST(e.air_at + make_interval(mins => e.runtime, hours => ${MORNING_HOURS}), (SELECT max(u.at) FROM ai_usage u WHERE u.season_id = ss.id AND u.feature = 'ready-winners') + interval '20 hours') AS at
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
        JOIN LATERAL (SELECT air_at, COALESCE(runtime_min, 180) AS runtime FROM season_episodes WHERE season_id = ss.id AND air_at IS NOT NULL ORDER BY number LIMIT 1) e ON true
-      WHERE s.kind = 'awards' AND NOT s.archived AND e.air_at BETWEEN $1::timestamptz - interval '3 days' AND $1
+      WHERE s.kind = 'awards' AND NOT s.archived AND e.air_at BETWEEN $1::timestamptz - interval '${GIVE_UP_DAYS} days' AND $1
         AND EXISTS (SELECT 1 FROM season_awards a WHERE a.season_id = ss.id AND a.state = 'in') AND EXISTS (SELECT 1 FROM show_follows f WHERE f.season_id = ss.id AND f.following)
       ORDER BY 2 LIMIT 10`,
     [now]
@@ -203,16 +203,18 @@ export const ballotAsk = (state: LeagueState) => StateLogic.AnswerLogic.question
 export async function awardKeyFor(state: LeagueState, leagueId: string, mark: number | null, playerId: string | null): Promise<Map<number, SeeKeyItem[]> | undefined> {
   const s = state.settings ?? {};
   if (!s.showId || s.wikiSeason == null) return undefined;
-  const { rows } = await pool.query<{ season: string; couch: string | null; user: string | null }>(
-    `SELECT ss.id AS season, l.couch_id AS couch, (SELECT m.user_id FROM league_memberships m WHERE m.league_id = l.id AND m.player_id = $4) AS user
+  const { rows } = await pool.query<{ season: string; couch: string | null; user: string | null; starts: Date | null; called: Record<string, string> | null }>(
+    `SELECT ss.id AS season, l.couch_id AS couch, (SELECT m.user_id FROM league_memberships m WHERE m.league_id = l.id AND m.player_id = $4) AS user,
+            (SELECT min(e.air_at) FROM season_episodes e WHERE e.season_id = ss.id) AS starts, (SELECT jsonb_object_agg(w.key, w.called) FROM award_words w WHERE w.season_id = ss.id AND w.what = 'award' AND w.called <> '') AS called
        FROM leagues l, show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE l.id = $3 AND sh.slug = $1 AND ss.season_number::text = $2::text`,
     [s.showId, String(s.wikiSeason), leagueId, playerId]
   );
   if (!rows[0]) return undefined;
-  const { season, couch, user } = rows[0];
+  const { season, couch, user, starts, called } = rows[0];
   const [awards, won, told] = await Promise.all([askableAwards(season), wonOf(season, couch, user), mark === null || mark >= 1 ? "all" as const : toldTo(user, season, mark)]);
   const known = [...won].filter(([k]) => told === "all" || told.has(k));
-  return new Map([[1, sheetOf(awards, Object.fromEntries(known.map(([k, w]) => [k, w.winners])), Object.fromEntries(known.map(([k, w]) => [k, w.given])), wayOf(ballotAsk(state))) as SeeKeyItem[]]]);
+  const sheet = sheetOf(awards, Object.fromEntries(known.map(([k, w]) => [k, w.winners])), Object.fromEntries(known.map(([k, w]) => [k, w.given])), wayOf(ballotAsk(state))) as SeeKeyItem[];
+  return new Map([[1, giveUp(sheet, (k) => won.has(k), starts?.getTime()).map((q) => (called?.[q.id] ? { ...q, called: called[q.id] } : q))]]);
 }
 
 // ---------- the reader ----------

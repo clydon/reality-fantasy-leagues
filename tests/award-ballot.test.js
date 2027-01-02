@@ -3,14 +3,14 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { settleChances, worths, ballotOf, likeliest, drawOf, guessOf, withLeft, wayOf, levelBy, sheetOrder, FIRST } = require('../src/lib/game/awards/ballot.js');
+const { settleChances, worths, ballotOf, likeliest, drawOf, guessOf, withLeft, wayOf, levelBy, giveUp, waitsOn, GIVE_UP_DAYS, sheetOrder, FIRST } = require('../src/lib/game/awards/ballot.js');
 const Spec = require('../src/lib/game/game-spec/index.js');
 const Bots = require('../src/lib/game/bot-logic.js');
 const S = require('../src/lib/game/state-logic.js');
 const path = require('path');
 const jiti = require('jiti')(__filename, { alias: { '@': path.join(__dirname, '..', 'src') } });
 const { tableOf } = jiti('../src/lib/game/game-view.ts');
-const { aheadWords } = jiti('../src/lib/game/level-split.ts');
+const { aheadWords, settledWords } = jiti('../src/lib/game/level-split.ts');
 
 const up = (...likely) => likely.map((l, i) => ({ key: 'abcdefgh'[i], name: `Name ${i}`, likely: l, state: 'in' }));
 const LONG = wayOf({ longShots: true });
@@ -71,8 +71,8 @@ test("an award's a question: only who's in, and what won only where it's said", 
 
 const NIGHT = [{ id: 'picture', question: 'Picture', right: ['c'], given: 300 }, { id: 'actress', question: 'Actress', right: ['b'], given: 200 }, { id: 'score', question: 'Score', right: ['a'], given: 100 }];
 /** Who's ahead of whom, and on what. */
-const ahead = (ballot, x, y, over) => {
-  const by = levelBy(ballot, over);
+const ahead = (ballot, x, y) => {
+  const by = levelBy(ballot);
   const [a, b] = [by.key(x), by.key(y)];
   const at = a.findIndex((v, i) => v !== b[i]);
   return at < 0 ? 'level' : `${a[at] > b[at] ? 'first' : 'second'} on ${by.on[at]}`;
@@ -101,12 +101,30 @@ test("level, on the table: a place each and why, and the same picks share one", 
   assert.deepEqual(tableOf(s, 'ann', () => null, () => 1).map((r) => r.rank), ['T1', 'T1', 'T1'], 'as every other game');
 });
 
-test('level: by when they were given and not by how big, and only once they all have been', () => {
+test("level, on the reveal's card: what settled it, as the ballot's own end says it", () => {
+  const s = S.defaultState();
+  S.ensureNextEpisode(s);
+  s.players = ['ann', 'bo'].map((id) => ({ id, name: id, color: '#000' }));
+  S.updateSettings(s, 'setupComplete', true);
+  S.setGame(s, GAME(), { ctx: { moments: [], results: false, winner: false, roles: [], grouped: false } });
+  const picks = { ann: { score: 'a' }, bo: { picture: 'c' } }, by = levelBy(NIGHT.map((a) => ({ ...a, called: `Best ${a.question}` })));
+  const level = { on: by.on, key: (p) => by.key(picks[p]) };
+  const [first] = tableOf(s, 'ann', () => null, Object.assign(() => 5, { level: { ...level, settles: true } }));
+  assert.equal(first.split.settles && settledWords(first.split, 'Ann', '5'), 'Level with Ann on 5. Best Picture settled it.');
+  assert.equal(tableOf(s, 'ann', () => null, Object.assign(() => 5, { level }))[0].split.settles, undefined, 'how long picks lasted is nothing that happened');
+});
+
+test("level: by when they were given and not by how big, and only once they're all in or given up on", () => {
   const early = NIGHT.map((a) => (a.id === 'picture' ? { ...a, given: 50 } : a));
   assert.equal(ahead(early, { picture: 'c' }, { score: 'a' }), 'second on Score');
   const open = NIGHT.map((a) => (a.id === 'picture' ? { ...a, right: null, given: null } : a));
   assert.equal(levelBy(open), null);
-  assert.equal(ahead(open, { actress: 'b' }, { score: 'a' }, true), 'first on Actress', 'one nobody ever said stays out of it');
+  // The night's been over for hours and one still isn't in: it could be the one that settles it, so they're level till it is, or till nobody's asking any more.
+  const DAY = 86400000, aired = 1000 * DAY, at = (days, isIn = () => false) => giveUp(open, isIn, aired, aired + days * DAY);
+  assert.deepEqual([levelBy(at(0.5)), waitsOn(at(0.5))], [null, 1]);
+  assert.equal(ahead(at(GIVE_UP_DAYS), { actress: 'b' }, { score: 'a' }), 'first on Actress', 'one nobody ever said stays out of it');
+  assert.equal(levelBy(at(GIVE_UP_DAYS, (k) => k === 'picture')), null, "one that's in and covered for you isn't given up on");
+  assert.equal(levelBy(giveUp(open, () => false, null)), null, 'nor is one on a night with no day yet');
   assert.equal(levelBy([]), null);
 });
 
@@ -246,7 +264,7 @@ test("graded by the app, the favorite: an award left is worth its favorite's poi
   const got = Spec.pointsFor(ASK, v, [said('ann', { picture: 'b' }), said('bo', { picture: 'b', song: 'b' }), said('cy', { song: 'a' }), said('di', {}), said('ed', { sound: 'a' })], facts(see));
   // (Picture's b is worth 4 and Song's b 2. Sound has no chances, so no favorite: a point to whoever picked it, and nothing to whoever left it.)
   assert.deepEqual(['ann', 'bo', 'cy', 'di', 'ed'].map((p) => got.get(p) ?? 0), [6, 6, 0, 0, 3]);
-  const { key } = levelBy(see, true);
+  const { key } = levelBy(see);
   assert.deepEqual(key(withLeft(see, { picture: 'b' }, 'ann').had), key(withLeft(see, { picture: 'b', song: 'b' }, 'bo').had), 'level: by what each of them had, so these two share it');
 });
 

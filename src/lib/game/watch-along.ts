@@ -219,14 +219,61 @@ const stretches = (slotMs: number, copyMs: number | null): copyMs is number => c
  *  our guess: called over too soon it's wrong, a little late it isn't. */
 export const lengthOn = (slotMs: number, typedMs: number | null): number => (typedMs != null && !copyTooShort(typedMs, slotMs) ? typedMs : slotMs);
 
+// What the crowd says is held back by less than what friends do (holdMs): what's written in a break is about what came before it, so it's early only when it's of the show they haven't seen, and typing it
+// took somebody most of a minute. Five and a half minutes, and a minute more on a long night, leaves over a minute of the show early in under 1 episode in 100 (scripts/dev-test/ads-hold.js).
+const crowdHoldMs = (slotMs: number) => (slotMs > 90 * 60_000 ? 6.5 : 5.5) * 60_000;
+// And near the end there's less to guess: what's left of theirs says how much of the ads has to have gone by. A hold alone kept everybody seven minutes short as it ended, and what the crowd said of who'd been
+// voted out never came at all. How a night ends is measured (277 of Survivor's, January 2027, and two of them timed by hand against their threads): somebody's out with two minutes of it left, a last break of one
+// to three minutes comes half a minute after, and then the goodbyes, under a minute of them. So with more than a minute left that break can still be to come, and it's the one that matters most: counted as gone
+// by, the crowd names who it is before they've seen it. It names them most of a minute after. Before that, no more than a long break to every five minutes. Only of a length that's known: a guess doesn't know where the end is.
+const [GOODBYES, LAST, NO_OTHER, APART, LONGEST, SPARE, STEP] = [60_000, 3 * 60_000, 4 * 60_000, 5 * 60_000, 4.5 * 60_000, 60_000, 30_000];
+/** A length's in whole minutes, and there can be most of another one after it ("1:04" of 1:04:43). */
+const AND_SOME = 40_000;
+/** How long theirs is, as it's reckoned with: that, or our guess as it stands. */
+const longOf = (slotMs: number, copyMs: number): number => (copyMs === guessCopyMs(slotMs) ? copyMs : Math.min(slotMs, copyMs + AND_SOME));
+/** The ads still to come with `left` of the show to go, at the most. (Half a minute over each step, so what comes with it comes quickly and not all at once.) */
+function adsToCome(left: number): number {
+  const over = (x: number) => Math.min(1, Math.max(0, x) / STEP);
+  const many = Math.max(0, left - GOODBYES - NO_OTHER) / APART, whole = Math.floor(many);
+  return SPARE + (LAST - SPARE) * over(left - GOODBYES) + (whole + over((many - whole) * APART)) * LONGEST;
+}
+
+/** What they've told us of the ads by Too late? (tv-clock.ts): at this minute of theirs, at least this many had been by (ms). */
+export interface AdsBy {
+  at: number;
+  ads: number;
+}
+/** From there on that many are behind them, and the rest are spread over what's left of it, held back again: there can be a quarter of an hour to the next break. As safe as the whole hold is (ads-hold.js): what they gave,
+ *  kept whole for the rest of the evening, was over a minute early in half of them. */
+const restHoldMs = (slotMs: number) => crowdHoldMs(slotMs) - (slotMs > 90 * 60_000 ? 1 : 2) * 60_000;
+/** The rest of them, to a minute of what's left of it. */
+const restOf = (slotMs: number, copyMs: number, by: AdsBy) => Math.max(0, slotMs - copyMs - by.ads) / Math.max(1, copyMs - by.at);
+
 /** How far into the broadcast (ads and all) someone `at` ms into their copy surely is; `copyMs` null: their copy has the ads. */
-export function broadcastAt(at: number, slotMs: number, copyMs: number | null): number {
-  return stretches(slotMs, copyMs) ? Math.max(at, Math.floor((at * slotMs) / copyMs - holdMs(slotMs))) : at;
+export function broadcastAt(at: number, slotMs: number, copyMs: number | null, by: AdsBy | null = null): number {
+  if (!stretches(slotMs, copyMs)) return at;
+  const long = longOf(slotMs, copyMs), even = Math.floor((at * slotMs) / long - crowdHoldMs(slotMs));
+  const told = by && at >= by.at ? at + by.ads + Math.max(0, Math.floor((at - by.at) * restOf(slotMs, long, by) - restHoldMs(slotMs))) : at;
+  if (copyMs === guessCopyMs(slotMs)) return Math.max(at, even, told);
+  // (Past their end is past the airing's.)
+  return Math.max(at, even, told, Math.floor(at + (slotMs - long) - adsToCome(long - at)));
 }
 
 /** The other way: where in their copy a broadcast moment falls (never past where broadcastAt let it in). */
-export function copyAt(aired: number, slotMs: number, copyMs: number | null): number {
-  return stretches(slotMs, copyMs) ? Math.min(aired, Math.floor(((aired + holdMs(slotMs)) * copyMs) / slotMs)) : aired;
+export function copyAt(aired: number, slotMs: number, copyMs: number | null, by: AdsBy | null = null): number {
+  if (!stretches(slotMs, copyMs)) return aired;
+  // (Before the ads they've told us of: as if those had been spread evenly up to there, so what was said first is first, and a minute of it is still most of a minute.)
+  if (by && aired <= by.at + by.ads) return Math.min(copyAt(aired, slotMs, copyMs), Math.floor((aired * by.at) / (by.at + by.ads)));
+  const even = Math.min(aired, Math.floor(((aired + crowdHoldMs(slotMs)) * longOf(slotMs, copyMs)) / slotMs));
+  if ((copyMs === guessCopyMs(slotMs) && !by) || even <= 0) return even;
+  // The first moment of theirs that's as far on: broadcastAt only ever goes up.
+  let [low, high] = [0, Math.ceil(even) + 1];
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (broadcastAt(mid, slotMs, copyMs, by) >= aired) high = mid;
+    else low = mid + 1;
+  }
+  return Math.min(even, low);
 }
 
 /** Channels with no ads of their own, and streaming services: what's said there runs with the show, so there's nothing to spread. */

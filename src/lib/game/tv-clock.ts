@@ -2,7 +2,7 @@
 // "Any ads in it?", and how long it says the episode is. Ours is a guess at theirs. Late is safe and early is a spoiler, so whatever isn't known is taken as the later of what it could be: for whoever's reading as little as they
 // can have seen, for whoever's just said something as much. In ms throughout. Pure: tests/tv-clock.test.js, and scripts/dev-test/tv-clock-nights.js has ten thousand evenings of it.
 
-import { airedWithAds, copyTooShort, guessCopyMs, holdMs } from "./watch-along";
+import { airedWithAds, broadcastAt, copyTooShort, guessCopyMs, holdMs, type AdsBy } from "./watch-along";
 
 /** `stream`: none in it, or none they see. `ads`: some they have to sit through. `rec`: some they can skip. `live`: the airing itself. */
 export type Copy = "live" | "stream" | "ads" | "rec";
@@ -21,11 +21,12 @@ export interface Length {
 /** A channel's usual break, where that's been timed. */
 const USUAL: [RegExp, number][] = [[/^cbs$/i, 218 * SEC]];
 /** Of a channel nobody knows, the show's taken to be all there is, till somebody says there are ads in it. */
-export function lengthFor(slotMs: number, network: string | null | undefined): Length {
+/** `showMs`: how long it is without them, where its listing says so (airing-length.ts): then it's that, and not our guess. */
+export function lengthFor(slotMs: number, network: string | null | undefined, showMs: number | null = null): Length {
   const ads = airedWithAds(network);
   // (A sixth less than its usual one: what's left over is late.)
   const usual = USUAL.find(([is]) => is.test((network ?? "").trim()))?.[1];
-  return { length: ads ? guessCopyMs(slotMs) : slotMs, aired: slotMs, sure: ads !== null, rest: usual ? Math.round(usual / 12_000) * 10_000 : 2 * MIN };
+  return { length: ads ? (showMs !== null && showMs < slotMs ? showMs : guessCopyMs(slotMs)) : slotMs, aired: slotMs, sure: ads !== null, rest: usual ? Math.round(usual / 12_000) * 10_000 : 2 * MIN };
 }
 
 /** Of an hour on television, the ads: 17 minutes, almost without change, in 582 episodes. */
@@ -94,6 +95,8 @@ export interface Spot {
    *  did stand still in it. */
   slowed: number;
   still: number;
+  /** How many of the airing's ads are behind them, as Too late? has said, where theirs has none. */
+  by?: AdsBy;
 }
 export const spotAt = (told: number): Spot => ({ told, taps: [], back: 0, soon: 0, slowed: 0, still: 0 });
 
@@ -153,7 +156,9 @@ const ENOUGH = 220 * SEC;
 const TOO_EARLY = 9 * MIN;
 /** They've put their number in. `counts`: theirs has the ads in its time, and from now on it's read as one. */
 export function putAt(r: Reading, s: Spot, n: number, x: number): { spot: Spot; counts: boolean } {
-  const spot = { ...spotAt(x), soon: s.soon };
+  // (Further on than we'd thought, and so many fewer ads are behind them, or it would be early by as much.)
+  const ads = s.by ? s.by.ads - Math.max(0, x - n) : 0;
+  const spot = { ...spotAt(x), soon: s.soon, ...(s.by && ads > 0 && { by: { at: s.by.at, ads } }) };
   if (!r.box) return { spot, counts: false };
   // (By a clock that never stopped, and how far ours has fallen behind it.)
   const ran = ranOn(s, n), box = s.told + ran / r.pace;
@@ -169,6 +174,30 @@ export function tooSoon(r: Reading, s: Spot, n: number): { n: number; spot: Spot
   if (!r.box || spot.soon < 2 || n < TOO_EARLY) return { n: n - by, spot, counts: false };
   const box = Math.round(s.told + ranOn(s, n) / r.pace);
   return { n: box, spot: { ...spotAt(box), soon: spot.soon }, counts: true };
+}
+
+/* ---- None in theirs, and what others say comes late for it ---- */
+/** Everybody else's talk goes by the airing, and where its ads were is a guess, held back by minutes (watch-along.ts broadcastAt). Too late? gives some of that back: two minutes while there's plenty, so two or three taps are
+ *  all it takes, and one as it gets near. Only where there's that much to give; and no further than two minutes past the ads spread evenly over it, as far as is likely. */
+const [A_MINUTE, PAST] = [MIN, 2 * MIN];
+/** How far behind that even spread it is now: about how late what the airing's watchers say comes (ms). Null: it isn't held. */
+export function lateBy(s: Spot, n: number, slotMs: number, copyMs: number | null): number | null {
+  const at = broadcastAt(n, slotMs, copyMs, s.by);
+  return copyMs === null || copyMs >= slotMs || copyTooShort(copyMs, slotMs) ? null : Math.round((n * slotMs) / copyMs) - at;
+}
+/** Closer; null: that's as close as it goes. */
+export function tooLate(s: Spot, n: number, slotMs: number, copyMs: number | null): Spot | null {
+  const late = lateBy(s, n, slotMs, copyMs);
+  if (late === null || late < (s.by ? A_MINUTE - PAST : A_MINUTE)) return null;
+  const on = late >= 2.5 * A_MINUTE ? 2 * A_MINUTE : A_MINUTE;
+  return { ...s, by: { at: n, ads: broadcastAt(n, slotMs, copyMs, s.by) + on - n } };
+}
+/** A minute of what they gave taken back again: what Too soon? does first, since it's the talk that was moved and not their television. Null: none of it's left. */
+export function laterAgain(s: Spot, n: number, slotMs: number, copyMs: number | null): Spot | null {
+  const is = broadcastAt(n, slotMs, copyMs, s.by), least = broadcastAt(n, slotMs, copyMs);
+  if (!s.by || is <= least) return null;
+  const less = { ...s, by: { at: n, ads: is - A_MINUTE - n } };
+  return is - A_MINUTE > least ? less : { ...s, by: undefined };
 }
 
 /* ---- The answer, or the length, said again ---- */

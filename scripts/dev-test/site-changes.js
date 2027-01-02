@@ -49,7 +49,7 @@ async function main() {
   await pool.query(`UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '12 minutes')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '12 minutes')::time WHERE id = $1`, [fx.seasonId]);
   const PEOPLE = { alex: { ep: 6 }, sam: { ep: 4 }, jordan: { ep: 4 }, casey: { ep: 5 }, riley: { ep: 6, stays: true } };
   await pool.query(`UPDATE show_follows SET seen_through = LEAST(seen_through, v.n) FROM (VALUES ('zt_nd_jordan', 3), ('zt_nd_casey', 4)) v(u, n) JOIN "user" u ON u.username = v.u WHERE show_follows.user_id = u.id AND show_follows.season_id = $1`, [fx.seasonId]);
-  await pool.query(`UPDATE league_memberships m SET results_seen_through = 3 FROM "user" u, leagues l WHERE u.id = m.user_id AND l.id = m.league_id AND u.username = 'zt_nd_jordan' AND l.season_id = $1`, [fx.seasonId]);
+  await pool.query(`UPDATE league_memberships m SET results_seen_through = 3 FROM "user" u WHERE u.id = m.user_id AND u.username = 'zt_nd_jordan'`);
   let release = "";
   const phones = {};
   async function phone(who) {
@@ -59,7 +59,8 @@ async function main() {
     p.on("pageerror", (e) => ok(false, `${release} ${who}: no page errors`, (e.stack ?? e.message).slice(0, 500)));
     p.on("response", (r) => {
       // (Keys are blank here, so nobody's told anything by push.)
-      if (r.url().startsWith(BASE) && r.status() >= 400 && !/favicon|\/push/.test(r.url())) ok(false, `${release} ${who}: nothing's refused`, `${r.status()} ${r.request().method()} ${r.url().slice(BASE.length, BASE.length + 120)}`);
+      // (This show has no rulebook to score it by, and says so.)
+      if (r.url().startsWith(BASE) && r.status() >= 400 && !/favicon|\/push/.test(r.url()) && !(r.status() === 409 && /\/score-it/.test(r.url()))) ok(false, `${release} ${who}: nothing's refused`, `${r.status()} ${r.request().method()} ${r.url().slice(BASE.length, BASE.length + 120)}`);
     });
     return (phones[who] = { b, p, file });
   }
@@ -80,14 +81,15 @@ async function main() {
   /** Somebody's line, said the way a person says it. */
   async function talk(who) {
     const { p } = phones[who], words = `Hello from ${who} on ${release}`;
-    const box = vis(p, "[data-watch-along] textarea, [data-watch-along] input[type=text]").last();
+    const box = vis(p, "[data-watch-say]").last();
     if (!(await box.count())) return ok(false, `${release} ${who}: there's somewhere to type`);
     await box.click();
     await box.fill(words);
     await p.keyboard.press("Enter");
     const there = await p.locator("[data-watch-along]").getByText(words).first().waitFor({ timeout: 10_000 }).then(() => true, () => false);
     ok(there, `${release} ${who}: what's said is there`);
-    const { rows } = await pool.query(`SELECT 1 FROM chat_messages WHERE body = $1`, [words]).catch(() => ({ rows: [1] }));
+    await p.waitForTimeout(3000);
+    const { rows } = await pool.query(`SELECT 1 FROM watch_reactions WHERE text = $1`, [words]);
     ok(rows.length === 1, `${release} ${who}: and kept once`, String(rows.length));
   }
   const show = require("./show-where");
@@ -165,7 +167,7 @@ async function main() {
           kept[who] = { ...(await says(who, "last")), at: Date.now() };
         }
       }
-      const { rows } = await pool.query(`SELECT u.username, w.* FROM watch_sessions w JOIN "user" u ON u.id = w.user_id WHERE u.username LIKE 'zt\\_nd\\_%' ORDER BY 1`);
+      const { rows } = await pool.query(`SELECT u.username, w.* FROM watch_sessions w JOIN watch_session_people p ON p.session_id = w.id JOIN "user" u ON u.id = p.user_id WHERE u.username LIKE 'zt\\_nd\\_%' ORDER BY 1`);
       for (const x of rows) console.log(`      kept: ${JSON.stringify(Object.fromEntries(Object.entries(x).filter(([k, v]) => v !== null && !/_id$|^id$/.test(k))))}`);
       // The phones are closed as the site changes, all but riley's.
       for (const who of Object.keys(PEOPLE).filter((w) => !PEOPLE[w].stays)) await phones[who].b.close();

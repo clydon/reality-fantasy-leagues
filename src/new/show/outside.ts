@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { airSaid, broadcastAt, clockAt, copyAt, runtimeText, type AirSaid, type Clock } from "@/lib/game/watch-along";
+import { airSaid, broadcastAt, clockAt, copyAt, runtimeText, type AdsBy, type AirSaid, type Clock } from "@/lib/game/watch-along";
 import type { RedditComment } from "@/lib/server/reddit";
 import { REDDIT_DELAY } from "@/lib/sports/reddit-delay";
 import { cameIn, firstOf, intoFor, type Stood } from "@/lib/talk";
@@ -71,26 +71,28 @@ export function useOutside(o: {
   now: number;
   runtimeMs: number;
   copyMs: number | null;
+  /** How many of the airing's ads are behind them, as they've told us of a copy with none (Too late?). */
+  adsBy: AdsBy | null;
   airFrom: number | null;
   /** Where they'd most likely go in, from before they have: so it's there as it opens. */
   firstAt: () => number;
   /** What a lobby's host took down. */
   hidden: ReadonlySet<string>;
 }) {
-  const { seasonId, n, live, on, covered, hold, heldTo, heldAt, runtimeMs, copyMs, airFrom, clock, hidden } = o;
+  const { seasonId, n, live, on, covered, hold, heldTo, heldAt, runtimeMs, copyMs, adsBy, airFrom, clock, hidden } = o;
   const [amount] = useAmount();
   const [silenced] = useSilenced();
   const off = amount === "off";
   // Behind live (your own clock), the kept copy around your place (whole minutes, from the airtime the first read gave); live, the newest.
   const [airHeard, setAirHeard] = useState<AirSaid | null>(null);
   const air = airHeard?.at ?? null;
-  const win = air != null && !live ? redditWindow(air + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs)) : o.lag > LAG_LIVE ? redditWindow(o.now - o.lag) : null;
+  const win = air != null && !live ? redditWindow(air + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs, adsBy)) : o.lag > LAG_LIVE ? redditWindow(o.now - o.lag) : null;
   const place = { season: seasonId, n };
   const added = useRedditAdded(place, o.theirs, o.open, o.just);
   // The thread up to your mark (the user, 2026-12-20: "the previous comments to show up from my starting time"), all of it asked at once as you open the watch along or jump, and
   // from the Start on already, for where you'd most likely go in, so it's there as it opens (1199).
   const [mark, setMark] = useState<OpenAt | null>(null);
-  const [first] = useState<OpenAt>(() => ({ into: intoFor(broadcastAt(o.firstAt(), runtimeMs, copyMs), REDDIT_DELAY) }));
+  const [first] = useState<OpenAt>(() => ({ into: intoFor(broadcastAt(o.firstAt(), runtimeMs, copyMs, adsBy), REDDIT_DELAY) }));
   const thread = useRedditThread(place, { at: !o.open ? null : on && mark ? mark : first, on: on && !covered, win, every: 20_000, added });
   const read = thread.read;
   const aired = airSaid(airHeard, read?.airAt, thread.readAt);
@@ -104,7 +106,7 @@ export function useOutside(o: {
   /** How far into the airing that is, by what's surely gone by on their copy; less than nothing while they wait for it to begin. */
   const momentAt = (wall: number) => {
     const at = Math.min(waitedAt(clock.current, wall), heldTo ?? Infinity);
-    return at < 0 ? at : broadcastAt(Math.max(0, at - hold), runtimeMs, copyMs);
+    return at < 0 ? at : broadcastAt(Math.max(0, at - hold), runtimeMs, copyMs, adsBy);
   };
   const came = useRedditPacer({
     pool: !read || read.airAt == null || off || !on ? NONE : read.comments,
@@ -116,8 +118,8 @@ export function useOutside(o: {
     catchUp: CATCH_UP,
   });
   /** Where a moment of the thread's sits in the talk: its place in your copy, that much later where what you've said of yours leaves it unsure. (What was said before it began is before it, in the order it was said.) */
-  const placeOf = useCallback((at: number) => (at < airAt ? at - airAt : Math.max(0, copyAt(at - airAt, runtimeMs, copyMs)) + hold), [airAt, runtimeMs, copyMs, hold]);
-  const here = broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs);
+  const placeOf = useCallback((at: number) => (at < airAt ? at - airAt : Math.max(0, copyAt(at - airAt, runtimeMs, copyMs, adsBy)) + hold), [airAt, runtimeMs, copyMs, hold, adsBy]);
+  const here = broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs, adsBy);
   // How far of it has reached you: a minute short of your moment, those that came before you went back too. (And all that was said before it began: that waits for nothing.)
   const end = Math.min(o.upTo, Math.max(0, placeOf(airAt + here - REDDIT_DELAY) + 1000));
   const reached = useRedditTalk({ came, before: off ? null : thread.opened, placeOf, end, off: silenced, threads: [...(read?.threads ?? []), ...(thread.opened?.before ?? [])].map((t) => t.id) });
@@ -166,7 +168,7 @@ export function useOutside(o: {
     coming: thread.coming,
     earlier: thread.filling,
     wait,
-    momentOf: (at) => airAt + (at < 0 ? at : broadcastAt(Math.max(0, at - hold), runtimeMs, copyMs)),
+    momentOf: (at) => airAt + (at < 0 ? at : broadcastAt(Math.max(0, at - hold), runtimeMs, copyMs, adsBy)),
     placeOf,
     read: (w) => readReddit(place, added.ids, w).then((cs) => cs.filter((c) => !hidden.has(c.id))),
   };

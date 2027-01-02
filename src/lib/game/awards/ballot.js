@@ -251,25 +251,40 @@ function ballotOf(awards, won = {}, given = {}, way = wayOf(null)) {
 
 /**
  * People level on points at the end: the last award given out that one of them had right and another didn't puts whoever had it ahead; still level, the one before it, and so on back. The same all the
- * way share the place. Null till everything's been given: nobody's put behind anybody in the middle of the night over which award came last.
+ * way share the place. Null till everything's in or been given up on (`gaveUp`, giveUp): nobody's put behind anybody over which award came last while there's one that could still be it.
  *   ballot   ballotOf's, as whoever's looking has been told it
- *   over     the night's gone by: an award nobody ever said stays out of it
  * -> { on: the awards' names, the last given first, awards: their keys, key: (their picks, one an award or several: a hat's films) -> what each of those came to for them, to be compared in order }
- * @param {{ question?: string, right: string[] | null, worth?: Record<string, number>, id: string, given?: number | null }[]} ballot
- * @param {boolean} [over]
+ * @param {{ question?: string, right: string[] | null, worth?: Record<string, number>, id: string, given?: number | null, gaveUp?: boolean, called?: string }[]} ballot
  * @returns {{ on: string[], awards: string[], key: (picks: Record<string, string | string[]> | null | undefined) => number[] } | null}
  */
-function levelBy(ballot, over = false) {
+function levelBy(ballot) {
   const given = ballot.map((a, i) => ({ a, i })).filter(({ a }) => a.right && a.right.length);
-  if (!given.length || (given.length < ballot.length && !over)) return null;
+  if (!given.length || waitsOn(ballot)) return null;
   // (Two heard of in the same minute: the bigger one was last, as a night goes.)
   const back = given.sort((x, y) => (y.a.given || 0) - (x.a.given || 0) || x.i - y.i).map(({ a }) => a);
   return {
-    on: back.map((a) => a.question || ''),
+    on: back.map((a) => a.called || a.question || ''),
     awards: back.map((a) => a.id),
     key: (picks) => back.map((a) => Math.max(0, ...[((picks && picks[a.id]) || [])].flat().map((p) => (a.right.includes(p) ? (a.worth && a.worth[p]) || 1 : 0)))),
   };
 }
+
+/** An award nobody's said the winner of by this long after the show started isn't waited for: it's when our bot stops asking (award-night.ts winnersDue). */
+const GIVE_UP_DAYS = 3;
+/**
+ * The ballot with those marked, `gaveUp`.
+ *   isIn      whether anybody's said who won it, told or not: one that's only covered is still to come for whoever's looking
+ *   startsAt  when the show starts or started (ms)
+ * @template {{ id: string }} Q
+ * @param {Q[]} ballot
+ * @param {(award: string) => boolean} isIn
+ * @param {number | null | undefined} startsAt
+ * @param {number} [now]
+ * @returns {(Q & { gaveUp?: boolean })[]} */
+const giveUp = (ballot, isIn, startsAt, now = Date.now()) => (startsAt && startsAt + GIVE_UP_DAYS * 86400000 <= now ? ballot.map((a) => (isIn(a.id) ? a : { ...a, gaveUp: true })) : ballot);
+/** How many could still put somebody ahead, as whoever's looking has been told it.
+ * @param {{ right: string[] | null, gaveUp?: boolean }[]} ballot */
+const waitsOn = (ballot) => ballot.filter((a) => !(a.right && a.right.length) && !a.gaveUp).length;
 
 /** The awards somebody's asked first: a place to stop that feels finished. */
 const FIRST = 5;
@@ -291,4 +306,4 @@ function sheetOrder(awards, known = new Map()) {
   return [...first.sort((a, b) => rank(a) - rank(b) || all.indexOf(a) - all.indexOf(b)), ...all.slice(FIRST)];
 }
 
-module.exports = { CALLED, FIRST, sheetOrder, MOST, FAVORITE_FROM, settleChances, worths, expectedOf, favoritesOf, likeliest, drawOf, guessOf, leftTo, withLeft, wayOf, ballotOf, levelBy };
+module.exports = { CALLED, FIRST, sheetOrder, MOST, FAVORITE_FROM, settleChances, worths, expectedOf, favoritesOf, likeliest, drawOf, guessOf, leftTo, withLeft, wayOf, ballotOf, levelBy, GIVE_UP_DAYS, giveUp, waitsOn };

@@ -91,8 +91,8 @@ export interface AnswerIn {
  *  which one is next is on the button under it, once. */
 export function answerOf(a: AnswerIn, now: number): { big: string; door: string; after: string | null } {
   const { total, mark } = a;
-  if (a.complete) return a.night ? { big: "That was it", door: "You've seen it", after: null } : { big: "Season over", door: `Watched all ${total}`, after: null };
-  const door = a.night ? (mark ? "You've seen it" : "You haven't seen it") : mark ? `Watched Ep ${mark}` : "You haven't started";
+  if (a.complete) return a.night ? { big: "That was it", door: "You’ve seen it", after: null } : { big: "Season over", door: `Watched all ${total}`, after: null };
+  const door = a.night ? (mark ? "You’ve seen it" : "You haven’t seen it") : mark ? `Watched Ep ${mark}` : "You haven’t started";
   // A week off or more its day has a date, which fills the title ("Ep 3 · Sun Jan 3 8" / "PM": the user's phone, 2026-12-26): the hour's on the line under it, as tonight's is.
   const at = (t: number): [day: string, then: string] => ((t - now) / 86_400_000 < 6.5 || dayOnly(t) ? [when(t, now), until(t, now)] : [when(t, now).slice(0, -clock(t).length).trim(), `${clock(t)} · ${until(t, now)}`]);
   // A streaming season before its drop: when it drops (the old DropPlate's line), every episode at once.
@@ -121,9 +121,9 @@ export function answerOf(a: AnswerIn, now: number): { big: string; door: string;
 }
 
 /** Where you are, on a show's bar on every tab (PLAN-tonight-a2 part 4: one fact, one phrase), as the answer's door says it: "Watched Ep
- *  8", "Watched Ep 6 · 2 to watch" (never "2 behind": at your own pace nobody's late), "Watched all 13", "You haven't started" (never "Not started": beside a time it read as the show). `total`: the season's episodes, 0 while nobody knows how many. */
+ *  8", "Watched Ep 6 · 2 to watch" (never "2 behind": at your own pace nobody's late), "Watched all 13", "You haven’t started" (never "Not started": beside a time it read as the show). `total`: the season's episodes, 0 while nobody knows how many. */
 export function markWords(mark: number, aired: number, total: number): string {
-  if (mark <= 0) return "You haven't started";
+  if (mark <= 0) return "You haven’t started";
   if (total && mark >= total) return `Watched all ${total}`;
   return mark < aired ? `Watched Ep ${mark} · ${aired - mark} to watch` : `Watched Ep ${mark}`;
 }
@@ -371,9 +371,9 @@ export function couchWords(others: CouchMark[], mine: number, { complete = false
     : !mine && !aired
       ? `Watching with ${all ? "everyone here" : names}`
       : night
-      ? mine ? (all ? "Everyone has seen it" : `${names} ${many ? "have" : "has"} seen it too`) : all ? "Nobody has seen it yet" : `${names} ${many ? "haven't" : "hasn't"} seen it either`
+      ? mine ? (all ? "Everyone has seen it" : `${names} ${many ? "have" : "has"} seen it too`) : all ? "Nobody has seen it yet" : `${names} ${many ? "haven’t" : "hasn’t"} seen it either`
       : !mine
-      ? all ? "Nobody has started yet" : `${names} ${many ? "haven't" : "hasn't"} started either`
+      ? all ? "Nobody has started yet" : `${names} ${many ? "haven’t" : "hasn’t"} started either`
       : complete
         ? all ? "Everyone has seen the finale" : `${names} ${many ? "have" : "has"} seen the finale too`
         : all ? `Everyone is with you on ${mine}` : `${names} ${many ? "are" : "is"} with you on ${mine}`;

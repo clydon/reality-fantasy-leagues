@@ -80,8 +80,11 @@ const crowd = (n, at) => CROWD.slice(0, n - 1).map((name, i) => ({ userId: `zt-c
 /** What the app's read, with something put in it. */
 const put = async (p, re, change) => {
   await p.unroute(re).catch(() => {});
+  // (A release reads several of a screen's at once, src/new/data.ts: told not to, it reads each by itself.)
+  await p.route(/\/api\/screen\?/, (route) => route.fulfill({ json: { parts: [], off: true } }));
   await p.route(re, async (route) => {
-    const res = await route.fetch().catch(() => null);
+    // (With the phone's own cookies said: a release's are for https alone, and only a browser takes localhost for that.)
+    const res = await route.request().allHeaders().then((headers) => route.fetch({ headers })).catch(() => null);
     if (!res || !res.ok()) return route.continue().catch(() => {});
     const body = await res.json();
     change(body);
@@ -313,6 +316,7 @@ async function main() {
       await p.goto(`${BASE}/show/${fx.seasonId}/episodes`, { waitUntil: "load" });
       await p.waitForTimeout(2500);
       await p.goto(`${BASE}/show/${fx.seasonId}/tonight`, { waitUntil: "load" });
+      await p.waitForTimeout(3000);
       await p.locator('[data-start-go="4"]').filter({ visible: true }).first().click({ timeout: 30_000 });
       await p.locator("[data-watch-along]").waitFor({ timeout: 30_000 });
       await p.waitForTimeout(1500);
