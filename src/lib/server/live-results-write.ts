@@ -208,9 +208,9 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
       id = rows[0].id;
     }
     await client.query(
-      `INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode, confirmed_at, copy_ms, aired_ms, late_ms) VALUES ($1, $2, $3, $4, ${WHEN("$5")}, $6, $7, $8)
+      `INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode, confirmed_at, copy_ms, aired_ms, late_ms, show_ms) VALUES ($1, $2, $3, $4, ${WHEN("$5")}, $6, $7, $8, $9)
        ON CONFLICT (result_id, user_id) DO UPDATE SET ${LATER}, mode = EXCLUDED.mode, ${AGAIN}`,
-      [id, user.id, Math.min(at, aired), mode, tapped, kept.copy, kept.aired, kept.late]
+      [id, user.id, Math.min(at, aired), mode, tapped, kept.copy, kept.aired, kept.late, kept.show]
     );
     if (isKey(body.key)) await keepMade(client, user.id, body.key, id);
     // Scored from a call: the result is that call's answer (one already tied to a call keeps it).
@@ -231,8 +231,8 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
 async function sureFor(me: string, id: string, v: Where, says: SaysCopy): Promise<number | null> {
   const most = Math.min(v.slot, Math.floor(Number(says.late) || 0));
   if (v.aired != null || most <= 0) return null;
-  const { rows } = await pool.query<{ runtime_ms: number; copy_ms: number | null; aired_ms: number | null; late_ms: number | null }>(
-    `SELECT t.runtime_ms, t.copy_ms, t.aired_ms, t.late_ms
+  const { rows } = await pool.query<{ runtime_ms: number; copy_ms: number | null; aired_ms: number | null; late_ms: number | null; show_ms: number | null }>(
+    `SELECT t.runtime_ms, t.copy_ms, t.aired_ms, t.late_ms, t.show_ms
        FROM live_results mine
        JOIN live_results r ON r.season_id = mine.season_id AND r.episode = mine.episode AND r.entry = mine.entry AND r.kind = mine.kind AND r.moment = mine.moment
         AND r.method IS NOT DISTINCT FROM mine.method AND r.people = mine.people AND r.group_name IS NOT DISTINCT FROM mine.group_name AND r.slot IS NOT DISTINCT FROM mine.slot
@@ -253,7 +253,8 @@ const NEAR = "interval '2 seconds'";
 const LATER = `runtime_ms = GREATEST(live_result_taps.runtime_ms, EXCLUDED.runtime_ms),
              copy_ms = CASE WHEN EXCLUDED.runtime_ms >= live_result_taps.runtime_ms THEN EXCLUDED.copy_ms ELSE live_result_taps.copy_ms END,
              aired_ms = CASE WHEN EXCLUDED.runtime_ms >= live_result_taps.runtime_ms THEN EXCLUDED.aired_ms ELSE live_result_taps.aired_ms END,
-             late_ms = CASE WHEN EXCLUDED.runtime_ms >= live_result_taps.runtime_ms THEN EXCLUDED.late_ms ELSE live_result_taps.late_ms END`;
+             late_ms = CASE WHEN EXCLUDED.runtime_ms >= live_result_taps.runtime_ms THEN EXCLUDED.late_ms ELSE live_result_taps.late_ms END,
+             show_ms = CASE WHEN EXCLUDED.runtime_ms >= live_result_taps.runtime_ms THEN EXCLUDED.show_ms ELSE live_result_taps.show_ms END`;
 /** Yours again: from the later of the two, and never over a taking back that came after it. */
 const AGAIN = `confirmed_at = GREATEST(live_result_taps.confirmed_at, EXCLUDED.confirmed_at),
              taken_back_at = CASE WHEN live_result_taps.taken_back_at > EXCLUDED.confirmed_at THEN live_result_taps.taken_back_at END`;
@@ -279,9 +280,9 @@ export async function confirmLiveResult(user: SessionUser, seasonId: string, cou
   const tapped = tapOf(body.tapped, now.getTime()) ?? now.getTime();
   const kept = keptOf(body, at, airing, now.getTime() - tapped);
   await pool.query(
-    `INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode, confirmed_at, copy_ms, aired_ms, late_ms) VALUES ($1, $2, $3, $4, ${WHEN("$5")}, $6, $7, $8)
+    `INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode, confirmed_at, copy_ms, aired_ms, late_ms, show_ms) VALUES ($1, $2, $3, $4, ${WHEN("$5")}, $6, $7, $8, $9)
      ON CONFLICT (result_id, user_id) DO UPDATE SET ${LATER}, ${AGAIN}`,
-    [resultId, user.id, at, body.mode === "live" ? "live" : "stream", tapped, kept.copy, kept.aired, kept.late]
+    [resultId, user.id, at, body.mode === "live" ? "live" : "stream", tapped, kept.copy, kept.aired, kept.late, kept.show]
   );
   return { ok: true };
 }

@@ -208,7 +208,7 @@ export function ProgressControl({
   const paced = usePaceReveal(show, pace);
   const [later, setLater] = useCatchingUp(seasonId, latest, show.notYet);
   const asking = behind && !later;
-  // The guard (Yes, or after Not yet the line's Seen Ep N): the next episode named, Up to… for more.
+  // The guard (Yes, or after Not yet the line's Seen Ep N): the next episode named, and past it for more.
   const [guard, setGuard] = useState<boolean | "pick">(false);
   // One you're up to whose day it is, with no hour anybody has said, and nothing here for it yet.
   const early = !action && ready && !show.readOnly && show.header?.show.kind !== "sport" && (show.following || show.plays) && show.begun != null && seen === show.begun - 1 ? show.begun : null;

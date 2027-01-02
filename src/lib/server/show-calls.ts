@@ -108,7 +108,7 @@ const reachIn = (here: CallResult[]) => {
   return (r: CallResult) => by.get(r.id) ?? momentOf(r);
 };
 
-type SaidRow = { call_id: string; user_id: string; answer: string; at_ms: number; confirmed_at: string | Date; copy_ms: number | null; aired_ms: number | null; late_ms: number | null };
+type SaidRow = { call_id: string; user_id: string; answer: string; at_ms: number; confirmed_at: string | Date; copy_ms: number | null; aired_ms: number | null; late_ms: number | null; show_ms: number | null };
 const saysIn = (rows: SaidRow[]): Said[] => rows.map((s) => ({ userId: s.user_id, answer: s.answer, confirmedAt: msOf(s.confirmed_at), atMs: s.at_ms }));
 const saysHere = (rows: SaidRow[], to: Reader | null): Said[] => saysIn(rows).map((s, i) => (to ? { ...s, atMs: placeOn(to, stampOf(s.atMs, rows[i]), s.userId, s.confirmedAt) } : s));
 
@@ -249,6 +249,7 @@ interface CallRow {
   copy_ms: number | null;
   aired_ms: number | null;
   late_ms: number | null;
+  show_ms: number | null;
   span_ms: number;
   ended_at: string | null;
   research: ResearchWord | null;
@@ -555,9 +556,9 @@ export async function makeCall(user: SessionUser, seasonId: string, couchId: str
     const { rows: c } = await client.query("SELECT count(*)::int AS n FROM show_calls WHERE season_id = $1 AND episode = $2 AND made_by = $3", [seasonId, n, user.id]);
     if (c[0].n >= MAX_CALLS_A_NIGHT) throw new HttpError(429, "That's a lot of calls for one episode");
     const { rows } = await client.query<{ id: string; created_at: string }>(
-      `INSERT INTO show_calls (season_id, episode, couch_id, made_by, ask, anchor, made_at_ms, span_ms, mode, bots, copy_ms, aired_ms, late_ms)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id, created_at`,
-      [seasonId, n, to, user.id, JSON.stringify(ask), JSON.stringify(anchor), Math.min(at, aired), spanMin * 60_000, body.mode === "live" ? "live" : "stream", bots, kept.copy, kept.aired, kept.late]
+      `INSERT INTO show_calls (season_id, episode, couch_id, made_by, ask, anchor, made_at_ms, span_ms, mode, bots, copy_ms, aired_ms, late_ms, show_ms)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id, created_at`,
+      [seasonId, n, to, user.id, JSON.stringify(ask), JSON.stringify(anchor), Math.min(at, aired), spanMin * 60_000, body.mode === "live" ? "live" : "stream", bots, kept.copy, kept.aired, kept.late, kept.show]
     );
     if (answer) await client.query("INSERT INTO show_call_answers (call_id, who, user_id, answer, at_ms) VALUES ($1, $2, $2, $3, $4)", [rows[0].id, user.id, answer, Math.min(at, aired)]);
     // Computer players call it at once, each its own seeded pick among the answers (the same call always gets the same picks).
@@ -693,9 +694,9 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
     // said since.
     const kept = airing ? keptOf(body, at, airing, ago) : NOT_KNOWN;
     await pool.query(
-      `INSERT INTO show_call_said (call_id, user_id, answer, at_ms, confirmed_at, copy_ms, aired_ms, late_ms) VALUES ($1, $2, $3, $4, to_timestamp($5::float8 / 1000), $6, $7, $8)
-       ON CONFLICT (call_id, user_id) DO UPDATE SET answer = EXCLUDED.answer, at_ms = EXCLUDED.at_ms, confirmed_at = EXCLUDED.confirmed_at, copy_ms = EXCLUDED.copy_ms, aired_ms = EXCLUDED.aired_ms, late_ms = EXCLUDED.late_ms WHERE show_call_said.confirmed_at <= EXCLUDED.confirmed_at + interval '2 seconds'`,
-      [callId, user.id, said, at, tapped ?? now.getTime(), kept.copy, kept.aired, kept.late]
+      `INSERT INTO show_call_said (call_id, user_id, answer, at_ms, confirmed_at, copy_ms, aired_ms, late_ms, show_ms) VALUES ($1, $2, $3, $4, to_timestamp($5::float8 / 1000), $6, $7, $8, $9)
+       ON CONFLICT (call_id, user_id) DO UPDATE SET answer = EXCLUDED.answer, at_ms = EXCLUDED.at_ms, confirmed_at = EXCLUDED.confirmed_at, copy_ms = EXCLUDED.copy_ms, aired_ms = EXCLUDED.aired_ms, late_ms = EXCLUDED.late_ms, show_ms = EXCLUDED.show_ms WHERE show_call_said.confirmed_at <= EXCLUDED.confirmed_at + interval '2 seconds'`,
+      [callId, user.id, said, at, tapped ?? now.getTime(), kept.copy, kept.aired, kept.late, kept.show]
     );
     return { ok: true };
   }

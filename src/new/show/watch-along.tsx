@@ -41,7 +41,7 @@ import {
   type TogetherChange,
   type Watcher,
 } from "@/lib/game/watch-along";
-import { carry, copyMsOf, furtherBy, holdOf, lengthFor, reading, scoredAt, skipAds, slip, SOON, span, spotAt, tooSoon, putAt, type Copy, type Length, type Spot } from "@/lib/game/tv-clock";
+import { carry, copyMsOf, furtherBy, holdOf, lengthFor, reading, scoredAt, shownBy, skipAds, slip, SOON, span, spotAt, tooSoon, putAt, type Copy, type Length, type Spot } from "@/lib/game/tv-clock";
 import { AWAY_MS, backAfter, liveSince, unsaid as notSaid, type Answer } from "@/lib/game/watch-saved";
 import { joinAt, nearFor, type Where } from "@/lib/game/two-copies";
 import { airTime, comingTime } from "../clock";
@@ -207,7 +207,7 @@ const GUESS_OUT_MS = 4 * 60_000;
 // ---------- the layer ----------
 
 /** Somebody on the airing itself: how long it's been on by now, ad breaks and all. */
-const airedNow = (w: Watcher, sinceMs: number) => (w.aired == null ? {} : { aired: w.aired + (w.running || w.ad ? Math.max(0, sinceMs) : 0) });
+const airedNow = (w: Watcher, sinceMs: number) => ({ ...(w.aired != null && { aired: w.aired + (w.running || w.ad ? Math.max(0, sinceMs) : 0) }), ...(w.show != null && { show: w.show + (w.running ? Math.max(0, sinceMs) : 0) }) });
 
 type Mode = "stream" | "live";
 
@@ -379,6 +379,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // A "3, 2, 1" counting down, the clock starting for everyone in it at the same moment; or before it airs (Round 2k), when it waits for airtime.
   const counting = phase === "on" && clock.since !== null && clock.since > now;
   const preAir = counting && !together && clock.since! - now > COUNTDOWN_MS;
+  /** When it airs, and as the clock says it: the hour, and its day where that isn't today or tonight. */
+  const outAt = airFrom ?? clock.since ?? now, daysOff = outAt - now > A_DAY, outWords = daysOff ? airTime(outAt) : hourOf(outAt);
   const ended = phase === "on" && sized && !counting && clockPos >= end;
   // What's known of their copy, for everything that goes by the airing: what the couch says and scores goes with it, each at its own minute of theirs (my-copy.ts, lib/game/two-copies.ts), and Reddit's comments are placed by it
   // (lib/game/watch-along.ts broadcastAt). Live, the clock is the airing's own.
@@ -468,12 +470,13 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       kind: copyKind,
       of: () => {
         const wall = Date.now(), at = clockAt(clockRef.current, wall), heldBy = at - heldNow(wall), { airFrom: from } = atRef.current;
-        const late = Math.round(furtherBy(how, spot, at) + heldBy);
+        const late = Math.round(furtherBy(how, spot, at) + heldBy), seen = mode === "live" || together ? null : shownBy(how, spot, at, ep);
         return {
           ...(mode !== "live" ? (copySaid !== null ? { copy: copySaid } : {}) : from === null ? { live: 1 as const } : { lag: Math.round(Math.max(0, wall - from - at + heldBy)) }),
           ...(together && tgRef.current?.you ? { mate: tgRef.current.id } : {}),
           ...(hold > 0 && { hold: Math.round(hold) }),
           ...(late > 0 && { late }),
+          ...(seen !== null && { show: Math.round(seen) }),
         };
       },
     };
@@ -1811,11 +1814,11 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const inIt = new Set((tg?.people ?? []).map((p) => p.userId));
   const others = phase === "start" || !couchId ? [] : watchers.list.filter((w) => !together || !inIt.has(w.userId)).map((w) => ({ ...w, pos: watcherAt(w, Math.max(0, now - watchers.at)), ...airedNow(w, now - watchers.at) }));
   // How far apart goes by the airing, between two kinds of copy; the minute anybody's said to be at is the one your own television says there.
-  const yours: Where = { at: clockPos, slot: runtimeMs, copy: mode === "live" ? null : copySaid, aired: mode === "live" ? clockPos : null };
+  const yours: Where = { at: clockPos, slot: runtimeMs, copy: mode === "live" ? null : copySaid, aired: mode === "live" ? clockPos : null, show: mode === "live" || together ? null : shownBy(how, spot, clockPos, ep) };
   const beside = (w: { userId: string; name: string }, at: number | null, state: Beside["state"]): Beside => ({ id: w.userId, name: w.name, at, ahead: at === null ? 0 : at - clockPos, state });
   const here: Beside[] = [
     ...(tg?.people ?? []).filter((p) => p.here && p.userId !== me).map((p) => beside(p, clockPos, "on")),
-    ...others.map((o) => beside(o, nearFor({ at: o.pos, copy: o.copy, aired: o.aired }, yours), o.running || o.ad ? "on" : "paused")),
+    ...others.map((o) => beside(o, nearFor({ at: o.pos, copy: o.copy, aired: o.aired, show: o.show }, yours), o.running || o.ad ? "on" : "paused")),
     ...(phase === "start" || !couchId ? [] : [...watchers.gone.map((g) => beside(g, g.pausedAt, g.pausedAt != null ? "paused" : "lost")), ...watchers.away.map((w) => beside(w, w.at, "away"))]),
   ];
   const nightIn = (night?.in ?? []).filter((p) => p.userId !== me).map((p) => p.name);
@@ -2152,7 +2155,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           <Head
             title={title}
             by={by}
-            time={preAir ? hourOf(airFrom ?? clock.since!) : counting ? String(Math.ceil((clock.since! - now) / 1000)) : mode === "live" ? `${Math.floor(clockPos / 60_000)} min in` : runtimeText(clockPos)}
+            time={preAir ? outWords : counting ? String(Math.ceil((clock.since! - now) / 1000)) : mode === "live" ? `${Math.floor(clockPos / 60_000)} min in` : runtimeText(clockPos)}
             over={mode === "live" && !counting ? <b data-live-plate className="wl-down bg-live">Live</b> : null}
             far={phase === "on" && !counting ? Math.min(1, clockPos / end) : null}
             marks={shown.filter((r) => !r.covered).map((r) => Math.min(1, r.at / end))}
@@ -2186,8 +2189,19 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       {preAir && !lobby && (
       <div data-watch-pane className="relative mt-2 min-h-0 flex-1 overflow-y-auto">
           <div data-watch-early className="mx-4 mt-3 flex flex-col items-center gap-2 rounded-[4px] bg-card px-4 py-7">
-            <span className="type-num text-[88px] leading-[.9]">{runtimeText(Math.max(0, (airFrom ?? clock.since!) - now))}</span>
-            <span className="text-row text-muted-foreground">until {words.ep(n)} airs</span>
+            {/* (A day off and more, it's the day that says when: nobody counts eighty hours.) */}
+            {daysOff ? (
+              <>
+                <span className="text-row text-muted-foreground">{words.ep(n)} airs</span>
+                <b data-airs className="type-title whitespace-nowrap text-headline-card leading-none">{comingTime(outAt, now)}</b>
+              </>
+            ) : (
+              <>
+                {/* eslint-disable-next-line design-system/no-hand-typed-size -- a clock read from across the room while it counts down */}
+                <span className="type-num text-[88px] leading-[.9]">{runtimeText(Math.max(0, outAt - now))}</span>
+                <span className="text-row text-muted-foreground">until {words.ep(n)} airs</span>
+              </>
+            )}
             {watchers.list.length > 0 && (
               <span className="mt-2 flex items-center gap-2 text-row">
                 <span className="flex">{watchers.list.slice(0, 3).map((w) => <span key={w.userId} className="-mr-1.5"><Avatar id={w.userId} name={w.name} size={22} /></span>)}</span>
@@ -2641,15 +2655,14 @@ function StartPanel({ plain = false, show, episode: n, e, sized, own, typed, ans
           </button>
         )}
         {soon ? (
-          <p className="mt-2 flex h-12 items-center justify-center text-row text-muted-foreground">{noHour ? `Out ${comingTime(airAt!, now)}` : "It starts by itself then"}</p>
+          <p className="mt-2 flex h-12 items-center justify-center text-row text-muted-foreground">{noHour ? `Out ${comingTime(airAt!, now)}` : airAt! - now > A_DAY ? `It starts by itself, ${airTime(airAt!)}` : "It starts by itself then"}</p>
         ) : !plain && !show.known && !show.stuck ? (
           // (Whether they can say they've seen it comes with their games: wordless till then, never one button that gives half its place away.)
           <div aria-busy className="mt-2 h-12 animate-pulse rounded-[3px] bg-card motion-reduce:animate-none" />
         ) : (
-          <div className={`mt-2 grid gap-2 ${plain || !seen.one ? "" : seen.upTo ? "grid-cols-[1.5fr_1fr_.8fr]" : "grid-cols-2"}`}>
-            <button type="button" data-start="set" onClick={() => setPart(true)} className={small}>{seen.upTo && !plain ? "I’m part way" : "I’m part way through"}</button>
+          <div className={`mt-2 grid gap-2 ${plain || !seen.one ? "" : "grid-cols-2"}`}>
+            <button type="button" data-start="set" onClick={() => setPart(true)} className={small}>I’m part way through</button>
             {!plain && seen.one && <button type="button" data-start="seen" disabled={seen.busy} onClick={seen.one} className={small}>I’ve seen it</button>}
-            {!plain && seen.upTo && <button type="button" data-start="seen-upto" aria-label="I've seen up to a later one" disabled={seen.busy} onClick={seen.upTo} className={small}>Up to&hellip;</button>}
           </div>
         )}
       </div>
@@ -2686,6 +2699,7 @@ const Mistake = ({ onTake }: { onTake: () => unknown }) => (
   </Btn>
 );
 
+const A_DAY = 24 * 3600_000;
 /** How far into the episode, in words: "7 min in" (the cold read took "7:26 in" for a time of day). */
 const minIn = (ms: number) => (ms < 60_000 ? "just started" : `${Math.round(ms / 60_000)} min in`);
 

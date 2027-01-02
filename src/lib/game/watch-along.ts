@@ -249,6 +249,8 @@ export interface Watcher {
    *  apart two people are goes by the airing). */
   copy?: number | null;
   aired?: number | null;
+  /** The most of the show itself they can have seen (tv-clock.ts shownBy): of somebody who skips the ads. */
+  show?: number | null;
   /** A second of ours, on theirs. */
   pace?: number;
 }

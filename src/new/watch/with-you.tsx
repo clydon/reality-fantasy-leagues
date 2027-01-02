@@ -29,8 +29,9 @@ const FACE = (w: { id: string; name: string }, size: number) => <Avatar id={w.id
 /** Under a minute apart is with you: nobody could tell. */
 const minutes = (w: Beside) => (Math.abs(w.ahead) < 60_000 ? 0 : Math.round(w.ahead / 60_000));
 const apart = (w: Beside) => `${Math.abs(minutes(w))} min ${minutes(w) > 0 ? "ahead" : "behind"}`;
+const HERE = "Right where you are";
 /** Where somebody is, in their row. */
-const place = (w: Beside) => (w.state === "paused" ? "Paused" : w.state === "away" ? "Away" : w.state === "lost" ? "Dropped off" : minutes(w) ? apart(w)[0].toUpperCase() + apart(w).slice(1) : "With you");
+const place = (w: Beside) => (w.state === "paused" ? "Paused" : w.state === "away" ? "Away" : w.state === "lost" ? "Dropped off" : minutes(w) ? apart(w)[0].toUpperCase() + apart(w).slice(1) : HERE);
 /** The one thing worth saying of them, the fullest way first: whoever's stopped, then whoever's furthest from you. */
 export function sayOf(here: Beside[], door: CouchDoor | null, coming: string | null = null): string[] {
   if (!here.length) return [coming ?? (!door ? "Just you" : door.on ? JOIN : ALONE), "Just you"];
@@ -90,8 +91,9 @@ export function WithYou({ at, on, here, door, onGo, onClose, more }: { /** The n
       <div data-with={here.length} className="-mx-4">
         {row({ id: me.id, name: "You" }, on, at)}
         {beside.length > 0 && (
-          <div className="border-t border-border">
-            <span data-slides className="flex gap-1 overflow-x-auto px-3 pb-2 pt-2.5 [scrollbar-width:none]">
+          <div data-right-here className="border-t border-border pt-2.5">
+            <span className="block px-4 text-row text-muted-foreground">{HERE}</span>
+            <span data-slides className="flex gap-1 overflow-x-auto px-3 pb-2 pt-1 [scrollbar-width:none]">
               {beside.map((w) => (
                 <span key={w.id} data-beside={w.name} className="w-[60px] flex-none py-1.5 text-center">
                   <span className="mx-auto block w-fit">{FACE(w, 44)}</span>

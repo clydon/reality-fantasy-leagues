@@ -460,8 +460,8 @@ export async function watchRead(
  * extra moment costs the phone one read.
  */
 async function scoredNext(seasonId: string, n: number, where: Where): Promise<number[]> {
-  const { rows } = await pool.query<{ m: number; copy_ms: number | null; aired_ms: number | null; late_ms: number | null }>(
-    `SELECT DISTINCT t.runtime_ms AS m, t.copy_ms, t.aired_ms, t.late_ms FROM live_results r JOIN live_result_taps t ON t.result_id = r.id
+  const { rows } = await pool.query<{ m: number; copy_ms: number | null; aired_ms: number | null; late_ms: number | null; show_ms: number | null }>(
+    `SELECT DISTINCT t.runtime_ms AS m, t.copy_ms, t.aired_ms, t.late_ms, t.show_ms FROM live_results r JOIN live_result_taps t ON t.result_id = r.id
       WHERE r.season_id = $1 AND r.episode = $2 AND t.taken_back_at IS NULL`,
     [seasonId, n]
   );

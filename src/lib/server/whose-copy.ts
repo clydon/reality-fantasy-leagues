@@ -1,12 +1,13 @@
 import { MAX_RUNTIME_MS } from "@/lib/game/watch-along";
-import { copyOf, placeFor, type Stamp, type Where } from "@/lib/game/two-copies";
+import { copyOf, lateAt, placeFor, type Stamp, type Where } from "@/lib/game/two-copies";
 import { isUuid } from "./auth-helpers";
 import { pool } from "./db";
 
 // What a phone says of its copy of an episode, with everything it reads and writes on it (note 1208; the rule is lib/game/two-copies.ts; kept by
 // migration 0562): `copy`, how long theirs is (ms), where they've said; on the airing itself `lag`, how far behind it they are (ms), or `live` alone,
 // watching it together, where nobody's said how far. With none of it, nothing's known, and everything goes by its minute. And what's unsure of their clock (tv-clock.ts):
-// `hold`, how much later than it says everybody else's things should come, and `late`, how much further on than it says they could be.
+// `hold`, how much later than it says everybody else's things should come, and `late`, how much further on than it says they could be; with `show`, the most of the show itself somebody who skips the
+// ads can have seen.
 
 export interface SaysCopy {
   copy?: unknown;
@@ -14,6 +15,7 @@ export interface SaysCopy {
   live?: unknown;
   hold?: unknown;
   late?: unknown;
+  show?: unknown;
   /** The night's session they're in: one clock for everybody in it, whatever each has said of a copy. */
   mate?: unknown;
 }
@@ -23,9 +25,9 @@ export interface Airing {
   slot: number;
   dayOnly: boolean;
 }
-/** A moment's copy, as the tables have it: copy_ms, aired_ms and late_ms. */
-export type Kept = Required<Pick<Stamp, "copy" | "aired" | "late">>;
-export const NOT_KNOWN: Kept = { copy: null, aired: null, late: null };
+/** A moment's copy, as the tables have it: copy_ms, aired_ms, late_ms and show_ms. */
+export type Kept = Required<Pick<Stamp, "copy" | "aired" | "late" | "show">>;
+export const NOT_KNOWN: Kept = { copy: null, aired: null, late: null, show: null };
 
 const num = (v: unknown): number | null => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) || Number(v) < 0 ? null : Number(v));
 /** As a page's address has it. */
@@ -39,8 +41,9 @@ const airedAt = (lag: number, a: Airing, ago: number) => (a.aired === null || a.
 export function keptOf(q: SaysCopy, at: number, a: Airing, ago = 0): Kept {
   const lag = num(q.lag) ?? (q.live ? 0 : null);
   const aired = lag === null ? null : airedAt(lag, a, ago);
-  const late = sureOf(q.late, a.slot) || null;
-  return aired === null ? { copy: copyOf(q.copy, a.slot), aired: null, late } : { copy: null, aired: Math.min(aired, Math.max(at, a.slot), MAX_RUNTIME_MS), late };
+  const show = lag === null && at < a.slot ? num(q.show) : null;
+  const late = Math.floor(lateAt(sureOf(q.late, a.slot), at, show === null ? null : airedAt(0, a, ago))) || null;
+  return aired === null ? { copy: copyOf(q.copy, a.slot), aired: null, late, show: show === null ? null : Math.min(Math.floor(show), a.slot) } : { copy: null, aired: Math.min(aired, Math.max(at, a.slot), MAX_RUNTIME_MS), late, show: null };
 }
 /** Who's reading, and from where. */
 export function whereOf(q: SaysCopy, at: number, a: Airing, ago = 0): Where {
@@ -70,4 +73,4 @@ export const placeOn = (r: Reader, t: Stamp, by: string | null, when: string | D
   by === r.me || (by && r.beside?.people.has(by) && new Date(when).getTime() >= r.beside.since) ? t.at : placeFor(t, r);
 
 /** A row's own columns, as a moment. */
-export const stampOf = (at: number, r: { copy_ms: number | null; aired_ms: number | null; late_ms: number | null }): Stamp => ({ at, copy: r.copy_ms, aired: r.aired_ms, late: r.late_ms });
+export const stampOf = (at: number, r: { copy_ms: number | null; aired_ms: number | null; late_ms: number | null; show_ms: number | null }): Stamp => ({ at, copy: r.copy_ms, aired: r.aired_ms, late: r.late_ms, show: r.show_ms });

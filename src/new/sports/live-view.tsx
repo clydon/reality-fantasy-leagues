@@ -958,8 +958,9 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
     );
   // The last thing there was: what they'll see on their television as they put it back there.
   const lastSeen = [...seenPlays].reverse().find((p) => !p.final && p.text && !isStop(p));
-  // (In the talk's words for it, where it has them.)
-  const lastTold = told.find((t) => t.play.id === lastSeen?.id);
+  // (In our own words for it, where there are some. Football's own are for a scorer: "B.Purdy pass incomplete short middle to M.Evans".)
+  const isLast = (t: ToldPlay) => t.play.id === lastSeen?.id, lastTold = told.find(isLast) ?? toldPlays(league, seenPlays, sides).find(isLast);
+  const lastWords = lastTold ? spoken(lastTold) : lastSeen && sportId !== "football" ? playWords(lastSeen.text) : undefined;
 
   return (
     <ShirtsContext value={shirts}>
@@ -974,7 +975,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
             by={null}
             time={corner || "The start"}
             word={stand ? "Put your TV at" : "Paused"}
-            under={lastSeen ? (lastTold ? spoken(lastTold) : playWords(lastSeen.text)) : undefined}
+            under={lastWords}
             onSet={stand ? undefined : openTv}
             onGo={() => {
               setStand(null);

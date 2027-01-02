@@ -2,7 +2,7 @@
 // "Any ads in it?", and how long it says the episode is. Ours is a guess at theirs. Late is safe and early is a spoiler, so whatever isn't known is taken as the later of what it could be: for whoever's reading as little as they
 // can have seen, for whoever's just said something as much. In ms throughout. Pure: tests/tv-clock.test.js, and scripts/dev-test/tv-clock-nights.js has ten thousand evenings of it.
 
-import { airedWithAds, copyTooShort, guessCopyMs } from "./watch-along";
+import { airedWithAds, copyTooShort, guessCopyMs, holdMs } from "./watch-along";
 
 /** `stream`: none in it, or none they see. `ads`: some they have to sit through. `rec`: some they can skip. `live`: the airing itself. */
 export type Copy = "live" | "stream" | "ads" | "rec";
@@ -100,19 +100,29 @@ export const spotAt = (told: number): Spot => ({ told, taps: [], back: 0, soon: 
 /** How much later than their number says anybody else's things come. */
 export const holdOf = (r: Reading, s: Spot): number => r.hold + (r.pace < 1 ? Math.round(s.slowed * 1.5) : 0) + Math.min(4, r.skips ? s.taps.length : 0) * A_TAP;
 /** A break's only about as long as we'd say: what each Skipped ads leaves unsure. */
-const A_TAP = 15 * SEC;
+const A_TAP = 20 * SEC;
 /** And how much further on than their number says they could be: the ads we've counted that weren't there, or the breaks they've skipped and not said so. What they say is kept as late as that for everybody else. */
 export function furtherBy(r: Reading, s: Spot, n: number): number {
   const since = ranOn(s, n);
   if (r.pace < 1) return s.back + Math.round(since * (1 / r.pace - 1));
   if (!r.skips) return s.back;
-  // (So much of the show has had so many ads in it, as a rule. A break can have come straight away, and by the middle of an evening they can be some minutes ahead of the rule.)
-  const show = Math.max(0, since - s.taps.length * jumpOf(r));
-  return s.back + Math.max(0, Math.round((show * (ADS_OF / (1 - ADS_OF)) + 4 * MIN + Math.min(3 * MIN, show / 10)) * r.ads) - s.taps.length * r.rest);
+  // (So much of the show has had so many ads in it, as a rule. A break can have come straight away, and by the middle of an evening they can be some minutes ahead of the rule. Put in by hand, it can be a long one as they let go.)
+  const show = ranFor(r, s, n);
+  return s.back + Math.max(0, Math.round((show * (ADS_OF / (1 - ADS_OF)) + (s.told ? 5 : 4) * MIN + Math.min(3 * MIN, show / 10)) * r.ads) - s.taps.length * r.rest);
 }
 const ranOn = (s: Spot, n: number) => Math.max(0, n + s.back - s.told);
 /** What Skipped ads puts it on by: the break, less the half minute it takes to get past one, which our clock ran through. */
 const jumpOf = (r: Reading) => Math.max(10 * SEC, r.rest - 30 * SEC);
+/** How long ours has run since they last told us, what Skipped ads put on it aside. */
+const ranFor = (r: Reading, s: Spot, n: number) => Math.max(0, ranOn(s, n) - s.taps.length * jumpOf(r));
+/** The most of the show itself somebody who skips the ads can have seen: where they were, and as long as ours has run since. Nobody gets through it faster than it plays, whatever they've skipped and whether they've said so or
+ *  not, so this is known to half a minute a break when which breaks they've been through isn't. Where they told us of is a number with the ads in it: as far into the show as that can be, since the first part's the longest. Null: it
+ *  isn't a copy they skip on. */
+export function shownBy(r: Reading, s: Spot, n: number, e: Length): number | null {
+  if (!r.skips || n >= r.end) return null;
+  const from = r.ads >= 1 && e.length < e.aired ? Math.min(s.told, Math.round(s.told * (1 - ADS_OF)) + holdMs(e.aired) + MIN) : s.told;
+  return from + ranFor(r, s, n);
+}
 
 /* ---- Skipped ads ---- */
 /** They've been past a break our clock sat through: on by its length. Never past the night's whole total; and again within four minutes only if that many ads could have gone by, since somebody

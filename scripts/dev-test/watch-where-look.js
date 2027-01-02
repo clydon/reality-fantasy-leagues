@@ -3,8 +3,9 @@
 //
 //   BASE=http://localhost:3079 node scripts/dev-test/watch-where-look.js [--out=.ui-atlas/watch-where] [--widths=412,390,360] [--height=760] [--look] [--only=start,paused] [--cast=<file of pictures>]
 //
-//   sam, Episode 4 on his own copy: start start-open start-typing start-slip start-part | first late rec-twice where where-past paused asleep asleep-where gone ended
+//   sam, Episode 4 on his own copy, with 5 out too: start start-seen start-seen-more start-open start-typing start-slip start-part | first late rec-twice where where-past paused asleep asleep-where gone ended
 //   and scoring at its foot (src/new/watch/score.tsx): card scored any them again name phrase rec-right
+//   alex, Episode 6 to come: soon-start days-off (three days) soon (three hours)
 //   alex, Episode 6 on the air: start-live live where-live live-moved live-late
 //   sam with 2, 6 and 12 in it, and alex's start with 1, 2 and 10 games that lock as he does (both put into what the app reads, so nobody's made for it):
 //     people-2-start people-2 people-2-who people-2-paused, people-6…, people-12…, games-1 games-2 games-10
@@ -138,6 +139,18 @@ async function main() {
     await p.unrouteAll({ behavior: "ignoreErrors" });
     await go(4);
     await look(p, "start");
+    // Two episodes out: two ways on under Start, and more than this one is said in the ask.
+    if (wants("start-seen", "start-seen-more")) {
+      ok((await seen("[data-start-foot] button").count()) === 3, "two ways on under Start, two episodes out", await seen("[data-start-foot]").innerText());
+      await tap('[data-start="seen"]', 900);
+      await look(p, "start-seen");
+      await tap("[data-step-guard-pick]", 700);
+      ok(await seen("[data-step-picker]").count(), "more than that opens the picker");
+      await look(p, "start-seen-more");
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(600);
+      await go(4);
+    }
     if (wants("start-open", "start-typing", "start-slip")) {
       await tap("[data-length]");
       await look(p, "start-open");
@@ -280,6 +293,20 @@ async function main() {
       ok(/Clock moved on/.test(await says("[data-clock-on]")), "and its line says so");
       await tap("[data-undo]", 2000);
       ok((await clock()) < from + MIN, "one Undo takes back both", [(await clock()) / MIN]);
+    }
+    if (wants("soon", "soon-start", "days-off")) {
+      // Episode 6, three days off; then three hours.
+      const alex = await person("alex");
+      await alex.go(6);
+      await look(alex.p, "soon-start");
+      await alex.tap("[data-start=soon]", 1500);
+      ok(/airs/.test(await alex.seen("[data-watch-early]").innerText()) && (await alex.seen("[data-airs]").count()) === 1, "days off, it says the day it airs", await alex.seen("[data-watch-early]").innerText());
+      await look(alex.p, "days-off");
+      await pool.query(`UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) + interval '3 hours')::date - 35, air_time = ((now() AT TIME ZONE air_tz) + interval '3 hours')::time WHERE id = $1`, [fx.seasonId]);
+      await alex.go(6);
+      if (await alex.seen("[data-start=soon]").count()) await alex.tap("[data-start=soon]", 1500);
+      ok(!(await alex.seen("[data-airs]").count()), "three hours off, it counts down", await alex.seen("[data-watch-early]").innerText());
+      await look(alex.p, "soon");
     }
     const games = [1, 2, 10].filter((n) => wants(`games-${n}`));
     if (!games.length && !wants("start-live", "live", "where-live", "live-moved", "live-late")) return;

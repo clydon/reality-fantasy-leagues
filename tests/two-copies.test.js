@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const { createJiti } = require("jiti");
 const jiti = createJiti(__filename, { alias: { "@": path.join(__dirname, "../src") } });
-const { placeFor, latestOf, copyOf, nearFor, joinAt, sureAt } = jiti("../src/lib/game/two-copies.ts");
+const { placeFor, latestOf, copyOf, nearFor, joinAt, sureAt, lateAt } = jiti("../src/lib/game/two-copies.ts");
 const { guessCopyMs, placeAt } = jiti("../src/lib/game/watch-along.ts");
 
 const MIN = 60_000;
@@ -119,6 +119,28 @@ test("what's unsure of either clock: as far on as whoever spoke could be, and th
   assert.equal(placeFor({ at: at(24), copy: at(46) }, { ...none, hold: at(2) }), at(26));
   assert.equal(placeFor({ at: at(24), copy: at(46) }, { ...none, at: SLOT, hold: at(2) }), at(24), "finished, there's nothing to wait for");
   assert.equal(nearFor({ at: at(24), copy: at(46), late: at(4) }, { ...none, hold: at(2) }), at(24), "and how far apart they are is where they say");
+});
+
+test("somebody skipping the ads in a recording: how much of the show they've seen is a stream's own minute", () => {
+  const none = v({ copy: at(46) }), rec = v({ copy: SLOT });
+  // Half an hour of watching, and nobody knows which breaks they've been through: up to 46 on a recording, and half an hour on a stream with none.
+  const said = { at: at(30), copy: SLOT, late: at(16) };
+  assert.ok(placeFor(said, none) > at(38), "by the airing alone it's a good while after");
+  assert.equal(placeFor({ ...said, show: at(30) }, none), at(30));
+  assert.equal(placeFor({ ...said, show: at(30) }, { ...none, hold: at(2) }), at(32), "with what's unsure of whoever's reading on top");
+  assert.equal(placeFor({ ...said, show: at(30) }, v({ copy: at(52) })), at(35), "a copy five minutes longer than the show should be: all of that may be before it");
+  assert.equal(placeFor({ ...said, show: at(30) }, rec), at(46), "a recording's own clock has the ads in it, so it's as far on as they could be");
+  // And how far apart they are is by what they've both seen of it, whether they've said they skipped them or not.
+  for (const n of [30, 38]) assert.equal(nearFor({ at: at(n), copy: SLOT, show: at(28) }, v({ at: at(30), copy: at(46) })), at(28));
+  assert.equal(nearFor({ at: at(28), copy: at(46) }, v({ at: at(33), copy: SLOT, show: at(30) })), at(31));
+});
+
+test("a recording's never ahead of it being on", () => {
+  assert.equal(lateAt(at(9), at(30), at(70)), at(9), "aired long ago: what's unsure is what it was");
+  assert.equal(lateAt(at(9), at(30), at(34)), at(4));
+  assert.equal(lateAt(at(9), at(30), at(29)), 0, "caught up with it");
+  assert.equal(lateAt(at(9), at(30), at(20)), at(9), "on something that was out before it aired");
+  assert.equal(lateAt(at(9), at(30), null), at(9));
 });
 
 test("how far apart two people are goes by the airing", () => {
