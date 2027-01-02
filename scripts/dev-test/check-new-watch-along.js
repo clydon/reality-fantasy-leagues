@@ -1219,6 +1219,8 @@ const MIN = 60_000;
       const soloSeason = await sp.locator("[data-door]").first().getAttribute("data-door");
       await watchIt.click();
       await sp.locator(`${layer} [data-watch-start]`).waitFor({ timeout: 20_000 });
+      // (Which way in fits is known once the episode's own read is in.)
+      await sp.locator('[data-start="stream"]').waitFor({ timeout: 20_000 }).catch(() => {});
       check(sp.url().includes(`/show/${soloSeason}/tonight`) && (await sp.locator('[data-start="stream"]').count()) === 1 && !/couch/i.test(await sp.locator("[data-watch-start]").innerText()), "it opens the show's watch along, and says nothing of a couch (there's none)", `${sp.url()} ${soloSeason} ${await sp.locator('[data-start]').evaluateAll((b) => b.map((x) => x.dataset.start).join())}`);
       await started(sp, sp.locator('[data-start="stream"]'));
       check(await until(async () => /Just you/.test(await sp.locator(layer).innerText())), "alone: what you say stays yours");
