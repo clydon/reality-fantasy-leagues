@@ -26,14 +26,29 @@ fi
 # The numbers behind the next eight days' games at /play (scripts/play/numbers.js): from ESPN, half a minute the first time and a few seconds after. Without
 # them there's no chart button, and nothing else is any different.
 node scripts/play/numbers.js --out="$work/numbers" || { echo "no numbers for /play in this one: ESPN didn't answer"; mkdir -p "$work/numbers"; }
+# The types first, on their own: fifteen seconds (TypeScript 7), and the build inside doesn't check them again. TYPES_CHECKED=1 from whoever calls this says
+# they've just been checked on this commit. Without TypeScript 7 on this machine, the build checks them itself, as it always did.
+if [ "${TYPES_CHECKED:-}" != 1 ] && [ -z "$(git status --porcelain --untracked-files=no -- src scripts tests)" ] && bash scripts/server/types.sh --have; then
+  bash scripts/server/types.sh || exit 1
+  TYPES_CHECKED=1
+fi
+# What a build can use again: the packages npm has fetched, and Turbopack's own work (.next/cache, which Next starts warm from). Two builds at once don't
+# share the second: the later one starts from nothing. BUILD_CACHE=no starts from nothing too.
+kept=(); if [ "${BUILD_CACHE:-}" != no ]; then
+  kept=(-v "gys-npm-$arch:/root/.npm")
+  [ -z "$(docker ps -q --filter "volume=gys-next-$arch")" ] && kept+=(-v "gys-next-$arch:/app/.next/cache")
+fi
 # Docker on Windows wants a Windows path for the folder it shares.
 host_work="$work"; command -v cygpath >/dev/null && host_work="$(cygpath -w "$work")"
-MSYS_NO_PATHCONV=1 docker run --rm --platform "$platform" -v "$host_work:/work" \
+MSYS_NO_PATHCONV=1 docker run --rm --platform "$platform" -v "$host_work:/work" "${kept[@]}" -e TYPES_CHECKED="${TYPES_CHECKED:-}" \
   -e NEXT_OUTPUT=standalone -e NEXT_TELEMETRY_DISABLED=1 node:24-bookworm bash -ec '
   mkdir -p /app && tar -xzf /work/src.tgz -C /app && cd /app
   [ -f /work/build.env ] && cp /work/build.env .env.production.local
-  npm ci --no-audit --no-fund --loglevel=error
+  t() { echo "[$(date +%T)] $1"; }; t "packages"
+  npm ci --no-audit --no-fund --loglevel=error --prefer-offline
+  t "build"
   npx next build
+  t "built"
   rm -f .env.production.local
   s=.next/standalone
   find "$s" -maxdepth 1 -name ".env*" -delete
