@@ -746,6 +746,8 @@ function Beats({
   // "Your night" before the games' own slides, with two of them or more (a sport's week has its own order). At a season's end each game's
   // winner slide says how it ended and the last one adds them up, so it's there only while some game goes on.
   const over = new Set(podiums.map((p) => p.leagueId));
+  // (With more than one of them, one nobody scored in is a row at the end and no page of its own.)
+  const winners = podiums.length > 1 ? podiums.filter((p) => !p.none) : podiums;
   const slides = !r || !hasSlides(r) ? [] : r.slides!.filter((s) => !nightIds.has(s.leagueId) && !open.includes(s.leagueId) && (s.table || s.lineup || s.game));
   const asked = (r?.slides ?? []).filter((s) => open.includes(s.leagueId) && saidOn(s).length > 0);
   const lines = league ? [] : nightLines(slides);
@@ -786,7 +788,7 @@ function Beats({
       ? [
           ...(nights.length ? [{ key: "nights", node: <NightBeat r={{ ...r, nights }} episode={episodeName} /> }] : []),
           ...turns,
-          ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
+          ...winners.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
           ...(inAll.length ? [{ key: "together", node: <YourNight run lines={inAll} title={`Episodes ${together!.from} to ${n}`} onOpen={null} /> }] : []),
           ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} ended={podiums[0].ep(n)} all={allGames} /> }] : []),
           ...asked.map((s) => ({ key: `asked-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} open /> })),
@@ -806,7 +808,7 @@ function Beats({
               }),
               ...onceEach(r.predictions).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // Games that end here: a winner's slide a game (every kind), then all of them in one when there's more than one.
-              ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
+              ...winners.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
               ...(inAll.length ? [{ key: "together", node: <YourNight run lines={inAll} title={`Episodes ${together!.from} to ${n}`} onOpen={null} /> }] : []),
               ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} ended={podiums[0].ep(n)} all={allGames} /> }] : []),
               ...asked.map((s) => ({ key: `asked-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} open /> })),

@@ -118,6 +118,8 @@ test("a secret role is said once it's out: who, and what it paid", () => {
   const of = (holders, you) => wonStory(game({ nights, you, roles: { name: "Traitor", holders } }), [], W).secret;
   assert.deepEqual(of([{ playerId: "bo", points: 14 }], "ann"), { words: "Bo was the Traitor · it paid 14 points", who: ["bo"] });
   assert.equal(of([{ playerId: "ann", points: 0 }], "ann").words, "You were the Traitor · it paid nothing");
+  const two = (a, b) => of([{ playerId: "ann", points: a }, { playerId: "bo", points: b }], "ann").words;
+  assert.deepEqual([two(10, 10), two(10, 4), two(1, 1), two(0, 0)], ["You and Bo were the Traitors · it paid 10 points each", "You and Bo were the Traitors · it paid 10 and 4 points", "You and Bo were the Traitors · it paid 1 point each", "You and Bo were the Traitors · it paid nothing"]);
   assert.equal(wonStory(game({ nights }), [], W).secret, undefined);
 });
 
