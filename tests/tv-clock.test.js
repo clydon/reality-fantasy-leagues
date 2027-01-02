@@ -7,6 +7,7 @@ const path = require("path");
 const { createJiti } = require("jiti");
 const jiti = createJiti(__filename, { alias: { "@": path.join(__dirname, "../src") } });
 const C = jiti("../src/lib/game/tv-clock.ts");
+const W = jiti("../src/lib/game/watch-along.ts");
 
 const SEC = 1000, MIN = 60_000, HR = 60 * MIN;
 const SHOW = C.lengthFor(90 * MIN, "CBS"); // 90 minutes on, about 70 without its ads
@@ -130,6 +131,51 @@ test("and by Too soon?, twice in one episode", () => {
   const none = C.reading("stream", null, SHOW);
   const a = C.tooSoon(none, C.spotAt(0), 30 * MIN), b = C.tooSoon(none, a.spot, a.n);
   assert.deepEqual([b.n, b.counts, C.furtherBy(none, b.spot, b.n)], [29 * MIN, false, MIN], "anybody else goes back, and may be as far on as they were");
+});
+
+test("Too late?: none in theirs, and what comes by the airing's clock a minute closer each time, as far as is likely", () => {
+  const slot = 90 * MIN, copy = 69 * MIN, n = 30 * MIN, far = (s, at = n, c = copy) => W.broadcastAt(at, slot, c, s.by) / MIN;
+  const late = (s, at = n) => Math.round(C.lateBy(s, at, slot, copy) / MIN);
+  assert.equal(late(C.spotAt(0)), 5);
+  let s = C.spotAt(0);
+  const went = [];
+  for (let was = far(s); ; was = far(s)) {
+    const next = C.tooLate(s, n, slot, copy);
+    if (!next) break;
+    assert.ok(far(next) - was > 0.99 && far(next) - was < 2.01, "two minutes at the most");
+    went.push(late((s = next)));
+  }
+  assert.deepEqual(went, [3, 1, 0, -1, -2], "two taps and it's about there; two minutes past the ads spread evenly over it, and there it stops");
+  // Kept for the rest of it: so many are behind them, and it never goes back to what it was, or backwards.
+  const four = [1, 2].reduce((x) => C.tooLate(x, n, slot, copy), C.spotAt(0));
+  for (let at = n, was = 0; at <= copy; at += 15 * SEC) {
+    assert.ok(far(four, at) >= far(C.spotAt(0), at) && far(four, at) >= was && far(four, at) - at / MIN >= four.by.ads / MIN - 1e-6, `at ${at / MIN}`);
+    was = far(four, at);
+  }
+  assert.ok(far(four, 36 * MIN) - far(C.spotAt(0), 36 * MIN) > 2, "six minutes on it's still closer");
+  assert.equal(far(four, 20 * MIN), far(C.spotAt(0), 20 * MIN), "wound back to before they said so, it isn't known");
+  // There and back.
+  for (let at = 0; at <= copy; at += 15 * SEC) assert.ok(W.copyAt(W.broadcastAt(at, slot, copy, four.by), slot, copy, four.by) <= at + 2, `back to ${at / MIN}`);
+  // Something early: that minute goes back first, a minute at a time, and then there's none of it left.
+  let b = four, times = 0;
+  for (let next = C.laterAgain(b, n, slot, copy); next; next = C.laterAgain(b, n, slot, copy)) {
+    assert.ok(far(next) < far(b));
+    b = next;
+    times++;
+  }
+  assert.deepEqual([times, b.by, far(b)], [4, undefined, far(C.spotAt(0))]);
+  // Their number put further on is so many fewer ads behind them; put back, it's only ever later.
+  const none = C.reading("stream", 69 * MIN, SHOW);
+  assert.equal(C.putAt(none, four, n, n + 2 * MIN).spot.by.ads, four.by.ads - 2 * MIN);
+  assert.equal(C.putAt(none, four, n, n + 20 * MIN).spot.by, undefined);
+  assert.deepEqual(C.putAt(none, four, n, n - 2 * MIN).spot.by, four.by);
+});
+test("Too late? is only where something's held: not in the first minutes, and not for a copy with the ads in it or whose channel has none", () => {
+  const ask = (n, copy, slot = 90 * MIN) => C.tooLate(C.spotAt(0), n * MIN, slot, copy);
+  assert.equal(ask(2, 69 * MIN), null);
+  assert.ok(ask(6, 69 * MIN));
+  assert.deepEqual([ask(40, null), ask(40, 90 * MIN), C.lateBy(C.spotAt(0), 40 * MIN, 90 * MIN, 90 * MIN)], [null, null, null]);
+  assert.equal(C.tooLate(C.spotAt(0), 67 * MIN, 90 * MIN, 69 * MIN), null, "nor as it ends, when it's caught up by itself");
 });
 
 test("the answer said again: never further on", () => {

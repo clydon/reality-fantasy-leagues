@@ -232,25 +232,37 @@ function adsToCome(left: number): number {
   return (whole + Math.min(1, ((many - whole) * APART) / STEP)) * LONGEST + SPARE;
 }
 
+/** What they've told us of the ads by Too late? (tv-clock.ts): at this minute of theirs, at least this many had been by (ms). */
+export interface AdsBy {
+  at: number;
+  ads: number;
+}
+/** From there on that many are behind them, and the rest are spread over what's left of it, held back again: there can be a quarter of an hour to the next break. As safe as the whole hold is (ads-hold.js): what they gave,
+ *  kept whole for the rest of the evening, was over a minute early in half of them. */
+const restHoldMs = (slotMs: number) => crowdHoldMs(slotMs) - 2 * 60_000;
+/** The rest of them, to a minute of what's left of it. */
+const restOf = (slotMs: number, copyMs: number, by: AdsBy) => Math.max(0, slotMs - copyMs - by.ads) / Math.max(1, copyMs - by.at);
+
 /** How far into the broadcast (ads and all) someone `at` ms into their copy surely is; `copyMs` null: their copy has the ads. */
-export function broadcastAt(at: number, slotMs: number, copyMs: number | null): number {
+export function broadcastAt(at: number, slotMs: number, copyMs: number | null, by: AdsBy | null = null): number {
   if (!stretches(slotMs, copyMs)) return at;
   const even = Math.floor((at * slotMs) / copyMs - crowdHoldMs(slotMs));
-  if (copyMs === guessCopyMs(slotMs)) return Math.max(at, even);
+  const told = by && at >= by.at ? at + by.ads + Math.max(0, Math.floor((at - by.at) * restOf(slotMs, copyMs, by) - restHoldMs(slotMs))) : at;
+  if (copyMs === guessCopyMs(slotMs)) return Math.max(at, even, told);
   // (Past their end is past the airing's.)
-  return Math.max(at, even, Math.floor(at + (slotMs - copyMs) - adsToCome(copyMs - at)));
+  return Math.max(at, even, told, Math.floor(at + (slotMs - copyMs) - adsToCome(copyMs - at)));
 }
 
 /** The other way: where in their copy a broadcast moment falls (never past where broadcastAt let it in). */
-export function copyAt(aired: number, slotMs: number, copyMs: number | null): number {
+export function copyAt(aired: number, slotMs: number, copyMs: number | null, by: AdsBy | null = null): number {
   if (!stretches(slotMs, copyMs)) return aired;
   const even = Math.min(aired, Math.floor(((aired + crowdHoldMs(slotMs)) * copyMs) / slotMs));
-  if (copyMs === guessCopyMs(slotMs) || even <= 0) return even;
+  if ((copyMs === guessCopyMs(slotMs) && !by) || even <= 0) return even;
   // The first moment of theirs that's as far on: broadcastAt only ever goes up.
   let [low, high] = [0, Math.ceil(even) + 1];
   while (low < high) {
     const mid = (low + high) >> 1;
-    if (broadcastAt(mid, slotMs, copyMs) >= aired) high = mid;
+    if (broadcastAt(mid, slotMs, copyMs, by) >= aired) high = mid;
     else low = mid + 1;
   }
   return Math.min(even, low);

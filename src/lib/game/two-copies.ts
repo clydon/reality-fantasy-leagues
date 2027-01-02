@@ -6,7 +6,7 @@
 // could be, and whoever's reading as little as they could be. Two on the same kind of copy go by the minute, as they always have. Pure
 // (tests/two-copies.test.js); `placeSql` is the same rule where only the database counts (scripts/dev-test/check-two-copies.js holds them together).
 
-import { copyTooShort, guessCopyMs, holdMs } from "./watch-along";
+import { copyTooShort, guessCopyMs, holdMs, type AdsBy } from "./watch-along";
 
 /** A moment as it was kept: where its writer's own clock was, and what's known of their copy. */
 export interface Stamp {
@@ -28,6 +28,8 @@ export interface Where extends Stamp {
   slot: number;
   /** What's unsure of their own clock (tv-clock.ts holdOf): everybody else's things come that much later. */
   hold?: number;
+  /** How many of the airing's ads are behind them, as they've told us of a copy with none (tv-clock.ts tooLate). */
+  by?: AdsBy | null;
 }
 
 /** About the same copy: an intro cut, a player that rounds. */
@@ -36,7 +38,8 @@ const SAME_MS = 90_000;
 const SHORTEST = 0.7;
 
 /** How far the ads can be from evenly spread: Reddit's hold (watch-along.ts), and a minute more, since a friend's word waits half a minute where a comment waits one. */
-const waitMs = (slot: number) => holdMs(slot) + 60_000;
+const MORE = 60_000;
+const waitMs = (slot: number) => holdMs(slot) + MORE;
 
 /** What a phone says its copy is, as it's kept: none where it says nothing (or a slip); never longer than the airing. */
 export function copyOf(v: unknown, slot: number): number | null {
@@ -77,7 +80,9 @@ function placed(t: Stamp, v: Where): number {
   if (!noAds(v, slot)) return latestOf(t, slot);
   if (noAds(t, slot)) return t.at >= slot ? t.at : t.at + longerBy(v.copy, t.copy);
   const aired = latestOf(t, slot);
-  const by = Math.min(aired, Math.floor(((aired + waitMs(slot)) * v.copy) / slot));
+  const spread = Math.min(aired, Math.floor(((aired + waitMs(slot)) * v.copy) / slot));
+  // (So many ads were behind them by then, they've said: and no more than those are counted on, till the spread has caught up with it.)
+  const by = v.by ? Math.min(spread, Math.max(v.by.at, aired + MORE - v.by.ads)) : spread;
   // (Theirs has no ads in it: how much of the show somebody's seen is its minute, wherever the ads they skipped were.)
   return t.show == null ? by : Math.min(by, t.show + longerBy(v.copy, guessCopyMs(slot)));
 }
@@ -127,5 +132,5 @@ function placedSql(v: Where, c: { at: string; copy: string; aired: string; show:
   if (!noAds(v, v.slot)) return `(CASE ${unknown} ELSE ${latest} END)`;
   const mine = n(v.copy);
   return `(CASE ${unknown} WHEN ${c.aired} IS NULL AND ${c.copy} < ${slot} THEN ${c.at} + CASE WHEN ${c.at} >= ${slot} OR ${mine} - ${c.copy} <= ${SAME_MS} THEN 0 ELSE ${mine} - ${c.copy} END
-    ELSE LEAST(${latest}, floor(((${latest}) + ${hold})::float8 * ${mine} / ${slot})::int, ${c.show} + ${n(longerBy(v.copy, guessCopyMs(v.slot)))}) END)`;
+    ELSE LEAST(${latest}, floor(((${latest}) + ${hold})::float8 * ${mine} / ${slot})::int, ${v.by ? `GREATEST(${n(v.by.at)}, (${latest}) + ${MORE} - ${n(v.by.ads)}), ` : ""}${c.show} + ${n(longerBy(v.copy, guessCopyMs(v.slot)))}) END)`;
 }

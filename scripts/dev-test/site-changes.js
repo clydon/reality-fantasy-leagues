@@ -88,6 +88,7 @@ async function main() {
     await p.keyboard.press("Enter");
     const there = await p.locator("[data-watch-along]").getByText(words).first().waitFor({ timeout: 10_000 }).then(() => true, () => false);
     ok(there, `${release} ${who}: what's said is there`);
+    await p.waitForTimeout(3000);
     const { rows } = await pool.query(`SELECT 1 FROM watch_reactions WHERE text = $1`, [words]);
     ok(rows.length === 1, `${release} ${who}: and kept once`, String(rows.length));
   }

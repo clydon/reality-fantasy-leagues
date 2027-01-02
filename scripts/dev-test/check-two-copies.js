@@ -354,12 +354,12 @@ const SAID_NOTHING = "never said";
     const stamps = [];
     for (let m = 0; m <= 91; m += 3.5) for (const o of [{}, { copy: SLOT }, { copy: air.len }, { copy: guess }, { copy: air.len - 4 * MIN }, { aired: Math.round(m * 1.2 * MIN) }, { late: 7 * MIN }, { copy: guess, late: 3 * MIN }, { copy: SLOT, late: 12 * MIN }, { copy: SLOT, late: 12 * MIN, show: Math.round(m * 0.8 * MIN) }, { copy: SLOT, show: Math.round(m * 0.5 * MIN) }, { aired: Math.round(m * 1.1 * MIN), late: MIN }]) stamps.push({ at: Math.round(m * MIN) + 7, copy: null, aired: null, late: null, show: null, ...o });
     let apart = 0;
-    for (const v of [{}, { copy: SLOT }, { copy: air.len }, { copy: guess }, { copy: air.len - 4 * MIN }, { aired: 50 * MIN }, { copy: guess, hold: 105_000 }, { copy: SLOT, hold: 45_000 }, { at: SLOT, copy: SLOT, hold: 45_000 }]) {
+    for (const v of [{}, { copy: SLOT }, { copy: air.len }, { copy: guess }, { copy: air.len - 4 * MIN }, { aired: 50 * MIN }, { copy: guess, hold: 105_000 }, { copy: SLOT, hold: 45_000 }, { at: SLOT, copy: SLOT, hold: 45_000 }, { copy: guess, by: { at: 25 * MIN, ads: 8 * MIN } }, { copy: air.len, by: { at: 38 * MIN + 5, ads: 12 * MIN + 7 } }]) {
       const reader = { at: 40 * MIN, copy: null, aired: null, slot: SLOT, ...v };
       const { rows } = await pool.query(`SELECT ${T.placeSql(reader, { at: "t.a", copy: "t.c", aired: "t.r", late: "t.l", show: "t.s" })} AS p FROM unnest($1::int[], $2::int[], $3::int[], $4::int[], $5::int[]) WITH ORDINALITY t(a, c, r, l, s, o) ORDER BY t.o`, [stamps.map((x) => x.at), stamps.map((x) => x.copy), stamps.map((x) => x.aired), stamps.map((x) => x.late), stamps.map((x) => x.show)]);
       apart += rows.filter((r, i) => Number(r.p) !== T.placeFor(stamps[i], reader)).length;
     }
-    check(!apart, `the database's own count of the rule is the rule, ${stamps.length * 9} ways`, `${apart} differ`);
+    check(!apart, `the database's own count of the rule is the rule, ${stamps.length * 11} ways`, `${apart} differ`);
   } finally {
     ahead = 0;
     await clear();

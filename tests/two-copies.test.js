@@ -14,6 +14,16 @@ const SLOT = 60 * MIN;
 const at = (m) => Math.round(m * MIN);
 const v = (o) => ({ at: 0, copy: null, aired: null, slot: SLOT, ...o });
 
+test("told us how many of the ads are behind them: what somebody on the airing said has gone by sooner, and never by more than that many", () => {
+  const live = { at: at(30), aired: at(30) }, none = { at: at(25), copy: at(44) };
+  assert.equal(placeFor(live, v(none)), at((37 * 44) / 60), "the ads spread over it, and seven minutes");
+  assert.equal(placeFor(live, v({ ...none, by: { at: at(20), ads: at(6) } })), at(25), "six of them behind, and a minute: 30 on the airing is 24 of theirs");
+  assert.equal(placeFor(live, v({ ...none, by: { at: at(26), ads: at(6) } })), at(26), "said at 26: from then on, and not before");
+  assert.equal(placeFor(live, v({ ...none, by: { at: at(20), ads: at(1) } })), placeFor(live, v(none)), "never later than it was");
+  for (const t of [{ at: at(24), copy: at(44) }, { at: at(24), copy: guessCopyMs(SLOT) }]) assert.equal(placeFor(t, v({ ...none, by: { at: at(20), ads: at(6) } })), at(24), "one like their own goes by the minute");
+  assert.equal(placeFor(live, v({ at: at(40), copy: SLOT, by: { at: at(20), ads: at(6) } })), at(30), "and it says nothing of a copy that has them");
+});
+
 test("not known, it's at its own minute, whoever's reading", () => {
   for (const who of [v({}), v({ copy: SLOT }), v({ copy: at(46) }), v({ at: at(30), aired: at(44) })]) assert.equal(placeFor({ at: at(24) }, who), at(24));
 });

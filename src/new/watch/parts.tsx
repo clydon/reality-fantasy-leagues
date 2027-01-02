@@ -223,10 +223,10 @@ export function Gone({ at, now, onBack, onNow }: { at: string; now: string; onBa
 
 /* ---- How late the talk runs ---- */
 /** Just moved: what was done, said, and which way. `way`: 0 where nothing did. */
-export interface Moved { words: string; way: number }
+export interface Moved { words: string; way: number; /** What that leaves, where it's the talk that was moved and not the clock: there's nothing of theirs to set. */ under?: string }
 const PLATE = "grid h-9 items-center justify-items-center rounded-[3px] px-3 text-row font-bold max-[374px]:px-2";
 /** A place on the line that turns into Undo and back, in the same width so nothing beside it moves. Just turned, it hears nothing for a moment: nobody means one thing and gets the other. */
-function Turns({ undo, name, says = "", widest = [], plate, onTap, onUndo, children }: { undo: boolean; name: "soon" | "skipped"; /** What's on it, where that changes. */ says?: string; /** The longest it gets. */ widest?: string[]; plate: string; onTap: (e: { timeStamp: number }) => void; onUndo: () => void; children: ReactNode }) {
+function Turns({ undo, name, says = "", widest = [], plate, onTap, onUndo, children }: { undo: boolean; name: "soon" | "skipped" | "closer"; /** What's on it, where that changes. */ says?: string; /** The longest it gets. */ widest?: string[]; plate: string; onTap: (e: { timeStamp: number }) => void; onUndo: () => void; children: ReactNode }) {
   const now = undo ? "Undo" : says;
   const was = useRef(now), deaf = useRef(-900);
   useEffect(() => {
@@ -238,7 +238,7 @@ function Turns({ undo, name, says = "", widest = [], plate, onTap, onUndo, child
     <button type="button" {...{ [undo ? "data-late-undo" : `data-${name}`]: "" }} onClick={(e) => {
       if (e.timeStamp - deaf.current < 900) return;
       // (Twice in a second is once; Too soon? alone is tapped as often as it takes.)
-      if (undo || name === "skipped") deaf.current = e.timeStamp;
+      if (undo || name !== "soon") deaf.current = e.timeStamp;
       if (undo) onUndo();
       else onTap(e);
     }} className={`nd-press flex h-11 flex-none items-center rounded-[3px] px-1 max-[374px]:px-0.5 ${RING}`}>
@@ -254,22 +254,27 @@ function Turns({ undo, name, says = "", widest = [], plate, onTap, onUndo, child
 export const LATE_PX = 48;
 /** One short line over the talk, and the two ways to put the clock right: back half a minute, when something beat their television, as often as it's tapped; and where they can skip the ads, on past those they've just skipped.
  *  Tapped, it says what it did, with Set it under that; the one tapped stays where it is for another, and the other way's place is Undo. */
-export function Late({ words, moved, onSoon, onUndo, onSet, skip = null }: { /** Null: what it always is, a minute. */ words: string | null; moved: Moved | null; onSoon: () => void; /** None where nothing moved. */ onUndo: (() => void) | null; /** What their television says, for whoever can see its clock. */ onSet: () => void; /** What they've skipped (a show), or skipped to (a game), and the tap that says so. */ skip?: { words: string; widest?: string[]; onTap: () => void } | null }) {
+export function Late({ words, moved, onSoon, onUndo, onSet, lines = null, skip = null }: { /** Null: what it always is, a minute. */ words: string | null; moved: Moved | null; onSoon: () => void; /** None where nothing moved. */ onUndo: (() => void) | null; /** What their television says, for whoever can see its clock. */ onSet: () => void; /** How late it is, in two short lines: where there are two buttons beside it. */ lines?: [string, string] | null; /** What they've skipped (a show), or skipped to (a game), and the tap that says so. `closer`: Too late?, where theirs has no ads. */ skip?: { words: string; widest?: string[]; closer?: boolean; onTap: () => void } | null }) {
   const way = moved && onUndo ? moved.way : 0, undo = onUndo ?? (() => {});
   return (
     <div data-late className="mx-3 mt-1 flex h-11 flex-none items-center">
-      {moved ? (
+      {moved?.under ? (
+        <span data-late-by className="flex h-11 min-w-0 flex-1 flex-col justify-center gap-[5px]">
+          <b className="block w-full text-row font-bold leading-none"><FitLine sizes={[15, 14, 13, 12]}>{moved.words}</FitLine></b>
+          <span className="whitespace-nowrap text-detail leading-none text-muted-foreground">{moved.under}</span>
+        </span>
+      ) : moved ? (
         <button type="button" data-late-set onClick={onSet} className={`nd-press flex h-11 min-w-0 flex-1 flex-col justify-center gap-[5px] rounded-[3px] text-left ${RING}`}>
           <b className="block w-full text-row font-bold leading-none"><FitLine sizes={[15, 14, 13, 12]}>{moved.words}</FitLine></b>
           <span className="flex h-[22px] w-fit items-center gap-1.5 rounded-[3px] bg-card px-2 text-body-small font-bold leading-none">Set it<Pencil className="size-3 text-muted-foreground" aria-hidden /></span>
         </button>
-      ) : skip ? (
-        <span className="min-w-0 flex-1 text-detail leading-[1.25] text-muted-foreground"><span className="block whitespace-nowrap">Talk is late,</span><span className="block whitespace-nowrap">on purpose</span></span>
+      ) : skip || lines ? (
+        <span className="min-w-0 flex-1 text-detail leading-[1.25] text-muted-foreground">{(lines ?? ["Talk is late,", "on purpose"]).map((x) => <span key={x} className="block whitespace-nowrap">{x}</span>)}</span>
       ) : (
         <span className="min-w-0 flex-1 whitespace-nowrap text-body-small text-muted-foreground">{words ?? "Talk is a minute late, on purpose"}</span>
       )}
       {skip ? (
-        <Turns undo={way < 0} name="skipped" says={skip.words} widest={skip.widest} plate="bg-secondary" onTap={skip.onTap} onUndo={undo}><Forward />{skip.words}</Turns>
+        <Turns undo={way < 0} name={skip.closer ? "closer" : "skipped"} says={skip.words} widest={skip.widest} plate={skip.closer ? "bg-card" : "bg-secondary"} onTap={skip.onTap} onUndo={undo}>{!skip.closer && <Forward />}{skip.words}</Turns>
       ) : way !== 0 && (
         <Turns undo name="skipped" plate="bg-secondary" onTap={undo} onUndo={undo}>Undo</Turns>
       )}

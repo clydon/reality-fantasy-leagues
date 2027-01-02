@@ -7,9 +7,13 @@
 // Each slot twice: the copy's real length typed, and the guess (guessCopyMs) whatever the real one is. Early is told by the show: what's
 // said in a break is about what came before it, so it's how much of what they haven't seen had been on by then. Fails over 1 episode in
 // 100 with more than a minute of it, or one with more than two.
+// Then the same evenings with somebody who finds it late and taps Too late? (tv-clock.ts tooLate), somewhere in the middle of it, till what
+// they read is of about a minute ago: how early what they gave leaves it for the rest of the evening, and how late.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
 const W = jiti("../../src/lib/game/watch-along.ts");
+const C = jiti("../../src/lib/game/tv-clock.ts");
 const RUNS = Number((process.argv.find((a) => a.startsWith("--runs=")) || "").slice(7)) || 20000;
 const MIN = 60_000;
 let s = 7;
@@ -45,7 +49,8 @@ for (const [slot, lo, hi] of [[60, 12, 18], [90, 18, 26], [120, 25, 36]]) {
   for (const how of ["typed", "guess"]) {
     let any = 0;
     let worst = 0;
-    const behind = [], ending = [];
+    const behind = [], ending = [], after = [];
+    let [tapped, taps, soon, most] = [0, 0, 0, 0];
     for (let i = 0; i < RUNS; i++) {
       const a = airing(slot, lo + R() * (hi - lo));
       const copy = how === "typed" ? a.len * MIN : W.guessCopyMs(slot * MIN);
@@ -58,11 +63,30 @@ for (const [slot, lo, hi] of [[60, 12, 18], [90, 18, 26], [120, 25, 36]]) {
       }
       if (early > 1) any++;
       worst = Math.max(worst, early);
+      const from = Math.round(6 + R() * (a.len * 0.85 - 6)), upTo = (p, by) => W.broadcastAt(p * MIN, slot * MIN, copy, by) / MIN - 1;
+      let spot = C.spotAt(0), had = 0;
+      while (from - a.shown(upTo(from, spot.by)) > 1) {
+        const next = C.tooLate(spot, from * MIN, slot * MIN, copy);
+        if (!next) break;
+        spot = next;
+        had++;
+      }
+      if (!spot.by) continue;
+      let out = 0;
+      for (let p = from; p <= a.len; p++) {
+        out = Math.max(out, a.shown(upTo(p, spot.by)) - p);
+        if (i % 40 === 0) after.push(a.aired(p) - upTo(p, spot.by));
+      }
+      tapped++;
+      taps += had;
+      if (out > 1) soon++;
+      most = Math.max(most, out);
     }
-    for (const of of [behind, ending]) of.sort((x, y) => x - y);
-    const ok = any / RUNS <= 0.01 && worst <= 2;
-    if (!ok) failed++;
+    for (const of of [behind, ending, after]) of.sort((x, y) => x - y);
+    const ok = any / RUNS <= 0.01 && worst <= 2, okAfter = soon / tapped <= 0.01 && most <= 2;
+    failed += !ok + !okAfter;
     console.log(`${ok ? "PASS" : "FAIL"}  ${slot}-minute slot, length ${how}: ${((100 * any) / RUNS).toFixed(2)}% of episodes with a minute of the show early, ${worst.toFixed(1)} at worst; usually ${behind[behind.length >> 1].toFixed(1)} min behind, and ${ending[ending.length >> 1].toFixed(1)} in its last three minutes`);
+    console.log(`${okAfter ? "PASS" : "FAIL"}    and after Too late?, ${(taps / tapped).toFixed(1)} taps in ${((100 * tapped) / RUNS).toFixed(0)}% of them: ${((100 * soon) / tapped).toFixed(2)}% with a minute of the show early, ${most.toFixed(1)} at worst; usually ${after[after.length >> 1].toFixed(1)} min behind for the rest of it`);
   }
 }
 process.exitCode = failed ? 1 : 0;

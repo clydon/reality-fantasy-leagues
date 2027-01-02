@@ -38,6 +38,7 @@ import {
   TOGETHER_SLOW_MS,
   TOGETHER_STOP_AFTER_MS,
   watcherAt,
+  type AdsBy,
   type Clock,
   type Dropped,
   type LeftAt,
@@ -45,7 +46,7 @@ import {
   type Watcher,
   type AirSaid,
 } from "@/lib/game/watch-along";
-import { carry, copyMsOf, furtherBy, holdOf, lengthFor, reading, shownBy, skipAds, slip, SOON, span, spotAt, tooSoon, putAt, type Copy, type Length, type Spot } from "@/lib/game/tv-clock";
+import { carry, copyMsOf, furtherBy, holdOf, lateBy, laterAgain, lengthFor, reading, shownBy, skipAds, slip, SOON, span, spotAt, tooLate, tooSoon, putAt, type Copy, type Length, type Spot } from "@/lib/game/tv-clock";
 import { AWAY_MS, backAfter, liveSince, unsaid as notSaid, type Answer } from "@/lib/game/watch-saved";
 import { joinAt, nearFor, type Where } from "@/lib/game/two-copies";
 import { airTime, comingTime } from "../clock";
@@ -236,14 +237,15 @@ type Mode = "stream" | "live";
 const REDDIT_CATCH_UP = 150_000;
 
 /** A tap that moved the clock: by how much, and what it was before, for the way back. Null where nothing moved. `says`: in place of how far. */
-type Step = { on: number; was: { spot: Spot; answer: Answer } | null; says?: string };
+/** `talk`: how much sooner what the airing's watchers say comes for it (ms), where it's that that was moved and not the clock. */
+type Step = { on: number; talk?: number; was: { spot: Spot; answer: Answer } | null; says?: string };
 /** Covered, since nobody's touched it for twenty minutes or it was left and come back to; asked where they are where the talk would go on; or stopped till their television's put where they were. */
 type Stand = "away" | "gone" | "put" | null;
 
 /** Where a moment of the thread's sits in the talk: its place in your copy, that much later where what you've said of yours leaves it unsure. */
-const usePlace = (airAt: number, runtimeMs: number, copyMs: number | null, hold: number) =>
+const usePlace = (airAt: number, runtimeMs: number, copyMs: number | null, hold: number, adsBy: AdsBy | null) =>
   // (What was said before it began is before it, in the order it was said.)
-  useCallback((at: number) => (at < airAt ? at - airAt : Math.max(0, copyAt(at - airAt, runtimeMs, copyMs)) + hold), [airAt, runtimeMs, copyMs, hold]);
+  useCallback((at: number) => (at < airAt ? at - airAt : Math.max(0, copyAt(at - airAt, runtimeMs, copyMs, adsBy)) + hold), [airAt, runtimeMs, copyMs, hold, adsBy]);
 
 /** Your clock, and how long there is to go before it starts (less than nothing), for somebody waiting. */
 const waitedAt = (c: Clock, wall: number) => (c.since !== null && c.since > wall ? c.at - (c.since - wall) : clockAt(c, wall));
@@ -439,6 +441,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // (lib/game/watch-along.ts broadcastAt). Live, the clock is the airing's own.
   const copySaid = copyMsOf(how, ep, typed);
   const copyMs = copySaid !== null && copySaid < runtimeMs ? copySaid : null;
+  /** And how many of the airing's ads are behind them, where theirs has none and they've told us by Too late?. */
+  const adsBy = mode === "live" ? null : (spot.by ?? null);
   /** Live, how far behind the airing theirs is (ms). */
   const behind = mode === "live" && airFrom !== null ? Math.max(0, now - airFrom - clockPos) : 0;
   const lag = mode === "live" && airFrom !== null ? Math.max(0, now - airFrom - heldAt) : 0;
@@ -450,13 +454,13 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const [airHeard, setAirHeard] = useState<AirSaid | null>(null);
   const redditAir = airHeard?.at ?? null;
   const redditLive = mode === "live";
-  const redditWin = redditAir != null && !redditLive ? redditWindow(redditAir + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs)) : lag > LAG_LIVE ? redditWindow(now - lag) : null;
+  const redditWin = redditAir != null && !redditLive ? redditWindow(redditAir + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs, adsBy)) : lag > LAG_LIVE ? redditWindow(now - lag) : null;
   const redditPlace = { season: seasonId, n };
   const redditAdded = useRedditAdded(redditPlace, theirs, phase !== "end", just);
   // The thread up to your mark (the user, 2026-12-20: "the previous comments to show up from my starting time"), all of it asked at once as you open the watch along or jump, and
   // from the Start on already, for where you'd most likely go in, so it's there as it opens (1199).
   const [mark, setMark] = useState<OpenAt | null>(null);
-  const [firstAt] = useState<OpenAt>(() => ({ into: intoFor(saved ? broadcastAt(left?.at ?? clockAt(saved.clock, Date.now()), runtimeMs, copyMs) : 0, REDDIT_DELAY) }));
+  const [firstAt] = useState<OpenAt>(() => ({ into: intoFor(saved ? broadcastAt(left?.at ?? clockAt(saved.clock, Date.now()), runtimeMs, copyMs, adsBy) : 0, REDDIT_DELAY) }));
   const thread = useRedditThread(redditPlace, { at: phase === "end" ? null : phase === "on" && mark ? mark : firstAt, on: phase === "on" && !covered, win: redditWin, every: 20_000, added: redditAdded });
   const reddit = thread.read;
   const aired = airSaid(airHeard, reddit?.airAt, thread.readAt);
@@ -533,7 +537,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const [flash, setFlash] = useState<{ line: string; key: string } | null>(null);
   const tgRef = useRef<Together | null>(null);
   // On the night's one clock, whose copy it is isn't any one person's to say: with them it goes by the minute, and with anybody else by what you've said.
-  const copyKind = `${mode}:${together}:${copySaid}:${hold}:${reads}:${pos >= runtimeMs}`;
+  const copyKind = `${mode}:${together}:${copySaid}:${hold}:${adsBy ? `${adsBy.at}-${adsBy.ads}` : ""}:${reads}:${pos >= runtimeMs}`;
   const copyRef = useRef<{ kind: string; of: () => MyCopy }>({ kind: "", of: () => ({}) });
   useEffect(() => {
     copyRef.current = {
@@ -545,6 +549,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           ...(mode !== "live" ? (copySaid !== null ? { copy: copySaid } : {}) : from === null ? { live: 1 as const } : { lag: Math.round(Math.max(0, wall - from - at + heldBy)) }),
           ...(together && tgRef.current?.you ? { mate: tgRef.current.id } : {}),
           ...(hold > 0 && { hold: Math.round(hold) }),
+          ...(adsBy && { by: `${Math.round(adsBy.at)}-${Math.round(adsBy.ads)}` }),
           ...(late > 0 && { late }),
           ...(seen !== null && { show: Math.round(seen) }),
         };
@@ -1208,6 +1213,12 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       if (!together) keepBehind("show", behind + by);
       return setSteps((x) => [...x, { on: -by, was }]);
     }
+    // (What Too late? brought closer goes back first: their clock was never what was wrong.)
+    const less = laterAgain(spot, Math.max(0, at - hold), runtimeMs, copyMs);
+    if (less) {
+      setSpot(less);
+      return setSteps((x) => [...x, { on: 0, talk: -60_000, was }]);
+    }
     const r = tooSoon(how, spot, at);
     if (r.counts) keepAnswer({ ...answer, counts: true });
     moveTo(r.n, r.spot);
@@ -1222,21 +1233,36 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     moveTo(r.n, r.spot);
     setSteps((x) => [...x, { on: r.n - at, was: { spot, answer } }]);
   };
-  const did = steps.filter((x) => x.on && x.was);
+  /** None in theirs, and what comes by the airing's clock is held back for it: closer. Null: there's none of that to give, or it's as close as it goes. */
+  const closer = () => {
+    const at = Math.max(0, clockAt(clockRef.current, Date.now()) - hold), r = tooLate(spot, at, runtimeMs, copyMs);
+    if (!r) return;
+    setSpot(r);
+    setSteps((x) => [...x, { on: 0, talk: broadcastAt(at, runtimeMs, copyMs, r.by) - broadcastAt(at, runtimeMs, copyMs, spot.by), was: { spot, answer } }]);
+  };
+  // Whose it is that's held: Reddit's, or what a friend says who's on a copy with the ads, or on the airing. Nobody's here, and there's nothing to bring closer.
+  const crowd = reddit?.threads.length && !redditOff ? "Reddit" : null;
+  const late = mode !== "live" && how.copy === "stream" && (crowd || watchers.list.some((w) => w.aired != null || (w.copy != null && w.copy >= runtimeMs))) ? lateBy(spot, Math.max(0, heldAt - hold), runtimeMs, copyMs) : null;
+  const lateMin = Math.max(1, Math.round((late ?? 0) / 60_000)), lateWords = `about ${lateMin > 1 ? `${lateMin} min` : "a minute"} behind you`;
+  const canCloser = late !== null && !!tooLate(spot, Math.max(0, heldAt - hold), runtimeMs, copyMs);
+  const sizeOf = (x: Step) => x.talk ?? x.on;
+  const did = steps.filter((x) => sizeOf(x) && x.was);
   const undo = () => {
     const last = did.at(-1);
     if (!last?.was) return;
     if (last.was.answer !== answer) keepAnswer(last.was.answer);
     setWait(null);
-    moveTo(clockAt(clockRef.current, Date.now()) - last.on, last.was.spot);
+    if (last.talk) setSpot(last.was.spot);
+    else moveTo(clockAt(clockRef.current, Date.now()) - last.on, last.was.spot);
     if (mode === "live" && !together) keepBehind("show", Math.max(0, behind + last.on));
     setSteps(did.slice(0, -1));
   };
   /** What the last few taps come to, said: those one way, since the last the other. */
   const moved = ((): Moved | null => {
     if (!steps.length) return null;
-    const way = Math.sign(did.at(-1)?.on ?? 0), by = did.slice(did.findLastIndex((x) => Math.sign(x.on) !== way) + 1).reduce((x, y) => x + y.on, 0);
-    const last = steps.at(-1)!;
+    const last = steps.at(-1)!, now = did.at(-1), way = Math.sign(now ? sizeOf(now) : 0);
+    const by = did.slice(did.findLastIndex((x) => Math.sign(sizeOf(x)) !== way || !x.talk !== !now?.talk) + 1).reduce((x, y) => x + sizeOf(y), 0);
+    if (last.talk) return { way, words: `${crowd ?? "Talk"} comes ${span(Math.abs(by))} ${way > 0 ? "sooner" : "later"}`, under: lateWords };
     return { way, words: last.says ?? (last.on ? `Moved ${way > 0 ? "on" : "back"} ${span(Math.abs(by))}` : "Already moved on") };
   })();
   /** Live, as of now, as far behind as theirs runs. */
@@ -1972,7 +1998,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   /** How far into the airing that is, by what's surely gone by on their copy; less than nothing while they wait for it to begin. */
   const momentAt = (wall: number) => {
     const at = Math.min(waitedAt(clockRef.current, wall), heldTo ?? Infinity);
-    return at < 0 ? at : broadcastAt(Math.max(0, at - hold), runtimeMs, copyMs);
+    return at < 0 ? at : broadcastAt(Math.max(0, at - hold), runtimeMs, copyMs, adsBy);
   };
   const came = useRedditPacer({
     pool: !reddit || reddit.airAt == null || redditOff || phase !== "on" ? NO_COMMENTS : reddit.comments,
@@ -1983,10 +2009,10 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     delay: preAir ? 0 : REDDIT_DELAY,
     catchUp: REDDIT_CATCH_UP,
   });
-  const placeOf = usePlace(airAt, runtimeMs, copyMs, hold);
+  const placeOf = usePlace(airAt, runtimeMs, copyMs, hold, adsBy);
   // How far of it has reached you: a minute short of your moment, those that came before you went back too.
   // (And all that was said before it began: that waits for nothing.)
-  const redditTo = Math.min(upTo, Math.max(0, placeOf(airAt + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs) - REDDIT_DELAY) + 1000));
+  const redditTo = Math.min(upTo, Math.max(0, placeOf(airAt + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs, adsBy) - REDDIT_DELAY) + 1000));
   const redditEnd = coverAt == null ? redditTo : Math.min(coverAt, redditTo);
   const reached = useRedditTalk({ came, before: redditOff ? null : thread.opened, placeOf, end: redditEnd, off: silenced, threads: [...(reddit?.threads ?? []), ...(thread.opened?.before ?? [])].map((t) => t.id) });
   // (Less whatever they've taken down.)
@@ -2488,12 +2514,13 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           )}
           {running && !counting && !ended && !typing && stand !== "gone" && (
             <Late
+              lines={late !== null ? [`${crowd ?? "Talk"} is about ${lateMin > 1 ? `${lateMin} min` : "a minute"}`, "behind you, on purpose"] : null}
               words={mode === "live" && behind >= 15_000 ? `${span(behind)} behind live, like your TV` : how.pace < 1 || how.hold ? "Talk is late, on purpose" : null}
               moved={moved}
               onSoon={soon}
               onUndo={did.length ? undo : null}
               onSet={() => setSheet("time")}
-              skip={how.skips && !together ? { words: "Skipped ads", onTap: skip } : null}
+              skip={how.skips && !together ? { words: "Skipped ads", onTap: skip } : canCloser ? { words: "Too late?", closer: true, onTap: closer } : null}
             />
           )}
           <TakeDown.Provider value={fromLobby.down}>
@@ -2529,7 +2556,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
               coming: thread.coming,
               earlier: thread.filling,
               wait: redditWait,
-              momentOf: (place) => airAt + (place < 0 ? place : broadcastAt(Math.max(0, place - hold), runtimeMs, copyMs)),
+              momentOf: (place) => airAt + (place < 0 ? place : broadcastAt(Math.max(0, place - hold), runtimeMs, copyMs, adsBy)),
               placeOf,
               read: (win) => readReddit({ season: seasonId, n }, redditAdded.ids, win).then((cs) => cs.filter((c) => !fromLobby.hidden.has(c.id))),
             }}
@@ -2538,7 +2565,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
               at: reddit?.airAt ?? null,
               couch: !!couchId,
               behind: !redditLive,
-              look: (ask) => redditAdded.look(ask, redditLive ? null : airAt + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs)),
+              look: (ask) => redditAdded.look(ask, redditLive ? null : airAt + broadcastAt(Math.max(0, heldAt - hold), runtimeMs, copyMs, adsBy)),
               add: (t) => redditAdded.add(t.url),
             }}
             left={null}
