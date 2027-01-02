@@ -90,7 +90,7 @@ import { keepBehind, readAnswer, readSaved, usualBehind, writeAnswer, writeSaved
 import { Away, Ended, Gone, Head, Late, RING, Stopped, With, type Moved } from "../watch/parts";
 import { Copies, GUESS_LINE, YourTv, type Told } from "../watch/sheets";
 import { FitLine } from "../ui/fit-line";
-import { answered as hasAnswer, Card as FaceCard, CastRow, orderOf, Photo, Scored, Told as TheirWord, tonightOf, Typed, typedOf, type Ask, type Night as ScoreNight, type Saved } from "../watch/score";
+import { answered as hasAnswer, Card as FaceCard, CastRow, orderOf, yoursFirst, Photo, Scored, Told as TheirWord, tonightOf, Typed, typedOf, type Ask, type Night as ScoreNight, type Saved } from "../watch/score";
 import { CardWords, NightRow, nightSays, YourGames, type More } from "../watch/night";
 import { useTouched } from "../watch/touch";
 import { tellsWho, WithLine, WithYou, type Beside } from "../watch/with-you";
@@ -1944,18 +1944,10 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const gamesShown = games?.games ?? [];
   /** What's in the box, where it's somebody or what somebody did: nearly always it's only talk. */
   const said = scores && phase === "on" && !preAir && !lobby ? typedOf(text, scores) : null;
-  /** Whose the foot's faces are first: yours, as your games have them. */
-  const castOrder = sc
-    ? orderOf(
-        sc,
-        gamesShown.flatMap((g) => {
-          const x = g.picture;
-          if (x?.kind === "lineup") return x.players.find((p) => p.playerId === g.rows.find((r) => r.you)?.playerId)?.faces.map((f) => f.name) ?? [];
-          if (x?.kind === "team") return x.players.find((p) => p.playerId === g.rows.find((r) => r.you)?.playerId)?.team.filter((t) => t.outEp === null).map((f) => f.name) ?? [];
-          return x?.kind === "picks" ? x.picks.filter((p) => p.playerId === g.rows.find((r) => r.you)?.playerId).flatMap((p) => [p.castaway, p.second ?? null].filter((c): c is string => !!c)) : [];
-        })
-      )
-    : [];
+  /** Whose the foot's faces are first: yours, as your games had them when this opened. What's scored since puts them in another order there, and moves nobody here. */
+  const [castFirst, setCastFirst] = useState<string[] | null>(null);
+  if (info && !castFirst) setCastFirst(yoursFirst(gamesShown));
+  const castOrder = sc && castFirst ? orderOf(sc, castFirst) : [];
   const goneTonight = new Set(shown.flatMap((r) => (!r.covered && r.result?.kind === "elimination" && r.verdict !== "contradicts" ? r.result.people : [])));
   const tells = tellsWho(here, toYourself);
   /** A line of the talk: what someone said, or a moment of the night (what you or a friend say happened, a call, a note). */
@@ -2269,8 +2261,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       {phase === "on" && !toYourself && info?.scope === "couch" && show.seenThrough != null && show.seenThrough > n && <WhoItReaches show={show} n={n} mark={show.seenThrough} className="relative z-20 flex-none border-t border-border bg-background px-4 pt-2" />}
       {/* The foot: everybody still in, a tap what they just did, or what's being typed in the box reads as; then the box. */}
       {/* (Yours are first in it, so it waits for your games: a face never moves once it's there to tap.) */}
-      {phase === "on" && !preAir && !lobby && scores && counted && info && (said ? <Typed said={said} night={scores} onScore={(...x) => (setText(""), scoreIt(...x))} onMore={(name) => (setText(""), openFace(name))} /> : <CastRow sc={scores.sc} asking={nightAsks.faces} order={castOrder} tonight={tonightOf(scores.sc, shown)} out={goneTonight} onPick={openFace} onAny={() => openFace(null)} />)}
-      {phase === "on" && !lobby && !preAir && (sc ? counted && !info : !scAsked) && <div aria-hidden data-wa-waiting="score" className="h-[86px] flex-none border-t border-border" />}
+      {phase === "on" && !preAir && !lobby && scores && counted && castFirst && (said ? <Typed said={said} night={scores} onScore={(...x) => (setText(""), scoreIt(...x))} onMore={(name) => (setText(""), openFace(name))} /> : <CastRow sc={scores.sc} asking={nightAsks.faces} order={castOrder} tonight={tonightOf(scores.sc, shown)} out={goneTonight} onPick={openFace} onAny={() => openFace(null)} />)}
+      {phase === "on" && !lobby && !preAir && (sc ? counted && !castFirst : !scAsked) && <div aria-hidden data-wa-waiting="score" className="h-[86px] flex-none border-t border-border" />}
       {phase === "on" && !lobby && (
       <form
         data-toast-floor

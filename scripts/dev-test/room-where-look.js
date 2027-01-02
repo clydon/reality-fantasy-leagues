@@ -72,7 +72,7 @@ async function walk(part) {
         say(!named.length, `${name} at ${s.w}: nobody's named in the top`, named.join());
       }
     };
-    for (const [i, x] of guests.slice(0, 4).entries()) x.send({ k: "say", x: ["Called it", "Our ball", "Nobody can cover him", "There we go"][i] }), await wait(150);
+    for (const [i, x] of guests.slice(0, 4).entries()) { x.send({ k: "say", x: ["Called it", "Our ball", "Nobody can cover him", "There we go"][i] }); await wait(150); }
 
     if (part === "end") {
       await all(async (s) => say(await there(s.p, "[data-results]", 200_000), `end at ${s.w}: over by itself, and the results are a tap away`));

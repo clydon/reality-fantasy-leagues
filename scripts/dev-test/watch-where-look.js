@@ -40,12 +40,14 @@ const wants = (...names) => !ONLY.length || names.some((x) => ONLY.includes(x));
 const places = () => {
   const layer = [...document.querySelectorAll("[role=dialog]")].filter((e) => e.getBoundingClientRect().width).pop() ?? document.querySelector("[data-watch-along]") ?? document.body;
   const box = (e) => e.getBoundingClientRect(), slides = (e) => e.closest("[data-slides], .overflow-x-auto"), vis = (e) => box(e).width > 0 && getComputedStyle(e).visibility !== "hidden" && !e.closest(".sr-only");
+  // (One whose ring's bigger than it looks: what it takes a tap on past its own edges.)
+  const reach = (e) => { const b = getComputedStyle(e, "::before"); return b.content !== "none" && b.position === "absolute" ? Math.max(0, -2 * parseFloat(b.top) || 0) : 0; };
   const text = (e) => (e.getAttribute?.("aria-label") ?? e.textContent).trim().replace(/\s+/g, " ").slice(0, 44);
   const all = [...layer.querySelectorAll("*")].filter(vis), leaf = all.filter((e) => !e.children.length && e.textContent.trim());
   return {
     cut: leaf.filter((e) => !slides(e) && !e.closest("[data-may-cut]") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === "hidden").map(text),
     off: leaf.filter((e) => !slides(e) && (box(e).right > innerWidth + 1 || box(e).left < -1)).map(text),
-    small: all.filter((e) => e.matches("button, a[href]") && !/^Emoji/.test(text(e)) && !e.closest("[data-talk], li, p")).filter((e) => box(e).height < 40 || box(e).width < 40).map((e) => `${text(e)} ${Math.round(box(e).width)}x${Math.round(box(e).height)}`),
+    small: all.filter((e) => e.matches("button, a[href]") && !/^Emoji/.test(text(e)) && !e.closest("[data-talk], li, p")).filter((e) => box(e).height + reach(e) < 40 || box(e).width + reach(e) < 40).map((e) => `${text(e)} ${Math.round(box(e).width)}x${Math.round(box(e).height)}`),
     wide: document.documentElement.scrollWidth,
     screen: innerWidth,
   };
@@ -309,7 +311,7 @@ async function main() {
       await look(alex.p, "soon");
     }
     const games = [1, 2, 10].filter((n) => wants(`games-${n}`));
-    if (!games.length && !wants("start-live", "live", "where-live", "live-moved", "live-late")) return;
+    if (!games.length && !wants("start-live", "live", "where-live", "live-moved", "live-late")) return summary();
     await pool.query(`UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '12 minutes')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '12 minutes')::time WHERE id = $1`, [fx.seasonId]);
     const alex = await person("alex");
     for (const n of games) {
@@ -335,6 +337,9 @@ async function main() {
     await fixture.down(pool).catch((e) => console.error(e));
     await pool.end();
   }
+  summary();
+}
+function summary() {
   console.log(LOOK ? `pictures in ${OUT}` : failed ? `${failed} wrong, ${passed} right` : `ALL RIGHT: ${passed}`);
   if (failed) process.exitCode = 1;
 }

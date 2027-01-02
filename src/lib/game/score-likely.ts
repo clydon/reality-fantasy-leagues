@@ -67,7 +67,7 @@ export function likelyFor(src: ReadSource, who: { name: string; group: string | 
   return all
     .map((x, i) => ({ x, i }))
     .sort((a, b) => a.x.far - b.x.far || (at.worth?.(b.x) ?? 0) - (at.worth?.(a.x) ?? 0) || a.i - b.i)
-    .map(({ x: { far: _, ...x } }) => x);
+    .map(({ x }) => x);
 }
 
 /** A moment in as many words as a button holds. What a play did is what tells two of them apart, and it's at the end: "Played an idol or advantage that saved someone from going home" is "Saved someone from going home". */

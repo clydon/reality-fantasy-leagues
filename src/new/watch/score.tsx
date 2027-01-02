@@ -9,7 +9,7 @@ import { Check, ChevronRight, Plus, Undo2 } from "lucide-react";
 import { bodiesFor, namesAlone, readTyped, type Read, type ReadBody, type ReadSource } from "@/lib/game/score-read";
 import { likelyFor, type Likely } from "@/lib/game/score-likely";
 import { addOrFix, votesSeen, type Landing, type Stage } from "@/lib/game/score-stages";
-import type { LiveSeen, ScoreIt } from "../data";
+import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { Avatar } from "../ui/bars";
 import { FitLine } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
@@ -102,7 +102,7 @@ function Moments({ sc, list, few = 6, onScore, onMore }: { sc: ScoreIt; list: Li
   const cells = list.slice(0, few);
   const h = few < 6 ? "h-12" : onMore ? "h-[62px]" : "min-h-[58px] py-2";
   // (Words that don't fit in two lines go in three, a size down; the whole list's as tall as its words.)
-  const words = (card: string) => (!onMore ? "text-body-small" : few === 6 && card.length > 34 ? "line-clamp-3 text-detail" : "line-clamp-2 text-body-small sm:text-row");
+  const words = (card: string) => (!onMore ? "text-body-small" : few === 6 && card.length > 26 ? "line-clamp-3 text-detail" : "line-clamp-2 text-body-small sm:text-row");
   // (An odd one out takes the line it's on.)
   const alone = (i: number) => (i === cells.length - 1 && cells.length % 2 === 1 && !(onMore && few < 6) ? "col-span-2" : "");
   return (
@@ -117,7 +117,7 @@ function Moments({ sc, list, few = 6, onScore, onMore }: { sc: ScoreIt; list: Li
         );
       })}
       {onMore && (
-        <button type="button" data-more onClick={onMore} className={`nd-press flex ${few < 6 ? "h-12" : "col-span-2 h-[52px]"} items-center justify-between bg-secondary px-3 text-row font-semibold text-muted-foreground ${RING}`}>
+        <button type="button" data-more onClick={onMore} className={`nd-press flex ${few < 6 ? "h-12" : "col-span-2 h-[52px]"} items-center justify-between bg-secondary px-3 text-left text-row font-semibold leading-tight text-muted-foreground ${RING}`}>
           Something else
           <ChevronRight className="size-5" aria-hidden />
         </button>
@@ -363,7 +363,15 @@ export function Told({ r, sc, onToo }: { r: LiveSeen; sc: ScoreIt; onToo: () => 
   );
 }
 
-/** The cast's order for a night, steady from start to end: yours first, as your games have them, then the show's. */
+/** Who's yours in your games, as they have them. */
+export const yoursFirst = (games: LiveGames["games"]): string[] =>
+  games.flatMap((g) => {
+    const x = g.picture, me = g.rows.find((r) => r.you)?.playerId;
+    if (x?.kind === "lineup") return x.players.find((p) => p.playerId === me)?.faces.map((f) => f.name) ?? [];
+    if (x?.kind === "team") return x.players.find((p) => p.playerId === me)?.team.filter((t) => t.outEp === null).map((f) => f.name) ?? [];
+    return x?.kind === "picks" ? x.picks.filter((p) => p.playerId === me).flatMap((p) => [p.castaway, p.second ?? null].filter((c): c is string => !!c)) : [];
+  });
+/** The cast's order for a night, steady from start to end: yours first, then the show's. */
 export function orderOf(sc: ScoreIt, yours: Iterable<string>): string[] {
   const all = sc.cast.map((c) => c.name);
   const mine = [...new Set(yours)].filter((n) => all.includes(n));
