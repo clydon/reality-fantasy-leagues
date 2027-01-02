@@ -30,8 +30,11 @@ const check = (ok, what, saw) => {
   const p = s.page;
   const sheet = '[aria-label="The reveal"]:not([aria-hidden="true"])';
   const shot = async (name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `${name}.png`) }); } };
-  const head = () => p.evaluate((q) => { const d = document.querySelector(q); return d ? { beat: d.querySelector("[data-beat]")?.dataset.beat ?? null, text: d.querySelector("[data-stage]")?.innerText.replace(/\s+/g, " ").trim().slice(0, 200) ?? "", back: !!d.querySelector("[data-reveal-back]") } : null; }, sheet);
+  const head = () => p.evaluate((q) => { const d = document.querySelector(q); return d ? { beat: d.querySelector("[data-beat]")?.dataset.beat ?? null, text: (d.querySelector("[data-stage]") ?? d).innerText.replace(/\s+/g, " ").trim().slice(0, 200) ?? "", back: !!d.querySelector("[data-reveal-back]") } : null; }, sheet);
   const tap = async () => {
+    // (A game's own page, and the list of them, go on by their button; every other card by a tap on it.)
+    const on = p.locator(`${sheet} [data-next]:visible`).first();
+    if (await on.count()) return void (await on.click(), await p.waitForTimeout(600));
     const b = await p.locator(`${sheet} [data-stage]`).first().boundingBox();
     await p.mouse.click(b.x + b.width * 0.7, b.y + 8);
     await p.waitForTimeout(600);
