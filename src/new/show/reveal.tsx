@@ -75,7 +75,7 @@ import { useSay } from "./say";
 // The design round's step 4 (docs/design-round/step4-episodes-spec.md, "The reveal, beat by beat"): it opens on the show's art,
 // "Last time on" the show, with every game it covers named before the first result; the couch's GIFs are a beat only once
 // someone has added one (else the end offers yours); each game is a beat of its own, a lineup drawn as signed bars on one scale;
-// the end has one yellow, the next thing to do (reveal-end.tsx). A game at your own pace plays the same screen (PaceRevealScreen), from its catch-up reveal.
+// the end has one yellow, back to the show, or the move that's due before it (reveal-end.tsx). A game at your own pace plays the same screen (PaceRevealScreen), from its catch-up reveal.
 //
 // Several in turn (the user, 2026-12-22, catching up on Below Deck: "it'd make more sense to tap thru instead of tapping the button to get
 // to the next episode"): one story a tap at a time. The tap after an episode's last slide opens the next one's title card, a tap at the
@@ -578,6 +578,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onPlace, onClose }: 
                       ? { label: `Reveal ${epName(show.words, r.next!, "long")}`, data: { "data-reveal-next": r.next! }, go: () => setNextAsk(true) }
                       : null
                 }
+                going={goesOn}
                 gif={show.readOnly ? null : <EpisodeGifButton target={gifTarget} />}
                 onShare={games && !quiet ? () => setSharing(true) : null}
                 // (A watcher's, between two of a run: Skip all, at the top, is the way out.)
