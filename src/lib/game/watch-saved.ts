@@ -55,6 +55,10 @@ export function savedIn(v: unknown): Saved | null {
     ...(old && x.mode === "live" && { behind: Math.max(0, x.lagMs ?? 0) }),
   };
 }
+/** What's put on the phone with them, for the release before this one, should the site go back to it: whether theirs has no ads, which is all it asks; and live, how far behind the airing they are. Without that it would take
+ *  somebody who'd stopped it for ten minutes to be seeing it as it happens, and show them what people were saying ten minutes on. */
+export const answerKept = (a: Answer) => ({ ...a, ...(a.copy && { none: a.copy === "stream" }) });
+export const savedKept = (s: Saved, airAt: number | null) => ({ ...s, ...(s.mode === "live" && airAt !== null && { lagMs: Math.max(0, s.savedAt - airAt - s.at) }) });
 /** An old live one, on the airing's own time now that it's known when that began. */
 export function liveSince(s: Saved, airAt: number): Saved {
   if (s.behind === undefined) return s;

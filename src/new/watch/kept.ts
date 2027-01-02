@@ -1,5 +1,5 @@
 // What this phone keeps of a watch along: lib/game/watch-saved.ts says what each is, this is where it's put. In private browsing it lasts the visit.
-import { answerIn, savedIn, type Answer, type Saved } from "@/lib/game/watch-saved";
+import { answerIn, answerKept, savedIn, savedKept, type Answer, type Saved } from "@/lib/game/watch-saved";
 
 const read = (key: string): unknown => {
   try {
@@ -20,11 +20,12 @@ const write = (key: string, v: unknown) => {
 /** Somebody watches a show the same way each week: what they've said of their copy is the show's, and how long it is the episode's. */
 const answerKey = (seasonId: string) => `gys-watch-ads:${seasonId}`;
 export const readAnswer = (seasonId: string): Answer => answerIn(read(answerKey(seasonId)));
-export const writeAnswer = (seasonId: string, a: Answer) => write(answerKey(seasonId), a);
+export const writeAnswer = (seasonId: string, a: Answer) => write(answerKey(seasonId), answerKept(a));
 
 const savedKey = (seasonId: string, n: number) => `gys-watch:${seasonId}:${n}`;
 export const readSaved = (seasonId: string, n: number): Saved | null => savedIn(read(savedKey(seasonId, n)));
-export const writeSaved = (seasonId: string, n: number, v: Saved | null) => write(savedKey(seasonId, n), v);
+/** `airAt`: when it went on the air, where that's known. */
+export const writeSaved = (seasonId: string, n: number, v: Saved | null, airAt: number | null = null) => write(savedKey(seasonId, n), v && savedKept(v, airAt));
 
 /** How far behind live this phone's television runs (ms), as they last put it: a streamed channel's half a minute, and the next live night starts there. One that's further back than this was paused. */
 const USUAL_MOST = 3 * 60_000;
