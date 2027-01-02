@@ -357,7 +357,7 @@ const seen = (page) =>
     });
     await part("talk", async () => {
       // Nine more who've been through it, what they tapped at their moments, and Reddit's talk of the night, kept as the app keeps it.
-      const N = 3, MIN = 60_000, was = (await pool.query("SELECT air_at FROM season_episodes WHERE season_id = $1 AND number = $2", [over, N])).rows[0].air_at.getTime();
+      const N = 3, MIN = 60_000, was = Date.parse(await page.evaluate((u) => fetch(u).then((r) => r.json()).then((x) => x.episode.airAt), `/api/lobbies?season=${over}&episode=${N}`));
       const SAID = ["Oh this is going to be good", "I had that wrong all week", "Who let them near the fire", "Nobody's sleeping tonight", "He's so calm about it", "My dog just left the room", "That was quick", "I'd have said nothing", "They know. They all know", "Best episode so far, easily", "Wait, go back", "I need a snack for this"];
       const clear = async () => {
         await pool.query("DELETE FROM reddit_threads WHERE id = 'ztlook'");
@@ -518,7 +518,7 @@ const seen = (page) =>
       await two.close();
     });
     // (The app's own frame asks for Home on every page of it, a stranger's too, and is told no: tune-in.tsx, long before these.)
-    const errors = t.errors.filter((e) => !/401.*\/api\/me\/home|409.*\/api\/lobbies\/join/.test(e));
+    const errors = t.errors.filter((e) => !/401.*\/api\/me\/home|409.*\/api\/lobbies\/join|\/where\b.*(CORS|$)/.test(e)); // (A package's own rooms, which answer the site and not this PC.)
     // (Of a page that wasn't as the server drew it, the lines that weren't.)
     ok(!errors.length, `${at}: no errors`, errors.slice(0, 5).map((e) => (/hydrated/.test(e) ? `hydrated otherwise: ${e.split("\n").filter((x) => /^\s*[+-] {2,}/.test(x)).join(" | ").replace(/\s+/g, " ")}` : e)));
     await t.close();
