@@ -247,7 +247,8 @@ async function readBallot(user: SessionUser, seasonId: string, league: unknown, 
   };
 }
 const picksOf = (rows: AnswerRow[]): Map<string, Record<string, string>> => new Map(rows.filter((r) => r.question === QUESTION && r.answer && typeof r.answer === "object").map((r) => [r.playerId, r.answer as Record<string, string>]));
-const seats = (r: Read): Player[] => r.h.state.players.filter((p) => !p.disabled && p.active !== false && (!p.ghost || p.id === r.me));
+/** Everybody in it. Somebody whose account's gone keeps their place, by the name they played under, as on the show's own table (game-view.ts `left`): what they had goes on counting. */
+const seats = (r: Read): Player[] => r.h.state.players.filter((p) => p.disabled || (p.active !== false && (!p.ghost || p.id === r.me))).map((p) => (p.disabled ? { ...p, name: p.formerName ?? p.name } : p));
 /** Whether an award's picks are shut for whoever's asking: by the show's start, or where they're at their own pace by having been told who won it. */
 const shut = (r: Read, told: "all" | Set<string>, award: string): boolean => (r.ownPace ? told === "all" || told.has(award) : r.begun);
 
@@ -583,7 +584,7 @@ export async function dealHands(user: SessionUser, seasonId: string, league: unk
   await withLeagueLock(r.leagueId, async (s, db) => {
     dealt = await keepHands(db, r.leagueId, s, { by: user.id });
   });
-  if (!dealt && !Object.keys(filmsHeld(await storedAnswers(r.leagueId))).length) throw new HttpError(409, seats(r).length < 2 ? "It takes two of you" : "There’s nothing to deal yet");
+  if (!dealt && !Object.keys(filmsHeld(await storedAnswers(r.leagueId))).length) throw new HttpError(409, seats(r).filter((p) => !p.disabled).length < 2 ? "It takes two of you" : "There’s nothing to deal yet");
   return { dealt };
 }
 
