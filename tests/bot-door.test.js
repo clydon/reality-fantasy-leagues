@@ -61,7 +61,8 @@ test("on the server: two looks at once are one email, one that couldn't go is tr
   t.mock.method(AbortSignal, "timeout", () => new AbortController().signal);
   const http = require("http");
   let last = { error_at: new Date(T).toISOString(), ok_at: null, error: "chatgpt: signed out (its log-in page)" };
-  const bot = http.createServer((_, r) => r.end(JSON.stringify({ last: { chatgpt: last }, limits: { codex: { five_hour: { used_percent: 90, resets_at: "2099-01-01T00:00:00Z" } } } })));
+  let needs = [];
+  const bot = http.createServer((_, r) => r.end(JSON.stringify({ needs_login: needs, last: { chatgpt: last }, limits: { codex: { five_hour: { used_percent: 90, resets_at: "2099-01-01T00:00:00Z" } } } })));
   await listen(bot);
   t.after(() => bot.close());
   const { pool } = jiti("../src/lib/server/pool.ts");
@@ -98,4 +99,17 @@ test("on the server: two looks at once are one email, one that couldn't go is tr
   last = { ...last, ok_at: new Date(T + 5 * DAY).toISOString() };
   await lookAtDoor({ ...at, now: T + 5 * DAY });
   assert.deepEqual(JSON.parse(kept), { back: T + 5 * DAY });
+
+  // Signed out and answering all the same, without its account: told the same way, in words of its own.
+  needs = ["chatgpt"];
+  for (const m of [0, 1]) {
+    last = { ok_at: new Date(T + 6 * DAY + m * MIN).toISOString(), error_at: null, error: null };
+    await lookAtDoor({ ...at, now: T + 6 * DAY + m * MIN });
+  }
+  assert.equal(said.length, 3);
+  assert.match(said[2], /still answering, without its account/);
+  needs = [];
+  last = { ...last, ok_at: new Date(T + 7 * DAY).toISOString() };
+  await lookAtDoor({ ...at, now: T + 7 * DAY });
+  assert.deepEqual(JSON.parse(kept), { back: T + 7 * DAY });
 });

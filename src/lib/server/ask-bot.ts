@@ -210,7 +210,7 @@ const BUDGET_MS = 285_000;
 const UA = { "User-Agent": "GameYourShow/1.0 (+https://gameyourshow.com)" };
 
 /** A failure at ChatGPT's door, as llm-browser-api's FallbackJob tells one (its FALLBACK_ON): signed out, no prompt box, no reply. */
-const DOOR = /signed out|no prompt box|No reply after|launch_persistent_context|has been closed|Timeout \d+ms exceeded/i;
+const DOOR = /signed out|no prompt box|net::ERR_|No reply after|launch_persistent_context|has been closed|(Target|Page) crashed|Connection closed while|Playwright couldn't start|Timeout \d+ms exceeded/i;
 /** How long a door failure stands for, unanswered: the bot's hourly canary asks ChatGPT again well inside it. */
 const DOOR_STANDS_MS = 3 * 3600_000;
 
@@ -219,6 +219,8 @@ type LimitWindow = { used_percent?: number | null; resets_at?: string | null };
 type Health = {
   busy?: string[];
   last?: Record<string, { ok_at?: string | null; error_at?: string | null; error?: string | null } | undefined>;
+  /** Whose account is signed out. ChatGPT's answers all the same, without one (since January 2, 2027). */
+  needs_login?: string[];
   parallel?: { codex?: unknown };
   limits?: { codex?: { reached?: string | null; five_hour?: LimitWindow | null; week?: LimitWindow | null } };
 };
@@ -297,8 +299,13 @@ export async function websiteSeen(o: BotChoice = {}): Promise<Seen | null> {
     try {
       const res = await fetch(`${url}/health`, { headers: UA, signal: AbortSignal.timeout(2500), cache: "no-store" });
       if (!res.ok) continue;
-      const last = ((await res.json()) as Health).last?.chatgpt;
-      return last ? { ok: last.ok_at ? Date.parse(last.ok_at) : null, error: last.error_at ? Date.parse(last.error_at) : null, out: /signed out/i.test(last.error ?? "") } : null;
+      const h = (await res.json()) as Health;
+      const last = h.last?.chatgpt;
+      if (!last) return null;
+      const [ok, error] = [last.ok_at, last.error_at].map((v) => (v ? Date.parse(v) : null));
+      // An answer it gave without its account is a look that found it signed out, not one that says all's well.
+      if (h.needs_login?.includes("chatgpt")) return { ok: null, error: Math.max(ok ?? 0, error ?? 0) || null, out: true, still: (ok ?? 0) > (error ?? 0) };
+      return { ok, error, out: /signed out/i.test(last.error ?? "") };
     } catch {
       /* not answering: the next */
     }
