@@ -1044,17 +1044,17 @@ export function EndPodium({ p, before = null }: { p: Podium; /** Said first on t
 /** After the winners' slides, the games that ended with this episode in one: how many of them you won, a row a game, your finish big and who won. `ended`:
  *  the episode, by its name, said over the count so it never reads as all you've won on the season (that's Who's won's: src/new/won/). */
 export function YourSeasonSlide({ podiums, ended, all = false }: { podiums: Podium[]; ended: string; /** Every game, once the stage is tapped (reveal.tsx: the stage is the button, so nothing in it can be one). */ all?: boolean }) {
-  // Its first game's race was here (lane 2, 576 (m)) until every game's own slide drew how it went (lane 8 part 2). As many as the screen
-  // holds over the end's buttons, your wins first.
-  const h = useScreenH();
-  const most = Math.max(3, Math.floor((h - 400) / 57));
+  // Its first game's race was here (lane 2, 576 (m)) until every game's own slide drew how it went (lane 8 part 2). As many as there's room
+  // for over the end's buttons, however many of those there are, your wins first.
+  const [list, room] = useRoom("[data-reveal-season]", Infinity);
+  const most = Math.max(3, Math.floor((room - 8) / 59));
   const shown = !all && podiums.length > most ? podiums.slice(0, most - 1) : podiums;
   const won = podiums.filter((p) => p.mine).length;
   return (
     <div data-reveal-season>
       <span className="type-kicker mb-3 block text-muted-foreground">{`Your games that ended with ${ended}`}</span>
       <b className="type-caption block text-headline italic leading-[0.95] [text-wrap:balance]">{won ? `You won ${won} of ${podiums.length}` : "How they ended"}</b>
-      <div className="mt-5 flex flex-col" style={all ? { maxHeight: most * 57 + 8, overflowY: "auto", overscrollBehavior: "contain" } : undefined}>
+      <div ref={list} className="mt-5 flex flex-col" style={all && Number.isFinite(room) ? { maxHeight: room - 8, overflowY: "auto", overscrollBehavior: "contain" } : undefined}>
         {shown.map((p, i) => {
           const won = wonIt(p);
           return (
