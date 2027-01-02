@@ -102,7 +102,7 @@ function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean;
   if (o.watcher && over && g.teams?.set) return none(finishOf(show, g, gl, false, life.line, "points", false).replace(/ · your team was \d+\w+$/, ""));
   if (o.watcher && over) return none(g.coop ? (togetherWords({ coop: g.coop }) ?? life.line) : life.line);
   if (o.watcher) {
-    if (gl.design.value === "total" && gl.field.every((p) => p.value === 0)) return none(g.winners?.length ? [gl.standing, gl.goal].filter(Boolean).join(" · ") : "Nobody's scored yet");
+    if (gl.design.value === "total" && gl.field.every((p) => p.value === 0)) return none(g.winners?.length ? [gl.standing, gl.goal].filter(Boolean).join(" · ") : "Nobody’s scored yet");
     return none(g.page.facts.bank != null ? lead.watcher.replace(/ points?\b/, "") : lead.watcher);
   }
   // Nobody else in it (lane 7 part 19): the number and what it's measured against, in every state; a pool on lives has its own words below.

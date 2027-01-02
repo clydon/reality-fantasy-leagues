@@ -163,11 +163,18 @@ const plain = (t) => t.replace(/\s+/g, " ").trim();
             // (One of several: its end has the next one's own button, "Reveal Episode 9".)
             const goesOn = page.locator(`${top} [data-reveal-next]`).first();
             const stops = await page.locator(`${top} [data-reveal-move], ${top} [data-pace-later]`).count();
+            // (Somebody new to pick, on the way: Later goes on. And a season of them over, or you're caught up, ends on its own button.)
+            const later = page.locator(`${top} [data-pick-later]`).first(), over = page.locator(`${top} [data-pace-finished], ${top} [data-pace-done]`).first();
             // (A game at your own pace ends on Done for now, one episode at a time.)
             if ((await back.count()) && (on === of || stops)) {
               ended = true;
               if (on !== of) console.log("  (it stops here for a move)");
               await back.last().click();
+            } else if ((await over.count()) && (await over.isVisible())) {
+              ended = true;
+              await over.click();
+            } else if ((await later.count()) && (await later.isVisible())) {
+              await later.click();
             } else if ((await goesOn.count()) && (await goesOn.isVisible())) {
               await goesOn.click();
               await page.waitForTimeout(1500);

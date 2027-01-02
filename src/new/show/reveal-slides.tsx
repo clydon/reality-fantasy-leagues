@@ -156,7 +156,7 @@ export function GameSlide({
   // plainNight), the cost in Live Red. A week by categories keeps its own slide (lane 6 part 39: "Took 2 of 9" over the week's strip,
   // never a margin or the starters' points), and a sport's says its season's end and who won its week as above, as its page and bell do.
   const nt = s.night && !m?.cats && !(league && (end || wk || m?.season || (ends && s.seasonEnd))) ? s.night : null;
-  const big = nt ? cap(say(rankedHead(nt.head, g?.answers ?? s.answers ?? []))) : none ? "Nobody's scored yet" : m ? say(m.words) : own ? own.title : end ? end[0] : wk ? wk.big : lw ? lw.big : (change?.words ?? g?.title ?? scored);
+  const big = nt ? cap(say(rankedHead(nt.head, g?.answers ?? s.answers ?? []))) : none ? "Nobody’s scored yet" : m ? say(m.words) : own ? own.title : end ? end[0] : wk ? wk.big : lw ? lw.big : (change?.words ?? g?.title ?? scored);
   // With only who left in, what the night came to is never said as final (BACKLOG 663): "No points so far · full scores to come".
   const soFar = nt && l?.soFar ? cap(`${nt.standing ? `${nt.standing.split(" · ")[0]} so far · ` : ""}full scores to come`) : null;
   // The week that ended it says the season's end in place of the move and the record (the ladder under it has them).
