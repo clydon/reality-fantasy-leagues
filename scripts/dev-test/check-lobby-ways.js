@@ -107,6 +107,8 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
     const p = alex.page;
     // Which games are on, as the page has them.
     await at(p, `/league/${encodeURIComponent("football")}/nfl/schedule`, "[data-scores-list]");
+    // (Everything's cold the first time, and on a busy PC ESPN's stand-in or the database can answer too late for the page: the rest of it goes by these, so it's asked again.)
+    for (let i = 0; i < 6 && !(await p.locator('[data-lobby-row]:not([data-lobby-row="held"])').first().waitFor({ timeout: 15000 }).then(() => true, () => false)); i++) await p.reload({ waitUntil: "load" });
     const ids = await p.locator("[data-lobby-row]").evaluateAll((els) => els.map((e) => e.dataset.lobbyRow));
     check(ids.length > 3 && !ids.includes("held"), `the games on now each have their Watch along (${ids.length})`, ids);
     const pats = ids[0];
