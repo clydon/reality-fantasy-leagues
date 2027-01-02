@@ -40,7 +40,8 @@ const until = async (fn, ms = 20_000) => {
 
 (async () => {
   const pool = new Pool({ connectionString: DB });
-  const fx = await fixture.up(pool);
+  // (sam has seen as far as the others, or this one isn't his next.)
+  const fx = await fixture.up(pool, { seen: { alex: 5, riley: 5, jordan: 5, sam: 5 } });
   const sid = fx.seasonId;
   const { rows: was } = await pool.query("SELECT ss.premiere_date, ss.air_time, sh.id AS show_id, sh.subreddit FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE ss.id = $1", [sid]);
   const ids = Object.fromEntries((await pool.query('SELECT id, username FROM "user" WHERE username = ANY($1)', [["alex", "jordan", "sam"].map((x) => fixture.username(x))])).rows.map((r) => [r.username, r.id]));

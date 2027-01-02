@@ -199,7 +199,9 @@ const seen = (page) =>
       await page.goto(`${BASE}/front`, { waitUntil: "load" });
       await page.evaluate(() => sessionStorage.clear());
       await page.reload({ waitUntil: "load" });
-      await page.locator(`.l-poster[href*="${over}"]`).first().click();
+      // (page-here.js has no front page to start from: from the show's own list, there.)
+      if (await page.locator(".l-posters").count()) await page.locator(`.l-poster[href*="${over}"]`).first().click();
+      else await page.goto(`${BASE}${show}`, { waitUntil: "load" });
       await page.waitForSelector("[data-lobbies]");
       await page.locator('[data-ep="3"]').click();
       await page.waitForTimeout(700);
