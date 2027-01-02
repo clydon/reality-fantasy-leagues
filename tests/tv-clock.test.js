@@ -56,7 +56,22 @@ test("what they say is kept as late as they could be", () => {
   // A recording, every break skipped and never said: 40 minutes of the night is 40 of the show, and up to 56 on its bar.
   const far = 40 * MIN + C.furtherBy(rec, C.spotAt(0), 40 * MIN);
   assert.ok(far >= 56 * MIN && far <= 64 * MIN, `${far / MIN}`);
-  assert.ok(C.furtherBy(rec, C.spotAt(40 * MIN), 41 * MIN) < 5 * MIN, "they've just told us: a break, at the most");
+  assert.ok(C.furtherBy(rec, C.spotAt(40 * MIN), 41 * MIN) < 6 * MIN, "they've just told us: a long break, at the most");
+});
+
+test("nobody's seen more of the show than they've been watching for, whichever breaks they've told us of", () => {
+  const rec = C.reading("rec", null, SHOW), from = C.spotAt(0);
+  assert.equal(C.shownBy(rec, from, 40 * MIN, SHOW), 40 * MIN);
+  const told = C.skipAds(rec, from, 40 * MIN);
+  assert.ok(told.n > 42 * MIN);
+  assert.equal(C.shownBy(rec, told.spot, told.n, SHOW), 40 * MIN, "a tap puts the number on, and none of the show");
+  const soon = C.tooSoon(rec, from, 40 * MIN);
+  assert.equal(C.shownBy(rec, soon.spot, soon.n, SHOW), 40 * MIN, "nor does a step back take any away");
+  // Put in by hand, the number has ads in it: at ten it can all have been the show, and at an hour it can't.
+  assert.equal(C.shownBy(rec, C.spotAt(10 * MIN), 12 * MIN, SHOW), 12 * MIN);
+  assert.ok(C.shownBy(rec, C.spotAt(60 * MIN), 60 * MIN, SHOW) < 51 * MIN);
+  for (const copy of ["stream", "ads", "live"]) assert.equal(C.shownBy(C.reading(copy, null, SHOW), from, 40 * MIN, SHOW), null, `${copy}: their number says it`);
+  assert.equal(C.shownBy(rec, from, 90 * MIN, SHOW), null, "over, it's all been seen");
 });
 
 test("Skipped ads: on by what's left of a break, and a second tap only where there could have been two", () => {

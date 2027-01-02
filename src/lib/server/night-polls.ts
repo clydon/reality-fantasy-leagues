@@ -122,8 +122,8 @@ export async function pollsRead(user: Pick<SessionUser, "id">, seasonId: string,
   const [, { rows }] = await Promise.all([
     castFor(seasonId, n),
     // (Somebody watching privately, or who has it off their shows since, is theirs to see alone.)
-    pool.query<{ poll: string; user_id: string; name: string; answer: string; asked_ms: number; at_ms: number; copy_ms: number | null; aired_ms: number | null; late_ms: number | null; said_at: Date }>(
-      `SELECT a.poll, a.user_id, ${PERSON_NAME_SQL("u")} AS name, a.answer, a.asked_ms, a.at_ms, a.copy_ms, a.aired_ms, a.late_ms, a.said_at FROM night_poll_answers a JOIN "user" u ON u.id = a.user_id
+    pool.query<{ poll: string; user_id: string; name: string; answer: string; asked_ms: number; at_ms: number; copy_ms: number | null; aired_ms: number | null; late_ms: number | null; show_ms: number | null; said_at: Date }>(
+      `SELECT a.poll, a.user_id, ${PERSON_NAME_SQL("u")} AS name, a.answer, a.asked_ms, a.at_ms, a.copy_ms, a.aired_ms, a.late_ms, a.show_ms, a.said_at FROM night_poll_answers a JOIN "user" u ON u.id = a.user_id
         WHERE a.season_id = $1 AND a.episode = $2 AND (a.user_id = $3 OR (a.couch_id = $4::uuid AND ${followsOpenly("a.user_id", "$1::uuid")} AND a.user_id IN (SELECT user_id FROM couch_members WHERE couch_id = $4::uuid)))
         ORDER BY a.said_at, a.user_id`,
       [seasonId, n, user.id, couch]
@@ -167,9 +167,9 @@ export async function sayPoll(user: SessionUser, seasonId: string, couchId: stri
   const ago = now.getTime() - (tapOf(body.tapped, now.getTime()) ?? now.getTime());
   const kept = keptOf(body, at, airing, ago);
   await pool.query(
-    `INSERT INTO night_poll_answers (user_id, season_id, episode, poll, couch_id, answer, asked_ms, at_ms, copy_ms, aired_ms, late_ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-     ON CONFLICT (user_id, season_id, episode, poll) DO UPDATE SET answer = EXCLUDED.answer, couch_id = EXCLUDED.couch_id, at_ms = EXCLUDED.at_ms, copy_ms = EXCLUDED.copy_ms, aired_ms = EXCLUDED.aired_ms, late_ms = EXCLUDED.late_ms, said_at = now()`,
-    [user.id, seasonId, n, p.key, to, body.answer, Math.min(ms(body.asked) ?? at, at), at, kept.copy, kept.aired, kept.late]
+    `INSERT INTO night_poll_answers (user_id, season_id, episode, poll, couch_id, answer, asked_ms, at_ms, copy_ms, aired_ms, late_ms, show_ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+     ON CONFLICT (user_id, season_id, episode, poll) DO UPDATE SET answer = EXCLUDED.answer, couch_id = EXCLUDED.couch_id, at_ms = EXCLUDED.at_ms, copy_ms = EXCLUDED.copy_ms, aired_ms = EXCLUDED.aired_ms, late_ms = EXCLUDED.late_ms, show_ms = EXCLUDED.show_ms, said_at = now()`,
+    [user.id, seasonId, n, p.key, to, body.answer, Math.min(ms(body.asked) ?? at, at), at, kept.copy, kept.aired, kept.late, kept.show]
   );
   const { polls, people: faces } = await pollsRead(user, seasonId, n, to, { at, seen: false, shut: shutOf(body.shut), where: await readerOf(user.id, body, at, airing, ago) });
   return { polls, people: faces };

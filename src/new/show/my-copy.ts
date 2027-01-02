@@ -2,7 +2,7 @@
 // where they've said; on the airing itself, how far behind it they are; and what's unsure of their clock (lib/game/tv-clock.ts). The open watch along knows (watch-along.tsx), and the calls that go by its
 // clock (data.ts) ask here, so no one of them can be sent without it.
 
-export type MyCopy = { copy?: number; lag?: number; live?: 1; hold?: number; late?: number; mate?: string };
+export type MyCopy = { copy?: number; lag?: number; live?: 1; hold?: number; late?: number; show?: number; mate?: string };
 
 const says = new Map<string, () => MyCopy>();
 const keyOf = (seasonId: string, n: number) => `${seasonId}:${n}`;

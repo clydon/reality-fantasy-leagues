@@ -18,6 +18,8 @@ export interface Stamp {
   aired?: number | null;
   /** How much further on than that clock they could have been (tv-clock.ts furtherBy): breaks skipped and not said, or counted and not there. */
   late?: number | null;
+  /** The most of the show itself they can have seen by then, ads aside (tv-clock.ts shownBy): known of somebody who skips them. */
+  show?: number | null;
 }
 
 /** Whoever's reading: their clock, and the same of their copy. */
@@ -49,6 +51,9 @@ const shortest = (copy: number, slot: number) => (guessed(copy, slot) ? Math.min
 
 /** As far on as they could have been by their own clock: never past the end for that. */
 const furthest = (t: Stamp, slot: number): Stamp => (t.late ? { ...t, late: 0, at: Math.max(t.at, Math.min(slot, t.at + t.late)), ...(t.aired != null && { aired: Math.max(t.aired, Math.min(slot, t.aired + t.late)) }) } : t);
+/** A recording of it is never ahead of it being on (`on`: how long it has been): once somebody skipping the ads has all but caught up with it, that's all there can be that they haven't said. (A clock well past it is on something
+ *  that was out before it aired, and says nothing.) */
+export const lateAt = (late: number, at: number, on: number | null): number => (on === null || at > on + 120_000 ? late : Math.min(late, Math.max(0, on - at)));
 /** The furthest into the airing somebody can have been. */
 export function latestOf(said: Stamp, slot: number): number {
   const t = furthest(said, slot);
@@ -72,13 +77,19 @@ function placed(t: Stamp, v: Where): number {
   if (!noAds(v, slot)) return latestOf(t, slot);
   if (noAds(t, slot)) return t.at >= slot ? t.at : t.at + longerBy(v.copy, t.copy);
   const aired = latestOf(t, slot);
-  return Math.min(aired, Math.floor(((aired + waitMs(slot)) * v.copy) / slot));
+  const by = Math.min(aired, Math.floor(((aired + waitMs(slot)) * v.copy) / slot));
+  // (Theirs has no ads in it: how much of the show somebody's seen is its minute, wherever the ads they skipped were.)
+  return t.show == null ? by : Math.min(by, t.show + longerBy(v.copy, guessCopyMs(slot)));
 }
 
 /** About where somebody is on your clock, to say how far apart you are: neither early nor late. */
 export function nearFor(t: Stamp, v: Where): number {
   if (t.copy == null && t.aired == null) return t.at;
   const { slot } = v;
+  // (What both have seen of the show itself says it best, where somebody skips the ads: which of them they've told us of is no part of it.)
+  const seen = (s: Stamp) => s.show ?? (noAds(s, slot) && s.at < slot ? s.at : null);
+  const [theirs, mine] = [seen(t), seen(v)];
+  if (theirs !== null && mine !== null && (t.show ?? v.show) != null) return Math.max(0, v.at + theirs - mine);
   const aired = (s: Stamp) => s.aired ?? (noAds(s, slot) && s.at < slot ? Math.round((s.at * slot) / s.copy) : s.at);
   if (v.aired != null) return Math.max(0, v.at + aired(t) - v.aired);
   if (!noAds(v, slot)) return aired(t);
@@ -98,14 +109,14 @@ export function joinAt(t: Stamp, v: Where): number {
 }
 
 /** placeFor for a reader, over a row's own columns. Every number in it is ours (whole, in ms): nothing typed goes in. */
-export function placeSql(v: Where, row: { at: string; copy: string; aired: string; late: string }): string {
+export function placeSql(v: Where, row: { at: string; copy: string; aired: string; late: string; show: string }): string {
   const n = (x: number) => String(Math.floor(x));
   const slot = n(v.slot);
   const on = (x: string) => `GREATEST(${x}, LEAST(${slot}, ${x} + COALESCE(${row.late}, 0)))`;
-  const c = { at: on(row.at), copy: row.copy, aired: `(CASE WHEN ${row.aired} IS NULL THEN NULL ELSE ${on(row.aired)} END)` };
+  const c = { at: on(row.at), copy: row.copy, show: row.show, aired: `(CASE WHEN ${row.aired} IS NULL THEN NULL ELSE ${on(row.aired)} END)` };
   return `(${placedSql(v, c, n, slot)} + ${n(holdNow(v))})`;
 }
-function placedSql(v: Where, c: { at: string; copy: string; aired: string }, n: (x: number) => string, slot: string): string {
+function placedSql(v: Where, c: { at: string; copy: string; aired: string; show: string }, n: (x: number) => string, slot: string): string {
   const hold = n(waitMs(v.slot));
   const guess = n(guessCopyMs(v.slot));
   const copy = `CASE WHEN ${c.copy} = ${guess} THEN ${n(shortest(guessCopyMs(v.slot), v.slot))} ELSE ${c.copy} END`;
@@ -116,5 +127,5 @@ function placedSql(v: Where, c: { at: string; copy: string; aired: string }, n: 
   if (!noAds(v, v.slot)) return `(CASE ${unknown} ELSE ${latest} END)`;
   const mine = n(v.copy);
   return `(CASE ${unknown} WHEN ${c.aired} IS NULL AND ${c.copy} < ${slot} THEN ${c.at} + CASE WHEN ${c.at} >= ${slot} OR ${mine} - ${c.copy} <= ${SAME_MS} THEN 0 ELSE ${mine} - ${c.copy} END
-    ELSE LEAST(${latest}, floor(((${latest}) + ${hold})::float8 * ${mine} / ${slot})::int) END)`;
+    ELSE LEAST(${latest}, floor(((${latest}) + ${hold})::float8 * ${mine} / ${slot})::int, ${c.show} + ${n(longerBy(v.copy, guessCopyMs(v.slot)))}) END)`;
 }
