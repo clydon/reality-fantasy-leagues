@@ -4,7 +4,7 @@
 import { ChevronRight } from "lucide-react";
 import { useApp } from "../app";
 import { awardsOf, Wide } from "../end";
-import { calledIt, listed, nightOf, ord, points, possessive, winnersOf, type Award } from "../model";
+import { calledIt, listed, nightOf, onTop, ord, points, possessive, stillOut, winnersOf, type Award } from "../model";
 import { Places, mostOf, named } from "../night";
 import { Face, Faces, FitLine, Lettering, Thumb, Top } from "../parts";
 import { filmsIn, handOf, wonOf, wordsFor } from "./films";
@@ -15,15 +15,15 @@ export function FilmEnd() {
   const people = page.people.filter((p) => p.playing), [x, y] = people, me = people.find((p) => p.you), night = nightOf(b);
   const level = !!y && x.points === y.points, shared = level && x.place === y.place, even = people.filter((p) => p.points === x?.points && p.place === x.place);
   const settled = level && !shared && page.settledBy ? b.byKey[page.settledBy] : null;
-  const title = !x ? "That’s the night" : shared ? `${named(even)} share it` : x.you ? "You win" : `${x.name} wins`;
-  const how = !x ? "Nobody was dealt any." : shared ? page.waits ? `${points(x.points)} each so far. ${page.waits === 1 ? "One award isn’t" : `${page.waits} awards aren’t`} in yet.` : `${points(x.points)} each, and nothing told you apart.` : settled ? `Level with ${y.you ? "you" : y.name} on ${x.points}. ${settled.called} settled it.` : y ? `${points(x.points)}, ${x.points - y.points} more than ${y.you ? "you" : y.name}.` : `${points(x.points)}.`;
+  const title = !x ? "That’s the night" : onTop(shared ? named(even) : x.name, { many: shared, you: x.you, waits: page.waits });
+  const how = !x ? "Nobody was dealt any." : shared ? page.waits ? `${points(x.points)} each so far.` : `${points(x.points)} each, and nothing told you apart.` : settled ? `Level with ${y.you ? "you" : y.name} on ${x.points}. ${settled.called} settled it.` : y ? `${points(x.points)}, ${x.points - y.points} more than ${y.you ? "you" : y.name}.` : `${points(x.points)}.`;
   const top = x && handOf(f, x).map((z) => ({ z, n: wonOf(f, z, x) })).sort((p, q) => q.n - p.n || q.z.up.length - p.z.up.length)[0], best = page.couchAwards[0];
   return (
     <main data-at="end" className="mx-auto min-h-full max-w-[480px] bg-background pb-10">
       <Top back={homeName} onBack={() => up("your-ballot")} />
       <div className="px-4 pt-1">
         <h1 className="type-title bal-in"><FitLine two="first" sizes={[68, 60, 52, 44]} least={34} leading={0.86}>{title}</FitLine></h1>
-        <p className="type-body mt-2.5 font-semibold [text-wrap:balance]">{how}{me?.place && me.place > 1 && !(me === y && !shared && !settled) ? ` You came ${ord(me.place)}.` : ""}</p>
+        <p className="type-body mt-2.5 font-semibold [text-wrap:balance]">{how}{x ? stillOut(page.waits) : ""}{me?.place && me.place > 1 && !(me === y && !shared && !settled) ? ` ${page.waits ? "You’re" : "You came"} ${ord(me.place)}.` : ""}</p>
       </div>
       {people.length > 1 && <div className="mt-3"><Places people={people} most={mostOf(people, 1)} h={150} /></div>}
       {!!top?.n && (
