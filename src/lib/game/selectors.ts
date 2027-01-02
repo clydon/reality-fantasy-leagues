@@ -113,8 +113,9 @@ export function toldRole(state: LeagueState, c: Castaway): string | null {
 }
 
 /** How someone left, as the show says it. Having been there when a season nobody wins ended is a person's own: the show's name for it where it has
- *  several ("Stayed married"), plainly where it has only the one (a crew's is "Season Ends", which is the season's, not theirs). */
+ *  several ("Stayed married"), plainly where it has only the one (a crew's is "Season Ends", which is the season's, not theirs). Null for a list's
+ *  "Other", which is nobody's way of leaving: a screen says what it says where it isn't known ("Out", "went home"). */
 export function exitWord(state: LeagueState, c: Castaway): string | null {
-  if (finishOf(state, c) !== "end") return c.exitMethod ? plainWay(c.exitMethod) : null;
+  if (finishOf(state, c) !== "end") return c.exitMethod && !/^other$/i.test(c.exitMethod) ? plainWay(c.exitMethod) : null;
   return ((StateLogic.formatOf(state).endgameExitMethods ?? []).length > 1 && c.exitMethod) || FINISHED_IT;
 }

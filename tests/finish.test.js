@@ -73,6 +73,11 @@ test("two who share it are both 1st, and whoever's next is 3rd", () => {
   assert.deepEqual(whoWon([{ knocked: false, place: 1, finish: "won" }, { knocked: false, place: 1, finish: "won" }, { knocked: false, place: 3, finish: "final" }]).length, 2);
 });
 
+test("a list's \"Other\" is nobody's way of leaving: no screen says it", () => {
+  const { s, of } = season(FINAL, [["Ann", "Other", 9], ["Bo", "Lost in the Arena", 9]]);
+  assert.deepEqual([exitWord(s, of("Ann")), exitWord(s, of("Bo"))], [null, "Lost in the Arena"]);
+});
+
 test("nobody wins a season that just ends: whoever was there finished it, with no place and never a finalist", () => {
   const boat = compiled("below-deck", LIBRARY["below-deck"].blocks);
   const { s, of } = season(boat, [["Gus", "Leaves by Choice", 6], ["Ann", "Season Ends", 17], ["Bo", "Season Ends", 17]]);

@@ -146,7 +146,7 @@ export function ListPage({ night, next, end = null, onOpen, onBack, onNext, onSk
             <h3 className="type-label mt-5 text-muted-foreground">No change</h3>
             <div className="mt-1 grid grid-cols-2 gap-x-5">
               {rest.map((c) => (
-                <button key={c.id} type="button" data-row-of={c.id} onClick={open(c.id)} className="nd-press flex min-h-11 items-center justify-between gap-2 border-b border-border text-left">
+                <button key={c.id} type="button" data-row-of={c.id} onClick={open(c.id)} className="nd-press flex min-h-11 items-center justify-between gap-2 border-b border-border text-left last:odd:col-span-2">
                   <span className="min-w-0 text-row font-semibold leading-tight">{c.game}</span>
                   <Stands c={c} />
                 </button>

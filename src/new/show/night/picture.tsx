@@ -354,7 +354,7 @@ function Said({ c, big, h }: { c: Cell | null; big: boolean; h: number }) {
         </span>
       )}
       {c.left && !c.photo && <small className="absolute inset-x-0 bottom-1 text-center text-badge leading-none text-muted-foreground">our guess</small>}
-      {c.tag && <b className={`type-caption absolute left-0 top-0 px-1 py-0.5 italic ${c.tag === "Out" ? "bg-live text-live-foreground" : "bg-quiet-tag text-foreground"} ${big ? "text-body-small" : "text-detail"}`}>{c.tag}</b>}
+      {c.tag && <b className={`type-caption absolute left-0 top-0 px-1 py-0.5 italic ${c.tag === "Out" ? "bg-live text-live-foreground" : c.tag === "Won" ? "bg-good text-good-foreground" : "bg-quiet-tag text-foreground"} ${big ? "text-body-small" : "text-detail"}`}>{c.tag}</b>}
       {c.state === "right" && (
         <>
           <span aria-hidden className="absolute inset-x-0 top-0 h-[4px] bg-good" />
