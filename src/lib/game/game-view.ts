@@ -364,7 +364,7 @@ export interface SheetMove {
  *  that count), your move, and (Weekly Calls, Weekly Bingo) the episode its table is through and whether the season's over. */
 /** What each player has (calls, lines, points), which a table ranks by. `level`: what puts one of two people level on it ahead, where anything does (rank.level; a ballot's last award: awards/ballot.js
  *  levelBy), a key to compare in order and each part's name. It goes wherever the points go. */
-export type Right = ((playerId: string) => number) & { level?: { on: string[]; key: (playerId: string) => number[] } };
+export type Right = ((playerId: string) => number) & { level?: { on: string[]; /** Each part is a thing that happened, so it's said to have settled it: an award. */ settles?: true; key: (playerId: string) => number[] } };
 
 export interface GameCalls {
   right: Right;
@@ -1098,7 +1098,7 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: Ri
     const you = r.playerId === me;
     const below = rows[i + 1];
     // (Couch teams share their team's place, by its own number.)
-    const split = below && !r.team && !below.team && keys[i] !== keys[i + 1] ? splitOf(StateLogic.gameOf(view) as Parameters<typeof splitOf>[0], { row: r, key: rawKeys[i] }, { row: below, key: rawKeys[i + 1] }, callsGame && !walked ? right.level?.on : undefined) : null;
+    const split = below && !r.team && !below.team && keys[i] !== keys[i + 1] ? splitOf(StateLogic.gameOf(view) as Parameters<typeof splitOf>[0], { row: r, key: rawKeys[i] }, { row: below, key: rawKeys[i + 1] }, callsGame && !walked ? right.level?.on : undefined, right.level?.settles) : null;
     return {
       ...(split ? { split: { ...split, over: below!.playerId === me ? "you" : called(left.get(below!.playerId) ?? below!.name) } } : {}),
       ...(rows.length === 1 && spec.rank.by !== "coop" ? { alone: yardstick(r, callsGame ? right(r.playerId) : streak ? (r.longestStreak ?? 0) : worth ? (r.worth ?? 0) : r.total) } : {}),

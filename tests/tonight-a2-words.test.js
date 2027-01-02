@@ -221,14 +221,14 @@ test("the couch in words at twelve: three names at most, everyone when they all 
 
 test("the couch in words: one person, nobody started, the finale, nobody else", () => {
   assert.equal(couchWords([{ id: "r", name: "Riley", seen: 3 }], 3).together, "Riley is with you on 3");
-  assert.equal(couchWords([{ id: "r", name: "Riley", seen: 0 }, { id: "j", name: "Jordan", seen: 0 }], 0).together, "Riley and Jordan haven't started either");
+  assert.equal(couchWords([{ id: "r", name: "Riley", seen: 0 }, { id: "j", name: "Jordan", seen: 0 }], 0).together, "Riley and Jordan haven’t started either");
   assert.equal(couchWords([{ id: "r", name: "Riley", seen: 13 }], 13, { complete: true }).together, "Riley has seen the finale too");
   const sam = couchWords([{ id: "s", name: "Sam", seen: 0 }], 4);
   assert.equal(sam.together, null);
   assert.equal(sam.elsewhere[0].line, "Not started · 4 behind");
   // An award show's one night, and it's never an episode or a finale.
   const at = (...seen) => seen.map((n, i) => ({ id: `p${i}`, name: ["Riley", "Jordan", "Casey", "Alex"][i], seen: n }));
-  assert.equal(couchWords(at(0), 0, { night: true }).together, "Riley hasn't seen it either");
+  assert.equal(couchWords(at(0), 0, { night: true }).together, "Riley hasn’t seen it either");
   assert.equal(couchWords(at(1, 1), 1, { night: true, complete: true }).together, "Riley and Jordan have seen it too");
   assert.equal(couchWords(at(0), 0, { night: true, aired: false }).together, "Watching with Riley");
   assert.deepEqual(couchWords(at(0, 1), 1, { night: true }).elsewhere, [{ ids: ["p0"], name: "Riley", line: "Hasn’t seen it" }]);
@@ -249,7 +249,7 @@ test("the answer: next episode and when, behind, on now, own pace, a drop, the s
   const far = new Date(2027, 0, 3, 20).getTime();
   const then = new Date(2026, 11, 26, 11).getTime();
   assert.deepEqual(answerOf({ mark: 2, total: 8, complete: false, next: { n: 3, at: far, live: false } }, then), { big: "Ep 3 · Sun Jan 3", door: "Watched Ep 2", after: "8 PM · in 8 days" });
-  assert.deepEqual(answerOf({ mark: 0, total: 8, complete: false, next: null, dropAt: far }, then), { big: "Drops Sun Jan 3", door: "You haven't started", after: "8 PM · in 8 days · all 8 at once" });
+  assert.deepEqual(answerOf({ mark: 0, total: 8, complete: false, next: null, dropAt: far }, then), { big: "Drops Sun Jan 3", door: "You haven’t started", after: "8 PM · in 8 days · all 8 at once" });
   assert.deepEqual(answerOf({ mark: 13, total: 13, complete: true, next: null }, now), { big: "Season over", door: "Watched all 13", after: null });
   assert.equal(answerOf({ mark: 0, total: 13, complete: false, next: { n: 1, at: wed, live: false } }, now).big, "Premiere · Wed 8 PM");
   // The finale's been on, nothing left to air, and you've some to go: never "date to come".
@@ -274,7 +274,7 @@ test("the answer with some you haven't seen is about you: how many, never that t
   // ... and on the evening the next one is on, that.
   assert.equal(at(10, { outAt: Date.parse("2026-12-15T20:00:00-05:00"), next: { n: 12, at: Date.parse("2026-12-22T20:00:00-05:00"), live: false } }).after, "Ep 12 airs tonight 8 PM");
   assert.deepEqual(at(10, { aired: 12, next: { ...mon, live: true } }), { big: "One to watch", door: "Watched Ep 10", after: "Ep 12 is on now" });
-  assert.deepEqual(at(0), { big: "11 to watch", door: "You haven't started", after: null });
+  assert.deepEqual(at(0), { big: "11 to watch", door: "You haven’t started", after: null });
   assert.deepEqual(at(4, { total: 12, next: null, aired: 12, allOut: true }), { big: "8 to watch", door: "Watched Ep 4", after: null });
   // Up to date: as it was.
   assert.deepEqual(at(11), { big: "Ep 12 · Mon 8 PM", door: "Watched Ep 11", after: "in 6 days" });
@@ -369,7 +369,7 @@ test("trivia's answers: this week's once played (yours said, a skip said), last 
 });
 
 test("where you are, on every tab of a show, in the answer's words", () => {
-  assert.equal(markWords(0, 3, 13), "You haven't started");
+  assert.equal(markWords(0, 3, 13), "You haven’t started");
   assert.equal(markWords(8, 8, 13), "Watched Ep 8");
   assert.equal(markWords(6, 8, 13), "Watched Ep 6 · 2 to watch");
   assert.equal(markWords(13, 13, 13), "Watched all 13");
@@ -436,7 +436,7 @@ test("a research headline: in sentence case, its names and the write-up's own ca
 test("before anything has aired nobody has failed to start: the couch is who you're watching with", () => {
   const two = [{ id: "r", name: "Riley", seen: 0 }, { id: "j", name: "Jordan", seen: 0 }];
   assert.equal(couchWords(two, 0, { aired: false }).together, "Watching with Riley and Jordan");
-  assert.equal(couchWords(two, 0).together, "Riley and Jordan haven't started either");
+  assert.equal(couchWords(two, 0).together, "Riley and Jordan haven’t started either");
 });
 
 test("the roster's marks: immunity leads for someone who won both; a mark most of a group wears is said once", () => {
@@ -470,7 +470,7 @@ test("a mark too long for a face is said in words beside the group, never cut: H
 test("an award show's one night: seen or not, by its day, never a season started or an Ep 1", () => {
   const now = new Date("2027-01-01T12:00:00-05:00").getTime();
   const night = { total: 1, next: { n: 1, at: new Date("2027-01-10T19:30:00-05:00").getTime(), live: false }, night: true };
-  for (const [mark, door] of [[0, "You haven't seen it"], [1, "You've seen it"]]) {
+  for (const [mark, door] of [[0, "You haven’t seen it"], [1, "You’ve seen it"]]) {
     const said = answerOf({ ...night, mark }, now);
     assert.equal(said.door, door);
     assert.doesNotMatch(said.big, /Premiere|Ep 1|Season/);

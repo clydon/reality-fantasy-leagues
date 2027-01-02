@@ -428,6 +428,8 @@ function likelyIn(o, in_ = null, top = o) {
       const yes = page.locator("[data-reveal-yes]:visible,[data-watched-yes]:visible").first();
       if (await yes.count()) await yes.click();
       for (let i = 1; i <= 4; i++) { await shot(`after-reveal-${i}`, { wait: 3000, inside: "body" }); await page.mouse.click(W * 0.8, H * 0.5); }
+      const end = page.locator("[data-reveal-winner]").last();
+      if (await end.count()) console.log(`who won: ${(await end.innerText()).replace(/\s+/g, " ").slice(0, 160)}`);
     },
     // Where everyone is on it: --seen=<users>, --on=<users> have seen it and are watching it now (nobody else has); the line on the show's page, Home's, the sheet each opens, and somebody's card.
     async who() {

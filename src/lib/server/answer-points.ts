@@ -553,10 +553,10 @@ function lastedLevel(w: Walked): Right["level"] {
 function ballotLevel(w: Walked): Right["level"] {
   const q = StateLogic.AnswerLogic.questions(w.view).find((x) => Spec.isSee(x) && x.awards === true);
   const [n, ballot] = (q && [...(w.facts.see ?? [])][0]) || [];
-  const by = ballot && levelBy(ballot, w.facts.over);
+  const by = ballot && levelBy(ballot);
   if (!q || !by) return undefined;
   const picks = new Map(w.rows.filter((r) => r.question === q.id && r.episode === n).map((r) => [r.playerId, r.answer as Record<string, string>]));
-  return { on: by.on, key: (p) => by.key(withLeft(ballot, picks.get(p), p).had) };
+  return { on: by.on, settles: true, key: (p) => by.key(withLeft(ballot, picks.get(p), p).had) };
 }
 
 /** Step C2 part 4c: a draft's own questions' lines as `playerId` sees it at `mark`, for a reader that carries them on its own copy (the

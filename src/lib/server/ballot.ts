@@ -1,5 +1,5 @@
 import { saysNothing } from "@/lib/game/awards/ask.js";
-import { ballotOf, expectedOf, favoritesOf, FIRST, levelBy, sheetOrder, wayOf, withLeft } from "@/lib/game/awards/ballot.js";
+import { ballotOf, expectedOf, favoritesOf, FIRST, giveUp, levelBy, sheetOrder, waitsOn, wayOf, withLeft } from "@/lib/game/awards/ballot.js";
 import { handOf } from "@/lib/game/awards/hat.js";
 import { sheetOf, worksOf } from "@/lib/game/awards/works.js";
 import { beside, couchAwards, deservedOf } from "@/lib/game/awards/deserved.js";
@@ -208,6 +208,8 @@ export interface BallotPage {
   people: BallotPerson[];
   /** The award that put one of two level people ahead, by its key, once it's all in. */
   settledBy: string | null;
+  /** How many awards aren't in for you yet and could still put one of two level people ahead: none once they're given up on. */
+  waits: number;
   /** They're all in and you've uncovered them; or the night's gone by, and nothing that's in is covered. */
   ended: boolean;
   /** How the favorites did, and whoever had more of the same ones right: once it's ended for you, where any award had one. */
@@ -353,7 +355,7 @@ async function filmsOf(r: Read, list: Award[], order: string[], rows: AnswerRow[
 async function asTold(r: Read, awards: Award[], at: number | null) {
   const [won, told] = await Promise.all([wonOf(r.seasonId, r.couchId, r.user.id), toldTo(r.user.id, r.seasonId, r.h.mark)]);
   const known = new Map([...won].filter(([k]) => told === "all" || told.has(k)));
-  const ballot = sheetOf(awards, Object.fromEntries([...known].map(([k, w]) => [k, w.winners])), Object.fromEntries([...known].map(([k, w]) => [k, w.given])), r.way) as SeeKeyItem[];
+  const ballot = giveUp(sheetOf(awards, Object.fromEntries([...known].map(([k, w]) => [k, w.winners])), Object.fromEntries([...known].map(([k, w]) => [k, w.given])), r.way) as SeeKeyItem[], (k) => won.has(k), r.startsAt?.getTime());
   return { won: known, told, covered: new Set(ready(won, at).filter((k) => !known.has(k))), ballot };
 }
 type Told = Awaited<ReturnType<typeof asTold>>;
@@ -367,12 +369,12 @@ function wonBy(w: Won | undefined, q: SeeKeyItem, pick: string | undefined, a: A
   return w ? { winners: w.winners, final: w.final, ours: w.by.includes("couch"), mine: w.by.includes("self"), disputed: w.against.length > 0, favorite: expectedOf(a.nominees), given: w.given, right: pick ? w.winners.includes(pick) : null, paid: paidBy(q, pick) } : null;
 }
 /** Everybody in it, the one ahead first and whoever's picked nothing last, over the awards whoever's asking has been told. Level at the end, the last award that told two apart puts one ahead (levelBy); level before, they share the place. */
-function peopleOf(r: Read, picks: Map<string, Record<string, string>>, t: Told, awards: Award[]): { people: BallotPerson[]; settledBy: string | null; ended: boolean; favorites: Favorites | null } {
+function peopleOf(r: Read, picks: Map<string, Record<string, string>>, t: Told, awards: Award[]): { people: BallotPerson[]; settledBy: string | null; waits: number; ended: boolean; favorites: Favorites | null } {
   const all = seats(r);
   const names = new Map<string, string>(all.flatMap((p) => ((u) => (u ? [[u, p.name] as [string, string]] : []))(r.h.userOf(p.id))));
   const mine = r.me ? ballotIn(r, t, picks, r.me).picked : undefined;
   const ended = endedFor(r, t, awards);
-  const level = levelBy(t.ballot as Parameters<typeof levelBy>[0], ended);
+  const level = levelBy(t.ballot as Parameters<typeof levelBy>[0]);
   const rows = all.map((p) => {
     const b = ballotIn(r, t, picks, p.id);
     // (How alike you are is by what each of you picked: two who left the same award agreed on nothing.)
@@ -394,7 +396,7 @@ function peopleOf(r: Read, picks: Map<string, Record<string, string>>, t: Told, 
   rows.forEach((x, i) => (x.row.place = !x.row.playing ? null : i && !sort(rows[i - 1], x) ? rows[i - 1].row.place : i + 1));
   const at = rows[1] && rows[0].row.points > 0 && rows[0].row.points === rows[1].row.points ? apart(rows[0], rows[1]) : -1;
   const favorites = ended && !r.way.films ? favoritesOf(awards.filter((a) => t.won.has(a.key)).map((a) => ({ key: a.key, winners: t.won.get(a.key)!.winners, favorite: expectedOf(a.nominees) })), rows.filter((x) => x.row.playing).map((x) => ({ id: x.row.id, had: x.had }))) : null;
-  return { people: rows.map((x) => x.row), settledBy: at >= 0 ? (level!.awards[at] ?? null) : null, ended, favorites };
+  return { people: rows.map((x) => x.row), settledBy: at >= 0 ? (level!.awards[at] ?? null) : null, waits: waitsOn(t.ballot), ended, favorites };
 }
 const sharesOf = (r: Read, picks: Map<string, Record<string, string>>, award: string, up: string[], mine: string | null, closed: boolean) => {
   const had = seats(r).flatMap((p) => ((n) => (n && up.includes(n) ? [[p.id, n] as const] : []))(picks.get(p.id)?.[award]));
@@ -630,6 +632,7 @@ export interface Night {
   awards: (Pick<BallotAward, "key" | "covered" | "won" | "left" | "deserved"> & Partial<Pick<BallotAward, "pick" | "picked" | "on">>)[];
   people: BallotPerson[];
   settledBy: string | null;
+  waits: number;
   ended: boolean;
   favorites: Favorites | null;
 }
