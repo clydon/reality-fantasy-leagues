@@ -88,7 +88,7 @@ export function Bar({ title, line, tone = "must", onClick, end, disabled, type =
 export const AskingContext = createContext(false);
 /** A sheet from the foot: the browser's own dialog, so the focus, Escape and what's behind it are the browser's to keep. A swipe down on its
  *  top closes it, as the app's do. */
-export function Sheet({ open, onClose, title, line, children, foot, aside, lead, done = false }: { /** What's set in it waits for this, in the close's place. */ done?: boolean; /** Whose it is, before their name. */ lead?: ReactNode; /** Its one button, under whatever scrolls. */ foot?: ReactNode; /** Beside the close. */ aside?: ReactNode; open: boolean; onClose: () => void; title: string; line?: string; children: ReactNode }) {
+export function Sheet({ open, onClose, title, line, children, foot, aside, lead }: { /** Whose it is, before their name. */ lead?: ReactNode; /** Its one button, under whatever scrolls. */ foot?: ReactNode; /** Beside the close. */ aside?: ReactNode; open: boolean; onClose: () => void; title: string; line?: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const asking = useContext(AskingContext);
   const [drag, setDrag] = useState<{ y: number; by: number } | null>(null);
@@ -136,13 +136,9 @@ export function Sheet({ open, onClose, title, line, children, foot, aside, lead,
                 {line && <p className="type-sub mt-[5px] text-balance font-medium text-muted-foreground">{line}</p>}
               </div>
               {aside && <span className="ml-auto flex-none">{aside}</span>}
-              {done ? (
-                <button type="button" data-sheet-done onClick={onClose} className="nd-press h-11 flex-none rounded-[3px] bg-foreground/[.12] px-4 text-row font-bold focus-visible:outline-2 focus-visible:outline-foreground">Done</button>
-              ) : (
-                <button type="button" aria-label="Close" onClick={onClose} className={`-mr-2.5 -mt-1.5 grid size-11 flex-none place-items-center rounded-[3px] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${lead ? "self-start" : ""}`}>
-                  <X className="size-5" aria-hidden />
-                </button>
-              )}
+              <button type="button" aria-label="Close" onClick={onClose} className={`-mr-2.5 -mt-1.5 grid size-11 flex-none place-items-center rounded-[3px] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${lead ? "self-start" : ""}`}>
+                <X className="size-5" aria-hidden />
+              </button>
             </div>
           </div>
           {asking && (

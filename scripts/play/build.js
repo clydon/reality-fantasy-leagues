@@ -17,8 +17,8 @@
 // rooms.html is party.html again, for a room's own four letters (gameyourshow.com/KQRM), and tells a search engine to leave it alone: /play is for anybody
 // to find, and somebody's private party never is. A page of its own so that it's said in the page, whatever the server in front of it says or doesn't.
 //
-// The calls' own code and the watch along's parts are the app's files, bundled as they are; four of them read what this page hasn't got (every
-// sport, an account's face, a couch's pictures, the app's sheet), and a stand-in takes each one's place (src/play/stand-ins, src/play/sports.ts).
+// The calls' own code and the watch along's parts are the app's files, bundled as they are; three of them read what this page hasn't got (every
+// sport, an account's face, a couch's pictures), and a stand-in takes each one's place (src/play/stand-ins, src/play/sports.ts).
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
@@ -54,7 +54,6 @@ const INSTEAD = new Map([
   [at("lib/sports/index.ts"), at("play/sports.ts")],
   [at("new/ui/bars.tsx"), at("play/stand-ins/bars.tsx")],
   [at("new/ui/team-pictures.tsx"), at("play/stand-ins/team-pictures.tsx")],
-  [at("new/ui/sheet.tsx"), at("play/stand-ins/sheet.tsx")],
 ]);
 /** What those same files also read for parts of theirs this page never draws (an account's reads, the app's own navigation): nothing at all. */
 const NOTHING = ["new/data.ts", "new/nav.tsx", "new/show/people-look.tsx", "new/sports/scores.tsx", "new/sports/sheets.tsx", "new/ui/parts.tsx"].map(at);
@@ -107,8 +106,8 @@ async function styles(files, js, own) {
   const tailwind = require("@tailwindcss/postcss");
   const from = path.join(ROOT, "src", "app", "globals.css");
   const read = (f) => fs.readFileSync(f, "utf8");
-  // (The table's own, which globals.css brings in for the app, and where you are in a room's game: its own there.)
-  const app = `${read(from).replace(/^@import .*$/gm, "")}\n${read(path.join(ROOT, "src", "new", "sports", "midgame", "table.css"))}\n${read(path.join(ROOT, "src", "new", "watch", "watch.css"))}`;
+  // (The table's own, which globals.css brings in for the app.)
+  const app = `${read(from).replace(/^@import .*$/gm, "")}\n${read(path.join(ROOT, "src", "new", "sports", "midgame", "table.css"))}`;
   const sources = files.map((f) => `@source "${f.replace(/\\/g, "/")}";`).join("\n");
   const css = `@import "tailwindcss" source(none);\n${sources}\n${app}\n${read(path.join(PLAY, "motion.css"))}\n${[path.join(PLAY, "play.css"), ...own].map(read).join("\n")}`;
   const out = await postcss([tailwind({ base: ROOT, optimize: { minify: true } })]).process(css, { from });

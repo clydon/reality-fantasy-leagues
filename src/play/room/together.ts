@@ -17,9 +17,6 @@ import { changesAt } from "../../lib/sports/call-fair";
 import { offOf, opened, promptNow, promptsOf, SAME_BREAK_MS, type CallPrompt } from "../../lib/sports/call-prompt";
 import { ledgerOf, type NightRow, type PointAnswer, type PointCall } from "../../lib/sports/call-points";
 import { OLD_MS } from "../../lib/sports/live";
-import { withNone, type Put } from "../../lib/sports/tv-game";
-import type { Copy } from "../../lib/game/tv-clock";
-import { backAfter } from "../../lib/game/watch-saved";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Play } from "../../lib/sports/sport";
 import { COMPUTERS, isBot, TABLE, type Computer } from "../computers";
@@ -40,8 +37,6 @@ const CLOSED_MS = 3_200;
 const THEIRS_MS = 2_500;
 /** A play's seen before anything's said about it. */
 const DRAWN_MS = 5_000;
-/** The most the room's told of how far behind a television is (rooms/src/room.ts "behind"). */
-const FURTHEST = 600;
 /** ESPN has a play about this long after it happened: how old one is that was there before you were. */
 const FEED_MS = 15_000;
 const FEED_MAX_MS = 60_000;
@@ -57,16 +52,6 @@ export interface Mine {
   /** Told what came of them. */
   told: string[];
   behind: number;
-  /** Stopped, since when by this phone's clock: nothing after that gets here till it goes on. */
-  stopped?: number;
-  /** And why, where they didn't stop it: gone from it a few minutes, or for so long it's all covered; or it's where they've said they left it, and their television has to be put there. */
-  stand?: "gone" | "away" | "put";
-  /** When this phone last had it in sight, going (public rooms). */
-  last?: number;
-  /** How they're watching it, where that isn't live (lib/game/tv-clock.ts Copy). */
-  copy?: Copy;
-  /** Where they last told us their television was, and what it was taken to the start of (lib/sports/tv-game.ts Put). */
-  put?: Put;
   /** What you've tapped of the trivia question that's up. */
   tap?: { k: number; a: 0 | 1 };
 }
@@ -104,7 +89,7 @@ export class Together extends Alone {
   private saying: ReturnType<typeof setTimeout> | null = null;
   private theirs = "";
   /** The room's time as you came in: what was over by then is no news. */
-  private readonly cameIn: number;
+  private readonly from: number;
   /** Gone from this moment of the room's till you're back. */
   private gone: number | null = null;
   /** When each play came up here, and what came of each question was said (the room's time): the column's order. */
@@ -113,27 +98,17 @@ export class Together extends Alone {
   upAt = (id: string) => this.ups.get(id) ?? 0;
   toldAt = (id: string) => this.toldWhen.get(id) ?? 0;
   /** When a line reached this screen. */
-  lineAt = (l: Line) => this.cameHere(`l${l.id}`, l.who === this.link.s.me ? l.t + Math.max(0, Math.min(FURTHEST, this.behind) - (l.b ?? 0)) * 1_000 : this.reachedAt(l.t, l.b));
-  /** Whoever came in, the same. */
-  joinedAt = (key: string, t: number, theirs = 0) => this.cameHere(key, this.reachedAt(t, theirs));
-  /** Here once, it's kept when it came: paused for five minutes, everything said before that would otherwise go under every play there'd been. */
-  private readonly cameAt = new Map<string, number>();
-  private cameHere(key: string, t: number): number {
-    const had = this.cameAt.get(key);
-    if (had != null) return had;
-    if (this.at(this.lookNow) >= t) this.cameAt.set(key, t);
-    return t;
-  }
+  lineAt = (l: Line) => (l.who === this.link.s.me ? l.t : this.reachedAt(l.t, l.b));
   /** The same for anything else somebody did at `t`: `theirs` is how far behind they were. */
-  reachedAt = (t: number, theirs = 0) => (this.quiet(t, theirs) ? Math.max(t, this.upAt(this.halfAll!.id)) : t + (Math.max(0, this.behind - theirs) + this.onPurpose) * 1_000);
+  reachedAt = (t: number, theirs = 0) => (this.quiet(t, theirs) ? Math.max(t, this.upAt(this.halfAll!.id)) : t + Math.max(0, this.behind - theirs) * 1_000);
   /** What a fan's said on Reddit: from when it's on this screen, and where it goes in the column. Never before the play it was said after is up here, whatever the feed made of either; and
    *  after that play, though the comment was typed before the play had got to anybody's phone. */
-  fan(c: { at: number; sub?: string; text?: string }): { from: number; t: number } {
+  fan(c: { at: number }): { from: number; t: number } {
     const all = this.facts.plays;
     let i = all.length - 1;
     while (i >= 0 && !(timeOf(all[i]) <= c.at)) i--;
     const up = i < 0 ? 0 : (this.ups.get(all[i].id) ?? Infinity);
-    return { from: Math.max(c.at + Math.max(DRIP_MS, this.behind * 1_000), up), t: this.cameHere(`f${c.sub}/${c.at}/${c.text}`, Math.max(c.at + this.behind * 1_000, up + 1)) };
+    return { from: Math.max(c.at + Math.max(DRIP_MS, this.behind * 1_000), up), t: Math.max(c.at + this.behind * 1_000, up + 1) };
   }
   /** Put away by you before it shut. */
   private passed = new Set<string>();
@@ -145,122 +120,28 @@ export class Together extends Alone {
     this.link = o.link;
     this.mine = o.mine;
     for (const p of o.facts.plays) this.seenAt.set(p.id, Math.min(o.now, timeOf(p) + FEED_MS || o.now));
-    this.cameIn = this.at(o.now);
+    this.from = this.at(o.now);
     this.sync(o.now);
-    // Opened again on one that's gone on without them: stopped where they left it.
-    if (this.mine.stand === "away") this.hide(o.now);
-    else if (this.mine.last) this.goneFrom(this.mine.last, o.now);
   }
 
   private at = (now: number) => this.link.time(now);
-  /** How far behind their television is, in seconds; stopped, further with every one that goes by. */
   get behind() {
-    return this.mine.behind + (this.mine.stopped == null ? 0 : Math.max(0, this.lookNow - this.mine.stopped) / 1_000);
+    return this.mine.behind;
   }
   setBehind(s: number, now: number) {
-    this.mine.behind = Math.max(0, Math.round(s));
-    this.from = null;
-    // (The room takes up to ten minutes of it, and gives nobody more than one to answer in: further back than that they're watching, with nothing to answer.)
-    this.link.send({ k: "behind", s: Math.min(FURTHEST, this.mine.behind) });
-    this.moved1(now);
-  }
-  private moved1(now: number) {
+    this.mine.behind = Math.max(0, Math.min(600, Math.round(s)));
+    this.link.send({ k: "behind", s: this.mine.behind });
     this.kept?.();
     this.sync(now);
     this.touch();
     this.tapped?.();
   }
 
-  // ---- where you are, in a public room (where.tsx) ----
-
-  /** A public room's live game has the watch along's own clock: stopped, covered, or put to what their television says. */
-  get placed(): boolean {
-    return this.mode === "live" && this.link.open;
-  }
-  get stoppedAt(): number | null {
-    return this.mine.stopped ?? null;
-  }
-  get stand() {
-    return this.mine.stand ?? null;
-  }
-  /** Stopped, as of `since`; covered, they're away, as somebody with the phone in their pocket is. */
-  stop(since: number, now: number, stand?: Mine["stand"]) {
-    this.mine.stopped ??= Math.min(since, now);
-    this.mine.stand = stand;
-    if (stand === "away") this.hide(now);
-    this.moved1(now);
-  }
-  /** Nobody's been here since then (new/watch/touch.ts says when). Live it just goes on, till it's been long enough to have slept through; on a recording nothing that came since is shown till they've said. */
-  goneFrom(since: number, now: number): boolean {
-    const is = backAfter(now - since, true);
-    if (!this.placed || this.mine.stopped != null || this.finished || !this.plays.length || is === "on" || (is === "gone" && !this.mine.copy)) return false;
-    return this.stop(since, now, is), true;
-  }
-  /** It's stopped where they left it, and their television's to be put there. */
-  backThere(now: number) {
-    this.mine.stand = "put";
-    this.show(now);
-    this.moved1(now);
-  }
-  /** On from where it stopped; `on`: as if it never had. */
-  go(now: number, on = false) {
-    const b = on ? this.mine.behind : this.mine.behind + Math.max(0, now - (this.mine.stopped ?? now)) / 1_000;
-    delete this.mine.stopped;
-    delete this.mine.stand;
-    this.show(now);
-    this.setBehind(b, now);
-  }
-  /** Put somewhere: a moment of the game by this phone's clock, and how they're watching (none: live, so far behind it). Stopped, it stays stopped there. */
-  putTo(at: number, now: number, o: { copy?: Copy; to?: number | null; stand?: "put" } = {}) {
-    this.mine.copy = o.copy;
-    this.mine.put = o.copy && { at, to: o.to ?? null };
-    if (this.mine.stopped != null) {
-      this.mine.stopped = now;
-      this.mine.stand = o.stand;
-      this.show(now);
-    }
-    this.setBehind((now - at) / 1_000, now);
-  }
-  /** How they're watching, put back as it was. */
-  setCopy(copy?: Copy, put?: Put) {
-    this.mine.copy = copy;
-    this.mine.put = put;
-  }
-  /** When a play got to this phone. */
-  timeHere = (id: string) => this.seenAt.get(id) ?? 0;
-  /** Where their clock is among the plays (`timed`). */
-  get spot(): number {
-    return this.lookNow - this.behind * 1_000;
-  }
-  /** What the clock would be at if it had never stopped, and whether that's past the end. */
-  ran(now: number): { at: number; over: boolean } {
-    const at = now - this.mine.behind * 1_000;
-    return { at, over: (this.over || this.off) && this.facts.plays.every((p) => (this.seenAt.get(p.id) ?? 0) <= at) };
-  }
-  /** None in theirs: each break's passed by itself (lib/sports/tv-game.ts withNone), looked at once a second. */
-  private from: { at: number; wall: number } | null = null;
-  private noneAt = 0;
-  private none(now: number) {
-    if (this.mine.copy !== "stream" || this.mine.stopped != null || now - this.noneAt < 1_000) return;
-    this.noneAt = now;
-    this.from ??= { at: now - this.mine.behind * 1_000, wall: now };
-    const at = Math.min(now, withNone("football", this.timed(), this.from.at, now - this.from.wall));
-    if (at - (now - this.mine.behind * 1_000) > 1_000) this.setBehind((now - at) / 1_000, now);
-  }
-  /** Every play there's been by when it got to this phone, which is the clock `behind` is counted on: what somebody's television is put to (lib/sports/tv-game.ts). */
-  timed(): Play[] {
-    return this.facts.plays.flatMap((p) => ((t) => (t == null ? [] : [{ ...p, at: new Date(t).toISOString() }]))(this.seenAt.get(p.id)));
-  }
-
   // ---- what's reached this screen ----
 
   /** Whether something a person did at `t` (the room's time) has, on your television's time. `theirs`: how far behind they were. */
   shown(t: number, now: number, theirs = 0): boolean {
-    return this.at(now) >= t + (Math.max(0, this.behind - theirs) + this.onPurpose) * 1_000;
-  }
-  /** On a recording what anybody said comes a minute late, on purpose: theirs runs when they play it and ours is a guess. */
-  private get onPurpose() {
-    return this.mine?.copy ? 60 : 0;
+    return this.at(now) >= t + Math.max(0, this.behind - theirs) * 1_000;
   }
   /** Half-time by every play there is, and by those this television's got to: kept for as long as the plays are the same. */
   private halves: { n: string; all: HalfTime | null; here: HalfTime | null } | null = null;
@@ -297,7 +178,7 @@ export class Together extends Alone {
 
   get plays(): Play[] {
     if (this.mode === "back") return this.facts.plays.slice(0, this.reached ?? 1);
-    if (!this.mine || !this.behind) return this.facts.plays;
+    if (!this.mine?.behind) return this.facts.plays;
     const till = this.lookNow - this.behind * 1_000;
     const waits = (p: Play) => (this.seenAt.get(p.id) ?? 0) > till;
     // (ESPN writes some in late, before ones it's given already: that one waits, and what's been on the screen since stays on it.)
@@ -440,7 +321,7 @@ export class Together extends Alone {
   private sync(now: number) {
     const s = this.saved;
     this.lookNow = now;
-    if (this.mode === "back") this.roll(now);
+    if (this.mode === "back") this.go(now);
     for (const p of this.plays) if (!this.ups.has(p.id)) this.ups.set(p.id, this.mode === "live" ? this.at((this.seenAt.get(p.id) ?? now) + this.behind * 1_000) : this.at(now));
     for (const c of this.link.s.calls) {
       if (s.asked.some((a) => a.q.id === c.id) || !this.real(c)) continue;
@@ -451,7 +332,7 @@ export class Together extends Alone {
       const a: Asked = { q: promptOf(c.body), seen: false, gone: false, mine: null, told: false };
       s.asked.push(a);
       // Known before you came in, or told before the page was opened again.
-      a.told = this.mine.told.includes(c.id) || (c.t < this.cameIn - 20_000 && !!this.standing(a, now).answer);
+      a.told = this.mine.told.includes(c.id) || (c.t < this.from - 20_000 && !!this.standing(a, now).answer);
       s.asked.sort((a, b) => a.q.at - b.q.at);
     }
     for (const a of s.asked) {
@@ -495,12 +376,12 @@ export class Together extends Alone {
   }
   /** Answers that came late, for the column: whose, to which, and when it was known here. */
   lates(now: number): { id: string; who: string; at: number }[] {
-    return this.link.s.calls.flatMap((c) => (c.said ?? []).flatMap((x) => (x.late && x.who !== this.link.s.me && this.saved.asked.some((a) => a.q.id === c.id) && this.shown(x.late, now) ? [{ id: c.id, who: x.who, at: this.cameHere(`w${c.id}${x.who}`, x.late + this.behind * 1_000) }] : [])));
+    return this.link.s.calls.flatMap((c) => (c.said ?? []).flatMap((x) => (x.late && x.who !== this.link.s.me && this.saved.asked.some((a) => a.q.id === c.id) && this.shown(x.late, now) ? [{ id: c.id, who: x.who, at: x.late + this.behind * 1_000 }] : [])));
   }
   private owed = (a: Asked, now: number) => ((c) => !!c && this.at(now) < this.till(c))(this.callOf(a));
 
   /** Played back: where the room's clock says the plays are. */
-  private roll(now: number) {
+  private go(now: number) {
     const run = this.link.s.meta?.run;
     if (!run?.list) return;
     const sig = `${run.list.length}:${this.averages.length}`;
@@ -748,14 +629,9 @@ export class Together extends Alone {
     this.sayFinal(now);
     if (this.finished) return false;
     const was = this.version;
-    this.none(now);
     this.sync(now);
     if (this.hiddenAt == null) this.step(now), this.moved(now), this.halftime(now);
     this.saved.seenAt = now;
-    if (this.placed && this.hiddenAt == null && this.mine.stopped == null && now - (this.mine.last ?? 0) > 15_000) {
-      this.mine.last = now;
-      this.kept?.();
-    }
     return this.version !== was;
   }
 
@@ -858,7 +734,7 @@ export class Together extends Alone {
     this.link.send({ k: "away", on: true });
   }
   show(now: number) {
-    if (this.hiddenAt == null || this.mine.stand === "away") return;
+    if (this.hiddenAt == null) return;
     const from = this.gone!;
     this.hiddenAt = null;
     this.link.now();

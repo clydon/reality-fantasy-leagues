@@ -4,7 +4,6 @@
 // put together once it starts (together.ts), and what's kept so a reload, a call or a locked phone is back in the same seat.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { LiveGame } from "../../lib/sports/live";
-import { usualBehind } from "../../new/watch/kept";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Side } from "../../new/sports/live-strip";
 import { averages, linesOf, liveFetch, seasonOf, summary, teamPages, troubleOf } from "../espn";
@@ -130,8 +129,6 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
     const g = new Together({ facts, averages: a, pool, link, mine: k.mine, mode, now: Date.now() });
     g.kept = () => writeRoom(code, { mine: g.mine });
     g.tapped = () => setNow(Date.now());
-    // Somebody's television runs as far behind live as it did the last time (new/watch/kept.ts): what they put it to then, on any page here.
-    if (g.placed && !k.mine.last && !k.mine.behind && usualBehind("game")) g.setBehind(usualBehind("game") / 1_000, Date.now());
     if (document.visibilityState !== "visible") g.hide(Date.now());
     ref.current = g;
     setGame(g);
