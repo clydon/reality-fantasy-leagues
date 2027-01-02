@@ -5,7 +5,7 @@
 //   BASE=http://localhost:3294 DB=<its address> BETTER_AUTH_SECRET=<its secret> node scripts/dev-test/ballot-pages.js --season=<id> --league=<id> --pics=<folder> --out=<folder>
 //     [--width=412] [--height=760] [--tag=6] [--as=zt_bal_you] [--scenes=fill,ballot,sheets,friend,menu,start,around] and, with winners in (ballot-copy.js night, told), [--scenes=night,tell,end,covered,send,taken];
 //     `night` wants some of them uncovered first (told --opened=3), or it opens them one at a time from "Don't look yet" itself. `taken`: somebody else (--by=<user>) takes back the one you're looking at
-//     a game played with films (ballot-copy.js --way=hat; --films=1, where who's likely is said from the start): [--scenes=hatstart,deal,films] and with winners in, [--scenes=filmnight,filmend]
+//     a game played with films (ballot-copy.js --way=hat; --films=1, where who's likely is said from the start): [--scenes=hatstart,deal,films] and with winners in, [--scenes=filmnight,filmend,after]
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 const crypto = require("crypto");
 const fs = require("fs");
@@ -413,6 +413,20 @@ function likelyIn(o, in_ = null, top = o) {
       await shot("home", { wait: 2500, inside: "body" });
       await go(`${BASE}/games`);
       await shot("games-all", { wait: 2500, inside: "body" });
+    },
+    // Once it's been on and every winner's in: the show's first page, whatever it offers of the results, and that night told as the reveal tells it.
+    async after() {
+      await go(`${BASE}/show/${season}/tonight`);
+      await shot("after-tonight", { wait: 2500, inside: "body" });
+      const says = await page.locator("button:visible, a:visible").evaluateAll((l) => l.map((e) => (e.getAttribute("aria-label") || e.innerText).replace(/\s+/g, " ").trim()).filter(Boolean));
+      console.log(`offers: ${says.join(" | ").slice(0, 600)}`);
+      const to = page.getByRole("button", { name: /show me|reveal/i }).locator("visible=true").first();
+      if (!(await to.count())) return;
+      await to.click();
+      await shot("after-ask", { wait: 1500, inside: "body" });
+      const yes = page.locator("[data-reveal-yes]:visible,[data-watched-yes]:visible").first();
+      if (await yes.count()) await yes.click();
+      for (let i = 1; i <= 4; i++) { await shot(`after-reveal-${i}`, { wait: 3000, inside: "body" }); await page.mouse.click(W * 0.8, H * 0.5); }
     },
     async start() {
       await go(`${BASE}/show/${season}/games`);
