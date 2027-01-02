@@ -14,10 +14,10 @@
 //           comes up; riley, who opens the game just before the play that shuts one's really run, waits to see it and answers then, before ESPN's said so. His comes back to him and says so, nothing of his is
 //           ever won or lost, and how one came out never lands on top of the next one, however late it's heard, and is always told
 //   again   the page opened again with a question up: back with what's left of its time, and yours on it if you'd answered; one that was put away isn't (src/new/sports/midgame/still-up.ts)
-//   top     the two sides, their scores and the clock over the game, live and this far behind (--late=12,101, minutes), early on and at the end of it: nothing cut off, nothing touching
+//   (The two sides, their scores and the clock over the game, in every state they have, are couch-score.js --sport=nba's.)
 //
 //   BASE=http://localhost:3086 node scripts/dev-test/check-sport-questions.js --game=<a kept summary, .json or .json.gz> --averages=<{ athlete: { GP, PTS, ... } }, the season's totals>
-//        [--sport=nba] [--only=whole,pick,sizes,again,tape] [--out=<dir>] [--width=412,390,360] [--people=2,6,12] [--height=844] [--behind=20] [--calls=1,2: whole, only these] [--at=] [--none] [--late=12,101] [--bare: no player has a picture]
+//        [--sport=nba] [--only=whole,pick,sizes,again,tape] [--out=<dir>] [--width=412,390,360] [--people=2,6,12] [--height=844] [--behind=20] [--calls=1,2: whole, only these] [--at=] [--none] [--bare: no player has a picture]
 // Without --game: the fixture's own recording of the sport. Needs the dev server (BASE) running this checkout and the local database. Rows are the fixture's own, and zt-nd-many- people; removed after.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -580,48 +580,6 @@ async function look() {
   });
 }
 
-/** What touches what in the top: each thing in it by what's drawn and not by its box, and the clock button's own words against its edge. */
-const touching = (p) =>
-  p.evaluate(() => {
-    const top = document.querySelector("[data-sport-live-top]");
-    const wrong = [];
-    const things = [];
-    const words = (el) => {
-      const r = document.createRange();
-      r.selectNodeContents(el);
-      return [...r.getClientRects()].filter((x) => x.width > 1 && x.height > 1);
-    };
-    const put = (name, rects) => things.push(...rects.filter((x) => x.width > 1 && x.height > 1).map((x) => ({ name, l: x.left, r: x.right, t: x.top, b: x.bottom })));
-    const [close, sync] = [top.querySelector('[aria-label="Close"]'), top.querySelector("[data-sport-sync]")];
-    put("the close button", [close.getBoundingClientRect()]);
-    put("the clock button", [sync.getBoundingClientRect()]);
-    const scores = [...top.querySelectorAll("[data-sport-score]")];
-    for (const x of scores) {
-      put(`the score ${x.textContent}`, words(x));
-      const mark = [...x.parentElement.children].find((y) => y !== x);
-      put(`${x.dataset.sportScore}'s mark`, [mark.getBoundingClientRect()]);
-    }
-    for (const x of top.querySelectorAll("[data-sport-where], [data-sport-down]")) put(`"${x.textContent.trim()}"`, words(x));
-    const small = top.querySelector("[data-sport-clock]");
-    for (const x of small.childNodes) {
-      if (x.nodeType === 3) put(`"${x.textContent.trim()}"`, words(x.parentElement).slice(-1));
-      else if (!x.classList.contains("sr-only")) put(x.textContent.trim() ? `"${x.textContent.trim()}"` : "the dot", [x.getBoundingClientRect()]);
-    }
-    for (const [i, a] of things.entries()) {
-      if (a.l < 0 || a.r > innerWidth) wrong.push(`${a.name} past the edge`);
-      for (const b of things.slice(i + 1)) if (a.name !== b.name && a.l < b.r + 1.5 && a.r > b.l - 1.5 && a.t < b.b && a.b > b.t) wrong.push(`${a.name} touches ${b.name}`);
-    }
-    // (A round button: as wide as it is at those words' height.)
-    const c = sync.getBoundingClientRect();
-    for (const x of sync.querySelectorAll("span > span")) {
-      for (const q of words(x)) {
-        const far = Math.max(Math.abs(q.top + 2 - (c.top + c.height / 2)), Math.abs(q.bottom - 2 - (c.top + c.height / 2)));
-        const half = Math.sqrt(Math.max(0, (c.width / 2) ** 2 - far ** 2));
-        if (q.width / 2 > half) wrong.push(`"${x.textContent}" runs out of the clock button (${Math.round(q.width)} in ${Math.round(half * 2)})`);
-      }
-    }
-    return { wrong: [...new Set(wrong)], says: `${scores.map((x) => x.textContent).join("-")} ${small.textContent.trim()}` };
-  });
 /** The same, as a phone that was live had it: what it could know at each answer of ESPN's, and when it was told (`heard`, `shutHeard`, `cameHeard`). */
 function tapePlan(w, input) {
   const sport = sportOf(w.league);
@@ -784,32 +742,9 @@ async function taped() {
   });
 }
 
-async function top() {
-  console.log("\n== the top of it, live and behind");
-  await game({}, async (w) => {
-    const spots = [["early", w.first + 14 * 60_000], ["end", w.last - 90_000]];
-    const visits = spots.flatMap(([name, at]) => [0, ...nums("late", "12,101")].map((late) => ({ name, at, late }))).sort((a, b) => a.at + a.late * 60_000 - b.at - b.late * 60_000);
-    await toMoment(w, visits[0].at);
-    const b = await phone("alex", w);
-    for (const v of visits) {
-      await toMoment(w, v.at + v.late * 60_000);
-      await watch(b, w, v.late ? v.at : null);
-      await b.page.waitForTimeout(5000);
-      for (const width of nums("width", "412,390,360")) {
-        await b.page.setViewportSize({ width, height: HEIGHT });
-        await b.page.waitForTimeout(500);
-        const { wrong, says } = await touching(b.page);
-        ok(!wrong.length, `${v.name}, ${v.late} min behind, at ${width}: ${says}`, wrong.join(", "));
-        await b.page.screenshot({ path: path.join(OUT, `top-${v.name}-${v.late}-${width}.png`), clip: { x: 0, y: 0, width, height: 120 } });
-      }
-    }
-  });
-}
-
 (async () => {
   try {
     if (ONLY.includes("look")) await look();
-    if (ONLY.includes("top")) await top();
     if (ONLY.includes("whole")) await whole();
     if (ONLY.includes("pick")) await pick();
     if (ONLY.includes("again")) await again();
