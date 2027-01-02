@@ -154,6 +154,8 @@ export interface CastStats {
   cast: CastStat[];
   /** An award show's: some of its nominees with a picture, people first, one from each award in turn. Never who won. */
   nominees?: { name: string; photo: string }[];
+  /** ...and the posters of what's up for something, the ones up for the most first. */
+  posters?: string[];
   /** Votes against the first voted out each episode you've seen, from research's vote record when it's sure (answers.js reads it
    *  the same way): [episode, votes]. A night nobody was voted out isn't listed. Start a game's line draws its last five (B2). */
   votes?: [number, number][];

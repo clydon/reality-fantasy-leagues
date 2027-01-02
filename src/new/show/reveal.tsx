@@ -1261,10 +1261,10 @@ function Opener({ n, r, name, airAt, covers, replay, episode, sport, next, error
         </h2>
       ) : (
         <h2 className="type-caption italic leading-[.92] [overflow-wrap:anywhere]">
-          {/* "Last time on" is a show's (TV's) idiom; a sport's week says its results (lane 6 part 46: sports aren't shows). */}
-          {!next && <span className="mb-1.5 block text-headline-card leading-none text-white/85">{sport ? "Results from" : "Last time on"}</span>}
+          {/* "Last time on" is a show's (TV's) idiom; a sport's week says its results (lane 6 part 46: sports aren't shows), and so does a show that's one night. */}
+          {!next && <span className="mb-1.5 block text-headline-card leading-none text-white/85">{sport || say.one ? "Results from" : "Last time on"}</span>}
           <span className="block text-[60px]">{next ? episode : name}</span>
-          {!next && <span className="mt-2 block text-headline-card leading-none text-white/90">{episode}</span>}
+          {!next && !say.one && <span className="mt-2 block text-headline-card leading-none text-white/90">{episode}</span>}
         </h2>
       )}
       {(about || (next && loading)) && (

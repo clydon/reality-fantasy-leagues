@@ -312,3 +312,31 @@ test("a page loaded again partway (the reveal on its third card): it says where 
   window.history.replaceState(null, "", tonight);
   assert.equal(other.m.keptPlace(), null);
 });
+
+test("Back over a gone sheet's entry leaves the page under it just the page, whatever Next writes meanwhile: the next Back from a sheet on it stays there", async () => {
+  const { history, said, sheet, hearSteps } = sheets(5);
+  window.history.pushState({ page: "the show" }, "", "/show/s1/tonight");
+  hearSteps();
+  // Next writes each entry it hears of again, from the state on screen as it does (app-router.js HistoryUpdater), the sheets' marks with it.
+  window.addEventListener("popstate", () => window.history.replaceState({ ...window.history.state, next: true }, "", history.url));
+  // The reveal at your own pace, a card in; then Watch the next episode, in the tap that closes it: its page takes the top entry, and the first one's is left under it.
+  const [reveal, card] = [sheet("reveal"), sheet("card")];
+  reveal(true);
+  card(true);
+  reveal(false);
+  card(false);
+  window.history.pushState({ page: "the next one" }, "", "/show/s1/tonight?page=watch");
+  await wait(30);
+  assert.deepEqual([history.at, history.url], [3, "https://x.test/show/s1/tonight?page=watch"]);
+  history.back();
+  await wait(60);
+  assert.deepEqual([history.at, history.state], [1, { page: "the show", next: true }], "back on the show's page, which is nobody's sheet");
+  // The reveal again, on the card it was: closed by Back, it's the show under it and not what was before the show.
+  said.length = 0;
+  const again = sheet("again");
+  again(true);
+  assert.equal(history.at, 2);
+  history.back();
+  await wait(60);
+  assert.deepEqual([said, history.at, history.url], [["again closed"], 1, "https://x.test/show/s1/tonight"]);
+});

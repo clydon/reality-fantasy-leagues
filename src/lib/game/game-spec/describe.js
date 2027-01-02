@@ -21,6 +21,7 @@
 const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, betsFit, poolParts, poolWays, budgetParts, paidOf, keepParts, seatPeople, guesses, guessFits, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, lastedQuestion, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
 const { PLAYOFFS } = require('../sequence/bracket.js');
 const { timesOf } = require('./answers.js');
+const { CALLED } = require('../awards/ballot.js');
 const { askNow, doesNow } = require('../does-what.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -314,6 +315,8 @@ const isSee = (q) => isObj(q) && q.answer === 'see';
 /** A ceremony's ballot (docs/PLAN-award-shows.md, section 6): its questions are its awards. */
 const isBallot = (q) => isSee(q) && q.awards === true;
 const longShots = (q) => isBallot(q) && q.longShots === true;
+/** ...played with films and not with picks (awards/works.js). */
+const isFilms = (q) => isBallot(q) && !!q.films;
 const onlySee = (asks) => asks.length > 0 && asks.every(isSee);
 function questionPhrase(q) {
   const text = askOf(q).replace(/\?$/, '');
@@ -646,7 +649,8 @@ function sentenceParts(s, w) {
     const card = cardOf(s);
     const n = asks.reduce((k, q) => k + questionLines(q, s), 0);
     // docs/PLAN-story-games.md: an episode's questions are what might happen in it, never "one question".
-    if (asks.some(isBallot)) put(`everyone picks who wins each award`, 'ask');
+    if (asks.some(isFilms)) put(`everyone's dealt some of what's nominated`, 'ask');
+    else if (asks.some(isBallot)) put(`everyone picks who wins each award`, 'ask');
     else if (onlySee(asks)) put(`everyone answers ${say(SEES)} questions about what happens in ${one ? `${w.Part} ${first}` : `each ${w.part}`}`, 'ask');
     else {
       put(`everyone answers ${say(n)} ${n === 1 ? 'question' : 'questions'} before ${one ? `${w.Part} ${first}` : askWhen(asks, w)}`, 'ask');
@@ -872,7 +876,7 @@ function answersPhrases(given, parlays, put, bank, s, w) {
   // A9's ways of combining, as far as they're the whole game's.
   // G3 part 3: one question naming several (a podium's 3) scores each of them it gets.
   const several = (q) => namesSeveral(q) && q.share === undefined && q.wager === undefined && !isPlayers(q) && !isBeat(q);
-  let said = all((q) => isSum(q) && /\badds? up\b/.test(askOf(q))) ? '' : all(longShots) ? ' Long shots are worth more.' : all(isBallot) ? ` ${each} for each one you get right.` : all(isSee) ? ' The harder one is to guess, the more it’s worth.' : all(isSum) ? ' What they do adds up.' : all(several) ? ` ${each} for each of them you get.` : ` ${each} for each right answer.`;
+  let said = all((q) => isSum(q) && /\badds? up\b/.test(askOf(q))) ? '' : all(longShots) ? ' Long shots are worth more.' : all(isFilms) ? ` ${each} for every award yours win.` : all(isBallot) ? ` ${each} for each one you get right.` : all(isSee) ? ' The harder one is to guess, the more it’s worth.' : all(isSum) ? ' What they do adds up.' : all(several) ? ` ${each} for each of them you get.` : ` ${each} for each right answer.`;
   // A14 part 1: the players' own answers settle every one, the same way.
   if (all((q) => isPlayers(q) && q.settle.take === ask[0].settle.take && q.share === undefined && q.wager === undefined)) said = ` ${each} when yours is the answer ${ask[0].settle.take === 'minority' ? 'fewest' : 'most'} of you give.`;
   // A14 part 2: every one played against the bot's own call.
@@ -941,7 +945,8 @@ function questionRule(q, w, each, ask, bank, s) {
     // A13: the round of trivia before each one, about the one before it.
     if (q.answer === 'trivia') earn = ` A few questions about the ${w.part} before it and the season so far, the same for everyone: ${pointsWord(pts)} for each one right.`;
     // docs/PLAN-story-games.md: an episode's questions.
-    if (isBallot(q)) earn = longShots(q) ? ' Pick who wins each award: a long shot is worth more.' : ` Pick who wins each award: ${pointsWord(pts)} for each one right.`;
+    if (isFilms(q)) earn = ` You're dealt some of what's nominated: ${pointsWord(pts)} for every award yours win.`;
+    else if (isBallot(q)) earn = longShots(q) ? ' Pick who wins each award: a long shot is worth more.' : ` Pick who wins each award: ${pointsWord(pts)} for each one right.`;
     else if (q.answer === 'see') earn = ' Five questions about it, the same for everyone, and everybody it could be is a choice.';
     // L4 part 2: a draw's bracket.
     if (q.answer === 'bracket') {
@@ -1930,7 +1935,15 @@ function rulesOf(s, w) {
     const sees = onlySee(s.ask);
     // A ballot says what shows, when it shuts and who wins in its own lines.
     const ballot = s.ask.every(isBallot) && s.ask.length > 0;
-    if (s.ask.some(isBallot)) {
+    if (s.ask.some(isFilms)) {
+      const q = s.ask.find(isFilms);
+      rules.push(`Everybody's dealt some of what's nominated, the same number each and up to eight. Nobody picks anything.`);
+      rules.push(`${cap(pointsWord(q.points))} for every award one of yours wins, whether it's for the whole thing or for somebody in it, and the most wins.`);
+      rules.push("They're dealt so that nobody's are much likelier to win than anybody else's. With more than two of you, the biggest can be in more than one hand.");
+      rules.push("Anybody can press Deal, and if nobody has, it's dealt as the show starts. Whoever comes after that is given theirs too, and once the show's on only what's read out after they came counts for them.");
+      rules.push('If two win one award, both count.');
+      rules.push('Level at the end? The last award that told you apart settles it.');
+    } else if (s.ask.some(isBallot)) {
       const q = s.ask.find(isBallot);
       rules.push(longShots(q) ? 'Pick who wins each award. A right one is worth 1 to 10 points, and long shots are worth more.' : `Pick who wins each award. ${cap(pointsWord(q.points))} for each one right, whoever it is, and the most right wins.`);
       rules.push(`Any number of picks is fine. Once you've made one, the awards you leave ${q.left === 'favorite' ? 'go to their favorites' : 'are guessed for you'}, and you can change any of it until the show starts.`);
@@ -2237,6 +2250,7 @@ function holdShort(s, w) {
   if (asks.length === 1 && asks[0].answer === 'bracket') return 'Pick every round';
   // A question naming a few people (Pick a few) is said as what you do too: "Pick 3".
   if (asks.length === 1 && NAMES.includes(asks[0].answer) && isInt(asks[0].pick, 2) && !asks[0].each) return `Pick ${asks[0].pick}`;
+  if (asks.some(isFilms)) return 'Get dealt yours';
   if (asks.some(isBallot)) return 'Every award';
   if (onlySee(asks)) return `${SEES} questions`;
   return !asks.length ? 'Questions' : asks.length === 1 ? '1 question' : `${asks.length} questions`;
@@ -2345,7 +2359,7 @@ function titleShort(s, name) {
     else if (g.by === 'card') t = 'Weekly Bingo';
     else if (g.by === 'squares') t = 'Squares';
     // Lane 6 part 24: a game of one bracket is a Bracket.
-    else t = s.rank && s.rank.by === 'coop' ? 'Co-op' : Array.isArray(s.ask) && s.ask.length === 1 && s.ask[0] && s.ask[0].answer === 'bracket' ? 'Bracket' : Array.isArray(s.ask) && s.ask[0] && s.ask[0].awards === true ? 'Pick the winners' : 'Predictions';
+    else t = s.rank && s.rank.by === 'coop' ? 'Co-op' : Array.isArray(s.ask) && s.ask.length === 1 && s.ask[0] && s.ask[0].answer === 'bracket' ? 'Bracket' : Array.isArray(s.ask) && s.ask[0] && s.ask[0].awards === true ? CALLED[s.ask[0].films || 'picks'] || CALLED.picks : 'Predictions';
   } else if (name === 'Outlast' && sc.reverse) t = 'Reverse Outlast';
   return capTo(t, SHORT_TITLE);
 }

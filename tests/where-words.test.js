@@ -35,3 +35,12 @@ test("on a season you play, going on is its reveal, one at a time", () => {
 test("everybody else by what they've still to watch, never as behind", () => {
   assert.deepEqual([0, 4, 8, 9, 10].map((n) => farWords(n, 9)), ["Not started", "5 to watch", "1 to watch", "All caught up", "All caught up"]);
 });
+
+test("a show that's one night has no number: seen, not seen, or on now", () => {
+  assert.deepEqual([0, 1].map((n) => farWords(n, 1, true)), ["Hasn’t seen it", "Seen it"]);
+  assert.equal(farWords(0, 0, true), "", "nobody hasn't seen what hasn't been on");
+  const night = { one: () => "the show", many: "Shows", named: false, night: true };
+  assert.equal(whereChange(0, 1, { ...night, plays: false }), "Shows who won");
+  assert.equal(whereChange(1, 0, { ...night, plays: false }), "Hides who won again");
+  assert.equal(whereChange(0, 1, { ...night, plays: true }), "Its reveal is next");
+});

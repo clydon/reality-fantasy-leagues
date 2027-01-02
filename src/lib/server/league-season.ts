@@ -1,3 +1,4 @@
+import { CALLED } from "@/lib/game/awards/ballot.js";
 import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // A league names its season by show slug and season number in its state (settings.showId, settings.wikiSeason),
@@ -20,12 +21,12 @@ export const GAME_NAMES: Record<string, string> = {
   stages: "Stages",
 };
 
-/** Whether a league aliased `l` is a ballot of an award show's winners, as SQL. */
-export const BALLOT_SQL = "COALESCE((COALESCE(l.settings->'game'->'ask', l.settings->'questions')->0->>'awards')::boolean, false)";
+/** Which of an award show's games a league aliased `l` is, as SQL: 'picks', or how its films are come by ('hat'); null for any other. */
+export const BALLOT_SQL = "(SELECT CASE WHEN q->>'awards' = 'true' THEN COALESCE(q->>'films', 'picks') END FROM (SELECT COALESCE(l.settings->'game'->'ask', l.settings->'questions')->0 AS q) one)";
 
 /** A league type's name in the new design ("Weekly Lineup"), from settings.leagueTypeId. An award show is on once: "Bingo", never "Weekly Bingo"; and its game of questions is its ballot. */
-export function gameName(leagueTypeId: string | null | undefined, oneNight = false, ballot = false): string {
-  if (ballot) return "Pick the winners";
+export function gameName(leagueTypeId: string | null | undefined, oneNight = false, ballot: string | null = null): string {
+  if (ballot) return CALLED[ballot as keyof typeof CALLED] ?? CALLED.picks;
   const name = GAME_NAMES[leagueTypeId || "classic-draft"] ?? "Outlast";
   return oneNight ? name.replace(/^Weekly /, "") : name;
 }

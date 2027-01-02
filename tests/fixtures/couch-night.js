@@ -7,6 +7,7 @@
 const assert = require("node:assert/strict");
 const S = require("../../src/lib/game/state-logic.js");
 const G = require("../../src/lib/game/game-spec/index.js");
+const { plain } = require("../../src/lib/game/awards/names.js");
 
 /** A card's lines, as bingo.ts has them. */
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
@@ -87,7 +88,7 @@ function world(base, { ctx, seats = ["ann", "bo", "cy", "di"], through = 6, salt
     for (const q of S.AnswerLogic.questions(s)) {
       if ((q.asked === "each") !== episode > 0) continue;
       const pairs = q.answer === "pairs" ? G.pairsFrom(q, S.AnswerLogic.startIn(s)).map((ids) => ({ key: G.pairKey(ids), ids })) : undefined;
-      const own = { see: q.awards ? () => Object.fromEntries(awardsIn(awards).map((a) => [a.key, `n${Math.floor(draw(seed, a.key) * NOMINEES.length)}`])) : () => Object.fromEntries(storyOn(episode).map((t) => [t.id, draw(seed, t.id) < 0.5 ? "yes" : "no"])), trivia: () => Object.fromEntries(roundOn(episode).map((t) => [t.id, draw(seed, t.id) < 0.5 ? t.answer : CHOICES[Math.floor(draw(seed, t.id, "which") * 4)]])) }[q.answer];
+      const own = { see: q.films ? () => ({ films: shuffled(NOMINEES.map(plain), seed).slice(0, 2) }) : q.awards ? () => Object.fromEntries(awardsIn(awards).map((a) => [a.key, `n${Math.floor(draw(seed, a.key) * NOMINEES.length)}`])) : () => Object.fromEntries(storyOn(episode).map((t) => [t.id, draw(seed, t.id) < 0.5 ? "yes" : "no"])), trivia: () => Object.fromEntries(roundOn(episode).map((t) => [t.id, draw(seed, t.id) < 0.5 ? t.answer : CHOICES[Math.floor(draw(seed, t.id, "which") * 4)]])) }[q.answer];
       if (own) {
         rows.push({ player_id: seat, question: q.id, episode, answer: own(), late: 0, changes: 0, came_late: false, guessed: null });
         continue;

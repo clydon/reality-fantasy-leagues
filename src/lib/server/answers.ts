@@ -37,7 +37,7 @@ import { WE_GUESSED } from "@/lib/game/due-words.js";
 import { playedInSheet, triviaWritten } from "./trivia-key";
 import { pastOf } from "@/lib/game/story-rules";
 import { factContextForSeason } from "./episode-facts";
-import { chancesSaid, fromBook, tvmazeLinked } from "./outside-numbers";
+import { chancesSaid, fromBook, tvmazeLinked, worksIn } from "./outside-numbers";
 import { drawNow, sidesFor } from "./sports/score";
 import { keepLines } from "./question-lines";
 import { PLAYOFFS } from "@/lib/sports/playoffs";
@@ -310,6 +310,8 @@ export interface QuestionView {
   see?: SeeItem[];
   /** They're a ceremony's awards (docs/PLAN-award-shows.md, section 6): one pick is a ballot, and the awards somebody leaves are filled in for them. */
   ballot?: true;
+  /** ...played with films and not with picks (awards/works.js): yours are said as whichever of each award's nominees they're up for it with, and nobody answers. */
+  films?: true;
   mine: unknown;
   /** How many have answered: a count, nobody named. */
   answered: number;
@@ -976,8 +978,13 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     if (at === null) continue;
     const ep = at;
     const mineRow = all.find((a) => a.playerId === me && a.question === q.id && a.episode === ep);
-    const mine = mineRow?.answer ?? null;
+    const films = Spec.isSee(q) && !!q.films;
+    /** What somebody said; or where they have films, which nominee that is in each award, as far as you've been told who won. */
+    const saidBy = (a: { playerId: string; answer: unknown }): unknown => (films ? withLeft(facts.see?.get(ep) ?? [], a.answer as Record<string, string> | null, a.playerId).had : a.answer);
+    const mine = mineRow ? saidBy(mineRow) : null;
     const theirs = all.filter((a) => a.question === q.id && a.episode === ep);
+    // (Films aren't dealt to one person: nothing to do till there's another.)
+    const alone = films && !theirs.length && h.state.players.filter((p) => !p.disabled && p.active !== false).length < 2;
     const closed = isClosed(r, q, ep);
     const { airAt } = closing(r, q, ep);
     const seen = needsSeen(r, q, ep);
@@ -1045,7 +1052,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       shown: q.shown === "picked",
       games: q.each === "game" ? gamesView(r.facts, q, ep, r.now.getTime()) : null,
       episode: each ? ep : null,
-      status: closed ? "closed" : later !== null ? "later" : behind ? "behind" : lineComing ? "waiting" : "open",
+      status: closed ? "closed" : later !== null ? "later" : behind ? "behind" : lineComing || alone ? "waiting" : "open",
       opensAfter: later,
       catchUp: behind && !catching ? seen : null,
       // At your own pace no clock closes it: you do, by revealing the episode (the page says so: game-page/model.ts).
@@ -1069,6 +1076,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       trivia: round,
       ...(five ? { see: five } : {}),
       ...(five && q.awards === true ? { ballot: true as const } : {}),
+      ...(films ? { films: true as const } : {}),
       mine,
       answered: new Set(theirs.filter((a) => !("guessed" in a && a.guessed)).map((a) => a.playerId)).size,
       ...(StateLogic.GuessLogic.on(h.state) && Spec.guessable(q) ? { guesses: true as const } : {}),
@@ -1134,11 +1142,11 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
           userId: h.userOf(a.playerId),
           name: names.get(a.playerId) ?? "Someone",
           you: a.playerId === me,
-          answer: a.answer,
+          answer: saidBy(a),
           right: Spec.isRight(q, v as Verdict, { playerId: a.playerId, answer: a.answer }, list, facts),
           earned: earned.get(a.playerId) ?? 0,
           ...lateOf(a),
-          ...(view1.ballot ? { filled: withLeft(facts.see?.get(ep) ?? [], a.answer as Record<string, string> | null, a.playerId).left } : {}),
+          ...(view1.ballot && !films ? { filled: withLeft(facts.see?.get(ep) ?? [], a.answer as Record<string, string> | null, a.playerId).left } : {}),
         }))
         .sort((x, y) => Number(y.you) - Number(x.you) || y.earned - x.earned || x.name.localeCompare(y.name));
       // A14 part 2: the bot's call, once it's closed for you (the grade's facts carry it from the game's lock: botCallsFor).
@@ -1400,6 +1408,7 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
     let value = said;
     const q = qs.find((x) => x.id === key);
     if (!q) throw new HttpError(400, `"${key}" isn't one of this game's questions`);
+    if (q.films) throw new HttpError(409, "Nobody picks in this one: they’re dealt");
     let ep = 0;
     // A call on a part of a game, said again with its first answer lost on the way (docs/PLAN-lost-signal.md): it's in already, though the
     // call has closed since, or been settled.
@@ -1590,7 +1599,7 @@ export async function questionContext(leagueId: string, seasonId: string, told =
   // A13: and whether the season's research writes the trivia a trivia question is settled by; part 2, what research has returned
   // of each episode fact on the show; A14 part 7, whether the season is linked to TVmaze (an episode's rating).
   const [book, trivia, facts, tvmaze, written, chances] = await Promise.all([leagueBook(leagueId, seasonId, told), triviaWritten(seasonId), factContextForSeason(seasonId), tvmazeLinked(seasonId), fromBook(seasonId), chancesSaid(seasonId)]);
-  return { ...contextOf(book), trivia, facts, tvmaze, book: written, ...(chances === undefined ? {} : { chances }) };
+  return { ...contextOf(book), trivia, facts, tvmaze, book: written, ...(chances === undefined ? {} : { chances, works: await worksIn(seasonId) }) };
 }
 
 /** The rules a game plays by: the couch's own copy (Make it ours), else the season's rulebook, else its show's format read back
@@ -1706,7 +1715,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     called: open.length === 1 && typeof open[0].mine === "string" ? (g.cast.find((c) => c.id === open[0].mine)?.name ?? null) : null,
     ...(open.length === 1 && open[0].answer === "confidence" ? { rank: true } : {}),
     ...(open.length === 1 && open[0].answer === "trivia" ? { trivia: true, round: open[0].trivia?.length ?? 0 } : {}),
-    ...(open.length === 1 && open[0].see ? { see: { of: open[0].see.length, said: said(open[0]), ...(open[0].ballot ? { ballot: true as const } : {}) } } : {}),
+    ...(open.length === 1 && open[0].see ? { see: { of: open[0].see.length, said: said(open[0]), ...(open[0].ballot ? { ballot: true as const } : {}), ...(open[0].films ? { films: true as const } : {}) } } : {}),
     ...(open.length === 1 && open[0].pairs?.length ? { pairs: { of: open[0].pairs.length, picked: countPairs(open[0].pairs, open[0].mine).picked } } : {}),
     ...(open.length && open.every((q) => q.asked === "once") && !finale ? { once: true } : {}),
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null, due: unpicked.length ? new Date(Math.min(...unpicked)).toISOString() : null } } : {}),
@@ -2142,6 +2151,7 @@ export function sheetMoveText(m: SheetMove): string {
   // One call says itself and what it's worth ("Who wins? · +3": round e3o; Outlast's only move after the draft read "Fill in your sheet").
   if (m.rank && !m.answered) return "Rank who goes home";
   if (m.trivia && !m.answered) return "Play the trivia";
+  if (m.see?.films && !m.answered) return "Deal them out";
   if (m.see?.ballot && !m.answered) return "Make your picks";
   if (m.see && !m.answered) return m.see.said ? `Answer ${m.see.of - m.see.said} more (${m.see.said} of ${m.see.of} answered)` : `Answer ${m.see.of} questions`;
   if (m.pairs && !m.answered) return m.pairs.picked ? `Finish your pairs (${m.pairs.of - m.pairs.picked} to go)` : `Say who outlasts whom (${m.pairs.of} ${m.pairs.of === 1 ? "pair" : "pairs"})`;

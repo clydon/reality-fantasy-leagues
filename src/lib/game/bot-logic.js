@@ -802,8 +802,9 @@ function answersAll(state) {
   return StateLogic.AnswerLogic.questions(state).filter((q) => !Spec.isCalls(q) && !inState(state, q)).every(answersQuestion);
 }
 /** The questions a computer player answers into game_answers (bots.ts reads the table only for a game that has one). */
+// (An award show's films are dealt: nobody answers.)
 function answeredQuestions(state) {
-  return StateLogic.AnswerLogic.questions(state).filter((q) => !Spec.isCalls(q) && answersQuestion(q) && !inState(state, q));
+  return StateLogic.AnswerLogic.questions(state).filter((q) => !Spec.isCalls(q) && answersQuestion(q) && !inState(state, q) && !q.films);
 }
 // The finale picks a draft keeps in its state (top3, winner): finalePicks plays those.
 function inState(state, q) {

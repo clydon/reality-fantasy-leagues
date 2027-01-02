@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { floor, FLOOR, PLACE, putEntry, SHEET } from "@/lib/history-entries";
+import { floor, FLOOR, PLACE, putEntry, SHEET, unmarked } from "@/lib/history-entries";
 import { pageLocked } from "./busy";
 
 // Back closes a bottom sheet (the user, 2026-10-29): the phone's back, the browser's back, takes the sheet down instead
@@ -205,7 +205,9 @@ function install() {
   } as History["pushState"];
   const ourReplace = function (this: History, data: unknown, unused: string, url?: string | URL | null) {
     if (pendingPops > 0) {
-      held.push(() => window.history.replaceState(data, unused, url));
+      // Written where the pop lands, and with that entry's marks: Next builds what it writes from the entry on screen (app-router.js HistoryUpdater), which may be a gone sheet's being passed
+      // over. The page under it was marked as that sheet's, so the next Back to it went on past it: out of the show, from the first card of the reveal (2027-01-01).
+      held.push(() => window.history.replaceState(markedAs(window.history.state, data), unused, url));
       return;
     }
     const top = openOn(window.history.state);
@@ -247,6 +249,16 @@ function withoutSheet(state: unknown) {
   const rest = { ...(state as Record<string, unknown>) };
   delete rest[SHEET];
   return rest;
+}
+
+/** What Next writes, with the app's marks the entry it's written on has, and no others. */
+function markedAs(on: unknown, data: unknown) {
+  const next = unmarked(data);
+  for (const mark of [FLOOR, SHEET, PLACE]) {
+    const was = typeof on === "object" && on !== null ? (on as Record<string, unknown>)[mark] : undefined;
+    if (was !== undefined) next[mark] = was;
+  }
+  return next;
 }
 
 const placeOn = (state: unknown): unknown => (typeof state === "object" && state !== null ? (state as Record<string, unknown>)[PLACE] : undefined);

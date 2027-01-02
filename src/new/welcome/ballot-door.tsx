@@ -37,12 +37,12 @@ export function BallotDoor({ id, ballot, from, host, show, who, faces, home, not
         {from && (
           <p className="mb-3 flex items-center gap-3">
             {host && <Faces people={[host]} size={44} />}
-            <span className="type-row [text-shadow:0_1px_8px_rgba(0,0,0,.8)]">{from}&rsquo;s saved you a ballot</span>
+            <span className="type-row [text-shadow:0_1px_8px_rgba(0,0,0,.8)]">{ballot.films ? `${from} wants you in` : `${from}\u2019s saved you a ballot`}</span>
           </p>
         )}
         <h1 className="type-title"><FitLine two="first" sizes={[60, 54, 48, 42]} leading={0.86}>{name}</FitLine></h1>
         <p className="type-body mt-3 min-h-[1.4em] font-semibold">{ballot.begun ? "It’s started" : at}</p>
-        <p className="type-body mt-1 text-[#c9d1e0] [text-wrap:balance]">Pick who wins each award. {ballot.longShots ? "Long shots pay more" : "Most right wins"}. Any you leave, we guess.</p>
+        <p className="type-body mt-1 text-[#c9d1e0] [text-wrap:balance]">{ballot.films ? "We deal you some of what\u2019s nominated. A point for every award yours win." : <>Pick who wins each award. {ballot.longShots ? "Long shots pay more" : "Most right wins"}. Any you leave, we guess.</>}</p>
         {who && (
           <p data-invite-playing className="type-small mt-4 flex items-center gap-2.5 text-[#c9d1e0]">
             <Faces people={faces} size={28} apart />

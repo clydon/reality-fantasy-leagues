@@ -7,7 +7,7 @@
 import { dayOnly, dayPoint } from "@/lib/game/day-only";
 import { frameWindow, splitFrame } from "@/lib/art-frame";
 import { SETTLED_MS } from "@/lib/game/chat-fold";
-import { allOutWords, epCount, epName, epTitle, isOneNight, showWords } from "@/lib/game/show-words";
+import { allOutWords, epCount, epName, epTitle, isOneNight, nightWords, showWords } from "@/lib/game/show-words";
 import { nightDue, type Gif } from "@/lib/game/watch-along";
 import { dayDiff, hourOf } from "@/new/clock";
 import { plainName } from "@/new/couch/where";
@@ -791,14 +791,24 @@ export interface Stop {
   dot: { n: number; solid: boolean } | null;
 }
 
+/** Where somebody in the middle of it stands, on a show that's one night: between those who haven't seen it and those who have. */
+const HALFWAY = 0.5;
+/** How far some of us are in one: "Riley hasn’t seen it", "You’re watching now", "Seen it". `short`: there are three of these in the row, so nobody's named. */
+const nightLabel = (p: Person, many: number, n: number, short: boolean): string => {
+  const on = n === HALFWAY;
+  if (many > 1 || short) return n ? nightWords(n, on) : many > 1 || p.you ? "Haven’t seen it" : "Hasn’t seen it";
+  if (on) return p.you ? "You’re watching now" : `${p.name}’s watching now`;
+  return p.you ? `${n ? "You’ve" : "You haven’t"} seen it` : `${p.name} ${n ? "has" : "hasn’t"} seen it`;
+};
 /** Up to five of us, each by name over the episode we're on, the next one waiting at the end of the line. Six or more: who's behind, me
  *  with whoever's level, who's ahead; one person alone in a group is their name. Alone on it: none (the season is the company). */
 export function stopsOf(w: Watch, here: Now[], now: number): Stop[] {
+  const night = awardNight(w), live = w.next?.live ? w.next.n : 0, on = night ? HALFWAY : live;
   const me = w.who.find((x) => x.p.you);
   if (!w.who.length || (w.who.length === 1 && me)) return [];
   const called = (p: Person) => (p.you ? "You" : p.name);
   const people = (key: string, who: Person[], label: string, ep: number | null): Stop => ({ key, who, label, ep, dot: null });
-  if (w.who.length > 5 && me) {
+  if (w.who.length > 5 && me && !night) {
     const level = w.who.filter((x) => x.n === me.n && !x.p.you);
     const group = (key: string, xs: Watch["who"]) => (!xs.length ? [] : xs.length === 1 ? [people(key, [xs[0].p], xs[0].p.name, xs[0].n || null)] : [people(key, xs.map((x) => x.p), `${xs.length} are ${key}`, null)]);
     return [
@@ -808,19 +818,21 @@ export function stopsOf(w: Watch, here: Now[], now: number): Stop[] {
     ];
   }
   // Whoever's in the one that's on stands on it.
-  const on = w.next?.live ? w.next.n : 0;
   const by = new Map<number, Person[]>();
   for (const x of w.who.map((x) => (on && here.some((y) => y.w?.id === w.id && y.p.id === x.p.id) ? { ...x, n: on } : x)).sort((a, b) => a.n - b.n)) by.set(x.n, [...(by.get(x.n) ?? []), x.p]);
   const groups = [...by.entries()];
   const stops = groups.map(([n, ps]) => {
     const label =
-      w.out === 0 ? `${ps.length > 2 ? "All of you" : ps.map(called).join(" and ")} ${ps.length > 1 || ps[0].you ? "are" : "is"} watching it`
+      night && (w.out > 0 || live || n === on) ? nightLabel(ps[0], ps.length, n, groups.length > 2)
+      : w.out === 0 ? `${ps.length > 2 ? "All of you" : ps.map(called).join(" and ")} ${ps.length > 1 || ps[0].you ? "are" : "is"} watching it`
       : n === 0 ? (ps.length > 1 ? "Not started" : `${called(ps[0])}, not started`)
       : groups.length === 1 && ps.length > 1 ? (ps.length === 2 ? "Both on" : "All on")
       : ps.length > 2 ? `${called(ps[0])} and ${ps.length - 1}`
       : ps.map(called).join(", ");
-    return people(String(n), ps, label, w.out === 0 || n === 0 ? null : n);
+    return people(String(n), ps, label, night || w.out === 0 || n === 0 ? null : n);
   });
+  // (One night is no line of numbers: who's seen it and who hasn't is all there is to say.)
+  if (night) return stops;
   const top = groups[groups.length - 1][0];
   const dot = (key: string, n: number, label: string, solid: boolean): Stop => ({ key, who: [], label, ep: null, dot: { n, solid } });
   if (on > top) stops.push(dot("on", on, "On now", true));

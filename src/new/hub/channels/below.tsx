@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { farOf, hasNew, isLeague, saysOf, toAdd, weekOn, whoSays, type Lately, type OnCard, type OnDay, type OnLeague, type PersonOn } from "@/lib/hub/below";
-import { canAsk, type Hub, type Person, type Watch } from "@/lib/hub/channels";
+import { awardNight, canAsk, type Hub, type Person, type Watch } from "@/lib/hub/channels";
 import { hitOfListing, type WeekListing } from "@/lib/game/tv-listings";
 import { hourOf } from "../../clock";
 import { guide, useCouchTeams, useLeagueNames, useListingsWeek, useOnNow, useSetGuideHidden, useWatchAsk, type Couch, type Home } from "../../data";
@@ -550,7 +550,7 @@ function PersonShelf({ x, home, couch }: { x: PersonOn; home: Home; couch: Couch
   );
 }
 /** Them beside me: about them, whoever's further on. */
-const meTo = ({ w, n }: Lately) => (w.mine === n ? "Same as you" : `${Math.abs(w.mine! - n)} ${w.mine! > n ? "behind" : "ahead of"} you`);
+const meTo = ({ w, n, now }: Lately) => (w.mine === n && !now ? "Same as you" : awardNight(w) ? (w.mine ? "You’ve seen it" : "You haven’t") : `${Math.abs(w.mine! - n)} ${w.mine! > n ? "behind" : "ahead of"} you`);
 
 /** Nobody shares a thing I haven't got: the one way to find out is to ask, and their own Home asks them, once (hub/watch-ask.tsx). */
 function AskThem({ people, couch, asked, onAsked }: { people: PersonOn[]; couch: Couch; asked: boolean; onAsked: () => void }) {
