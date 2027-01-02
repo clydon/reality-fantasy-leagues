@@ -8,7 +8,7 @@ bash scripts/server/release.sh
 ```
 
 It needs Docker running, the server's SSH key (`~/.ssh/oracle-gys-app`) and the build settings (`~/.gys/build.env`). It prints about
-five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<commit>.log`.
+five lines and takes about 4 minutes; the full output is in `~/.gys/releases/<commit>.log`.
 
 ## Before a release
 
@@ -42,6 +42,8 @@ ten seconds.
 
 1. **Builds** the commit in a Linux container (`build.sh`): Next's standalone server (`NEXT_OUTPUT=standalone`), `public/` (but the checks'
    pictures, `public/mock`), and `db/` for the migrations. Nothing on the server changes if this fails.
+   A minute and a half to three: the types are checked first, on their own (`scripts/server/types.sh`, TypeScript 7), and npm's packages and the build's
+   own cache are kept from the last one in Docker's volumes `gys-npm-x64` and `gys-next-x64` (`BUILD_CACHE=no` starts from nothing).
 2. **Migrates** (`deploy.sh`): copies the release to `/opt/gys/releases/` and runs `db/migrate.js` with the server's settings.
 3. **Makes its cards before it's live** (`src/lib/server/ahead.ts`): the new release started beside the live one, on port 3001 where nobody is sent,
    for two minutes at most. It asks itself for what the people here lately ask for first, and ends. It can't change anything: Postgres
