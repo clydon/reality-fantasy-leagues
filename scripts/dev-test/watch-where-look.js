@@ -139,6 +139,10 @@ async function main() {
       await look(p, `people-${n}-paused`);
     }
     await p.unrouteAll({ behavior: "ignoreErrors" });
+    if (wants("start")) {
+      await go(5);
+      ok(/episode 4\b/i.test(await seen("[data-watch-along]").innerText()), "a link to one further on than his next opens his next");
+    }
     await go(4);
     await look(p, "start");
     // Two episodes out: two ways on under Start, and more than this one is said in the ask.
