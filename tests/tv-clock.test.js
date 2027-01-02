@@ -7,6 +7,7 @@ const path = require("path");
 const { createJiti } = require("jiti");
 const jiti = createJiti(__filename, { alias: { "@": path.join(__dirname, "../src") } });
 const C = jiti("../src/lib/game/tv-clock.ts");
+const W = jiti("../src/lib/game/watch-along.ts");
 
 const SEC = 1000, MIN = 60_000, HR = 60 * MIN;
 const SHOW = C.lengthFor(90 * MIN, "CBS"); // 90 minutes on, about 70 without its ads
@@ -157,4 +158,16 @@ test("in words", () => {
   assert.deepEqual([66, 60, 47, 130].map((m) => C.long(m * MIN)), ["1 hr 6 min", "1 hr", "47 min", "2 hr 10 min"]);
   assert.deepEqual([10, 30, 150, 180, 185].map((s) => C.span(s * SEC)), ["30 sec", "30 sec", "2½ min", "3 min", "3 min"]);
   assert.deepEqual([C.far(40 * SEC), C.far(20 * MIN), C.far(HR + 5 * MIN)], ["40 sec", "20 min", "1 hr 5 min"]);
+});
+
+test("an episode listed by how long it is without its ads: that's its length, known, and not our guess", () => {
+  const e = C.lengthFor(90 * MIN, "Network 10", 68 * MIN), copyOf = (x) => C.copyMsOf(C.reading("stream", null, x), x, null);
+  assert.deepEqual([e.length, e.aired], [68 * MIN, 90 * MIN]);
+  assert.equal(copyOf(e), 68 * MIN);
+  // Somebody watched one voted out at 1:03:38. The crowd's first word of it was at 85:38 on television, and reached them never: it's with them two minutes after, and not before.
+  const reaches = (x) => Array.from({ length: 68 * 60 }, (_, s) => s * 1000).find((at) => W.broadcastAt(at, 90 * MIN, copyOf(x)) - MIN >= 85.63 * MIN);
+  const late = (reaches(e) - 63.63 * MIN) / MIN;
+  assert.ok(late > 0 && late < 2.5, `${late}`);
+  assert.equal(reaches(C.lengthFor(90 * MIN, "Network 10")), undefined, "by our guess it was still to come as it ended");
+  assert.equal(C.lengthFor(60 * MIN, "Netflix", 47 * MIN).length, 60 * MIN, "a channel with none: it's as long as it was on");
 });

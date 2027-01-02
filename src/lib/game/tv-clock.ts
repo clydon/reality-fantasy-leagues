@@ -21,11 +21,12 @@ export interface Length {
 /** A channel's usual break, where that's been timed. */
 const USUAL: [RegExp, number][] = [[/^cbs$/i, 218 * SEC]];
 /** Of a channel nobody knows, the show's taken to be all there is, till somebody says there are ads in it. */
-export function lengthFor(slotMs: number, network: string | null | undefined): Length {
+/** `showMs`: how long it is without them, where its listing says so (airing-length.ts): then it's that, and not our guess. */
+export function lengthFor(slotMs: number, network: string | null | undefined, showMs: number | null = null): Length {
   const ads = airedWithAds(network);
   // (A sixth less than its usual one: what's left over is late.)
   const usual = USUAL.find(([is]) => is.test((network ?? "").trim()))?.[1];
-  return { length: ads ? guessCopyMs(slotMs) : slotMs, aired: slotMs, sure: ads !== null, rest: usual ? Math.round(usual / 12_000) * 10_000 : 2 * MIN };
+  return { length: ads ? (showMs !== null && showMs < slotMs ? showMs : guessCopyMs(slotMs)) : slotMs, aired: slotMs, sure: ads !== null, rest: usual ? Math.round(usual / 12_000) * 10_000 : 2 * MIN };
 }
 
 /** Of an hour on television, the ads: 17 minutes, almost without change, in 582 episodes. */
