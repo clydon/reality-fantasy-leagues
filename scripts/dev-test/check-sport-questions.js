@@ -133,6 +133,8 @@ async function watch(b, w, at = null, said = false) {
   // (A picture, to have our address with none of our code. offline.html asks for itself again after a second, and on a slow moment that went over the page that was next.)
   await to(`${BASE}/icons/icon-192.png`);
   const clock = at == null ? null : { mode: "synced", at, wall: nowIn(w), running: true };
+  // (A phone that hasn't been anywhere yet had no address to keep the game's clock under: it'd open the game with the clock it was made with.)
+  if (w.skew != null) await p.evaluate((k) => localStorage.setItem("zt-skew", String(k)), w.skew);
   const known = clock && said && p.waitForResponse((r) => /\/api\/sports\/places$/.test(r.url()) && r.request().method() === "POST", { timeout: 60000 }).catch(() => null);
   await p.evaluate(([k, c]) => (c ? localStorage.setItem(k, JSON.stringify(c)) : localStorage.removeItem(k)), [`gys-sport-clock:${w.league}:${w.event}`, clock]);
   await to(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`);
@@ -667,6 +669,7 @@ async function taped() {
         if (JSON.stringify(last?.what ?? null) !== JSON.stringify(now)) window.__up.push({ t: Date.now(), what: now });
       }, 100);
     });
+    const lastUp = async () => (await alex.page.evaluate(() => window.__up.slice(-5))).map((u) => `${t2(u.t)} ${u.what ? (u.what.came?.slice(0, 50) ?? `${u.what.key} ${u.what.phase}`) : "nothing"}`).join(" | ");
     const away = (b) => b.page.goto(`${BASE}/icons/icon-192.png`).catch(() => {});
     const bank = (b) => b.page.locator("[data-mid-bank]").first().getAttribute("data-mid-bank", { timeout: 15000 }).catch(() => null);
     await watch(alex, w);
@@ -722,6 +725,7 @@ async function taped() {
         console.log(`  ${nn} ${t2(x.at)} ${x.view.lead}. ${x.view.ask}  heard ${s(x.heard - x.at)} after the whistle, up ${s(nowIn(w) - at)} after that; ${x.shuts ? `the play that shuts it was run ${s(x.shuts - at)} after it came up, and heard ${s(x.shutHeard - x.shuts)} after that` : "never shut"}`);
         const was = await bank(alex);
         const tapped = await alex.page.locator(`${ASK} [data-mid-answer]`).nth(n % 2).click({ timeout: 4000 }).then(() => nowIn(w), (e) => (wrong.push(`alex couldn't tap at ${nn}: ${e.message.split("\n")[0]}`), null));
+        if (tapped == null) console.log(`     ${nn} no tap landed by ${t2(nowIn(w))}; last up ${await lastUp()}`);
         await alex.page.waitForTimeout(3600);
         await shot(alex.page, `tape-${nn}-alex`);
         // Up once the next play had been run already, ESPN being as late as it is.
@@ -736,7 +740,9 @@ async function taped() {
           continue;
         }
         const was = await bank(riley);
-        await toMoment(w, x.shuts + 1_500);
+        await toMoment(w, x.shuts + 500);
+        // (The page's own clock ticks once a second: a tap any sooner after a jump goes in as from before it. Our server, on today's clock here, can't put that right as it does live.)
+        await riley.page.waitForTimeout(2_000);
         const can = nowIn(w) < x.shutHeard && (await riley.page.locator(UP).count());
         if (can) {
           await riley.page.locator(`${ASK} [data-mid-answer]`).first().click({ timeout: 4000 });
@@ -758,8 +764,7 @@ async function taped() {
           await goes(alex.page, "[data-mid-result]", 9000);
         } else {
           wrong.push(`alex wasn't told how ${nn} came out`);
-          const last = await alex.page.evaluate(() => window.__up.slice(-5));
-          console.log(`     ${nn} never told: known at ${t2(x.settled.at)}, heard ${t2(x.cameHeard)}, looked for from ${t2(at - 45_000)}; last up ${last.map((u) => `${t2(u.t)} ${u.what ? (u.what.came?.slice(0, 50) ?? `${u.what.key} ${u.what.phase}`) : "nothing"}`).join(" | ")}`);
+          console.log(`     ${nn} never told: known at ${t2(x.settled.at)}, heard ${t2(x.cameHeard)}, looked for from ${t2(at - 45_000)}; last up ${await lastUp()}`);
           await shot(alex.page, `tape-${nn}-untold`);
         }
       }
