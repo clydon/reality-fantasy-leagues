@@ -361,14 +361,19 @@ const seen = (page) =>
       // Nine more who've been through it, what they tapped at their moments, and Reddit's talk of the night.
       const N = 3, MIN = 60_000, was = Date.parse(await page.evaluate((u) => fetch(u).then((r) => r.json()).then((x) => x.episode.airAt), `/api/lobbies?season=${over}&episode=${N}`));
       const SAID = ["Oh this is going to be good", "I had that wrong all week", "Who let them near the fire", "Nobody's sleeping tonight", "He's so calm about it", "My dog just left the room", "That was quick", "I'd have said nothing", "They know. They all know", "Best episode so far, easily", "Wait, go back", "I need a snack for this"];
+      let unsaid = null;
       const clear = async () => {
         await pool.query("DELETE FROM reddit_threads WHERE id = 'ztlook'");
         await pool.query(`DELETE FROM "user" WHERE id LIKE 'zt-look-%'`);
+        if (unsaid) await pool.query("UPDATE shows SET subreddit = NULL WHERE id = $1 AND subreddit = 'zt_look'", [unsaid]);
       };
       await clear();
       try {
-        const { rows: [{ sub, name, number }] } = await pool.query("SELECT coalesce(s.subreddit, 'survivor') AS sub, s.name, ss.season_number AS number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [over]);
-        reddit.threads.splice(0, Infinity, { sub, id: "ztlook", title: `${name} ${number} | E${N} | Eastern Time Discussion`, created: was - 15 * MIN });
+        const { rows: [{ show, name, number }] } = await pool.query("SELECT s.id AS show, s.name, ss.season_number AS number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [over]);
+        // (Where its own subreddit isn't set here, it has one while this runs.)
+        unsaid = (await pool.query("UPDATE shows SET subreddit = 'zt_look' WHERE id = $1 AND subreddit IS NULL RETURNING id", [show])).rows[0]?.id ?? null;
+        const { rows: [{ sub }] } = await pool.query("SELECT subreddit AS sub FROM shows WHERE id = $1", [show]);
+        reddit.threads.splice(0, Infinity, { sub: sub.split(",")[0].trim(), id: "ztlook", title: `${name} ${number} | E${N} | Eastern Time Discussion`, created: was - 15 * MIN });
         reddit.comments.ztlook = Array.from({ length: 420 }, (_, k) => ({ at: was + (k + 1) * 11_000, score: 3 + (k * 37) % 290, body: SAID[(k * 5) % SAID.length] }));
         await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified") SELECT 'zt-look-' || i, 'ZT ' || i, 'zt-look-' || i || '@example.invalid', false FROM generate_series(1, 9) i`);
         await pool.query("INSERT INTO lobby_cheers (user_id, season_id, episode, at_ms, emoji) SELECT 'zt-look-' || i, $1, $2, ((3 + k * 2.4) * 60000 + i * 700)::int, (ARRAY['😂','😱','👏','🔥','😭'])[1 + (k + i / 4) % 5] FROM generate_series(1, 9) i, generate_series(0, 24) k WHERE (i + k) % 3 > 0", [over, N]);
