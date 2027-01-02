@@ -16,7 +16,7 @@ export function FilmEnd() {
   const level = !!y && x.points === y.points, shared = level && x.place === y.place, even = people.filter((p) => p.points === x?.points && p.place === x.place);
   const settled = level && !shared && page.settledBy ? b.byKey[page.settledBy] : null;
   const title = !x ? "That’s the night" : shared ? `${named(even)} share it` : x.you ? "You win" : `${x.name} wins`;
-  const how = !x ? "Nobody was dealt any." : shared ? `${points(x.points)} each, and nothing told you apart.` : settled ? `Level with ${y.you ? "you" : y.name} on ${x.points}. ${settled.called} settled it.` : y ? `${points(x.points)}, ${x.points - y.points} more than ${y.you ? "you" : y.name}.` : `${points(x.points)}.`;
+  const how = !x ? "Nobody was dealt any." : shared ? page.waits ? `${points(x.points)} each so far. ${page.waits === 1 ? "One award isn’t" : `${page.waits} awards aren’t`} in yet.` : `${points(x.points)} each, and nothing told you apart.` : settled ? `Level with ${y.you ? "you" : y.name} on ${x.points}. ${settled.called} settled it.` : y ? `${points(x.points)}, ${x.points - y.points} more than ${y.you ? "you" : y.name}.` : `${points(x.points)}.`;
   const top = x && handOf(f, x).map((z) => ({ z, n: wonOf(f, z, x) })).sort((p, q) => q.n - p.n || q.z.up.length - p.z.up.length)[0], best = page.couchAwards[0];
   return (
     <main data-at="end" className="mx-auto min-h-full max-w-[480px] bg-background pb-10">

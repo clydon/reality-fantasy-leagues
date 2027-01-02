@@ -110,7 +110,7 @@ export function SeenItCard({ show, play = false, flush = false }: { show: ShowDa
       await watching.follow(seasonId, seen ? { seenThrough: n } : { notYet: n });
       await after();
       if (seen) toast(`Caught up through ${epName(w, n, "long")}`);
-      else if (play) toast(`${epTitle(w, from, "short")}'s results stay hidden until you say`);
+      else if (play) toast(`${epTitle(w, from, "short")}’s results stay hidden until you say`);
       else toast("It stays hidden until you say you've seen it");
     } catch (e) {
       toast.quiet((e as Error).message);
@@ -122,7 +122,7 @@ export function SeenItCard({ show, play = false, flush = false }: { show: ShowDa
   const heading = play
     ? many
       ? `Results are in for ${several}`
-      : `${epTitle(w, n, "short")}'s results are in`
+      : `${epTitle(w, n, "short")}’s results are in`
     : many
       ? `${several} have aired`
       : `${epTitle(w, n, "long")} just aired`;

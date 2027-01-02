@@ -14,6 +14,8 @@ export interface Split {
   over?: string;
   who?: string;
   still?: boolean;
+  /** It's something that happened, an award ("Best Podcast settled it"). */
+  settles?: true;
 }
 
 type Row = Pick<ScoreRow, "lives" | "out" | "roster">;
@@ -29,10 +31,10 @@ function longest(row: Row): { c: Castaway; still: boolean } | null {
 
 /** What split `above` from `below`, the next row down, by their ranking keys; null where the number itself differs, or nothing does. `g`:
  *  the game's spec (StateLogic.gameOf). `named`: what each part after the first is called, where it has a name of its own (a ballot's awards: "ahead of Sam on Best Picture"; how long the picks lasted). */
-export function splitOf(g: { score: { by: string }; rank: { by: string; level?: string } }, above: { row: Row; key: number[] }, below: { row: Row; key: number[] }, named?: string[]): Split | null {
+export function splitOf(g: { score: { by: string }; rank: { by: string; level?: string } }, above: { row: Row; key: number[] }, below: { row: Row; key: number[] }, named?: string[], settles?: true): Split | null {
   const at = above.key.findIndex((v, i) => v !== below.key[i]);
   if (at < 1) return null;
-  if (named?.[at - 1]) return { on: named[at - 1] };
+  if (named?.[at - 1]) return { on: named[at - 1], ...(settles && { settles }) };
   if (g.score.by === "stages") return { on: at === above.key.length - 1 ? "points" : "places" };
   if (g.rank.by === "standing") {
     if (g.rank.level === "made" && at === above.key.length - 1) return { on: "what the picks scored" };
@@ -56,6 +58,9 @@ export function splitOf(g: { score: { by: string }; rank: { by: string; level?: 
 
 /** Beside the one placed above: "ahead of Sam on points", "Eric lasted longer", "Eric is still in". */
 export const aheadWords = (s: Split): string => (s.who ? `${s.who} ${s.still ? "is still in" : "lasted longer"}` : `ahead ${s.over ? `of ${s.over} ` : ""}on ${s.on}`);
+
+/** Why whoever won it did, level with the next one down, as a ballot's own end says it: "Level with Nadia on 5. Best Podcast settled it." */
+export const settledWords = (s: Pick<Split, "on">, next: string, total: string): string => `Level with ${next} on ${total}. ${s.on} settled it.`;
 
 /** Yours beside the other's name: "Behind Riley on points", "Ahead of Sam on points", "Level with Riley · Eric lasted longer" (Riley's). */
 export const levelWords = (s: Split | null | undefined, name: string, ahead: boolean): string =>

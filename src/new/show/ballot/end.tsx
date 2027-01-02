@@ -22,7 +22,7 @@ function BallotEnd() {
   const even = people.filter((p) => p.points === x?.points && p.place === x.place);
   const settled = level && !shared && page.settledBy ? b.byKey[page.settledBy] : null;
   const title = !x ? "That’s the night" : alone ? (long ? points(x.points) : `${x.points} of ${of}`) : shared ? `${named(even)} share it` : x.you ? "You win" : `${x.name} wins`;
-  const how = !x ? "Nobody here picked any." : alone ? (long ? `${x.right} of ${of} right.` : "right.") : shared ? `${sum(x)} each, and nothing told you apart.` : settled ? `Level with ${y.you ? "you" : y.name} on ${x.points}. ${settled.called} settled it.` : `${sum(x)}, ${x.points - y.points} more than ${y.you ? "you" : y.name}.`;
+  const how = !x ? "Nobody here picked any." : alone ? (long ? `${x.right} of ${of} right.` : "right.") : shared ? page.waits ? `${sum(x)} each so far. ${page.waits === 1 ? "One award isn’t" : `${page.waits} awards aren’t`} in yet.` : `${sum(x)} each, and nothing told you apart.` : settled ? `Level with ${y.you ? "you" : y.name} on ${x.points}. ${settled.called} settled it.` : `${sum(x)}, ${x.points - y.points} more than ${y.you ? "you" : y.name}.`;
   const mine = me && madeOf(b, me), favs = page.favorites, upsets = night.filter(isUpset).reverse();
   const beat = favs ? people.filter((p) => favs.beat.some((q) => q.id === p.id)) : [];
   // The one only you had: one nobody was expecting first, then whatever pays most.

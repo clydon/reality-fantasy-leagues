@@ -2,7 +2,7 @@
 // show's games are read as everybody else has them, before and after: it opens for all of them, with their films, points and winners as they were; whoever left keeps their place, by the name they played under, in both tables, and no film is anybody's who
 // isn't there; pressing Deal again moves nothing, and somebody who joins after is still dealt films of their own.
 //
-//   DB=<a throwaway copy with ballot-copy.js's ceremony in it> node scripts/dev-test/check-films-gone.js --season=<id> [--people=5]
+//   DB=<a throwaway copy with ballot-copy.js's ceremony in it> node scripts/dev-test/check-films-gone.js --season=<id> [--people=5] [--given=12: and this many of them in by the end, the rest still to come] [--when=over]
 //
 // Its people and games are ballot-copy.js's (zt_bal_), made afresh for each and taken away at the end. Prints PASS/FAIL; exit 1 on any.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
@@ -38,7 +38,7 @@ async function one(when, leaver) {
   copy("down");
   copy("night", "--at=before");
   const { leagueId, couch } = JSON.parse(copy("game", `--people=${arg("people", "5")}`, "--way=hat", "--dealt=1"));
-  copy("night", `--at=${when}`, ...(when === "on" ? ["--given=12"] : []));
+  copy("night", `--at=${when}`, ...(when === "on" ? ["--given=12"] : when === "over" && arg("given") ? [`--given=${arg("given")}`] : []));
   if (when !== "before") copy("told");
   const users = (await q(`SELECT u.id, u.name, u.username, u.email FROM "user" u JOIN league_memberships m ON m.user_id = u.id WHERE m.league_id = $1 ORDER BY u.id`, [leagueId]));
   const left = users.find((u) => u.id === leaver), rest = users.filter((u) => u.id !== leaver);
@@ -87,7 +87,7 @@ async function one(when, leaver) {
 }
 
 (async () => {
-  for (const when of ["before", "on", "over"]) for (const who of ["zt_bal_kim", "zt_bal_you"]) await one(when, who).catch((e) => check(false, `${when}, ${who}`, e.stack.split("\n").slice(0, 4)));
+  for (const when of arg("when", "before,on,over").split(",")) for (const who of ["zt_bal_kim", "zt_bal_you"]) await one(when, who).catch((e) => check(false, `${when}, ${who}`, e.stack.split("\n").slice(0, 4)));
   copy("down");
   await q("DELETE FROM admin_changes WHERE entity_id LIKE 'zt\\_bal%'");
   await pool.end();
