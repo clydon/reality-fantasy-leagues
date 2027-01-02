@@ -110,7 +110,7 @@ As of January 1, 2027, 8:39 PM ET. A folder is a worktree beside this one (`C:/U
 
 **Being built (the user said yes to every drawing here January 1, 8:19 AM):**
 - `awards-ballot` (rfl-awards-build and rfl-clean): **Out of a hat**, for the Golden Globes on January 10: built, out in the next release. Then the other film games and a lock for each award with the watch along, by the Grammys (February 7), behind the first three of the big ones below. Plan `docs/PLAN-award-shows.md`, spec `docs/design-round/award-shows-spec.md`.
-- `watch-build` (rfl-hotfix): one watch along for the couch and the public, in four pieces. The first, where you are, is built and accepted; the second, scoring at the foot, is being built; then your night and your games, and the public room on the same page. Out once January 3's games and episode are over, a piece or more at a time (1146 and the nine with it, 1198, 1211, 1218, 1220, 1229, 1230). Spec `docs/design-round/watch-along-one-spec.md`; `WATCH-BUILD.md`.
+- `watch-build` (rfl-hotfix): one watch along for the couch and the public, in four pieces. The first, where you are, is built and accepted; the second, scoring at the foot, is being built; then your night and your games, and the public room on the same page. The first goes live by itself on Saturday evening, January 2, so it's there for Sunday's football and episode (the user asked about it January 1); the second and third about Tuesday, January 5 (1146 and the nine with it, 1198, 1211, 1218, 1220, 1229, 1230). Spec `docs/design-round/watch-along-one-spec.md`; `WATCH-BUILD.md`.
 
 **Paused by the user January 1, to pick up later:** what takes over from Reddit's comments when its access ends, January 12 at the soonest (1107, 1234 to 1239). Nothing is built, tested or sent till they bring it back. Where it stands is in `REDDIT-NOTES.md`, on this PC only.
 
@@ -125,7 +125,7 @@ As of January 1, 2027, 8:39 PM ET. A folder is a worktree beside this one (`C:/U
 ## Next
 
 1. **Out of a hat** for the Golden Globes on January 10 (7:30 PM ET), built: release 5.79.
-2. **One watch along,** a piece at a time.
+2. **One watch along,** a piece at a time: the first on Saturday evening, January 2 (release 5.80, after Out of a hat's 5.79, so going back from it takes nothing else with it).
 3. **The front page's and `/play`'s copied phone screens** made again with `scripts/front/screens.js`, once the new watch along is out: they're Home, a party and watch alongs.
 4. **Nobody's on:** one look for empty places and for what's chosen (1194), the front page's wall of posters (1185), and smaller things (1209, 1210, 1240 to 1244).
 5. **The big ones nobody's started, by what they'd do for an evening and not by date** (the user asked for that order January 1, and was told this one; the watch along would come before them all and is being built, and Reddit's comments are paused):
