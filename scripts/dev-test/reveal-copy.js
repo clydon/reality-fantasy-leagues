@@ -87,7 +87,8 @@ const plain = (t) => t.replace(/\s+/g, " ").trim();
         }, top);
         if (!at) return null;
         const words = plain(at.words);
-        const past = [...words.matchAll(/\b(?:Ep|Episode)s? (\d+)/gi)].map((m) => Number(m[1])).filter((x) => x > n + 1 && x > TO);
+        // ("Points after each episode", then a graph's own numbers.)
+        const past = [...words.replace(/\beach episode\b/gi, "").matchAll(/\b(?:Ep|Episode)s? (\d+)/gi)].map((m) => Number(m[1])).filter((x) => x > n + 1 && x > TO);
         if (past.length) wrong(`${tag} ${what}: names Episode ${past.join(", ")}`);
         for (const e of eps.filter((x) => x.number > n)) if ((e.title && !/^Episode \d+$/.test(e.title) && e.title.length > 6 && words.includes(e.title)) || (e.headline && words.includes(e.headline))) wrong(`${tag} ${what}: Episode ${e.number}'s own words`);
         if (at.wide > 1) wrong(`${tag} ${what}: ${at.wide} px wider than the phone`);
@@ -158,13 +159,18 @@ const plain = (t) => t.replace(/\s+/g, " ").trim();
             if (stuck === 3) { wrong(`${tag} ${name}: a tap does nothing, three times`); break; }
             was = words;
             const back = page.locator(`${top} button`).filter({ hasText: /^(Back to |Done for now)/ });
-            const [, on, of] = /(\d+) of (\d+)/.exec(head) ?? [];
-            const stops = await page.locator(`${top} [data-reveal-move]`).count();
+            const [, on, of] = /Episode \d+,? (\d+) of (\d+)\b(?! right)/i.exec(head) ?? [];
+            // (One of several: its end has the next one's own button, "Reveal Episode 9".)
+            const goesOn = page.locator(`${top} [data-reveal-next]`).first();
+            const stops = await page.locator(`${top} [data-reveal-move], ${top} [data-pace-later]`).count();
             // (A game at your own pace ends on Done for now, one episode at a time.)
             if ((await back.count()) && (on === of || stops)) {
               ended = true;
               if (on !== of) console.log("  (it stops here for a move)");
               await back.last().click();
+            } else if ((await goesOn.count()) && (await goesOn.isVisible())) {
+              await goesOn.click();
+              await page.waitForTimeout(1500);
             } else {
               await tapStage(page.locator(`${top} [data-stage]`).first());
             }

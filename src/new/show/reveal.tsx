@@ -1391,7 +1391,7 @@ function TribePlate({ name, colour, members, i }: { name: string; colour: string
   return (
     <div data-plate-tribe={name} className="nd-plate" style={{ ["--i" as string]: i }}>
       <div className="nd-strip relative flex h-[60px] items-center gap-3 overflow-hidden rounded-[3px] bg-plate pl-4 pr-9 text-plate-foreground shadow-plate">
-        <b className="type-caption min-w-0 flex-1 truncate text-[30px] leading-none">{name}</b>
+        <b className="type-caption min-w-0 flex-1 leading-none"><FitLine two sizes={[30, 26, 23, 20, 18]} least={14} leading={0.95}>{name}</FitLine></b>
         {shown.length > 0 && (
           <span className="flex flex-none items-center -space-x-2.5">
             {shown.map((m) => (
