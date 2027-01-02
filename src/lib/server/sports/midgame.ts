@@ -6,7 +6,7 @@ import { chipsFine, chipsOf, ledgerOf, mostOf, type PointCall } from "@/lib/spor
 import { byNewRules, onTheWall } from "@/lib/sports/call-fair";
 import { askedOf, askId, AWAY_MS, ASKS_MOST, canAsk, lineFor, type AskedCall, type AskedFor, type AskRow, type CouchAsks } from "@/lib/sports/ask-couch";
 import { IN_TIME_MS } from "@/lib/sports/ask-line";
-import { asksIn, asksOf, THEIRS } from "@/lib/sports/ask-pace";
+import { asksIn, asksOnCouch, THEIRS } from "@/lib/sports/ask-pace";
 import { NAMED_MOST } from "@/lib/sports/ask-words";
 import { SAME_BREAK_MS } from "@/lib/sports/call-prompt";
 import { wholeOf, type Whole } from "@/lib/sports/final";
@@ -215,7 +215,7 @@ export async function midgameNow(user: SessionUser, couchId: string, o: Where): 
   const game = rows.some((r) => r.came == null || Date.now() - r.came_at!.getTime() < AGAIN_MS) ? await glanceOf(league, event) : null;
   await settle(rows, game, league);
   const calls = await callsOf(user, rows, league, game, moment);
-  if (!(page >= ASKS) || !asksOf(league)) return { calls };
+  if (!(page >= ASKS) || !asksOnCouch(league)) return { calls };
   const asks = await askRows(pool, couchId, league, event);
   const on = onItNow({ couchId, league, event }, AWAY_MS);
   const all = every.map(askedCall);
@@ -263,7 +263,7 @@ const gone = (c: PoolClient, ids: string[]) => c.query("UPDATE midgame_asks SET 
 export async function askMidgame(user: SessionUser, couchId: string, body: Record<string, unknown>) {
   const { league, event } = gameOf(body);
   if ((await requireCouch(user, couchId)) === "viewer") throw new HttpError(403, "Join the couch to ask it something");
-  const of = asksOf(league);
+  const of = asksOnCouch(league);
   const x = (body.ask ?? {}) as { kind?: unknown; man?: unknown };
   // One that's about somebody says who, and nothing else does.
   if (!of || typeof x.kind !== "string" || !Object.hasOwn(of.near, x.kind) || (of.men.includes(x.kind as never) ? !(typeof x.man === "string" && /^\d{1,12}$/.test(x.man)) : x.man !== undefined)) throw new HttpError(400, "That isn't one you can ask");
@@ -485,7 +485,7 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
     return row;
   });
   const [call] = await callsOf(user, [row], league, game, at0);
-  if (!page || !(Number(body.v) >= ASKS) || !asksOf(league)) return call;
+  if (!page || !(Number(body.v) >= ASKS) || !asksOnCouch(league)) return call;
   const [asks, calls] = await Promise.all([askRows(pool, couchId, league, event), pool.query<Row>("SELECT id, play, at, make, came, came_at FROM midgame_calls WHERE couch_id = $1 AND league = $2 AND event_id = $3 ORDER BY at", [couchId, league, event])]);
   const by = askedOf({ ...askedCall(row), make: row.make }, { asks, calls: calls.rows.map(askedCall), me: user.id, counted: onItNow({ couchId, league, event }, AWAY_MS).size > NAMED_MOST });
   return by ? { ...call, by } : call;

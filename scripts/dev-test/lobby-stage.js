@@ -5,6 +5,7 @@
 //   const { stage } = require("./lobby-stage");
 //   const c = stage({ LOBBIES: "yes", HOLDS: "100" });     what wrangler.jsonc would have; put the real clock back with c.close()
 //   const p = await c.phone({ name: "Priya", ip: "10.0.0.2" }).join("401873137");      asks for a seat and takes it; p.id is its lobby
+//     v: which page it says it has open (rooms/src/protocol.ts PAGE); without, one from before that was said
 //   await c.phone().letters("KQRM")      by a lobby's own letters (p.s.meta.letters)
 //   p.s (what it's been told, put together by the page's own link.ts)   p.send({ k: "say", x: "Hi" })   p.drop()   await p.back()   p.leave()
 //   await c.on(60_000)          a minute goes by, with everything that comes due in it
@@ -148,6 +149,15 @@ function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z"), code = own
   c.ask = async (at, o) => ((r) => r.json().then((x) => ({ status: r.status, ...x })))(await c.fetch(at, o));
   c.door = () => c.ask("/lobbies");
   c.game = (event, starts = c.now) => ({ event: String(event), league: "football/nfl", mode: "live", starts, teams: (GAMES[event] ?? ["Bills", "Jets"]).map((t) => [t, ""]) });
+  /** A connection, by its address: its near end, or why there isn't one. */
+  c.wire = async (at, { ip }) => {
+    const h = new Headers({ origin: PAGE });
+    const req = new Request(`http://rooms.test${at}?ip=${ip}`, { headers: h });
+    // A Request can't be made with this header by hand; the Worker only asks whether it's there.
+    Object.defineProperty(req, "headers", { value: { get: (k) => (k === "upgrade" ? "websocket" : h.get(k)), [Symbol.iterator]: () => h[Symbol.iterator](), entries: () => h.entries() } });
+    const r = await worker.default.fetch(req, env);
+    return r.status === 101 ? r.webSocket : r.status;
+  };
   c.phone = (o = {}) => {
     const n = ++c.n;
     const p = { name: "Priya", ip: `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`, key: `key${n}`.padEnd(24, "x"), animal: "owl", colour: "#5089c9", s: NOTHING, got: [], no: null, closed: null, id: null, sent: 0, ...o };
@@ -162,13 +172,9 @@ function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z"), code = own
     };
     p.back = async () => {
       p.closed = p.no = null;
-      const h = new Headers({ origin: PAGE });
-      const req = new Request(`http://rooms.test/${p.id.length > 4 ? "l" : "r"}/${p.id}?ip=${p.ip}`, { headers: h });
-      // A Request can't be made with this header by hand; the Worker only asks whether it's there.
-      Object.defineProperty(req, "headers", { value: { get: (k) => (k === "upgrade" ? "websocket" : h.get(k)), [Symbol.iterator]: () => h[Symbol.iterator](), entries: () => h.entries() } });
-      const r = await worker.default.fetch(req, env);
-      if (r.status !== 101) return (p.closed = r.status), p;
-      const ws = (p.ws = r.webSocket);
+      const ws = await c.wire(`/${p.id.length > 4 ? "l" : "r"}/${p.id}`, { ip: p.ip });
+      if (typeof ws === "number") return (p.closed = ws), p;
+      p.ws = ws;
       p.closed = ws.shut;
       ws.on.message = (t) => {
         p.got.push(t);
@@ -180,7 +186,7 @@ function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z"), code = own
         p.heard?.(m);
       };
       ws.on.close = (code) => p.ws === ws && (p.closed = code);
-      if (p.closed == null) p.send({ k: "join", key: p.key, name: p.name, animal: p.animal, colour: p.colour });
+      if (p.closed == null) p.send({ k: "join", key: p.key, name: p.name, animal: p.animal, colour: p.colour, ...(p.v && { v: p.v }) });
       await settle();
       return p;
     };

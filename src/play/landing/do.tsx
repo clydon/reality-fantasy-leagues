@@ -4,7 +4,8 @@
 // says what's so just now: public rooms to join, or full, or none; a game on, one to come, or only ones that are over; no signal.
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRight, X } from "lucide-react";
-import { hourOf, type Card } from "../board";
+import { bySport, hourOf, saidOf, type Card } from "../board";
+import { leagueName } from "../sports";
 import { COMPUTERS } from "../computers";
 import { Cells, LastNight, type Offer } from "../door";
 import { lobbyFor, lobbyWith, wasIn, type Me } from "../keep";
@@ -237,7 +238,7 @@ export function Lead({ p, now, quiet }: { p: DoorProps; now: number; quiet: bool
         data-here={inIt?.n ?? 0}
         teams={lead.teams}
         live={lead.mode === "live"}
-        when={when}
+        when={saidOf(lead, when)}
         // The same words as the app's own lobbies have (src/new/lobbies/row.tsx). Who the others are is said inside, before anybody's in: who.tsx.
         act={lobbyFor(lead.event, now) ? "Back in" : inIt ? "Join" : `Join ${COMPUTERS.length} others`}
         quiet={quiet}
@@ -271,7 +272,7 @@ export function Lead({ p, now, quiet }: { p: DoorProps; now: number; quiet: bool
         data-lead={lead.event}
         teams={lead.teams}
         live={lead.mode === "live"}
-        when={going != null ? `Where you left it, on ${going}` : lead.mode === "back" ? `${lead.when}, played back` : lead.mode === "next" ? lead.when.replace(/^Today, /, "Starts at ") : lead.when}
+        when={going != null ? `Where you left it, on ${going}` : lead.mode === "back" ? `${lead.when}, played back` : saidOf(lead, lead.mode === "next" ? lead.when.replace(/^Today, /, "Starts at ") : lead.when)}
         act={going != null ? "Carry on" : "Play"}
         quiet={quiet}
        
@@ -288,6 +289,9 @@ export function RestOfIt({ p, now, shows }: { p: DoorProps; now: number; shows: 
   const [every, setEvery] = useState(false);
   const rest = (p.tonight ?? []).slice(1);
   const some = every || rest.length <= FEW + 1 ? rest : rest.slice(0, FEW);
+  // Which sports are under it, where it isn't only more of what's shown: a Saturday night has twenty-five.
+  const more = bySport(rest.slice(some.length)).map(([l]) => leagueName(l));
+  const only = more.length === 1 && bySport(some).every(([l]) => leagueName(l) === more[0]);
   const next = <ShowsNext shows={shows} now={now} here={!!p.here} />;
   const { offer } = p;
   const open = openTo(p);
@@ -310,10 +314,10 @@ export function RestOfIt({ p, now, shows }: { p: DoorProps; now: number; shows: 
       )}
       {open && (
         <>
-          <RestGames rest={some} is={p.lobbies} now={now} onLobby={p.onLobby} />
+          <RestGames rest={some} all={some.length === rest.length && rest.length > FEW + 1} is={p.lobbies} now={now} onLobby={p.onLobby} />
           {some.length < rest.length && (
             <button type="button" data-more-games onClick={() => setEvery(true)} className="nd-press mt-1.5 h-11 w-full rounded-[3px] bg-white/[.1] text-body font-bold focus-visible:outline-2 focus-visible:outline-white">
-              {rest.length - some.length} more games today
+              {only ? `${rest.length - some.length} more games today` : `${rest.length - some.length} more today: ${more.join(", ")}`}
             </button>
           )}
           {next}
@@ -332,7 +336,7 @@ export function RestOfIt({ p, now, shows }: { p: DoorProps; now: number; shows: 
                 {offer.next.map((c) => (
                   <li key={c.event} className="flex items-baseline justify-between gap-3 border-b border-white/15 py-2.5 text-body last:border-0">
                     <span className="font-semibold">{nameOf(c)}</span>
-                    <span className="flex-none text-body-small text-white/75">{c.when}</span>
+                    <span className="flex-none text-body-small text-white/75">{saidOf(c, c.when)}</span>
                   </li>
                 ))}
               </ul>

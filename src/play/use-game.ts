@@ -4,29 +4,34 @@
 // looking away and back, and what's kept. The game itself is alone.ts.
 import { useEffect, useRef, useState } from "react";
 import { LiveGame } from "../lib/sports/live";
+import { readsSeasons } from "../lib/sports/pace-breaks";
 import { Alone, fresh } from "./alone";
 import { averages, linesOf, liveFetch, seasonOf, summary, troubleOf } from "./espn";
 import { factsNow, factsOf, sidesOf, type Facts } from "./facts";
 import { kept, KEPT } from "./kept";
 import { keyOf, merge, onKept, readGame, writeGame } from "./keep";
-import { football, LEAGUE } from "./sports";
+import { isFootball, NFL, sportOf } from "./sports";
 import type { Side } from "../new/sports/live-strip";
 
 /** How often the day's scores are asked for while a game's on. */
 const EVERY_MS = 10_000;
 const TICK_MS = 100;
+/** A sport that asks by what somebody makes a game asks nothing till that's here, and not for longer than this: without it the questions are about the teams alone. */
+const SEASONS_MS = 6_000;
 
 export type Trouble = "signal" | "plays" | null;
 export interface Playing {
   game: Alone | null;
   now: number;
   /** It can't be had: nothing came for it, or it hasn't begun. */
-  failed: "away" | "early" | null;
+  /** `over`: it ended before they got here, and its sport isn't played back. */
+  failed: "away" | "early" | "over" | null;
   /** On now, but nothing's coming in. */
   trouble: Trouble;
 }
 
-export function useGame(event: string, wants: "live" | "back"): Playing {
+/** `league`: null while nobody here knows whose game it is yet. */
+export function useGame(event: string, wants: "live" | "back", league: string | null = NFL): Playing {
   const [game, setGame] = useState<Alone | null>(null);
   const [failed, setFailed] = useState<Playing["failed"]>(null);
   const [trouble, setTrouble] = useState<Trouble>(null);
@@ -34,6 +39,7 @@ export function useGame(event: string, wants: "live" | "back"): Playing {
   const ref = useRef<Alone | null>(null);
 
   useEffect(() => {
+    if (!league) return;
     let on = true;
     const keep = () => ref.current && writeGame(ref.current.save(Date.now()));
     let poller: LiveGame | null = null;
@@ -49,7 +55,7 @@ export function useGame(event: string, wants: "live" | "back"): Playing {
       setNow(Date.now());
     };
     const learn = (g: Alone, sides: Side[], year: number | null, less: Facts | null): void =>
-      void averages(sides, year, less && linesOf(less)).then(({ players, whole }) => {
+      void averages(sides, year, less && linesOf(less), league).then(({ players, whole }) => {
         if (!on) return;
         g.learn(players);
         if (!whole) window.setTimeout(() => on && learn(g, sides, year, less), 20_000);
@@ -57,7 +63,7 @@ export function useGame(event: string, wants: "live" | "back"): Playing {
 
     /** One that's over, from its first play; yours, as you left it. */
     const back = (facts: Facts, year: number | null) => {
-      const g = new Alone({ facts, saved: readGame(event, "back") ?? fresh(event, "back", Date.now()), now: Date.now() });
+      const g = new Alone({ facts, saved: readGame(event, "back") ?? fresh(event, "back", Date.now(), league), now: Date.now() });
       begin(g);
       learn(g, facts.sides, year, facts);
     };
@@ -69,8 +75,8 @@ export function useGame(event: string, wants: "live" | "back"): Playing {
         return begin(g);
       }
       if (wants === "back") {
-        const s = await summary(event);
-        const facts = factsOf(event, s);
+        const s = await summary(event, undefined, league);
+        const facts = factsOf(event, s, league);
         if (!facts) throw new Error("no plays");
         return back(facts, seasonOf(s));
       }
@@ -79,37 +85,58 @@ export function useGame(event: string, wants: "live" | "back"): Playing {
       const saved = readGame(event, "live");
       /** Which answer the game has: an ask that failed brings none, and the one before isn't news (it would have had you caught up, and asked something, on the game as you left it). */
       let had: number | null = null;
+      /** What everybody makes, in a sport that can't ask without it. */
+      let seasons: "wait" | "asked" | "here" = readsSeasons(league) ? "wait" : "here";
       await new Promise<void>((done, fail) => {
         const g = (poller = new LiveGame({
-          sport: football,
-          league: LEAGUE,
+          sport: sportOf(league)!,
+          league,
           event,
           every: EVERY_MS,
           visible: () => document.visibilityState === "visible",
           ...liveFetch(event, (s) => {
             if (sides.length !== 2) sides = sidesOf(s);
             year ??= seasonOf(s);
-          }, (c) => ref.current?.hear(c)),
+          }, (c) => ref.current?.hear(c), league),
           onChange: (x) => {
             if (!on) return;
             const at = Date.now();
             setTrouble((was) => troubleOf(x, was));
             const news = x.asOf !== had;
             had = x.asOf;
-            if (ref.current) return !news ? undefined : ref.current.take(factsNow(x, sides), { over: x.final, off: x.status === "post" && !x.final, now: at });
+            if (ref.current) return !news ? undefined : ref.current.take(factsNow(x, sides, league), { over: x.final, off: x.status === "post" && !x.final, now: at });
             if (x.asOf == null) return x.failures ? fail(new Error(x.lastError ?? "")) : undefined;
             if (x.status === "pre") return done(setFailed("early"));
-            // Over before you ever came in: it's one to play back.
+            // Over before you ever came in: it's one to play back, in a sport that is.
             if (x.status === "post" && !saved) {
               x.stop();
-              void summary(event).then((s) => { const f = factsOf(event, s); if (f) back(f, year); else fail(new Error("no plays")); }, fail);
+              if (!isFootball(league)) return done(setFailed("over"));
+              void summary(event, undefined, league).then((s) => { const f = factsOf(event, s, league); if (f) back(f, year); else fail(new Error("no plays")); }, fail);
               return done();
             }
-            const g = new Alone({ facts: factsNow(x, sides), saved: saved ?? fresh(event, "live", at), now: at });
-            g.take(factsNow(x, sides), { over: x.final, off: x.status === "post" && !x.final, now: at });
-            begin(g);
-            learn(g, sides, year, null);
-            done();
+            const go = (now: number) => {
+              const g = new Alone({ facts: factsNow(x, sides, league), saved: saved ?? fresh(event, "live", now, league), now });
+              g.take(factsNow(x, sides, league), { over: x.final, off: x.status === "post" && !x.final, now });
+              return g;
+            };
+            if (seasons === "here") {
+              const g = go(at);
+              begin(g);
+              learn(g, sides, year, null);
+              return done();
+            }
+            if (seasons === "asked") return;
+            seasons = "asked";
+            const ask = averages(sides, year, null, league);
+            void Promise.race([ask, new Promise<null>((r) => setTimeout(r, SEASONS_MS, null))]).then((got) => {
+              if (!on || ref.current) return;
+              seasons = "here";
+              const g = go(Date.now());
+              if (got) g.learn(got.players);
+              begin(g);
+              if (!got?.whole) learn(g, sides, year, null);
+              done();
+            });
           },
         }));
         g.start();
@@ -172,7 +199,7 @@ export function useGame(event: string, wants: "live" | "back"): Playing {
       removeEventListener("offline", signal);
       other.forEach((f) => f());
     };
-  }, [event, wants]);
+  }, [event, wants, league]);
 
   return { game, now, failed, trouble };
 }

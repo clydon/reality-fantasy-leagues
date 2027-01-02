@@ -15,7 +15,7 @@ export interface Tally {
 export function kindOfAsk(a: Asked): string {
   const w = a.q.make.part?.asks;
   const quick = quickOf(w);
-  if (quick) return { score: "Who scores", player: "Players", drive: "The next drive" }[quick.sport.about(quick.a)];
+  if (quick) return { score: "Who scores", player: "Players", drive: quick.sport.breaks ? "What happens next" : "The next drive" }[quick.sport.about(quick.a)];
   if (w?.kind === "total" && !w.of) return "Points in all";
   if (w?.kind === "total" || w?.kind === "more") return "Players";
   return "Who scores";

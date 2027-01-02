@@ -5,7 +5,7 @@
 // Played back, whoever starts it hands the room the whole night's questions with how long the plays between them run (`listOf`), and every phone
 // reads where it is from the room's clock alone (`reachedAt`): nobody waits for anybody's phone, and somebody walking in late is where the rest are.
 import { LATE_MS, PACED, type Body, type Call, type Meta, type Who } from "../../../rooms/src/protocol";
-import { askedAt, firstAt, questionsOf as asksOf, quickAt, THEIRS } from "../../lib/sports/ask-pace";
+import { askedAt, firstAt, firstsAt, questionsOf as asksOf, quickAt, THEIRS } from "../../lib/sports/ask-pace";
 import { playOf } from "../../lib/sports/call-fair";
 import { CHIPS, chipsFine, DOUBLE } from "../../lib/sports/call-points";
 import { askable, bestCalls, breakOf, calledIn, promptsOf, SAME_BREAK_MS, SETTLE_MS, FAIR, words, type CallPrompt, type PromptIn } from "../../lib/sports/call-prompt";
@@ -13,9 +13,10 @@ import { standingOf } from "../../lib/sports/call-view";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Play } from "../../lib/sports/sport";
 import { makeWords } from "../../lib/sports/make-game";
+import { readsSeasons } from "../../lib/sports/pace-breaks";
 import { QUICK_WORDS, quickOf, type QuickAsk } from "../../lib/sports/quick";
 import { inputOf, type Facts } from "../facts";
-import { LEAGUE } from "../sports";
+import { isFootball } from "../sports";
 
 export const timeOf = (p: Play | undefined) => (p?.at ? Date.parse(p.at) : NaN);
 /** What goes over the wire: a time that never ends isn't one JSON has. */
@@ -34,14 +35,19 @@ export function firstOf(facts: Facts, averages: ProjectedPlayer[], plays: Play[]
   return paced ? firstAt(o, moment) : (bestCalls(o, moment, []).find(two) ?? null);
 }
 
+/** Somebody's name without a "Jr.": some of them are said without it (pace-breaks.ts). */
+const plain = (n: string) => n.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, "");
 /** Whoever it's about, by the name this phone has for them in the game's own list, and in the app's own words: what a question says is on a hundred
  *  screens at once, and nothing in it is anybody's to type. Null while the game hasn't said who they are. */
 function named(q: CallPrompt, facts: Facts): boolean | null {
   const [m, p, a] = [q.make, q.make.part, q.make.part?.asks];
   if (a?.kind === "quick") {
-    const who = facts.people[q.people[0]];
-    if (q.people.length !== 1 || a.who !== `espn:${q.people[0]}` || (who && a.team && who.team !== a.team)) return false;
-    return who ? calledIn(who.name).some((n) => n === m.ofName) : null;
+    // (Two of them are one name, with "and" between: quick-breaks.ts namesOf.)
+    const of = [a.who, a.and].flatMap((x) => (x ? [x] : []));
+    const men = q.people.map((id) => facts.people[id]);
+    if (!of.length || of.join() !== q.people.map((id) => `espn:${id}`).join() || men.some((x) => x && a.team && x.team !== a.team)) return false;
+    const says = a.and ? (m.ofName ?? "").split(" and ") : [m.ofName];
+    return men.some((x) => !x) ? null : says.length === men.length && men.every((x, i) => [...calledIn(x.name), ...calledIn(plain(x.name))].some((n) => n === says[i]));
   }
   // In the app's own two ways: a break's question shuts at the next play, and one asked between them (the night's first) in two minutes (bestCalls).
   if (!p || ![words(p.to), words(p.to, "in 2 minutes")].some((w) => JSON.stringify(m.words) === JSON.stringify(w))) return false;
@@ -58,7 +64,7 @@ export function clean(b: Body, facts: Facts): boolean {
   const q = promptOf(b);
   if (!q.odds || Object.keys(q.odds).length !== 2 || Object.values(q.odds).some((n) => n > (askedFor(q) ? LEANS : FAIR) * 100 + 1) || !chipsFine(q.make)) return false;
   try {
-    if (makeWords(LEAGUE, q.make).sentence !== q.text) return false;
+    if (makeWords(facts.league, q.make).sentence !== q.text) return false;
     const quick = quickOf(q.make.part?.asks);
     if (quick) {
       const ids = facts.sides.map((s) => s.id);
@@ -84,17 +90,17 @@ export function checked(b: Body, first: boolean, facts: Facts, averages: Project
   const i = first ? facts.plays.findIndex((p) => p.id === q.id) : askedAt(q, facts.plays);
   if (i == null || (first && i < 0)) return null;
   if (!clean(b, facts)) return false;
+  const like = (x: CallPrompt) => near(x, q);
   // From before the kickoff: its own one question, by when it was to start (or did).
   if (i < 0) {
-    const [x] = quickAt(inputOf(facts, [], averages, []), -1);
+    const all = quickAt(inputOf(facts, [], averages, []), -1, LEANS);
     const kickoff = timeOf(facts.plays[0]) || facts.starts;
-    return q.id === x?.id && q.kind === x.kind && near(x, q) && kickoff != null && Math.abs(q.at - kickoff) < 40 * 60_000;
+    return all.some((x) => q.id === x.id && like(x)) && kickoff != null && Math.abs(q.at - kickoff) < 40 * 60_000;
   }
   try {
     const upTo = facts.plays.slice(0, i + 1);
     const read = (plays: Play[]): PromptIn => inputOf(facts, plays, averages, before ? [before] : []);
     const o = read(upTo);
-    const like = (x: CallPrompt) => near(x, q);
     const quick = quickOf(q.make.part?.asks);
     // The 2nd half's own is asked some minutes after the half's end, by the clock: it's held to when that is.
     const own3 = q.id !== facts.plays[i].id ? (asksOf(o).find((x) => x.id === q.id) ?? null) : undefined;
@@ -102,13 +108,17 @@ export function checked(b: Body, first: boolean, facts: Facts, averages: Project
     const off = Math.abs(q.at - (own3?.at ?? timeOf(facts.plays[i])));
     const own = q.people.length ? named(q, facts) : true;
     if (!own) return own;
-    if (!q.people.every((id) => averages.some((a) => a.id === id))) return first ? off < 15 * 60_000 : off <= SAME_BREAK_MS && !!breakOf(facts.plays, i, o.sides);
+    // (And where a sport asks by what they all make, pace-breaks.ts, a team's page that never came is half of every number there is.)
+    const half = readsSeasons(facts.league) && facts.sides.some((s) => !averages.some((a) => a.side === s.id && a.makes));
+    if (half || !q.people.every((id) => averages.some((a) => a.id === id))) return first ? off < 15 * 60_000 : off <= SAME_BREAK_MS && (quick?.sport.breaks ? quick.sport.breaks(facts.plays, i) : !!breakOf(facts.plays, i, o.sides));
+    const firsts = first ? firstsAt(o, q.at) : null;
+    if (firsts) return off < 15 * 60_000 && firsts.some(like);
     if (first) return off < 15 * 60_000 && (!q.make.chips || q.make.chips.join() === (facts.plays[i].period > 3 ? DOUBLE : CHIPS).join()) && bestCalls(o, q.at, []).filter(two).some(like);
     // A flag or a review moves its play on to when it was announced, once the next snap's in (sport.ts holdOutcomes): somebody who comes in after
     // that, or comes back, has it later than whoever was asked it, and it's the same question.
     if (!(off <= SAME_BREAK_MS)) return false;
     // What's been asked before decides which it is, and two phones can have that two ways: any it could have been will do.
-    const asks = (x: PromptIn) => [asksOf, promptsOf].some((f) => f(x).some((y) => y.id === q.id && like(y))) || (askedFor(q) && quickAt(x, i, LEANS).some(like)) || (!quick && !!askable(x, i)?.calls.some(like));
+    const asks = (x: PromptIn) => (isFootball(facts.league) ? [asksOf, promptsOf] : [asksOf]).some((f) => f(x).some((y) => y.id === q.id && like(y))) || (askedFor(q) && quickAt(x, i, LEANS).some(like)) || (!quick && !!askable(x, i)?.calls.some(like));
     if (asks(o)) return true;
     const then = asItStood(upTo);
     return !!then && asks(read(then));

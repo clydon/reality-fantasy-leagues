@@ -3,8 +3,8 @@
 // The door of gameyourshow.com/play, for anybody (the user, 2026-12-27: "This landing page is a little dull"; "Let's mock up some slash play landing pages that is more exciting to users.
 // They should see a phone view too. Show all sports we handle, NFL first"; three were drawn, and "My pick btw is A"). Two phones play, over the two teams' colours: a game's in front, a show's
 // beside it. Under them what there is to do (do.tsx, which says what's so just now: public rooms or none, a game or none, no signal): a friend's four letters, a private room, the first game.
-// A link with the letters in it is straight to that friend, whose room takes the place of the phones, so nothing under the letters moves. Rooms and the letters are football's: every other
-// sport says what the app has for it, with your couch, and goes there.
+// A link with the letters in it is straight to that friend, whose room takes the place of the phones, so nothing under the letters moves. Rooms and the letters are for the
+// sports this page plays (../sports.ts); every one but the NFL goes to what the app has for it, with your couch.
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { ChevronRight } from "lucide-react";
 import { PlaySplit } from "../../new/ui/play-live";
@@ -191,7 +191,7 @@ export function DoorPage(all: DoorProps) {
         )}
         <section className="px-4 pt-4">
           <Foot />
-          <p className="mt-2 type-small text-white/70">Play live is our free party game for football on TV, with nothing to sign up for. The friends in the phones are made up, and so is what they say.</p>
+          <p className="mt-2 type-small text-white/70">Play live is our free party game for football, basketball and hockey on TV, with nothing to sign up for. The friends in the phones are made up, and so is what they say.</p>
         </section>
       </div>
     </main>

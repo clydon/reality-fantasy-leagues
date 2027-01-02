@@ -145,6 +145,8 @@ export interface BreakSport {
   alike?: readonly (readonly string[])[];
   /** The kinds for somebody who comes in while they're playing: none where there's nothing that's fair in the middle of things. */
   walk: string[];
+  /** One score changes what's likely of any of those (a goal does, and a basket doesn't). */
+  swings?: boolean;
   /** The last break there'll be one at, by the clock alone. */
   last: (plays: Play[], s: Stop) => boolean;
   /** Nothing new's asked here: it's nearly over, or past the end of the last period. */
@@ -177,8 +179,18 @@ export interface BreakSport {
   about: (a: BreakAsk) => "score" | "player" | "play";
   /** How far off knowing is: 0 the next play, 1 the next few minutes, 2 whenever it comes, 9 the end. */
   far: (a: BreakAsk) => 0 | 1 | 2 | 9;
+  /** What anybody watching can ask, in the order it's offered. `him`: the one about a player, for whoever it is. `near`: what's asked where one doesn't fit as its turn comes, the nearest first. */
+  wishes?: { menu: (g: AskGame) => Wish[]; him: (g: AskGame, id: string) => Wish | null; near: Record<string, string[]> };
   /** How it's said: where they come, about how many a game there are and how many of them are big ones, the last part of the game, and an answer that came once they'd started again. */
   words: { every: string; all: number; big: number; late: string; began?: string };
+}
+/** What somebody can ask for, as it's offered (ask-pace.ts AskItem), by its kind without the sport's name: about whatever's next and not the break you're in, so it's as good in ten minutes as it is now. */
+export interface Wish {
+  kind: string;
+  man?: string;
+  words: string;
+  /** What's true so far, or how often it happens. */
+  says: string;
 }
 export interface Standing {
   now: number;
@@ -278,8 +290,9 @@ export const OPENS_MS = 3 * 60_000;
 const LATER_MS = 6 * 60_000;
 /** A sport's stops, the one before it begins by when it does and not by what it's listed for. */
 export const stopsOf = (sport: BreakSport, plays: Play[], starts: number | null | undefined): Stop[] => sport.stops(plays, starts == null ? null : starts + (sport.begins ?? 0));
-/** Every question of the game so far, in order: the same plays give the same ones on every phone, and more plays never change one that's been asked. */
-export function breakQuestions(sport: BreakSport, g: AskGame): BreakQuestion[] {
+/** Every question of the game so far, in order: the same plays give the same ones on every phone, and more plays never change one that's been asked. `theirs`: those that somebody who's watching asked, each in the place of ours
+ *  at its break, and by its id: what's asked after goes by what was. */
+export function breakQuestions(sport: BreakSport, g: AskGame, theirs: (Made & { id: string })[] = []): BreakQuestion[] {
   const plays = g.plays;
   const out: BreakQuestion[] = [];
   let last = -Infinity;
@@ -306,9 +319,9 @@ export function breakQuestions(sport: BreakSport, g: AskGame): BreakQuestion[] {
     const long = () => (open.filter((q) => !q.quick).length >= LONG ? undefined : pick(sport.long(seen.plays, s), FAIR));
     // The last there'll be is about the rest of it, so there's something on it till it's over.
     const big = open.some((q) => q.quick) || sport.last(seen.plays, s) || s.brk === "half" || s.brk === "quarter";
-    const q = big ? (long() ?? quick()) : (quick() ?? long());
-    if (!q) continue;
     const id = s.i < 0 ? "opens" : `${plays[s.i].id}${s.brk === "again" ? ".3" : ""}`;
+    const q = theirs.find((x) => x.id === id) ?? (big ? (long() ?? quick()) : (quick() ?? long()));
+    if (!q) continue;
     out.push({ ...q, id, i: s.i, at, until: at + s.life + (s.i < 0 && !plays.some((p) => p.at) ? LATER_MS : 0), brk: s.brk, quick: sport.soon.has(q.kind), late: sport.late(plays, s.i) });
     last = at;
   }
@@ -325,12 +338,13 @@ export function breakAt(id: string, plays: Play[]): number | null {
 /** What somebody could ask at a stop, or what a room's question is held to: every one there could be, a little further from even than ours (another phone's numbers are a few either side). */
 export const breakAsks = (sport: BreakSport, g: AskGame, s: Stop, even = EVEN + 0.06): Made[] => sport.asks({ ...g, plays: g.plays.slice(0, s.i + 1) }, s).filter((q) => oddsOf(q) <= (sport.soon.has(q.kind) ? even : Math.max(even, FAIR)));
 
-/** The first for somebody who comes in while they're playing, before any break: a long one, near even. Null where there's nothing fair to ask in the middle of things. */
-export function breakFirst(sport: BreakSport, g: AskGame, moment: number): BreakQuestion | null {
+/** What there is for somebody who comes in while they're playing, before any break: the long ones, the nearest even first. None where there's nothing fair to ask in the middle of things. (It has no end:
+ *  that's how the next play knows there was no break to be taken back, call-fair.ts FairCall.) */
+export function breakFirsts(sport: BreakSport, g: AskGame, moment: number, even = FAIR): BreakQuestion[] {
   const i = g.plays.length - 1;
   const s: Stop = { i, at: moment, brk: "walk", life: 90_000 };
-  if (i < 0 || !sport.walk.length || sport.quiet(g.plays, s)) return null;
-  const all = sport.asks(g, s).filter((q) => sport.walk.includes(q.kind) && oddsOf(q) <= FAIR);
-  const q = all.sort((a, b) => oddsOf(a) - oddsOf(b))[0];
-  return q ? { ...q, id: `${g.plays[i].id}.w`, i, at: moment, until: moment + s.life, brk: s.brk, quick: false, late: sport.late(g.plays, i) } : null;
+  if (i < 0 || !sport.walk.length || sport.quiet(g.plays, s)) return [];
+  const all = sport.asks(g, s).filter((q) => sport.walk.includes(q.kind) && oddsOf(q) <= even);
+  return all.sort((a, b) => oddsOf(a) - oddsOf(b)).map((q) => ({ ...q, id: `${g.plays[i].id}.w`, i, at: moment, until: Infinity, brk: s.brk, quick: false, late: sport.late(g.plays, i) }));
 }
+export const breakFirst = (sport: BreakSport, g: AskGame, moment: number): BreakQuestion | null => breakFirsts(sport, g, moment)[0] ?? null;

@@ -6,7 +6,7 @@
 //             to…" (the first alone with one out), and the show's bar on another tab in the same words
 //   run       I've seen up to… Ep 7, Recap Ep 5 to 7: one story a tap at a time. The head says the show and the episode on every slide, and
 //             which of how many; each next episode opens on its own title card; no button between them; a tap at the left goes back, across
-//             episodes too, and nothing is read twice; its end is Watch Episode 8, your GIF and Back; the mark is 7 and no Not yet is
+//             episodes too, and nothing is read twice; its end is Back, Watch Episode 8 and your GIF; the mark is 7 and no Not yet is
 //             written; Tonight comes back whole (nothing left half shown)
 //   one       I've seen it: one recap, ending on Watch the next one
 //   ten       ten in a row, to its end; and the keys and a swipe go on and back
@@ -14,8 +14,8 @@
 //             on "You're through Episode 7" closes it and puts the mark back; the next one's name beside the marks skips the rest of this one
 //   reload    the page loaded again partway, on a recap in turn and on a player's reveal: the same card, nothing more revealed, and the phone's
 //             Back a card at a time from there, then Tonight, with no press that does nothing; not past where you are (somebody else's mark)
-//   end       how a reveal ends, as somebody who plays and somebody who watches: Watch the yellow; a move due the yellow, Watch under it; nothing
-//             to watch, no yellow at all. Back is plain words where there's something else. Back from Watch's page is the card it was on
+//   end       how a reveal ends, as somebody who plays and somebody who watches: Back to the show the yellow, Watch under it; a move due the
+//             yellow, and Back plain words then. The phone's Back from Watch's page is the card it was on
 //   slow      a recap that takes its time: the next episode's card at once, taps meanwhile skip nothing; one that fails says so, Try again
 //   tiles     every episode seen has something of its night on the strip, wide and slim: the standout, the write-up's person, the title, the
 //             episode itself; who left; never a guess between two Chrises, never "Nobody left" on a show nobody leaves; past the mark, nothing
@@ -24,7 +24,7 @@
 //   bar       a watch along started and left goes by itself when its episode is said to be seen, here or on another phone, its clock
 //             running; one put on again, having seen it, stays
 //   play-2    sam plays ZT Survivor, through 3 with results in for 4 and 5: Reveal Ep 4 to 5 in turn, one tap at a time, each written once,
-//             nothing asked again. Ep 4 alone: Watch Episode 5 is the yellow at its end, and a double tap on that reveals nothing
+//             nothing asked again. Ep 4 alone: Watch Episode 5 is under Back at its end, and a double tap on it reveals nothing
 //   play-due  the same with a Survival Pool too, sam's pick for Ep 5 not made: revealing Ep 5 would lock it, so the run stops at Ep 4's end,
 //             the pick first, nothing past it on a tap, Watch Episode 5 under it, revealing nothing; with the pick in, it goes on
 //   live      riley keeps up live (keep_up 'ask'): two out, no card, and I've seen it opens the guard; one out, Live's card asks about it
@@ -272,7 +272,7 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
         cards.map((c) => c.text)
       );
       const end = all.at(-1);
-      check(ways(end).join() === "Watch Episode 8,Back to ZT Yacht" && end.buttons.includes("Your GIF"), "run: its end is Watch Episode 8, your GIF and Back", end.buttons);
+      check(ways(end).join() === "Back to ZT Yacht,Watch Episode 8" && end.buttons.includes("Your GIF"), "run: its end is Back, Watch Episode 8 and your GIF", end.buttons);
       const slots = all.filter((x) => x.buttons.includes("Your GIF")).map(epOf);
       check(slots.join() === "5,6,7", "run: each episode's last slide has your GIF slot for it", slots);
       // Back across them, and on again.
@@ -307,7 +307,7 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
       await s.page.locator("[data-step-guard-yes]").click();
       const all = await through(s.page);
       check(all.every((x) => /^ZT YACHT (?:SEASON )?13 EPISODE 5$/i.test(x.head)), "one: every slide says Episode 5, with no count", all.map((x) => x.head));
-      check(ways(all.at(-1)).join() === "Watch Episode 6,Back to ZT Yacht", "one: its end is Watch Episode 6, then Back", all.at(-1).buttons);
+      check(ways(all.at(-1)).join() === "Back to ZT Yacht,Watch Episode 6", "one: its end is Back, then Watch Episode 6", all.at(-1).buttons);
       check((await follow("riley", Y)).seen_through === 5, "one: the mark moved one");
       await s.close();
       await setMark("riley", Y, 4);
@@ -478,10 +478,10 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
         const end = await slide(s.page);
         await shot(s.page, pick === "in" ? "end-watch" : "end-move");
         const bs = end.buttons.filter((b) => !/^Skip/.test(b));
-        if (pick === "in") check(bs.join(" | ") === "Watch Episode 5 | Your GIF | Share | Back to ZT Survivor", "end: with another episode, Watch, your GIF, Share, Back", bs);
+        if (pick === "in") check(bs.join(" | ") === "Back to ZT Survivor | Watch Episode 5 | Your GIF | Share", "end: with another episode, Back, Watch, your GIF, Share", bs);
         else check(/Ep 5|Pick/.test(bs[0]) && bs.slice(1).join(" | ") === "Watch Episode 5 | Your GIF | Share | Back to ZT Survivor", "end: with a pick due, that, then Watch, your GIF, Share, Back", bs);
         const loud = await yellows(s.page);
-        check(loud.length === 1 && loud[0] === bs[0] && (await plain(s.page)), "end: the first is the one yellow, and Back is plain words", { loud });
+        check(loud.length === 1 && loud[0] === bs[0] && (await plain(s.page)) === (pick === "missing"), "end: the first is the one yellow, and Back is plain words under a move", { loud });
         if (pick === "in") {
           await s.page.waitForTimeout(700);
           await s.page.locator(`${sheet} [data-watch-next="5"]`).click();
@@ -508,16 +508,16 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
       await shot(s.page, "end-last");
       const next = await said(s.page, `${sheet} [data-reveal-move], ${sheet} [data-watch-next]`);
       if (next) console.log("  (something's next for sam after Ep 5)", last.join(" | "));
-      else check((await yellows(s.page)).length === 0 && !(await plain(s.page)) && last.join(" | ") === "Your GIF | Share | Back to ZT Survivor", "end: with nothing to watch or do, no yellow, and Back is a button", last);
+      else check((await yellows(s.page)).join() === "Back to ZT Survivor" && last.join(" | ") === "Back to ZT Survivor | Your GIF | Share", "end: with nothing to watch or do, Back is the yellow", last);
       await s.close();
-      for (const [mark, want] of [[4, "Watch Episode 6 | Your GIF | Back to ZT Yacht"], [10, "Your GIF | Back to ZT Yacht"]]) {
+      for (const [mark, want] of [[4, "Back to ZT Yacht | Watch Episode 6 | Your GIF"], [10, "Back to ZT Yacht | Your GIF"]]) {
         await setMark("riley", Y, mark);
         s = await tonight("riley", Y);
         await one(s);
         const w = (await slide(s.page)).buttons.filter((b) => !/^Skip/.test(b));
         await shot(s.page, mark === 4 ? "end-watcher" : "end-watcher-last");
         check(w.join(" | ") === want, `end: somebody who watches, Ep ${mark + 1}: the same`, w);
-        check((await yellows(s.page)).join() === (mark === 4 ? "Watch Episode 6" : "") && (await plain(s.page)) === (mark === 4), "end: and Watch the one yellow, or none", await yellows(s.page));
+        check((await yellows(s.page)).join() === "Back to ZT Yacht", "end: and Back the one yellow", await yellows(s.page));
         await s.close();
       }
       await setMark("riley", Y, 4);
@@ -714,8 +714,8 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
         for (let i = 0; i < 20 && !(await count(p, watch5)); i++) await tap(p);
         await p.waitForTimeout(700);
         const paint = (sel) => p.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
-        const [loud, quiet] = [await paint(watch5), await paint("[data-reveal-back]")];
-        if (gap === 90) check(!/, 0\)$/.test(loud) && /, 0\)$/.test(quiet), "play-2: with Ep 5 not said to be seen, Watch is the loud one and Back is plain words", { loud, quiet });
+        const [loud, quiet] = [await paint("[data-reveal-back]"), await paint(watch5)];
+        if (gap === 90) check(!/, 0\)$/.test(loud) && loud !== quiet, "play-2: with Ep 5 not said to be seen, Back is the loud one", { loud, quiet });
         const at = await p.locator(watch5).boundingBox();
         const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
         await p.touchscreen.tap(x, y);

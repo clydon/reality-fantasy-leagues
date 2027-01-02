@@ -36,6 +36,8 @@ export function whoAsks(by: By): string {
   if (by.names.length) return `${list(by.names, by.n)} ${by.n === 1 ? "asks" : "ask"}`;
   return by.n === 1 ? "One of you asked" : `${by.n} of you asked`;
 }
+/** A question with who asks over it, where who it's about would be ("MacKinnon has no shots yet"): "Does he get a shot" has to say who he is. `who`: him, or the two of them ("MacKinnon and Nelson"). */
+export const askNamed = (ask: string, who: string | null | undefined): string => (who ? ask.replace(/^Does (he|either)\b/, (_, x: string) => `Does ${x === "he" ? who : who.replace(" and ", " or ")}`) : ask);
 /** Under one that's waited on already, in the list: "Ask it with Theo", "7 want this one". */
 export const askWith = (by: By): string => (by.names.length ? `Ask it with ${list(by.names, by.n)}` : by.n === 1 ? "Somebody wants this one" : `${by.n} want this one`);
 /** Yours, while it waits: whose come before it, where they come, and who else wants it. `ahead`: each of those before it, the next first; `at`: "ad breaks"; `later`: it's after what their friends have had already, further on than they are. */
