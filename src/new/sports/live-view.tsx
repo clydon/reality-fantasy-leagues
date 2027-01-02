@@ -102,6 +102,7 @@ import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import { atYourMoment, bankSaid, betAnswers, momentGames, momentRace, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, yourNights, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { StartWord } from "@/lib/sports/make-game";
+import { spoken, toldPlays } from "@/lib/sports/talk-plays";
 import "@/play/motion.css";
 import "../watch/watch.css";
 import { headerWords, hereOnClock } from "@/lib/sports/watch-header";
@@ -1143,6 +1144,9 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
     );
   // The last thing there was: what they'll see on their television as they put it back there.
   const lastSeen = [...seenPlays].reverse().find((p) => !p.final && p.text && !isStop(p));
+  // (In our own words for it, where there are some. Football's own are for a scorer: "B.Purdy pass incomplete short middle to M.Evans".)
+  const lastTold = lastSeen && toldPlays(league, seenPlays, sides).find((t) => t.play.id === lastSeen.id);
+  const lastWords = lastTold ? spoken(lastTold) : lastSeen && sportId !== "football" ? playWords(lastSeen.text) : undefined;
 
   return (
     <ShirtsContext value={shirts}>
@@ -1157,7 +1161,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
             by={null}
             time={corner || "The start"}
             word={stand ? "Put your TV at" : "Paused"}
-            under={lastSeen ? playWords(lastSeen.text) : undefined}
+            under={lastWords}
             onSet={stand ? undefined : openTv}
             onGo={() => {
               setStand(null);

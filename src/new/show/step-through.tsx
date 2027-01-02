@@ -26,7 +26,7 @@ const runOf = (w: ShowWords, a: number, b: number) => (w.names ? `${epName(w, a,
 // One episode at a time (the user, 2026-11-17: through Ep 8 with 9 and 10 out, "Seen Ep 9 and 10?" had no answer for "just 9", its
 // Yes played Ep 10's recap and skipped 9's, and Not yet left no way to say 9 was seen). Behind on an airing show, Tonight's
 // progress control asks about the next episode only, "Seen Ep 9?" with when it aired ("Aired Nov 7 · 2 out"), Yes and Not yet
-// beside it (look A of three mocked, the user's pick). Yes opens the guard: Yes, Ep 9, or **Up to…** (the user's addition) for the
+// beside it (look A of three mocked, the user's pick). Yes opens the guard: Yes, Ep 9, or **I've seen more than that** (the user's addition) for the
 // picker: the episodes out with their air dates, then Recap Ep 9 to 12 (each in turn, one story a tap at a time: reveal.tsx) or Skip to
 // Ep 12 (its own only). Yes plays the recap of the episode you said, which ends there: the next is asked about on the page, never on its
 // last slide (the user, 2026-12-22: "an easy misclick waiting to happen"). After Not yet the line keeps its shape, Seen Ep 9 (or Reveal
@@ -192,7 +192,7 @@ function useStepTo(show: ShowData, seasonId: string, seen: number, play: boolean
 
 /**
  * The guard: the next episode named, with when it aired ("Seen Ep 9?" · aired Thu, Nov 6), and Yes for it. With more than one out,
- * **Up to…** beside Yes (the user, 2026-11-17: several behind but not live, without tapping through each) opens the picker in the
+ * **I've seen more than that** under Yes (the user, 2026-11-17: several behind but not live, without tapping through each) opens the picker in the
  * sheet: the episodes out as the ledger's rows, each with its air date; picking one past the next asks Recap Ep 9 to 12 (each in
  * turn) or Skip to Ep 12 (just its own). Used by the line, by the line after Not yet, and by Live keep-up's card (seen-it.tsx).
  */
@@ -348,23 +348,22 @@ export function StepGuard({
             </p>
           ))}
           {failed}
-          <div className="mt-2 flex gap-2">
-            {revealBtn("yes", `Yes, ${epName(show.words, next, "tag")}`, () => void finish(next), { "data-step-guard-yes": true }, "lift", "min-w-0 flex-1")}
-            {more && (
-              <Btn
-                className="flex-none"
-                data-step-guard-pick
-                disabled={busy}
-                onClick={() => {
-                  setDraft(seen);
-                  setPicking(true);
-                }}
-                aria-label={`Seen more than ${epName(show.words, next, "short")}? Pick the last one`}
-              >
-                Up to&hellip;
-              </Btn>
-            )}
-          </div>
+          {revealBtn("yes", `Yes, ${epName(show.words, next, "tag")}`, () => void finish(next), { "data-step-guard-yes": true }, "lift", "mt-2")}
+          {more && (
+            <button
+              type="button"
+              data-step-guard-pick
+              disabled={busy}
+              onClick={() => {
+                setDraft(seen);
+                setPicking(true);
+              }}
+              className="nd-press flex h-[52px] w-full items-center justify-between rounded-[4px] px-3 text-left text-row font-bold focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+            >
+              I&rsquo;ve seen more than that
+              <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+            </button>
+          )}
           <Btn wide data-step-guard-no data-reveal-no disabled={waiting} className={more ? "bg-transparent outline-0" : ""} onClick={() => change(false)}>
             Not yet
           </Btn>

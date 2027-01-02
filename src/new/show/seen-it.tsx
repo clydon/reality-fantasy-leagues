@@ -21,7 +21,7 @@ import { airedOn, StepGuard } from "./step-through";
 // where you are, "Episode 4 just aired. Seen it?". Seen it moves where you are to it and everything about it opens; Not yet keeps
 // it hidden and doesn't ask again until a newer one ends. Nothing moves until you say, so watching one late spoils nothing.
 // Behind by more than one: "Episodes 3 and 4 have aired", answered one episode at a time (step-through.tsx, 2026-11-17): Seen Ep 3
-// opens the guard (Yes, Ep 3, or Up to… for the rest, each with its air date), so "just 3" is never a lie.
+// opens the guard (Yes, Ep 3, or I've seen more than that for the rest, each with its air date), so "just 3" is never a lie.
 //
 // The same question for a seat in a game played together (the user, 2026-12-08, BACKLOG 451: strict gets a weekly recap behind
 // "Seen it?"): once an episode has ended and its results are in past where you are, "Ep 7's results are in. Seen it?", above the
