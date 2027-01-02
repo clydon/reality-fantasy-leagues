@@ -245,7 +245,7 @@ export interface AdsBy {
 }
 /** From there on that many are behind them, and the rest are spread over what's left of it, held back again: there can be a quarter of an hour to the next break. As safe as the whole hold is (ads-hold.js): what they gave,
  *  kept whole for the rest of the evening, was over a minute early in half of them. */
-const restHoldMs = (slotMs: number) => crowdHoldMs(slotMs) - 2 * 60_000;
+const restHoldMs = (slotMs: number) => crowdHoldMs(slotMs) - (slotMs > 90 * 60_000 ? 1 : 2) * 60_000;
 /** The rest of them, to a minute of what's left of it. */
 const restOf = (slotMs: number, copyMs: number, by: AdsBy) => Math.max(0, slotMs - copyMs - by.ads) / Math.max(1, copyMs - by.at);
 
