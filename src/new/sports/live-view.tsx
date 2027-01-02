@@ -12,7 +12,7 @@ import { fullLines } from "@/lib/sports/full-lines";
 import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { keepBehind, readAnswer, usualBehind, writeAnswer } from "../watch/kept";
 import { GamesSheet, NightRow as YourNightRow, type More } from "../watch/night";
-import { Away, Ended, Gone, Head, Late, RING, Stopped } from "../watch/parts";
+import { Away, Ended, Gone, Head, Late, LATE_PX, RING, Stopped } from "../watch/parts";
 import { GameTv, type Board } from "../watch/sheets";
 import { useTouched } from "../watch/touch";
 import { tellsWho, WithLine, WithYou, type Beside } from "../watch/with-you";
@@ -1489,7 +1489,8 @@ function LiveChat(p: {
         />
       )}
       {letters.on && <ComeInSheet open={asking} onOpenChange={setAsking} door={p.door} on={letters.on} />}
-      {!typing && p.late}
+      {/* (On a short phone a question has its place while it's up: a minute at the most, and the card's over the talk it's about.) */}
+      {!typing && (!p.mid.takes || p.mid.chat - LATE_PX >= p.mid.takes) && p.late}
       <Talk
         pane={talkPane}
         list={talkList}

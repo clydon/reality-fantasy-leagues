@@ -13,6 +13,7 @@ import { Chip } from "../../ui/chip";
 import type { Side } from "../live-strip";
 import { backWords, factOf, whyWords } from "./fact";
 import { surname } from "@/lib/sports/matchup-game";
+import { LATE_PX } from "../../watch/parts";
 import { useAsker } from "./couch-ask";
 import { Fewer, RideRow } from "./night-parts";
 import { paceWords } from "@/lib/sports/ask-pace";
@@ -33,7 +34,7 @@ import { netOf, nightOf, pointOf, type MidItem, type MidStand, type Midgame, typ
 type Shown = { mid: Midgame; sides: Side[]; league: string };
 
 /** The plate's place: hung from the seam over the chat's oldest lines, clipped there so it comes out from behind the field. In the chat's
- *  pane, whose height it tells. */
+ *  pane, whose height it tells, with what's over the talk in it: that gives way to a card with no room (live-view.tsx). */
 export function MidPlate({ mid, sides, league, onCalls }: Shown & { onCalls: () => void }) {
   const place = useRef<HTMLDivElement>(null);
   const face = useRef<HTMLSpanElement>(null);
@@ -41,7 +42,7 @@ export function MidPlate({ mid, sides, league, onCalls }: Shown & { onCalls: () 
   useEffect(() => {
     const pane = place.current?.parentElement;
     if (!pane) return;
-    const read = () => setChat(pane.clientHeight);
+    const read = () => setChat(pane.clientHeight + (pane.previousElementSibling?.matches("[data-late]") ? LATE_PX : 0));
     read();
     const ro = new ResizeObserver(read);
     ro.observe(pane);

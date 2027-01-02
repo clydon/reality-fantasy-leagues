@@ -63,3 +63,17 @@ test("the bar and the button, from outside it: the clock while they've only step
   assert.deepEqual(S.leftAt({ clock: { at: 9 * MIN, since: null }, savedAt: T }, T + 60 * MIN), { at: 9 * MIN, state: "paused", over: false });
   assert.equal(S.leftAt({ clock: { at: 20 * MIN, since: T }, savedAt: T + 3 * MIN }, T + 60 * MIN).at, 23 * MIN);
 });
+
+test("what's kept has what the release before this one reads, should the site go back to it: no ads or some, and how far behind live", () => {
+  const a = { copy: "stream", lengths: { 9: min(66) }, counts: false };
+  assert.equal(S.answerKept(a).none, true);
+  assert.equal(S.answerKept({ ...a, copy: "rec" }).none, false);
+  assert.ok(!("none" in S.answerKept({ ...a, copy: null })), "never asked");
+  assert.deepEqual(S.answerIn(S.answerKept(a)), a, "and here it's read as it was");
+  const airAt = 10_000_000, savedAt = airAt + min(40);
+  const s = { at: min(30), savedAt, mode: "live", clock: { at: min(30), since: null }, spot: { from: 0, to: 0 }, runtimeMs: min(90), told: true };
+  assert.equal(S.savedKept(s, airAt).lagMs, min(10), "stopped for ten minutes, they're ten behind");
+  assert.equal(S.savedIn(S.savedKept(s, airAt)).at, min(30));
+  assert.ok(!("lagMs" in S.savedKept({ ...s, mode: "stream" }, airAt)));
+  assert.ok(!("lagMs" in S.savedKept(s, null)), "not known when it went on");
+});

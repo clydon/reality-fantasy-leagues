@@ -39,7 +39,8 @@ export function Head({ title, by, time, jumps = 0, over = null, far, marks = [],
   const left = <>{title}{by}</>;
   return (
     <header className="flex-none" style={ground ? { background: `linear-gradient(90deg, ${ground} 0%, color-mix(in oklab, ${ground} 45%, transparent) 38%, transparent 72%)` } : undefined}>
-      <div className="flex h-[74px] items-center gap-2.5 pl-3 pr-3">
+      {/* (A phone as short as 640 gives its edges up: a question with chips needs all of what's under.) */}
+      <div className="flex h-[74px] items-center gap-2.5 pl-3 pr-3 [@media(max-height:660px)]:h-16">
         <button type="button" aria-label="Leave the watch along" onClick={onLeave} className={`nd-press grid size-11 flex-none place-items-center rounded-full bg-card ${RING}`}>
           <X className="size-5" aria-hidden />
         </button>
@@ -259,6 +260,8 @@ function SipDoor({ onTap }: { onTap: () => void }) {
     </button>
   );
 }
+/** How much of the page the line over the talk takes (Late). */
+export const LATE_PX = 48;
 /** One short line over the talk, and the two ways to put the clock right: back half a minute, when something beat their television, as often as it's tapped; and where they can skip the ads, on past those they've just skipped.
  *  Tapped, it says what it did, with Set it under that; the one tapped stays where it is for another, and the other way's place is Undo. */
 export function Late({ words, moved, onSoon, onUndo, onSet, skip = null, sip = null }: { /** Null: what it always is, a minute. */ words: string | null; moved: Moved | null; onSoon: () => void; /** None where nothing moved. */ onUndo: (() => void) | null; /** What their television says, for whoever can see its clock. */ onSet: () => void; /** What they've skipped (a show), or skipped to (a game), and the tap that says so. */ skip?: { words: string; widest?: string[]; onTap: () => void } | null; /** Take a sip, once there's a list: it opens over this. */ sip?: (() => void) | null }) {

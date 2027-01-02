@@ -3103,18 +3103,18 @@ async function watchAlongShots(r, n, dirName = "watch") {
   try {
     const { page: p } = await browser(r);
     await p.goto(`${BASE}/show/${r.season.seasonId}/tonight?page=watch&ep=${n}`, { waitUntil: "domcontentloaded" });
-    // The Start sheet first (what locks when you start), then Start: the watch along itself. Before 2026-12-11 every watch frame was
+    // The page before you're in first (what locks when you start), then Start: the watch along itself. Before 2026-12-11 every watch frame was
     // this sheet, never the live view behind it.
-    const start = p.locator("[role=dialog]:visible").getByRole("button", { name: /^Start Episode \d+$/ });
+    const start = p.locator(require("./show-where").START).filter({ visible: true });
     await start.first().waitFor({ timeout: 8000 }).catch(() => {});
     if (await start.count()) {
       await settle(p, null, { max: 2000 });
       await E2E.shot(p, path.join(dir, `ep${n}-watch-start.jpg`));
       await start.first().click();
-      await p.locator("[role=dialog]:visible").getByRole("button", { name: /^Start Episode \d+$/ }).waitFor({ state: "detached", timeout: 10000 }).catch(() => log(`Ep ${n}: the Start sheet stayed after Start`));
+      await start.first().waitFor({ state: "detached", timeout: 10000 }).catch(() => log(`Ep ${n}: the Start page stayed after Start`));
     }
     // The live view's top line (its clock ticks each second, so it settles at its cap).
-    await settle(p, "[data-watch-head]", { timeout: 20000, max: 4000 });
+    await settle(p, "[data-clock]", { timeout: 20000, max: 4000 });
     await E2E.shot(p, path.join(dir, `ep${n}-watch.jpg`));
     await E2E.shot(p, path.join(dir, `ep${n}-watch-full.jpg`), { whole: true });
   } catch (e) {

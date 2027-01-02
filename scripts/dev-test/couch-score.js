@@ -1,7 +1,7 @@
 // Dev-only: the top of a game's watch along in the real app (src/new/sports/live-view.tsx, game-where.tsx, src/new/watch/parts.tsx) in every state it has, at 412, 390 and 360: before you're in, live, a recording, what's just been skipped,
 // paused, left and asked about, the sheet with your television's scoreboard, the half and the end; everything in it whole and nothing wider than the phone. watch-lab-shots.js has the drawing's same states by these names, to put beside them.
 //
-//   BASE=http://localhost:3079 node scripts/dev-test/couch-score.js [--sport=nfl|mlb|nba|nhl] [--out=.ui-atlas/couch-score] [--look] [--logos=real|made|none] [--only=live,rec] [--widths=412,390,360]
+//   BASE=http://localhost:3079 node scripts/dev-test/couch-score.js [--sport=nfl|mlb|nba|nhl] [--out=.ui-atlas/couch-score] [--look] [--logos=real|made|none] [--only=live,rec] [--widths=412,390,360] [--height=760]
 //
 //   --look: pictures alone, nothing checked    --logos: the couch's pictures: ESPN's own, fetched to look at and never kept in the repo (the default); made up here; or none
 //   States, in order: start start-board live tv tv-board rec next late paused away gone half | final (a world of its own: --only=final)
@@ -25,7 +25,7 @@ const { compose, bare, espnTeams } = require("../couch-team-pictures.js");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const OUT = path.resolve(arg("out", ".ui-atlas/couch-score")), LOOK = args.includes("--look"), LOGOS = arg("logos", "real"), ONLY = arg("only", "").split(",").filter(Boolean);
-const WIDTHS = arg("widths", "412,390,360").split(",").map(Number), SPORT = arg("sport", "nfl"), MIN = 60_000;
+const WIDTHS = arg("widths", "412,390,360").split(",").map(Number), SPORT = arg("sport", "nfl"), H = Number(arg("height", "760")), MIN = 60_000;
 fs.mkdirSync(OUT, { recursive: true });
 let [passed, failed] = [0, 0];
 const ok = (cond, what, more = "") => {
@@ -61,7 +61,7 @@ const places = () => {
 /** The phone as it is, at each width: pictures, and everything whole. */
 async function look(p, name) {
   for (const w of WIDTHS) {
-    await p.setViewportSize({ width: w, height: 760 });
+    await p.setViewportSize({ width: w, height: H });
     await p.waitForTimeout(300);
     await p.screenshot({ path: path.join(OUT, `${name}-${w}.png`) });
     if (LOOK) continue;
@@ -71,7 +71,7 @@ async function look(p, name) {
     ok(!x.small.length, `${at}: every button's big enough for a thumb`, x.small);
     ok(x.wide <= x.screen, `${at}: no wider than the phone`, x.wide);
   }
-  await p.setViewportSize({ width: WIDTHS[0], height: 760 });
+  await p.setViewportSize({ width: WIDTHS[0], height: H });
   await p.waitForTimeout(150);
 }
 
@@ -101,7 +101,7 @@ async function main() {
   let b = null;
   try {
     if (LOGOS !== "none" && SPORT === "nfl") await pictures(pool, world);
-    b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: WIDTHS[0], height: 760, headers: world.headers });
+    b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: WIDTHS[0], height: H, headers: world.headers });
     const p = b.page;
     p.on("pageerror", (e) => ok(false, "no page errors", e.message.slice(0, 300)));
     await p.context().addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.appendChild(Object.assign(document.createElement("style"), { textContent: "nextjs-portal{display:none!important}" }))));

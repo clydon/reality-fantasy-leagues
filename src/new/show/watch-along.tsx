@@ -702,9 +702,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     const keep = (going = false) => {
       // (Out of sight, where they were as it went is what's kept: nobody's looking at it now.)
       if (phaseRef.current !== "on" || letGo.current || (!going && document.visibilityState === "hidden")) return;
-      const c = clockRef.current, t = Date.now(), { left: was, spot: known, end: over, slot } = atRef.current;
+      const c = clockRef.current, t = Date.now(), { left: was, spot: known, end: over, slot, airFrom: from } = atRef.current;
       const [at, savedAt] = was ? [was.at, was.wall] : [clockAt(c, t), t];
-      writeSaved(seasonId, n, { at, savedAt, mode, clock: c, spot: known, runtimeMs: over, slot, told: toldRef.current, ...(again && { again }) });
+      writeSaved(seasonId, n, { at, savedAt, mode, clock: c, spot: known, runtimeMs: over, slot, told: toldRef.current, ...(again && { again }) }, from);
       writeWatching({ seasonId, episode: n, planId, clock: c, at, runtimeMs: over, tag, show: { name: showName, artUrl }, savedAt, again, ...(lobbyId ? { lobby: { id: lobbyId, only: lobbyOnly } } : {}) });
     };
     keep();
