@@ -256,6 +256,8 @@ export function broadcastAt(at: number, slotMs: number, copyMs: number | null, b
 /** The other way: where in their copy a broadcast moment falls (never past where broadcastAt let it in). */
 export function copyAt(aired: number, slotMs: number, copyMs: number | null, by: AdsBy | null = null): number {
   if (!stretches(slotMs, copyMs)) return aired;
+  // (Before the ads they've told us of: as if those had been spread evenly up to there, so what was said first is first, and a minute of it is still most of a minute.)
+  if (by && aired <= by.at + by.ads) return Math.min(copyAt(aired, slotMs, copyMs), Math.floor((aired * by.at) / (by.at + by.ads)));
   const even = Math.min(aired, Math.floor(((aired + crowdHoldMs(slotMs)) * copyMs) / slotMs));
   if ((copyMs === guessCopyMs(slotMs) && !by) || even <= 0) return even;
   // The first moment of theirs that's as far on: broadcastAt only ever goes up.
