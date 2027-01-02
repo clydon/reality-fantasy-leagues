@@ -49,6 +49,9 @@ const nextConfig: NextConfig = {
   // A second dev server from this folder (another port, another local database: a real-data story's shoot, beside the dev server
   // already on :3000) needs its own build folder, since next dev locks its folder: NEXT_DIST_DIR=.next-real. Unset, it's .next.
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  // The types are checked on their own before a release is built (scripts/server/types.sh: TypeScript 7, fifteen seconds for the whole app). Told so, the
+  // build doesn't check them a second time with the older compiler, which took it two and a half minutes of its four (January 1, 2027).
+  ...(process.env.TYPES_CHECKED === "1" ? { typescript: { ignoreBuildErrors: true } } : {}),
   // Metadata goes in <head>, never streamed into <body>. The root layout reads cookies (the landing
   // page decides signed in or out on the server), which made every page dynamic and its metadata
   // streamed into a hidden <div>; hydration then sometimes raced it and failed. Our metadata is

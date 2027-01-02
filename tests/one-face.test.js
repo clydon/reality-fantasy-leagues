@@ -83,6 +83,7 @@ const NOT_OURS = {
   "src/new/show/stats.tsx#StatOfTheWeek": ROW,
   "src/new/show/waivers.tsx#WaiverEpisodeRowBody": ROW,
   "src/new/show/watch-overview.tsx#MomentCard": ROW,
+  "src/new/show/watch-along.tsx#StartPanel": ROW,
   "src/new/sports/one-matchup-asks.tsx#PersonPicks": ROW,
   "src/new/sports/watch-yours.tsx#AnswerChip": ROW,
 };

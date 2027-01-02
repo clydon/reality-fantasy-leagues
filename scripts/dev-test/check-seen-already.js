@@ -2,7 +2,7 @@
 // Watch Episode 5 "should make the choice to say you already watched episode 5 more clear, just in case they misclicked"), at 390 by 844 and
 // 667, through the real routes. Whoever opens it, Start with your TV and this are both in the first view, and opening it alone writes nothing:
 //   watcher   step-fixture.js's riley (ZT Traitors, 8 of 10 seen), Episode 9: X puts them back with nothing changed; the one question, the
-//             recap, the mark at 9; Back from the recap is Tonight, never the start screen again; Undo puts it back; Up to… opens the picker
+//             recap, the mark at 9; Back from the recap is Tonight, never the start screen again; Undo puts it back; I've seen more than that opens the picker
 //   player    its sam (ZT Survivor, results in for 4 and 5): the question, the reveal, Tonight
 //   pace      pace-night-fixture.js's casey (three pools at their own pace, a pick missing): what's missing said over the start, and first
 //             in the ask; its reveal; then Tonight
@@ -103,7 +103,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
           const out = await inView(p, both);
           check(!out.length, `watcher, ${height}: Start and "${(await p.locator(both[1]).innerText()).trim()}" are both in the first view`, out);
           const [a, c] = await p.evaluate((sels) => sels.map((x) => document.querySelector(x).getBoundingClientRect().height), both);
-          check(Math.abs(a - c) <= 3, `watcher, ${height}: as tall as Start (${Math.round(a)}, ${Math.round(c)})`);
+          check(c >= 44 && a >= c, `watcher, ${height}: as easy to hit as Start is, and not as loud (${Math.round(a)}, ${Math.round(c)})`);
           await shot(p, `watcher-${height}`);
           await p.locator("[data-watch-start] button[aria-label=Close]").click();
           check((await until(() => onTonight(p))) && same(was, await written(T, riley)), `watcher, ${height}: the X puts them back on Tonight, nothing changed`);
@@ -143,17 +143,24 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         check((await until(async () => (await written(T, riley)).mark === 8)) && (await until(() => onTonight(q))), "watcher: Undo puts the mark back, and them on Tonight", `${(await written(T, riley)).mark} ${q.url()}`);
         await b2.close();
         const b3 = await enter(step.username("riley"), T, 9, 844);
-        await b3.page.locator("[data-start=seen-upto]").click();
-        check(await b3.page.locator("[data-step-picker]").waitFor({ timeout: 8000 }).then(() => true, () => false), "watcher: Up to… opens the picker");
+        check((await b3.page.locator("[data-start-foot] button").count()) === 3, "watcher: two ways on under Start, however many are out");
+        await b3.page.locator("[data-start=seen]").click();
+        await b3.page.locator("[data-step-guard-pick]").click();
+        check(await b3.page.locator("[data-step-picker]").waitFor({ timeout: 8000 }).then(() => true, () => false), "watcher: I've seen more than that, in the ask, opens the picker");
         errorsOf(b3, "watcher");
         await b3.close();
       }
       if (want("partway")) {
         for (const height of [844, 667]) {
-          const b = await enter(step.username("riley"), T, 9, height, { at: 22 * 60_000, mode: "stream", savedAt: Date.now() - 3_600_000 });
+          // (Left an hour ago, it opens covered: where they were, and All of it, held down.)
+          const b = await open({ user: step.username("riley"), pass: "zt-pass-12345", width: 390, height });
           const p = b.page;
-          const out = await inView(p, ["[data-start=pick]", "[data-start=seen]"]);
-          check((await p.locator("[data-watch-start=back]").count()) === 1 && !out.length, `partway, ${height}: left 22 min in, and it's there too, in the first view`, out);
+          await p.context().addInitScript(([k, v]) => localStorage.setItem(k, v), [`gys-watch:${T}:9`, JSON.stringify({ at: 22 * 60_000, mode: "stream", savedAt: Date.now() - 3_600_000, clock: { at: 22 * 60_000, since: Date.now() - 3_600_000 } })]);
+          await p.goto(`${BASE}/show/${T}/tonight?page=watch&ep=9`, { waitUntil: "load", timeout: 120000 });
+          await p.locator("[data-away]").waitFor({ timeout: 60000 });
+          await wait(1500);
+          const out = await inView(p, ["[data-back-to]", "[data-away] [data-finish]", "[data-other-time]"]);
+          check(/22:00/.test(await p.locator("[data-last]").innerText()) && !out.length, `partway, ${height}: left 22 min in, and it's all there, in the first view`, out);
           await shot(p, `partway-${height}`);
           await b.close();
         }

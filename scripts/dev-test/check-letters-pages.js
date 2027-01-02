@@ -427,7 +427,7 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
     if (on("again")) {
       console.log("\n-- out by his own hand, and back --");
       // Its x only closes it: he's in it still, and there's a way back wherever he goes.
-      await dev.p.locator('[data-watch-along] header button[aria-label="Close"]').click();
+      await dev.p.locator('[data-watch-along] header button[aria-label="Leave the watch along"]').click();
       check(await until(async () => !(await dev.p.locator("[data-talk-here]").count())), "its x: it closes, and he's on Home");
       check(await dev.p.locator("[data-pass-return]").waitFor().then(() => true, () => false), "with a bar that says whose he's in", await dev.text("body"));
       await wait(1500);

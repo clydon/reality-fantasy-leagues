@@ -21,6 +21,7 @@ const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const fakeReddit = require("./fake-reddit");
+const along = require("./show-where");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
@@ -89,15 +90,9 @@ const check = (ok, what, detail = "") => {
     };
     const watchAt = async (time) => {
       await p.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=${EP}`, { waitUntil: "load" });
-      await p.locator("[data-watch-start]").waitFor({ timeout: 30000 });
-      if (await p.locator('[data-ads="with"]').count()) await p.locator('[data-ads="with"]').first().click();
-      // Back again: carry on from where you were (40:00 still).
-      if (await p.locator('[data-start="carry"]').count()) await p.locator('[data-start="carry"]').click();
-      else {
-        await p.locator('[data-start="set"]').click();
-        await p.locator("[data-start-where-time]").fill(time);
-        await p.locator("[data-start-where-time]").press("Enter");
-      }
+      // (Back again, it's where you were: 40:00 still.)
+      await p.locator('[data-watch-start], [data-talk]').first().waitFor({ timeout: 30000 });
+      if (await p.locator("[data-watch-start]").count()) await along.start(p, { copy: "ads", at: time });
       await until(async () => (await lines.count()) >= said.length);
       await p.waitForTimeout(600);
     };

@@ -125,5 +125,10 @@ export const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 &
 /** What a tap on the night changes, on the page that's there. */
 export function withNight(page: BallotPage, n: Night): BallotPage {
   const on = new Map(n.awards.map((a) => [a.key, a]));
-  return { ...page, people: n.people, settledBy: n.settledBy, ended: n.ended, favorites: n.favorites, awards: page.awards.map((a) => ({ ...a, ...on.get(a.key) })) };
+  return { ...page, people: n.people, settledBy: n.settledBy, waits: n.waits, ended: n.ended, favorites: n.favorites, awards: page.awards.map((a) => ({ ...a, ...on.get(a.key) })) };
 }
+
+/** The end of the night, with some of its awards still to come: nobody's won yet, they're ahead. `names`: whoever's on top. */
+export const onTop = (names: string, o: { many: boolean; you: boolean; waits: number }): string =>
+  o.many ? `${names} ${o.waits ? "are level" : "share it"}` : o.you ? (o.waits ? "You’re ahead" : "You win") : `${names} ${o.waits ? "is ahead" : "wins"}`;
+export const stillOut = (waits: number): string => (waits ? ` ${waits === 1 ? "One award isn’t" : `${waits} awards aren’t`} in yet.` : "");

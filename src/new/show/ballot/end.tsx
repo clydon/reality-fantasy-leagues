@@ -4,7 +4,7 @@
 import { Check, ChevronRight, Send } from "lucide-react";
 import { useApp } from "./app";
 import { Art } from "./award";
-import { calledIt, hasIn, isUpset, listed, madeOf, nightOf, nomineeOf, ord, paidTo, paysFor, points, winnersOf, type Award, type Friend, type Nominee } from "./model";
+import { calledIt, hasIn, isUpset, listed, madeOf, nightOf, nomineeOf, onTop, ord, paidTo, paysFor, points, stillOut, winnersOf, type Award, type Friend, type Nominee } from "./model";
 import { FilmEnd } from "./films/end";
 import { Places, mostOf, named } from "./night";
 import { Faces, Face, FitLine, Lettering, Press, Small, Thumb, Top, unpictured } from "./parts";
@@ -21,8 +21,8 @@ function BallotEnd() {
   const sum = (p: Friend) => (long ? points(p.points) : `${p.points} of ${of}`), level = !!y && x.points === y.points, shared = level && x.place === y.place;
   const even = people.filter((p) => p.points === x?.points && p.place === x.place);
   const settled = level && !shared && page.settledBy ? b.byKey[page.settledBy] : null;
-  const title = !x ? "That’s the night" : alone ? (long ? points(x.points) : `${x.points} of ${of}`) : shared ? `${named(even)} share it` : x.you ? "You win" : `${x.name} wins`;
-  const how = !x ? "Nobody here picked any." : alone ? (long ? `${x.right} of ${of} right.` : "right.") : shared ? `${sum(x)} each, and nothing told you apart.` : settled ? `Level with ${y.you ? "you" : y.name} on ${x.points}. ${settled.called} settled it.` : `${sum(x)}, ${x.points - y.points} more than ${y.you ? "you" : y.name}.`;
+  const title = !x ? "That’s the night" : alone ? (long ? points(x.points) : `${x.points} of ${of}`) : onTop(shared ? named(even) : x.name, { many: shared, you: x.you, waits: page.waits });
+  const how = !x ? "Nobody here picked any." : alone ? (long ? `${x.right} of ${of} right.` : "right.") : shared ? page.waits ? `${sum(x)} each so far.` : `${sum(x)} each, and nothing told you apart.` : settled ? `Level with ${y.you ? "you" : y.name} on ${x.points}. ${settled.called} settled it.` : `${sum(x)}, ${x.points - y.points} more than ${y.you ? "you" : y.name}.`;
   const mine = me && madeOf(b, me), favs = page.favorites, upsets = night.filter(isUpset).reverse();
   const beat = favs ? people.filter((p) => favs.beat.some((q) => q.id === p.id)) : [];
   // The one only you had: one nobody was expecting first, then whatever pays most.
@@ -34,7 +34,7 @@ function BallotEnd() {
       <Top back="Your ballot" onBack={() => up("your-ballot")} />
       <div className="px-4 pt-1">
         <h1 className="type-title bal-in"><FitLine two="first" sizes={[68, 60, 52, 44]} least={34} leading={0.86}>{title}</FitLine></h1>
-        <p className="type-body mt-2.5 font-semibold [text-wrap:balance]">{how}{me?.place && me !== x && me.place > 1 && !(me === y && !shared && !settled) ? ` You came ${ord(me.place)}.` : ""}</p>
+        <p className="type-body mt-2.5 font-semibold [text-wrap:balance]">{how}{x ? stillOut(page.waits) : ""}{me?.place && me !== x && me.place > 1 && !(me === y && !shared && !settled) ? ` ${page.waits ? "You’re" : "You came"} ${ord(me.place)}.` : ""}</p>
         {mine && !!mine.ours && <p data-made className="type-body mt-1.5 text-[#c9d1e0] [text-wrap:balance]">You got {mine.mine} of your own {mine.own}. Our guesses got {mine.guessed} of {mine.ours}.</p>}
       </div>
       {!alone && <div className="mt-3"><Places people={people} most={mostOf(people)} h={150} ink={ours ? (p) => madeOf(b, p).paid : undefined} /></div>}

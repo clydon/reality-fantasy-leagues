@@ -32,7 +32,7 @@ import { glanceCats } from "@/lib/sports/categories-view";
 import { catsTally } from "@/lib/sports/game-glance";
 import { paceOf, TheRest, WinnerField, WonPicture } from "./won-picture";
 import { CategoryStrip, RotoPlaces } from "../sports/categories";
-import { aheadWords } from "@/lib/game/level-split";
+import { aheadWords, settledWords } from "@/lib/game/level-split";
 import { NightBars } from "./night-bars";
 import { saidOn } from "./story/reveal";
 import { DuelCard } from "./matchup/reveal-card";
@@ -793,6 +793,8 @@ export interface Podium {
   winners: string[];
   /** The gap to 2nd when you won it alone. */
   ahead: { by: number; of: string } | null;
+  /** Won level with the next one down, by something that happened (an award): what it was, and who that is (`you`: it's you, and that's said for your finish too). */
+  settled: { words: string; you: boolean } | null;
   /** How its totals count: a pool's are runs ("5 in a row"), a pool on lives its lives left (A17), every other game its own (dollars,
    *  episodes won, right calls, lines: lane 8 part 1; a sport's roto points), else points. */
   unit: "points" | "run" | "lives" | "bank" | "worth" | "episodes" | "calls" | "lines" | "roto";
@@ -873,6 +875,7 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number, words:
       winners: winners.map((x) => (x.you ? "You" : first(x.name))),
       h2h: h2h ? { you: byCats ? catsTally(glanceCats(g), me) : me ? recordWords(me.record) : null, playoffs: !!g.matchups?.playoffs, ran: finalLineOf(g, me, said.final), final: wonFinal(g.matchups?.playoffs) ? said.final : null } : null,
       ahead: !h2h && !lives && me && me.place === 1 && winners.length === 1 && second && tot(me) > tot(second) ? { by: Math.round((tot(me) - tot(second)) * 10) / 10, of: first(second.name) } : null,
+      settled: winners.length === 1 && rows[0].split?.settles && rows[1] ? { words: settledWords(rows[0].split, rows[1].you ? "you" : first(rows[1].name), total(tot(rows[0]))), you: !!rows[1].you } : null,
       unit: lives ? "lives" : lead === "streak" ? "run" : g.page.facts.bank != null ? "bank" : lead === "worth" ? "worth" : lead === "weeks-won" ? "episodes" : g.page.rank === "roto" ? "roto" : g.linePoints === 1 ? "lines" : g.page.get === "none" && g.page.questions.some((q) => q.control === "calls") ? "calls" : "points",
       seats: [...rows].sort((a, b) => placeOf(a) - placeOf(b)).map((x) => ({ id: x.userId ?? x.playerId, name: x.you ? "You" : first(x.name), you: x.you, won: coop ? coop.won : placeOf(x) === 1, place: placeOf(x) })),
       story: wonStory(g, play ?? [], { ...words, last: g.to == null ? (words.last ?? null) : null, whole: g.to == null ? "all season" : "all the way" }),
@@ -915,7 +918,7 @@ function decisive(p: Podium): string {
   if (p.unit === "lives") return standingLine(p);
   const win = p.top.find((x) => x.place === 1);
   if (!p.you) return win ? `${someNamed(p.winners)} won with ${u(win.total)}` : "";
-  if (p.you.place === 1) return p.ahead ? `You won · ${u(p.you.total)}, by ${p.unit === "bank" ? bankN(p.ahead.by) : p.unit === "worth" ? u(p.ahead.by) : p.ahead.by} over ${p.ahead.of}` : `A tie for 1st · ${u(p.you.total)}`;
+  if (p.you.place === 1) return p.ahead ? `You won · ${u(p.you.total)}, by ${p.unit === "bank" ? bankN(p.ahead.by) : p.unit === "worth" ? u(p.ahead.by) : p.ahead.by} over ${p.ahead.of}` : p.settled ? `You won. ${p.settled.words}` : `A tie for 1st · ${u(p.you.total)}`;
   return `${someNamed(p.winners)} won with ${win ? u(win.total) : "the most"} · you ${p.unit === "run" ? `${p.you.total} in a row` : p.unit === "worth" ? u(p.you.total) : total(p.you.total)}`;
 }
 
@@ -927,11 +930,12 @@ function finishOf(p: Podium): string | null {
   if (p.none) return null;
   if (p.together) return p.together.line;
   if (p.unit === "lives") return standingLine(p);
+  if (p.settled && (!p.you || p.you.place === 1 || p.settled.you)) return p.settled.words;
   if (!p.you) return null;
   const place = `You were ${placeWords(p.you.place, p.you.tied).toLowerCase()}`;
   if (p.h2h) return p.you.place === 1 ? (p.h2h.ran ?? p.h2h.you) : [place, p.h2h.ran ?? p.h2h.you].filter(Boolean).join(" · ");
   if (p.ahead) return `${u(p.you.total)} · ${p.unit === "run" ? `${p.ahead.by} longer than` : `${p.unit === "bank" ? bankN(p.ahead.by) : p.unit === "episodes" ? p.ahead.by : pts(p.ahead.by, p.unit)} ahead of`} ${p.ahead.of}`;
-  return p.you.place === 1 ? u(p.you.total) : `${place} · ${u(p.you.total)}`;
+  return p.you.place === 1 ? u(p.you.total) : `${p.settled ? `${p.settled.words} ` : ""}${place} · ${u(p.you.total)}`;
 }
 
 const noWatch = () => () => {};

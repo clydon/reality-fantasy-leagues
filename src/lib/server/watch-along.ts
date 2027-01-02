@@ -2,10 +2,11 @@ import { dayOnly, seenFrom } from "@/lib/game/day-only";
 import { placeFor, type Where } from "@/lib/game/two-copies";
 import {
   LATE_MS,
-  liveClock,
+  liveAt,
   MAX_RUNTIME_MS,
   mayWatch,
   type Dropped,
+  type LeftAt,
   type Watcher,
   othersThrough,
   START_EARLY_MS,
@@ -117,6 +118,8 @@ export interface WatchCard {
   status: WatchStatus | null;
   airAt: string | null;
   runtimeMin: number;
+  /** How long it is without its ads, where the listing says that. */
+  showMin?: number;
   /** Who on the couch has said something on it: names, as it may be told (lib/game/said.ts), and never how much. */
   left: HeldBy;
   /** Who else on the couch has a watch along of this season open right now (any episode), and where their clock is. */
@@ -129,6 +132,7 @@ export interface WatchRead {
   status: WatchStatus;
   airAt: string | null;
   runtimeMin: number;
+  showMin?: number;
   /** Where your clock was read at (ms), and how far into the episode the couch's reactions were sent (-1: none yet). */
   at: number;
   through: number;
@@ -145,6 +149,8 @@ export interface WatchRead {
    *  off it. */
   now: Watcher[];
   gone?: Dropped[];
+  /** Left it longer ago than that, and not come back. */
+  away?: LeftAt[];
   /** With `together`: your together session's version, and the session when it's moved on from `sv` (step 13 part 3). */
   together?: { version: number | null; state: Together | null };
   /**
@@ -175,6 +181,8 @@ export interface SessionWrite {
   session: { id: string; version: number } | null;
   now: Watcher[];
   gone?: Dropped[];
+  /** Left it longer ago than that, and not come back. */
+  away?: LeftAt[];
 }
 
 /** A planned night's together session as its people see it (step 13 part 3). */
@@ -212,6 +220,8 @@ export interface TogetherAnswer {
   /** Who else on the couch is watching the episode along now (with the session, when it's sent). */
   now: Watcher[] | null;
   gone?: Dropped[];
+  /** Left it longer ago than that, and not come back. */
+  away?: LeftAt[];
 }
 
 /** At most this many a read, and on an episode from one person. */
@@ -311,9 +321,9 @@ export async function nightAccess(user: SessionUser, seasonId: string, couchId: 
   return { n, couch: ctx.couch, aired: may.status === "soon" ? null : airing.aired, airing };
 }
 
-/** Who else on the couch is on this episode right now, and who's dropped off it, as this viewer may be told. */
-const onWith = async (user: SessionUser, seasonId: string, ctx: Context, episode: number): Promise<{ now: Watcher[]; gone: Dropped[] }> =>
-  !ctx.couch || !ctx.others || !ctx.member ? { now: [], gone: [] } : whoIsOn(user.id, ctx.couch, { seasonId, episode });
+/** Who else on the couch is on this episode right now, who's dropped off it, and who's away, as this viewer may be told. */
+const onWith = async (user: SessionUser, seasonId: string, ctx: Context, episode: number): ReturnType<typeof whoIsOn> =>
+  !ctx.couch || !ctx.others || !ctx.member ? { now: [], gone: [], away: [] } : whoIsOn(user.id, ctx.couch, { seasonId, episode });
 
 /** Who else on the couch is watching along right now (on the season, or one episode of it), as this viewer may be told. */
 async function nowOn(user: SessionUser, seasonId: string, ctx: Context, episode?: number): Promise<Watcher[]> {
@@ -322,6 +332,11 @@ async function nowOn(user: SessionUser, seasonId: string, ctx: Context, episode?
 }
 
 const runtimeOf = (schedule: SeasonSchedule, n: number) => schedule.episodes.find((e) => e.number === n)?.runtimeMin ?? DEFAULT_RUNTIME_MIN;
+/** How long it was on for, and how long it is by itself where that's known. */
+const runsFor = (schedule: SeasonSchedule, n: number): { runtimeMin: number; showMin?: number } => {
+  const showMin = schedule.episodes.find((e) => e.number === n)?.showMin;
+  return { runtimeMin: runtimeOf(schedule, n), ...(showMin ? { showMin } : {}) };
+};
 const airAtOf = (schedule: SeasonSchedule, n: number) => schedule.episodes.find((e) => e.number === n)?.airAt ?? null;
 
 /** How long ago episode n first aired, in ms (null before then); at the longest, where only its day is known: from as it began. */
@@ -352,7 +367,7 @@ export async function watchCard(user: SessionUser, seasonId: string, couchId: st
     episode: pick.episode,
     status: pick.status,
     airAt: airAtOf(ctx.schedule, pick.episode),
-    runtimeMin: runtimeOf(ctx.schedule, pick.episode),
+    ...runsFor(ctx.schedule, pick.episode),
     left,
     now: watching,
   };
@@ -413,7 +428,7 @@ export async function watchRead(
     episode: n,
     status: may.status,
     airAt: airAtOf(ctx.schedule, n),
-    runtimeMin: runtimeOf(ctx.schedule, n),
+    ...runsFor(ctx.schedule, n),
     at,
     asOf: now.getTime(),
     scope: (ctx.others ? "couch" : "solo") as "couch" | "solo",
@@ -453,8 +468,8 @@ export async function watchRead(
  * extra moment costs the phone one read.
  */
 async function scoredNext(seasonId: string, n: number, where: Where): Promise<number[]> {
-  const { rows } = await pool.query<{ m: number; copy_ms: number | null; aired_ms: number | null }>(
-    `SELECT DISTINCT t.runtime_ms AS m, t.copy_ms, t.aired_ms FROM live_results r JOIN live_result_taps t ON t.result_id = r.id
+  const { rows } = await pool.query<{ m: number; copy_ms: number | null; aired_ms: number | null; late_ms: number | null; show_ms: number | null }>(
+    `SELECT DISTINCT t.runtime_ms AS m, t.copy_ms, t.aired_ms, t.late_ms, t.show_ms FROM live_results r JOIN live_result_taps t ON t.result_id = r.id
       WHERE r.season_id = $1 AND r.episode = $2 AND t.taken_back_at IS NULL`,
     [seasonId, n]
   );
@@ -529,8 +544,8 @@ export async function sayAt(
 }
 
 /**
- * Your watch along's clock, kept for the couch (who's on now): written when it starts, pauses or moves (`at`, `mode`, `running`,
- * `ad`), a beat while it's open and paused (`beat`), and closing it (`leave`, with where it stopped). Only on an episode you may watch
+ * Your watch along's clock, kept for the couch (who's on now): written when it starts, pauses or moves (`at`, `mode`, `running`, its `pace`; `away`: not touched
+ * since that long ago, where `at` is where it was then), a beat while it's open and paused (`beat`), and closing it (`leave`, with where it stopped). Only on an episode you may watch
  * along that has aired; alone (no couch) nothing's kept. Answers with who else on the couch is on that episode now.
  */
 export async function sessionWrite(
@@ -538,7 +553,7 @@ export async function sessionWrite(
   seasonId: string,
   couchId: string | null,
   nIn: unknown,
-  body: { at?: unknown; mode?: unknown; running?: unknown; ad?: unknown; beat?: unknown; leave?: unknown } & SaysCopy,
+  body: { at?: unknown; mode?: unknown; running?: unknown; ad?: unknown; beat?: unknown; leave?: unknown; pace?: unknown; away?: unknown } & SaysCopy,
   now = new Date()
 ): Promise<SessionWrite> {
   const n = episodeNumber(nIn);
@@ -563,12 +578,18 @@ export async function sessionWrite(
   else {
     if (at === null) throw new HttpError(400, "at must be a moment of the episode, in ms");
     if (body.mode !== "stream" && body.mode !== "live") throw new HttpError(400, "mode must be stream or live");
-    session = await writeOwnSession(user.id, seasonId, n, ctx.couch, { at, mode: body.mode, running: body.running === true, ad: body.ad === true, kept: keptOf(body, at, airingOf(ctx.schedule, n, now)) });
+    session = await writeOwnSession(user.id, seasonId, n, ctx.couch, { at, mode: body.mode, running: body.running === true, ad: body.ad === true, kept: keptOf(body, at, airingOf(ctx.schedule, n, now)), ...paceIn(body) });
   }
   return { session, ...(await onWith(user, seasonId, ctx, n)) };
 }
 
 // ---------- watching together (step 13 part 3) ----------
+
+/** How its clock runs, and since when nobody's touched it, as a phone says. */
+function paceIn(body: { pace?: unknown; away?: unknown; running?: unknown }): { pace?: number; away?: number } {
+  const [pace, away] = [Number(body.pace), Number(body.away)];
+  return { ...(pace >= 0.5 && pace < 1 && { pace }), ...(away > 0 && Number.isFinite(away) && body.running !== true && { away }) };
+}
 
 /** A together session of this episode on this couch with you in it (not left): its id, version and night (one small query), or null. */
 async function sessionYoureIn(user: SessionUser, id: string, seasonId: string, n: number, ctx: Context): Promise<{ id: string; version: number; planId: string } | null> {
@@ -664,12 +685,11 @@ export async function togetherWrite(
   if (body.join === true) {
     const { ctx, plan, aired } = await nightOf(user, seasonId, couchId, n, body.plan, now);
     if (aired === null) throw new HttpError(409, `Episode ${n} hasn't aired yet: open it at airtime`);
-    // The live airing starts as it's opened, in step with someone on the couch watching it live (else from airtime, a touch
-    // behind); a shared start waits for someone in it to start it.
+    // The live airing starts as it's opened, where it's got to; a shared start waits for someone in it to start it.
     let first: Parameters<typeof joinTogether>[2] = { at: 0, mode: "stream", running: false, ad: false, change: null };
     if (plan.how === "live" && !(await togetherOf({ planId: plan.id }))) {
-      const live = liveClock(aired, await nowOn(user, seasonId, ctx, n));
-      if (live) first = { at: live.at, mode: "live", running: !live.ad, ad: live.ad, change: "start" };
+      const live = liveAt(aired);
+      if (live !== null) first = { at: live, mode: "live", running: true, ad: false, change: "start" };
     }
     const id = await joinTogether(user.id, { id: plan.id, couchId: ctx.couch!, seasonId, episode: n }, first);
     await inPlan(plan.id, user.id);

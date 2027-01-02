@@ -32,6 +32,7 @@ const os = require("os");
 const path = require("path");
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
+const along = require("./show-where");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -103,7 +104,8 @@ async function show(quiet) {
   };
   const watch = async (height) => {
     const b = await page(height);
-    await b.page.locator('[data-start="join-live"], [data-start="carry"]').first().click({ timeout: 60_000 });
+    await b.page.locator('[data-start="join-live"], [data-talk]').first().waitFor({ timeout: 60_000 });
+    if (!(await b.page.locator("[data-talk]").count())) await along.start(b.page);
     await b.page.locator("[data-talk]").waitFor({ timeout: 60_000 });
     await until(async () => (await b.page.locator("[data-talk-here]").count()) > 0, 20_000);
     await wait(3000);
@@ -260,8 +262,8 @@ async function show(quiet) {
         }
         // The clock back as the phone has it.
         await p.reload({ waitUntil: "load" });
-        await p.locator('[data-start="join-live"], [data-start="carry"], [data-talk]').first().waitFor({ timeout: 60_000 });
-        if (!(await p.locator("[data-talk]").count())) await p.locator('[data-start="join-live"], [data-start="carry"]').first().click();
+        await p.locator('[data-start="join-live"], [data-talk]').first().waitFor({ timeout: 60_000 });
+        if (!(await p.locator("[data-talk]").count())) await along.start(p);
         await p.locator("[data-talk]").waitFor({ timeout: 60_000 });
         await wait(5000);
         // (Nor has it been as far as that made out.)
@@ -332,8 +334,7 @@ async function show(quiet) {
       await reach(p, c);
       await closesIn(c, 20_000);
       await cut(p);
-      // (Live, the clock's stopped by an ad break.)
-      await p.locator("[data-watch-ad]").first().click();
+      await along.pause(p);
       const paused = Number(await p.locator("[data-watch-clock]").first().getAttribute("data-watch-clock").catch(() => 0));
       await wait(65_000);
       await yes(p, c).click();
@@ -345,7 +346,7 @@ async function show(quiet) {
       check(a.length === 1 && a[0].late, "11: paused before it closed, with no signal, and answered a minute on: it counts", { a, paused, said: await saidOn() });
       await wait(9000);
       check((await pool.query("SELECT running_since IS NULL AS still FROM watch_sessions WHERE season_id = $1 AND episode = $2 AND started_by = $3", [w.seasonId, w.episode, alexId])).rows[0].still, "11: ...and the couch has their clock stopped");
-      await p.locator("[data-watch-pause]").first().click();
+      await along.go(p);
       await wait(1500);
     }
     if (want(11)) {
@@ -355,9 +356,9 @@ async function show(quiet) {
       await closesIn(c, 25_000);
       await p.waitForTimeout(500);
       await cut(p);
-      await p.locator("[data-watch-ad]").first().click();
+      await along.pause(p);
       await wait(65_000);
-      await p.locator("[data-watch-pause]").first().click();
+      await along.go(p);
       await wait(1500);
       await yes(p, c).click();
       await wait(1000);
@@ -378,9 +379,10 @@ async function show(quiet) {
       await cut(p);
       await wait(Math.max(0, at + 50_000 - (await clock())) + 20_000);
       const shut = !(await yes(p, c).isEnabled().catch(() => false));
-      await p.locator("[data-watch-time], [data-watch-clock]").first().click();
-      for (let i = 0; i < 4; i++) await p.locator("[data-watch-back='10']").first().click();
-      await p.keyboard.press("Escape").catch(() => {});
+      await along.open(p);
+      await p.locator("[data-where] [data-move='-30000']").click();
+      await p.locator("[data-where] [data-move='-30000']").click();
+      await p.locator("[data-sheet-done]").click();
       await wait(800);
       const open = await yes(p, c).isEnabled().catch(() => false);
       await yes(p, c).click({ timeout: 3000 }).catch(() => {});
@@ -391,8 +393,8 @@ async function show(quiet) {
       check(heard && shut, "11: the card closes as the phone's own clock gets there, with no signal", { heard, shut, leftIs });
       check(open && !a.length, "11: ...and watched past there and set back, its answer isn't believed", { open, a, said: await saidOn() });
       await p.reload({ waitUntil: "load" });
-      await p.locator('[data-start="join-live"], [data-start="carry"], [data-talk]').first().waitFor({ timeout: 60_000 });
-      if (!(await p.locator("[data-talk]").count())) await p.locator('[data-start="join-live"], [data-start="carry"]').first().click();
+      await p.locator('[data-start="join-live"], [data-talk]').first().waitFor({ timeout: 60_000 });
+      if (!(await p.locator("[data-talk]").count())) await along.start(p);
       await p.locator("[data-talk]").waitFor({ timeout: 60_000 });
       await wait(4000);
     }
@@ -588,7 +590,7 @@ async function game() {
     await cut(p);
     await wait(700);
     check((await edge(p)) === "No signal. Taps still count", "game 1: the edge says there's no signal", await edge(p));
-    check(!/Live/.test(await p.locator("[data-sport-clock]").innerText()), "game: the header isn't live", await p.locator("[data-sport-clock]").innerText());
+    check(!/Live/.test(await p.locator("[data-sport-live-top]").innerText()), "game: the header isn't live", await p.locator("[data-sport-live-top]").innerText());
     await tapped();
     const plate = await until(async () => /No signal\. It.ll count/.test(await p.locator("[data-mid-ask]").first().innerText().catch(() => "")), 8000, 100);
     check(plate, "game 1: the plate says it'll count", await p.locator("[data-mid-ask]").first().innerText().catch(() => ""));

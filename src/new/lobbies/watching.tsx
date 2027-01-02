@@ -9,6 +9,7 @@ import { step } from "@/lib/step";
 import type { LobbyRead } from "@/lib/server/show-lobbies";
 import { useNav } from "../nav";
 import { toast } from "../ui/toast";
+import { With } from "../watch/parts";
 import { Yellow } from "./parts";
 import { Shot } from "./pick";
 import { finished, hereIn, hiddenLines, takeDown, useAct, useLobby } from "./read";
@@ -108,13 +109,12 @@ export function useLobbyWatch(l: FromLobby | null, seasonId: string, episode: nu
   return {
     hidden,
     down: l ? down : null,
-    left: here > 0 ? (
-      <span data-lobby-here={here} className="flex items-center gap-1.5 text-detail font-bold">
-        <i aria-hidden className="size-2 rounded-full bg-live" />
-        <b className="type-num text-num-row leading-none">{here.toLocaleString("en-US")}</b>
-        watching
+    /** How many are on it, under what's on. */
+    by: (
+      <span data-lobby-here={here} className="block self-stretch">
+        <With who={[]} words={[here > 1 ? `${here.toLocaleString("en-US")} watching` : "Just you"]} />
       </span>
-    ) : null,
+    ),
     foot: data ? <Yours l={data} /> : null,
     over: (
       <div data-lobby-over className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">

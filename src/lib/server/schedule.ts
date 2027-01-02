@@ -1,4 +1,5 @@
 import * as Air from "@/lib/game/air-schedule.js";
+import { airingLengths, showAlone } from "@/lib/game/airing-length";
 import { dayBegun, dayNoon, dayOf, dayOnly, dayStart, dropNoHour, saysNoHour, seenFrom } from "@/lib/game/day-only";
 import { once } from "./request-once";
 import { finalResultsAt } from "@/lib/game/final-results.js";
@@ -23,6 +24,8 @@ export interface ScheduledEpisode {
   said: boolean;
   /** How long it runs: research's figure for this episode, else the season's episode length (0066). */
   runtimeMin: number | null;
+  /** How long the show is without its ads, where that's known (airing-length.ts). */
+  showMin?: number;
   title: string | null;
   note: string | null;
 }
@@ -59,7 +62,7 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
   const { rows } = await ask(
     pool,
     `SELECT ss.id, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date, to_char(ss.air_time, 'HH24:MI') AS air_time, ss.air_tz,
-            ss.release, ss.drop_at, ss.episode_count, ss.episode_minutes, ss.status, sad.air_dates, sad.runtimes, (SELECT s.kind FROM shows s WHERE s.id = ss.show_id) AS kind,
+            ss.release, ss.drop_at, ss.episode_count, ss.episode_minutes, ss.status, sad.air_dates, sad.runtimes, (SELECT s.kind FROM shows s WHERE s.id = ss.show_id) AS kind, (SELECT s.listing->>'network' FROM shows s WHERE s.id = ss.show_id) AS network,
             (SELECT jsonb_object_agg(se.number::text, jsonb_build_object('title', se.title, 'note', se.note))
                FROM season_episodes se WHERE se.season_id = ss.id AND (se.title IS NOT NULL OR se.note IS NOT NULL)) AS extra,
             (SELECT jsonb_object_agg(e->>'number', e->>'title')
@@ -105,6 +108,10 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
         }
       }
     }
+    const listed = Array.from({ length: Math.min(last, MAX_EPISODES) }, (_, i) => (Number.isInteger(runtimes[i + 1]) ? runtimes[i + 1] : ((r.episode_minutes as number | null) ?? null)));
+    // (Some are listed without their ads: airing-length.ts. All at once, or a game, and there's no usual night.)
+    const once = r.release === "binge" || r.kind === "sport";
+    const aired = once ? listed : airingLengths(listed, r.network as string | null);
     const episodes: ScheduledEpisode[] = [];
     for (let n = 1; n <= Math.min(last, MAX_EPISODES); n++) {
       const at = airAt(n);
@@ -115,7 +122,8 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
         airAt: at ? at.toISOString() : null,
         ...(locks ? { locksAt: locks.toISOString() } : {}),
         said: dates[n] != null || r.release === "binge",
-        runtimeMin: Number.isInteger(runtimes[n]) ? runtimes[n] : ((r.episode_minutes as number | null) ?? null),
+        runtimeMin: aired[n - 1],
+        ...((min) => (min ? { showMin: min } : {}))(once ? null : showAlone(listed[n - 1], aired[n - 1], r.network as string | null)),
         title: extra[n]?.title ?? wikiTitles[n] ?? null,
         note: extra[n]?.note ?? null,
       });

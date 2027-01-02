@@ -38,12 +38,15 @@ const Ways = require("./game-ways");
 const Home = require("./home-ways");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const tv = require("./sport-where");
 const live = require("./sport-live-fixture");
+const listen = require("./listen");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
 const { opened } = jiti("../../src/lib/sports/call-prompt.ts");
 const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
 const { windowOpenedAt } = jiti("../../src/lib/sports/window.ts");
 const { sportOf } = jiti("../../src/lib/sports/index.ts");
+const { SEND_MS } = jiti("../../src/lib/sports/late.ts");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
@@ -59,8 +62,7 @@ const check = (ok, what, detail = "") => {
   if (!ok) failed++;
   console.log(`${ok ? "PASS" : "FAIL"}  ${what}${!ok && detail !== "" ? `  (${typeof detail === "string" ? detail : JSON.stringify(detail)})` : ""}`);
 };
-/** Home's Games, both ways in: the page its button opens (your games in a row, over the wall: a show's, so never read) and the sheet under it of what
- *  else is on; then the whole sheet of your games, a sport's matchups in it, over Home (?page=break). The sheet is left up. */
+/** Home's Games, both ways in: the page its button opens (your games in a row, over the wall: a show's, so never read); then the whole sheet of your games, a sport's matchups in it, over Home (?page=break). The sheet is left up. */
 async function gamesOf(b, settle) {
   const p = b.page;
   const said = async (sel) => (await p.locator(sel).last().innerText({ timeout: 2000 }).catch(() => "")).replace(/\s*\n+\s*/g, " · ");
@@ -68,13 +70,11 @@ async function gamesOf(b, settle) {
   await p.getByRole("button", { name: /^Games/ }).first().click();
   await p.locator("[data-games-page]").waitFor({ timeout: 90_000 }); // (a dev server may still be making the page)
   await settle();
-  const yours = await said("[data-games-yours]");
-  // (The page's own sheet of what else is on went with the old page, 2026-12-25: what's on it now is on the page.)
-  const others = await said("[data-games-page]");
+  const yours = await said("[data-games-page] [data-your-games]");
   await p.goto(`${BASE}/home?page=break`, { waitUntil: "load" });
   await sheet();
   await settle();
-  return { page: `${yours} | ${others}`, sheet: await said("[role=dialog]") };
+  return { page: yours, sheet: await said("[role=dialog]") };
 }
 /** Where two texts part, for a line that says so. */
 const apart = (a, b) => {
@@ -202,6 +202,7 @@ async function drafted(pool, w, d, jordan) {
     const squares = (await alex.call("GET", `/api/seasons/${world.seasonId}/games`)).body.games?.find((g) => g.squares)?.leagueId ?? null;
     const phone = async (who, base = BASE) => {
       const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, headers: world.headers, motion: "off" });
+      b.page.setDefaultNavigationTimeout(120_000); // (the dev server builds a page the first time it is asked for)
       phones.push(b);
       b.base = base;
       return b;
@@ -281,7 +282,7 @@ async function drafted(pool, w, d, jordan) {
       const from = world.replay.at();
       const before = await screens(b, "1-live");
       await p.goto(watch(b), { waitUntil: "load" });
-      await p.locator('[data-watch-other="live"]').click({ timeout: 40_000 });
+      await tv.start(p, "live");
       await p.locator('[data-sport-clock="live"]').waitFor({ timeout: 20_000 });
       await p.waitForTimeout(3000);
       const now = scoreAt(world.replay.at());
@@ -292,10 +293,7 @@ async function drafted(pool, w, d, jordan) {
       await goHome(other);
       await other.quiet(900, 20_000);
       // Behind: the clock on his screen is the 1st quarter's 9:00.
-      await p.locator("[data-sport-sync]").click();
-      await p.locator('[data-sport-period="1"]').click();
-      await p.locator("[data-sport-clock-input]").pressSequentially("900");
-      await p.locator("[data-sport-clock-set]").click();
+      await tv.set(p, { part: "Q1", clock: "9:00" });
       await p.locator('[data-sport-clock="synced"]').waitFor({ timeout: 10_000 });
       check(await until(async () => (await placeOf(alexId))?.place?.mode === "synced"), "behind: his account has the place", await placeOf(alexId));
       const there = scoreAt(Number(await p.locator("[data-sport-live-top]").getAttribute("data-sport-moment")));
@@ -319,12 +317,8 @@ async function drafted(pool, w, d, jordan) {
       }
       // Live again: everything's back.
       await p.goto(watch(b), { waitUntil: "load" });
-      await p.locator("[data-sport-sync]").click({ timeout: 40_000 });
-      // The sheet's own rise first: a tap on it as it comes up does nothing, by design.
-      await p.waitForTimeout(1200);
-      await p.locator("[data-sport-live]").click();
-      await p.waitForTimeout(800);
-      if (await p.locator("[data-sport-live-go]").waitFor({ timeout: 2000 }).then(() => true, () => false)) await p.locator("[data-sport-live-go]").click();
+      await p.locator("[data-sport-sync], [data-set]").first().waitFor({ timeout: 40_000 });
+      await tv.set(p, "live");
       await p.locator('[data-sport-clock="live"]').waitFor({ timeout: 10_000 });
       await p.waitForTimeout(2500);
       const from2 = world.replay.at();
@@ -338,7 +332,9 @@ async function drafted(pool, w, d, jordan) {
       const c = await phone("alex");
       await goHome(c);
       await c.page.goto(watch(c), { waitUntil: "load" });
-      await c.page.locator('[data-play="watch-from"]').click({ timeout: 40_000 });
+      // (It's on now, so "I'm watching live" is what's chosen till he says.)
+      await c.page.locator('[data-copy="ads"]').click({ timeout: 40_000 });
+      await c.page.locator('[data-play="watch-from"]').click();
       await until(async () => (await placeOf(alexId))?.place?.mode === "synced");
       const first = (await placeOf(alexId))?.place;
       check(first?.mode === "synced" && !first.seen, "behind from the start, never live: nothing's closed to him", first);
@@ -373,8 +369,8 @@ async function drafted(pool, w, d, jordan) {
       const b = await phone("sam");
       const p = b.page;
       await p.goto(watch(b), { waitUntil: "load" });
-      await p.locator('[data-watch-other="live"]').click({ timeout: 40_000 });
-      await p.locator("[data-watch-show]").click();
+      await p.locator('[data-copy="live"]').click({ timeout: 40_000 });
+      await p.locator('[data-play="watch-from"]').click();
       // His game at his own pace asks first: showing it counts it as watched there.
       const asks = await p.locator("[data-show-ask-show]").waitFor({ timeout: 15_000 }).then(() => true, () => false);
       check(asks, "holder: jumping to live asks first, for the game at his own pace");
@@ -386,17 +382,13 @@ async function drafted(pool, w, d, jordan) {
       const now = scoreAt(world.replay.at());
       await goHome(other);
       check(await until(async () => says(await onHome(other), now)), `holder: his other phone says ${now.join(" to ")} too`, await onHome(other));
-      // (For half a minute after the play that shuts it reaches the server, one from somebody live is in time: lib/sports/late.ts.)
-      await p.waitForTimeout(50_000);
+      // (A tap's given a little while to get here after the play that closes it has: late.ts SEND_MS.)
+      await p.waitForTimeout(SEND_MS + 4_000);
       const closed = await call(null);
       check(closed.status === 409, "holder: live, the couch's call on the drive that's begun is closed to him", [closed.status, closed.body?.error]);
 
       // Behind: the 1st quarter's 9:00.
-      await p.locator("[data-sport-sync]").click();
-      await p.waitForTimeout(1200);
-      await p.locator('[data-sport-period="1"]').click();
-      await p.locator("[data-sport-clock-input]").pressSequentially("900");
-      await p.locator("[data-sport-clock-set]").click();
+      await tv.set(p, { part: "Q1", clock: "9:00" });
       await p.locator('[data-sport-clock="synced"]').waitFor({ timeout: 10_000 });
       check(await until(async () => !(await shownBy(samId)) && (await placeOf(samId))?.place?.mode === "synced"), "holder: behind, his account holds the score again", (await placeOf(samId))?.place);
       const turned = (await placeOf(samId)).place;
@@ -454,7 +446,7 @@ async function drafted(pool, w, d, jordan) {
         const PLATE = "[data-mid-plate] [data-mid-ask], [data-mid-row] [data-mid-ask]";
         await at(told.at - 4000);
         const asked = await p.locator(PLATE).first().waitFor({ timeout: 22_000 }).then(() => true, () => false);
-        check(!asked, "holder: at that break again, the app doesn't ask it");
+        check(!asked, "holder: at that break again, the app doesn't ask it", [told.text, turned.seen, await p.evaluate((e) => localStorage.getItem(`gys-sport-left:${e}`), E), (await placeOf(samId))?.place]);
         await p.screenshot({ path: path.join(OUT, "7-holder-told-break.png") });
         await at(later.at - 4000);
         const asks2 = await p.locator(PLATE).first().waitFor({ timeout: 45_000 }).then(() => true, () => false);
@@ -465,18 +457,15 @@ async function drafted(pool, w, d, jordan) {
         check(!(await shownBy(samId)), "holder: nothing shown by any of it");
       }
       // Live again: asked, as the first time, and it's all back.
-      await p.locator("[data-sport-sync]").click({ timeout: 40_000 });
-      await p.waitForTimeout(1200);
-      await p.locator("[data-sport-live]").click();
-      await p.waitForTimeout(800);
-      if (await p.locator("[data-sport-live-go]").waitFor({ timeout: 2000 }).then(() => true, () => false)) await p.locator("[data-sport-live-go]").click();
+      await p.locator("[data-sport-sync], [data-set]").first().waitFor({ timeout: 40_000 });
+      await tv.set(p, "live");
       await p.locator('[data-sport-clock="live"]').waitFor({ timeout: 10_000 });
       check(await until(() => shownBy(samId)), "holder: live again, shown to his account again");
       const back = await screens(b, "8-holder-live-again");
       const now2 = scoreAt(world.replay.at());
-      // (Home asks for the day's scores once a minute, so the last it heard can be the one before.)
+      // (Home asks for the day's scores once a minute, and our server keeps a day's three while a game's on: the last it heard can be that old.)
       await goHome(b);
-      const heard = await until(async () => says(await onHome(b), scoreAt(world.replay.at())), 100_000);
+      const heard = await until(async () => says(await onHome(b), scoreAt(world.replay.at())), 260_000);
       check(heard && says(back.card, now2), `holder: and back on the cards (${now2.join(" to ")})`, [await onHome(b), back.card.slice(0, 120)]);
       check(b.errors.filter((e) => !/409|400/.test(e)).length === 0, "holder: no page errors", b.errors.slice(0, 3));
       await other.close();
@@ -490,7 +479,9 @@ async function drafted(pool, w, d, jordan) {
       await sam.call("POST", "/api/sports/shown", { league: L, event: E });
       const c = await phone("sam");
       await c.page.goto(watch(c), { waitUntil: "load" });
-      await c.page.locator('[data-play="watch-from"]').click({ timeout: 40_000 });
+      // (It's on now, so "I'm watching live" is what's chosen till he says.)
+      await c.page.locator('[data-copy="ads"]').click({ timeout: 40_000 });
+      await c.page.locator('[data-play="watch-from"]').click();
       check(await until(async () => !(await shownBy(samId)) && (await placeOf(samId))?.place?.mode === "synced"), "asked from a card, then watched from the start: held again", (await placeOf(samId))?.place);
       check((await placeOf(samId))?.place?.seen > Date.now() - 2 * MIN, "asked: all of it so far stays told", (await placeOf(samId))?.place);
       check(await until(() => c.page.evaluate((e) => (JSON.parse(localStorage.getItem(`gys-sport-left:${e}`) ?? "{}").seen ?? 0) > 0, E)), "asked: which his phone knows too");
@@ -538,18 +529,19 @@ async function drafted(pool, w, d, jordan) {
       // app brought back up with it still there, and another phone of his opened straight to it.
       const at = world.first + 60 * MIN;
       world.replay.set(world.last + 40 * MIN);
-      const kept = (x, wall) => x?.place?.wall === wall && x?.place?.moment === at;
+      // (While it's asked, their clock's stopped where they left it, on every page and phone of theirs.)
+      const kept = (x) => Math.abs((x?.place?.moment ?? 0) - at) < 1000;
       const leave = async (wall) => {
         await fresh(alexId);
         await alex.call("POST", "/api/sports/places", { game: E, league: L, place: { wall, moment: at, words: "Q2 6:10", mode: "synced", running: true }, clock: { mode: "synced", at, wall, running: true } });
       };
-      const asking = async (p, how, wall) => {
-        const asked = await p.locator("[data-welcome-back]").waitFor({ timeout: 40_000 }).then(() => true, () => false);
-        check(asked, `welcome, ${how}: Welcome back asks where he is`);
+      const asking = async (p, how) => {
+        const asked = await p.locator("[data-away]").waitFor({ timeout: 40_000 }).then(() => true, () => false);
+        check(asked, `welcome, ${how}: all of it's covered, and it asks where he is`);
         await p.waitForTimeout(3500);
         await p.screenshot({ path: path.join(OUT, `4-welcome-${how.replace(/\W+/g, "-")}.png`) });
         const x = await placeOf(alexId);
-        check(kept(x, wall), `welcome, ${how}: while it asks, his place stays where he left it`, x?.place ?? "forgotten");
+        check(kept(x), `welcome, ${how}: while it asks, his place stays where he left it`, x?.place ?? "forgotten");
         check(!(await shownBy(alexId)), `welcome, ${how}: and the game isn't counted as shown`);
       };
       const wall = Date.now() - 150 * MIN;
@@ -559,19 +551,19 @@ async function drafted(pool, w, d, jordan) {
       await p.goto(`${BASE}/home`, { waitUntil: "load" });
       await until(() => p.evaluate((e) => !!localStorage.getItem(`gys-sport-left:${e}`), E));
       await p.goto(watch(b), { waitUntil: "load" });
-      await asking(p, "opened again", wall);
+      await asking(p, "opened again");
       // Left with it still asking: the same.
       await p.goto(`${BASE}/home`, { waitUntil: "load" });
       await b.quiet(900, 20_000);
-      check(kept(await placeOf(alexId), wall) && !(await shownBy(alexId)), "welcome, opened again: left without an answer, the same", (await placeOf(alexId))?.place ?? "forgotten");
+      check(kept(await placeOf(alexId)) && !(await shownBy(alexId)), "welcome, opened again: left without an answer, the same", (await placeOf(alexId))?.place ?? "forgotten");
       await p.goto(watch(b), { waitUntil: "load" });
-      // As a person would, once it's been there a moment: a tap within a third of a second of something being drawn does nothing (kept-reads.tsx onTap).
-      await p.locator('[data-play="welcome-back"]').waitFor({ timeout: 40_000 });
+      // As a person would, once it's been there a moment: a tap within a third of a second of something being drawn does nothing (kept-reads.tsx onTap). Opened again, it's stopped where he left it.
+      await p.locator("[data-watch-along] [data-back-to], [data-watch-along] [data-go]").first().waitFor({ timeout: 40_000 });
       await b.quiet(600, 15_000);
       await p.waitForTimeout(800);
-      await p.locator('[data-play="welcome-back"]').click();
+      await p.locator("[data-watch-along] [data-back-to], [data-watch-along] [data-go]").first().click();
       const goesOn = await until(async () => ((x) => !!x && x.place.wall > wall + MIN && Math.abs(x.place.moment - at) < 2 * MIN)(await placeOf(alexId)), 15_000);
-      check(goesOn, "welcome: Back where you left off goes on from there", (await placeOf(alexId))?.place ?? "forgotten");
+      check(goesOn, "welcome: back to where he left off goes on from there", (await placeOf(alexId))?.place ?? "forgotten");
       check(!(await shownBy(alexId)), "welcome: still nothing shown");
       check(b.errors.length === 0, "welcome: no page errors", b.errors.slice(0, 3));
       await b.close();
@@ -580,7 +572,7 @@ async function drafted(pool, w, d, jordan) {
       await leave(wall);
       const n = await phone("alex");
       await n.page.goto(watch(n), { waitUntil: "load" });
-      await asking(n.page, "another phone", wall);
+      await asking(n.page, "another phone");
       await n.close();
 
       // The app put down with the watch along up (the page hidden, its timers stopped), and brought back 40 minutes on. The phone's time is the
@@ -611,11 +603,11 @@ async function drafted(pool, w, d, jordan) {
       await q.clock.setSystemTime(Date.now());
       await hide(false);
       for (let i = 0; i < 8; i++) await run(1000);
-      const up = await q.locator("[data-welcome-back]").waitFor({ timeout: 10_000 }).then(() => true, () => false);
-      check(up, "welcome, brought back up: Welcome back asks where he is");
+      const up = await q.locator("[data-away]").waitFor({ timeout: 10_000 }).then(() => true, () => false);
+      check(up, "welcome, brought back up: covered, and it asks where he is");
       await q.screenshot({ path: path.join(OUT, "4-welcome-brought-back-up.png") });
       const after = (await placeOf(alexId))?.place;
-      check(!!after && !!put && after.wall === put.wall && after.moment === put.moment, "welcome, brought back up: while it asks, his place stays where he left it", after ?? "forgotten");
+      check(!!after && !!put && Math.abs(after.moment - put.moment) < 2000, "welcome, brought back up: while it asks, his place stays where he left it", after ?? "forgotten");
       check(!(await shownBy(alexId)), "welcome, brought back up: and the game isn't counted as shown");
       await c.close();
     }
@@ -654,15 +646,15 @@ async function drafted(pool, w, d, jordan) {
       });
       // (The dev server's own socket too: the page waits on it before it draws.)
       line.on("upgrade", (req, socket, head) => {
-        const up = net.connect(Number(new URL(BASE).port || 80), "localhost", () => {
+        const up = net.connect(Number(new URL(BASE).port || 80), new URL(BASE).hostname, () => {
           up.write(`${req.method} ${req.url} HTTP/1.1\r\n${Object.entries({ ...req.headers, host: new URL(BASE).host }).map(([k, v]) => `${k}: ${v}`).join("\r\n")}\r\n\r\n`);
           up.write(head);
           socket.pipe(up).pipe(socket);
         });
         for (const [a, b] of [[up, socket], [socket, up]]) a.on("error", () => b.destroy());
       });
-      await new Promise((r) => line.listen(0, r));
-      const slow = `http://localhost:${line.address().port}`;
+      // (By the app's own host: who he's signed in as goes by it, and not by the port.)
+      const slow = `http://${new URL(BASE).hostname}:${await listen(line)}`;
       const reach = async (name, close) => {
         await fresh(samId);
         world.replay.set(world.last + 40 * MIN);
@@ -674,7 +666,7 @@ async function drafted(pool, w, d, jordan) {
         await p.evaluate(([k, c]) => localStorage.setItem(k, JSON.stringify(c)), [`gys-sport-clock:${L}:${E}`, { mode: "synced", at: world.last - 25_000, wall: Date.now(), running: true }]);
         await p.goto(watch(b), { waitUntil: "load" });
         await p.locator('[data-sport-clock="synced"]').waitFor({ timeout: 40_000 });
-        const reached = await p.waitForFunction(() => /Final/.test(document.querySelector("[data-sport-where]")?.textContent ?? ""), null, { timeout: 90_000, polling: 50 }).then(() => true, () => false);
+        const reached = await p.waitForFunction(() => !!document.querySelector("[data-ended]"), null, { timeout: 90_000, polling: 50 }).then(() => true, () => false);
         await p.waitForTimeout(700);
         await p.screenshot({ path: path.join(OUT, `5-${name}.png`) }).catch(() => {});
         if (close) await p.close();

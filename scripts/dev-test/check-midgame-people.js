@@ -94,11 +94,11 @@ const text = (p, sel) => p.locator(sel).first().textContent({ timeout: 2500 }).t
 const there = (p, sel, timeout) => p.locator(sel).first().waitFor({ timeout }).then(() => true, () => false);
 const goes = (p, sel, timeout) => p.locator(sel).first().waitFor({ state: "detached", timeout }).then(() => true, () => false);
 const shot = (p, name) => p.screenshot({ path: path.join(OUT, `${name}.png`) });
-/** The phones' own clocks, moved with the replay's: someone who opens a live game is asked by how long ago its break was. */
+/** The phones' own clocks, moved with the replay's: someone who opens a live game is asked by how long ago its break was. (And touched as they are: twenty minutes with nobody's thumb on it covers everything.) */
 async function toMoment(w, at) {
   w.replay.set(at);
   w.skew = at - Date.now();
-  for (const b of browsers) await b.page.evaluate((k) => (localStorage.setItem("zt-skew", String(k)), (window.__skew = k)), w.skew).catch(() => {});
+  for (const b of browsers) await b.page.evaluate((k) => (localStorage.setItem("zt-skew", String(k)), (window.__skew = k), window.dispatchEvent(new PointerEvent("pointerdown"))), w.skew).catch(() => {});
 }
 /** Before a kickoff a phone looks again as it's due, and it's the game's clock that's jumped here, not the phone's wait: past the one that's asked before it, they're opened again. */
 async function begun(w, plan, n, phones) {

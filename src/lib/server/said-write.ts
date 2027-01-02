@@ -71,12 +71,12 @@ export async function writeLine(db: Queryable, l: NewLine): Promise<WrittenLine>
   const s = l.sport;
   const { rows } = await db.query(
     `INSERT INTO chat_messages (couch_id, season_id, user_id, author_name, type, text, gif, author_seen, episode, at_ms, said_in,
-                                sports_league, sports_event, sports_event_at, sports_event_name, sports_moment, sports_call, copy_ms, aired_ms)
-     VALUES ($1, $2, $3, $4, 'message', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+                                sports_league, sports_event, sports_event_at, sports_event_name, sports_moment, sports_call, copy_ms, aired_ms, late_ms, show_ms)
+     VALUES ($1, $2, $3, $4, 'message', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
      RETURNING id, user_id, author_name, type, text, gif, created_at, edited_at, at_ms, sports_event, sports_event_at, sports_event_name, sports_moment, sports_call`,
     [
       l.couchId, l.seasonId ?? null, l.user.id, personName(l.user), l.text, l.gif ? JSON.stringify(l.gif) : null, mark, l.episode, l.atMs ?? null, l.saidIn,
-      s?.league ?? null, s?.event ?? null, s?.eventAt ?? null, s?.eventName ?? null, s?.moment ?? null, s?.call ?? null, l.kept?.copy ?? null, l.kept?.aired ?? null,
+      s?.league ?? null, s?.event ?? null, s?.eventAt ?? null, s?.eventName ?? null, s?.moment ?? null, s?.call ?? null, l.kept?.copy ?? null, l.kept?.aired ?? null, l.kept?.late ?? null, l.kept?.show ?? null,
     ]
   );
   return rows[0] as WrittenLine;

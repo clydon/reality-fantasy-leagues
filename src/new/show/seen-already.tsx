@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { epName } from "@/lib/game/show-words";
 import { knownMark } from "../couch/where";
 import type { ShowData } from "../screens/show-space";
 import { paceReveal, usePaceReveal } from "./pace-plate";
@@ -53,11 +52,11 @@ export function usePassedStart(season: string | null, n: number | null, open: bo
   return back;
 }
 
-/** "I've already seen Episode 5" on episode `n`'s start screen: what it runs, and `upTo` with several out; null where Tonight can't say it
+/** "I've already seen Episode 5" on episode `n`'s start screen: what it runs (with several out, the ask says they've seen more than that one); null where Tonight can't say it
  *  either (still to air, on now, its results not in yet on a show you play, seen already). `node` holds the asks. */
 export function useSeenAlready(show: ShowData, n: number, onClose: () => void) {
   const openReveal = useOpenReveal();
-  const [guard, setGuard] = useState<"one" | "pick" | null>(null);
+  const [guard, setGuard] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const season = show.header?.seasonId ?? "";
   const up = upNextEpisode(show);
@@ -73,33 +72,14 @@ export function useSeenAlready(show: ShowData, n: number, onClose: () => void) {
   };
   const can = !show.readOnly && next === n;
   return {
-    one: !can ? null : pace ? paced.start : behind ? () => setGuard("one") : () => setConfirm(true),
-    upTo: can && behind && latest > n ? () => setGuard("pick") : null,
+    one: !can ? null : pace ? paced.start : behind ? () => setGuard(true) : () => setConfirm(true),
     busy: paced.busy,
     node: season ? (
       <>
-        {behind && <StepGuard open={guard != null} onOpenChange={(o) => !o && setGuard(null)} show={show} seasonId={season} seen={seen!} latest={latest} play={up!.play} onReveal={reveal} picker={guard === "pick"} />}
+        {behind && <StepGuard open={guard} onOpenChange={setGuard} show={show} seasonId={season} seen={seen!} latest={latest} play={up!.play} onReveal={reveal} />}
         {paced.node}
         {up && !behind && <WatchedSheet open={confirm} onOpenChange={setConfirm} show={show} seasonId={season} n={up.n} play={up.play} onReveal={() => reveal(up.n)} />}
       </>
     ) : null,
   };
-}
-
-/** The button, right under the way in and as big: outlined, by the episode's name. Up to a later one beside it with several out. */
-export function SeenAlready({ show, n, seen }: { show: ShowData; n: number; seen: ReturnType<typeof useSeenAlready> }) {
-  if (!seen.one) return null;
-  const btn = "nd-press min-h-[52px] px-3 py-1.5 text-center leading-tight type-button disabled:opacity-60";
-  return (
-    <div role="group" aria-label={`Seen ${epName(show.words, n)} already?`} className="mt-2.5 flex divide-x divide-edge overflow-hidden rounded-[3px] outline-[1.5px] -outline-offset-[1.5px] outline-edge">
-      <button type="button" data-start="seen" disabled={seen.busy} onClick={seen.one} className={`${btn} min-w-0 flex-1`}>
-        I&rsquo;ve already seen {epName(show.words, n)}
-      </button>
-      {seen.upTo && (
-        <button type="button" data-start="seen-upto" aria-label="I've seen up to a later one" disabled={seen.busy} onClick={seen.upTo} className={`${btn} flex-none`}>
-          Up to&hellip;
-        </button>
-      )}
-    </div>
-  );
 }

@@ -127,22 +127,31 @@ export function parseRuntime(s: string): number | null {
 export interface Clock {
   at: number;
   since: number | null;
+  /** A second of the night, on it (tv-clock.ts): none kept, and it's one. */
+  pace?: number;
 }
 
 export function clockAt(c: Clock, now: number): number {
-  return Math.min(MAX_RUNTIME_MS, c.since === null ? c.at : c.at + Math.max(0, now - c.since));
+  return Math.min(MAX_RUNTIME_MS, c.since === null ? c.at : c.at + Math.round(Math.max(0, now - c.since) * (c.pace ?? 1)));
 }
 
 /** The place everything that comes by the clock is read, said and scored at. Past the end of somebody's own copy (`lengthMs`) that's past the end of the airing too
  *  (`slotMs`): a copy without the ads ends sooner, and what was timed to the show's last minutes has reached them all the same. */
 export const placeAt = (at: number, lengthMs: number, slotMs: number): number => (at >= lengthMs ? at + Math.max(0, slotMs - lengthMs) : at);
 
-export const runClock = (c: Clock, now: number): Clock => (c.since === null ? { at: c.at, since: now } : c);
-export const stopClock = (c: Clock, now: number): Clock => ({ at: clockAt(c, now), since: null });
+export const runClock = (c: Clock, now: number): Clock => (c.since === null ? { ...c, since: now } : c);
+export const stopClock = (c: Clock, now: number): Clock => ({ ...c, at: clockAt(c, now), since: null });
+/** At another pace from now on. */
+export const paceClock = (c: Clock, now: number, pace: number): Clock => ({ at: clockAt(c, now), since: c.since === null ? null : now, ...(pace !== 1 && { pace }) });
+/** When it went out, as a read of its thread last said, and when that read came in. */
+export type AirSaid = { at: number; of: number };
+/** ...and another read's word on it: the later of the two holds. The reads are kept by the time they were asked around, which is itself worked out from this, so after the time's been corrected two of
+ *  them can each send a phone back to the other; an older one never does. */
+export const airSaid = (was: AirSaid | null, at: number | null | undefined, of: number): AirSaid | null => (at == null || at === was?.at || (was && of <= was.of) ? was : { at, of });
 /** Moved by `byMs` (−10 s, +10 s) or set to `toMs`, running on if it was. */
 export const moveClock = (c: Clock, now: number, to: { byMs: number } | { toMs: number }): Clock => {
   const at = Math.min(MAX_RUNTIME_MS, Math.max(0, "toMs" in to ? to.toMs : clockAt(c, now) + to.byMs));
-  return { at, since: c.since === null ? null : now };
+  return { ...c, at, since: c.since === null ? null : now };
 };
 
 /**
@@ -170,6 +179,8 @@ export const undoLockFor = (o: { mark: number | null; episode: number; unseen: b
 export const PRESENT_MS = 45_000;
 /** Not heard from for longer than that and never closed it: they've dropped off, and the couch is told so for this long. */
 export const GONE_MS = 5 * 60_000;
+/** Longer than that, for an evening: they're away, since the minute they were last heard from at. */
+export const AWAY_FOR_MS = 3 * 3600_000;
 /** A running watch along's poll is its heartbeat; a paused one (or in an ad break) says it's still open this often... */
 export const BEAT_MS = 20_000;
 /** ...for this long after it stopped, then it drops out of who's on now until its clock runs again. */
@@ -187,12 +198,6 @@ export const NIGHT_ALONE_MS = 15_000;
 export const NIGHT_READ_MS = 60_000;
 /** Who's on rides along with the ask this often (someone's heartbeat running out moves no version). */
 export const NIGHT_ON_MS = 30_000;
-/**
- * About how much of a live airing is the show itself (US TV runs 13 to 18 minutes of ads an hour): joining the live airing with
- * nobody on the couch to follow starts the clock this share of the way from airtime, a little behind the show rather than ahead of
- * it. Behind is safe (what the couch said only comes later); ahead would bring their reactions before the moment.
- */
-export const LIVE_SHOW_SHARE = 0.7;
 
 // ---------- a copy without the ads (2026-12-16) ----------
 // Reddit's comments are stamped with the broadcast's time, ads and all. Someone on a copy without the ads is that much further into
@@ -214,18 +219,65 @@ const stretches = (slotMs: number, copyMs: number | null): copyMs is number => c
  *  our guess: called over too soon it's wrong, a little late it isn't. */
 export const lengthOn = (slotMs: number, typedMs: number | null): number => (typedMs != null && !copyTooShort(typedMs, slotMs) ? typedMs : slotMs);
 
+// What the crowd says is held back by less than what friends do (holdMs): what's written in a break is about what came before it, so it's early only when it's of the show they haven't seen, and typing it
+// took somebody most of a minute. Five and a half minutes, and a minute more on a long night, leaves over a minute of the show early in under 1 episode in 100 (scripts/dev-test/ads-hold.js).
+const crowdHoldMs = (slotMs: number) => (slotMs > 90 * 60_000 ? 6.5 : 5.5) * 60_000;
+// And near the end there's less to guess: what's left of theirs says how much of the ads has to have gone by. A hold alone kept everybody seven minutes short as it ended, and what the crowd said of who'd been
+// voted out never came at all. How a night ends is measured (277 of Survivor's, January 2027, and two of them timed by hand against their threads): somebody's out with two minutes of it left, a last break of one
+// to three minutes comes half a minute after, and then the goodbyes, under a minute of them. So with more than a minute left that break can still be to come, and it's the one that matters most: counted as gone
+// by, the crowd names who it is before they've seen it. It names them most of a minute after. Before that, no more than a long break to every five minutes. Only of a length that's known: a guess doesn't know where the end is.
+const [GOODBYES, LAST, NO_OTHER, APART, LONGEST, SPARE, STEP] = [60_000, 3 * 60_000, 4 * 60_000, 5 * 60_000, 4.5 * 60_000, 60_000, 30_000];
+/** A length's in whole minutes, and there can be most of another one after it ("1:04" of 1:04:43). */
+const AND_SOME = 40_000;
+/** How long theirs is, as it's reckoned with: that, or our guess as it stands. */
+const longOf = (slotMs: number, copyMs: number): number => (copyMs === guessCopyMs(slotMs) ? copyMs : Math.min(slotMs, copyMs + AND_SOME));
+/** The ads still to come with `left` of the show to go, at the most. (Half a minute over each step, so what comes with it comes quickly and not all at once.) */
+function adsToCome(left: number): number {
+  const over = (x: number) => Math.min(1, Math.max(0, x) / STEP);
+  const many = Math.max(0, left - GOODBYES - NO_OTHER) / APART, whole = Math.floor(many);
+  return SPARE + (LAST - SPARE) * over(left - GOODBYES) + (whole + over((many - whole) * APART)) * LONGEST;
+}
+
+/** What they've told us of the ads by Too late? (tv-clock.ts): at this minute of theirs, at least this many had been by (ms). */
+export interface AdsBy {
+  at: number;
+  ads: number;
+}
+/** From there on that many are behind them, and the rest are spread over what's left of it, held back again: there can be a quarter of an hour to the next break. As safe as the whole hold is (ads-hold.js): what they gave,
+ *  kept whole for the rest of the evening, was over a minute early in half of them. */
+const restHoldMs = (slotMs: number) => crowdHoldMs(slotMs) - (slotMs > 90 * 60_000 ? 1 : 2) * 60_000;
+/** The rest of them, to a minute of what's left of it. */
+const restOf = (slotMs: number, copyMs: number, by: AdsBy) => Math.max(0, slotMs - copyMs - by.ads) / Math.max(1, copyMs - by.at);
+
 /** How far into the broadcast (ads and all) someone `at` ms into their copy surely is; `copyMs` null: their copy has the ads. */
-export function broadcastAt(at: number, slotMs: number, copyMs: number | null): number {
-  return stretches(slotMs, copyMs) ? Math.max(at, Math.floor((at * slotMs) / copyMs - holdMs(slotMs))) : at;
+export function broadcastAt(at: number, slotMs: number, copyMs: number | null, by: AdsBy | null = null): number {
+  if (!stretches(slotMs, copyMs)) return at;
+  const long = longOf(slotMs, copyMs), even = Math.floor((at * slotMs) / long - crowdHoldMs(slotMs));
+  const told = by && at >= by.at ? at + by.ads + Math.max(0, Math.floor((at - by.at) * restOf(slotMs, long, by) - restHoldMs(slotMs))) : at;
+  if (copyMs === guessCopyMs(slotMs)) return Math.max(at, even, told);
+  // (Past their end is past the airing's.)
+  return Math.max(at, even, told, Math.floor(at + (slotMs - long) - adsToCome(long - at)));
 }
 
 /** The other way: where in their copy a broadcast moment falls (never past where broadcastAt let it in). */
-export function copyAt(aired: number, slotMs: number, copyMs: number | null): number {
-  return stretches(slotMs, copyMs) ? Math.min(aired, Math.floor(((aired + holdMs(slotMs)) * copyMs) / slotMs)) : aired;
+export function copyAt(aired: number, slotMs: number, copyMs: number | null, by: AdsBy | null = null): number {
+  if (!stretches(slotMs, copyMs)) return aired;
+  // (Before the ads they've told us of: as if those had been spread evenly up to there, so what was said first is first, and a minute of it is still most of a minute.)
+  if (by && aired <= by.at + by.ads) return Math.min(copyAt(aired, slotMs, copyMs), Math.floor((aired * by.at) / (by.at + by.ads)));
+  const even = Math.min(aired, Math.floor(((aired + crowdHoldMs(slotMs)) * longOf(slotMs, copyMs)) / slotMs));
+  if ((copyMs === guessCopyMs(slotMs) && !by) || even <= 0) return even;
+  // The first moment of theirs that's as far on: broadcastAt only ever goes up.
+  let [low, high] = [0, Math.ceil(even) + 1];
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (broadcastAt(mid, slotMs, copyMs, by) >= aired) high = mid;
+    else low = mid + 1;
+  }
+  return Math.min(even, low);
 }
 
 /** Channels with no ads of their own, and streaming services: what's said there runs with the show, so there's nothing to spread. */
-const AD_FREE = /^(bbc|cbbc|cbeebies|pbs|hbo|showtime|starz|cinemax|max$|abc tv|abc iview|netflix|prime video|amazon|apple tv|disney\+|hulu|stan$|binge$|shudder|svt|nrk|dr ?\d|yle|npo)|\+$|iplayer|\.com$/i;
+const AD_FREE = /^(bbc|cbbc|cbeebies|pbs|hbo|showtime|starz|cinemax|max$|abc tv|abc iview|netflix|prime video|amazon|apple tv|disney\+|hulu|stan$|binge$|shudder|svt|nrk|dr ?\d|yle|npo|peacock$)|\+$|iplayer|\.com$/i;
 /** Whether its airing had ads: true or false as its channel is known for, null when its channel isn't known (nothing's guessed then). */
 export const airedWithAds = (network: string | null | undefined): boolean | null => (network?.trim() ? !AD_FREE.test(network.trim()) : null);
 
@@ -244,6 +296,16 @@ export interface Watcher {
    *  apart two people are goes by the airing). */
   copy?: number | null;
   aired?: number | null;
+  /** The most of the show itself they can have seen (tv-clock.ts shownBy): of somebody who skips the ads. */
+  show?: number | null;
+  /** A second of ours, on theirs. */
+  pace?: number;
+}
+/** Away: left it a while ago and not come back. `at`: where their clock was. */
+export interface LeftAt {
+  userId: string;
+  name: string;
+  at: number;
 }
 
 /** Someone who was on it a moment ago and never closed it: heard from `agoMs` ago. `pausedAt`: their clock stood there (a paused watch
@@ -256,7 +318,7 @@ export interface Dropped {
 }
 
 /** Where a watcher's clock is `sinceMs` after it was read. */
-export const watcherAt = (w: { at: number; running: boolean }, sinceMs: number): number => Math.min(MAX_RUNTIME_MS, w.running ? w.at + Math.max(0, sinceMs) : w.at);
+export const watcherAt = (w: { at: number; running: boolean; pace?: number }, sinceMs: number): number => Math.min(MAX_RUNTIME_MS, w.running ? w.at + Math.round(Math.max(0, sinceMs) * (w.pace ?? 1)) : w.at);
 
 /** How far someone's clock is from yours: "40s ahead", "1:20 behind", or "with you" within a few seconds. */
 export function offsetText(diffMs: number): string {
@@ -265,17 +327,8 @@ export function offsetText(diffMs: number): string {
   return `${s < 60 ? `${s}s` : runtimeText(s * 1000)} ${diffMs > 0 ? "ahead" : "behind"}`;
 }
 
-/**
- * Join the live airing: the clock of someone on the couch watching it live (running, or in an ad break; the one furthest behind,
- * never past what's aired), else airtime's, LIVE_SHOW_SHARE of the way from it. Null before it's aired.
- */
-export function liveClock(airedForMs: number | null, watchers: Watcher[]): { at: number; ad: boolean; with: string | null } | null {
-  if (airedForMs === null || airedForMs < 0) return null;
-  const cap = Math.min(airedForMs, MAX_RUNTIME_MS);
-  const live = watchers.filter((w) => w.mode === "live" && (w.running || w.ad)).sort((a, b) => a.at - b.at)[0];
-  if (live) return { at: Math.min(live.at, cap), ad: live.ad, with: live.name };
-  return { at: Math.floor(cap * LIVE_SHOW_SHARE), ad: false, with: null };
-}
+/** Watching it live, the clock's the airing's own: how long it's been on, less how far behind theirs runs. Null before it's aired. */
+export const liveAt = (airedForMs: number | null, behindMs = 0): number | null => (airedForMs === null || airedForMs < 0 ? null : Math.max(0, Math.min(airedForMs, MAX_RUNTIME_MS) - behindMs));
 
 /** "riley and sam", "riley, sam and 2 more". */
 export const namesLine = (names: string[]): string => someNamed(names);

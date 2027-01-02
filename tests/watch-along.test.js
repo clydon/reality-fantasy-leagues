@@ -7,6 +7,21 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const W = jiti("../src/lib/game/watch-along.ts");
 
+test("when it went out, by the thread's reads: a corrected time holds, and two reads that don't agree never send it back and forth", () => {
+  // The read around each time, as the phone keeps it: one from before it was corrected, one since.
+  const kept = { 100: { airAt: 200, of: 2 }, 200: { airAt: 100, of: 1 } };
+  let was = W.airSaid(null, 100, 0), turns = 0;
+  for (; turns < 25; turns++) {
+    const now = W.airSaid(was, kept[was.at].airAt, kept[was.at].of);
+    if (now === was) break;
+    was = now;
+  }
+  assert.equal(turns, 1);
+  assert.equal(was.at, 200);
+  assert.equal(W.airSaid(was, null, 9), was, "one that doesn't say changes nothing");
+  assert.equal(W.airSaid(was, 300, 3).at, 300, "corrected again");
+});
+
 test("which episode: your next once it's aired, live when it's on, else the next to air", () => {
   assert.deepEqual(W.watchEpisode({ mark: 4, latestAired: 6, next: 7, live: null }), { episode: 5, status: "aired" });
   assert.deepEqual(W.watchEpisode({ mark: 5, latestAired: 6, next: 7, live: 6 }), { episode: 6, status: "live" });
@@ -133,17 +148,23 @@ test("someone else's clock: where it's got to since it was read, and how far fro
   assert.equal(W.nowLine([]), "");
 });
 
-test("joining the live airing: someone's live clock, else airtime's, a little behind, never past what's aired", () => {
-  const w = (o) => ({ userId: o.name, episode: 6, mode: "live", running: true, ad: false, ...o });
+test("watching it live: the clock's the airing's own, less how far behind theirs runs", () => {
   const tenMin = 10 * 60_000;
-  assert.deepEqual(W.liveClock(tenMin, []), { at: Math.floor(tenMin * W.LIVE_SHOW_SHARE), ad: false, with: null }, "nobody on: from airtime, less the ads");
-  assert.ok(W.liveClock(tenMin, []).at < tenMin, "behind, never ahead");
-  assert.deepEqual(W.liveClock(tenMin, [w({ name: "riley", at: 8 * 60_000 })]), { at: 8 * 60_000, ad: false, with: "riley" });
-  assert.deepEqual(W.liveClock(tenMin, [w({ name: "riley", at: 8 * 60_000 }), w({ name: "sam", at: 7 * 60_000, running: false, ad: true })]), { at: 7 * 60_000, ad: true, with: "sam" }, "the one furthest behind, ad break and all");
-  assert.equal(W.liveClock(tenMin, [w({ name: "riley", at: 20 * 60_000 })]).at, tenMin, "a clock ahead of the airing is held to it");
-  assert.equal(W.liveClock(tenMin, [w({ name: "riley", at: 60_000, mode: "stream" })]).with, null, "streaming isn't the live airing");
-  assert.equal(W.liveClock(tenMin, [w({ name: "riley", at: 60_000, running: false })]).with, null, "nor a live clock that's paused (on a recording)");
-  assert.equal(W.liveClock(null, []), null, "not aired yet: nothing to join");
+  assert.equal(W.liveAt(tenMin), tenMin);
+  assert.equal(W.liveAt(tenMin, 40_000), tenMin - 40_000);
+  assert.equal(W.liveAt(10_000, 40_000), 0);
+  assert.equal(W.liveAt(null), null, "not aired yet");
+  assert.equal(W.liveAt(-1), null);
+});
+
+test("a clock at its own pace: run, stopped, moved and started again, it keeps it", () => {
+  const c = W.paceClock({ at: 60_000, since: 1000 }, 1000, 60 / 71);
+  assert.equal(W.clockAt(c, 72_000), 120_000, "71 seconds of the night, a minute of theirs");
+  assert.deepEqual(W.stopClock(c, 72_000), { at: 120_000, since: null, pace: 60 / 71 });
+  assert.equal(W.clockAt(W.runClock(W.stopClock(c, 72_000), 100_000), 171_000), 180_000);
+  assert.equal(W.clockAt(W.moveClock(c, 72_000, { byMs: -30_000 }), 143_000), 150_000);
+  assert.deepEqual(W.paceClock(c, 72_000, 1), { at: 120_000, since: 72_000 }, "and back to one, nothing's kept of it");
+  assert.equal(W.watcherAt({ at: 60_000, running: true, pace: 60 / 71 }, 71_000), 120_000, "a friend's too");
 });
 
 test("Live TV paused: behind by the pause, held while it lasts, caught up by moving on", () => {
@@ -162,21 +183,41 @@ test("a copy without the ads: further into the airing than its clock, held back 
   assert.equal(W.guessCopyMs(slot), 70 * MIN);
   assert.equal(W.guessCopyMs(60 * MIN), 47 * MIN);
   const at = (m, copy = 70 * MIN, s = slot) => Math.round(W.broadcastAt(m * MIN, s, copy) / MIN);
-  assert.deepEqual([0, 10, 20, 40, 55, 70].map((m) => at(m)), [0, 10, 20, 45, 65, 84]);
+  assert.deepEqual([0, 10, 20, 40, 55, 70].map((m) => at(m)), [0, 10, 20, 46, 65, 85]);
   assert.equal(at(40, null), 40, "with the ads: your clock is the airing's");
   assert.equal(at(40, 90 * MIN), 40, "as long as the slot: there were none");
   assert.equal(at(40, 100 * MIN), 40, "longer than the slot: never behind your own clock");
   assert.equal(at(40, 20 * MIN), 40, "a slip of a length says nothing");
   assert.ok(W.copyTooShort(50 * MIN, slot) && !W.copyTooShort(60 * MIN, slot));
-  assert.equal(at(80, 94 * MIN, 120 * MIN), 94, "a longer slot holds 8 minutes back");
+  assert.equal(at(80, 94 * MIN, 120 * MIN), 96, "a longer slot holds six and a half back");
+  // A length that's known: what's left of it says how much has to have gone by, so as it ends they're all but where the airing was.
+  assert.deepEqual([20, 40, 55, 63, 66, 69].map((m) => at(m, 69 * MIN)), [20, 46, 66, 76, 83, 88]);
   // There and back: a comment let in at a moment is placed at that moment or before it, and time only goes forward.
-  let was = -1;
-  for (let m = 0; m <= 75; m += 0.5) {
-    const b = W.broadcastAt(m * MIN, slot, 70 * MIN);
-    assert.ok(b >= was && b >= m * MIN, `never back at ${m}`);
-    const c = W.copyAt(b, slot, 70 * MIN);
-    assert.ok(c <= m * MIN + 2 && c >= m * MIN - 2, `back to ${m}: ${c / MIN}`);
-    was = b;
+  for (const copy of [70 * MIN, 69 * MIN, 66 * MIN + 12_345]) {
+    let was = -1;
+    for (let m = 0; m <= 75; m += 0.25) {
+      const b = W.broadcastAt(m * MIN, slot, copy);
+      assert.ok(b >= was && b >= m * MIN, `never back at ${m}`);
+      const c = W.copyAt(b, slot, copy);
+      assert.ok(c <= m * MIN + 2 && c >= m * MIN - 2, `back to ${m} of ${copy / MIN}: ${c / MIN}`);
+      was = b;
+    }
+  }
+});
+
+test("how a night ends: somebody's out, a last short break, the goodbyes. The crowd names who it is after they've seen it, and never before", () => {
+  const MIN = 60_000;
+  // Two of Survivor's, timed by hand against their threads: how long it is without its ads, when the deciding vote's read on it, and when the thread first says who (into the airing).
+  for (const [long, vote, said] of [[64 + 35 / 60, 62.5, 86.25], [64 + 43 / 60, 62.65, 87]]) {
+    const first = (copy) => Array.from({ length: Math.floor(long * 60) }, (_, s) => s / 60).find((m) => W.broadcastAt(m * MIN, 90 * MIN, copy * MIN) / MIN - 1 >= said);
+    const after = first(64) - vote;
+    assert.ok(after > 0.5 && after < 1.5, `${after * 60} s after it's read`);
+    assert.ok(first(65) > vote && first(63) > vote - 0.1, "a minute out either way, and it still isn't there before it");
+  }
+  // And any last break there's been, of a length typed in whole minutes.
+  for (const gone of [1.2, 2, 3, 3.6]) for (const some of [0, 0.5, 0.9]) {
+    const long = 64 + some, vote = long - 2.07, said = vote + (90 - long - gone) + 0.25;
+    assert.ok(W.broadcastAt(vote * MIN, 90 * MIN, 64 * MIN) / MIN - 1 < said, `a break of ${gone}, ${long} long`);
   }
 });
 
@@ -200,7 +241,7 @@ test("past the end of their own copy, everything timed to the end of the airing 
 
 test("which channels had ads: known, known not to, and not known (nothing guessed)", () => {
   for (const n of ["10", "Network 10", "CBS", "NBC", "ABC", "Peacock Channel", "Bravo", "ITV1", "Nine Network"]) assert.equal(W.airedWithAds(n), true, n);
-  for (const n of ["BBC One", "Netflix", "Paramount+", "Disney+", "HBO", "PBS", "ABC TV", "Prime Video", "BBC iPlayer"]) assert.equal(W.airedWithAds(n), false, n);
+  for (const n of ["BBC One", "Netflix", "Paramount+", "Disney+", "HBO", "PBS", "Peacock", "ABC TV", "Prime Video", "BBC iPlayer"]) assert.equal(W.airedWithAds(n), false, n);
   for (const n of [null, undefined, "", " "]) assert.equal(W.airedWithAds(n), null);
 });
 

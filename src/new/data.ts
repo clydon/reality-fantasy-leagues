@@ -96,7 +96,7 @@ import type { FixChange, FixVerb } from "@/lib/game/result-fix";
 export type { FixesRead, FixView, OpinionView, Outcome } from "@/lib/server/result-fixes";
 import type { CoveredRead, StageRead } from "@/lib/server/score-stage";
 import type { GifHit } from "@/lib/server/gifs";
-import type { Gif, TogetherChange, Dropped, Watcher, WatchMode } from "@/lib/game/watch-along";
+import type { Gif, TogetherChange, Dropped, LeftAt, Watcher, WatchMode } from "@/lib/game/watch-along";
 import type { Profile } from "@/lib/server/profile";
 import type { SharePreset, Sharing } from "@/lib/sharing";
 import type { Note, ShowNotify } from "@/lib/server/notify-prefs";
@@ -1152,7 +1152,7 @@ export const nightWatching = new Set<string>();
  *  renew (read the night again), 404 while the ask is off (back to the polls). */
 export const nightApi = {
   ask: (seasonId: string, n: number, q: { t: string; beat: boolean; on: boolean; together: string | null }) =>
-    get<{ v: string; now?: Watcher[]; gone?: Dropped[] }>(
+    get<{ v: string; now?: Watcher[]; gone?: Dropped[]; away?: LeftAt[] }>(
       `/api/night/${seasonId}/${n}?${new URLSearchParams({ t: q.t, ...(q.beat ? { beat: "1" } : {}), ...(q.on ? { on: "1" } : {}), ...(q.together ? { together: q.together } : {}) })}`
     ),
 };
@@ -3361,7 +3361,7 @@ export const watchApi = {
       })
     ),
   /** Your watch along's clock for the couch (who's on now): when it starts, pauses or moves; a paused one's beat; closing it. */
-  session: (seasonId: string, couchId: string | null, episode: number, body: { at: number; mode: WatchMode; running: boolean; ad: boolean } | { beat: true } | { at: number; leave: true }) =>
+  session: (seasonId: string, couchId: string | null, episode: number, body: { at: number; mode: WatchMode; running: boolean; /** A second of the night, on it, and how long ago they were last there, for somebody away from it (watch-sessions.ts). */ pace?: number; away?: number } | { beat: true } | { at: number; leave: true }) =>
     post<SessionWrite>(seasonUrl(seasonId, `/watch/${episode}/session`, couchQuery(couchId)), "at" in body ? { ...body, at: Math.floor(body.at), ...myCopy(seasonId, episode) } : body),
   /** Closing (or the page going away): sent even as the page unloads. */
   leave: (seasonId: string, couchId: string | null, episode: number, at: number) => {
@@ -4308,7 +4308,8 @@ export function useRedditThread(place: RedditPlace, { at, soon = false, on, win,
   const away = answered && !!open.data!.away;
   const failed = (!answered && open.isError) || (away && !open.data!.history?.length);
   const coming = !at ? (soon ? "first" : null) : failed ? null : !answered || (!added.ready && !read?.threads.length) ? (open.data?.threads.length ? "more" : "first") : open.data!.filling && !open.data!.history?.length ? "first" : null;
-  return { read, opened: open.data, answered, failed, coming: coming as "first" | "more" | null, filling: answered && !!open.data!.filling };
+  const readAt = read && read === around.data ? around.dataUpdatedAt : open.dataUpdatedAt;
+  return { read, /** When it came in. */ readAt, opened: open.data, answered, failed, coming: coming as "first" | "more" | null, filling: answered && !!open.data!.filling };
 }
 
 /** The talk as it last stood here, kept on this phone: one of them, what had reached them and no more (kept up to half a day, and gone with signing out: lib/auth-client.ts). */

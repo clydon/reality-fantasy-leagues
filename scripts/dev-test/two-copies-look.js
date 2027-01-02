@@ -15,6 +15,7 @@ const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
+const along = require("./show-where");
 const fixture = require("./new-fixture");
 
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? "").slice(k.length + 3) || d;
@@ -49,19 +50,21 @@ const check = (ok, what, detail = "") => {
       phones.push(b);
       const p = b.page;
       await p.goto(url, { waitUntil: "load" });
-      await p.locator("[data-watch-start] [data-watch-ads]").waitFor({ timeout: 60_000 });
+      await p.locator("[data-watch-start] [data-copy]").first().waitFor({ timeout: 60_000 });
       await p.waitForTimeout(1200);
       if (noAds) {
-        await p.locator('[data-watch-start] [data-ads="none"]').click();
-        await p.locator("[data-watch-start] [data-ads-length]").fill("1:08:00");
-      }
+        await p.locator('[data-watch-start] [data-copy="stream"]').click();
+        await p.locator("[data-watch-start] [data-length]").click();
+        await p.locator('[data-len="h"]').fill("1");
+        await p.locator('[data-len="m"]').fill("08");
+        await p.locator("[data-length-set]").click();
+        await p.waitForTimeout(500);
+      } else await p.locator('[data-watch-start] [data-copy="ads"]').click();
       await p.locator('[data-start="stream"]').click();
       await p.locator("[data-watch-clock]").waitFor({ timeout: 20_000 });
       await p.waitForTimeout(1500);
       const setTo = async (t) => {
-        await p.locator("[data-watch-clock]").click();
-        await p.locator("[data-watch-time]").fill(t);
-        await p.locator("[data-watch-time]").press("Enter");
+        await along.set(p, t);
         await p.waitForTimeout(3500);
         // (A poll that's come up lies over the talk.)
         const x = p.locator("[data-poll] [data-mid-away]:visible").first();

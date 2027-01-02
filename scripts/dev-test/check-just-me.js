@@ -138,6 +138,7 @@ if (arg("propped")) {
 process.env.BASE = `http://127.0.0.1:${PORT}`;
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
+const along = require("./show-where");
 const live = require("./sport-live-fixture");
 const fixture = require("./new-fixture");
 const { everyDoor } = require("./every-door");
@@ -272,11 +273,15 @@ const WORDS = Object.values(SAID).join("|");
         line: () => p.locator("[data-talk-here]").first().innerText().then((t) => t.replace(/\s+/g, " ").trim(), () => ""),
         /** Who's here opened, the couch's switch put to `to`, and the list put away. `at`: a picture of it. On a game it's a row on, under Who can join. */
         couch: async (to, at = null) => {
-          await p.locator("[data-here-open]").first().click();
-          await p.locator("[data-talk-here-list]").waitFor();
-          await wait(350);
-          const who = p.locator("[data-come-in-open]");
-          if (await who.count()) await who.click();
+          // (On an episode it's who's with you, in the top, and the switch is in what that opens.)
+          const top = p.locator("[data-watch-head] [data-who]");
+          await top.or(p.locator("[data-here-open]")).first().click();
+          if (!(await top.count())) {
+            await p.locator("[data-talk-here-list]").waitFor();
+            await wait(350);
+            const who = p.locator("[data-come-in-open]");
+            if (await who.count()) await who.click();
+          }
           await p.locator("[data-couch-switch]").waitFor();
           await wait(450);
           if (at) await own.shot(`${at}-was`);
@@ -285,7 +290,7 @@ const WORDS = Object.values(SAID).join("|");
           await wait(350);
           if (at) await own.shot(at);
           await p.mouse.click(W / 2, 30);
-          await p.locator("[data-talk-here-list], [data-come-in]").waitFor({ state: "detached" });
+          await p.locator("[data-talk-here-list], [data-come-in], [data-with]").waitFor({ state: "detached" });
         },
         /** Live, from wherever it opened. */
         toLive: async () => {
@@ -528,12 +533,17 @@ const WORDS = Object.values(SAID).join("|");
       const him = sam ?? (await phoneOf("sam"));
       const was = await askAll("sam");
       await him.p.goto(`${BASE}/show/${w.show}/tonight?page=watch&ep=${EP}`, { waitUntil: "domcontentloaded" });
-      await him.p.locator("[data-start='just-me']").waitFor();
+      // (Just me is the couch's switch, behind a tap on who's with you, at the start as in it.)
+      await him.p.locator("[data-watch-start] [data-who]").click();
+      await him.p.locator('[data-couch-switch="on"]').waitFor();
       await wait(800);
       await him.shot("11-episode");
-      await him.p.locator("[data-start='just-me']").click();
-      await him.p.locator("[data-talk-here]").first().waitFor();
-      check(/Watching alone$/.test(await him.line()), "Sam, by Just me at the start of Episode 4: nobody can see him", await him.line());
+      await him.p.locator('[data-couch-switch="on"]').click();
+      await him.p.locator('[data-couch-switch="off"]').waitFor();
+      await him.p.keyboard.press("Escape");
+      await along.start(him.p);
+      const withHim = () => him.p.locator("[data-watch-head] [data-with-words]").innerText();
+      check(/Watching alone$/.test(await withHim()), "Sam, by Just me at the start of Episode 4: nobody can see him", await withHim());
       await him.p.locator("[data-watch-say]").fill(SAID.show);
       await him.p.locator("[data-watch-send]").click();
       await beat();

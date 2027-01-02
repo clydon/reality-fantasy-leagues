@@ -70,7 +70,7 @@ test("a clock is live (now), synced (pressed play, paused, nudged, set by a tapp
   assert.deepEqual(L.startAt(w + MIN, w), L.live());
   assert.equal(L.momentOf({ mode: "synced", at: w - 10_000, wall: w - 60_000, running: true }, w), w, "capped at live");
   // Back from live is a stream's delay; forward from live goes nowhere.
-  assert.deepEqual(L.nudge(L.live(), w, -30_000), { mode: "synced", at: w - 30_000, wall: w, running: true });
+  assert.deepEqual(L.nudge(L.live(), w, -30_000), { mode: "synced", at: w - 30_000, wall: w, running: true, copy: "live" });
   assert.deepEqual(L.nudge(L.live(), w, 30_000), L.live());
   // Pausing live leaves you behind it.
   assert.equal(L.behind(L.pause(L.live(), w), w + MIN), MIN);

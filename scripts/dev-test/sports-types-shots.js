@@ -53,6 +53,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { open, BASE } = require("./browser");
+const tv = require("./sport-where");
 
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").split("=").slice(1).join("=") || d;
 const LABEL = arg("label", "before");
@@ -235,52 +236,36 @@ async function watch(p, event) {
     await settle(p, 1500);
     // A clock kept from an earlier visit skips Watch from (lane 6 part 26: the view opened behind, from kickoff): the clock's own Skip
     // to live then, and its ask's Skip to live while the score's hidden.
-    if ((await p.locator('[data-sport-clock="synced"]').count()) > 0 && (await tap(p.locator("[data-sport-sync]").first()))) {
-      await settle(p, 800);
-      await tap(p.locator("[data-sport-live]").first());
-      await settle(p, 500);
-      await tap(p.locator("[data-sport-live-go]").first());
-    }
-  } else if (arg("clock", "kickoff") !== "keep") await tap(p.getByText(/^Watch from (kickoff|tip-off|puck drop|the first pitch|the start)$/i).first());
+    if ((await p.locator('[data-sport-clock="synced"]').count()) > 0) await tv.set(p, "live").catch(() => {});
+  } else if (arg("clock", "kickoff") !== "keep") await tv.start(p, { copy: "ads" }).catch(() => {});
   // --clock=keep (the live test's own-pace viewer): never start a clock, so a clock kept on the account runs on where it is.
   await settle(p, 2500);
-  // Back 15 minutes or more after leaving with the clock running, Welcome back asks first: Carry on (the clock kept running: an own-pace
-  // viewer's mark moves on its own between visits), or with --away=back, Back where you left off.
-  if (await p.locator("[data-welcome-back]").count()) {
-    await tap(p.locator(arg("away", "carry") === "back" ? '[data-play="welcome-back"], [data-welcome-back] button' : '[data-more="welcome-carry"]').first());
+  // Back twenty minutes or more after leaving with the clock running, all of it's covered and it's asked first: "I kept watching" (the clock that ran on: an own-pace
+  // viewer's mark moves on its own between visits), or with --away=back, back to where you left off.
+  if (await p.locator("[data-away]").count()) {
+    await tap(p.locator(arg("away", "carry") === "back" ? "[data-back-to]" : "[data-now]").first());
     await settle(p, 1500);
   }
   await settle(p, 2500);
-  // --at=<period>:<clock> (lane 6 part 32): your own clock set there through "Where are you?" (a read only: nothing is shown on the
+  // --at=<period>:<clock> (lane 6 part 32): your own clock set there through the clock's sheet (a read only: nothing is shown on the
   // account), so a holder on a delay is shot before and after a pay (--at=1:1:00, --at=3:14:00).
-  // Baseball (lane 6 part 45): --at=<top|bottom>-<inning>, the half-inning on your screen picked, your clock held at its first pitch.
+  // Baseball (lane 6 part 45): --at=<top|bottom>-<inning>, the half-inning on your screen.
   const half = /^(top|bottom)-(\d+)$/.exec(arg("at", ""));
-  if (half && (await tap(p.locator("[data-sport-sync]").first()))) {
-    await settle(p, 800);
-    await tap(p.locator(`[data-sport-half="${half[1]}-${half[2]}"]`).first());
-    await settle(p, 1500);
-    if (await p.locator("[data-sport-sync-sheet]").count()) await p.keyboard.press("Escape");
+  if (half) {
+    await tv.set(p, { part: Number(half[2]), half: half[1], outs: 0 });
     await settle(p, 2500);
   }
   const at = /^(\d+):(\d{1,2}:\d{2})$/.exec(arg("at", ""));
-  if (at && (await tap(p.locator("[data-sport-sync]").first()))) {
-    await settle(p, 800);
-    await tap(p.locator(`[data-sport-period="${at[1]}"]`).first());
-    await p.locator("[data-sport-clock-input]").first().fill(at[2].replace(":", "")).catch(() => {});
-    await tap(p.locator("[data-sport-clock-set]").first());
-    await settle(p, 1500);
-    // The sheet shut if it's still up (its own Done, else Escape), so the chips under it take the tap.
-    if (await p.locator("[data-sport-sync-sheet]").count()) await p.keyboard.press("Escape");
+  if (at) {
+    await tv.set(p, { part: Number(at[1]), clock: at[2] });
     await settle(p, 2500);
   }
 }
-/** recap-<event> (lane 6 part 62): a finished game's watch along at its end, its recap opened from the end's strip; --scroll=N px down. */
+/** recap-<event> (lane 6 part 62): a finished game's watch along at its end, its results opened from its one button; --scroll=N px down. */
 async function recapOf(p, event) {
   if ((await watch(p, event)) === "none") return "none";
-  // On your own clock still (a viewer starting it from kickoff): the clock's Skip to the result.
-  if (!(await p.locator("[data-end-recap]").count())) await skipOn(p);
-  await p.locator("[data-end-recap]").first().waitFor({ timeout: 15000 }).catch(() => {});
-  if (!(await tap(p.locator("[data-end-recap]").first()))) return "none";
+  await p.locator("[data-results]").first().waitFor({ timeout: 15000 }).catch(() => {});
+  if (!(await tap(p.locator("[data-results]").first()))) return "none";
   await p.locator("[data-recap]").first().waitFor({ timeout: 8000 }).catch(() => {});
   await settle(p, 2500);
   const by = Number(arg("scroll", 0));
@@ -293,36 +278,23 @@ async function recapOf(p, event) {
     await settle(p, 800);
   }
 }
-/** scrub-<period>-<mmss> (the NBA live test's own-pace viewer): in the watch along, the clock's "Where are you?" sheet set to that
- *  period and game clock, I'm here (a person skipping ahead to the half: scrub-3-1200). golive: its Go live, asked first while the
+/** scrub-<period>-<mmss> (the NBA live test's own-pace viewer): in the watch along, the clock's sheet set to that
+ *  period and game clock, Done (a person skipping ahead to the half: scrub-3-1200). golive: its Go live, asked first while the
  *  score's held, answered Skip to live. Each frame is the view after the jump: what it passed shows. */
 async function scrub(p, period, clock) {
   if ((await watch(p, WORLD.events.EJ)) === "none") return "none";
-  if (!(await tap(p.locator("[data-sport-sync]").first()))) return "none";
-  await settle(p, 800);
-  await tap(p.locator(`[data-sport-period="${period}"]`).first());
-  await p.locator("[data-sport-clock-input]").first().fill(clock).catch(() => {});
-  await settle(p, 300);
-  if (!(await tap(p.locator("[data-sport-clock-set]").first()))) return "none";
+  await tv.set(p, { part: Number(period), clock });
   await settle(p, 4000);
 }
 async function goLive(p) {
   if ((await watch(p, WORLD.events.EJ)) === "none") return "none";
-  if (!(await tap(p.locator("[data-sport-sync]").first()))) return "none";
-  await settle(p, 800);
-  if (!(await tap(p.locator("[data-sport-live]").first()))) return "none";
-  await settle(p, 600);
-  await tap(p.locator("[data-sport-live-go]").first());
+  await tv.set(p, "live");
   await settle(p, 4000);
 }
 
 /** skip-<key> (lane 6 part 59): door-<key> on your own clock (--at), then Skip to live in the same visit, nothing reloaded. */
 async function skipOn(p) {
-  if (!(await tap(p.locator("[data-sport-sync]").first()))) return "none";
-  await settle(p, 800);
-  if (!(await tap(p.locator("[data-sport-live]").first()))) return "none";
-  await settle(p, 600);
-  await tap(p.locator("[data-sport-live-go]").first());
+  await tv.set(p, "live");
   await settle(p, 5000);
 }
 

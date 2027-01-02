@@ -88,3 +88,10 @@ test("what they're called: films, shows, or neither where the night's for both",
   assert.deepEqual(said("shows"), ["Your shows", "1 show", "3 shows", "Kim’s shows", "Everybody’s shows"]);
   assert.deepEqual(said("both"), ["Yours", "1 of them", "3 of them", "Kim’s", "Who had what"]);
 });
+
+test("the end of the night with awards still to come: nobody's won yet", () => {
+  const say = (o) => M.onTop("Jonah", { many: false, you: false, waits: 0, ...o });
+  assert.deepEqual([say({}), say({ you: true }), M.onTop("Jonah and Nadia", { many: true, you: false, waits: 0 })], ["Jonah wins", "You win", "Jonah and Nadia share it"]);
+  assert.deepEqual([say({ waits: 16 }), say({ you: true, waits: 1 }), M.onTop("Jonah and Nadia", { many: true, you: false, waits: 16 })], ["Jonah is ahead", "You’re ahead", "Jonah and Nadia are level"]);
+  assert.deepEqual([M.stillOut(0), M.stillOut(1), M.stillOut(16)], ["", " One award isn’t in yet.", " 16 awards aren’t in yet."]);
+});

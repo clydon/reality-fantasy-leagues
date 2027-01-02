@@ -21,7 +21,7 @@ import { airedOn, StepGuard } from "./step-through";
 // where you are, "Episode 4 just aired. Seen it?". Seen it moves where you are to it and everything about it opens; Not yet keeps
 // it hidden and doesn't ask again until a newer one ends. Nothing moves until you say, so watching one late spoils nothing.
 // Behind by more than one: "Episodes 3 and 4 have aired", answered one episode at a time (step-through.tsx, 2026-11-17): Seen Ep 3
-// opens the guard (Yes, Ep 3, or Up to… for the rest, each with its air date), so "just 3" is never a lie.
+// opens the guard (Yes, Ep 3, or I've seen more than that for the rest, each with its air date), so "just 3" is never a lie.
 //
 // The same question for a seat in a game played together (the user, 2026-12-08, BACKLOG 451: strict gets a weekly recap behind
 // "Seen it?"): once an episode has ended and its results are in past where you are, "Ep 7's results are in. Seen it?", above the
@@ -83,7 +83,7 @@ export function SeenItCard({ show, play = false, flush = false }: { show: ShowDa
   // Several out on a show you only watch: the way in under this asks (above, resultsAsk). (A sport's Tonight has no such way in.)
   if (many && show.header?.show.kind !== "sport") return null;
   const w = show.words;
-  // The yellow is never the one that gives the episode away (partway-spec.md): both answers are plain, Watch (or Rejoin) under them holds it.
+  // The yellow is never the one that gives the episode away (partway-spec.md): both answers are plain, Watch under them holds it.
   const answer = async (seen: boolean) => {
     if (busy) return;
     // Playing: Seen it plays the reveal, which moves where you are. Written here first, the button moving and the page held under a
@@ -110,7 +110,7 @@ export function SeenItCard({ show, play = false, flush = false }: { show: ShowDa
       await watching.follow(seasonId, seen ? { seenThrough: n } : { notYet: n });
       await after();
       if (seen) toast(`Caught up through ${epName(w, n, "long")}`);
-      else if (play) toast(`${epTitle(w, from, "short")}'s results stay hidden until you say`);
+      else if (play) toast(`${epTitle(w, from, "short")}’s results stay hidden until you say`);
       else toast("It stays hidden until you say you've seen it");
     } catch (e) {
       toast.quiet((e as Error).message);
@@ -122,7 +122,7 @@ export function SeenItCard({ show, play = false, flush = false }: { show: ShowDa
   const heading = play
     ? many
       ? `Results are in for ${several}`
-      : `${epTitle(w, n, "short")}'s results are in`
+      : `${epTitle(w, n, "short")}’s results are in`
     : many
       ? `${several} have aired`
       : `${epTitle(w, n, "long")} just aired`;

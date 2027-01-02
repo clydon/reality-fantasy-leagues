@@ -1,4 +1,4 @@
-import { BEAT_WRITE_MS, COUNTDOWN_MS, GONE_MS, MAX_RUNTIME_MS, PRESENT_MS, type Dropped, type TogetherChange, type Watcher, type WatchMode } from "@/lib/game/watch-along";
+import { AWAY_FOR_MS, BEAT_WRITE_MS, COUNTDOWN_MS, GONE_MS, MAX_RUNTIME_MS, PRESENT_MS, type Dropped, type LeftAt, type TogetherChange, type Watcher, type WatchMode } from "@/lib/game/watch-along";
 import type { Been } from "@/lib/sports/late";
 import { pool } from "./db";
 import { sharesSql } from "./guard";
@@ -23,9 +23,9 @@ import type { Kept } from "./whose-copy";
 /** Their own session (part 2's: one per person, episode and couch), keyed as watch_sessions_own is. */
 const OWN = `s.started_by = $1 AND NOT s.together AND s.season_id = $2 AND s.episode = $3 AND s.couch_id IS NOT DISTINCT FROM $4::uuid`;
 
-/** A clock as SQL reads it at the database's now (`s`): where it stood, plus how long it's run (nothing before a "3, 2, 1" ends). */
+/** A clock as SQL reads it at the database's now (`s`): where it stood, plus how long it's run at its own pace (nothing before a "3, 2, 1" ends). */
 const CLOCK_AT = `LEAST(${MAX_RUNTIME_MS}, s.clock_ms + CASE WHEN s.running_since IS NULL OR s.running_since > now() THEN 0
-                  ELSE (EXTRACT(EPOCH FROM (now() - s.running_since)) * 1000)::int END)`;
+                  ELSE (EXTRACT(EPOCH FROM (now() - s.running_since)) * 1000 * s.pace)::int END)`;
 /** The furthest their clock's been (migration 0508), as their phone's heard from with it at `at`: a call that had closed to them by then stays closed,
  *  wherever they set it after (lib/sports/late.ts closedOn). Only from a phone that's heard from: one gone quiet may have been paused. */
 const farTo = (at: string, p = "p") => `far_ms = GREATEST(${p}.far_ms, ${at}), far_at = CASE WHEN ${p}.far_ms IS NULL OR ${at} > ${p}.far_ms THEN now() ELSE ${p}.far_at END`;
@@ -37,6 +37,10 @@ export interface SessionClock {
   ad: boolean;
   /** What's known of their copy (whose-copy.ts). */
   kept?: Kept;
+  /** A second of the night, on it (tv-clock.ts): 1, unless their number stops for ads they can't skip. */
+  pace?: number;
+  /** They've not touched it since this long ago (ms), and their phone's covered it: it stands where it was then, and they're away. */
+  away?: number;
 }
 
 /** Start or move your own watch along's clock (and you're in it, watching now). Returns the session's id and version. */
@@ -44,18 +48,18 @@ export async function writeOwnSession(userId: string, seasonId: string, episode:
   const at = Math.max(0, Math.min(MAX_RUNTIME_MS, Math.floor(clock.at)));
   const { rows } = await pool.query(
     `WITH s AS (
-       INSERT INTO watch_sessions (season_id, episode, couch_id, started_by, mode, clock_ms, running_since, ad, copy_ms, aired_ms)
-       VALUES ($2, $3, $4, $1, $5, $6, CASE WHEN $7 THEN now() END, $8, $9, $10)
+       INSERT INTO watch_sessions (season_id, episode, couch_id, started_by, mode, clock_ms, running_since, ad, copy_ms, aired_ms, pace, show_ms)
+       VALUES ($2, $3, $4, $1, $5, $6, CASE WHEN $7 THEN now() END, $8, $9, $10, $11, $13)
        ON CONFLICT (started_by, season_id, episode, (COALESCE(couch_id, '00000000-0000-0000-0000-000000000000'::uuid))) WHERE NOT together
        DO UPDATE SET mode = EXCLUDED.mode, clock_ms = EXCLUDED.clock_ms, running_since = EXCLUDED.running_since, ad = EXCLUDED.ad,
-                     copy_ms = EXCLUDED.copy_ms, aired_ms = EXCLUDED.aired_ms, version = watch_sessions.version + 1, updated_at = now()
+                     copy_ms = EXCLUDED.copy_ms, aired_ms = EXCLUDED.aired_ms, pace = EXCLUDED.pace, show_ms = EXCLUDED.show_ms, version = watch_sessions.version + 1, updated_at = now()
        RETURNING id, version
      ), p AS (
-       INSERT INTO watch_session_people (session_id, user_id, far_ms, far_at) SELECT id, $1, $6::int, now() FROM s
-       ON CONFLICT (session_id, user_id) DO UPDATE SET seen_at = now(), left_at = NULL, ${farTo("EXCLUDED.far_ms", "watch_session_people")}
+       INSERT INTO watch_session_people (session_id, user_id, far_ms, far_at, seen_at) SELECT id, $1, $6::int, now(), now() - $12::float8 * interval '1 millisecond' FROM s
+       ON CONFLICT (session_id, user_id) DO UPDATE SET seen_at = EXCLUDED.seen_at, left_at = NULL, ${farTo("EXCLUDED.far_ms", "watch_session_people")}
      )
      SELECT id, version FROM s`,
-    [userId, seasonId, episode, couchId, clock.mode, at, clock.running && !clock.ad, clock.ad && !clock.running, clock.kept?.copy ?? null, clock.kept?.aired ?? null]
+    [userId, seasonId, episode, couchId, clock.mode, at, clock.running && !clock.ad, clock.ad && !clock.running, clock.kept?.copy ?? null, clock.kept?.aired ?? null, clock.pace ?? 1, Math.max(0, Math.min(AWAY_FOR_MS, clock.away ?? 0)), clock.kept?.show ?? null]
   );
   return { id: rows[0].id as string, version: rows[0].version as number };
 }
@@ -80,7 +84,7 @@ export async function leaveOwnSession(userId: string, seasonId: string, episode:
   await pool.query(
     `WITH s AS (
        UPDATE watch_sessions s SET clock_ms = COALESCE($5::int, LEAST(${MAX_RUNTIME_MS}, s.clock_ms + CASE WHEN s.running_since IS NULL THEN 0
-                ELSE (EXTRACT(EPOCH FROM (now() - s.running_since)) * 1000)::int END)),
+                ELSE (EXTRACT(EPOCH FROM (now() - s.running_since)) * 1000 * s.pace)::int END)),
               running_since = NULL, ad = false, version = s.version + 1, updated_at = now()
         WHERE ${OWN}
        RETURNING s.id
@@ -106,7 +110,7 @@ export async function beatOwnSession(userId: string, seasonId: string, episode: 
   return (rowCount ?? 0) > 0;
 }
 
-type WatcherRow = Watcher & { seasonId: string; agoMs: number };
+type WatcherRow = Watcher & { seasonId: string; agoMs: number; /** Where their clock was when they were last heard from. */ heardAt: number };
 
 /**
  * Who else on a couch is watching now: each person once (their freshest session), on the couch they opened it on, following its
@@ -115,13 +119,14 @@ type WatcherRow = Watcher & { seasonId: string; agoMs: number };
  */
 export const watchersOn = (viewerId: string, couchId: string, where: { seasonId?: string; episode?: number } = {}): Promise<WatcherRow[]> => watchersSince(PRESENT_MS, viewerId, couchId, where);
 
-/** Who's on an episode with you, and who has dropped off it: heard from in the last five minutes, and never closed it (docs/PLAN-watch-along-
- *  talk.md, slice 5). One read for both. */
-export async function whoIsOn(viewerId: string, couchId: string, where: { seasonId: string; episode: number }): Promise<{ now: Watcher[]; gone: Dropped[] }> {
-  const rows = await watchersSince(GONE_MS, viewerId, couchId, where);
+/** Who's on an episode with you, who has dropped off it (heard from in the last five minutes, and never closed it: docs/PLAN-watch-along-talk.md, slice 5),
+ *  and who's been away longer than that, and since what minute of it. One read for all three. */
+export async function whoIsOn(viewerId: string, couchId: string, where: { seasonId: string; episode: number }): Promise<{ now: Watcher[]; gone: Dropped[]; away: LeftAt[] }> {
+  const rows = await watchersSince(AWAY_FOR_MS, viewerId, couchId, where);
   return {
     now: rows.filter((r) => r.agoMs < PRESENT_MS).map(asWatcher),
-    gone: rows.filter((r) => r.agoMs >= PRESENT_MS).map((r) => ({ userId: r.userId, name: r.name, agoMs: r.agoMs, pausedAt: r.running || r.ad ? null : r.at })),
+    away: rows.filter((r) => r.agoMs >= GONE_MS).map((r) => ({ userId: r.userId, name: r.name, at: r.heardAt })),
+    gone: rows.filter((r) => r.agoMs >= PRESENT_MS && r.agoMs < GONE_MS).map((r) => ({ userId: r.userId, name: r.name, agoMs: r.agoMs, pausedAt: r.running || r.ad ? null : r.at })),
   };
 }
 
@@ -132,11 +137,12 @@ async function watchersSince(within: number, viewerId: string, couchId: string, 
   if (where.episode) and.push(`s.episode = $${params.push(where.episode)}`);
   const { rows } = await pool.query(
     `SELECT DISTINCT ON (p.user_id) p.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, s.season_id, s.episode, s.mode, s.ad,
-            s.running_since IS NOT NULL AS running, (EXTRACT(EPOCH FROM (now() - p.seen_at)) * 1000)::int AS ago, s.copy_ms,
+            s.running_since IS NOT NULL AS running, (EXTRACT(EPOCH FROM (now() - p.seen_at)) * 1000)::int AS ago, s.copy_ms, s.pace, s.clock_ms,
+            (s.show_ms + CASE WHEN s.running_since IS NULL THEN 0 ELSE EXTRACT(EPOCH FROM (now() - s.running_since)) * 1000 END)::float8 AS show,
             -- The airing runs on through the ad breaks their clock stands still in.
             (s.aired_ms + CASE WHEN s.running_since IS NULL AND NOT s.ad THEN 0 ELSE EXTRACT(EPOCH FROM (now() - s.updated_at)) * 1000 END)::float8 AS aired,
             LEAST(${MAX_RUNTIME_MS}, s.clock_ms + CASE WHEN s.running_since IS NULL THEN 0
-                  ELSE (EXTRACT(EPOCH FROM (now() - s.running_since)) * 1000)::int END) AS at
+                  ELSE (EXTRACT(EPOCH FROM (now() - s.running_since)) * 1000 * s.pace)::int END) AS at
        FROM watch_session_people p
        JOIN watch_sessions s ON s.id = p.session_id
        JOIN "user" u ON u.id = p.user_id
@@ -163,13 +169,16 @@ async function watchersSince(within: number, viewerId: string, couchId: string, 
       ad: !!r.ad,
       ...(r.copy_ms != null ? { copy: Number(r.copy_ms) } : {}),
       ...(r.aired != null ? { aired: Math.round(Number(r.aired)) } : {}),
+      ...(r.show != null ? { show: Math.round(Number(r.show)) } : {}),
+      ...(Number(r.pace) !== 1 ? { pace: Number(r.pace) } : {}),
       agoMs: Number(r.ago),
+      heardAt: r.running ? Math.max(Number(r.clock_ms), Math.round(Number(r.at) - Number(r.ago) * Number(r.pace))) : Number(r.at),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** A watcher as the screen gets it (the season is the one asked about). */
-export const asWatcher = (r: WatcherRow): Watcher => ({ userId: r.userId, name: r.name, episode: r.episode, mode: r.mode, at: r.at, running: r.running, ad: r.ad, ...(r.copy != null ? { copy: r.copy } : {}), ...(r.aired != null ? { aired: r.aired } : {}) });
+export const asWatcher = (r: WatcherRow): Watcher => ({ userId: r.userId, name: r.name, episode: r.episode, mode: r.mode, at: r.at, running: r.running, ad: r.ad, ...(r.copy != null ? { copy: r.copy } : {}), ...(r.aired != null ? { aired: r.aired } : {}), ...(r.show != null ? { show: r.show } : {}), ...(r.pace ? { pace: r.pace } : {}) });
 
 // ---------- together sessions (step 13 part 3) ----------
 
@@ -284,7 +293,7 @@ export async function joinTogether(
        VALUES ($2, $3, $4, $1, true, $5, $6, $7, CASE WHEN $8 THEN now() END, $9, $10::text,
                CASE WHEN $10::text IS NOT NULL THEN $1 END, CASE WHEN $10::text IS NOT NULL THEN now() END)
        ON CONFLICT (plan_id) WHERE together DO UPDATE SET version = watch_sessions.version + 1, updated_at = now()
-       RETURNING id, clock_ms, running_since
+       RETURNING id, clock_ms, running_since, pace
      )
      INSERT INTO watch_session_people (session_id, user_id, far_ms, far_at) SELECT s.id, $1, ${CLOCK_AT}, now() FROM s
      ON CONFLICT (session_id, user_id) DO UPDATE SET seen_at = now(), left_at = NULL, ${farTo("EXCLUDED.far_ms", "watch_session_people")}

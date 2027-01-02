@@ -6,6 +6,7 @@
 //
 // Pure and plain data: a clock is JSON, kept on the phone (and shared only when someone chooses to), and every function takes
 // the viewer's real time (`wall`, ms) rather than reading one, so the phone, the server, a 60x replay and the tests agree.
+import { backAfter } from "@/lib/game/watch-saved";
 import { msOf, type GameState, type Play, type TeamSport } from "./sport";
 
 /** A moment on a game's own clock, in ms since 1970: for a sport, real time as ESPN stamps its plays (a Play's `at`); for a
@@ -23,8 +24,18 @@ export type Moment = number;
  */
 export type GameClock =
   | { mode: "live" }
-  | { mode: "synced"; at: Moment; wall: number; running: boolean }
+  | ({ mode: "synced"; at: Moment; wall: number; running: boolean } & Ways)
   | { mode: "snapped"; at: Moment | null };
+/** What's kept with a clock of somebody's own as it's stopped and started (tv-game.ts). */
+export interface Ways {
+  /** What they're watching: the broadcast itself, behind it or stopped (`live`), or a copy of it with no ads, ads they sit through, or ads they skip. Not said: as the phone last had it. */
+  copy?: "live" | "stream" | "ads" | "rec";
+  /** The start of what it's been taken to, till it's got there. */
+  to?: Moment | null;
+  /** Where they last told us they were. */
+  told?: { at: Moment; to: Moment | null };
+}
+const waysOf = (c: GameClock): Ways => (c.mode === "synced" ? { ...(c.copy && { copy: c.copy }), ...(c.to != null && { to: c.to }), ...(c.told && { told: c.told }) } : c.mode === "live" ? { copy: "live" } : {});
 
 export const live = (): GameClock => ({ mode: "live" });
 
@@ -50,22 +61,22 @@ export function momentOf(clock: GameClock, wall: number): Moment {
 }
 
 /** A synced clock at `at` from `wall` on; caught up with live while running, it's live again. */
-function syncedAt(at: Moment, wall: number, running: boolean): GameClock {
+function syncedAt(at: Moment, wall: number, running: boolean, ways: Ways = {}): GameClock {
   if (running && at >= wall) return live();
-  return { mode: "synced", at: Math.min(at, wall), wall, running };
+  return { mode: "synced", at: Math.min(at, wall), wall, running, ...ways };
 }
 
 /** Pause: the game stays where it is on this clock (pausing live TV leaves you behind it). A snapped clock doesn't move anyway. */
 export function pause(clock: GameClock, wall: number): GameClock {
   if (clock.mode === "snapped") return clock;
-  return { mode: "synced", at: momentOf(clock, wall), wall, running: false };
+  return { mode: "synced", at: momentOf(clock, wall), wall, running: false, ...waysOf(clock) };
 }
 
 /** Play: a paused clock runs on from where it stopped, and a snapped one from its moment (the end can't run). */
 export function resume(clock: GameClock, wall: number): GameClock {
   if (clock.mode === "live" || (clock.mode === "synced" && clock.running)) return clock;
   if (clock.mode === "snapped" && clock.at == null) return clock;
-  return syncedAt(clock.at as Moment, wall, true);
+  return syncedAt(clock.at as Moment, wall, true, waysOf(clock));
 }
 
 /**
@@ -75,7 +86,7 @@ export function resume(clock: GameClock, wall: number): GameClock {
 export function nudge(clock: GameClock, wall: number, ms: number): GameClock {
   if (clock.mode === "snapped") return clock.at == null ? clock : snapped(clock.at + ms);
   if (clock.mode === "live" && ms >= 0) return clock;
-  return syncedAt(momentOf(clock, wall) + ms, wall, clock.mode === "live" || clock.running);
+  return syncedAt(momentOf(clock, wall) + ms, wall, clock.mode === "live" || clock.running, waysOf(clock.mode === "synced" ? { ...clock, to: undefined } : clock));
 }
 
 /**
@@ -90,6 +101,21 @@ export function setTo(clock: GameClock, wall: number, at: Moment): GameClock {
 export function behind(clock: GameClock, wall: number): number | null {
   if (clock.mode === "snapped") return null;
   return wall - momentOf(clock, wall);
+}
+
+export const runsOn = (c: GameClock | null): c is GameClock => c?.mode === "live" || (c?.mode === "synced" && c.running);
+/** Left running with nobody there: stopped where they left it, so every other page and phone of theirs holds it there too, and asked where they are: all of it covered (`away`), or the talk waiting (`gone`). `ran`: the clock as it was, which
+ *  they may have kept up with. */
+export interface LeftSince {
+  clock: GameClock;
+  stand: { is: "away" | "gone"; ran: GameClock };
+}
+/** Out of sight (or untouched) since then, by the wall: null where it just goes on. Live under twenty minutes does: the score's what they came back for. */
+export function leftSince(clock: GameClock, since: number, wall: number): LeftSince | null {
+  // (One that's only been running since has only run since.)
+  const from = clock.mode === "synced" ? Math.max(since, clock.wall) : since;
+  const is = backAfter(wall - from, runsOn(clock));
+  return is === "on" || (is === "gone" && clock.mode === "live") ? null : { clock: pause(clock, from), stand: { is, ran: clock } };
 }
 
 /** A play's moment, or null when it has no time (a final with no timed plays). */

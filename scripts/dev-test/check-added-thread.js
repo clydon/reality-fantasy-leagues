@@ -24,6 +24,7 @@ const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const fakeReddit = require("./fake-reddit");
+const along = require("./show-where");
 const { ensureSeasonRulebook } = require("../../db/rulebooks.js");
 
 const args = process.argv.slice(2);
@@ -175,7 +176,7 @@ const check = (ok, what, detail = "") => {
     b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, headers });
     const p = b.page;
     await p.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=${EP}`, { waitUntil: "load" });
-    await p.locator('[data-start="join-live"]').click({ timeout: 60000 });
+    await along.start(p);
     const none = p.locator("[data-talk-none=none] button");
     await none.waitFor({ timeout: 60000 });
     await p.screenshot({ path: path.join(OUT, "1-none.png") });

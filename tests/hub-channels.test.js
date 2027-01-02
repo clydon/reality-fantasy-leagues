@@ -791,11 +791,11 @@ test("while a watch along is going the bar is the way back in, and a move that's
   const c = w({});
   assert.equal(nowOf(c.w), 8);
   const back = rejoinAct(c, 8, "Paused at 23:25");
-  assert.deepEqual([back.act.title, back.act.line, back.act.due, back.act.kind, back.aside], ["Rejoin Episode 8", "Paused at 23:25", true, "watch", null]);
+  assert.deepEqual([back.act.title, back.act.line, back.act.due, back.act.kind, back.aside], ["Watch Episode 8", "Paused at 23:25", true, "watch", null]);
   assert.equal(back.act.seen, c.act.seen, "I've seen it stays beside it, as it was");
   const move = { title: "Pick who stays", line: "Pool Party, by Monday", due: true, href: "/x", kind: "move", soon: false, at: null };
   const both = rejoinAct({ ...c, act: move, also: c.act }, 8, "23:10");
-  assert.deepEqual([both.act.title, both.act.line, both.act.kind, both.aside], ["Rejoin Episode 8", "23:10", "watch", move]);
+  assert.deepEqual([both.act.title, both.act.line, both.act.kind, both.aside], ["Watch Episode 8", "23:10", "watch", move]);
   const casey = { id: "casey", name: "Casey", you: false };
   const live = rejoinAct({ ...c, act: { kind: "join", due: true, title: "Watch along", line: "Casey is in", href: "/x", faces: [casey] }, also: null }, 8, "23:10").act;
   assert.deepEqual([live.line, live.faces], ["23:10, Casey is in", [casey]], "who's in it is still said");

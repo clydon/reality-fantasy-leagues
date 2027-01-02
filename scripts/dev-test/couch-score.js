@@ -1,11 +1,10 @@
-// Dev-only: the score over a football field in a couch's own watch along (src/new/sports/live-view.tsx, score-clock.tsx), at 412, 390 and 360: the down by the clock in one place and whole at its longest, the
-// clock and Live whole beside it, your own clock said in its button, and each team's logo on the color it has tonight (the 49ers and Cardinals are both red: one of them's turned). field-look.js is the same for the
-// party's page, which needs no server, and plays the whole game through.
+// Dev-only: the top of a game's watch along in the real app (src/new/sports/live-view.tsx, game-where.tsx, src/new/watch/parts.tsx) in every state it has, at 412, 390 and 360: before you're in, live, a recording, what's just been skipped,
+// paused, left and asked about, the sheet with your television's scoreboard, the half and the end; everything in it whole and nothing wider than the phone. watch-lab-shots.js has the drawing's same states by these names, to put beside them.
 //
-//   BASE=http://localhost:3079 node scripts/dev-test/couch-score.js [--out=.ui-atlas/couch-score] [--look] [--logos=real|made|none] [--only=down,half]
+//   BASE=http://localhost:3079 node scripts/dev-test/couch-score.js [--sport=nfl|mlb|nba|nhl] [--out=.ui-atlas/couch-score] [--look] [--logos=real|made|none] [--only=live,rec] [--widths=412,390,360] [--height=760]
 //
-//   --look: pictures alone, nothing checked (an older build, for a before)    --logos: the couch's pictures: ESPN's own, fetched to look at and never kept in the repo (the default); made up here; or none
-//   States: down (live, plays picked for their words), behind (3 min, 1 h 5 min), paused, half, final, signal (none). Not before the kickoff: its words are shorter than the half's
+//   --look: pictures alone, nothing checked    --logos: the couch's pictures: ESPN's own, fetched to look at and never kept in the repo (the default); made up here; or none
+//   States, in order: start start-board live tv tv-board rec next late paused away gone half | final (a world of its own: --only=final)
 //
 // Needs the dev server (BASE) running this checkout on the same local database as AUTH_DATABASE_URL here. Rows: sport-live-fixture.js's, taken out after. Exits 1 with what was wrong.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
@@ -17,6 +16,7 @@ const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const live = require("./sport-live-fixture");
+const tv = require("./sport-where");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
 const pics = jiti("../../src/lib/server/couch-pictures.ts");
 const { coloursOf, teamLook } = jiti("../../src/lib/team-look/colours.ts");
@@ -25,7 +25,7 @@ const { compose, bare, espnTeams } = require("../couch-team-pictures.js");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const OUT = path.resolve(arg("out", ".ui-atlas/couch-score")), LOOK = args.includes("--look"), LOGOS = arg("logos", "real"), ONLY = arg("only", "").split(",").filter(Boolean);
-const WIDTHS = [412, 390, 360], LONGEST = ["4th & Goal", "2nd & Goal", "3rd & 24", "4th & 20", "Kickoff"], MIN = 60_000;
+const WIDTHS = arg("widths", "412,390,360").split(",").map(Number), SPORT = arg("sport", "nfl"), H = Number(arg("height", "760")), MIN = 60_000;
 fs.mkdirSync(OUT, { recursive: true });
 let [passed, failed] = [0, 0];
 const ok = (cond, what, more = "") => {
@@ -48,128 +48,151 @@ async function pictures(pool, w) {
 }
 
 /** Where everything up there is. (Run in the page.) */
-const places = (longest) => {
-  const box = (e) => e && (({ left, right, top, bottom, width }) => ({ left, right, top, bottom, width }))(e.getBoundingClientRect());
-  const text = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
-  const top = document.querySelector("[data-sport-live-top]"), q = (x) => top.querySelector(x), down = q("[data-sport-down]"), sync = q("[data-sport-sync]"), own = q(".sc-own");
-  let fits = [];
-  if (down) { const was = down.textContent; fits = longest.map((w) => ((down.textContent = w), [w, text(down).width, down.clientWidth])); down.textContent = was; }
-  return {
-    down: down && { says: down.textContent, ...box(down) }, fits, where: { says: q("[data-sport-where]")?.textContent, ...box(q("[data-sport-where]")) }, state: q("[data-sport-clock]") && { says: q("[data-sport-clock]").textContent, ...box(q("[data-sport-clock]")) },
-    sides: box(top.children[1].lastElementChild), sync: { says: sync.textContent, label: sync.getAttribute("aria-label"), ...box(sync) }, own: own && { says: [...own.children].map((e) => e.textContent), ...box(own) },
-    logos: [...top.querySelectorAll("[data-tonight]")].map((e) => e.dataset.tonight), others: [...top.parentElement.querySelectorAll('[data-team-mark="picture"]:not([data-tonight="logo"])')].map((e) => e.parentElement.parentElement.textContent.slice(0, 40)), top: box(top), wide: document.documentElement.scrollWidth, screen: innerWidth,
-  };
+const places = () => {
+  const box = (e) => e && (({ left, right, top, bottom, width, height }) => ({ left, right, top, bottom, width, height }))(e.getBoundingClientRect());
+  const vis = (e) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== "hidden";
+  const all = [...document.querySelectorAll("[data-sport-live-top] *, [data-where] *, [data-watch-from] *")].filter(vis);
+  const cut = all.filter((e) => e.children.length === 0 && e.textContent.trim() && !e.closest("[data-may-cut]") && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible")).map((e) => e.textContent.trim().slice(0, 40));
+  const off = all.filter((e) => e.matches("button, b, span") && e.textContent.trim() && !e.closest(".overflow-x-auto, [data-slides]")).filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 0.5 || r.left < -0.5; }).map((e) => e.textContent.trim().slice(0, 40));
+  const small = [...document.querySelectorAll("[data-sport-live-top] button, [data-where] button, [data-watch-from] button")].filter(vis).map((e) => ({ says: (e.getAttribute("aria-label") ?? e.textContent).trim().slice(0, 30), ...box(e) })).filter((r) => r.width < 40 || r.height < 40).map((r) => `${r.says} ${Math.round(r.width)}x${Math.round(r.height)}`);
+  return { cut, off, small, wide: document.documentElement.scrollWidth, screen: innerWidth, clock: box([...document.querySelectorAll("[data-sport-sync]")].find(vis)) };
 };
 
-const first = {};
-/** The phone as it is, at each width: pictures, and everything where it should be. `down`: whether there's a down to give. */
-async function look(p, name, { down, own = null, where = null } = {}) {
+/** The phone as it is, at each width: pictures, and everything whole. */
+async function look(p, name) {
   for (const w of WIDTHS) {
-    await p.setViewportSize({ width: w, height: 760 });
-    await p.waitForTimeout(250);
+    await p.setViewportSize({ width: w, height: H });
+    await p.waitForTimeout(300);
     await p.screenshot({ path: path.join(OUT, `${name}-${w}.png`) });
     if (LOOK) continue;
-    const x = await p.evaluate(places, LONGEST), at = `${name} at ${w}`;
-    ok(!!x.down === !!down, `${at}: ${down ? "a down" : "nobody's down"} by the clock`, x.down);
-    if (x.down) {
-      const f = (first[w] ??= x.down);
-      ok(["left", "right", "top", "bottom"].every((k) => Math.abs(x.down[k] - f[k]) < 0.6), `${at}: the down's in its one place`, [x.down, f]);
-      for (const [words, text, room] of x.fits) ok(text <= room - 4, `${at}: "${words}" fits`, `${text.toFixed(1)} of ${room}`);
-    }
-    for (const k of ["down", "where", "state"]) if (x[k] && x[k].width > 2) ok(x[k].right <= x.sync.left - 4 && x[k].left >= x.sides.right + 2, `${at}: the ${k}'s whole, between the score and the clock's button`, [x.sides.right, x[k], x.sync.left]);
-    ok(x.sync.right <= w - 9 && x.sync.width >= 44, `${at}: the clock's button is whole`, x.sync);
-    if (own) ok(JSON.stringify(x.own?.says) === JSON.stringify(own) && x.own.width <= 40 && x.sync.label.startsWith(own.join(" ")), `${at}: the button says "${own.join(" ")}", inside it`, [x.own, x.sync.label]);
-    else ok(!x.own, `${at}: the button's only the clock`, x.own);
-    if (where) ok(where.test(x.where.says), `${at}: it says ${where}`, x.where.says);
-    if (LOGOS !== "none") ok(x.logos.length === 2 && x.logos.every((l) => l === "logo") && !x.others.length, `${at}: every logo of theirs is on tonight's colors`, [x.logos, x.others]);
-    ok(x.wide <= x.screen, `${at}: no wider than the phone`);
+    const x = await p.evaluate(places), at = `${name} at ${w}`;
+    ok(!x.cut.length, `${at}: nothing cut off`, x.cut);
+    ok(!x.off.length, `${at}: nothing off the side`, x.off);
+    ok(!x.small.length, `${at}: every button's big enough for a thumb`, x.small);
+    ok(x.wide <= x.screen, `${at}: no wider than the phone`, x.wide);
   }
+  await p.setViewportSize({ width: WIDTHS[0], height: H });
+  await p.waitForTimeout(150);
 }
+
+// Where each sport's recording is at "now", what their television says on their own copy, and the half or its like.
+const AT = {
+  nfl: { now: /S\.Neal MUFFS/, board: { part: "Q2", clock: "1:30" }, wrong: { part: "Q4", clock: "2:00" }, half: /^END QUARTER 2/ },
+  mlb: { part: 0.7, board: { part: "3rd", half: "bottom", outs: 1 }, wrong: { part: "3rd", half: "top", outs: 0 }, half: null },
+  nba: { part: 0.7, board: { part: "Q2", clock: "4:10" }, wrong: { part: "Q1", clock: "2:00" }, half: null },
+  nhl: { part: 0.7, board: { part: "2nd", clock: "9:10" }, wrong: { part: "1st", clock: "2:00" }, half: null },
+};
 
 async function main() {
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL ?? "")) throw new Error("a local database only");
-  // The recording, its moments moved to today: the punt dropped in the third quarter is now, so a clock of your own is so many minutes behind it.
-  const sport = jiti("../../src/lib/sports/index.ts").sportOf("football/nfl"), kept = require("../../tests/fixtures/espn/nfl-401872958.json");
-  const when = (list, re) => Date.parse(list.find((x) => re.test(x.text ?? "")).at), DROP = /S\.Neal MUFFS/;
-  const on = Date.now() - when(sport.timeline(kept), DROP);
+  // The recording, its moments moved to today: the play it's got to is now, so a clock of your own is so many minutes behind it.
+  const A = AT[SPORT], LEAGUES = { nfl: ["football/nfl", "nfl-401872958.json"], mlb: ["baseball/mlb", "mlb-401907924.json"], nba: ["basketball/nba", "nba-401909093.json"], nhl: ["hockey/nhl", "nhl-401892547.json"] };
+  const sport = jiti("../../src/lib/sports/index.ts").sportOf(LEAGUES[SPORT][0]), kept = require(`../../tests/fixtures/espn/${LEAGUES[SPORT][1]}`);
+  const was = sport.timeline(kept).filter((x) => x.at), when = (list, re) => Date.parse(list.find((x) => re.test(x.text ?? "")).at);
+  // (Over is a world of its own, its last play five minutes ago: nobody's clock can be past now, so this one's end can't be reached in it.)
+  const OVER = ONLY.length === 1 && ONLY[0] === "final";
+  const on = OVER ? Date.now() - 5 * MIN - Date.parse(was.at(-1).at) : Date.now() - (A.now ? when(was, A.now) : Date.parse(was[Math.floor(was.length * A.part)].at));
   const today = JSON.parse(JSON.stringify(kept).replace(/"(20\d\d-\d\d-\d\dT[\d:.]+Z)"/g, (_, t) => `"${new Date(Date.parse(t) + on).toISOString()}"`));
   const all = sport.timeline(today);
-  const world = await live.up(pool, { summary: today, into: Math.round((Date.now() - Date.parse(all[0].at)) / MIN), speed: 1, seasons: ["matchup"] });
+  const world = await live.up(pool, { sport: SPORT, summary: today, ...(OVER ? { over: 5 } : { into: Math.round((Date.now() - Date.parse(all[0].at)) / MIN) }), speed: 1, seasons: ["matchup"] });
   world.replay.pause();
+  const NOW = world.replay.at();
   let b = null;
   try {
-    if (LOGOS !== "none") await pictures(pool, world);
-    b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: 412, height: 760, headers: world.headers });
+    if (LOGOS !== "none" && SPORT === "nfl") await pictures(pool, world);
+    b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: WIDTHS[0], height: H, headers: world.headers });
     const p = b.page;
+    p.on("pageerror", (e) => ok(false, "no page errors", e.message.slice(0, 300)));
     await p.context().addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.appendChild(Object.assign(document.createElement("style"), { textContent: "nextjs-portal{display:none!important}" }))));
-    const KEY = `gys-sport-clock:${world.league}:${world.event}`;
-    const go = async (clock) => {
-      await pool.query("DELETE FROM sports_places WHERE league = $1", [world.league]);
+    const KEY = `gys-sport-clock:${world.league}:${world.event}`, LEFT = `gys-sport-left:${world.event}`;
+    /** The game opened with this clock on the phone (null: nobody's said where they are), left `ago` minutes back. */
+    const go = async (clock, ago = 0) => {
+      // (Left first: a page tells the server where you were as it closes, and that would put the place back.)
       await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
-      await p.evaluate(([k, c]) => (c ? localStorage.setItem(k, JSON.stringify(c)) : localStorage.removeItem(k)), [KEY, clock]);
-      const at = `${BASE}/league/${world.league}/week?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}${clock ? "" : "&go=live"}`;
+      await p.waitForTimeout(1200);
+      await pool.query("DELETE FROM sports_places WHERE league = $1", [world.league]);
+      await p.evaluate(([k, l, c, left]) => {
+        for (const x of Object.keys(localStorage)) if (x.includes(k.split(":").pop())) localStorage.removeItem(x);
+        if (c) localStorage.setItem(k, JSON.stringify(c));
+        if (c && left) localStorage.setItem(l, JSON.stringify(left));
+      }, [KEY, LEFT, clock, clock && { wall: Date.now() - ago * MIN, moment: clock.at == null ? Date.now() - ago * MIN : clock.at + (Date.now() - ago * MIN - clock.wall), words: null, mode: clock.mode, running: clock.running ?? true }]);
+      const at = `${BASE}/league/${world.league}/week?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}`;
       // (The first time of all the dev server's still making the page, and the one before it can be sent on meanwhile.)
       await p.goto(at, { waitUntil: "load", timeout: 90_000 }).catch(() => p.goto(at, { waitUntil: "load", timeout: 90_000 }));
       await p.locator("[data-sport-live-top]").waitFor({ timeout: 90_000 });
-      if (!clock) {
-        const pick = p.locator('[data-watch-other="live"]');
-        await pick.waitFor({ timeout: 5000 }).catch(() => {});
-        if (await pick.count()) await pick.click();
-        await p.getByRole("button", { name: "Show it", exact: true }).click({ timeout: 3000 }).catch(() => {});
-      }
-      await p.waitForTimeout(3000);
+      await p.getByText("Getting the game").waitFor({ state: "detached", timeout: 60_000 });
+      await p.waitForTimeout(2500);
     };
     const wants = (x) => !ONLY.length || ONLY.includes(x);
-    /** Just after the play whose own words match. */
-    const after = (re) => when(all, re) + 1500;
-    const settled = () => p.waitForFunction(() => document.querySelector("[data-fp-replay]")?.style.opacity === "1", null, { timeout: 30_000 }).catch(() => {});
+    const settled = () => p.waitForFunction(() => !document.querySelector("[data-fp-replay]") || document.querySelector("[data-fp-replay]").style.opacity === "1", null, { timeout: 20_000 }).catch(() => {});
+    const tap = async (sel, ms = 400) => { await p.locator(sel).filter({ visible: true }).first().click({ timeout: 8000 }); await p.waitForTimeout(ms); };
+    const stands = async (what, clock, stand) => { const m = await tv.mode(p); ok(m.clock === clock && m.stand === stand, `${what}: ${clock}, ${stand}`, m); };
 
-    if (wants("down")) {
-      await go(null);
-      for (const [name, re] of [["down-a", /up the middle to ARZ \d+ for/], ["down-goal", /J\.Brissett pass short right to T\.McBride to SF 1 for 3/], ["down-flag", /Unnecessary Roughness, 15/]]) {
-        world.replay.set(after(re));
-        await p.waitForTimeout(14_000);
-        await settled();
-        await look(p, name, { down: true, where: /^Q\d \d+:\d\d$/ });
-      }
-    }
-    if (wants("half")) {
-      if (!wants("down")) await go(null);
-      world.replay.set(after(/^END QUARTER 2/) + MIN);
-      await p.waitForTimeout(14_000);
-      await look(p, "half", { down: false, where: /^Halftime$/i });
-    }
-    world.replay.set(after(DROP));
-    // (The server keeps what it was last told for a few seconds.)
-    await new Promise((r) => setTimeout(r, 14_000));
-    const mine = (mins, running = true) => ({ mode: "synced", at: Date.now() - mins * MIN, wall: Date.now(), running });
-    if (wants("behind")) {
-      await go(mine(3));
+    await go(null);
+    if (wants("start")) await look(p, "start");
+    if (wants("start-board")) { await tv.put(p, { copy: "rec", ...A.board }); await look(p, "start-board"); }
+    if (["live", "tv", "tv-board"].some(wants)) {
+      await tv.start(p, "live");
       await settled();
-      await look(p, "behind", { down: true, own: ["3 min", "behind"] });
-      await go(mine(66));
-      await settled();
-      await look(p, "behind-long", { down: true, own: ["1 h 6 min", "behind"] });
+      await stands("Watch live", "live", "on");
+      if (wants("live")) await look(p, "live");
+      await tv.open(p);
+      if (wants("tv")) await look(p, "tv");
+      await tv.put(p, { copy: "ads" });
+      if (wants("tv-board")) await look(p, "tv-board");
+      await tap("[data-sheet-done]", 700);
+    }
+    await go(null);
+    await tv.start(p, { copy: "rec", ...A.board });
+    await settled();
+    await stands("your own copy", "synced", "on");
+    const first = await tv.corner(p);
+    console.log(`  put in ${JSON.stringify(A.board)}: it says ${first}`);
+    if (wants("rec")) await look(p, "rec");
+    if (wants("next")) {
+      await tap("[data-skipped], [data-next]", 900);
+      await look(p, "next");
+      console.log(`  after the next: ${await tv.corner(p)}`);
+    }
+    if (wants("late")) {
+      // (For a moment after the next play's been tapped, its Undo stands where Too soon? does.)
+      await p.locator("[data-soon]").filter({ visible: true }).first().waitFor({ timeout: 20_000 }).catch(() => {});
+      await p.waitForTimeout(1200); // (Just turned back, it hears nothing for a moment.)
+      const was = await p.locator("[data-sport-live-top]").getAttribute("data-sport-moment");
+      await tap("[data-soon]", 700).catch((e) => ok(false, "Too soon? is there", e.message.slice(0, 120)));
+      await look(p, "late");
+      const now = await p.locator("[data-sport-live-top]").getAttribute("data-sport-moment");
+      ok(Number(now) < Number(was), "Too soon? goes back", [was, now]);
     }
     if (wants("paused")) {
-      await go(mine(5, false));
-      await settled();
-      await look(p, "paused", { down: true, own: ["Paused"] });
+      await tap("[data-pause]", 900);
+      ok(await p.locator("[data-stopped]").count(), "paused: the top's stopped");
+      await look(p, "paused");
+      await tap("[data-go]", 700);
+      await stands("going again", "synced", "on");
     }
-    if (wants("signal")) {
+    const mine = (ago, copy = "rec") => ({ mode: "synced", at: NOW - 60 * MIN, wall: Date.now() - (ago + 10) * MIN, running: true, copy });
+    if (wants("away")) { await go(mine(35), 35); await stands("left half an hour", "synced", "away"); await look(p, "away"); }
+    if (wants("gone")) { await go(mine(6), 6); await stands("left six minutes", "synced", "gone"); await look(p, "gone"); }
+    if (wants("half") && A.half) {
+      world.replay.set(when(all, A.half) + MIN + 1500);
+      await new Promise((r) => setTimeout(r, 14_000));
       await go(null);
-      await settled();
-      await p.context().setOffline(true);
-      await p.locator("[data-sport-live-top] [data-catching-up]").waitFor({ timeout: 150_000 });
-      await look(p, "signal", { down: false, where: /No signal|Catching up/ });
-      await p.context().setOffline(false);
+      await tv.start(p, "live");
+      await look(p, "half");
     }
-    if (wants("final")) {
-      world.replay.set(world.replay.end + 5 * MIN);
-      await go(null);
-      await look(p, "final", { down: false, where: /^Final/i });
-    }
+    if (OVER) {
+      const end = Date.parse(all.at(-1).at);
+      await go({ mode: "synced", at: end - MIN / 4, wall: Date.now(), running: true, copy: "rec" });
+      await p.waitForFunction(() => /final/i.test(document.querySelector("[data-sport-live-top]")?.textContent ?? ""), null, { timeout: 2 * MIN }).catch(() => ok(false, "over: the top says Final"));
+      // (The last play stays a moment longer, and then it's gone.)
+      await p.waitForTimeout(14_000);
+      await look(p, "final");
+    } else if (ONLY.includes("final")) console.log("final: ask for it on its own (--only=final)");
+  } catch (e) {
+    await b?.page.screenshot({ path: path.join(OUT, "stopped-here.png") }).catch(() => {});
+    throw e;
   } finally {
     await b?.close();
     await live.down(pool, world);

@@ -11,6 +11,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { open } = require("./browser");
+const along = require("./show-where");
 const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const SIZES = arg("size", "412x760").split(",").map((s) => s.split("x").map(Number));
 const ONLY = arg("only", "front,show,later,soon,door,private,watch,match,walk,switch,own,story").split(",");
@@ -280,11 +281,7 @@ const seen = (page) =>
       ok(!watch.typed && watch.yours >= 4 && /1\s*watching/.test(watch.here), `${at} walk: nowhere to type, their three at the foot, and how many are here`, watch);
       await shot("watching");
       // Twenty minutes in, by its own clock: there are comments, and one's taken down.
-      await page.locator("[data-watch-clock]").click();
-      await page.waitForTimeout(500);
-      await page.locator("input[inputmode=numeric], [role=dialog] input").first().fill("20:00");
-      await page.waitForTimeout(200);
-      await page.locator("[role=dialog] form button[type=submit]").click();
+      await along.set(page, "20:00");
       await page.waitForTimeout(700);
       const line = page.locator("[data-reddit-id]").last(); // (the newest: the first may be under the ones above it, or going)
       if (ok(await line.waitFor({ timeout: 25_000 }).then(() => true, () => false), `${at} walk: Reddit's comments, at their moment`)) {
@@ -296,13 +293,13 @@ const seen = (page) =>
         await page.waitForTimeout(600);
         ok((await page.locator(`[data-reddit-id="${id}"]`).count()) === 0, `${at} walk: Take it down, and it's gone`);
       }
-      await page.locator("[data-watch-clock]").click();
-      await page.waitForTimeout(500);
       // (The word that it's down comes and goes over the page: once it's gone, so it isn't counted as something moving.)
       await page.getByText("Taken down", { exact: true }).waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
       // (What moved in the watch along, as a line of it was taken down, isn't the next page's.)
       await page.evaluate(() => (window.__cls = 0));
-      await page.locator('[data-watch-nudge="end"]').click();
+      // (To the end of it, by the clock; then one button to how they did.)
+      await along.over(page);
+      await page.locator("[data-results]").click();
       await page.waitForSelector("[data-went]", { timeout: 60_000 });
       await look("went");
       ok(/points?/i.test(await page.locator("main").innerText()) && (await page.locator("[data-yours]").count()) === 3 && (await page.locator("[data-at]").count()) >= 5, `${at} walk: it ended, and there's how they did`);

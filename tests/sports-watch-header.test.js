@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { aloud, behindFor, behindSaid, endedSaid, headerWords, hereOnClock, ownLines, timeOf } = jiti("../src/lib/sports/watch-header.ts");
+const { behindSaid, endedSaid, headerWords, hereOnClock, timeOf } = jiti("../src/lib/sports/watch-header.ts");
 
 const startsAt = "2026-12-21T13:07:00.000Z";
 test("where you are in a game you're behind in, off your clock alone (lane 6 part 61)", () => {
@@ -22,18 +22,6 @@ test("where you are in a game you're behind in, off your clock alone (lane 6 par
   assert.equal(at({ moment: now - 30_000, words: null }), null);
   assert.equal(at({ moment: null, words: null }), null);
   assert.equal(behindSaid(null, now), null);
-});
-
-test("how far behind, on the clock's round button and said aloud", () => {
-  const at = (min) => ((s) => [ownLines(s).join(" | "), aloud(s)])(behindFor(min * 60_000));
-  assert.deepEqual(at(1), ["1 min | behind", "1 minute behind"]);
-  assert.deepEqual(at(12), ["12 min | behind", "12 minutes behind"]);
-  assert.deepEqual(at(60), ["1 h | behind", "1 hour behind"]);
-  assert.deepEqual(at(101), ["1 h 41 | behind", "1 hour 41 minutes behind"]);
-  assert.deepEqual(at(120), ["2 h | behind", "2 hours behind"]);
-  assert.deepEqual(at(121), ["2 h 1 | behind", "2 hours 1 minute behind"]);
-  assert.deepEqual([ownLines("Your clock"), aloud("Your clock")], [["Your", "clock"], "Your clock"]);
-  assert.deepEqual([ownLines("Paused"), aloud("Paused")], [["Paused"], "Paused"]);
 });
 
 test("how it ended, at its end on the watch along (lane 6 part 61)", () => {

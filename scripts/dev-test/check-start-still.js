@@ -1,11 +1,10 @@
 // Dev-only check that nothing on a show's watch along start, or on "Your clock", moves from under a thumb as what's read arrives a moment late
-// (BACKLOG 859; src/new/show/watch-along.tsx StartFrame, StartPanel, SetTimeSheet). The reads are held back seconds (--late), every button's
+// (BACKLOG 859; src/new/show/watch-along.tsx StartPanel, src/new/watch/sheets.tsx YourTv). The reads are held back seconds (--late), every button's
 // place is written down at every frame from the first paint, and none may ever stand in two places, nor may two different buttons stand in one:
-//   aired     night-fixture.js's jordan, Episode 6 aired, moves still open: the ways in, then what locks, then the question about ads
+//   aired     night-fixture.js's jordan, Episode 6 aired, moves still open: Any ads in it?, the ways in, then what locks
 //   friend    the same, come from Tonight: the card's there from before, and a friend who's on it since then comes in with the new read
-//   onair     on now: Join live
-//   partway   left 22 minutes in, and on now: Carry on, Pick up at, and which of "From the start" and "Join the live airing" it is
-//   clock     back in from the return bar with the episode not read yet: Set, on the clock's sheet, as the question about ads comes in
+//   onair     on now: Watch live
+//   clock     back in from the return bar with the episode not read yet: the clock's sheet, as the episode's length comes in
 //
 //   BASE=http://localhost:3049 node scripts/dev-test/check-start-still.js [--only=aired,…] [--late=2500] [--width=390] [--heights=844,667] [--out=<dir>]
 //
@@ -16,6 +15,7 @@ const os = require("os");
 const path = require("path");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
+const along = require("./show-where");
 const night = require("./night-fixture");
 
 const args = process.argv.slice(2);
@@ -44,15 +44,14 @@ const watchPlaces = ({ root, settle }) => {
     if (box) {
       from ||= now;
       if (now - from >= settle)
-        for (const el of box.querySelectorAll("[data-start], [data-start-pick-time], [data-lock-change], [data-ads], [data-watch-time], button[type=submit]")) {
+        for (const el of box.querySelectorAll("[data-start], [data-lock], [data-copy], [data-length], [data-move], [data-where-at], [data-sheet-done], button[type=submit]")) {
           const r = el.getBoundingClientRect();
           if (!r.height) continue;
-          const lock = el.closest("[data-lock]")?.dataset.lock;
-          const key = el.dataset.start ?? (lock ? `lock ${lock}` : el.dataset.ads ? `ads ${el.dataset.ads}` : (el.textContent || el.tagName).trim());
+          const key = el.dataset.start ?? (el.dataset.lock ? `lock ${el.dataset.lock}` : el.dataset.copy ? `copy ${el.dataset.copy}` : el.dataset.move ? `move ${el.dataset.move}` : ["length", "whereAt", "sheetDone"].find((k) => k in el.dataset) ?? (el.textContent || el.tagName).trim());
           const seen = (at[key] ??= []);
           const top = Math.round(r.top);
           const last = seen[seen.length - 1];
-          if (!last || Math.abs(last.top - top) > 1) seen.push({ top, h: Math.round(r.height), t: Math.round(now - from) });
+          if (!last || Math.abs(last.top - top) > 1) seen.push({ top, left: r.left, right: r.right, h: Math.round(r.height), t: Math.round(now - from) });
         }
     }
     requestAnimationFrame(step);
@@ -63,8 +62,8 @@ const watchPlaces = ({ root, settle }) => {
 /** What moved, and what took another's place. */
 const wrong = (at) => {
   const out = Object.entries(at).filter(([, p]) => p.length > 1).map(([k, p]) => `${k}: ${p.map((x) => `${x.top} at ${x.t} ms`).join(", ")}`);
-  const ways = Object.entries(at).filter(([k]) => /^(soon|join-live|stream|from-start|carry|seen|set|join)$/.test(k));
-  for (const [a, [p]] of ways) for (const [b, [q]] of ways) if (a < b && p.t !== q.t && Math.abs(p.top - q.top) < 20) out.push(`${a} and ${b} stood in one place`);
+  const ways = Object.entries(at).filter(([k]) => /^(soon|join-live|stream|seen|set|join)$/.test(k));
+  for (const [a, [p]] of ways) for (const [b, [q]] of ways) if (a < b && p.t !== q.t && Math.abs(p.top - q.top) < 20 && p.left < q.right && q.left < p.right) out.push(`${a} and ${b} stood in one place`);
   return out;
 };
 
@@ -73,15 +72,16 @@ const wrong = (at) => {
   /** The app's reads held back: the card, then what locks, the episode itself last. `on.friend`: the card says riley's on it. */
   const hold = async (page, on) => {
     await page.route(/\/api\/seasons\/[^/]+\/watch(\/\d+(\/locks)?)?(\?|$)/, async (route) => {
+      if (process.env.SAY) console.log("  asked:", route.request().method(), route.request().url().replace(/.*\/seasons\/[^/]+/, ""), on.late ? "late" : "at once", Date.now() % 1000000);
       if (route.request().method() !== "GET" || !on.late) return route.continue();
       const card = /\/watch(\?|$)/.test(route.request().url());
       await wait(card ? LATE : LATE * 2);
       if (!card || !on.friend) return route.continue().catch(() => {});
-      const res = await route.fetch().catch(() => null);
-      if (!res) return;
+      const res = await route.fetch().catch((e) => (console.log(`  the card's read failed: ${e.message.split("\n")[0]}`), null));
+      if (!res) return route.continue().catch(() => {});
       const body = await res.json();
       body.now = [...(body.now ?? []), { userId: on.friend, name: "Riley", episode: EP, mode: "stream", at: 9 * 60_000, running: true, ad: false }];
-      await route.fulfill({ response: res, json: body }).catch(() => {});
+      await route.fulfill({ response: res, json: body }).catch((e) => console.log(`  the card's read wasn't answered: ${e.message.split("\n")[0]}`));
     });
   };
   const judge = async (p, what, need) => {
@@ -96,7 +96,7 @@ const wrong = (at) => {
   try {
     // A couch of its own for each height: "clock" starts watching, and what locked then isn't said again.
     for (const [height, phase] of HEIGHTS.flatMap((h) => ["results", "onair"].map((x) => [h, x]))) {
-      const cases = (phase === "results" ? ["aired", "friend", "clock"] : ["onair", "partway"]).filter(want);
+      const cases = (phase === "results" ? ["aired", "friend", "clock"] : ["onair"]).filter(want);
       if (!cases.length) continue;
       const fx = await night.up(pool, { phase, moves: "gap" });
       try {
@@ -110,8 +110,7 @@ const wrong = (at) => {
             const p = b.page;
             const on = { late: true, friend: c === "friend" || c === "onair" ? fx.users.riley : null };
             await hold(p, on);
-            if (c === "partway") await p.context().addInitScript(([k, v]) => localStorage.setItem(k, v), [`gys-watch:${fx.seasonId}:${EP}`, JSON.stringify({ at: 22 * 60_000, mode: "stream", savedAt: Date.now() - 3 * 60_000, runtimeMs: 90 * 60_000 })]);
-            const sheet = '[role="dialog"]:has([data-watch-time])';
+            const sheet = '[role="dialog"]:has([data-where])';
             await p.addInitScript(watchPlaces, c === "clock" ? { root: sheet, settle: 700 } : { root: "[data-watch-start]", settle: 0 });
             if (c === "friend" || c === "clock") {
               on.late = false;
@@ -122,15 +121,16 @@ const wrong = (at) => {
               await p.locator(`[data-watch-next="${EP}"]`).first().click();
             } else await p.goto(url(fx), { waitUntil: "load", timeout: 120000 });
             if (c === "clock") {
-              await p.locator('[data-start="set"]').click({ timeout: 30000 });
-              await p.locator("[data-start-where-time]").fill("12:00");
-              await p.locator("[data-start-where-go]").click();
+              await along.start(p, { at: "12:00" });
               await wait(1500);
               // Away and back by the return bar, on a page loaded afresh: nothing of the episode's on the phone yet.
               await p.goto(`${BASE}/home`, { waitUntil: "load" });
               on.late = true;
               await p.locator("[data-watch-return-open]").first().click({ timeout: 30000 });
-              await p.getByRole("button", { name: /^Your clock/ }).first().click({ timeout: 30000 });
+              await p.locator("[data-clock], [data-set]").first().click({ timeout: 30000 }).catch(async (e) => {
+                await p.screenshot({ path: path.join(OUT, `${c}-${height}-stopped.png`) });
+                throw e;
+              });
             }
             await p.locator(c === "clock" ? sheet : "[data-watch-start]").first().waitFor({ timeout: 60000 });
             await wait(700);
@@ -139,7 +139,7 @@ const wrong = (at) => {
             await p.screenshot({ path: path.join(OUT, `${c}-${height}-next.png`) });
             await wait(LATE * 1.5 + 1500);
             await p.screenshot({ path: path.join(OUT, `${c}-${height}-all.png`) });
-            await judge(p, `${c}, ${height}`, { aired: ["stream", "seen", "set", "lock "], friend: ["stream", "seen", "set", "join", "lock "], onair: ["join-live", "set"], partway: ["carry", "Go", "join-live"], clock: ["Set", "ads "] }[c]);
+            await judge(p, `${c}, ${height}`, { aired: ["stream", "seen", "set", "lock ", "copy "], friend: ["stream", "seen", "set", "join", "lock ", "copy "], onair: ["join-live", "set", "copy "], clock: ["whereAt", "copy ", "sheetDone"] }[c]);
             await b.close();
           }
       } finally {

@@ -45,7 +45,7 @@ const ok = (yes, what, more = "") => (yes || bad++, console.log(`${yes ? "PASS" 
     const shot = (name) => p.screenshot({ path: path.join(OUT, `${name}-${NAME}.png`) }).then(() => console.log(`      ${name}-${NAME}.png`));
     const make = async () => {
       await p.goto(`${BASE}/show/${w.season}/tonight?page=watch&ep=${EP}`, { waitUntil: "load", timeout: 180_000 });
-      const start = p.locator("[data-start=stream]").or(p.getByRole("button", { name: /^Carry on/ })).first();
+      const start = p.locator("[data-start=stream]").first();
       await start.or(p.locator("[data-watch-say]")).first().waitFor({ timeout: 90_000 });
       if (await start.count()) await start.click();
       await p.locator("[data-here-open]").waitFor();

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { called } from "@/lib/game/cast-name.js";
-import { between, dueNow, footLine, mostSaid, nearEnd, nightLine, rated, usualMs, whoseLine, type Given, type Through } from "@/lib/game/night-polls";
+import { between, dueNow, footLine, mostSaid, nightLine, rated, usualMs, whoseLine, type Given, type Through } from "@/lib/game/night-polls";
 import type { CallsRead } from "../data";
 import { colourField } from "../sports/team-field";
 import { Away, TimeLeft } from "../sports/midgame/parts";
@@ -69,9 +69,9 @@ export interface NightPollsOn {
   at: number;
   through: Through;
   slotMs: number;
-  /** The episode's running where you are, or it's stopped for an advert on live television. */
+  /** The episode's running where you are, or it's come to its end there. */
   playing: boolean;
-  /** Watched to its end, or put away: what's left is asked on the page at its end. */
+  /** Watched to its end: what's asked about how it came out comes down now, each in its turn. */
   over: boolean;
   /** Something else is open, or up: it waits. */
   quiet: boolean;
@@ -84,7 +84,7 @@ export interface NightPollsOn {
   onShut: () => void;
 }
 
-export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: number; node: ReactNode }[]; card: ReactNode; end: ReactNode; /** The night ends on how the episode was: the page there needn't ask it as well. */ how: boolean } {
+export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: number; node: ReactNode }[]; card: ReactNode } {
   const { seasonId, n, read, at, over, colour } = o;
   const [marks, setMarks] = useState<Marks>(() => readMarks(seasonId, n));
   const mark = useCallback(
@@ -111,7 +111,7 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
   const fresh = due.filter((p) => !(p.key in marks.came));
   const freshKeys = fresh.map((p) => p.key).join();
   useEffect(() => {
-    if (!freshKeys || (!o.playing && !over)) return;
+    if (!freshKeys || !o.playing) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the clock's got to it: what this phone's told of is kept from here on
     mark((m) => {
       const news = (p: Poll) => p.when === "end" || ((p.when === "late" ? o.through.least : o.through.most) - p.at) * o.slotMs < NEWS_MS;
@@ -119,11 +119,11 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
       return { ...m, came: { ...m.came, ...Object.fromEntries(fresh.map((p) => [p.key, p.yours?.asked ?? (news(p) ? at : Math.min(at, usualMs(p, o.slotMs)))])) }, had: [...new Set([...m.had, ...late.map((p) => p.key)])] };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as one comes due, never with each tick of the clock
-  }, [freshKeys, o.playing, over, mark]);
+  }, [freshKeys, o.playing, mark]);
 
   // One that was up as the app was closed, or put off by something else for minutes, has had its turn too: come back to later, it would stand in front of the one that's due.
   const hadTurn = (p: Poll) => marks.had.includes(p.key) || at - (marks.came[p.key] ?? at) > NEWS_MS;
-  const next = over || skipped ? null : (due.find((p) => p.key in marks.came && !p.yours && !hadTurn(p) && !marks.shut.includes(p.key)) ?? null);
+  const next = skipped ? null : (due.find((p) => p.key in marks.came && !p.yours && !hadTurn(p) && !marks.shut.includes(p.key)) ?? null);
   const poll = (key: string) => polls.find((p) => p.key === key) ?? null;
   const togo = (p: Poll | null) => o.here.filter((h) => !p?.given?.some((g) => g.userId === h.id));
   const [shownKey, setShownKey] = useState<string | null>(null);
@@ -131,7 +131,7 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
   const { up, held, hold, leave, raise } = useUp({
     // On a very short screen it would be all there is: it's a line in the talk, and opens from there.
     next: next && o.playing && !(typeof window !== "undefined" && window.innerHeight < 520) ? { id: next.key, ms: UP_MS } : null,
-    wait: o.quiet || writing || over,
+    wait: o.quiet || writing,
     of: (id) => ((p) => ({ open: !!p, mine: !!p?.yours }))(poll(id)),
     mineMs: shown?.yours && !togo(shown).length ? ALL_IN_MS : WAIT_MS,
     onTurn: (id, away) => mark((m) => ({ ...m, had: [...new Set([...m.had, id])] , ...(away && !poll(id)?.yours ? { shut: [...new Set([...m.shut, id])] } : {}) })),
@@ -160,7 +160,7 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
   const done = polls.length > 0 && due.length === polls.length && polls.every((p) => p.yours || hadTurn(p) || marks.shut.includes(p.key)) && !up;
   // (One thing said is on its own line already.)
   const made = polls.some((p) => p.yours) && told.length > 1 ? <Made polls={told as (Poll & { given: Given[] })[]} nameOf={nameOf} colour={colour} /> : null;
-  if (done && made && !over) lines.push({ key: "p:night", at: Math.max(...polls.map(askedAt)) + 1, node: <li>{made}</li> });
+  if (done && made) lines.push({ key: "p:night", at: Math.max(...polls.map(askedAt)) + 1, node: <li>{made}</li> });
 
   const card =
     up && shown ? (
@@ -178,30 +178,7 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
       </div>
     ) : null;
 
-  return { lines, card: over ? null : card, end: over ? <AtTheEnd {...o} polls={due} marks={marks} skipped={skipped} nameOf={nameOf} made={made} say={say} away={(k) => mark((m) => ({ ...m, shut: [...new Set([...m.shut, k])] }))} /> : null, how: over && polls.some((p) => p.key === "give") };
-}
-
-/** What's left to ask as it ends, on the page there: over nothing, so with no clock on it, each staying where it is as it's answered. */
-function AtTheEnd({ polls, marks, skipped, nameOf, made, say, away, me, here, read, colour, through }: NightPollsOn & { polls: Poll[]; marks: Marks; skipped: boolean; nameOf: (k: string) => string; made: ReactNode; say: (p: Poll, a: string) => void; away: (k: string) => void }) {
-  // (Put away part of the way through, there's nothing to ask about how it came out.) Settled as they first read, so nothing here comes or goes under a thumb.
-  const [asks, setAsks] = useState<string[] | null>(null);
-  if (asks === null && polls.length) setAsks(skipped || !nearEnd(through) ? [] : polls.filter((p) => p.when !== "soon" && !p.yours && !marks.shut.includes(p.key)).map((p) => p.key));
-  if (!asks) return null;
-  return (
-    <div data-polls-end className="mt-4 flex flex-col gap-3 empty:hidden">
-      {asks.map((k) => {
-        const p = polls.find((x) => x.key === k);
-        if (!p || (marks.shut.includes(k) && !p.yours)) return null;
-        return (
-          <div key={k} className="-mx-4 max-w-[560px]">
-            <PollCard p={p} read={read!} nameOf={nameOf} me={me} here={here.filter((h) => !p.given?.some((g) => g.userId === h.id))} colour={colour} look={false} onSay={(a) => say(p, a)} onAway={() => away(k)} foot={null} still />
-          </div>
-        );
-      })}
-      {/* Its place is held while there's one coming, so the buttons at the foot stay where they are as it's answered. */}
-      {(made || (asks.length > 0 && polls.filter((p) => p.given?.length || asks.includes(p.key)).length > 1)) && <div className="min-h-[104px]">{made}</div>}
-    </div>
-  );
+  return { lines, card };
 }
 
 // ---- the card ----
@@ -214,7 +191,7 @@ const roomNow = (many: boolean) => {
   return h - 84 - 68 - (h >= 700 ? 150 : many ? 60 : 90);
 };
 
-function PollCard({ p, read, nameOf, me, here, colour, look, onSay, onAway, foot, still = false }: { p: Poll; read: Polls; nameOf: (k: string) => string; me: { id: string; name: string }; /** Who's on it and hasn't said, as far as you may know. */ here: { id: string; name: string }[]; colour: string; look: boolean; onSay?: (a: string) => void; onAway: () => void; foot: ReactNode; /** On a page of its own, over nothing. */ still?: boolean }) {
+function PollCard({ p, read, nameOf, me, here, colour, look, onSay, onAway, foot }: { p: Poll; read: Polls; nameOf: (k: string) => string; me: { id: string; name: string }; /** Who's on it and hasn't said, as far as you may know. */ here: { id: string; name: string }[]; colour: string; look: boolean; onSay?: (a: string) => void; onAway: () => void; foot: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const was = useRef<Was | null>(null);
   const [boxRef, w] = useWidth();
@@ -227,7 +204,7 @@ function PollCard({ p, read, nameOf, me, here, colour, look, onSay, onAway, foot
   useLayoutEffect(() => {
     if (root.current) was.current = tossed(root.current, was.current, true);
   }, [sig]);
-  const [room] = useState(() => (still ? 470 : roomNow(p.form === "faces" && read.people.length > 16)));
+  const [room] = useState(() => roomNow(p.form === "faces" && read.people.length > 16));
   const body = { p, given, mine, sum, w, onSay };
   // (Whose it is that everybody's waiting for, once yours is in.)
   const waits = mine && !look && here.length ? (here.length === 1 ? `${here[0].name}’s thinking` : `${here.length} to go`) : null;
@@ -235,13 +212,13 @@ function PollCard({ p, read, nameOf, me, here, colour, look, onSay, onAway, foot
   return (
     <section aria-label={p.ask} data-poll={p.key} data-poll-form={p.form} data-poll-stage={sum ? "sum" : mine ? "mine" : "ask"} className="relative text-foreground">
       {/* The line it's over fades out from under it, never cut through. */}
-      {!still && <i aria-hidden className="absolute inset-x-0 -bottom-7 h-11 bg-gradient-to-b from-background via-background/80 to-transparent" />}
+      <i aria-hidden className="absolute inset-x-0 -bottom-7 h-11 bg-gradient-to-b from-background via-background/80 to-transparent" />
       {/* (Clipped, never "hidden": that can still be scrolled, and a tap on an answer moved everything in it up a little.) */}
       <div ref={root} className="relative overflow-clip" style={{ background: field(colour), clipPath: FOOT }}>
         {foot && <span className="absolute inset-x-0 top-0 h-0.5">{foot}</span>}
         <div ref={boxRef} className="relative z-[2] flex items-start justify-between gap-2 pl-4 pr-3 pt-3.5 [&_[data-mid-away]]:text-white/80">
           <h2 data-poll-ask className="type-title min-w-0 max-w-[340px] text-balance text-headline leading-[.9] max-[379px]:text-headline-card">{p.ask}</h2>
-          {!(still && mine) && <Away onClick={onAway} />}
+          <Away onClick={onAway} />
         </div>
         {p.form === "faces" ? <Faces {...body} people={read.people} height={room - 84 - 52} /> : p.form === "sides" ? <Sides {...body} /> : <Number_ {...body} />}
         <div className="relative flex h-[52px] items-center gap-1 px-4 pb-2.5">

@@ -23,6 +23,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const { sayOnNight } = require("./said-lines");
+const along = require("./show-where");
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1)[:/]/.test(DB)) throw new Error("A local database only");
 const args = process.argv.slice(2);
@@ -91,8 +92,11 @@ const talk = async (w, ms) => {
 /** What a friend says to one: as the app keeps it, the couch's room moving with it. */
 const says = (w, u, poll, answer, at = 1000, asked = at) => pool.query("INSERT INTO night_poll_answers (user_id, season_id, episode, poll, couch_id, answer, asked_ms, at_ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (user_id, season_id, episode, poll) DO UPDATE SET answer = EXCLUDED.answer", [u.id, w.season, w.episode, poll, w.couch, answer, asked, at]);
 
+/** The last phone that was opened, for its picture where something stops. */
+let lastUp = null;
 async function phone(w, size = [W, H], who = 0, motion = "on") {
   const b = await open({ user: w.users[who].username, pass: PASS, width: size[0], height: size[1], motion });
+  lastUp = b.page;
   b.page.setDefaultTimeout(20_000);
   const p = b.page;
   const read = { last: null };
@@ -113,6 +117,8 @@ async function phone(w, size = [W, H], who = 0, motion = "on") {
     await p.goto("about:blank");
     await p.goto(BASE + "/about", { waitUntil: "commit" }).catch(() => {});
     await p.evaluate(() => Object.keys(localStorage).filter((k) => /^gys-watch/.test(k)).forEach((k) => localStorage.removeItem(k)));
+    // (And what it kept of the episode, its old hour with it.)
+    await p.evaluate(async () => void (await Promise.all((await indexedDB.databases()).map((d) => new Promise((r) => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = r; })))));
     await into();
   };
   const polls = (q) => (read.last?.polls?.polls ?? read.last?.polls ?? []).find?.((x) => x.key === q);
@@ -203,9 +209,7 @@ async function vote(n, tag, deep) {
   await shot("vote-10-made", 900);
   console.log(`  the night: ${await text(p.locator("[data-poll-made]"))}`);
   ok(!/voted out|went home/i.test(await text(p.locator("[data-poll-made]"))), "the night's line says what you said");
-  await p.locator("[data-watch-clock]").click();
-  await p.locator('[data-watch-nudge="end"]').click();
-  await p.locator("[data-watch-end]").waitFor();
+  await along.over(p);
   await shot("vote-11-end", 1200);
   const said = [...new Set(x.b.errors)].filter((e) => !/favicon/.test(e));
   ok(!said.length, "nothing the page complained of", said.slice(0, 3).join(" | "));
@@ -245,14 +249,12 @@ async function crew() {
   const y = await phone(w2);
   await y.into();
   for (const [i, u] of w2.users.slice(1).entries()) await says(w2, u, "give", ["7", "10", "6", "5"][i]);
-  await y.p.locator("[data-watch-clock]").click();
-  await y.p.locator('[data-watch-nudge="end"]').click();
-  await y.p.locator("[data-watch-end]").waitFor();
+  await along.over(y.p);
+  await y.p.locator('[data-poll="give"]').waitFor({ timeout: 20_000 }).catch(() => {});
   await y.shot("crew-4-end", 1500);
   if (await y.p.locator('[data-poll="give"]').count()) {
     await y.p.locator('[data-poll="give"] [data-poll-answer="8"]').click();
     await y.shot("crew-5-number", 2000);
-    await y.p.locator("[data-watch-end]").evaluate((e) => e.scrollTo(0, 9999));
     await y.shot("crew-6-end-made", 600);
   } else ok(false, "the last is asked on the page at its end");
   await y.close();
@@ -269,11 +271,7 @@ async function late() {
   const ids = (await pool.query("SELECT id FROM season_cast WHERE season_id = $1 ORDER BY name", [w.season])).rows.map((r) => r.id);
   const inIt = x.read.last?.polls?.people?.map((q) => q.key) ?? ids;
   for (const [i, u] of w.users.slice(1).entries()) await says(w, u, "home", inIt[[1, 1, 2, 1][i]], 45 * MIN);
-  await p.locator("[data-watch-clock]").click();
-  await p.waitForTimeout(600);
-  await p.locator("[data-watch-time]").fill("45:50");
-  await p.keyboard.press("Enter");
-  await p.waitForTimeout(500);
+  await along.set(p, "45:50");
   if (!(await card.count())) await card.waitFor({ timeout: 60_000 }).catch(() => {});
   await shot("late-1-asks", 900);
   if (await card.count()) {
@@ -398,7 +396,7 @@ async function phones() {
   // (She'd one up unanswered as her phone was opened again, each time.)
   await until(d.p.locator('[data-poll-line="week"]'), 12_000);
   ok((await d.p.locator("[data-poll-line]").count()) === 2 && !(await d.p.locator('[data-poll="week"]').count()), "what was up as the app closed is a line in the talk, not asked again twenty minutes on");
-  console.log(`  Rose, before the end: ${await text(d.p.locator("[data-watch-top]"))} at ${await text(d.p.locator("[data-watch-clock]"))}`);
+  console.log(`  Rose, before the end: ${await text(d.p.locator("[data-watch-head]"))} at ${await d.p.locator("[data-watch-clock]").first().getAttribute("data-watch-clock")}`);
   if ((await until(d.p.locator('[data-poll="best"]'), 90_000)) === null) {
     await d.shot("phones-x-no-end", 0);
     const kept = await d.p.evaluate(() => Object.entries(localStorage).filter(([k]) => /^gys-(polls|watch)/.test(k)));
@@ -406,9 +404,7 @@ async function phones() {
   }
   await c.p.waitForTimeout(6000);
   ok(!(await c.card.count()) && !(await c.p.locator("[data-poll-line]").count()), "two put away, and the last comes to Rose and not to Sam: no card, no line", await text(c.p.locator("[data-poll-line]").first()));
-  await c.p.locator("[data-watch-clock]").click();
-  await c.p.locator('[data-watch-nudge="end"]').click();
-  await c.p.locator("[data-watch-end]").waitFor();
+  await along.over(c.p);
   await c.p.waitForTimeout(1500);
   ok(!(await c.card.count()), "nor on the page at its end");
   await c.close();
@@ -436,7 +432,7 @@ async function together() {
   let id = await plan();
   await go(a, id);
   await go(b, id);
-  ok(/Together/.test(await text(a.p.locator("[data-watch-top]"))), "a night planned with the couch, on one clock", await text(a.p.locator("[data-watch-top]")));
+  ok((await until(a.p.locator("[data-watch-head] [data-with-words]", { hasText: /with you/i }), 15_000)) !== null, "a night planned with the couch, on one clock", await text(a.p.locator("[data-watch-head]")));
   await Promise.all([a, b].map((x) => x.card.waitFor({ timeout: 120_000 }).catch(() => {})));
   ok((await a.card.count()) === 1 && (await b.card.count()) === 1, "the poll's on both");
   if (await a.card.count()) {
@@ -454,21 +450,20 @@ async function together() {
   id = await plan();
   await go(a, id);
   await go(b, id);
-  await a.p.locator("[data-watch-ad], [data-watch-pause]").first().waitFor();
-  await a.p.locator("[data-watch-clock]").click();
-  await a.p.waitForTimeout(500);
+  await a.p.locator("[data-pause]").first().waitFor();
+  await along.open(a.p);
   await a.shot("together-2-clock", 100);
   await a.p.keyboard.press("Escape");
   await a.p.waitForTimeout(500);
-  await a.p.locator("[data-watch-ad], [data-watch-pause]").first().click();
+  await along.pause(a.p);
   await b.p.waitForTimeout(4500);
-  console.log(`  Rose's phone: ${await text(b.p.locator("[data-watch-top]"))}; ${await text(b.p.locator("[data-watch-together-bar]"))}`);
+  console.log(`  Rose's phone: ${await text(b.p.locator("[data-stopped]"))}`);
   const came = await Promise.all([a, b].map((x) => until(x.card, 120_000)));
   ok(came.every((s) => s !== null) && /right call/i.test(await text(a.card)), "stopped for the adverts, the one that comes due then is asked on both", came.join());
   await b.shot("together-3-stopped", 300);
   // On again, and the end's is due by the airing's clock on both: whoever tapped Pause isn't behind for it.
   for (const x of [a, b]) if (await x.card.count()) await tapped(x, 0);
-  await b.p.locator("[data-watch-resume-all]").click();
+  await b.p.locator("[data-go]").first().click();
   const after = await Promise.all([a, b].map((x) => until(x.p.locator('[data-poll="best"]'), 170_000)));
   ok(after.every((s) => s !== null) && Math.abs(after[0] - after[1]) < 5, "on again, and the last is on both at the same time", after.join());
   for (const [who, x] of [["Sam", a], ["Rose", b]]) {
@@ -549,6 +544,7 @@ if (require.main === module) (async () => {
     if (PARTS.includes("full")) await full();
   } catch (e) {
     bad++;
+    await lastUp?.screenshot({ path: path.join(OUT, "stopped.png") }).catch(() => {});
     console.log("FAIL  stopped:", String(e.stack ?? e).slice(0, 900));
   }
   if (!args.includes("--keep")) await down();

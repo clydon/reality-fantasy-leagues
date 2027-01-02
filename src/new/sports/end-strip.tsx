@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight } from "lucide-react";
 import { lineScoreOf } from "@/lib/sports/moment-stats";
 import { endedSaid } from "@/lib/sports/watch-header";
 import type { Play } from "@/lib/sports/sport";
@@ -9,8 +8,7 @@ import type { Side } from "./live-strip";
 import { LineScore } from "./matchup/line-score";
 
 // The watch along's field once the game's over at your moment (lane 6 part 61: it kept the last down, its arrow and "END OF GAME" twice
-// under a Final): who won and by how much, the points by period (the score itself is in the header right over it), and the way into the recap. In the field's own place, so the row above
-// and the chat below stay put.
+// under a Final): who won and by how much, the points by period (the score itself is in the header). At the top of the results, behind their one button since January 2027; the field's place is the talk's once it's over.
 
 /** How long the last play keeps the field when you watched it happen (a field goal as time runs out). */
 const LAST_PLAY_MS = 9_000;
@@ -28,7 +26,7 @@ export function Stage({ over, field, end }: { over: boolean; field: React.ReactN
   return ended ? end : field;
 }
 
-export function EndStrip({ league, sides, plays, score, regulation, periodWord, onRecap }: { league: string; sides: [Side, Side]; plays: Play[]; score: Record<string, number>; regulation: number; periodWord: string; onRecap: () => void }) {
+export function EndStrip({ league, sides, plays, score, regulation, periodWord }: { league: string; sides: [Side, Side]; plays: Play[]; score: Record<string, number>; regulation: number; periodWord: string }) {
   const lines = lineScoreOf(plays, [sides[0].id, sides[1].id]);
   const periods = Math.max(...lines.map((l) => l.length));
   const top = Math.max(...sides.map((s) => score[s.id] ?? 0));
@@ -39,10 +37,6 @@ export function EndStrip({ league, sides, plays, score, regulation, periodWord, 
         <b data-end-said className="type-caption min-w-0 text-balance py-1.5 text-num leading-none">
           {endedSaid(sides.map((s) => ({ short: s.short, score: score[s.id] ?? 0 })), { periods, regulation, word: periodWord })}
         </b>
-        <button type="button" data-end-recap onClick={onRecap} className="nd-press -mr-1 inline-flex h-11 flex-none items-center gap-1 px-1 text-body-small font-semibold">
-          The recap
-          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-        </button>
       </div>
       {periods > 0 && (
         <LineScore

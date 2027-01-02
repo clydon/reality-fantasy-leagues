@@ -191,7 +191,20 @@ const ENTRY = `
     useEffect(hearBack, []);
     return children;
   }
-  createRoot(document.getElementById("root")).render(
+  // A fault says which part of the page it was in, and whether React got over it by itself.
+  const fault = (how) => (e, info) => {
+    const said = e instanceof Error ? e : new Error(String(e));
+    said.stack = how + ": " + said.message + "\\n    at " + how + (info?.componentStack ?? "").split("\\n").slice(0, 14).join("\\n").replace(/ \\(http[^)]*\\)/g, "");
+    if (/#301|Too many re-renders/.test(said.message) && globalThis.__SET) {
+      const src = new XMLHttpRequest();
+      src.open("GET", "/page.js", false);
+      src.send();
+      const lines = src.responseText.split("\\n");
+      said.stack = said.stack.replace("\\n", "\\n    at set by " + globalThis.__SET.replace(/\\(?http[^ ]*?page\\.js:(\\d+):\\d+\\)?/g, (x, n) => "[" + lines[n - 1].trim().slice(0, 260) + "]") + "\\n");
+    }
+    how === "caught" ? console.error(said.stack) : reportError(said);
+  };
+  createRoot(document.getElementById("root"), { onUncaughtError: fault("the page went down"), onCaughtError: fault("caught"), onRecoverableError: fault("got over") }).render(
     <Router><QueryProvider><MotionProvider>${INSTALLED ? "<PhoneBack signedIn={!!globalThis.__ME} />" : ""}<NewShell><App>{(me) => (
       <SessionProvider me={me}><KeptReads who={me.id} hidden={me.face?.hidden ?? null}>
         ${OUTBOX ? "<OutboxHost who={me.id} />" : ""}
@@ -209,6 +222,8 @@ const ENTRY = `
 /** The page's script and styles, from the source as it stands. */
 async function build() {
   const esbuild = require("esbuild");
+  /** The sheets the pages bring with them, in the order they're met. */
+  const brought = new Set();
   const next = {
     name: "next",
     setup(b) {
@@ -217,11 +232,11 @@ async function build() {
       // The React the app runs on is Next's own (view transitions are in it).
       const own = { react: "react", "react/jsx-runtime": "react/jsx-runtime", "react/jsx-dev-runtime": "react/jsx-dev-runtime", "react-dom": "react-dom", "react-dom/client": "react-dom/client", scheduler: "scheduler" };
       b.onResolve({ filter: /^(react|react-dom|scheduler)(\/.*)?$/ }, (a) => (own[a.path] ? { path: require.resolve(`next/dist/compiled/${own[a.path]}`, { paths: [HERE] }) } : null));
-      b.onResolve({ filter: /\.css$/ }, (a) => ({ path: a.path, namespace: "nocss" }));
+      b.onResolve({ filter: /\.css$/ }, (a) => (brought.add(a.path.startsWith("@/") ? path.join(ROOT, "src", a.path.slice(2)) : path.resolve(a.resolveDir, a.path)), { path: a.path, namespace: "nocss" }));
       b.onLoad({ filter: /.*/, namespace: "nocss" }, () => ({ contents: "" }));
     },
   };
-  const js = esbuild.build({
+  const js = await esbuild.build({
     stdin: { contents: ENTRY, loader: "tsx", resolveDir: ROOT }, bundle: true, write: false, format: "iife", jsx: "automatic", platform: "browser", logLevel: "error",
     alias: { "@": path.join(ROOT, "src"), "@db": path.join(ROOT, "db") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}", global: "globalThis" }, loader: { ".js": "jsx" }, plugins: [next],
   });
@@ -230,8 +245,10 @@ async function build() {
   const from = path.join(ROOT, "src", "app", "globals.css");
   // (Tailwind looks for the classes in use where it's run: another checkout's have to be named, or what only it has comes out unstyled.)
   const theirs = ROOT === HERE ? "" : `\n@source "${ROOT.replace(/\\/g, "/")}/src/**/*.{ts,tsx}";`;
-  const css = require("postcss")([require("@tailwindcss/postcss")({ base: fs.existsSync(path.join(ROOT, "package.json")) ? ROOT : HERE })]).process(`${read(from)}\n${read(path.join(ROOT, "src", "app", "(new)", "new.css"))}\n${read(path.join(ROOT, "src", "new", "hub", "channels", "channels.css"))}${theirs}`, { from, to: path.join(ROOT, "page-here.css") });
-  return { js: (await js).outputFiles[0].text, css: (await css).css };
+  const css = require("postcss")([require("@tailwindcss/postcss")({ base: fs.existsSync(path.join(ROOT, "package.json")) ? ROOT : HERE })]).process(`${read(from)}\n${read(path.join(ROOT, "src", "app", "(new)", "new.css"))}\n${[...brought].map(read).join("\n")}${theirs}`, { from, to: path.join(ROOT, "page-here.css") });
+  // Which line set something while its page was being drawn, kept for a fault to say: React says only that there were too many.
+  const text = js.outputFiles[0].text.replace(/function enqueueRenderPhaseUpdate\(\w+, \w+\) \{/, (x) => `${x} globalThis.__SET = new Error().stack.split("\\n").slice(2, 5).map((l) => l.trim()).join(" < ");`);
+  return { js: text, css: (await css).css };
 }
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2" };

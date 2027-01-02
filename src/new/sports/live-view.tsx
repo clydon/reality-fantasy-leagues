@@ -2,12 +2,20 @@
 
 import { kindOf } from "@/lib/game/spans";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronRight, Clock3, Gamepad2, Send, X } from "lucide-react";
-import { canPick, halfAfter, halvesOffered, newestSaid, periodsOffered } from "@/lib/sports/offered";
-import { behind, clockAtMoment, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
+import { Check, ChevronRight, Gamepad2, Send } from "lucide-react";
+import { AWAY_MS, GONE_MS } from "@/lib/game/watch-saved";
+import { span, type Copy } from "@/lib/game/tv-clock";
+import { behind, clockAtMoment, leftSince, live, momentOf, nudge, pause, playAt, playMoment, resume, runsOn, type GameClock, type LeftSince } from "@/lib/sports/clock";
+import { atOf, backTo, kindOf as gameKind, likelyAt, nextWords as nextOn, onTo, putClockAt, stopped as isStop, WIDEST, withNone } from "@/lib/sports/tv-game";
 import { fullLines } from "@/lib/sports/full-lines";
 import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
+import { keepBehind, readAnswer, usualBehind, writeAnswer } from "../watch/kept";
+import { Away, Ended, Gone, Head, Late, LATE_PX, Stopped } from "../watch/parts";
+import { GameTv, type Board } from "../watch/sheets";
+import { useTouched } from "../watch/touch";
 import { CatchingUp, OLD, STEP } from "./catching-up";
+import { Down, Marks, Outs, Plate, Score } from "./game-where";
+import { boardAt, boardPut, cornerOf, NOT_YET, periodWords } from "./tv-corner";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { type GameState, type Play, type Stats } from "@/lib/sports/sport";
@@ -38,23 +46,21 @@ import { LookProvider } from "../show/people-look";
 import { subredditOf } from "@/lib/sports/subreddits";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldLineProps } from "../ui/fold";
 import { useWakeLock } from "../ui/keep-awake";
-import { Sheet } from "../ui/sheet";
-import { TimeBox } from "../ui/time-box";
 import { toast } from "../ui/toast";
 import { useLiveGame, useSides, clockKey, readClock, writeClock } from "./live-game";
 import { TeamHere } from "./team-here";
 import { useRedditText, useNameCover, surnames } from "../ui/reddit-words";
 import { TeamMark } from "./parts";
 import { SpotStrip, type FieldState, type Side } from "./live-strip";
-import { downOf, MarkWithBall, ScoreClock } from "./score-clock";
-import { clockSecs, countsDown, elapsedClock, fmt, gameTimeAt, mmss, periodSeconds, scoringOf, tvSeconds, whenOf } from "./play-words";
+import { downOf } from "./score-clock";
+import { elapsedClock, fmt, gameTimeAt, mmss, scoringOf, tvSeconds, whenOf } from "./play-words";
 import { FootballLog } from "./play-log";
 import { comeIn, leaveGame, readLeft, useLeftPlaces, writeLeft, type Left } from "./place";
 import { forgetWith } from "@/lib/sports/lobbies";
 import { useWentBack } from "../ui/page";
 import { EmojiButton } from "../ui/emoji-button";
 import { GifSheet } from "../ui/gif-sheet";
-import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
+import { Recap, WatchFrom } from "./watch-from";
 import { startMoment, viewAtMoment } from "@/lib/sports/moment-read";
 import { redditDelay } from "@/lib/sports/reddit-delay";
 import { cameIn, firstOf, inMinutes, type Stood } from "@/lib/talk";
@@ -78,7 +84,7 @@ import { openMakeGame } from "./make-open";
 import { openSip } from "../sip/host";
 import { heardSip, type SipPlace } from "../sip/table";
 import { gameDay } from "../sip/when";
-import { periodOf } from "./scorebug";
+import { periodOf } from "@/lib/sports/period";
 import { noteSeen, showScore, useHeldKnown, useHideSportsKnown, useNow, useScoreWaits, useShownScores } from "./scores";
 import { LiveTabs, WatchStats } from "./watch-stats";
 import { EndStrip, Stage } from "./end-strip";
@@ -96,7 +102,10 @@ import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import { atYourMoment, bankSaid, betAnswers, momentGames, momentRace, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, yourNights, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { StartWord } from "@/lib/sports/make-game";
-import { aloud, headerWords, hereOnClock, ownLines } from "@/lib/sports/watch-header";
+import { spoken, toldPlays } from "@/lib/sports/talk-plays";
+import "@/play/motion.css";
+import "../watch/watch.css";
+import { headerWords, hereOnClock } from "@/lib/sports/watch-header";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md
 // 2026-11-28 "Sports during a live game"): the same live view as a show's, with the game as its clock. Across the top the score and
@@ -107,8 +116,9 @@ import { aloud, headerWords, hereOnClock, ownLines } from "@/lib/sports/watch-he
 // moment, and the chat's input with its filter and the game's live calls (disabled until A15). Results arrive by themselves.
 // Watching later and syncing (slice 2): a game hidden from you runs on your own clock, chosen first (from the start, catch me up
 // then live, or set where you are); syncing matches your screen, never the score. Coming to it late or after (BACKLOG 306,
-// watch-from.tsx): with no clock of yours on the game yet, it opens held on Watch from (the game clock up front, set to the start);
-// back 15 minutes or more after leaving it with the clock running, Welcome back; at the end, the recap.
+// watch-from.tsx): with no clock of yours on the game yet, it opens held on Watch from (the game clock up front, set to the start).
+// Where you are (January 2027; docs/design-round/watch-along-one-spec.md): the top, the line over the talk and the cover are the show's
+// own (watch/), and its clock goes by the next thing on television (lib/sports/tv-game.ts); at the end, the recap behind one button.
 
 /** The overview's chips' changes: none yet for a sport (a show's rise out of its chip reads its results: watch-overview.tsx). */
 const NO_CHANGES: Record<string, never> = {};
@@ -200,15 +210,22 @@ function leftOf(league: string, game: LiveGame, clock: GameClock, wall: number):
   return { moment, words, mode: clock.mode === "live" ? "live" : "synced", running: clock.mode === "live" || (clock.mode === "synced" && clock.running) };
 }
 
-/** Back after a while away with the clock left running: where you left it, which Welcome back holds the game under until you say; else null. */
-function awayOn(event: string, clock: GameClock | null): { ms: number; left: Left } | null {
+/** Nobody's said where they are since they were last here (clock.ts leftSince); `put`: back there, till their television is. */
+type Stand = LeftSince["stand"] | { is: "put" };
+/** The same, opened again: by the place kept as it was last up. */
+function cameBack(event: string, clock: GameClock | null): { clock: GameClock | null; stand: Stand | null } {
   const was = readLeft(event);
-  if (!was || !clock || was.moment == null || !was.running) return null;
-  const runs = clock.mode === "live" || (clock.mode === "synced" && clock.running);
-  return runs && Date.now() - was.wall >= AWAY_MS ? { ms: Date.now() - was.wall, left: was } : null;
+  return (clock && was && was.moment != null && was.running && leftSince(clock, was.wall, Date.now())) || { clock, stand: null };
 }
-
-const halfName = (inning: number, half: "top" | "bottom") => `${half === "top" ? "Top" : "Bottom"} ${ordinalOf(inning)}`;
+/** The wall clock, read when something's tapped (never while drawing). */
+const wallClock = () => Date.now();
+/** Live, as far behind it as their television runs (kept.ts): a stream's half a minute. */
+const onAir = (by = usualBehind("game")): GameClock => (by >= 15_000 ? nudge(live(), Date.now(), -by) : live());
+/** Further behind than a stream ever runs, it isn't live any more. */
+const LIVE_MOST = 3 * 60_000;
+/** Just moved on past something: what it brings waits this long, so a tap by mistake can be taken back before anything's read. */
+const HELD_MS = 4_000;
+interface Move { way: number; was: GameClock; /** Live: how far these taps have come to. */ by: number }
 
 export function SportLive(p: Parameters<typeof LiveGameView>[0]) {
   // The couch's people each in a colour of their own, as a show's watch along gives them (two friends came up the same purple).
@@ -267,7 +284,13 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const dueCalls = useGameCalls(couchId, league, event, false, null);
   // View team stats, kept open across Plays and Stats for the visit (Intent section 5).
   const statsFold = useState(false);
-  const [sync, setSync] = useState(false);
+  /** What their television says, being put in: where it opens, and whether that's only where we think they are. */
+  const [tv, setTv] = useState<{ board: Board; guess: boolean } | null>(null);
+  const [moves, setMoves] = useState<Move[]>([]);
+  const [jumps, setJumps] = useState(0);
+  const [wait, setWait] = useState<number | null>(null);
+  /** How they said they watch games, the last time: some ads they sit through, till they've said. */
+  const [own, setOwn] = useState<Exclude<Copy, "live">>(() => readAnswer("game").copy ?? "ads");
   // What the football field tells the score bar: who has the ball, a side flagged, the score until the ball lands (live-strip.tsx).
   const [field, setField] = useState<FieldState | null>(null);
   // Watching it later (decisions.md 2026-11-28): a game whose score is hidden from you (watching it as if live, or Sports scores
@@ -281,11 +304,14 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const hidden = recording || (waits && !shownSet.has(event));
   const key = clockKey(league, event);
   // Opened to answer a call (BACKLOG 308: the game's Calls row, the score not held): live, unless you've a clock of your own on it.
-  const [kept, setKept] = useState<GameClock | null>(() => readClock(key) ?? (openLive && !hidden ? live() : null));
+  const [opened] = useState(() => cameBack(event, readClock(key)));
+  const [stand, setStand] = useState(opened.stand);
+  const away = stand?.is === "away";
+  const [kept, setKept] = useState<GameClock | null>(() => opened.clock ?? (openLive && !hidden ? onAir() : null));
   // (Whether its score's held from you is only known once your switches are in, and what you've shown: a new phone, or somebody a friend's letters have just
   // brought here. Then it's live, as asked, and not a word of Watch from first.)
   const heldKnown = useHeldKnown();
-  if (openLive && !kept && heldKnown && !hidden) setKept(live());
+  if (openLive && !kept && heldKnown && !hidden) setKept(() => onAir());
   // The split as the overview's stops (docs/design-round/wa-overview-shape.md): compact, the reference (the whole overview, the
   // default) or open; kept per person on this phone for sports. A door (the bar's Plays and Stats, the row's door, a call) widens it
   // for one look.
@@ -359,7 +385,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   // Until ESPN's first answer a game reads as one to come, whatever it is: with its score held, nothing of it's drawn till then. Taken as to come,
   // its whole chat stood there, to the last word, until the answer came and Watch from took its place (2026-12-23).
   // In the room before it begins, you're there live: as it begins you just go on, whether or not its score's held from you. The room gave way to "Watch from" at the very kickoff somebody was
-  // waiting for (December 24, 2026; and with scores hidden, till the 27th). It's for whoever was there: back a while after (as long as Welcome back is for), coming later, saving it to watch
+  // waiting for (December 24, 2026; and with scores hidden, till the 27th). It's for whoever was there: back a while after (as long as the cover's for), coming later, saving it to watch
   // later, or behind, it asks or stays as it is.
   const [seenPre, setSeenPre] = useState<number | null>(() => waitedTill(event));
   const [waiting, setWaiting] = useState(false);
@@ -373,7 +399,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   }, [pre, seenPre, event]);
   const inTime = !kept && game?.status === "in" && game.asOf != null && seenPre !== null && game.asOf - seenPre < AWAY_MS;
   const knowsHow = heldKnown && taped.isFetched;
-  if ((waiting || inTime) && !kept && !hidden && game?.status === "in" && (knowsHow || !inTime)) setKept(live());
+  if ((waiting || inTime) && !kept && !hidden && game?.status === "in" && (knowsHow || !inTime)) setKept(() => onAir());
   /** They'd rather not, once told that a game of theirs at their own pace would count it as watched (show-ask.tsx): the one thing that's still asked. */
   const [saidNo, setSaidNo] = useState(false);
   const goesLive = inTime && knowsHow && hidden && !recording && !saidNo;
@@ -387,9 +413,9 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
     };
   }, [goesLive, event, league]);
   const unsure = !!game && !kept && ((hidden && game.asOf == null) || (openLive && !heldKnown) || goesLive || (inTime && !knowsHow));
-  const wentOn = (waiting || seenPre !== null) && kept?.mode === "live";
+  const wentOn = (waiting || seenPre !== null) && (kept?.mode === "live" || (kept?.mode === "synced" && kept.copy === "live")) ? kept : null;
   useEffect(() => {
-    if (wentOn) writeClock(key, live());
+    if (wentOn) writeClock(key, wentOn);
   }, [wentOn, key]);
   const clock: GameClock | null = kept ?? (game?.status === "pre" && !unsure ? live() : null);
   // The same games for the door's cards (the chips' list: every game of yours this game counts in, the calls aside).
@@ -400,30 +426,72 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   // Held here only by the hold (holding on and not shown, or watching it as if live): with holding off a final you haven't seen
   // opens at its end like any other (the user, 2026-12-20: "yes, show finished games too when holding is off").
   const heldAsk = hidden;
-  // Back after a while away with the clock running (BACKLOG 306): held under Welcome back until you say. Read as the view opens
-  // (the app opened again on it) and as the page comes back (below).
-  const [away, setAway] = useState(() => awayOn(event, readClock(key)));
   // Where you'd got to when you skipped to the end (the recap's "You stopped here").
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   // Nothing ticks but your own clock while it runs (the game's own clock stops and starts; a play arrives at its broadcast gap).
   const [now, setNow] = useState(() => Date.now());
   // Behind live on your own clock (lane 6 part 43), the moment of the last play you've reached (before the first, the start): a
   // categories game's week is read there, asked again as each play reaches you, never each tick.
-  const reached = clock?.mode === "synced" && game ? reachedAt(game.plays, momentOf(clock, now), game.startsAt ?? null) : null;
+  const there = !clock ? -Infinity : clock.mode === "live" ? Infinity : momentOf(clock, now);
+  /** As far as anything's shown: where the clock is, but for a moment after it's been moved on. */
+  const m = wait === null ? there : Math.min(there, wait);
+  const reached = clock?.mode === "synced" && game ? reachedAt(game.plays, m, game.startsAt ?? null) : null;
   // Your games on this matchup with your place in each (the overview's chips); behind live, their tables wait for your moment.
   const yourGamesLive = useYourMatchupGames(model, clock?.mode === "synced", clock?.mode === "live" && game?.status === "in", { at: reached, event });
+  /** The clock as of the last tap, for whatever's told before it's drawn. */
+  const latest = useRef(clock);
+  useEffect(() => {
+    latest.current = clock;
+  });
   const setClock = (c: GameClock | null) => {
     // The clock and the time it's read at move together: a clock set at a newer time than the last tick would read as earlier.
     setNow(Date.now());
     setKept(c);
     writeClock(key, c);
+    latest.current = c;
+  };
+  // Opened again on one that had run on without them: stopped where they left it, here and wherever else it's read.
+  useEffect(() => {
+    if (opened.stand) writeClock(key, opened.clock);
+  }, [opened, key]);
+  /** Since they were last here: covered, or the talk waiting. False where it just goes on. */
+  const leave1 = (since: number): boolean => {
+    const c = latest.current, gone = c && leftSince(c, since, Date.now());
+    if (!gone || !kept || !game || game.status === "pre") return false;
+    setClock(gone.clock);
+    setStand(gone.stand);
+    setMoves([]);
+    setWait(null);
+    setTv(null);
+    return true;
   };
   // The NFL's and NBA's clock, live, runs on between ESPN's updates (nfl-clock.ts, nba-clock.ts): a tick a second while it's on.
   const estimated = ESTIMATED.has(league) && clock?.mode === "live" && game?.status === "in";
-  const running = (clock?.mode === "synced" && clock.running) || estimated;
+  const running = (clock?.mode === "synced" && clock.running) || estimated || (!!stand && stand.is !== "put" && stand.ran.mode === "synced");
+  const kind = game ? (gameKind(league, game.sport.periods.regulation) ?? "soccer") : "soccer";
+  const onTick = useRef<{ last: number; step: (at: number) => void }>({ last: 0, step: () => {} });
+  useEffect(() => {
+    onTick.current.step = (last) => {
+      const wall = Date.now(), c = latest.current;
+      // (A phone that's been asleep with the page up wakes here first.)
+      if (last && wall - last >= GONE_MS && leave1(last)) return;
+      // None in it: each break's passed by itself.
+      if (game && c?.mode === "synced" && c.running && (c.copy ?? own) === "stream") {
+        const at = withNone(kind, game.plays.filter((p) => !p.final), c.at, wall - c.wall);
+        if (at - momentOf(c, wall) > 1000) return setClock({ ...c, at: Math.min(at, wall), wall });
+      }
+      setNow(wall);
+    };
+  });
   useEffect(() => {
     if (!running) return;
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    const held = onTick.current;
+    held.last = 0;
+    const t = window.setInterval(() => {
+      const last = held.last;
+      held.last = Date.now();
+      held.step(last);
+    }, 1000);
     // Back in the app (the user, 2026-11-29: "when I leave the PWA app and come back it's still synced as if I didn't pause"):
     // your clock ran on in real time while you were away (kept on this phone: clockKey), so it's read again at once.
     const back = () => document.visibilityState === "visible" && setNow(Date.now());
@@ -439,15 +507,16 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   }, [running]);
   // Your account's clock arriving after the view opened (place.ts usePlacesSync: a new phone opened straight to the watch along) is
   // taken up while you hold none here, so the view resumes where your other phone left off instead of asking Watch from; left a while ago
-  // with it running, under Welcome back, as on that phone (it had run on to the end by itself and told the whole game).
+  // with it running, covered, as on that phone (it had run on to the end by itself and told the whole game).
   const places = useLeftPlaces();
   const [placesSeen, setPlacesSeen] = useState(places);
   if (places !== placesSeen) {
     setPlacesSeen(places);
     const c = kept ? null : readClock(key);
     if (c) {
-      setKept(c);
-      setAway(awayOn(event, c));
+      const back = cameBack(event, c);
+      setKept(back.clock);
+      setStand(back.stand);
     }
   }
   // You've had its end here: going back to a moment of it (the recap's lines) is seeing it again, and hides nothing.
@@ -455,39 +524,37 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   // Where you are, kept as you leave (place.ts): the page hidden or closed, and every 15 s while it's up. Coming back to it, the time
   // you were away is read before anything newer is drawn. Only a clock you hold (`kept`): the stand-in live clock of a game still read
   // as to come is nobody's place, and remembering it forgot your account's place, then saved you as live (the NBA live test's repro
-  // of the NFL lane's bug: a new phone, the watch along by its link). And not under Welcome back: you're where you left it till you say
-  // (lane 6 part 65: the clock had run on past the end meanwhile, so opening it told your pages and the bell you'd seen it all).
+  // of the NFL lane's bug: a new phone, the watch along by its link). Covered, it's the clock as it stopped: you're where you left it till
+  // you say (lane 6 part 65: the clock had run on past the end meanwhile, so opening it told your pages and the bell you'd seen it all).
+  const beat = useRef(0);
   useEffect(() => {
-    if (!game || !clock || !kept || away) return;
+    if (!game || !clock || !kept) return;
     const remember = (hiding = false) => {
+      // Nothing for a while, and this is what woke it: nobody's been here, and what's said of it waits till it's known since when.
+      const last = beat.current, c = latest.current;
+      beat.current = Date.now();
+      if (!c || (last && beat.current - last >= GONE_MS && runsOn(c))) return;
       if (!hiding && document.visibilityState !== "visible") return;
       // A game still read as to come (its first read, before the live one) is no reason to forget where you are.
       if (game.status === "pre") return;
-      const v = leftOf(league, game, clock, Date.now());
+      const v = leftOf(league, game, c, Date.now());
       writeLeft(event, v ? { ...v, wall: Date.now() } : null, { league, flush: hiding, again: sawEnd.current });
     };
-    // Gone a while, whatever wakes the page first (it's shown again, the 15 s, it's closed, this effect's own end as Welcome back comes up):
-    // your place stays as you left it.
-    const look = (hiding = false) => {
-      const gone = awayOn(event, clock);
-      if (!gone) return remember(hiding);
-      if (!hiding && document.visibilityState === "visible") setAway(gone);
-    };
-    const onVis = () => look(document.visibilityState === "hidden");
-    const onHide = () => look(true);
+    const onVis = () => remember(document.visibilityState === "hidden");
+    const onHide = () => remember(true);
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("pageshow", onVis);
     window.addEventListener("pagehide", onHide);
     remember();
-    const t = window.setInterval(() => look(), 15_000);
+    const t = window.setInterval(() => remember(), 15_000);
     return () => {
-      look(true);
+      remember(true);
       window.clearInterval(t);
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pageshow", onVis);
       window.removeEventListener("pagehide", onHide);
     };
-  }, [game, clock, kept, away, league, event]);
+  }, [game, clock, kept, league, event]);
   // Watching it live here is seeing it (its final shows when it ends, as the strip and the cards do).
   const known = useHideSportsKnown();
   const liveHere = !!game && game.status !== "pre" && clock?.mode === "live" && !away && !heldAsk;
@@ -496,23 +563,34 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   }, [known, liveHere, event]);
   // Watched to the end on your own clock: its score is yours now everywhere (it was "I've watched it"; reaching the end is having
   // watched it), and nothing's kept to come back to.
-  const endedOnClock = !!game && !away && clock?.mode === "synced" && (game.final || game.status === "post") && game.plays.every((p) => p.final || (playMoment(p) ?? -Infinity) <= momentOf(clock, now));
+  const endedOnClock = !!game && (!stand || stand.is === "put") && clock?.mode === "synced" && (game.final || game.status === "post") && game.plays.every((p) => p.final || (playMoment(p) ?? -Infinity) <= m);
   useEffect(() => {
-    // (Not on a tick that comes in before the page knows it was away.)
-    if (!endedOnClock || awayOn(event, clock)) return;
+    if (!endedOnClock) return;
     // Watched to its end, so nothing's asked first: a game of yours at your own pace counts it as watched too. Asking went out ahead of telling the
     // server, and the app closed just then never told it.
     void showScore(event, league, { asked: true, lockIn: true });
     if (recording) void setRecording(event, league, false);
     writeLeft(event, null, { league });
-  }, [endedOnClock, clock, event, league, recording, setRecording]);
+  }, [endedOnClock, event, league, recording, setRecording]);
   // The screen stays on (WATCHING, AFTER): one hold until the game's over at your moment, then the shorter one.
   const overForYou = endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post"));
   useEffect(() => {
     if (overForYou && !away) sawEnd.current = true;
   }, [overForYou, away]);
-  useWakeLock(!overForYou, WATCHING);
+  // Untouched for twenty minutes, or out of sight and back: asked where they are (the spec's "Asleep"). Stopped, they're where they stopped, and the phone may go dark.
+  const { idle } = useTouched({ on: !!kept && !away && !!game && game.status !== "pre" && !overForYou, onIdle: leave1, onBack: leave1 });
+  useWakeLock(!overForYou && !away && !idle, WATCHING);
   useWakeLock(overForYou, AFTER);
+  useEffect(() => {
+    if (!moves.length) return;
+    const t = setTimeout(() => setMoves([]), 15_000);
+    return () => clearTimeout(t);
+  }, [moves]);
+  useEffect(() => {
+    if (wait === null) return;
+    const t = setTimeout(() => (setWait(null), setNow(Date.now())), HELD_MS);
+    return () => clearTimeout(t);
+  }, [wait]);
   // Till when it's likely on for you, so the app opened again comes back to it (last-page.tsx): by the clock alone, as a held game's end is reckoned
   // (hide.ts isOver), and as far as you're behind it. In the room with it about to begin counts; nothing once you've had its end.
   const soon = waiting && !kept && startedAt !== null && startedAt - now < 30 * 60_000;
@@ -544,8 +622,6 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   useEffect(() => {
     game?.pace(slow ? BEHIND_EVERY_MS : EVERY_MS);
   }, [game, slow]);
-  // Baseball: the half-inning you're waiting on, its first pitch a tap at the thumb.
-  const [waitHalf, setWaitHalf] = useState<{ inning: number; half: "top" | "bottom" } | null>(null);
   // Reddit's game threads (slices 3-4): the teams' subreddits' threads, brought into the chat a comment at a time. Behind live,
   // the kept copy around your moment (whole minutes); live, the newest.
   const win = clock?.mode === "synced" ? redditWindow(momentOf(clock, now)) : null;
@@ -555,7 +631,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   // (On Watch from nobody's said where they are: it's asked for from the start, the likeliest, so its threads are found and being read by then.)
   const stoodAt = useRef<Stood | null>(null);
   const [openAt, setOpenAt] = useState<OpenAt | null>(null);
-  const threadOn = !!game && !!redditPlace.at && redditPlace.teams.length > 0 && !!clock && !away && !sync;
+  const threadOn = !!game && !!redditPlace.at && redditPlace.teams.length > 0 && !!clock && !away && !tv;
   const isLive = clock?.mode === "live";
   const firstPlay = game?.plays.map(playMoment).find((x): x is number => x != null) ?? (game?.startsAt ? new Date(game.startsAt).getTime() : null);
   const begun = !!game && game.status !== "pre" && !!redditPlace.at && redditPlace.teams.length > 0;
@@ -581,11 +657,10 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   }, [threadOn, isLive]);
   const ahead = !clock && !away && begun ? { upto: Math.ceil(Date.parse(redditPlace.at) / 60_000) * 60_000 } : null;
   const reddit = useRedditThread(redditPlace, { at: threadOn ? openAt : ahead, soon: !!game && !!clock && (game.asOf == null ? !game.failures : threadOn), on: threadOn, win, every: win ? 20_000 : 10_000, added: redditAdded });
-  const m = !clock ? -Infinity : clock.mode === "live" ? Infinity : momentOf(clock, now);
   /** A player nobody has a picture of is his number on his team's color (midgame/parts.tsx Shot). */
   const shirts = useMemo(() => shirtsOf(sides, game?.people, read.matchup?.sides.map((s) => s.roster)), [sides, game?.people, read.matchup]);
   // The calls that come up by themselves, and the couch's own beside them (midgame/use-midgame.ts).
-  const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, seen: places[event]?.seen ?? 0, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), drawing: !!field?.hold, paused: sync || !!away, cards: sp.looking && tab === "plays", couchId, just, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
+  const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, seen: places[event]?.seen ?? 0, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), drawing: !!field?.hold, paused: !!tv || !!stand, cards: sp.looking && tab === "plays", couchId, just, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
   if (!game) {
     return (
       <Layer label="Live">
@@ -647,7 +722,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const words = headerWords({
     league,
     clock,
-    awayMs: away ? away.ms : null,
+    awayMs: null,
     asked: game.asOf != null,
     started,
     over,
@@ -658,17 +733,15 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
     here,
     behindMs,
   });
-  const { where, state: stateWord } = unsure ? { where: "", state: "" } : words;
+  const where = unsure ? "" : words.where;
   // What's on the screen is too old to be read as now (back after a while, or no signal): the clock's place says so, and the score and the field step back.
   const old = !unsure && !!clock && !away && started && !atEnd && game.isOld(m);
   const reg = game.sport.periods.regulation;
   const sportId = league.split("/")[0];
-  const baseball = sportId === "baseball";
-  const football = sportId === "football";
   const scores = scoringOf(seenPlays, sides.map((s) => s.id));
   /** The bar's parts: the game's own, and any overtime you've got to. (By each play's own, a goal late in the 3rd stood past the marker of somebody in overtime.) */
   const parts = Math.max(reg, last?.period ?? 0);
-  const bar = away ? 0 : last && !atEnd ? progressOf(sportId, parts, game.plays, last) : atEnd ? 1 : 0;
+  const bar = last && !atEnd ? progressOf(sportId, parts, game.plays, last) : atEnd ? 1 : 0;
   const side = (id: string | null) => sides.find((s) => s.id === id) ?? null;
   const name = sides.length === 2 ? `${sides[0].short} at ${sides[1].short}` : "This game";
   const lead = (score: Record<string, number>) => {
@@ -682,29 +755,130 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   // Just before the first play; a game on whose provider has no plays in yet, its own start (lane 6 part 44: Watch from kickoff said
   // "hasn't been played yet" on a game that's on).
   const firstMoment = startMoment(game.plays, started, game.startsAt);
-  const goLive = async () => {
+  const goLive = async (by = over ? 0 : usualBehind("game")) => {
     // Skipping on from your own clock: where you'd got to marks the recap's "You stopped here".
-    const was = clock?.mode === "synced" ? { ...clock, at: momentOf(clock, Date.now()) } : null;
-    // What a skip passes counts as seen (lane 6 part 59), in every game of yours on it: Skip to live? has asked already. Otherwise
+    const was = clock?.mode === "synced" ? { ...clock, at: momentOf(clock, wallClock()) } : null;
+    // What a skip passes counts as seen (lane 6 part 59), in every game of yours on it: they've said so, by going. Otherwise
     // showing it asks where that counts it as watched (show-ask.tsx), and Not yet stays where you are.
     if (was) void showScore(event, league, { asked: true, lockIn: true });
     else if (heldAsk && !(await showScore(event, league))) return;
     if (heldAsk && recording) void setRecording(event, league, false);
-    if (was) setStoppedAt(was.at);
-    setWaitHalf(null);
-    setClock(live());
-    setSync(false);
-    // From your own clock it asks first now (SyncSheet, 348 g), so no Undo after: it couldn't unsee what Skip showed.
+    if (was && behindMs >= LIVE_MOST) setStoppedAt(was.at);
+    here1(onAir(by));
   };
-  // Baseball watching on: the next half-inning after yours, once it has begun live, is one tap at its first pitch.
-  const nextHalf = (() => {
-    if (!baseball || clock?.mode !== "synced" || !last?.half) return null;
-    return halfAfter(game.plays, reg, m);
+  /** Somewhere they've said they are: nothing's asked any more, and the clock rolls to it. */
+  const here1 = (c: GameClock, put = false) => {
+    setClock(c);
+    setStand(put ? { is: "put" } : null);
+    setMoves([]);
+    setWait(null);
+    setTv(null);
+    setJumps((x) => x + 1);
+  };
+
+  /* ---- Where you are (the spec's "The clock", 7): what the corner of their television says, and the ways to put it right ---- */
+  const real = game.plays.filter((p) => !p.final);
+  const copy: Copy = !clock ? own : clock.mode === "live" ? "live" : clock.mode === "synced" && clock.copy ? clock.copy : own;
+  /** It's been taken to the start of this one, which hasn't been played yet. */
+  const goes = clock?.mode === "synced" && clock.to != null && there < clock.to ? (real.find((p) => playMoment(p) === clock.to) ?? null) : null;
+  /** What it says at a moment of theirs. */
+  const cornerAt = (at: number): string | null => {
+    const p = playAt(real, at);
+    if (!p) return null;
+    const between = p.half ? null : hereOnClock(screenClock(league, game.plays, p, at) ?? cornerOf(kind, league, p), p, halfAt, elapsedClock(league));
+    return between === null ? cornerOf(kind, league, p) : kind === "soccer" ? between.replace(/^Live /, "") : kind === "halves" ? between.replace(/^Q([12])\b/, "H$1") : between;
+  };
+  const cornerNow = goes ? cornerOf(kind, league, goes) : clock?.mode === "synced" && !atEnd ? (cornerAt(there) ?? where) : last?.half && !atEnd ? cornerOf(kind, league, last) : where;
+  const half = cornerNow === "Halftime" && !atEnd;
+  const corner = half && halfAt !== null && kind !== "soccer" ? `${periodWords(kind, league, halfAt)} 0:00` : cornerNow;
+  const stopped = clock?.mode === "synced" && !clock.running && !atEnd;
+  /** Live, or as good as: a stream's minute behind it, never somebody who's been paused for longer. */
+  const liveIn = copy === "live" && !stopped && started && !atEnd && behindMs < LIVE_MOST;
+  const board = (at: number, guess: number | null = null) => boardAt(kind, league, game.plays, reg, at, guess);
+  const openTv = () => {
+    if (!clock) return;
+    const wall = wallClock(), at = clock.mode === "live" ? wall : momentOf(clock, wall);
+    const on = clock.mode === "synced" && clock.to != null && at < clock.to ? atOf(kind, real, at, clock.to).go : null;
+    const here = atOf(kind, real, at).i;
+    // Somebody who skips the ads is most likely further on than our clock: every break skipped since they last told us.
+    setNow(wall);
+    const guess = on === null && copy === "rec" && clock.mode === "synced" ? likelyAt(kind, real, at, clock.told ?? { at: clock.at, to: null }) : here;
+    setTv({ board: board(at, on ?? (guess > here ? guess : null)), guess: guess > here });
+  };
+  /** What their television says, as they put it. Nothing moved till now. */
+  const setFromTv = (x: { copy: Copy; behind: number; board: Board | null }) => {
+    if (!clock || !tv) return;
+    const wall = wallClock();
+    if (x.copy === "live") {
+      keepBehind("game", x.behind);
+      // (Done with nothing changed moves nothing.)
+      if (!stand && copy === "live" && Math.abs(x.behind - behindMs) < 1000) return;
+      return void goLive(x.behind);
+    }
+    if (x.copy !== own) {
+      setOwn(x.copy);
+      writeAnswer("game", { copy: x.copy, lengths: {}, counts: false });
+    }
+    const same = JSON.stringify(x.board) === JSON.stringify(tv.board) && !tv.guess;
+    if (same && !stand && clock.mode === "synced") return setClock({ ...clock, copy: x.copy });
+    const to = x.board && boardPut(kind, league, game.plays, x.board);
+    // (A shootout has no clock to put in: they're where it says.)
+    if (!to && !same) return void toast.quiet(NOT_YET);
+    if (!to) return setStand(stand ? { is: "put" } : null);
+    // Asleep, their television has to be put there too.
+    const put = away || stand?.is === "put";
+    here1({ ...putClockAt(clock, to, wall), copy: x.copy, running: put ? false : stand ? true : runsOn(clock) } as GameClock, put);
+  };
+  const moveTo = (c: GameClock, way: number, by = 0) => {
+    setMoves((x) => [...x, { way, was: clock!, by }]);
+    setClock(c);
+    setJumps((x) => x + 1);
+  };
+  const back30 = () => {
+    if (!clock) return;
+    const wall = wallClock();
+    setWait(null);
+    if (copy !== "live") return moveTo(putClockAt(clock, backTo(kind, real, momentOf(clock, wall), clock.mode === "synced" ? clock.to : null), wall), -1);
+    const c = nudge(clock, wall, -30_000);
+    keepBehind("game", behind(c, wall) ?? 0);
+    moveTo(c, -1, (moves.at(-1)?.by ?? 0) + 30_000);
+  };
+  const skip = () => {
+    if (clock?.mode !== "synced") return;
+    const wall = wallClock(), at = momentOf(clock, wall), to = onTo(kind, real, at, clock.to);
+    if (to) setWait((x) => x ?? at);
+    moveTo(to ? putClockAt(clock, to, wall) : clock, 1);
+  };
+  const pauseIt = () => {
+    setClock(pause(clock!, Date.now()));
+    // (Undo would put back a clock that's had no pause in it: ahead of theirs by as long as it lasted.)
+    setMoves([]);
+  };
+  const undo = () => {
+    const was = moves.at(-1);
+    if (!was) return;
+    setWait(null);
+    setClock(was.was);
+    if (copy === "live") keepBehind("game", behind(was.was, Date.now()) ?? 0);
+    setMoves((x) => x.slice(0, -1));
+    setJumps((x) => x + 1);
+  };
+  const moved = ((x) => (x ? { way: x.way, words: copy === "live" ? `Moved back ${span(x.by)}` : `Now ${corner.replace(/^(Top|Bottom)/, (w) => w.toLowerCase())}` } : null))(moves.at(-1));
+  const homeId = (sides.find((s) => s.home) ?? sides[0])?.id ?? "";
+  const onWords = copy === "rec" && clock?.mode === "synced" ? nextOn(kind, real, atOf(kind, real, there, clock.to), homeId) : null;
+  // Where the clock's got to since they left it: they may have kept up with it. Null once it's over there, which only they can say they saw; and never that it's gone to overtime.
+  const ran = stand && stand.is !== "put" ? stand.ran : null;
+  const nowWords = ((): string | null => {
+    if (!ran) return null;
+    if (ran.mode === "live") return over ? null : "Go to live";
+    const at = momentOf(ran, now), p = playAt(real, at);
+    if (over && real.every((x) => (playMoment(x) ?? -Infinity) <= at)) return null;
+    return p && p.period > reg && (last?.period ?? 0) <= reg ? "I kept watching" : `I’m at ${cornerAt(at) ?? "the start"}`;
   })();
-  const pitch = waitHalf ?? nextHalf;
-  // Where it is live, said to somebody who isn't: nothing once that's how it's gone ("OT 3:12 now").
-  const newest = newestSaid(game.plays, reg);
-  const liveSaid = newest ? whenOf(league, newest) : null;
+  const stayed = () => {
+    if (!ran || nowWords === null || ran.mode === "live") return void goLive(nowWords === null ? 0 : undefined);
+    here1(ran);
+  };
 
   // Behind live on your own clock, each game as it stands at your moment (lane 6 part 33, the NFL live test's bug 3).
   const yourGames = yourGamesLive.map((g) => {
@@ -722,6 +896,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
               <WatchStats league={league} event={event} sides={sides} game={game} st={st} seen={seenPlays} live={clock.mode === "live"} atEnd={atEnd} fold={statsFold} yours={yourSide} />
             ) : (
             <>
+            {atEnd && sides.length === 2 && <EndStrip league={league} sides={[sides[0], sides[1]]} plays={seenPlays} score={st.score} regulation={reg} periodWord={game.sport.periods.word} />}
             {atEnd && (
               <Recap
                 league={league}
@@ -738,7 +913,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
                 text={text}
                 onWatchFrom={(at) => {
                   setStoppedAt(null);
-                  setClock(startAt(at, Date.now()));
+                  here1({ ...putClockAt(live(), { at, to: null }, Date.now()), copy: own } as GameClock);
                 }}
                 atMoment={Object.fromEntries(
                   yourGamesLive.flatMap((g) => {
@@ -798,7 +973,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   // The overview (wa-overview-shape.md, "The sports twin"), pinned at the top's head while you watch: the field, never hidden, over the shelf
   // (a chip a game of yours here with your place, the Calls chip for the couch's calls on it, the players; what's open under them, each
   // answer with how it stands at your moment). Plays · Stats sit under it, a door's look away.
-  const overviewOn = !!clock && !away;
+  const overviewOn = !!clock;
   // A call just made on the game that you're not in yet (YourGames' three minutes, at your moment): the Calls chip's dot, and Answer
   // leads its row.
   const hereT = clock?.mode === "live" ? now : m;
@@ -930,123 +1105,102 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
     return atEnd ? `Final${said ? ` · ${said}` : ""}` : `${said ?? "Under way"} · no plays in yet`;
   })();
 
-  const dot =
-    clock?.mode === "live" && !atEnd && started && !lost && !old ? (
-      <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />
-    ) : clock?.mode === "synced" && !atEnd ? (
-      <RefreshDot dot={clock.running ? "bg-good" : "bg-muted-foreground"} ring={clock.running ? "text-good" : "text-muted-foreground"} askedAt={game.askedAt} nextAt={game.nextAt} />
-    ) : null;
-  // With no signal it isn't live: the time of the last play stays, and nothing's said twice (the talk's edge has it).
-  const quiet = (lost || old) && clock?.mode === "live" && !atEnd && started;
-  // Football's down has the room "3 min behind" had, and beside the others' scores it ran under the home side's mark on a narrow phone, and on any past an hour: the clock's button says it, in two lines
-  // ("3 min", "behind").
-  const ownWords = clock?.mode === "synced" && !atEnd && !away && started && stateWord ? ownLines(stateWord) : null;
+  const beside = (
+    <span className="min-w-0 flex-1">
+      {atEnd ? (
+        <b className="type-caption block text-num-lead">Final</b>
+      ) : liveIn && !lost && !old ? (
+        <span className="flex h-5 items-center gap-1.5 text-detail font-bold">
+          <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />
+          Live
+        </span>
+      ) : null}
+    </span>
+  );
+  // While a scoring play is drawn, the score it brings comes with the ball (the field holds the one before it till then).
+  const title = (
+    <Score league={league} sides={sides} score={scoresOpen ? { ...score, ...(atEnd || stopped ? {} : field?.hold) } : null} yours={picked} over={atEnd} old={old}>
+      {beside}
+    </Score>
+  );
+  const nowDown = downOf(field, sides);
+  const plate = !clock || atEnd ? null : old ? <span className="pr-1 text-detail"><CatchingUp signal={lost} /></span> : !started ? (game.asOf != null && startedAt !== null ? <Plate>{StartWord(league)}</Plate> : null) : half && kind !== "soccer" ? <Plate>Half</Plate> : kind === "baseball" && (goes ?? last) ? <Outs play={(goes ?? last)!} sides={sides} /> : nowDown ? <Down down={nowDown} /> : null;
+  const head = {
+    "data-sport-live-top": "",
+    "data-sport-moment": Number.isFinite(m) ? Math.round(m) : undefined,
+    "data-sport-clock": clock?.mode ?? "none",
+    "data-sport-copy": clock ? copy : undefined,
+    "data-stand": stand?.is,
+  };
+  const tvSheet = tv && <GameTv copy={copy === "live" && game.status !== "in" ? own : copy} airing={game.status === "in"} behind={copy === "live" ? Math.round(behindMs / 1000) * 1000 : usualBehind("game")} board={tv.board} guess={tv.guess} onDone={setFromTv} onClose={() => setTv(null)} />;
+  if (away)
+    return (
+      <Layer label={`Live: ${name}`}>
+        <div {...head} className="absolute inset-0">
+          <Away title={<Marks league={league} sides={sides} />} by={<span className="mt-1 block text-detail text-muted-foreground">The score&rsquo;s covered too</span>} at={corner || "the start"} now={nowWords} all="Hold to see how it ended" onBack={() => setStand({ is: "put" })} onNow={stayed} onAll={() => void goLive(0)} onOther={openTv} onLeave={onClose} />
+        </div>
+        {tvSheet}
+      </Layer>
+    );
+  // The last thing there was: what they'll see on their television as they put it back there.
+  const lastSeen = [...seenPlays].reverse().find((p) => !p.final && p.text && !isStop(p));
+  // (In our own words for it, where there are some. Football's own are for a scorer: "B.Purdy pass incomplete short middle to M.Evans".)
+  const lastTold = lastSeen && toldPlays(league, seenPlays, sides).find((t) => t.play.id === lastSeen.id);
+  const lastWords = lastTold ? spoken(lastTold) : lastSeen && sportId !== "football" ? playWords(lastSeen.text) : undefined;
 
   return (
     <ShirtsContext value={shirts}>
     <Layer label={`Live: ${name}`}>
-      {/* The top (Round 2m): the two sides and their scores on your clock, where the game is, and which clock you're on. (On the narrowest phones all of it
-          closer together: the time ran under the home team's mark.) */}
-      <header data-sport-live-top data-sport-moment={Number.isFinite(m) ? Math.round(m) : undefined} className="grid grid-cols-[44px_1fr_auto_44px] items-center gap-2 px-4 pt-2.5 max-[379px]:gap-1.5 max-[359px]:px-2.5">
-        <button type="button" aria-label="Close" onClick={onClose} className="grid size-11 place-items-center rounded-full bg-card">
-          <X className="size-5" aria-hidden />
-        </button>
-        <div className={`flex min-w-0 items-center gap-1.5 max-[379px]:gap-1 ${STEP} ${old ? OLD : ""}`} aria-label={sides.length === 2 && scoresOpen ? `${sides[0].short} ${score[sides[0].id] ?? 0}, ${sides[1].short} ${score[sides[1].id] ?? 0}` : name}>
-          {sides.map((s, i) => {
-            // While a scoring play is drawn, the score it brings comes with the ball (the field holds the one before it till then).
-            const mine = field?.hold?.[s.id] ?? score[s.id] ?? 0;
-            const theirs = field?.hold?.[sides[1 - i]?.id ?? ""] ?? score[sides[1 - i]?.id ?? ""] ?? 0;
-            // Three digits (basketball's) set a size smaller, so they never run into the marks.
-            const wide = Math.max(mine, theirs) >= 100;
-            // Your pick on a score strip (DESIGN.md): a side you picked to win in any of your games here wears a 2 px white underline
-            // under its mark, green once it came true at your moment (both sides when your games picked both).
-            const came = atEnd && (score[s.id] ?? 0) > (score[sides[1 - i]?.id ?? ""] ?? 0);
-            const team = <TeamMark abbr={s.abbr} color={s.color} alt={s.alt} size="sm" tonight team={`team:${league}:${s.id}`} />;
-            const plain = picked.has(s.id) ? (
-              <span className="relative inline-grid flex-none">
-                {team}
-                <i aria-hidden data-sport-yours={came ? "right" : "picked"} className={`absolute inset-x-0 -bottom-1 h-[2px] ${came ? "bg-good" : "bg-foreground"}`} />
-              </span>
-            ) : (
-              team
-            );
-            const mark = (
-              <MarkWithBall id={s.id} field={field}>
-                {plain}
-              </MarkWithBall>
-            );
-            const num = (
-              <b data-sport-score={s.abbr ?? s.id} className={`type-num text-center leading-none tabular-nums ${wide ? "min-w-10 text-[25px] max-[359px]:min-w-9" : `w-8 text-[30px] ${football ? "max-[379px]:w-7" : "max-[359px]:w-7"}`} ${mine >= theirs && scoresOpen ? "" : "text-muted-foreground"}`}>
-                {scoresOpen ? mine : "–"}
-              </b>
-            );
-            return (
-              <span key={s.id} className="flex items-center gap-1.5 max-[379px]:gap-1">
-                {i === 0 ? (
-                  <>
-                    {mark}
-                    {num}
-                  </>
-                ) : (
-                  <>
-                    {num}
-                    {mark}
-                  </>
-                )}
-              </span>
-            );
-          })}
-        </div>
-        {football ? (
-          <ScoreClock
-            down={old || away || atEnd ? null : downOf(field, sides)}
-            old={old}
-            where={old ? <CatchingUp signal={lost} /> : where}
-            tag={{ "data-sport-clock": clock?.mode ?? "none" }}
-            state={
-              <>
-                {dot}
-                {/* On your own clock its button says how far behind you are, and the clock's there to read. */}
-                {ownWords ? <span className="sr-only">{stateWord}</span> : quiet ? "\u00a0" : stateWord}
-              </>
-            }
+      {/* Where you are (watch/parts.tsx): the score and the game's clock, stopped, or over. */}
+      <div {...head} className="relative z-[16] flex-none bg-background">
+        {atEnd && stand?.is !== "gone" ? (
+          <Ended title={title} by={null} results={sp.looking ? "Close the results" : "See the results"} over="" onResults={() => lookInto("plays")} onOver={() => {}} onLeave={onClose} />
+        ) : stopped && stand?.is !== "gone" ? (
+          <Stopped
+            title={title}
+            by={null}
+            time={corner || "The start"}
+            word={stand ? "Put your TV at" : "Paused"}
+            under={lastWords}
+            onSet={stand ? undefined : openTv}
+            onGo={() => {
+              setStand(null);
+              setClock(resume(clock, Date.now()));
+            }}
+            onLeave={onClose}
+            // (Said the same whether or not it's over: that it is says there was no overtime.)
+            done={stand ? null : "finish watching"}
+            onDone={() => (over ? void goLive(0) : onClose())}
           />
         ) : (
-          // On your own clock its button says how far behind you are, and the dot's before the time.
-          <div className={`min-w-0 max-w-[100px] text-right ${ownWords ? "flex flex-row-reverse items-center gap-1.5" : ""}`}>
-            {/* A long start ("PUCK DROP 2:00 PM", "FIRST PITCH 7:05 PM") breaks before its time rather than run under the home team's mark (the NHL live test). */}
-            <b data-sport-where className="type-caption block text-balance text-[17px] leading-tight max-[359px]:text-row">{old ? <CatchingUp signal={lost} /> : where}</b>
-            <small data-sport-clock={clock?.mode ?? "none"} className="flex items-center justify-end gap-1.5 whitespace-nowrap text-detail text-muted-foreground">
-              {dot}
-              {ownWords ? <span className="sr-only">{stateWord}</span> : quiet ? "\u00a0" : stateWord}
-            </small>
-          </div>
+          <Head
+            title={title}
+            by={null}
+            time={corner}
+            over={plate}
+            far={null}
+            jumps={jumps}
+            onWho={null}
+            onTime={clock && started ? openTv : null}
+            onPause={clock && started && !stand ? pauseIt : null}
+            onLeave={onClose}
+            attrs={{ "data-sport-sync": "", "data-sport-where": corner }}
+          />
         )}
-        <button type="button" data-sport-sync aria-label={`${ownWords ? `${aloud(stateWord)}. ` : ""}Where you are in the game`} onClick={() => setSync(true)} disabled={!started} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-40">
-          {ownWords ? (
-            <span aria-hidden className="sc-own">
-              {ownWords.map((w) => (
-                <span key={w}>{w}</span>
-              ))}
-            </span>
-          ) : (
-            <Clock3 className="size-5" aria-hidden />
-          )}
-        </button>
-      </header>
+      </div>
 
       {/* The bar row: the game so far on your clock, each score a pin in the colour of the side that scored; while you watch, its doors
-          at the end, Plays and Stats, each opening the top for one look. Over, the recap is the one way in, both its tabs (lane 6 part 65: they
-          were offered twice). */}
-      <div className={overviewOn ? "mx-4 mt-1 flex h-8 flex-none items-center gap-3" : "contents"}>
-        <div className={`relative h-4 ${overviewOn ? "min-w-0 flex-1" : "mx-4 mt-3"}`} aria-hidden data-sport-bar>
+          at the end, Plays and Stats, each opening the top for one look. Over, the results are the one way in, behind the one button. */}
+      {overviewOn && !atEnd && !stopped && (
+      <div className="mx-4 flex h-8 flex-none items-center gap-3">
+        <div className="relative h-4 min-w-0 flex-1" aria-hidden data-sport-bar>
           <span className="absolute inset-x-0 top-[7px] h-[3px] rounded-sm bg-card" />
           <span className="absolute left-0 top-[7px] h-[3px] rounded-sm bg-edge" style={{ width: `${bar * 100}%` }} />
           {Array.from({ length: parts - 1 }, (_, i) => (
             <span key={i} className="absolute top-[5px] h-[7px] w-px bg-white/25" style={{ left: `${((i + 1) / parts) * 100}%` }} />
           ))}
           {/* A pin a score, where scores are few (not basketball's, a basket a minute); the newest once the field has it in. */}
-          {sportId !== "basketball" && !away && scores.filter((x) => !(field?.hold && x.play.id === last?.id)).map(({ play, by }) => (
+          {sportId !== "basketball" && scores.filter((x) => !(field?.hold && x.play.id === last?.id)).map(({ play, by }) => (
             <span
               key={play.id}
               data-pin={side(by)?.abbr ?? ""}
@@ -1056,17 +1210,48 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
           ))}
           {!atEnd && scoresOpen && <span className="absolute top-0 -ml-px h-[17px] w-[3px] rounded-sm bg-foreground" style={{ left: `${bar * 100}%` }} />}
         </div>
-        {overviewOn && !(atEnd && sides.length === 2) && (
-          <>
-            <BarDoor id="plays" label="Plays" count={playsCount} open={deep?.part === "plays" && sp.looking} onOpen={() => lookInto("plays")} />
-            <BarDoor id="stats" label="Stats" count={0} open={deep?.part === "stats" && sp.looking} onOpen={() => lookInto("stats")} />
-          </>
-        )}
+        <BarDoor id="plays" label="Plays" count={playsCount} open={deep?.part === "plays" && sp.looking} onOpen={() => lookInto("plays")} />
+        <BarDoor id="stats" label="Stats" count={0} open={deep?.part === "stats" && sp.looking} onOpen={() => lookInto("stats")} />
       </div>
+      )}
 
       {/* The split: on top the overview, pinned at its own height so the seam never cuts a row (Yours, then the field); Plays · Stats
           scroll under it once a door or a drag opens the split; the chat under the seam with about two thirds of the phone. Before
           you've chosen how you're watching, the choice alone. */}
+      {!clock && !unsure && (
+        // Watch from (BACKLOG 306): what their television says up front, set to the start, and one button. Nothing of the game shown until you start.
+        <WatchFrom
+          key={event}
+          league={league}
+          kind={kind}
+          plays={game.plays}
+          regulation={reg}
+          firstMoment={firstMoment}
+          over={over}
+          live={game.status === "in" && !recording}
+          airing={game.status === "in"}
+          own={own}
+          usual={usualBehind("game")}
+          held={heldAsk}
+          waiting={{
+            said: whoSaid(room, event),
+            subs: [...new Set((reddit.read?.threads ?? []).map((t) => t.sub))],
+            games: myGames,
+          }}
+          door={door}
+          onStart={(to, how) => {
+            setOwn(how);
+            writeAnswer("game", { copy: how, lengths: {}, counts: false });
+            here1({ ...putClockAt(live(), to, Date.now()), copy: how } as GameClock);
+          }}
+          onLive={(by) => {
+            keepBehind("game", by);
+            void goLive(by);
+          }}
+          onEnd={() => void goLive(0)}
+        />
+      )}
+      {(clock || unsure) && (
       <div
         key={overviewOn ? "overview" : "plain"}
         ref={topRef}
@@ -1079,55 +1264,23 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
           <p data-sport-unsure role="status" className="mx-4 mt-24 animate-[mid-fade_.2s_.7s_both] text-center text-detail text-muted-foreground">
             {game.failures > 0 ? <>The game isn&rsquo;t answering yet. Trying again</> : <>Getting the game&hellip;</>}
           </p>
-        ) : !clock ? (
-          // Watch from (BACKLOG 306, round 2: "just give them the time picker up front and set to start-of-game by default"): the game
-          // clock, set to the start, and one button; Go live or Skip to the end under it. Nothing of the game shown until you start.
-          <WatchFrom
-            key={event}
-            league={league}
-            plays={game.plays}
-            regulation={reg}
-            firstMoment={firstMoment}
-            over={over}
-            held={heldAsk}
-            liveWhere={liveSaid}
-            waiting={{
-              said: whoSaid(room, event),
-              subs: [...new Set((reddit.read?.threads ?? []).map((t) => t.sub))],
-              games: myGames,
-            }}
-            door={door}
-            onStart={(at) => setClock(startAt(at, Date.now()))}
-            onHalf={(inning) => {
-              const at = momentAtHalf(game.plays, inning, "top");
-              if (at == null) return;
-              // Held just before its first pitch, until you tap at it.
-              setClock({ mode: "synced", at: at - 1000, wall: Date.now(), running: false });
-              setWaitHalf({ inning, half: "top" });
-            }}
-            onLive={goLive}
-          />
-        ) : away ? (
-          <p data-sport-held className="mx-4 mt-24 text-center text-detail text-muted-foreground">
-            The game is held while you choose
-          </p>
         ) : (
           <>
             <div ref={overRef} data-wa-overview className="sticky top-0 z-[3] flex flex-col gap-1.5 bg-background pb-1.5 before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-background">
               {/* Its ground reaches up over the pane's top padding, as the show's does (lane 6 part 62: the recap showed through above the chips). */}
               {/* Where the game stands at your moment: the field, the diamond, the court or the rink (live-strip.tsx); before the
                   first play, the matchup and when it starts or how it stands. */}
-              <div data-old={old || undefined} className={`[&>section]:mt-0 ${STEP} ${old ? OLD : ""}`}>
-                {/* Over at your moment: how it ended, never the last down still drawn (end-strip.tsx). */}
+              <div hidden={stopped} data-old={old || undefined} className={`[&>section]:mt-0 ${STEP} ${old ? OLD : ""}`}>
+                {/* Over at your moment, the last play's there a moment longer, and then it's gone (end-strip.tsx): the final's at the top, the rest behind its button. */}
                 <Stage
                   over={atEnd && sides.length === 2}
                   field={
                     <div className="relative">
-                      <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} rest={{ sport: sportId, words: restWords, matchup: name }} />
+                      <SpotStrip sides={sides} plays={goes ? seenPlays.slice(0, seenPlays.findLastIndex((p) => !isStop(p)) + 1) : seenPlays} lines={st.lines} people={game.people} onField={setField} rest={{ sport: sportId, words: restWords, matchup: name }} />
                       {askedLine && seenPlays.length > 0 && <AskedLine {...askedLine} meId={mid.meId} />}
                     </div>
                   }
-                  end={sides.length === 2 ? <EndStrip league={league} sides={[sides[0], sides[1]]} plays={seenPlays} score={st.score} regulation={reg} periodWord={game.sport.periods.word} onRecap={() => lookInto("plays")} /> : null}
+                  end={null}
                 />
               </div>
               {yoursEl}
@@ -1140,8 +1293,9 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
           </>
         )}
       </div>
+      )}
 
-      {clock && !away && (
+      {clock && (
         <LiveChat
           names={surnames(Object.values(game.people).map((x) => x.name))}
           sides={sides}
@@ -1174,86 +1328,22 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
             return Math.min(wall, Number.isFinite(newest) ? newest : wall);
           }}
           asOf={game.asOf}
-          paused={sync}
+          paused={!!tv}
           stamp={(at) => gameTimeAt(league, game.plays, at)}
           over={atEnd}
           mid={mid}
           tally={atEnd && mid.up?.phase !== "tally" && mid.up?.phase !== "result" ? night : []}
           byPoints={byPoints}
           onCalls={() => lookInto("plays", "calls")}
-          above={
-            pitch && (
-              <button
-                type="button"
-                data-sport-first-pitch={waitHalf ? "waiting" : "next"}
-                onClick={() => {
-                  const at = momentAtHalf(game.plays, pitch.inning, pitch.half);
-                  if (at == null) return;
-                  setWaitHalf(null);
-                  setClock(startAt(at, Date.now()));
-                }}
-                className="nd-press mx-4 mb-2 flex h-14 flex-none flex-col items-center justify-center rounded-[4px] bg-chyron text-chyron-foreground"
-              >
-                <span className="text-[17px] font-bold leading-none">Tap at its first pitch</span>
-                <small className="text-detail font-semibold opacity-80">{halfName(pitch.inning, pitch.half)}</small>
-              </button>
-            )
+          late={
+            started && !atEnd && !stopped && !stand && !unsure ? (
+              <Late words={copy === "live" ? (behindMs >= 15_000 ? `${span(behindMs)} behind live, like your TV` : "As it happens") : null} moved={moved} onSoon={back30} onUndo={moves.length ? undo : null} onSet={openTv} skip={onWords === null ? null : { words: onWords, widest: WIDEST[kind], onTap: skip }} />
+            ) : null
           }
+          gone={stand?.is === "gone" ? <Gone at={corner || "the start"} now={nowWords ?? "I saw it end"} onBack={() => setStand({ is: "put" })} onNow={stayed} /> : null}
         />
       )}
-      {away && clock && (
-        <WelcomeBack
-          open
-          awayMs={away.ms}
-          back={away.left.words ?? gameTimeAt(league, game.plays, away.left.moment ?? 0) ?? "Where you were"}
-          carry={
-            clock.mode === "live"
-              ? { title: "Carry on live", line: liveSaid ? `${liveSaid} now · shows the score` : "Shows the score" }
-              : { title: `Carry on at ${here ?? "your clock"}`, line: "Your clock kept running while you were away" }
-          }
-          onBack={() => {
-            if (away.left.moment != null) setClock(startAt(away.left.moment, Date.now()));
-            setAway(null);
-          }}
-          onCarry={() => setAway(null)}
-        />
-      )}
-      <SyncSheet
-        open={sync}
-        at={last?.period ?? null}
-        moment={clock ? m : null}
-        over={over}
-        onOpenChange={setSync}
-        league={league}
-        game={game}
-        clock={clock}
-        baseball={baseball}
-        hidden={hidden}
-        onLive={goLive}
-        onStart={
-          firstMoment != null
-            ? () => {
-                setWaitHalf(null);
-                setClock(startAt(firstMoment, Date.now()));
-                setSync(false);
-              }
-            : null
-        }
-        onAt={(at) => {
-          setWaitHalf(null);
-          setClock(setTo(clock ?? live(), Date.now(), at));
-          setSync(false);
-        }}
-        onHalf={(inning, half) => {
-          const at = momentAtHalf(game.plays, inning, half);
-          if (at == null) return;
-          // Held just before its first pitch, until you tap at it.
-          setClock({ mode: "synced", at: at - 1000, wall: Date.now(), running: false });
-          setWaitHalf({ inning, half });
-          setSync(false);
-        }}
-        onPause={clock?.mode === "synced" ? () => setClock(clock.running ? pause(clock, Date.now()) : resume(clock, Date.now())) : null}
-      />
+      {tvSheet}
     </Layer>
     </ShirtsContext>
   );
@@ -1308,161 +1398,6 @@ function RefreshDot({ dot, ring, askedAt, nextAt }: { dot: string; ring: string;
   );
 }
 
-
-/**
- * Where you are in the game (decisions.md 2026-11-28, the user's: syncing matches what your screen shows, never the score): a clock
- * sport types the period and the clock on screen; baseball picks the half-inning on screen and taps at its first pitch. Skip to
- * live and From the start always; a clock of your own can pause.
- */
-function SyncSheet(p: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  league: string;
-  game: LiveGame;
-  clock: GameClock | null;
-  baseball: boolean;
-  hidden: boolean;
-  /** The period you're in: the one it opens on. (It opened on the newest: somebody in the 1st quarter was asked for a time in the 4th.) */
-  at: number | null;
-  /** Your moment, which says what's offered past the regular ones (offered.ts), and whether the game's over, whatever it is to you. */
-  moment: number | null;
-  over: boolean;
-  onLive: () => void;
-  onStart: (() => void) | null;
-  onAt: (at: number) => void;
-  onHalf: (inning: number, half: "top" | "bottom") => void;
-  onPause: (() => void) | null;
-}) {
-  const plays = p.game.plays.filter((x) => !x.final);
-  const reg = p.game.sport.periods.regulation;
-  const [period, setPeriod] = useState<number | null>(null);
-  const [text, setText] = useState("");
-  const [why, setWhy] = useState<string | null>(null);
-  // Skip to live from your own clock asks in place first (348 g): it shows what happened since, and an Undo can't unsee a score; the
-  // three buttons sit side by side, so Pause → Skip is an easy slip.
-  const [skipAsk, setSkipAsk] = useState(false);
-  const behindNow = p.clock?.mode === "synced";
-  const shownPeriod = period ?? p.at ?? 1;
-  const halves = p.baseball ? halvesOffered(plays, reg, p.moment, p.over) : [];
-  // Nine of them, the newest first, round the one you're in. (It was the last nine played: somebody in the 2nd of a game that's over couldn't pick the 3rd, and the first of them said whether the 9th had a bottom.)
-  const mine = p.at === null ? -1 : halves.findLastIndex((h) => h.inning <= p.at!);
-  const most = mine < 0 && !behindNow && !p.over ? halves.length : Math.min(halves.length, Math.max(9, mine + 5));
-  const set = () => {
-    // Hockey: what's typed is TV's time left; ESPN's plays count the time gone.
-    const typed = clockSecs(text.trim());
-    const asPlays = elapsedClock(p.league) && typed != null ? mmss(periodSeconds(shownPeriod, Math.max(0, ...plays.filter((x) => x.period === shownPeriod).map((x) => clockSecs(x.clock) ?? 0))) - typed) : text.trim();
-    const at = momentAtClock(p.game.plays, shownPeriod, asPlays, countsDown(p.game.plays, shownPeriod));
-    if (at == null) return setWhy("That part of the game hasn't been played yet. Check the clock on your screen.");
-    setWhy(null);
-    p.onAt(at);
-  };
-  return (
-    <Sheet open={p.open} onOpenChange={p.onOpenChange} title="Where are you?" subtitle={p.baseball ? "The half-inning on your screen" : "The clock on your screen"}>
-      <div data-sport-sync-sheet className="flex flex-col gap-3 pb-1">
-        {p.baseball ? (
-          <div className="flex flex-col gap-1.5">
-            {/* (In the one line: nothing under a thumb moves for it.) */}
-            <p data-sport-sync-why={why ? true : undefined} role={why ? "alert" : undefined} className="text-detail text-muted-foreground">
-              {why ?? "Pick the one coming up on your screen, then tap at its first pitch."}
-            </p>
-            {halves
-              .slice(Math.max(0, most - 9), most)
-              .reverse()
-              .map((h) => (
-                <button key={`${h.inning}${h.half}`} type="button" data-sport-half={`${h.half}-${h.inning}`} onClick={() => (momentAtHalf(plays, h.inning, h.half) == null ? setWhy("That half hasn’t been played yet. Check the inning on your screen.") : p.onHalf(h.inning, h.half))} className="nd-press flex h-12 items-center rounded-[4px] bg-card px-3.5 text-row font-semibold">
-                  {halfName(h.inning, h.half)}
-                </button>
-              ))}
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Period">
-              {Array.from({ length: periodsOffered(plays, reg, p.moment) }, (_, i) => i + 1).map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  role="radio"
-                  aria-checked={shownPeriod === n}
-                  data-sport-period={n}
-                  disabled={!canPick(plays, n, p.over)}
-                  onClick={() => setPeriod(n)}
-                  className={`h-11 min-w-12 rounded-[4px] px-3 text-row font-bold disabled:opacity-35 ${shownPeriod === n ? "chosen" : "outline-1 -outline-offset-1 outline-border"}`}
-                >
-                  {periodOf(p.league, n, false, null).short}
-                </button>
-              ))}
-            </div>
-            <form
-              className="flex items-center gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                set();
-              }}
-            >
-              <TimeBox
-                data-sport-clock-input
-                value={text}
-                most={4}
-                onChange={setText}
-                placeholder="11:14"
-                aria-label="The clock on your screen"
-                className="type-num h-12 w-28 rounded-[4px] bg-card px-3 text-center text-num outline-1 -outline-offset-1 outline-border"
-              />
-              <button type="submit" data-sport-clock-set disabled={!/^\d{1,2}:\d{2}$/.test(text.trim())} className="h-12 flex-1 rounded-[4px] bg-plate text-body font-bold text-plate-foreground disabled:opacity-50">
-                I&rsquo;m here
-              </button>
-            </form>
-            {why && (
-              <p data-sport-sync-why className="text-detail text-muted-foreground">
-                {why}
-              </p>
-            )}
-          </>
-        )}
-        {skipAsk && behindNow ? (
-          <div data-sport-live-ask className="mt-1 flex flex-wrap items-center gap-2">
-            <span className="min-w-0 flex-[1_1_100%] text-body-small leading-snug">
-              <b>Skip to live?</b> <span className="text-muted-foreground">You&rsquo;ll see everything that&rsquo;s happened since your clock{p.hidden ? ", the score too" : ""}.</span>
-            </span>
-            <button type="button" data-sport-live-stay onClick={() => setSkipAsk(false)} className="nd-press ml-auto h-11 rounded-full bg-secondary px-4 text-body-small font-bold">
-              Stay
-            </button>
-            <button
-              type="button"
-              data-sport-live-go
-              onClick={() => {
-                setSkipAsk(false);
-                p.onLive();
-              }}
-              className="nd-press h-11 rounded-full bg-foreground px-4 text-body-small font-bold text-background"
-            >
-              Skip to live
-            </button>
-          </div>
-        ) : (
-        <div className="mt-1 flex gap-2">
-          {p.onStart && (
-            <button type="button" data-sport-from-start onClick={p.onStart} className="h-11 flex-1 rounded-[4px] text-body-small font-bold outline-1 -outline-offset-1 outline-border">
-              From the start
-            </button>
-          )}
-          {p.onPause && (
-            <button type="button" data-sport-pause onClick={p.onPause} className="h-11 flex-1 rounded-[4px] text-body-small font-bold outline-1 -outline-offset-1 outline-border">
-              {p.clock?.mode === "synced" && p.clock.running ? "Pause" : "Play"}
-            </button>
-          )}
-          {p.clock?.mode !== "live" && (
-            <button type="button" data-sport-live onClick={() => (behindNow ? setSkipAsk(true) : p.onLive())} className="h-11 flex-1 rounded-[4px] text-body-small font-bold outline-1 -outline-offset-1 outline-border">
-              Skip to live
-            </button>
-          )}
-        </div>
-        )}
-        {p.hidden && p.clock?.mode !== "live" && !skipAsk && <p className="text-detail text-muted-foreground">Skip to live shows the score now, everywhere.</p>}
-      </div>
-    </Sheet>
-  );
-}
 
 /** The chat's call line asking for its card in the strip (SportLive listens). */
 const SHOW_CALL = "gys-show-call";
@@ -2170,7 +2105,9 @@ function LiveChat(p: {
   stamp: (at: number) => string | null;
   /** The game's over at your moment (the empty chat says so). */
   over: boolean;
-  above?: React.ReactNode;
+  /** How late the talk runs and the ways to put the clock right, over it; and where they've been gone, asked where it would go on. */
+  late: React.ReactNode;
+  gone: React.ReactNode;
   /** The calls that come up during the game: the one that's up, hung over the top of the chat (midgame/midgame.tsx), the night's count
    *  once it's over (the chip has yours till then), and a tap on it (your calls). */
   mid: Midgame;
@@ -2250,6 +2187,7 @@ function LiveChat(p: {
   const follows = useYourTeams().data;
   // Half a line typed is still there when the phone closes the app and it's opened again (in-hand.ts).
   const [draft, setDraft] = useInHand("draft", "", (x) => typeof x === "string");
+  const [typing, setTyping] = useState(false);
   // Take a sip on it (src/new/sip): the couch's comes with its talk.
   const sipPlace = useMemo<SipPlace>(() => ({ league: p.league, event: p.event, couchId: p.couchId }), [p.league, p.event, p.couchId]);
   const sipSaid = roomRead.data?.sip;
@@ -2376,6 +2314,8 @@ function LiveChat(p: {
           end: () => sp.keep(0.8),
         }}
       />
+      {/* (On a short phone a question has its place while it's up: a minute at the most, and the card's over the talk it's about.) */}
+      {!typing && (!p.mid.takes || p.mid.chat - LATE_PX >= p.mid.takes) && p.late}
       <Talk
         pane={talkPane}
         list={talkList}
@@ -2434,7 +2374,7 @@ function LiveChat(p: {
         }
       />
 
-      {p.above}
+      {p.gone}
       {p.byPoints ? <CallTally label="Tonight:" rows={topOf(p.tally).map((r) => ({ ...r, points: r.bank ?? 0 }))} /> : <CallTally rows={p.tally.map((r) => ({ ...r, points: r.right }))} />}
 
       {/* What you say (its emoji and GIFs in the box's end, till there's something to send), the door to making a game. Nothing once you aren't in it. */}
@@ -2454,6 +2394,8 @@ function LiveChat(p: {
           data-sport-chat-input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          onFocus={() => setTyping(true)}
+          onBlur={() => setTyping(false)}
           disabled={!says}
           placeholder={p.just || p.onLeave ? "Say something…" : !p.couchId ? "Chat's for a couch's games" : "Tell your friends…"}
           maxLength={p.onLeave ? 140 : 500}

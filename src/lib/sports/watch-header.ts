@@ -34,10 +34,6 @@ export function behindFor(ms: number): string {
   const min = Math.round(ms / 60_000);
   return min < 60 ? `${min} min behind` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""} behind`;
 }
-/** What your own clock's doing, as its round button has it: two short lines ("12 min", "behind"), and an hour or more without its "min" ("1 h 41", "behind"), which the ring has no room for. */
-export const ownLines = (state: string): string[] => state.replace(/( h \d+) min (?=behind$)/, "$1 ").split(/ (?=behind$|clock$)/);
-/** And as it's said aloud, in whole words ("1 hour 41 minutes behind"). */
-export const aloud = (state: string): string => state.replace(/(\d+) (h|min)\b/g, (_, n: string, unit: string) => `${n} ${unit === "h" ? "hour" : "minute"}${n === "1" ? "" : "s"}`);
 
 /** How long ago a place may have been kept and its clock still be taken as running on (watch-from.tsx AWAY_MS: Welcome back asks after). */
 const FRESH_MS = 15 * 60_000;

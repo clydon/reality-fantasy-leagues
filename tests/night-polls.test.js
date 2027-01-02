@@ -117,7 +117,7 @@ test("due by the clock: before comes early on any clock, after only once it's su
   const own = (at) => P.through({ at: min(at), slotMs: slot, airing: null, copyMs: null, whole: false });
   assert.ok(P.dueNow(before, own(31), false), "early enough for a copy with none");
   assert.ok(!P.dueNow(after, own(43), false) && P.dueNow(after, own(59), false));
-  assert.ok(P.dueNow(after, own(43), true) && P.nearEnd(own(43)) && !P.nearEnd(own(20)), "put away at its end, it's asked there; put away part way, it isn't");
+  assert.ok(P.dueNow(after, own(43), true), "over on their own television, it's asked");
   // A copy with none, its length known; a service with none.
   assert.ok(P.dueNow(after, P.through({ at: min(42), slotMs: slot, airing: null, copyMs: min(43), whole: false }), false));
   assert.ok(!P.dueNow(before, P.through({ at: min(31), slotMs: slot, airing: null, copyMs: null, whole: true }), false));

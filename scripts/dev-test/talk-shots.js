@@ -8,6 +8,8 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { open, BASE } = require("./browser");
+const tv = require("./sport-where");
+const along = require("./show-where");
 const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 
@@ -121,19 +123,13 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
     // --behind=45:40 (a show), --behind=4,14:30 (a game: the period and its clock): on your own clock, there.
     const behind = opt("behind");
     if (behind && !game) {
-      await p.locator("[data-start=set]").click({ timeout: 60000 });
-      await p.waitForTimeout(1500);
-      await p.locator("[data-watch-time]").fill(behind);
-      await p.locator("[data-watch-time]").press("Enter");
+      await along.start(p, { copy: "ads", at: behind });
     } else for (const c of opt("click", game ? "jump to live>show it" : "live").split(">")) await p.getByRole("button", { name: new RegExp(c, "i") }).first().click({ timeout: 45000 }).catch(() => {});
     await p.locator("[data-talk-head]").waitFor({ timeout: 90000 });
     if (behind && game) {
       const [period, at] = behind.split(",");
       await p.waitForTimeout(3000);
-      await p.locator("[data-sport-sync]").click();
-      await p.locator(`[data-sport-period='${period}']`).click();
-      await p.locator("[data-sport-clock-input]").fill(at);
-      await p.locator("[data-sport-clock-set]").click();
+      await tv.set(p, { part: `Q${period}`, clock: at });
     }
     // --slow: every read from here on takes 15 s; frames at 1, 4 and 10 s, then loaded (docs/DESIGN-PROCESS.md, the slow filmstrip).
     if (args.includes("--slow")) {

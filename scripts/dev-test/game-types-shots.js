@@ -157,10 +157,8 @@ async function watchIn(p, extra = "") {
   if (!p.url().startsWith(BASE)) await goto(p, show);
   await p.evaluate(({ k, at }) => localStorage.setItem(k, JSON.stringify({ at, mode: "stream", savedAt: Date.now() - 60_000 })), { k: `gys-watch:${seasonId}:${EP}`, at: 14 * 60_000 });
   await goto(p, `${show}/tonight?page=watch&ep=${EP}${extra}`);
-  const start = p.locator("[data-start=pick] button[type=submit], [data-start=carry]").first();
-  if (await tap(start)) {
-    await p.request.delete(`${BASE}/api/seasons/${seasonId}/lock-in`, { data: { episode: EP } }).catch(() => {});
-  }
+  // (Put down a minute ago, it opens straight in.)
+  await p.request.delete(`${BASE}/api/seasons/${seasonId}/lock-in`, { data: { episode: EP } }).catch(() => {});
   await settle(p, 6000);
 }
 

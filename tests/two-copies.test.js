@@ -6,13 +6,23 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const { createJiti } = require("jiti");
 const jiti = createJiti(__filename, { alias: { "@": path.join(__dirname, "../src") } });
-const { placeFor, latestOf, copyOf, nearFor, joinAt } = jiti("../src/lib/game/two-copies.ts");
+const { placeFor, latestOf, copyOf, nearFor, joinAt, lateAt } = jiti("../src/lib/game/two-copies.ts");
 const { guessCopyMs, placeAt } = jiti("../src/lib/game/watch-along.ts");
 
 const MIN = 60_000;
 const SLOT = 60 * MIN;
 const at = (m) => Math.round(m * MIN);
 const v = (o) => ({ at: 0, copy: null, aired: null, slot: SLOT, ...o });
+
+test("told us how many of the ads are behind them: what somebody on the airing said has gone by sooner, and never by more than that many", () => {
+  const live = { at: at(30), aired: at(30) }, none = { at: at(25), copy: at(44) };
+  assert.equal(placeFor(live, v(none)), at((37 * 44) / 60), "the ads spread over it, and seven minutes");
+  assert.equal(placeFor(live, v({ ...none, by: { at: at(20), ads: at(6) } })), at(25), "six of them behind, and a minute: 30 on the airing is 24 of theirs");
+  assert.equal(placeFor(live, v({ ...none, by: { at: at(26), ads: at(6) } })), at(26), "said at 26: from then on, and not before");
+  assert.equal(placeFor(live, v({ ...none, by: { at: at(20), ads: at(1) } })), placeFor(live, v(none)), "never later than it was");
+  for (const t of [{ at: at(24), copy: at(44) }, { at: at(24), copy: guessCopyMs(SLOT) }]) assert.equal(placeFor(t, v({ ...none, by: { at: at(20), ads: at(6) } })), at(24), "one like their own goes by the minute");
+  assert.equal(placeFor(live, v({ at: at(40), copy: SLOT, by: { at: at(20), ads: at(6) } })), at(30), "and it says nothing of a copy that has them");
+});
 
 test("not known, it's at its own minute, whoever's reading", () => {
   for (const who of [v({}), v({ copy: SLOT }), v({ copy: at(46) }), v({ at: at(30), aired: at(44) })]) assert.equal(placeFor({ at: at(24) }, who), at(24));
@@ -107,6 +117,40 @@ test("past the end of a copy with no ads it's past the airing's, and it all reac
       assert.ok(placeFor(t, v({ copy: SLOT })) <= SLOT, JSON.stringify(t));
     }
   }
+});
+
+test("what's unsure of either clock: as far on as whoever spoke could be, and that much later for whoever's reading", () => {
+  const none = v({ copy: at(46) }), rec = v({ copy: SLOT });
+  assert.equal(placeFor({ at: at(24), copy: at(46), late: at(4) }, none), at(28));
+  assert.equal(placeFor({ at: at(24), copy: SLOT, late: at(4) }, rec), at(28));
+  assert.equal(placeFor({ at: at(24), late: at(4) }, none), at(28), "with nothing known of their copy either");
+  assert.equal(placeFor({ at: at(24), aired: at(30), late: at(4) }, rec), at(34));
+  assert.equal(placeFor({ at: at(58), copy: SLOT, late: at(20) }, rec), SLOT, "never past the end for it");
+  assert.equal(placeFor({ at: at(24), copy: at(46) }, { ...none, hold: at(2) }), at(26));
+  assert.equal(placeFor({ at: at(24), copy: at(46) }, { ...none, at: SLOT, hold: at(2) }), at(24), "finished, there's nothing to wait for");
+  assert.equal(nearFor({ at: at(24), copy: at(46), late: at(4) }, { ...none, hold: at(2) }), at(24), "and how far apart they are is where they say");
+});
+
+test("somebody skipping the ads in a recording: how much of the show they've seen is a stream's own minute", () => {
+  const none = v({ copy: at(46) }), rec = v({ copy: SLOT });
+  // Half an hour of watching, and nobody knows which breaks they've been through: up to 46 on a recording, and half an hour on a stream with none.
+  const said = { at: at(30), copy: SLOT, late: at(16) };
+  assert.ok(placeFor(said, none) > at(38), "by the airing alone it's a good while after");
+  assert.equal(placeFor({ ...said, show: at(30) }, none), at(30));
+  assert.equal(placeFor({ ...said, show: at(30) }, { ...none, hold: at(2) }), at(32), "with what's unsure of whoever's reading on top");
+  assert.equal(placeFor({ ...said, show: at(30) }, v({ copy: at(52) })), at(35), "a copy five minutes longer than the show should be: all of that may be before it");
+  assert.equal(placeFor({ ...said, show: at(30) }, rec), at(46), "a recording's own clock has the ads in it, so it's as far on as they could be");
+  // And how far apart they are is by what they've both seen of it, whether they've said they skipped them or not.
+  for (const n of [30, 38]) assert.equal(nearFor({ at: at(n), copy: SLOT, show: at(28) }, v({ at: at(30), copy: at(46) })), at(28));
+  assert.equal(nearFor({ at: at(28), copy: at(46) }, v({ at: at(33), copy: SLOT, show: at(30) })), at(31));
+});
+
+test("a recording's never ahead of it being on", () => {
+  assert.equal(lateAt(at(9), at(30), at(70)), at(9), "aired long ago: what's unsure is what it was");
+  assert.equal(lateAt(at(9), at(30), at(34)), at(4));
+  assert.equal(lateAt(at(9), at(30), at(29)), 0, "caught up with it");
+  assert.equal(lateAt(at(9), at(30), at(20)), at(9), "on something that was out before it aired");
+  assert.equal(lateAt(at(9), at(30), null), at(9));
 });
 
 test("how far apart two people are goes by the airing", () => {

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { clockAt, runtimeText, seenSince, type Clock } from "@/lib/game/watch-along";
+import { runtimeText, seenSince, type Clock } from "@/lib/game/watch-along";
+import { leftAt } from "@/lib/game/watch-saved";
 import { lobbyPaths } from "@/lib/lobbies";
 import { RESUME_REOPENED_KEY } from "@/lib/resume-page";
 import { REDDIT_DELAY } from "@/lib/sports/reddit-delay";
@@ -19,6 +20,8 @@ import { ShowArt } from "../ui/show-bar";
 // tab bar on every screen (the music apps' mini-player): the show's art, Watching along with the episode and its clock moving on,
 // and a line along its top that fills as the episode goes. A tap goes back in, where the clock is as if you'd never left
 // (watch-along.tsx restores it); X lets it go (the episode's spot stays for its own Start). One at a time: the last one started.
+// Left for two minutes or more it's where you were last here and stands still, since that's where it waits as you come back; and
+// it's there the next evening, for somebody who stopped half way or fell asleep (lib/game/watch-saved.ts, `leftAt`).
 // Kept on this phone (localStorage), like the spot itself. One of an episode you've since said you've seen is over, whichever phone said it
 // (the user, 2026-12-22: started from Tonight's big button, left, the show then set to Ep 7, and "Watching along · Ep 5" stayed, its clock
 // running): the bar goes by itself, and comes back with an Undo. One put on again, having seen it, stays.
@@ -30,12 +33,13 @@ export type WatchingNow = {
   planId: string | null;
   /** Its clock: running (`since` set) carries on through the time away. */
   clock: Clock;
-  ad: boolean;
+  /** The number on it when they were last here, at `savedAt`. */
+  at?: number;
   runtimeMs: number;
   /** "Ep 6": epName's tag. */
   tag: string;
   show: { name: string; artUrl: string | null };
-  /** When it was written (a paused one long left is let go). */
+  /** When they were last here. */
   savedAt: number;
   /** Come to from a lobby: the way back in is by it too (../lobbies/watching.tsx). */
   lobby?: { id: string; only: boolean };
@@ -45,8 +49,6 @@ export type WatchingNow = {
 
 const KEY = "gys-watching";
 const EVENT = "gys-watching";
-/** A paused watch along left this long isn't offered any more. */
-const PAUSED_FOR_MS = 12 * 3_600_000;
 
 let cache: { raw: string | null; v: WatchingNow | null } = { raw: null, v: null };
 
@@ -120,8 +122,8 @@ function subscribe(on: () => void) {
   };
 }
 
-/** Over or long left: nothing to go back to. */
-const stale = (v: WatchingNow, now: number) => (v.clock.since !== null ? clockAt(v.clock, now) >= v.runtimeMs : now - v.savedAt > PAUSED_FOR_MS);
+/** Long left: nothing to go back to. */
+const stale = (v: WatchingNow, now: number) => leftAt(v, now).over;
 
 /** Back in, straight on from where it is (no Start). */
 const goBackIn = (v: WatchingNow, push: (href: string) => void) => {
@@ -139,12 +141,12 @@ function useWarmTalk(v: WatchingNow | null) {
   });
   useEffect(() => {
     const at = key ? now.current : null;
-    if (at) warmTalk(client, { season: at.seasonId, n: at.episode }, { into: intoFor(clockAt(at.clock, Date.now()), REDDIT_DELAY) });
+    if (at) warmTalk(client, { season: at.seasonId, n: at.episode }, { into: intoFor(leftAt(at, Date.now()).at, REDDIT_DELAY) });
   }, [client, key]);
 }
 
-/** Whether this episode's watch along is going, and `word`, where they are in it: "23:10", its clock moving on, or "Paused at 23:10" (the user, 1147: its button says Rejoin and
- *  is the yellow one, on the show's pages and on Home alike). Null when there's none, when it's run past its end, or when they've said since that they've seen it, as the bar has it. */
+/** Whether this episode's watch along is going, and `word`, where they are in it: "23:10", its clock moving on, or where they left it, or "Paused at 23:10" (the user, 1147: its
+ *  button goes straight back in and is the yellow one, on the show's pages and on Home alike). Null when there's none, or when they've said since that they've seen it, as the bar has it. */
 export function useGoing(seasonId: string, episode: number | null): { word: string; rejoin: () => void } | null {
   const v = useSyncExternalStore(subscribe, read, () => null);
   const nav = useNav();
@@ -160,11 +162,11 @@ export function useGoing(seasonId: string, episode: number | null): { word: stri
     return () => clearInterval(t);
   }, [mine]);
   if (!mine || stale(mine, now)) return null;
-  const at = runtimeText(clockAt(mine.clock, now));
-  return { word: mine.clock.since === null || mine.ad ? `Paused at ${at}` : at, rejoin: () => goBackIn(mine, nav.push) };
+  const { at, state } = leftAt(mine, now);
+  return { word: state === "paused" ? `Paused at ${runtimeText(at)}` : runtimeText(at), rejoin: () => goBackIn(mine, nav.push) };
 }
 
-// Tonight's own big button is Rejoin while one's going: the bar under it would be the same thing said twice, over the top of it and of I've seen it, so it isn't there.
+// Tonight's own big button is the way back in while one's going: the bar under it would be the same thing said twice, over the top of it and of I've seen it, so it isn't there.
 let rejoins = 0;
 const rejoinHere = () => rejoins > 0;
 export function useRejoinHere(on: boolean) {
@@ -207,7 +209,6 @@ export function WatchReturn() {
 function Bar({ v }: { v: WatchingNow }) {
   const nav = useNav();
   const [now, setNow] = useState(() => Date.now());
-  const running = v.clock.since !== null && !v.ad;
   const home = useHome();
   const over = seenSince(v, home.data?.shows.find((s) => s.seasonId === v.seasonId));
   useWarmTalk(over || stale(v, now) ? null : v);
@@ -217,24 +218,24 @@ function Bar({ v }: { v: WatchingNow }) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [over]);
-  // Over (its clock ran past the episode's end) or long left: let it go.
+  // Long left: let it go.
   useEffect(() => {
     if (stale(v, now)) writeWatching(null);
   }, [v, now]);
   if (over || stale(v, now)) return null;
-  const at = clockAt(v.clock, now);
-  const state = v.ad ? "Ad break" : running ? null : "Paused";
+  const { at, state } = leftAt(v, now);
+  const title = { running: "Watching along", paused: "Watching along, paused", left: "Where you left off" }[state];
   return (
     <ReturnBar
       data="watch-return"
-      attrs={{ "data-watch-return": v.episode, "data-watch-return-state": state ? state.toLowerCase().replace(" ", "-") : "running" }}
+      attrs={{ "data-watch-return": v.episode, "data-watch-return-state": state }}
       // How far into the episode, in the chyron's line (the "now" colour, as a line).
       share={Math.min(1, at / Math.max(1, v.runtimeMs))}
       mark={<ShowArt seasonId={v.seasonId} artUrl={v.show.artUrl} name={v.show.name} bare className="size-10 flex-none rounded-[3px]" />}
       title={
         <>
-          {running ? <i aria-hidden className="size-[7px] flex-none animate-pulse rounded-full bg-live" /> : null}
-          {state ? `Watching along, ${state.toLowerCase()}` : "Watching along"}
+          {state === "running" && <i aria-hidden className="size-[7px] flex-none animate-pulse rounded-full bg-live" />}
+          {title}
         </>
       }
       line={v.show.name}
@@ -244,7 +245,7 @@ function Bar({ v }: { v: WatchingNow }) {
           <span className="type-num tabular-nums text-foreground">{runtimeText(at)}</span>
         </>
       }
-      label={`Back to the watch along: ${v.show.name}, ${v.tag}, ${state ? `${state.toLowerCase()} at` : "at"} ${runtimeText(at)}`}
+      label={`Back to the watch along: ${v.show.name}, ${v.tag}, ${state === "paused" ? "paused at" : "at"} ${runtimeText(at)}`}
       onOpen={() => goBackIn(v, nav.push)}
       drop="Hide this"
       onDrop={() => writeWatching(null)}

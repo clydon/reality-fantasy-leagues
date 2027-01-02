@@ -106,10 +106,7 @@ async function main() {
       const undo = await jordan.call("DELETE", `/api/seasons/${sid}/lock-in`, { episode: n });
       check(undo.status === 200 && !(await lockedAll(open6)), `carry: the lock undone (${undo.status}), Ep ${n} open again`);
       await p.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=${n}`, { waitUntil: "load" });
-      const carry = p.locator('[data-start="carry"]');
-      const asked = await carry.waitFor({ timeout: 20000 }).then(() => true, () => false);
-      if (asked) await carry.click();
-      check(await waitLocked(open6, 25_000), `carry: back in (${asked ? "Carry on" : "straight back to the clock"}), and the games lock again`);
+      check(await waitLocked(open6, 25_000), "carry: back in, straight to the clock, and the games lock again");
       await p.screenshot({ path: path.join(OUT, "carry-again.png") });
     }
     const errs = b.errors.filter((e) => !e.includes("/score-it"));

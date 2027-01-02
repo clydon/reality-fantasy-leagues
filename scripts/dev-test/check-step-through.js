@@ -37,6 +37,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
 const fx = require("./step-fixture");
+const along = require("./show-where");
 
 const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -627,11 +628,10 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
       const p = s.page;
       // Its start screen, begun ("I'm streaming it"), then left: the bar that brings it back.
       const start = async (n) => {
-        await p.locator('[data-start="stream"]').click({ timeout: 20000 });
-        await p.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 8000 });
-        await p.waitForTimeout(800);
-        await p.locator('[data-watch-along] button[aria-label="Close"]').first().click();
-        // (Tonight's own button says Rejoin where that's the episode it's about, and there's no bar under it: 1147.)
+        await along.start(p);
+        await p.waitForTimeout(500);
+        await p.locator('[data-watch-along] button[aria-label="Leave the watch along"]').first().click();
+        // (Tonight's own button says Watch Episode N, and its clock, where that's the episode it's about, and there's no bar under it: 1147.)
         await p.locator(`[data-watch-return="${n}"], [data-watch-rejoin="${n}"]`).first().waitFor({ timeout: 8000 });
       };
       const home = async () => {
@@ -641,7 +641,7 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
       };
       await p.locator("[data-start-go]").click();
       await start(5);
-      check(/^Rejoin.*\d:\d\d$/is.test((await p.locator('[data-watch-rejoin="5"]').innerText()).trim()) && !(await count(p, "[data-watch-return]")), "bar: Ep 5's watch along started and left: Tonight's button is Rejoin with its clock, and no bar over it");
+      check(/^Watch.*\d:\d\d$/is.test((await p.locator('[data-watch-rejoin="5"]').innerText()).trim()) && !(await count(p, "[data-watch-return]")), "bar: Ep 5's watch along started and left: Tonight's button is Watch Episode 5 with its clock, and no bar over it");
       await recapUpTo(p, 7);
       await through(p);
       await back(s);
