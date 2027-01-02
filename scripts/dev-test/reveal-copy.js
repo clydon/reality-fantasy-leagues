@@ -109,7 +109,8 @@ const plain = (t) => t.replace(/\s+/g, " ").trim();
         const tap = async (...sels) => {
           for (const sel of sels) {
             const l = page.locator(sel).first();
-            if ((await l.count()) && (await l.isVisible())) { await l.click(); await page.waitForTimeout(800); return sel; }
+            // (One still doing what the last press asked isn't pressed again.)
+            if ((await l.count()) && (await l.isVisible()) && (await l.getAttribute("aria-busy")) !== "true") { await l.click(); await page.waitForTimeout(800); return sel; }
           }
           return null;
         };
