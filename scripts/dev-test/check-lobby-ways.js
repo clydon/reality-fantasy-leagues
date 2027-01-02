@@ -16,6 +16,7 @@
 //   league   your own team's game, on now, is first, then the rest that are on, each with its Watch along once
 //   games    on Games it's half the bar at the top (ui/play-live.tsx), for casey too, who follows none of it: On now, no score, no band as well; a tap is /play itself, and Back is Games
 //   all      Public goes out to the lobby, and next time straight there; somebody with nobody on a couch is asked too, between the other two
+//   hoops    the same Sunday with every game said to be the NBA's: the band and the page of it are as football's, and go to that game's lobby (who it stands for and who it doesn't: tests/lobbies-ways.test.js)
 //   closed   the lobbies closed: nothing of it on any of the three, nor its room (Games' bar stands, since a private room's still to be had); nor with no such address, nor with no football on (the day before: unasked)
 //
 //   node scripts/dev-test/check-lobby-ways.js <pictures folder> [--w=412 --h=760] [--only=home,first]
@@ -106,6 +107,8 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
     const p = alex.page;
     // Which games are on, as the page has them.
     await at(p, `/league/${encodeURIComponent("football")}/nfl/schedule`, "[data-scores-list]");
+    // (Everything's cold the first time, and on a busy PC ESPN's stand-in or the database can answer too late for the page: the rest of it goes by these, so it's asked again.)
+    for (let i = 0; i < 6 && !(await p.locator('[data-lobby-row]:not([data-lobby-row="held"])').first().waitFor({ timeout: 15000 }).then(() => true, () => false)); i++) await p.reload({ waitUntil: "load" });
     const ids = await p.locator("[data-lobby-row]").evaluateAll((els) => els.map((e) => e.dataset.lobbyRow));
     check(ids.length > 3 && !ids.includes("held"), `the games on now each have their Watch along (${ids.length})`, ids);
     const pats = ids[0];
@@ -291,7 +294,7 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       await p.waitForTimeout(400);
       p.off("request", count);
       check(outs === 1, "once, however fast it's tapped", outs);
-      const wrote = await p.evaluate(() => [localStorage.getItem("gys.start"), localStorage.getItem("gys.couch")]);
+      const wrote = await p.evaluate(() => [localStorage.getItem("gys.start"), localStorage.getItem("gys.with-couch")]);
       check(JSON.parse(wrote[0] ?? "[]")[0] === pats && wrote[1] === "1", "and the tap's written down for that page", wrote);
       await p.evaluate(() => localStorage.removeItem("gys.start"));
       await p.goBack();
@@ -401,6 +404,28 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
         fs.mkdirSync(OUT, { recursive: true });
         await b.page.screenshot({ path: path.join(OUT, `ways-${w}.png`) });
       }
+    });
+    await part("hoops", async () => {
+      const b = await phone("alex", { open: true, games: [{ ...game(pats, 12), league: "basketball/nba" }] });
+      phones.push(b);
+      await b.page.route(/\/api\/(?!sports\/lobbies)/, async (r) => {
+        const a = await r.fetch().catch(() => null);
+        if (!a) return r.abort().catch(() => {});
+        const t = await a.text();
+        await r.fulfill({ response: a, body: /json/.test(a.headers()["content-type"] ?? "") ? t.replaceAll(NFL, "basketball/nba") : t }).catch(() => {});
+      });
+      await home(b.page);
+      await home(b.page);
+      const band = b.page.locator("[data-lobby-band]");
+      check((await band.count()) === 1 && (await band.getAttribute("data-lobby-band")) === pats, "your team's game has the band, as football's does", await band.count());
+      check(/quarter|half/i.test(said(await band.innerText())) && /13 watching/.test(said(await band.innerText())), "what it is and how many", said(await band.innerText()));
+      await shot(b.page, "hoops");
+      await band.click();
+      await b.page.locator("[data-who-with]").waitFor({ timeout: 8000 });
+      await b.page.waitForTimeout(600);
+      await shot(b.page, "hoops-who");
+      await b.page.locator('[data-with="all"]').click();
+      check((await outTo(b.page)) === `/play#join-${pats}`, "and Public is that game's lobby", b.page.url());
     });
     await part("closed", async () => {
       for (const [what, is] of [["closed", { open: false, games: [] }], ["no such address", null]]) {

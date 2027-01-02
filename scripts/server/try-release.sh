@@ -9,6 +9,7 @@
 # Then, for instance:  BASE=http://127.0.0.1:3142 node scripts/dev-test/check-episode-ask.js
 # On a local copy of a backup instead (the checks that take --db= and --port= ask at localhost):
 #   TRY_DB=restore_<name> TRY_HOST=localhost bash scripts/server/try-release.sh up <the release> 3142
+# The copy gets the release's own database changes first, as the live one does (January 1: every page of a show was a 500 without them).
 # Reads AUTH_DATABASE_URL and BETTER_AUTH_SECRET from .env.local (a local database only) and nothing else: no paid key, no bot.
 # TRY_CLOCK=<clock.json>: the server's own clock at the moment that file names, re-read every second (scripts/dev-test/fake-clock.cjs).
 # TRY_ESPN=<folder>: ESPN's answers kept there the first time they're asked for, then given back (scripts/dev-test/espn-kept.cjs), so two releases draw the
@@ -32,7 +33,8 @@ host_mock="$PWD/public/mock"; command -v cygpath >/dev/null && host_mock="$(cygp
 whose="$(docker inspect -f '{{range .Mounts}}{{println .Source}}{{end}}' "gys-try-$port" 2>/dev/null | grep mock || true)"
 if [ -n "$whose" ] && [ "$whose" != "$host_mock" ]; then echo "port $port is in use from $whose: name another port"; exit 1; fi
 docker rm -f "gys-try-$port" >/dev/null 2>&1 || true
-clock=(); tools=""
+clock=(); tools=""; first=""
+[ -n "${TRY_DB:-}" ] && first="node db/migrate.js && "
 if [ -n "${TRY_CLOCK:-}" ]; then
   dir="$(cd "$(dirname "$TRY_CLOCK")" && pwd)"; tool="$PWD/scripts/dev-test/fake-clock.cjs"
   command -v cygpath >/dev/null && { dir="$(cygpath -w "$dir")"; tool="$(cygpath -w "$tool")"; }
@@ -49,6 +51,6 @@ fi
 MSYS_NO_PATHCONV=1 docker run -d --name "gys-try-$port" -p "127.0.0.1:$port:3000" -v "$host_tgz:/release.tgz:ro" -v "$host_mock:/mock:ro" ${clock[@]+"${clock[@]}"} \
   -e NODE_ENV=production -e PORT=3000 -e HOSTNAME=0.0.0.0 -e "BETTER_AUTH_URL=$at" \
   -e "AUTH_DATABASE_URL=$(printf '%s' "$db" | sed -E 's/@(localhost|127\.0\.0\.1):/@host.docker.internal:/')" -e "BETTER_AUTH_SECRET=$(val BETTER_AUTH_SECRET)" \
-  node:24-bookworm bash -c 'mkdir -p /app && tar -xzf /release.tgz -C /app && cp -r /mock /app/public/ && cd /app && exec node server.js' >/dev/null
+  node:24-bookworm bash -c 'mkdir -p /app && tar -xzf /release.tgz -C /app && cp -r /mock /app/public/ && cd /app && '"$first"'exec node server.js' >/dev/null
 for _ in $(seq 60); do curl -s -o /dev/null "http://127.0.0.1:$port/api/me" && { echo "up: $at ($(basename "$tgz")${TRY_DB:+, $TRY_DB})"; exit 0; }; sleep 1; done
 echo "it didn't answer in a minute:"; docker logs --tail 20 "gys-try-$port"; exit 1

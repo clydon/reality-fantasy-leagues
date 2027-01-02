@@ -239,3 +239,40 @@ test("what somebody makes a game: the league's list by how many he's played, for
   assert.deepEqual(averagesOf(LEAGUE, null, new Set(["1"])), {});
   assert.deepEqual(averagesOf(NHL, [{ id: "1", games: 20, stats: { SOG: 61, G: 9, A: 0, HIT: 30 } }], new Set(["1"])), { 1: { GP: 20, SOG: 3.05, G: 0.45 } });
 });
+
+test("somebody who walks in is asked with the ball in play: no play shuts it but one that settles it, or is a good part of what it's waiting on, or a goal; and there's no break to be taken back", () => {
+  const seen = { kinds: new Set(), none: 0, count: 0, goal: 0, done: 0 };
+  for (const x of [...GAMES, ...RINKS]) {
+    for (let n = 25; n < x.g.plays.length - 30; n += 17) {
+      const at = timeOf(x.g.plays[n - 1]) + 6_000;
+      const q = A.firstAt(input(x.g, n, x.league), at);
+      if (!q) continue;
+      seen.kinds.add(q.kind);
+      assert.equal(q.until, Infinity, "it wasn't asked at a break");
+      const opened = at + 15_000;
+      const quick = Q.quickOf(q.make.part.asks);
+      const done = quick.sport.came(quick.a, x.g.plays, n - 1, false).at;
+      const by = F.changer({ ...q, opened }, x.g.plays);
+      const i = x.g.plays.indexOf(by);
+      // However it's been kept: a room sends it as 0, and what a phone kept comes back as nothing.
+      for (const until of [0, null]) assert.equal(F.changer({ ...q, until, opened }, x.g.plays), by);
+      // Nothing that had been seen as it came up, unless that settled it.
+      if (by && timeOf(by) <= opened) assert.ok(done != null && done <= opened, `${x.name}: ${q.text}`);
+      if (!by) assert.ok(done == null, `${x.name}: ${q.text} is settled, and nothing changed it`), seen.none++;
+      else if (done != null && timeOf(by) >= done) seen.done++;
+      else {
+        const sum = (p) => Object.values(p.score).reduce((a, b) => a + b, 0);
+        const goal = x.league === NHL && sum(by) !== sum(x.g.plays[i - 1]);
+        const [was, now] = [i, i + 1].map((k) => quick.sport.standing(quick.a, x.g.plays.slice(0, k)));
+        const part = !!was && (now.now - was.now) / (was.to - was.now) >= 0.2;
+        assert.ok(goal || part, `${x.name}: ${q.text} by ${by.text}`);
+        seen[goal ? "goal" : "count"]++;
+      }
+      assert.notEqual(P.offOf(input(x.g, n, x.league), { ...q, opened }, x.g.plays)?.why, "back", `${x.name}: ${q.text}`);
+      // The same one at a break is shut by the next play that's played, as ever.
+      const next = x.g.plays.slice(n).find((p) => quick.sport.snap(p));
+      assert.ok(timeOf(F.changer({ ...q, until: at + 60_000 }, x.g.plays) ?? next) <= timeOf(next));
+    }
+  }
+  assert.ok(seen.kinds.size >= 5 && seen.count > 10 && seen.goal > 10 && seen.done > 10, JSON.stringify([...seen.kinds, seen]));
+});

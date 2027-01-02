@@ -410,8 +410,10 @@ function Nights({ card, at, onAt, acts }: { card: FaceCard; at: number | null; o
         </div>
       )}
       <div role="group" aria-label={card.nightsTitle} className="flex" style={{ height: H + 40 }}>
-        {nights.map((x) => {
+        {nights.map((x, k) => {
           const on = x.n === at;
+          // From before the game it's counted in: still what they did, and none of its total. A line where it began.
+          const dim = x.before ? "opacity-30" : "";
           let up = 0;
           return (
             <button
@@ -426,14 +428,15 @@ function Nights({ card, at, onAt, acts }: { card: FaceCard; at: number | null; o
               className={`${press} relative min-w-0 flex-1 rounded-[3px] ${on ? "bg-secondary" : ""}`}
             >
               <i aria-hidden className="absolute inset-x-0 border-t border-edge/60" style={{ top: 16 + zero }} />
+              {k > 0 && !x.before && nights[k - 1].before && <i aria-hidden data-began className="absolute bottom-5 left-0 top-3 w-px bg-muted-foreground" />}
               {x.state === "in" &&
                 (["neutral", "good", "great"] as Band[]).map((b) => {
                   const v = x.bars[b] ?? 0;
                   if (!v) return null;
                   up += v;
-                  return <i key={b} aria-hidden className="absolute left-1/2 w-[62%] max-w-[26px] -translate-x-1/2" style={{ top: 16 + zero - up * unit, height: Math.max(2, v * unit), background: BAND(b) }} />;
+                  return <i key={b} aria-hidden className={`absolute left-1/2 w-[62%] max-w-[26px] -translate-x-1/2 ${dim}`} style={{ top: 16 + zero - up * unit, height: Math.max(2, v * unit), background: BAND(b) }} />;
                 })}
-              {!!x.bars.setback && <i aria-hidden className="absolute left-1/2 w-[62%] max-w-[26px] -translate-x-1/2" style={{ top: 16 + zero + 1, height: Math.max(3, x.bars.setback * unit), background: BAND("setback") }} />}
+              {!!x.bars.setback && <i aria-hidden className={`absolute left-1/2 w-[62%] max-w-[26px] -translate-x-1/2 ${dim}`} style={{ top: 16 + zero + 1, height: Math.max(3, x.bars.setback * unit), background: BAND("setback") }} />}
               {x.state === "in" && x.top && (!many || on) && (
                 <span aria-hidden className={`type-num absolute inset-x-0 whitespace-nowrap text-center text-detail leading-none ${on ? "text-foreground" : "text-muted-foreground"}`} style={{ top: zero - up * unit + 2 }}>
                   {x.top}
@@ -665,7 +668,8 @@ function Foot({ c }: { c: Choose }) {
 /** Who's this? On a face that a tap chooses: always its top right corner, never the choice itself. A finger's 44 px, drawn at 24; on a
  *  small face it hangs to the right, so it covers neither who they are nor the face above: a thumb on the face still picks. `tiny`: on a face of
  *  30 px, where 24 covered half of whoever it was: drawn at 18, most of it off the corner, and a finger's 44 all the same. `snug`: where taps on the
- *  face come quickly and each one counts (a chip on a bet): drawn where it always is, and the finger's 44 reach outward, so the middle's all theirs. */
+ *  face come quickly and each one counts (a chip on a bet): drawn where it always is, and the finger's 44 reach outward, so the middle's all theirs;
+ *  on a small phone, where a pile of chips is on the same face, drawn at 18. */
 export function WhoMark({ name, onOpen, small = false, tiny = false, snug = false }: { name: string; onOpen: () => void; small?: boolean; tiny?: boolean; snug?: boolean }) {
   return (
     <button
@@ -678,8 +682,8 @@ export function WhoMark({ name, onOpen, small = false, tiny = false, snug = fals
       }}
       className={`nd-press absolute ${tiny ? "-right-7 -top-3 place-items-start pl-[3px] pt-0.5" : small ? "-right-7 -top-3 place-items-start pt-1" : snug ? "-right-3.5 -top-3.5 place-items-start pl-0.5 pt-[18px]" : "-right-1.5 -top-1.5 place-items-center"} z-[1] grid size-11 focus-visible:outline-2 focus-visible:outline-ring`}
     >
-      <span className={`grid place-items-center rounded-full bg-[rgba(8,10,16,.86)] text-white ${tiny ? "size-[18px]" : "size-6"}`}>
-        <Info className={tiny ? "size-3.5" : "size-4"} strokeWidth={2.5} aria-hidden />
+      <span className={`grid place-items-center rounded-full bg-[rgba(8,10,16,.86)] text-white ${tiny ? "size-[18px]" : snug ? "size-6 max-[379px]:ml-1.5 max-[379px]:size-[18px]" : "size-6"}`}>
+        <Info className={tiny ? "size-3.5" : snug ? "size-4 max-[379px]:size-3.5" : "size-4"} strokeWidth={2.5} aria-hidden />
       </span>
     </button>
   );

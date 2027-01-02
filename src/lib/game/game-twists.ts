@@ -187,7 +187,7 @@ export function twistsOf(view: LeagueState, me: string, next: number, teams: Map
       const c = S.MarketLogic.cash(view, p.id);
       if (c !== null) budget[p.id] = c;
     }
-  } else {
+  } else if (!S.PaidLogic.on(view)) {
     const cap = S.BudgetLogic.cap(view);
     if (cap !== null) {
       const prices = S.PriceLogic.prices(view);

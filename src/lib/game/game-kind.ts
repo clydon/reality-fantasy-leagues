@@ -10,7 +10,7 @@ import { kindOf } from "./spans";
 
 const plain = (s: string) => s.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 /** What a kind has been called before its name now, as games on the couch still are. */
-const WAS: Record<string, string> = { "weekly lineup": "fantasy", "weekly start bench": "fantasy", "salary cap": "cap", "stock market": "market", "prediction sheet": "sheet", "season predictions": "seasonpred", "weekly picks": "picks", "prop bets": "props", "over under": "overunder", "last survivor standing": "outlast", "avoid elimination streak": "pool", "co op": "coop", bestball: "bestball" };
+const WAS: Record<string, string> = { "weekly lineup": "fantasy", "weekly start bench": "fantasy", "salary cap": "cap", "stock market": "market", "buy and sell": "market", "prediction sheet": "sheet", "season predictions": "seasonpred", "weekly picks": "picks", "prop bets": "props", "over under": "overunder", "last survivor standing": "outlast", "avoid elimination streak": "pool", "co op": "coop", bestball: "bestball" };
 const WAS_SPORT: Record<string, string> = { "a draft": "sp-game-draft", draft: "sp-game-draft", "call it": "sp-pickem-team", "prop sheet": "sp-props", "over under": "sp-ou", picks: "sp-pickem", "head to head pickem": "sp-h2h-pickem", bracket: "sp-bracket", "season league": "sp-league", predictions: "sp-props" };
 
 type Named = { id: string; name: string; aka?: string[] };

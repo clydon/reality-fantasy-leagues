@@ -10,7 +10,9 @@ import { cash, linesOf, num, type CapRead, type CapRow, type Stand } from "@/lib
 import { FitName } from "../../ui/fit-line";
 import { Face } from "../parts";
 import { PersonTile } from "../people-look";
-import { MONEY } from "./cost";
+import { MONEY, Tag } from "./cost";
+
+export { Tag } from "./cost";
 
 const INK = "#14120d";
 export const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -50,16 +52,6 @@ export function Count({ to, ms = 420, from, sign = "" }: { to: number; ms?: numb
   }, [to, ms]);
   return <span data-to={to}>{`${at < 0 ? "−" : ""}${sign}${num(Math.abs(at))}`}</span>;
 }
-
-type Size = "s" | "m" | "l";
-const TAG: Record<Size, string> = { s: "h-5 pl-[11px] pr-1.5 text-row", m: "h-6 pl-[13px] pr-2 text-body", l: "h-8 pl-[18px] pr-2.5 text-num-lead" };
-/** What somebody costs. `off`: more than there is to spend. */
-export const Tag = ({ n, size = "m", off = false, className = "" }: { n: number; size?: Size; off?: boolean; className?: string }) => (
-  <b data-tag={n} className={`type-num inline-flex flex-none items-center !not-italic ${TAG[size]} ${className.includes("absolute") ? "" : "relative"} ${className}`} style={{ clipPath: "polygon(7px 0, 100% 0, 100% 100%, 7px 100%, 0 50%)", background: off ? "#2b3142" : MONEY, color: off ? "#aab3c6" : INK }}>
-    {off && <i aria-hidden className="absolute left-2.5 right-1 top-1/2 h-[2px] -translate-y-1/2 -rotate-6 bg-current" />}
-    {cash(n)}
-  </b>
-);
 
 export interface Share {
   id: string;

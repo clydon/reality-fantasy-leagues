@@ -7,7 +7,7 @@
 import { bankOf, type SipCard } from "@/lib/game/sip/own";
 import { PEOPLE, Peopled } from "../money-lab/people";
 import { Door, ListPage, type Night, Picture, Sideways, SwapSheet, WatchTalk } from "./screens";
-import { listOf, others } from "./model";
+import { listOf, others } from "@/lib/game/sip/list";
 import kept from "./bank.json";
 
 export type Q = Record<string, string | undefined>;

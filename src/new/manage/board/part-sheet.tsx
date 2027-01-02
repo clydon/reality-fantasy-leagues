@@ -12,10 +12,10 @@ import { useBoard } from "./kit";
 import type { PartProps } from "./sheet";
 
 export const PartSheet = later<PartProps>("game-part", () => import("./sheet").then((m) => m.PartSheet), Waiting, { asked: true });
-function Waiting({ id, facts, sub, onClose, wait }: PartProps & { wait: Wait }) {
+function Waiting({ id, facts, b, sub, onClose, wait }: PartProps & { wait: Wait }) {
   const { words } = useBoard();
   return (
-    <Sheet open done onOpenChange={(o) => !o && onClose()} title={partTitle(id, !!facts.sport, words)} subtitle={sub}>
+    <Sheet open done onOpenChange={(o) => !o && onClose()} title={partTitle(id, !!facts.sport, words, b.spec)} subtitle={sub}>
       <LaterWait wait={wait} block="h-[220px] rounded-[4px] bg-secondary" />
     </Sheet>
   );

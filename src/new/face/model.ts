@@ -42,6 +42,8 @@ export interface Night {
   total: number | null;
   /** How it counted for you there: "On your bench, so it didn't count". */
   counted?: string | null;
+  /** The game it's counted in hadn't started: what they did then is none of its total. */
+  before?: true;
   moments: Moment[];
 }
 export interface GameRow {
@@ -314,6 +316,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     const did = new Map<string, [points: number, units: number]>();
     for (const [e, k, p, u] of c.events) if (e === n && band.has(k)) did.set(k, [(did.get(k)?.[0] ?? 0) + p, (did.get(k)?.[1] ?? 0) + (u || 1)]);
     const at = lens?.castWeeks?.episodes.indexOf(n) ?? -1;
+    const before = !!lens?.castWeeks && n < lens.castWeeks.episodes[0];
     const total = lens && inLens && at >= 0 ? (lens.castWeeks!.points[inLens]?.[at] ?? 0) : null;
     const moments = [...did]
       // (An amount, a share of the tip, is said and not counted: it's one thing that happened, not twelve hundred.)
@@ -334,7 +337,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     const bars: Night["bars"] = {};
     for (const m of moments) bars[m.band] = (bars[m.band] ?? 0) + (lens ? Math.abs(m.points ?? 0) : m.times);
     const up = lens ? null : moments.filter((m) => m.band !== "setback").reduce((t, m) => t + m.times, 0);
-    return { n, title, state: "in", bars, top: total !== null ? (total || moments.some((m) => m.points) ? signed(total).replace("+", "") : null) : up ? String(up) : null, total, counted: [came(n), countedFor(lens, inLens, n)].filter(Boolean).join(". ") || null, moments };
+    return { n, title, state: "in", bars, top: total !== null ? (total || moments.some((m) => m.points) ? signed(total).replace("+", "") : null) : up ? String(up) : null, total, counted: [came(n), before ? "Before this game started, so it isn’t in the total" : countedFor(lens, inLens, n)].filter(Boolean).join(". ") || null, moments, ...(before ? { before } : {}) };
   });
   // What leaving costs there, the same for everybody: every card's bars are on one scale.
   const leaving = nights.find((n) => n.n === c.out)?.moments.filter((m) => m.band === "setback").reduce((t, m) => t + Math.abs(m.points ?? 0), 0) ?? 0;
@@ -364,7 +367,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     const most = places.score ?? Math.max(...places.field);
     const raced: Count = { id: "place", name: null, say: places.say, scale: { up: most, down: 0 }, nights: counts[0].nights.map((x) => {
       const p = places.of[x.n - 1] ?? null;
-      return x.state !== "in" || !p ? x : { ...x, bars: places.score ? { [p === most ? "great" : "neutral"]: p } : { [p === 1 ? "great" : "neutral"]: most + 1 - p }, top: places.score ? String(p) : nth(p), total: null, moments: x.moments.map((m) => ({ ...m, points: null })) };
+      return x.state !== "in" || !p ? x : { ...x, ...(x.before ? { before: undefined, counted: came(x.n) } : {}), bars: places.score ? { [p === most ? "great" : "neutral"]: p } : { [p === 1 ? "great" : "neutral"]: most + 1 - p }, top: places.score ? String(p) : nth(p), total: null, moments: x.moments.map((m) => ({ ...m, points: null })) };
     }) };
     if (scoring.length) counts.push(raced);
     else counts.unshift(raced);

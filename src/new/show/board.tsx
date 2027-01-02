@@ -95,14 +95,14 @@ function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean;
   const none = (fact: string) => ({ chip: null, won: false, fact });
   const seats = seatsOf(g);
   // Not counting yet: what the game is, so one card isn't the next (l7-p16-card-shape.md A13); when it starts is the card's last row.
-  if (o.drafting || life.life === "before") return none(headLine(g, show.words.episode, g.lineup?.slots ?? null, { people: show.words.people.toLowerCase(), group: "group" }) || seats);
+  if (o.drafting || life.life === "before") return none(headLine(g, show.words.episode, g.lineup?.fewer?.usual ?? g.lineup?.slots ?? null, { people: show.words.people.toLowerCase(), group: "group" }) || seats);
   const over = life.life === "end" || life.life === "archived";
   const lead = glanceLead(gl, g);
   if (!over && nothingIn(g)) return none(TO_COME);
   if (o.watcher && over && g.teams?.set) return none(finishOf(show, g, gl, false, life.line, "points", false).replace(/ · your team was \d+\w+$/, ""));
   if (o.watcher && over) return none(g.coop ? (togetherWords({ coop: g.coop }) ?? life.line) : life.line);
   if (o.watcher) {
-    if (gl.design.value === "total" && gl.field.every((p) => p.value === 0)) return none(g.winners?.length ? [gl.standing, gl.goal].filter(Boolean).join(" · ") : "Nobody's scored yet");
+    if (gl.design.value === "total" && gl.field.every((p) => p.value === 0)) return none(g.winners?.length ? [gl.standing, gl.goal].filter(Boolean).join(" · ") : "Nobody’s scored yet");
     return none(g.page.facts.bank != null ? lead.watcher.replace(/ points?\b/, "") : lead.watcher);
   }
   // Nobody else in it (lane 7 part 19): the number and what it's measured against, in every state; a pool on lives has its own words below.

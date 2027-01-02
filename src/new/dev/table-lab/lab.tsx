@@ -2,6 +2,7 @@
 
 // The table (../../sports/midgame/table.tsx) with every kind of question on it and everything that can come of one, for looking at: development only. scripts/dev-test/table-kinds.js draws them.
 //   ?i=win|lose|off|teams|players|four|trivia|friend|crowd|out   &p=ask|mine|closed|told
+//   ?i=players|trivia|win &on=you,4,1: who's on each side, and whether you're on the first of them (you), the second (two) or neither (none); &bots=3: that many of them are computers; &bare: no pictures
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Avatar } from "../../ui/bars";
@@ -41,7 +42,16 @@ export function Lab(p: { q: Record<string, string | undefined> }) {
   );
 }
 function Drawn({ q }: { q: Record<string, string | undefined> }) {
-  const c = CASES[q.i ?? "win"] ?? CASES.win;
+  const of = CASES[q.i ?? "win"] ?? CASES.win;
+  const [whose, first, second] = (q.on ?? "").split(",");
+  const [x, y] = of.answers.map((a) => a.value);
+  const bare = of.bet === null;
+  const c: Case = !q.on ? of : {
+    ...of,
+    answers: of.answers.map((a, i) => ({ ...a, ...(q.bare != null && a.photo && { photo: "data:,", shirt: { number: ["89", "11"][i], color: ["101010", "002244"][i] } }) })),
+    on: [...Array.from({ length: Number(first) }, () => x), ...Array.from({ length: Number(second) }, () => y)].map((answer, i, all) => ({ answer, you: whose === "you" ? i === 0 : whose === "two" ? i === Number(first) : false, bot: i >= all.length - Number(q.bots ?? 0) }))
+      .map((o, i) => ({ ...o, who: o.you ? "you" : o.bot ? ["bot:rex", "bot:gus", "bot:ivy", "bot:joy"][i % 4] : `p${i}`, name: o.you ? "You" : NAMES[i % NAMES.length], bet: bare ? null : [40, 20, 10, 5, 20][i % 5] })),
+  };
   const [phase, setPhase] = useState((q.p ?? "ask") as TableProps["phase"]);
   useEffect(() => void ((window as { __tell?: () => void }).__tell = () => setPhase("told")), []);
   const you = c.on.find((x) => x.you);

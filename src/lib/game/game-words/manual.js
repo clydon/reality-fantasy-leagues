@@ -232,10 +232,10 @@ const WORDS = {
   'get.second.fallback': { what: "a pool's second pick (get.second) on a night only one goes", values: { void: "doesn't count", counts: 'counts' } },
   'get.across.of': { what: 'a draft spread across (get.across: { of, then })', values: { group: "the show's groups: one from each tribe", gender: 'a man and a woman (someone nonbinary counts as either)' } },
   'get.across.then': { what: 'a drafted person whose group ends', values: { keep: 'stays yours' } },
-  'get.budget.gone': { what: "a salary cap's price for someone gone home (get.budget: { total, floor, ceiling })", values: { zero: 'nothing', last: 'their last price' } },
+  'get.budget.gone': { what: "a budget's price for someone gone home (get.budget: { total, floor, ceiling })", values: { zero: 'nothing', last: 'their last price' }, screens: ['zero', 'last'] },
   'get.budget.fallback': { what: "an auction's team the bids didn't fill", values: { fill: 'filled at the floor', short: 'left short' } },
-  'get.budget.holds': { what: "what counts against a salary cap while somebody's yours (get.budget: { total, holds })", values: { now: "today's price, so a team's cost moves with the prices", paid: 'what you paid, for as long as they\'re yours: it comes back whole when they\'re changed or go home ("three people for $100, change one each episode": own shared, order blind, each 2 to 5; the changes are extras.waivers.windows.swaps)' }, screens: ['now', 'paid'] },
-  'get.budget.left': { what: "a draft's money left over", values: { cash: 'cash to trade with (a stock market: get.budget.trade { fee })', lost: 'lost', bids: 'bids on waivers' } },
+  'get.budget.holds': { what: "what counts against a salary cap while somebody's yours (get.budget: { total, holds })", values: { now: "today's price, so a team's cost moves with the prices", paid: 'always this, for a salary cap: what you paid, for as long as they\'re yours: it comes back whole when they\'re changed or go home ("three people for $100, change one each episode": own shared, order blind, each 2 to 5; the changes are extras.waivers.windows.swaps)' }, screens: ['now'] },
+  'get.budget.left': { what: "a draft's money left over", values: { cash: 'cash to trade with (a stock market: get.budget.trade { fee })', lost: 'lost', bids: 'bids on waivers' }, screens: ['cash', 'lost'] },
   'get.keep.cost': { what: "keepers from the couch's last game (get.keep: { each, from })", values: { place: 'a place on the team', round: "one of a snake's earliest rounds", price: 'their price' }, screens: ['place', 'round', 'price'] },
   'get.keep.fallback': { what: 'keepers nobody named', values: { best: "their best who are back", none: 'nobody' }, screens: ['best', 'none'] },
   'rank.cut.at': {
@@ -281,7 +281,7 @@ const WORDS = {
 // the shortest such request that plays on the page (fieldExamples).
 const FIELDS = {
   'get.each': 'how many each of you drafts or picks',
-  'get.budget': '{ total, floor, ceiling }: a budget to bid with (auction) or a salary cap; add trade: { fee } for buying and selling each week (a stock market)',
+  'get.budget': "{ total, floor }: a budget to bid with (auction); { total, holds: 'paid' }: a salary cap or a stock market (three people for $100, one changed each episode)",
   'get.keep': "{ each, from }: keepers from the couch's game on an earlier season (from: its league id)",
   'get.groups': '{ slots: 1 or 2 }: roster slots for a pair or team the show forms, beside a draft scored by moments',
   'get.second': "{}: a pool's second pick, counted on a night two go home",
@@ -298,7 +298,7 @@ const FIELDS = {
   'score.mulligans': 'a pool: your first wrong picks forgiven',
   'score.buyback': "a pool: { times, before: { phase } }: back in after you're out",
   'score.parlays': '[{ of: [question ids], times }]: every leg right multiplies their points (a split pot: your share after the split)',
-  'score.bank': '{ start, bonus?, most? }: units everyone starts with, every stake drawn from it; bonus bets each episode',
+  'score.bank': '{ start, bonus?, most? }: units everyone starts with, every stake drawn from it; bonus: free chips each episode, bet first',
   'score.bounty': "{ points }: a draft's bounty when one of yours votes out someone else's",
   'score.roles': '{ count, points, on }: secret roles dealt to some of you',
   'score.twist': "{ of: [{ id, name, times }] }: each episode's top scorer chooses the next episode's twist",

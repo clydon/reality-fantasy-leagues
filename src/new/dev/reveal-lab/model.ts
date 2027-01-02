@@ -2,57 +2,9 @@
 // tests/reveal-lab.test.js reads it. Two nights of a real season by the engine (night.json: scripts/dev-test/reveal-world.js facts), with made-up people.
 import NIGHTS from "./night.json";
 
-export type Who = { id: string; name: string; you?: boolean; bot?: boolean; total: string; /** What their number is, where it isn't the same thing for everybody. */ unit?: string; place: number; was: number; /** How far they've got, where that's short of this one: in their place's place. */ upTo?: string };
-/** One thing stacked in somebody's column: whose face, how much it was worth (its height), and how it came out. */
-export type Slice = { key: string; name: string; photo?: string | null; /** A bet on two at once: the other one. */ also?: string | null; size: number; worth?: string; tag?: string; state?: "right" | "wrong" | "gone" };
-export type Cell = { name: string; photo?: string | null; tag?: string; worth?: string; state?: "right" | "wrong" | "gone" };
-export type Line = { name: string; photo: string | null; tag?: string; why: string; p: number };
-export type Col = {
-  who: Who;
-  /** The night's, over the column. */
-  top?: string;
-  slices: Slice[];
-  under?: Slice[];
-  /** What they bet, for each of the card's questions in turn. */
-  bets?: Slice[][];
-  ranks?: { key: string; name: string; photo: string | null; at: number }[];
-  cells?: (Cell | null)[];
-  bingo?: { on: number[]; line: number[]; words?: string[] };
-  /** Nothing in for them: said, never blamed. */
-  none?: string;
-  /** What a screen reader says of it. */
-  says: string;
-  lines?: Line[];
-};
-export type Card = {
-  id: string;
-  game: string;
-  colour: string;
-  /** `weeks`: an episode a row, the latest on top, in `rows` and in everybody's `cells`. */
-  kind: "stack" | "bets" | "rank" | "grid" | "weeks" | "bingo";
-  /** Something happened to you: it takes its turn, and has a row of its own in the list. */
-  news: boolean;
-  headline: string;
-  /** Its row's in the list. */
-  line: string;
-  about: { name: string; photo: string | null; gone?: boolean; squares?: { on: number[]; line: number[] } } | null;
-  cols: Col[];
-  rows?: { ask: string; was?: string }[];
-  /** What every face on it was picked for, where it's one question, and what happened. */
-  ask?: { ask: string; was?: string };
-  of?: number;
-  unit?: string;
-  /** Only yours to see (a secret role). */
-  secret?: string;
-  foot: [string, string];
-};
-export type Said = { name: string; photo?: string | null; state: "right" | "wrong" | "open"; paid: string; from: string };
-export type Guess = { ask: string; was: { name: string; photo?: string | null } | null; said: Said[] };
-export type Night = { n: number; episode: string; headline: string; cards: Card[]; guesses: Guess[]; rightOf: { id: string; name: string; bot?: boolean; n: number }[] };
-
-export const num = (x: number) => (x < 0 ? `−${Math.abs(x).toLocaleString("en-US")}` : x.toLocaleString("en-US"));
-export const plus = (x: number) => (x > 0 ? `+${num(x)}` : num(x));
-export const th = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
+import { num, plus, th, type Card, type Cell, type Col, type Guess, type Night, type Said, type Slice, type Who } from "@/lib/game/reveal-cards";
+export { barsOf, num, plus, th } from "@/lib/game/reveal-cards";
+export type { Card, Cell, Col, Guess, Night, Said, Slice, Who };
 const WORD = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 
 type Scored = [string, number, [string, number][]];
@@ -219,26 +171,6 @@ const freeOf = (nets: number[]) => Math.min(FREE, -nets.filter((x) => x < 0).red
 function cameTo(n: number, bets: Bets) {
   const nets = betsIn(n, bets).map((b) => b.net);
   return nets.reduce((a, b) => a + b, 0) + freeOf(nets);
-}
-
-/** How tall every bet is drawn, all of them on one scale: the same stake is the same height in every row, and a bigger one is always taller. In proportion where
- *  there's the room; where there isn't, the smallest is as short as a face and its name can be (`least`; `tagged` with a mark on it too) and the rest stand over
- *  it. A row is as tall as its tallest column. `fits` is false where even that's more than the room there is:
- *  then they're as much taller as it takes for the room's edge to cut through one (`cut`), so it's plain there's more. */
-export function barsOf(rows: Pick<Slice, "size" | "tag">[][][], room: number, least: number, tagged: number, cut: (rows: number[]) => boolean = () => true, most = 260) {
-  const all = rows.flat(2), sizes = all.map((b) => b.size);
-  const small = Math.min(...sizes), big = Math.max(...sizes);
-  const base = all.some((b) => b.tag && b.size === small) ? tagged : least;
-  const at = (k: number) => (s: number) => Math.max(0, base - k * small) + k * s;
-  const tall = (k: number) => rows.map((cols) => Math.max(0, ...cols.map((l) => l.reduce((t, b) => t + at(k)(b.size), 0))));
-  const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
-  // (Never so flat that the biggest doesn't stand out, or that a mark has no room.)
-  const flat = Math.max(0, ...(big > small ? [(least * 0.4) / (big - small)] : []), ...all.filter((b) => b.tag && b.size > small).map((b) => (tagged - base) / (b.size - small)));
-  let [lo, hi] = [flat, Math.max(flat, most / (big || 1))];
-  for (let i = 0; i < 30; i++) { const k = (lo + hi) / 2; if (sum(tall(k)) > room) hi = k; else lo = k; }
-  const fits = sum(tall(lo)) <= room + 0.5;
-  if (!fits) for (let k = lo, i = 0; i < 60; i++, k += 1 / (big || 1)) if (cut(tall(k))) { lo = k; break; }
-  return { of: at(lo), rows: tall(lo), fits };
 }
 
 /** `late`: who hasn't watched it yet (drawn in the two games of points). They stand after everybody who has, with no place of their own, and everybody else's is among those who have. */
@@ -413,7 +345,7 @@ export function nightOf(n: number, { people = 6, long = false, late = [], asks, 
   const order = (c: Card) => { const w = c.cols[0].who; return w.place < w.was ? 0 : w.place > w.was ? 1 : 2; };
   const up = cards.filter((c) => c.cols[0].who.place < c.cols[0].who.was).length, down = cards.filter((c) => c.cols[0].who.place > c.cols[0].who.was).length;
   const told = (k: number) => WORD[k] ?? String(k);
-  const headline = up && down ? `Up in ${told(up)}, down in ${told(down)}` : up ? `Up in ${told(up)} ${up > 1 ? "games" : "game"}` : down ? `Down in ${told(down)}` : "You held on everywhere";
+  const headline = up && down ? `Up in ${told(up)}, down in ${told(down)}` : up ? `Up in ${told(up)} ${up > 1 ? "games" : "game"}` : down ? `Down in ${told(down)}` : "You kept every place";
 
   // Your guesses: each question once, everything you said to it beside what it was.
   const me = (id: string) => t.games[id].find((r) => r.who === "jo")!;

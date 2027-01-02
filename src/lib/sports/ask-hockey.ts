@@ -1,4 +1,4 @@
-import { allOf, bare, evenest, gained, leadOf, maker, OPEN, OPENS_MS, ord, person, reach, scoreAt, settler, shaped, shortOf, sumStat, timeOf, twoOf, YES_NO, type AskGame, type AskPerson, type AskSide, type BreakAsk, type BreakSport, type Called, type Came, type Made, type Says, type Stop } from "./ask-breaks";
+import { allOf, bare, evenest, gained, hasN, leadOf, maker, OPEN, OPENS_MS, ord, person, reach, scoreAt, settler, shaped, shortOf, sumStat, timeOf, twoOf, YES_NO, type AskGame, type AskPerson, type AskSide, type BreakAsk, type BreakSport, type Called, type Came, type Made, type Says, type Stop, type Wish } from "./ask-breaks";
 import type { Play } from "./sport";
 
 // Hockey's questions (docs/design-round/other-sports-questions-spec.md; what every sport's share, and the rule: ask-breaks.ts). Counted and fitted on 2025-26's NHL.
@@ -353,6 +353,27 @@ function came(a: BreakAsk, ps: Play[], i0: number, over: boolean): Came {
   return OPEN;
 }
 
+// ---- what anybody watching can ask ----
+
+const sides2 = (g: AskGame, n: (team: string) => number) => g.sides.map((s) => `${s.short} ${n(s.id)}`).join(", ");
+// (It's for ten minutes or the period's rest, whichever's nearer even, so it says neither.)
+const him = (g: AskGame, id: string): Wish | null => ((p) => p && { kind: "man", man: id, words: `A shot on goal for ${p.called}?`, says: hasN(p.called, sumStat(g.plays, 0, g.plays.length - 1, id, "SOG"), "shot") })(g.people[id]) || null;
+/** (The times in 100 are counted at every break of 2025-26's games: scripts/dev-test/sports-questions.js --fit.) */
+function menu(g: AskGame): Wish[] {
+  const ps = g.plays;
+  const last = ps.length - 1;
+  const shots = (w: AskPerson) => sumStat(ps, 0, last, w.id, "SOG");
+  // Whoever's shot most, of the one on each side who does.
+  const who = g.sides.flatMap((s) => shooters(g, s.id).slice(0, 1)).sort((a, b) => shots(b) - shots(a) || g.avg[b.id].SOG - g.avg[a.id].SOG)[0];
+  return [
+    { kind: "goal", words: "Does anybody score in the next 5 minutes?", says: "Somebody does 39 times in 100" },
+    ...(who ? [him(g, who.id)!] : []),
+    { kind: "shot", words: "Who gets the next shot on goal?", says: `So far: ${sides2(g, (t) => shotsOf(ps, 0, last, t))}` },
+    { kind: "penalty", words: "A penalty in the next 5 minutes?", says: "There\u2019s one 43 times in 100" },
+    { kind: "draw", words: "Who wins the next face-off?", says: `So far: ${sides2(g, (t) => ps.filter((p) => p.kind === "faceoff" && p.team === t).length)}` },
+  ];
+}
+
 export const HOCKEY: BreakSport = {
   name: "hockey",
   league: "hockey/nhl",
@@ -375,6 +396,7 @@ export const HOCKEY: BreakSport = {
   },
   alike: [["opens", "next"], ["race", "two", "man"]],
   walk: ["race", "total", "point", "saves"],
+  swings: true,
   last: (ps, s) => s.brk === "third" && ps[s.i].period === 3,
   quiet: (ps, s) => s.i >= 0 && (ps[s.i].period > 3 || (ps[s.i].period === 3 && gone(ps[s.i]) > PERIOD - 180)),
   ahead(ps, done) {
@@ -385,6 +407,11 @@ export const HOCKEY: BreakSport = {
     const spent = [...tv].some(([i, n]) => n === 3 && ps[i].period === p.period) && (done || !tv.has(last));
     if (p.period >= 3) return p.period > 3 || gone(p) > PERIOD - 180 || spent ? "none" : "break";
     return ends(p) ? (done ? "second" : "break") : spent ? "half" : "break";
+  },
+  wishes: {
+    menu,
+    him,
+    near: { goal: ["penalty", "shot", "draw"], man: ["two", "shot", "goal"], shot: ["draw", "goal", "penalty"], penalty: ["goal", "shot", "draw"], draw: ["shot", "goal", "penalty"] },
   },
   part: (p) => ord(ends(p) ? p.period + 1 : p.period),
   late: (ps, i) => i >= 0 && (ps[i].period >= 3 || (ps[i].period === 2 && ends(ps[i]))),

@@ -22,6 +22,8 @@ export function guesses(
   rows: { playerId: string; question: string; episode: number; answer?: unknown }[],
   o?: { now?: number; seats?: Set<string> }
 ): { picks: { playerId: string; epId: string; pick: import("./types").PickEmPick }[]; answers: { playerId: string; question: string; episode: number; answer: unknown }[] };
+/** The guess that goes in for a seat at one question if they leave it, before it has; null in a game that doesn't guess. */
+export function guessAhead(state: LeagueState, q: import("./game-spec/index.js").Question, episode: number, playerId: string): unknown;
 export const LEVELS: Record<BotLevel, BotLevelWeights>;
 export const DEFAULT_LEVEL: BotLevel;
 

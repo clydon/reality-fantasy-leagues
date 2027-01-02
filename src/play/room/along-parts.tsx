@@ -14,7 +14,7 @@ import { surname } from "../../lib/sports/matchup-game";
 import type { Facts } from "../facts";
 import { Bar, ordinal, Sheet } from "../parts";
 import { Pet } from "../pet";
-import { LEAGUE } from "../sports";
+import { NFL } from "../sports";
 import { ChartButton, LastFive, nth } from "./numbers-parts";
 import type { Numbers } from "./numbers";
 import { numbersOf, WHAT, type Came, type Man } from "./along";
@@ -30,7 +30,7 @@ const Tick = ({ size = 22, right = false }: { size?: number; /** It came true. *
 /** Somebody on their team's colour. */
 const Head = ({ id, name, side, className = "", style }: { id: string; name: string; side: Side; className?: string; style?: React.CSSProperties }) => (
   <span className={`block overflow-hidden ${className}`} style={{ background: teamField(side.color, "lit"), ...style }}>
-    <Shot src={headshotOf(LEAGUE, id)} who={id} name={name} alt="" className="block size-full" />
+    <Shot src={headshotOf(NFL, id)} who={id} name={name} alt="" className="block size-full" />
   </span>
 );
 
@@ -157,7 +157,7 @@ export function AlongLine({ p, className = "" }: { p: Playable; className?: stri
         <span className="ml-auto text-body-small font-semibold text-white/80">{mine ? `You’re in ${mine}` : "Fantasy Pick 3, squares and more"}</span>
         <ChevronDown className="size-4 flex-none -rotate-90" aria-hidden />
       </button>
-      <Sheet open={list && !open} onClose={() => setList(false)} title="Play along" line={`In by ${startWord(LEAGUE)}. Everybody’s picks show then`}>
+      <Sheet open={list && !open} onClose={() => setList(false)} title="Play along" line={`In by ${startWord(NFL)}. Everybody’s picks show then`}>
         <div className="grid grid-cols-2 gap-1.5">
           {all.map((g) => (
             <Tile key={g} g={g} p={p} wide onOpen={() => setOpen(g)} />

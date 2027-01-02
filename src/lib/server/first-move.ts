@@ -69,7 +69,7 @@ export async function firstOnesStart(leagueId: string, playerId: string, ids?: s
     const ep = slots ? s.episodes.find((e) => e.number === at) : null;
     if (!ep || !team.length) return;
     await asSeat(leagueId, s, playerId, ep.id, (v) => {
-      const lineup = team.slice(0, slots);
+      const lineup = team.slice(0, StateLogic.ActiveRosterLogic.activeSlots(v, ep.number));
       const problem = StateLogic.ActiveRosterLogic.validateLineup(v, ep.id, playerId, lineup);
       if (!problem) StateLogic.setActiveRosterLineup(v, ep.id, playerId, lineup);
       return problem;

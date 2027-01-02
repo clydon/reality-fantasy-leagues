@@ -1,11 +1,11 @@
-// Take a sip's rules (src/lib/game/sip; docs/PLAN-show-calls.md, "Take a sip"): what a card may say, what's a show's own and never given away, a night that comes to ten sips at the most,
-// who shares, somebody coming halfway, words somebody wrote, and two taps as one. No database. Run with `npm test`.
+// Take a sip's rules (src/lib/game/sip; docs/design-round/take-a-sip-list-spec.md): what a line may say, what's a show's own and never given away, a hundred lists of every kind, a line swapped, and a
+// night that was dealt before it was a list made one. No database. Run with `npm test`.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the engine */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const D = jiti("../src/lib/game/sip/deal.ts");
+const L = jiti("../src/lib/game/sip/list.ts");
 const O = jiti("../src/lib/game/sip/own.ts");
 const { LISTS, WITH } = jiti("../src/lib/game/sip/lists.ts");
 const { BUILT_IN_BLOCKS } = require("../src/lib/game/formats/blocks/index.js");
@@ -15,10 +15,7 @@ const blocksOf = (b) => (b && b.blocks) || b;
 const SURVIVOR = blocksOf(BUILT_IN_BLOCKS.survivor);
 const TRAITORS = blocksOf(BUILT_IN_BLOCKS.traitors);
 const CHALLENGE = blocksOf(BUILT_IN_BLOCKS.challenge);
-const crew = (n) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
-const SEEDS = Array.from({ length: 120 }, (_, i) => `seed-${i}`);
 const KINDS = Object.keys(LISTS);
-const live = (cards) => cards.filter((c) => !c.off);
 
 // ---------- the lists ----------
 
@@ -29,7 +26,7 @@ test("every kind has twenty or more, each once to eight times, short enough to r
   }
   for (const [w, n] of [...Object.values(LISTS), ...Object.values(WITH)].flat()) {
     assert.ok(Number.isInteger(n) && n >= 1 && n <= 8, `${w}: ${n}`);
-    assert.ok(w.length <= D.WORDS_MOST, w);
+    assert.ok(w.length <= O.LONGEST, w);
     assert.ok(!/'|"/.test(w), `${w}: set as it's printed`);
   }
 });
@@ -40,11 +37,14 @@ test("no card says anything about a glass, or a body, and none dares anybody", (
     assert.ok(!body.test(w), w);
   }
 });
-test("every kind can be dealt: some come often enough to have one of your own, some seldom enough for everybody", () => {
+test("every kind has enough that come and enough that hardly do, in few enough letters for a line", () => {
+  const fit = (k) => LISTS[k].filter(([w]) => L.short(w).length <= L.LINE_MOST);
   for (const k of KINDS) {
-    assert.ok(LISTS[k].filter(([, n]) => n >= 2 && n <= 7).length >= 12, k);
-    assert.ok(LISTS[k].filter(([, n]) => n <= 3).length >= 8, k);
+    assert.ok(fit(k).filter(([, n]) => n >= 2).length >= 12, k);
+    assert.ok(fit(k).some(([, n]) => n >= 4), k);
   }
+  for (const k of ["football", "basketball"]) assert.ok(fit(k).filter(([w, n]) => n === 1 && !/“/.test(w)).length >= 6, `${k}: one to finish on, and five others for it`);
+  for (const k of ["competition", "reality", "story", "talk"]) assert.ok(fit(k).filter(([w, n]) => n === 1 && !/“/.test(w)).length >= 5, `${k}: a new list has another to finish on`);
 });
 
 // ---------- which list ----------
@@ -85,7 +85,7 @@ const come = (xs) => Object.fromEntries(Object.entries(xs).map(([k, [n, i]]) => 
 test("a show's own moments are said as somebody would, with how often they've really come", () => {
   const own = O.ownCards(SURVIVOR, { episodes: 5, come: come({ advantagesGot: [5, 4], advantagesPlayed: [4, 3], tribalCouncilVotedWithMajority: [30, 5], immunityChallengeWon: [5, 5] }) });
   assert.deepEqual(own.map((c) => [c.words, c.n]), [["An idol turns up", 1], ["Somebody plays an idol", 1]]);
-  assert.ok(own.every((c) => c.own && c.about === "advantages"), "never two about the same in one deal");
+  assert.ok(own.every((c) => c.own && c.about === "advantages"), "never two about the same on one list");
 });
 test("nothing's a show's own till it's been: none in the episodes before tonight, none at all before the second", () => {
   const all = come({ advantagesGot: [5, 4], journeysWent: [0, 0] });
@@ -121,190 +121,96 @@ test("no role, no secret, no way out, no result and nothing about a glass is eve
   }
 });
 
-// ---------- the deal ----------
+// ---------- a list ----------
 
-test("a night comes to ten sips at the most for anybody, on every kind of show, with one of you or twelve", () => {
-  for (const kind of KINDS) for (const n of [1, 2, 3, 5, 6, 12]) for (const seed of SEEDS.slice(0, 40)) {
-    const bank = O.bankOf({ kind, has: kind === "competition" ? ["vote", "judges", "teams", "leaves"] : [] });
-    const cards = D.deal({ bank, people: crew(n), seed });
-    for (const p of crew(n)) {
-      const s = D.sipsOf(cards, p);
-      assert.ok(s >= 3 && s <= D.SIPS, `${kind} ${n} ${seed}: ${s}`);
-      assert.ok(D.cardOf(cards, p), "nobody's left out");
+const NIGHTS = [
+  ...KINDS.flatMap((kind) => (["competition", "reality", "story", "talk"].includes(kind) ? [22, 45, 60, 90, 120] : [null]).map((runtimeMin) => [`${kind} ${runtimeMin ?? ""}`, O.bankOf({ kind, runtimeMin })])),
+  ["votes", O.bankOf({ kind: "competition", runtimeMin: 90, has: O.hasOf(SURVIVOR), own: O.ownCards(SURVIVOR, { episodes: 7, come: come({ advantagesGot: [7, 5], advantagesPlayed: [5, 4] }) }) })],
+  ["secrets", O.bankOf({ kind: "competition", runtimeMin: 60, has: O.hasOf(TRAITORS) })],
+  ["judges", O.bankOf({ kind: "competition", runtimeMin: 120, has: ["judges", "leaves"] })],
+];
+const each = (f) => {
+  for (const [at, bank] of NIGHTS) for (let i = 0; i < 100; i++) f(bank, L.listOf(bank, { seed: `${i}` }), `${at} ${i}`, `${i}`);
+};
+const of = (bank, words) => bank.find((c) => L.short(c.words) === words);
+
+test("a hundred lists of every kind: six and one to finish on, each on one line, nothing twice, never two about the same, two to listen for at most", () =>
+  each((bank, l, at) => {
+    assert.equal(l.length, L.USUAL + 1, at);
+    assert.deepEqual(l.map((x) => !!x.rare), [false, false, false, false, false, false, true], at);
+    assert.equal(new Set(l.map((x) => x.words.toLowerCase())).size, l.length, at);
+    for (const x of l) assert.ok(x.words.length <= L.LINE_MOST, `${at} ${x.words}`);
+    const about = l.map((x) => of(bank, x.words).about).filter(Boolean);
+    assert.equal(new Set(about).size, about.length, `${at}: ${l.map((x) => x.words)}`);
+    assert.ok(l.slice(0, 6).filter((x) => /“/.test(x.words)).length <= 2, at);
+  }));
+test("what comes the most is at the top, and the one at the foot comes the least", () =>
+  each((bank, l, at) => {
+    const n = l.map((x) => of(bank, x.words).n);
+    for (let i = 1; i < n.length; i++) assert.ok(n[i - 1] >= n[i], `${at} ${n}`);
+    assert.ok(n[5] > n[6], `${at} ${n}`);
+  }));
+test("nobody's named or pointed at, and no number's on it", () =>
+  each((bank, l, at) => {
+    for (const { words } of l) {
+      assert.ok(!/\d/.test(words) && !O.NEVER.test(words), `${at} ${words}`);
+      assert.ok(!/\b(your|him|her|he|she)\b/i.test(words.replace(/“[^”]*”/g, "")), `${at} ${words}`);
+      // (A capital past the first letter is somebody's name, or something somebody says; not TV.)
+      assert.ok(!/ [A-Z][a-z]/.test(words.replace(/“[^”]*”/g, "")), `${at} ${words}`);
     }
-    assert.equal(new Set(cards.map((c) => c.words)).size, cards.length);
-    const about = cards.flatMap((c) => c.about ?? []);
-    assert.equal(new Set(about).size, about.length, `${kind}: two about the same`);
-    assert.ok(cards.filter((c) => /“/.test(c.words)).length <= Math.ceil(cards.length / 2), `${kind}: ${cards.map((c) => c.words).join(" / ")}`);
+  }));
+test("the same seed is the same list; another has little that was just there, where there's enough", () =>
+  each((bank, l, at, seed) => {
+    assert.deepEqual(L.listOf(bank, { seed }), l, at);
+    const had = l.map((x) => x.words);
+    const next = L.listOf(bank, { seed: `${seed}b`, not: had }).map((x) => x.words);
+    assert.ok(next[6] !== had[6], `${at}: ${next[6]}`);
+    // (A half hour's fewer things come more than once.)
+    assert.ok(next.filter((w) => had.includes(w)).length <= (/ 22 /.test(at) ? 4 : 3), `${at}: ${had} / ${next}`);
+  }));
+
+// ---------- one line another ----------
+
+test("what a line can be swapped for: five, none on the list already, the seldomest for the one to finish on, each on one line", () =>
+  each((bank, l, at) => {
+    for (const x of l) {
+      const o = L.others(bank, l, x, "s");
+      assert.equal(o.length, 5, `${at} ${x.words}: ${o}`);
+      assert.ok(!o.some((w) => l.some((y) => y.words === w)) && new Set(o).size === o.length, at);
+      assert.ok(o.every((w) => w.length <= L.LINE_MOST && !(x.rare && /“/.test(w))), `${at} ${x.words}: ${o}`);
+    }
+  }));
+test("a line's another's in its place, and a rare one's still the one to finish on", () => {
+  const l = L.listOf(O.bankOf({ kind: "football" }), { seed: "1" });
+  const to = L.swapped(l, l[2].words, L.typedAs("  The   dog barks "));
+  assert.deepEqual(to, l.map((x, i) => (i === 2 ? { words: "The dog barks" } : x)));
+  assert.deepEqual(L.swapped(l, l[6].words, "It snows").at(-1), { words: "It snows", rare: true });
+  assert.equal(L.swapped(l, "Not on it", "It snows"), null, "somebody changed it first");
+  for (const no of ["", "x".repeat(27), l[0].words, l[0].words.toUpperCase()]) assert.equal(typeof L.swapped(l, l[2].words, no), "string", no);
+});
+
+// ---------- a night from before it was a list ----------
+
+test("a night that was dealt is a list: what was out is on it, what somebody wrote is kept, and it's filled up to six and one", () => {
+  const bank = O.bankOf({ kind: "football" });
+  const cards = [
+    { id: "1-1", words: "A flag", n: 8, who: ["a"] },
+    { id: "1-2", words: "Dad yells at the TV", n: null, who: ["b"] },
+    { id: "1-3", words: "A punt", n: 7, who: ["c"], off: true },
+    { id: "1-4", words: "Somebody says “in this league”", n: 2, who: ["c"] },
+    { id: "1-5", words: "A kick misses", n: 1, who: "all" },
+  ];
+  for (let i = 0; i < 100; i++) {
+    const l = L.fromDeal(cards, bank, `${i}`);
+    const words = l.map((x) => x.words);
+    assert.equal(l.length, 7, `${words}`);
+    assert.equal(new Set(words).size, 7);
+    for (const w of ["A flag", "Dad yells at the TV", "“In this league”"]) assert.ok(words.includes(w), `${i}: ${w}: ${words}`);
+    assert.deepEqual(l.at(-1), { words: "A kick misses", rare: true });
+    assert.ok(!words.includes("A field goal"), "never two about the same");
   }
-});
-test("up to five have a card each; more share, as evenly as they can, and it's five cards still", () => {
-  const sizes = (n) => D.shares(crew(n)).map((x) => x.length);
-  assert.deepEqual(sizes(1), [1]);
-  assert.deepEqual(sizes(5), [1, 1, 1, 1, 1]);
-  assert.deepEqual(sizes(6), [2, 1, 1, 1, 1]);
-  assert.deepEqual(sizes(12), [3, 3, 2, 2, 2]);
-  const cards = D.deal({ bank: O.bankOf({ kind: "talk" }), people: crew(12), seed: "x" });
-  assert.equal(cards.length, 6);
-  assert.equal(D.allOf(cards).who, "all");
-});
-test("alone it's one card and the one for everybody", () => {
-  const cards = D.deal({ bank: O.bankOf({ kind: "story" }), people: ["me"], seed: "x" });
-  assert.deepEqual(cards.map((c) => c.who), [["me"], "all"]);
-});
-test("a show's own go first: the one for everybody, and some of yours but never all", () => {
-  const own = [["An idol turns up", 1, "a"], ["Somebody goes on a journey", 2, "b"], ["Somebody gives an idol away", 2, "c"], ["Somebody’s chosen", 3, "d"]].map(([words, n, about]) => ({ words, n, about, own: true }));
-  const bank = O.bankOf({ kind: "competition", own });
-  for (const seed of SEEDS) {
-    const cards = D.deal({ bank, people: crew(3), seed });
-    assert.ok(D.allOf(cards).own, "everybody's");
-    assert.ok(cards.filter((c) => c.who !== "all" && c.own).length <= 2);
-  }
-});
-test("Deal again puts out nothing that was just there, and comes back round once it's all been", () => {
-  const bank = O.bankOf({ kind: "hockey" });
-  let not = [];
-  for (let round = 1; round < 12; round++) {
-    const cards = D.deal({ bank, people: crew(3), seed: "g", round, not });
-    assert.equal(cards.length, 4);
-    if (round < 5) assert.ok(!cards.some((c) => not.includes(c.words)), `round ${round}`);
-    not = [...new Set([...not, ...cards.map((c) => c.words)])];
-  }
-});
-test("the same seed is the same deal, and another one isn't", () => {
-  const go = (seed) => D.deal({ bank: O.bankOf({ kind: "reality" }), people: crew(3), seed }).map((c) => c.words).join();
-  assert.equal(go("a"), go("a"));
-  assert.ok(new Set(SEEDS.map(go)).size > SEEDS.length * 0.95);
-});
-
-// ---------- coming, going, and your own words ----------
-
-const bank = O.bankOf({ kind: "competition", has: ["vote"] });
-const start = (n, seed = "s") => ({ round: 1, cards: D.deal({ bank, people: crew(n), seed }) });
-test("somebody who comes halfway has a card of their own while there's room, else shares the one fewest have; nobody else's changes", () => {
-  for (const seed of SEEDS) {
-    const d = start(2, seed);
-    const cards = D.dealIn(d, "late", bank, seed);
-    assert.deepEqual(cards.filter((c) => !c.who.includes("late")), d.cards);
-    assert.ok(D.sipsOf(cards, "late") <= D.SIPS);
-    assert.equal(new Set(cards.map((c) => c.id)).size, cards.length);
-    assert.equal(new Set(cards.map((c) => c.words)).size, cards.length);
-    assert.equal(cards.at(-1).who, "all", "everybody's stays last");
-    assert.equal(D.dealIn({ round: 1, cards }, "late", bank, seed), cards, "once");
-  }
-  const six = D.dealIn(start(5), "p6", bank, "s");
-  assert.equal(live(six).length, 6);
-  assert.equal(live(six).filter((c) => c.who !== "all" && c.who.length === 2).length, 1);
-});
-test("sitting it out takes your card with you, but never one you share; coming back is a new one", () => {
-  const d = start(3);
-  const cards = D.dealOut(d.cards, "p2");
-  assert.equal(D.cardOf(cards, "p2"), null);
-  assert.equal(live(cards).length, 3);
-  assert.ok(D.cardOf(D.dealIn({ round: 1, cards }, "p2", bank, "s"), "p2"));
-  const six = start(6).cards;
-  const pair = six.find((c) => c.who.length === 2);
-  assert.deepEqual(D.dealOut(six, pair.who[0]).find((c) => c.id === pair.id).who, [pair.who[1]]);
-});
-/** The table with one card's words changed, as a phone sends it. */
-const laid = (d, words, who, o) => D.put(d, live(d.cards).map((c) => ({ words: c.who === who || c.who.includes?.(who) ? words : c.words, who: c.who })), { by: "p2", at: null, bank, ...o });
-test("words somebody wrote in the middle wait for whoever isn't there yet: till then it's the card it took the place of", () => {
-  const d = start(3);
-  const his = D.cardOf(d.cards, "p1");
-  const next = laid(d, "She finds the idol", "p1", { at: 600_000 });
-  const see = (cards, me, at, seen) => D.onTable(cards, { me, at, seen }).find((c) => c.who.includes("p1")).words;
-  assert.equal(see(next.cards, "p3", 300_000), his.words);
-  assert.equal(see(next.cards, "p3", null), his.words);
-  assert.equal(see(next.cards, "p3", 600_000), "She finds the idol");
-  assert.equal(see(next.cards, "p2", 0), "She finds the idol", "their own");
-  assert.equal(see(next.cards, "p3", null, true), "She finds the idol", "seen it all before");
-  assert.ok(D.known(next.cards, his.id), "a tap on the old one still counts");
-  assert.equal(D.onTable(next.cards, { me: "p3", at: 0 }).length, 4);
-  // Written before anybody's started, it's everybody's at once.
-  assert.equal(see(laid(d, "Ours", "p1", { at: null }).cards, "p3", null), "Ours");
-  // Written over by somebody who's behind.
-  const twice = laid(next, "Another", "p1", { by: "p3", at: 60_000 });
-  assert.equal(live(twice.cards).length, 4);
-  assert.equal(see(twice.cards, "p2", 0), his.words, "never the one that gives it away");
-});
-test("a new deal in the middle takes the old cards off and keeps their count; put back, they're the same cards", () => {
-  const d = start(3);
-  const again = D.deal({ bank, people: crew(3), seed: "s", round: 2, not: d.cards.map((c) => c.words) });
-  const next = D.put(d, again.map(({ words, who }) => ({ words, who })), { by: "p1", at: 5, bank });
-  assert.deepEqual(live(next.cards).map((c) => c.words), again.map((c) => c.words));
-  assert.ok(live(next.cards).every((c) => c.n && !c.by), "the bank's own say how often");
-  assert.equal(next.cards.filter((c) => c.off).length, 4);
-  const back = D.put(next, d.cards.map(({ words, who }) => ({ words, who })), { by: "p1", at: 9, bank });
-  assert.deepEqual(live(back.cards).map((c) => c.id), d.cards.map((c) => c.id));
-  assert.equal(new Set(back.cards.map((c) => c.id)).size, back.cards.length);
-});
-test("what can't be laid: no card for somebody, two for one, the same twice, too long, or too many sips", () => {
-  const b = [{ words: "A flag", n: 8 }, { words: "A touchdown", n: 4 }, { words: "A sack", n: 2 }];
-  const no = (...xs) => D.wontDo(xs.map(([words, who]) => ({ words, who })), b);
-  assert.equal(no(["A flag", ["a"]], ["A sack", "all"]), null);
-  assert.match(no(["A flag", ["a"]], ["A touchdown", "all"]), /sips/);
-  assert.match(no(["A flag", ["a"]], ["Ours", "all"]), /sips/, "one that's written counts for three");
-  assert.match(no(["A flag", ["a"]]), /everybody/);
-  assert.match(no(["A sack", "all"]), /everybody/);
-  assert.match(no(["A flag", ["a"]], ["Ours", ["a"]], ["A sack", "all"]), /each/);
-  assert.match(no(["ours", ["a"]], ["Ours", "all"]), /already/);
-  assert.match(no(["x".repeat(43), ["a"]], ["A sack", "all"]), /letters/);
-  for (const kind of KINDS) assert.equal(D.wontDo(D.deal({ bank: O.bankOf({ kind }), people: crew(7), seed: kind }), O.bankOf({ kind })), null, kind);
-});
-
-// ---------- taps ----------
-
-const tap = (who, at, wall, card = "1-1", sip = `${who}${at}`) => ({ card, who, at, wall, sip });
-test("two people who see the same thing are one sip; a real second one, or another card, isn't", () => {
-  const a = tap("p1", 100_000, 1_000_000);
-  assert.equal(D.sipOf([a], { card: "1-1", who: "p2", at: 105_000, wall: 1_005_000 }), a.sip);
-  assert.equal(D.sipOf([a], { card: "1-1", who: "p2", at: 120_000, wall: 1_020_000 }), null);
-  assert.equal(D.sipOf([a], { card: "1-2", who: "p2", at: 101_000, wall: 1_001_000 }), null);
-  // Behind on their own clock: the same second of it, ten minutes later.
-  assert.equal(D.sipOf([a], { card: "1-1", who: "p2", at: 101_000, wall: 1_600_000 }), a.sip);
-  // Two televisions twenty seconds apart: at once by the wall.
-  assert.equal(D.sipOf([a], { card: "1-1", who: "p2", at: 80_000, wall: 1_002_000 }), a.sip);
-  // Somebody going back to the start: not at once with anything.
-  assert.equal(D.sipOf([a], { card: "1-1", who: "p2", at: 5_000, wall: 1_002_000 }), null);
-});
-test("one thumb down twice is one tap; the same person seeing it again is another", () => {
-  const a = tap("p1", 100_000, 1_000_000);
-  assert.equal(D.sipOf([a], { card: "1-1", who: "p1", at: 100_600, wall: 1_000_600 }), a.sip);
-  assert.equal(D.sipOf([a], { card: "1-1", who: "p1", at: 103_000, wall: 1_003_000 }), null);
-  // It came twice in six seconds, and each of you tapped both.
-  const b = tap("p1", 104_000, 1_004_000);
-  const c = { ...tap("p2", 101_000, 1_001_000), sip: a.sip };
-  assert.equal(D.sipOf([a, b, c], { card: "1-1", who: "p2", at: 105_000, wall: 1_005_000 }), b.sip);
-});
-test("a sip's whoever saw it first; with their tap taken back it's still the other one's", () => {
-  const a = tap("p1", 100_000, 1_000_000, "1-1", "x");
-  const b = tap("p2", 102_000, 1_002_000, "1-1", "x");
-  assert.deepEqual(D.sipsIn([b, a]), [{ id: "x", card: "1-1", at: 100_000, who: "p1" }]);
-  assert.deepEqual(D.sipsIn([b]).map((s) => s.who), ["p2"]);
-  assert.deepEqual(D.sipsIn([]), []);
-});
-test("the end is what the show did: words and counts, the most first, and nobody in it", () => {
-  const d = start(3);
-  const [c1, c2] = d.cards;
-  const cards = D.deal({ bank, people: crew(3), seed: "s", round: 2 });
-  const sips = D.sipsIn([tap("p1", 1, 1, c1.id), tap("p1", 50_000, 50_000, c2.id), tap("p2", 90_000, 90_000, c2.id), tap("p2", 1, 1, "gone")]);
-  const end = D.tallied([...cards, ...d.cards.map((c) => ({ ...c, off: true }))], sips);
-  assert.deepEqual(end, [{ words: c2.words, n: 2 }, { words: c1.words, n: 1 }]);
-  assert.ok(!/p\d/.test(JSON.stringify(end)));
-});
-
-// ---------- words ----------
-
-test("whose sip it is, and who saw it, in as few words as it takes", () => {
-  const name = (id) => ({ mo: "Mo", rose: "Rose", sam: "Sam", bea: "Bea" })[id];
-  assert.equal(D.takeIt(["mo"], "you", name), "Mo, take a sip");
-  assert.equal(D.takeIt(["you"], "you", name), "Take a sip");
-  assert.equal(D.takeIt(["mo", "you"], "you", name), "You and Mo, take a sip");
-  assert.equal(D.takeIt(["mo", "rose", "you"], "you", name), "You, Mo and Rose, take a sip");
-  assert.equal(D.takeIt(["mo", "rose", "sam", "bea"], "you", name), "Mo, Rose and 2 more, take a sip");
-  assert.equal(D.takeIt("all", "you", name), "Everybody, take a sip");
-  assert.equal(D.sawIt("Somebody says “come on in”", "Rose"), "Rose heard “come on in”");
-  assert.equal(D.sawIt("A flag", "You"), "You saw it: A flag");
-  assert.equal(D.often(1), "Once or so");
-  assert.equal(D.often(4), "About 4 times");
+  assert.equal(L.fromDeal([], bank, "x").length, 7, "nothing out: a list all the same");
+  // Words of somebody's own that were longer than a line is now: theirs all the same (the letters make room).
+  const long = "Somebody says something about the weather";
+  assert.ok(L.fromDeal([{ words: long, n: null, who: "all" }], bank, "x").some((x) => x.words === long));
 });

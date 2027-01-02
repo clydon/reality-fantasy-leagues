@@ -57,7 +57,7 @@ function inspect(document) {
     // (A stage scored outside its state, Weekly Bingo's or a stage of questions, plays as it would alone: checked below as any game.)
     const outsideStage = (spec.get?.by === 'card' && spec.score?.by === 'lines') || (spec.get?.by === 'none' && spec.score?.by === 'answers');
     if (stageIndex >= 0 && !outsideStage) {
-      const plain = { get: ['by', 'each', 'own', 'order'], count: ['start', 'best', 'all'], score: ['by', 'points'], rank: ['by', 'odd', 'quiet', 'playoffs'] };
+      const plain = { get: ['by', 'each', 'own', 'order'], count: ['start', 'upTo', 'best', 'all'], score: ['by', 'points'], rank: ['by', 'odd', 'quiet', 'playoffs'] };
       const w = spec.extras?.waivers, byHand = !active(w) || (J.object(w) && w.replace === 'never' && w.windows?.schedule === 'manual');
       const h2h = spec.rank?.by === 'matchups' && J.object(spec.count) && spec.count.start !== undefined && spec.score?.by === 'moments';
       if (spec.rank?.by === 'matchups' && !h2h) add(game.id, p + '/rank/by', 'Head to head on a stage is connected for a Weekly Lineup (start N, scored by moments); best ball or Outlast head to head on a stage needs its own proof');
@@ -123,7 +123,7 @@ function inspect(document) {
       // The top scorer's twist (score.twist): its choices per episode, the twist action, stamped as twists.ts stamps them.
       // Outlast in reverse (score.reverse: each holding worth the cast's size + 1 less its place): EliminationOrderScoringStrategy.
       // Multipliers (score.times: an episode's or the finale's points times N): ActiveRosterLogic.timesFor on every read.
-      count: ['start', 'best', 'all', 'pick', 'slots'], score: ['by', 'points', 'means', 'only', 'hits', 'lives', 'livesOn', 'saves', 'bank', 'bounty', 'parlays', 'times', 'reverse', 'twist', 'captain', 'roles', 'buyback', 'mulligans', 'multiply', ...(sport && stats ? ['categories', 'byPlace', 'byPosition', 'byFormat'] : [])], rank: ['by', 'odd', 'quiet', 'playoffs', 'ties', 'race', 'cut', 'teams', 'oneLeft', 'allOut', 'level'],
+      count: ['start', 'upTo', 'best', 'all', 'pick', 'slots'], score: ['by', 'points', 'means', 'only', 'hits', 'lives', 'livesOn', 'saves', 'bank', 'bounty', 'parlays', 'times', 'reverse', 'twist', 'captain', 'roles', 'buyback', 'mulligans', 'multiply', ...(sport && stats ? ['categories', 'byPlace', 'byPosition', 'byFormat'] : [])], rank: ['by', 'odd', 'quiet', 'playoffs', 'ties', 'race', 'cut', 'teams', 'oneLeft', 'allOut', 'level'],
     };
     // A pool's second pick (get.second): the pick action's second: true; it counts on a night two or more go home (or every night: counts).
     // A draft spread across the cast's groups (get.across, of 'group'): the generated draft spread as SpreadLogic requires, on a world
@@ -225,7 +225,7 @@ function inspect(document) {
       // `teams`: both the grader's own, read from the results.)
       // paying its odds on its share (Spec.splitBet: the engine checks and grades it); a ticket's `legs` (how many it takes) and `pays`
       // (what each number right pays), read by Spec.ticketOf.)
-      const keys = ['id', 'ask', 'answer', 'points', 'asked', 'closes', 'pick', 'from', 'settle', 'share', 'wager', 'odds', 'rollover', 'beat', 'within', 'line', 'pairs', 'shrink', 'options', 'split', 'legs', 'pays', 'usual', 'teams', ...(drawnCard ? ['card'] : [])];
+      const keys = ['id', 'ask', 'answer', 'points', 'asked', 'closes', 'pick', 'from', 'settle', 'share', 'wager', 'odds', 'rollover', 'beat', 'within', 'line', 'pairs', 'shrink', 'options', 'split', 'legs', 'pays', 'usual', 'record', 'teams', ...(drawnCard ? ['card'] : [])];
       if (q.beat !== undefined && !(q.beat?.by === 'bot' && ['plays', 'void', undefined].includes(q.beat.none) && ['person', 'yesNo'].includes(q.answer) && q.asked === 'each' && q.share === undefined && q.wager === undefined && !q.rollover)) add(game.id, at + '/beat', 'Only a person or yes/no question asked each episode is connected against the bot');
       if (q.share !== undefined && !['split', 'only'].includes(q.share)) add(game.id, at + '/share', 'Unknown share rule');
       for (const [key, value] of Object.entries(q)) if (!keys.includes(key) && active(value)) add(game.id, at + '/' + J.pointer(key), 'Question rider needs an explicit adapter');

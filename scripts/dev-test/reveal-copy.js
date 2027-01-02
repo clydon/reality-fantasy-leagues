@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: a real season's reveals and recaps, on a local copy of production's backup, as somebody on its biggest couch (docs/RELEASE-4.1.md):
 // Tonight at a mark, one episode or several in turn, every slide photographed and read, then Tonight after.
 //
@@ -18,7 +19,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { Client } = require("pg");
-const { open } = require("./browser");
+const { open, tapStage } = require("./browser");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
@@ -86,7 +87,8 @@ const plain = (t) => t.replace(/\s+/g, " ").trim();
         }, top);
         if (!at) return null;
         const words = plain(at.words);
-        const past = [...words.matchAll(/\b(?:Ep|Episode)s? (\d+)/gi)].map((m) => Number(m[1])).filter((x) => x > n + 1 && x > TO);
+        // ("Points after each episode", then a graph's own numbers.)
+        const past = [...words.replace(/\beach episode\b/gi, "").matchAll(/\b(?:Ep|Episode)s? (\d+)/gi)].map((m) => Number(m[1])).filter((x) => x > n + 1 && x > TO);
         if (past.length) wrong(`${tag} ${what}: names Episode ${past.join(", ")}`);
         for (const e of eps.filter((x) => x.number > n)) if ((e.title && !/^Episode \d+$/.test(e.title) && e.title.length > 6 && words.includes(e.title)) || (e.headline && words.includes(e.headline))) wrong(`${tag} ${what}: Episode ${e.number}'s own words`);
         if (at.wide > 1) wrong(`${tag} ${what}: ${at.wide} px wider than the phone`);
@@ -146,8 +148,8 @@ const plain = (t) => t.replace(/\s+/g, " ").trim();
             await page.waitForTimeout(1200);
             const name = `02-${String(k + 1).padStart(2, "0")}`;
             await shot(name);
-            const head = plain(await page.locator(`${top} [data-reveal-head]`).first().innerText({ timeout: 300 }).catch(() => ""));
-            const stage = plain(await page.locator(`${top} [data-stage]`).first().innerText({ timeout: 300 }).catch(() => ""));
+            const head = plain(await page.locator(`${top} [data-reveal-head], ${top} [data-night]`).first().innerText({ timeout: 300 }).catch(() => ""));
+            const stage = plain(await page.locator(`${top} [data-stage], ${top} [data-night]`).first().innerText({ timeout: 300 }).catch(() => ""));
             const n = Number((/\b(?:Ep|Episode) (\d+)/i.exec(head || stage) ?? [])[1] ?? 0);
             const words = await look(n || TO, name);
             if (words == null) { wrong(`${tag} ${name}: no reveal up`); break; }
@@ -157,17 +159,27 @@ const plain = (t) => t.replace(/\s+/g, " ").trim();
             if (stuck === 3) { wrong(`${tag} ${name}: a tap does nothing, three times`); break; }
             was = words;
             const back = page.locator(`${top} button`).filter({ hasText: /^(Back to |Done for now)/ });
-            const [, on, of] = /(\d+) of (\d+)/.exec(head) ?? [];
-            const stops = await page.locator(`${top} [data-reveal-move]`).count();
+            const [, on, of] = /Episode \d+,? (\d+) of (\d+)\b(?! right)/i.exec(head) ?? [];
+            // (One of several: its end has the next one's own button, "Reveal Episode 9".)
+            const goesOn = page.locator(`${top} [data-reveal-next]`).first();
+            const stops = await page.locator(`${top} [data-reveal-move], ${top} [data-pace-later]`).count();
+            // (Somebody new to pick, on the way: Later goes on. And a season of them over, or you're caught up, ends on its own button.)
+            const later = page.locator(`${top} [data-pick-later]`).first(), over = page.locator(`${top} [data-pace-finished], ${top} [data-pace-done]`).first();
             // (A game at your own pace ends on Done for now, one episode at a time.)
             if ((await back.count()) && (on === of || stops)) {
               ended = true;
               if (on !== of) console.log("  (it stops here for a move)");
               await back.last().click();
+            } else if ((await over.count()) && (await over.isVisible())) {
+              ended = true;
+              await over.click();
+            } else if ((await later.count()) && (await later.isVisible())) {
+              await later.click();
+            } else if ((await goesOn.count()) && (await goesOn.isVisible())) {
+              await goesOn.click();
+              await page.waitForTimeout(1500);
             } else {
-              const box = await page.locator(`${top} [data-stage]`).first().boundingBox();
-              // (At its top: Your night's lines are buttons of their own.)
-              await page.mouse.click(box.x + box.width * 0.7, box.y + 8);
+              await tapStage(page.locator(`${top} [data-stage]`).first());
             }
           }
           if (!ended) wrong(`${tag}: it never came to its end`);

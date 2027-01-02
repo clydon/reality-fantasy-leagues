@@ -63,7 +63,7 @@ import { tableOf, topOf, type NightRow } from "@/lib/sports/call-points";
 import { lineOn } from "@/lib/sports/quick-football";
 import { PlayersCard, playersLine, playersDoor, PlayersPanel, playersAt, usePlayersNow } from "./live-players";
 import { MidChip, MidPlate, MidRow, midRowOn, nextWords } from "./midgame/midgame";
-import { LineAt } from "./midgame/field-line";
+import { AskedLine, CouchAsk } from "./midgame/couch-ask";
 import { OftenPick } from "./midgame/night-parts";
 import { NightTable, ShirtsContext, shirtsOf, Shot, Tray } from "./midgame/parts";
 import { setOften } from "./midgame/switches";
@@ -75,10 +75,8 @@ import { slateQuestion } from "./slate";
 import { dayOf } from "@/lib/sports/hide";
 import { SquaresBoard } from "./squares";
 import { openMakeGame } from "./make-open";
-import { SipFoot } from "../sip/foot";
-import { SipEnd } from "../sip/end";
 import { openSip } from "../sip/host";
-import { heardSip, sipApi, type SipPlace } from "../sip/table";
+import { heardSip, type SipPlace } from "../sip/table";
 import { gameDay } from "../sip/when";
 import { periodOf } from "./scorebug";
 import { noteSeen, showScore, useHeldKnown, useHideSportsKnown, useNow, useScoreWaits, useShownScores } from "./scores";
@@ -811,7 +809,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const place = byPoints && ranked > 1 && you?.place && (you.bank == null || you.bank === mid.bank) ? ordinalOf(you.place) : null;
   const callsNext = nextWords(mid);
   /** A line on the grass you've something on. */
-  const askedLine = mid.running.map((w) => (w.item.make ? lineOn(w.item.make, sides[1]?.id) : null)).find((x) => x != null);
+  const askedLine = mid.running.flatMap((w) => ((yard) => (yard == null ? [] : [{ item: w.item, yard }]))(w.item.make ? lineOn(w.item.make, sides[1]?.id) : null))[0];
   /** Asked in the row, where there's no line for it: what's on it is in the Calls chip's place over it. */
   const rowBet = mid.up?.row && mid.chips && mid.chip && mid.less && mid.left > 0 ? <Tray chips={mid.chips} pile={mid.pile} left={mid.left} most={mid.most} onChip={mid.chip} onBack={mid.less} /> : null;
   // The Calls chip's place is there from the start beside your games where calls come up, so an answer has somewhere to go; with no
@@ -910,7 +908,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
       <YoursLoading />
     ) : doorIds.length > 0 ? (
       <YoursPanel
-        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided } : null} doors={doors} chosen={midRow && shelfOpen ? "calls" : sp.looking && deep ? (deep.part === "stats" ? "players" : (deep.focus ?? null)) : shelfOpen} onChoose={(id) => (id === shelfOpen ? closeShelf() : openShelf(id))} fresh={NO_CHANGES} waiting={!!waitingCall && !mid.up} callsFill callsMark={mid.watched || mid.points ? <MidChip w={mid.watched} sides={sides} league={league} bank={mid.points ? mid.bank : null} place={callsNext?.chip ? place : null} /> : null} callsNext={callsNext?.chip ?? null} callsWide={mid.points} callsTag={place} callsLabel={mid.points ? `Tonight's calls. You have ${mid.bank} points${place ? `, ${place} of ${ranked}` : ""}${callsNext ? `. ${callsNext.said}` : ""}` : null} callsBet={rowBet} />}
+        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided } : null} doors={doors} chosen={midRow && shelfOpen ? "calls" : sp.looking && deep ? (deep.part === "stats" ? "players" : (deep.focus ?? null)) : shelfOpen} onChoose={(id) => (id === shelfOpen ? closeShelf() : openShelf(id))} fresh={NO_CHANGES} waiting={!!waitingCall && !mid.up} callsFill callsMark={mid.watched || mid.points ? <MidChip w={mid.watched} sides={sides} league={league} bank={mid.points ? mid.bank : null} place={callsNext?.chip && !callsNext.nth ? place : null} /> : null} callsNext={callsNext?.chip ?? null} callsWide={mid.points} callsTag={place} callsLabel={mid.points ? `Tonight's calls. You have ${mid.bank} points${place ? `, ${place} of ${ranked}` : ""}${callsNext ? `. ${callsNext.said}` : ""}` : null} callsBet={rowBet} />}
         row={<ShelfPanels open={shelfOpen} panels={Object.fromEntries(doorIds.map((id) => [id, panelOf(id)]))} moved={shelf.moved} boxRef={shelfRef} />}
         said={null}
       />
@@ -1126,7 +1124,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
                   field={
                     <div className="relative">
                       <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} rest={{ sport: sportId, words: restWords, matchup: name }} />
-                      {askedLine != null && seenPlays.length > 0 && <LineAt yard={askedLine} />}
+                      {askedLine && seenPlays.length > 0 && <AskedLine {...askedLine} meId={mid.meId} />}
                     </div>
                   }
                   end={sides.length === 2 ? <EndStrip league={league} sides={[sides[0], sides[1]]} plays={seenPlays} score={st.score} regulation={reg} periodWord={game.sport.periods.word} onRecap={() => lookInto("plays")} /> : null}
@@ -1988,7 +1986,7 @@ function PicksHere({ ask, worth, answers }: { ask: string; worth: number; answer
 function CallSwitches({ mid, league }: { mid: Midgame; league: string }) {
   return (
     <>
-      <OftenPick at={mid.often} league={league} onPick={setOften} />
+      <OftenPick at={mid.often} league={league} own={!!mid.asking} onPick={setOften} />
       {mid.priced && mid.asks && <FilterSwitch data="points" label="Points on calls" line={mid.counts ? "200 each game, and chips that add up" : "Off for you · you still answer, for the count"} on={mid.counts} onToggle={mid.togglePoints} />}
     </>
   );
@@ -2252,30 +2250,16 @@ function LiveChat(p: {
   const follows = useYourTeams().data;
   // Half a line typed is still there when the phone closes the app and it's opened again (in-hand.ts).
   const [draft, setDraft] = useInHand("draft", "", (x) => typeof x === "string");
-  const [typing, setTyping] = useState(false);
-  // Take a sip on it (src/new/sip): the couch's comes with its talk; by yourself, it's asked for once.
+  // Take a sip on it (src/new/sip): the couch's comes with its talk.
   const sipPlace = useMemo<SipPlace>(() => ({ league: p.league, event: p.event, couchId: p.couchId }), [p.league, p.event, p.couchId]);
-  const sips = !p.onLeave && !p.ended && (p.just || !!p.couchId || !p.room);
   const sipSaid = roomRead.data?.sip;
-  useEffect(() => {
-    if (sipPlace.couchId) heardSip(sipPlace, sipSaid === "same" ? undefined : sipSaid);
-    else void sipApi.read(sipPlace, null).catch(() => {});
-  }, [sipPlace, sipSaid]);
-  const sipAt = p.live || !Number.isFinite(p.moment) ? ("live" as const) : p.moment;
-  const momentNow = useRef(sipAt);
-  useEffect(() => {
-    momentNow.current = sipAt;
-  });
-  const members = useCurrentCouch(useHome().data)?.members;
+  useEffect(() => void (sipPlace.couchId && heardSip(sipPlace, sipSaid === "same" ? undefined : sipSaid)), [sipPlace, sipSaid]);
   const openDeal = () =>
     openSip({
       place: sipPlace,
       name: p.name,
       when: gameDay(p.eventAt),
       on: { league: p.league },
-      couch: (members ?? []).map((m) => ({ id: m.userId, name: m.name })),
-      at: () => (momentNow.current === "live" ? Date.now() : momentNow.current),
-      onWatch: () => {},
     });
   const { all: unsent, waiting } = useOutbox();
   const thread = p.reddit.read;
@@ -2453,8 +2437,6 @@ function LiveChat(p: {
       {p.above}
       {p.byPoints ? <CallTally label="Tonight:" rows={topOf(p.tally).map((r) => ({ ...r, points: r.bank ?? 0 }))} /> : <CallTally rows={p.tally.map((r) => ({ ...r, points: r.right }))} />}
 
-      {sips && <SipFoot place={sipPlace} at={sipAt} hidden={typing || p.paused || p.over} onUp={() => p.overview.onShelf(false)} />}
-      {sips && <SipEnd place={sipPlace} over={p.over} name={p.name} on={{ league: p.league }} game />}
       {/* What you say (its emoji and GIFs in the box's end, till there's something to send), the door to making a game. Nothing once you aren't in it. */}
       <form
         hidden={!!p.ended}
@@ -2463,7 +2445,7 @@ function LiveChat(p: {
           e.preventDefault();
           void send();
         }}
-        className={`relative z-20 flex-none items-center gap-2 border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-sip-foot]+&]:border-t-0 ${p.ended ? "hidden" : "flex"}`}
+        className={`relative z-20 flex-none items-center gap-2 border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 ${p.ended ? "hidden" : "flex"}`}
       >
         {/* Send is in the box, as it is on a show and in a room, so the game button stays where it is as you type. */}
         <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 has-[input:focus]:outline-1 has-[input:focus]:outline-foreground">
@@ -2472,8 +2454,6 @@ function LiveChat(p: {
           data-sport-chat-input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          onFocus={() => setTyping(true)}
-          onBlur={() => setTyping(false)}
           disabled={!says}
           placeholder={p.just || p.onLeave ? "Say something…" : !p.couchId ? "Chat's for a couch's games" : "Tell your friends…"}
           maxLength={p.onLeave ? 140 : 500}
@@ -2488,6 +2468,8 @@ function LiveChat(p: {
           <EmojiButton input={sayBox} disabled={!says} onSay={(x) => say(x)} onGif={!p.just && !p.onLeave && room?.gifs ? () => setGifs(true) : undefined} onOpen={p.mid.setPanel} />
         )}
         </span>
+        {/* One of your own, for everybody here at the next break that's anybody's. */}
+        <CouchAsk mid={p.mid} league={p.league} />
         {/* Make a game at your moment (docs/PLAN-make-a-game.md step 4: the live view's door; its calls come with step 5). It's the couch's, who hear of
             it: by yourself there's only a sip to take, and on somebody else's there's none. */}
         <button type="button" hidden={!!p.onLeave} data-live-calls data-make-door={p.event} aria-label="Make a game on this" onClick={() => (p.just || !p.couchId ? openDeal() : openMakeGame({ league: p.league, event: p.event, sip: openDeal }))} className="nd-press grid size-11 flex-none place-items-center rounded-full bg-card text-foreground">

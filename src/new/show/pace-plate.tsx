@@ -644,7 +644,7 @@ export function TeamSheet({ seasonId, g, open, onOpenChange, words, onPicked }: 
 }
 
 /** The reveal, full screen (reveal.tsx PaceRevealScreen: the same beats as the show's), and its end: where each game stands now,
- *  then the way on: the next episode's move, Done for now, or how you finished. */
+ *  then the next episode's move and back to the show, or how you finished. */
 function RevealedSheet({ show, done, from = null, onClose: shut }: { show: ShowData; done: PaceRevealed | null; /** Up before, on this card: the page loaded again, or come back to. */ from?: { card: Card | null } | null; onClose: () => void }) {
   const say = useSay();
   const nav = useNav();
@@ -658,6 +658,7 @@ function RevealedSheet({ show, done, from = null, onClose: shut }: { show: ShowD
   const now = (x: GameView) => (show.play ?? []).find((y) => y.leagueId === x.leagueId) ?? x;
   const games = done?.games.map(now) ?? [];
   const r = done?.reveals[0];
+  const back = `Back to ${(show.header?.show.name ?? "the show").replace(/^The /, "")}`;
   // The way on: the first game with a next episode (the strip lists the rest).
   const k = done ? Math.max(0, done.reveals.findIndex((x) => x.next != null)) : 0;
   const g = games[k] ?? null;
@@ -707,20 +708,22 @@ function RevealedSheet({ show, done, from = null, onClose: shut }: { show: ShowD
       return champ?.you ? "You won." : `${champ ? `${champ.name.split(" ")[0]} won` : "It's over"} · ${finishLine(x.table, y).replace(/^Finished/, "you finished")}.`;
     }
     const was = x.was?.[y.playerId] ?? null;
-    const place = placeWords(y.rank);
+    const place = placeWords(y.rank).toLowerCase();
     const moved = was == null || was === y.place ? `Still ${place}` : was > y.place ? `Up to ${place}` : `Down to ${place}`;
     const ahead = x.table.filter((t) => t.total > y.total).sort((a, b) => a.total - b.total)[0];
     const behind = x.table.filter((t) => t.playerId !== y.playerId && t.total < y.total).sort((a, b) => b.total - a.total)[0];
     const gap = ahead ? `${Math.round((ahead.total - y.total) * 10) / 10} behind ${ahead.name.split(" ")[0]}` : behind ? `${Math.round((y.total - behind.total) * 10) / 10} ahead of ${behind.name.split(" ")[0]}` : null;
     return `${moved} of ${x.players}${gap ? ` · ${gap}` : ""}.`;
   };
+  // (Your place and the gap are the last line of the game's card, right over this: said again they'd take the room its picture needs.)
+  const onCard = (x: GameView) => !!done?.night?.cards?.length && !x.over && x.table.length > 1 && !poolSeatsOf(x) && !waitingWords(show.words, x);
   const end =
     r && g ? (
       <div data-pace-revealed={r.episode} className="flex flex-col gap-2.5">
         {/* Where it leaves you, with one game (several said it on Your night, a line each: ten games were ten lines of small print here). */}
         {games.map((x, i) =>
           x.you && games.length === 1 ? (
-            <p key={x.leagueId} data-pace-where className={`text-center leading-snug ${x.over ? "type-caption text-[26px]" : "text-row font-semibold"}`}>
+            <p key={x.leagueId} data-pace-where className={onCard(x) ? "sr-only" : `text-center leading-snug ${x.over ? "type-caption text-[26px]" : "text-row font-semibold"}`}>
               {games.length > 1 ? `${x.name} · ` : ""}
               {where(x)}
               <span className="sr-only"> Through {epOf(show.words.names, done!.reveals[i]?.episode ?? r.episode)}.</span>
@@ -763,15 +766,15 @@ function RevealedSheet({ show, done, from = null, onClose: shut }: { show: ShowD
                 nav.push(paths.watch(show.header?.seasonId ?? "", next));
               },
             }}
-            back={{ label: "Done for now", data: { "data-pace-later": next }, go: onClose }}
+            back={{ label: back, data: { "data-pace-later": next }, go: onClose }}
           />
         ) : games.every((x) => x.over) ? (
-          <Btn wide data-pace-finished onClick={onClose}>
+          <Btn tone="must" wide data-pace-finished onClick={onClose}>
             See how you finished
           </Btn>
         ) : (
           // Caught up on a season still airing: you play the next one as it airs, like everyone there. A move due for it first
-          // (round e3f: the Tinkerer's eve ended on Done with two replacements owed), as Tonight's strip has it.
+          // (round e3f: the Tinkerer's eve ended with two replacements owed and no word of them), as Tonight's strip has it.
           <>
             <p data-pace-caught-up className="text-center text-detail text-muted-foreground">
               {games.some((x) => x.waitingOn)
@@ -792,7 +795,7 @@ function RevealedSheet({ show, done, from = null, onClose: shut }: { show: ShowD
                     }
                   : null
               }
-              back={{ label: dueMove ? "Done for now" : "Done", data: { "data-pace-done": "" }, go: onClose }}
+              back={{ label: back, data: { "data-pace-done": "" }, go: onClose }}
             />
           </>
         )}

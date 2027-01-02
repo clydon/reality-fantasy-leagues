@@ -23,6 +23,7 @@ const { describeSpec } = require('../game-spec/describe.js');
 const R = require('../game-spec/roll.js');
 const { noScreen } = require('./no-screen.js');
 const { evenLives } = require('./lives.js');
+const { leadsOf } = require('./leads.js');
 const { askOfMoment, askOfWay, asAFriend, doesThat, doesWhat, isSmallPrint } = require('../does-what.js');
 // Round e3b: a bank's arithmetic (bankExample's numbers) is the wallet's.
 const Wallet = require('../wallet/index.js');
@@ -68,6 +69,10 @@ const isPool = (s) => isPick(s) && isObj(s.score) && s.score.by === 'survive';
 const byMoments = (s) => isObj(s.score) && s.score.by === 'moments';
 /** Everyone on the team counts: { all: true }, or (scored by moments) your best N of N. */
 const allCount = (s) => isObj(s.count) && (s.count.all === true || (isInt(s.count.best, 1) && isObj(s.get) && isInt(s.get.each, 1) && s.count.best >= s.get.each));
+/** Three people for $100: what somebody paid is what they cost while they're theirs (schema.js paidOf), and how many can be changed after an episode. */
+const holdsPaid = (s) => isObj(s) && isObj(s.get) && isObj(s.get.budget) && s.get.budget.holds === 'paid';
+const priced = (s) => !holdsPaid(s);
+const changesIn = (s) => { const w = isObj(s.extras) && isObj(s.extras.waivers) ? s.extras.waivers : S.paidWaivers(); return isObj(w.windows) && isInt(w.windows.swaps, 0) ? w.windows.swaps : 0; };
 const byPlace = (s) => isObj(s.score) && s.score.by === 'place';
 const rankBy = (s) => (isObj(s.rank) ? s.rank.by : 'total');
 
@@ -455,8 +460,9 @@ function ofTeams(q, pg) {
 }
 /** A bet paying by how likely it is, with what it goes by: how often a yes or no's been on the show, and how many it usually is at once for somebody by name (ctx.often). Nothing to go by: even money, and one. */
 function byLikely(q, pg) {
-  const { usual, ...x } = q;
+  const { usual, record, ...x } = q;
   void usual;
+  void record;
   if (q.odds !== 'likely' || q.answer === 'ticket') return x;
   const often = pg && pg.ctx && isObj(pg.ctx.often) ? pg.ctx.often : null;
   const st = isObj(q.settle) ? q.settle : {};
@@ -464,7 +470,9 @@ function byLikely(q, pg) {
   const at = often && st.by === 'moment' && isObj(often.moments) ? often.moments[st.moment] || { many: often.leave || 1 } : null;
   const m = st.by === 'moment' && st.take === 'happened' && ((pg && pg.moments) || []).find((x) => x.id === st.moment);
   const n = q.answer === 'yesNo' ? m && shareOf(m, pg) : st.by === 'results' && st.take === 'out' && !st.ways ? often && often.leave : at && at.many;
-  return typeof n === 'number' ? { ...x, usual: q.answer === 'yesNo' ? n : Math.max(1, Math.min(S.MAX_PICK, n)) } : x;
+  // Who something happens to: by who keeps doing it too, as the season goes (who goes home never happens twice).
+  const by = q.answer === 'person' && st.by === 'moment' && st.take === 'who' ? { ...x, record: true } : x;
+  return typeof n === 'number' ? { ...by, usual: q.answer === 'yesNo' ? n : Math.max(1, Math.min(S.MAX_PICK, n)) } : by;
 }
 /** Every question of a new game, each fitted to the show. */
 const fitBets = (s, pg, teams) => ({ ...s, ask: asks(s).map((q) => (teams ? ofTeams(byLikely(q, pg), pg) : byLikely(q, pg))) });
@@ -524,7 +532,7 @@ function fitCouch(s, pg) {
   else s.get = { ...g, own: 'shared', order: g.order === 'auction' ? 'blind' : 'blind', ...(g.order === 'auction' ? { budget: undefined } : {}) };
   if (isObj(s.count)) {
     const n = s.get.each;
-    if (isInt(s.count.start, 1) && s.count.start >= n) s.count = { start: Math.max(1, n - 1) };
+    if (isInt(s.count.start, 1) && s.count.start >= n) s.count = { ...s.count, start: Math.max(1, n - 1) };
     if (isInt(s.count.best, 1) && s.count.best > n) s.count = { best: n };
   }
   if (s.get.budget === undefined) delete s.get.budget;
@@ -631,6 +639,15 @@ const nightsIn = (span, pg) => {
   const from = span && isInt(span.from, 1) ? span.from : pg && pg.from;
   const end = span && isInt(span.to, 1) ? span.to : pg && isInt(pg.left, 1) && isInt(pg.from, 1) ? pg.from + pg.left - 1 : null;
   return isInt(from, 1) && isInt(end, 1) && end >= from ? end - from + 1 : null;
+};
+/** What this show leads with for a game this long, and the order of the rest (leads.js). By its seasons gone by; one with none, by what its rules say of an ordinary episode (ctx.usual). `part`: what an episode's called. */
+const leadsHere = (pg, span, part) => {
+  const ctx = (pg && pg.ctx) || {};
+  // (An award show's one night has its own first: who wins each award.)
+  if (ctx.awards === true) return null;
+  const often = isObj(ctx.often) ? ctx.often : null, usual = isObj(ctx.usual) ? ctx.usual : {};
+  const goes = !pg.results ? 0 : often ? (often.week ?? often.goes ?? 1) : usual.goes === false ? 0 : 1;
+  return leadsOf({ scores: scores(pg), goes, most: often ? often.scoring >= MOST_SCORE : usual.scoring === true, pool: isInt(pg.pool, 1) ? pg.pool : null, people: dealtTo(pg), nights: nightsIn(span, pg), picks: picksHere(pg), ...(part ? { part } : {}) });
 };
 /** How many a deal is between: all of you and the computer's, two at the least. */
 const dealtTo = (pg) => Math.max(2, (isInt(pg.couch, 1) ? pg.couch : 1) + (isInt(pg.bots, 1) ? pg.bots : 0));
@@ -852,6 +869,8 @@ const onAsks = (key, def, which = (q) => q.asked === 'each' || !q.asked) => ({
   },
   write: (s, v) => ({ ...clone(s), ask: asks(s).map((q) => (which(q) ? (v === undefined ? Object.fromEntries(Object.entries(q).filter(([k]) => k !== key)) : { ...q, [key]: v }) : q)) }),
 });
+/** What a bet pays, set on every question at once: what it goes by is put in or taken out with it (byLikely). */
+const likelySet = (rw) => ({ ...rw, write: (s, v, pg) => { const t = rw.write(s, v); return { ...t, ask: asks(t).map((q) => (q.wager !== undefined ? byLikely(q, pg) : q)) }; } });
 const segment = (id, label, vocab, options, def, rw, more) => ({ id, label, kind: 'segment', vocab, options, def, more: !!more, ...rw });
 const chips = (id, label, options, other, def, rw, more) => ({ id, label, kind: 'chips', options, other, def, more: !!more, ...rw });
 /** One set in points, written here in steps: what it offers, how far it goes and how it comes are as many points as this game pays beside its own (game-spec/beside.js). */
@@ -906,6 +925,7 @@ const takesShape = (k, v) => (SHAPES[k.kind] || isOne)(v);
 const teamOf = (s, each) => {
   const next = pathSet(clone(s), 'get.each', each);
   const swaps = pathGet(next, 'extras.waivers.windows.swaps');
+  if (holdsPaid(s)) next.count = { best: each };
   return isInt(swaps, 1) && (swaps > each || swaps === pathGet(s, 'get.each')) ? pathSet(next, 'extras.waivers.windows.swaps', each) : next;
 };
 const nth = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
@@ -1364,7 +1384,7 @@ const CHANGES = [
     off: offBets,
     controls: [
       chips('most', 'A guess can take', [[3, 'Up to 3'], [5, 'Up to 5'], [10, 'Up to 10']], { min: 1, max: S.MAX_BANK }, 5, onAsks('wager', 5, (q) => isInt(q.wager, 1))),
-      segment('odds', 'A right bet pays', 'ask.odds', [['even', 'Even money', 'You win what you staked'], ['pool', "The couch's odds", 'The wrong stakes go to the right ones'], ['likely', 'By how likely', 'The harder it is, the more it pays']], S.ODDS, onAsks('odds', S.ODDS, (q) => q.wager !== undefined)),
+      segment('odds', 'A right bet pays', 'ask.odds', [['even', 'Even money', 'You win what you staked'], ['pool', "The couch's odds", 'The wrong stakes go to the right ones'], ['likely', 'By how likely', 'The harder it is, the more it pays']], S.ODDS, likelySet(onAsks('odds', S.ODDS, (q) => q.wager !== undefined))),
     ],
   },
   {
@@ -1542,10 +1562,12 @@ const CHANGES = [
     homes: { count: ['start', 'best', 'all'] },
     on: () => true,
     controls: [
-      stepper('each', 'On a team', [1, S.MAX_LINEUP_TEAM], 3, { ...field('get.each', 3), rangeFor: (pg) => [1, mostOnTeam(pg)], write: (s, v) => teamOf(s, v) }),
+      stepper('each', 'On a team', [1, S.MAX_LINEUP_TEAM], 3, { ...field('get.each', 3), rangeFor: (pg, s) => (holdsPaid(s) ? [S.PAID_EACH.min, S.PAID_EACH.max] : [1, mostOnTeam(pg)]), write: (s, v) => teamOf(s, v) }),
       // Each way as the engine plays it (BACKLOG 412): a game scored by place counts everyone, whatever's asked; one scored by moments
       // counts everyone as its best N of N ("count the whole team: best ball with all of it"), which reads back as everyone counting.
       segment('plays', 'Who scores each week', null, [['start', 'You choose who plays'], ['best', 'Your best count'], ['all', 'Everyone counts']], 'all', {
+        // (Where what you paid holds, everybody you paid for plays.)
+        when: priced,
         read: (s) => (allCount(s) ? 'all' : isObj(s.count) ? Object.keys(s.count)[0] : 'all'),
         write: (s, v) => {
           const each = (s.get && s.get.each) || 3;
@@ -1560,9 +1582,15 @@ const CHANGES = [
       stepper('n', 'How many of them', [1, S.MAX_STARTERS], 3, {
         rangeFor: (pg) => [1, mostOf(pg, 'starters')],
         read: (s) => (isObj(s.count) ? s.count.start || s.count.best || 3 : 3),
-        write: (s, v) => ({ ...s, count: s.count && s.count.best ? { best: v } : { start: v } }),
+        write: (s, v) => ({ ...s, count: s.count && s.count.best ? { best: v } : { ...(isObj(s.count) && s.count.upTo ? { upTo: s.count.upTo } : {}), start: v } }),
         when: (s) => isObj(s.count) && !!(s.count.start || s.count.best) && !allCount(s),
       }),
+      // With three left everybody's three are the same three, and nothing anybody does can change who's ahead.
+      segment('late', 'With few left', null, [['half', 'No more than half of them play'], ['same', 'As many play as ever']], 'same', {
+        when: (s, pg) => isObj(s.count) && !!s.count.start && !s.count.slots && !(pg && pg.sport),
+        read: (s) => (isObj(s.count) && s.count.upTo === 'half' ? 'half' : 'same'),
+        write: (s, v) => { const { upTo, ...count } = s.count; void upTo; return { ...s, count: v === 'half' ? { ...count, upTo: 'half' } : count }; },
+      }, true),
       // A sport's lineup is its places: how many of each. The bench stays as it is, so a place more is somebody more on the team, till the team can't be any bigger: then it's one of the bench.
       counts('places', 'The lineup', (pg, s) => placesOf(s, pg).map((x) => [x.label, x.label]), {
         when: (s) => isObj(s.count) && Array.isArray(s.count.slots) && s.count.slots.length > 0,
@@ -1620,7 +1648,9 @@ const CHANGES = [
     ],
   },
   {
-    id: 'cap', row: 'play', kinds: ['draft'], name: 'Prices and a cap', line: 'Each castaway has a price; stay under the cap', icon: 'tag',
+    // (A kind of its own, bases.json's `cap`: three people for $100, and what you paid is what they cost. Never an extra on another kind; one from before it was has its own controls still.)
+    id: 'cap', row: 'play', kept: true, kinds: ['draft'], name: 'Prices and a cap', line: 'Each castaway has a price; stay under the cap', icon: 'tag',
+    nameFor: (s) => (holdsPaid(s) ? ['The money', 'What you have to spend, and how many you can change'] : null),
     // A price is someone's points so far by what happens (schema.js's rule): a game scored another way says so plainly, never the
     // engine's own problem words (the user, 2026-12-13, on a sports draft: "a draft scored by moments (scored by place…").
     fits: (s) => fitsOr(isDraft(s) && s.get.order !== 'auction', 'Prices go with a draft that isn’t bid for') || fitsOr(isObj(s.score) && s.score.by === 'moments', 'Prices come from points for what happens, not from stats'),
@@ -1629,13 +1659,20 @@ const CHANGES = [
     off: (s) => ({ ...s, get: Object.fromEntries(Object.entries(s.get).filter(([k]) => k !== 'budget')) }),
     controls: [
       chips('total', 'The cap', [[100, '100'], [200, '200']], { min: 1, max: S.MAX_BUDGET }, 100, field('get.budget.total', 100)),
-      chips('floor', 'The lowest price', [[0, '0'], [1, '1'], [5, '5'], [10, '10']], { min: 0, max: S.MAX_BUDGET }, S.BUDGET.floor, field('get.budget.floor', S.BUDGET.floor), true),
-      chips('ceiling', 'The highest price', [[25, '25'], [40, '40'], [50, '50']], { min: 1, max: S.MAX_BUDGET }, null, ceiling, true),
-      segment('gone', 'Someone gone home counts', 'get.budget.gone', [['zero', 'Nothing against the cap'], ['last', 'What they cost when they left']], S.CAP.gone, field('get.budget.gone', S.CAP.gone), true),
+      // How many of theirs somebody can change after an episode, where what they paid holds: none of it has to be done. (Whoever goes home is always replaced besides.)
+      segment('changes', 'Changes each episode', null, [[0, 'None'], [1, '1'], [2, '2'], ['any', 'As many as you like']], 1, {
+        when: holdsPaid,
+        optionsFor: (pg, s) => { const now = changesIn(s); return [[0, 'None'], ...[1, 2, 3, 4].filter((n) => n < s.get.each && (n < 3 || n === now)).map((n) => [n, String(n)]), ['any', 'As many as you like']]; },
+        read: (s) => (changesIn(s) >= s.get.each ? 'any' : changesIn(s)),
+        write: (s, v) => { const w = waiversOf(s) || S.paidWaivers(); return { ...s, extras: { ...(s.extras || {}), waivers: { ...w, windows: { ...w.windows, schedule: 'everyEpisode', swaps: v === 'any' ? s.get.each : v } } } }; },
+      }),
+      chips('floor', 'The lowest price', [[0, '0'], [1, '1'], [5, '5'], [10, '10']], { min: 0, max: S.MAX_BUDGET }, S.BUDGET.floor, { ...field('get.budget.floor', S.BUDGET.floor), when: priced }, true),
+      chips('ceiling', 'The highest price', [[25, '25'], [40, '40'], [50, '50']], { min: 1, max: S.MAX_BUDGET }, null, { ...ceiling, when: priced }, true),
+      segment('gone', 'Someone gone home counts', 'get.budget.gone', [['zero', 'Nothing against the cap'], ['last', 'What they cost when they left']], S.CAP.gone, { ...field('get.budget.gone', S.CAP.gone), when: priced }, true),
     ],
   },
   {
-    id: 'market', row: 'play', kinds: ['draft'], name: 'Buy and sell', line: 'Trade castaways like shares each week', icon: 'chart',
+    id: 'market', row: 'play', kept: true, kinds: ['draft'], name: 'Buy and sell', line: 'Trade castaways like shares each week', icon: 'chart',
     fits: (s) => fitsOr(isDraft(s) && s.get.order !== 'auction', 'Trading goes with a priced draft') || fitsOr(isObj(s.score) && s.score.by === 'moments', 'Prices come from points for what happens, not from stats'),
     on: (s) => isDraft(s) && isObj(s.get.budget) && isObj(s.get.budget.trade),
     // (A game that replaces people already, with no swaps, gets the trades: they're its swaps. Off, they go with it.)
@@ -2349,7 +2386,7 @@ function offBets(s) {
   out.ask = asks(out).filter((q) => q.answer !== 'ticket').map((q) => {
     const x = { ...q };
     const was = !!(x.share || x.wager !== undefined);
-    for (const k of ['wager', 'odds', 'usual', 'split', 'share', 'rollover']) delete x[k];
+    for (const k of ['wager', 'odds', 'usual', 'record', 'split', 'share', 'rollover']) delete x[k];
     if (was && (x.points === 0 || x.points >= 10)) x.points = 2;
     return x;
   });
@@ -2592,6 +2629,9 @@ function setQuestion(spec, index, controlId, value, pg) {
   const set = k.write(clone(list[index]), value, pg, unitOf(spec, pg));
   // What it pays, and what it asks while they're in teams, go with what it's about.
   const q = byLikely({ ...set, ask: askWords(set, pg) }, pg);
+  // (One made before bets went by who keeps doing it pays as it did, whatever else about it changes.)
+  const was = list[index];
+  if (was.odds === 'likely' && !was.record && q.record && isObj(was.settle) && was.settle.by === 'moment' && was.settle.take === 'who' && was.answer === 'person') delete q.record;
   return { ...clone(spec), ask: list.map((x, i) => (i === index ? (q.teams ? ofTeams(q, pg) : q) : clone(x))) };
 }
 
@@ -3005,6 +3045,16 @@ function changeStates(spec, row, pg) {
     return { id: c.id, name, line, icon: c.icon, on, why, coming: c.coming || null, sheet: c.sheet || null, start: c.start || null, controls };
   });
 }
+// Three people for $100 is one plain rule, and its page says that and nothing else: who you have, who replaces them and how are its own (the money's changes, above), and it's won on the most points.
+// So none of the ways another team changes is in it, and what can be put in is only what its page has room for.
+const ITS_OWN = ['draft', 'market', 'replacements', 'refill', 'waivers', 'joined'];
+const GOES_WITH_PAID = ['couch', 'solo', 'bot', 'total', 'nobets', 'size', 'cap', 'pool', 'what', 'shows', 'only', 'times', 'onegame', 'room', 'join'];
+for (const c of CHANGES) {
+  if (GOES_WITH_PAID.includes(c.id)) continue;
+  const { on, fits } = c;
+  if (on && ITS_OWN.includes(c.id)) c.on = (s, pg) => priced(s) && !!on(s, pg);
+  c.fits = (s, pg) => (holdsPaid(s) ? 'Salary cap is its people, its money and the most points' : fits ? fits(s, pg) : null);
+}
 const changeById = (id) => CHANGES.find((c) => c.id === id) || null;
 /**
  * Round e3b: a bank's numbers worked through with the settings as they stand, for Start a game's example ("A great night: +400 ·
@@ -3124,8 +3174,7 @@ const CHANGE_AKA = {
   jackpot: "rollover carry over",
   repeat: "never twice same pick again",
   second: "two picks double pick",
-  cap: "salary budget price",
-  market: "trade buy sell stocks",
+  cap: "salary budget price trade buy sell stocks",
   waivers: "pickups free agents add drop",
   keepers: "dynasty keep",
   redraft: "redraft new draft merge",
@@ -3177,7 +3226,7 @@ function searchKnown(q, bases) {
 
 module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
-  kindOf, expand, pageFacts, check, baseById, baseSpec, refit, fillsUpAt, leftOut, galleryFor, goneHere, baseHere, shareOut, aboutLeaving, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets, everybodyPaired,
+  kindOf, expand, pageFacts, check, baseById, baseSpec, refit, fillsUpAt, leftOut, galleryFor, goneHere, baseHere, leadsHere, shareOut, aboutLeaving, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets, everybodyPaired,
   searchKnown, botsFit, couchOf, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
   limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, canPut, ownQuestion, momentFor, addOwnQuestion, OWN_ANSWERS, bankExample,
 };

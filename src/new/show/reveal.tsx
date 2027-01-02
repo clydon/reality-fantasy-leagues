@@ -6,7 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
 import { gifGoes } from "@/lib/game/told-night";
 import { useGameDrill } from "./game-sheets";
-import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, type CatchUpReveal, type PaceNight, type PickToMake, type SeasonReveal } from "../data";
+import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, useSpaceKept, type CatchUpReveal, type PaceNight, type PickToMake, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
 import type { GameView } from "@/lib/game/game-view";
@@ -34,6 +34,10 @@ import { FateTag, Wedge } from "../ui/plate-parts";
 import { CaptainTag } from "../ui/captain";
 import { useStepEnd } from "./step-through";
 import { boxTitle } from "./tonight/words";
+import { nightOf as tellNight } from "@/lib/game/reveal-cards";
+import { gameMark } from "../ui/fold";
+import { NightPages } from "./night/night";
+import { duelSaid } from "./matchup/reveal-card";
 import { secondTap } from "../ui/busy";
 import { sentencesOf } from "@/lib/game/recap-text";
 import { resultWords, WinnerFaces } from "./whats-on";
@@ -47,6 +51,7 @@ import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
 import { endsOf, exitTag, finishedAs, wasA, whoWon } from "@/lib/game/finished";
 import { arePairs } from "@/lib/game/pairs";
 import { PairTile } from "./pair-tile";
+import { BackToYou } from "./cap/cost";
 import { alike } from "./crowd";
 import { onTeamWords } from "@/lib/game/out-words";
 import { rowsShown, someNamed } from "@/lib/game/people-named";
@@ -70,7 +75,7 @@ import { useSay } from "./say";
 // The design round's step 4 (docs/design-round/step4-episodes-spec.md, "The reveal, beat by beat"): it opens on the show's art,
 // "Last time on" the show, with every game it covers named before the first result; the couch's GIFs are a beat only once
 // someone has added one (else the end offers yours); each game is a beat of its own, a lineup drawn as signed bars on one scale;
-// the end has one yellow, the next thing to do (reveal-end.tsx). A game at your own pace plays the same screen (PaceRevealScreen), from its catch-up reveal.
+// the end has one yellow, back to the show, or the move that's due before it (reveal-end.tsx). A game at your own pace plays the same screen (PaceRevealScreen), from its catch-up reveal.
 //
 // Several in turn (the user, 2026-12-22, catching up on Below Deck: "it'd make more sense to tap thru instead of tapping the button to get
 // to the next episode"): one story a tap at a time. The tap after an episode's last slide opens the next one's title card, a tap at the
@@ -270,7 +275,9 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
   // Nothing to play: back to the show under it, never a black screen with no way out. (Not on the server's own draw, which can't know what was
   // asked for: a page loaded again closed on that.)
   const mounted = useSyncExternalStore(noop, () => true, () => false);
-  const lost = mounted && page.open && (n == null || (keptAsk && whereKnown && !past));
+  // (What this phone kept of the show may be from just before you opened this: it closes on the server's word only.)
+  const keptYet = useSpaceKept(keptAsk ? seasonId : null);
+  const lost = mounted && page.open && (n == null || (keptAsk && whereKnown && !past && !keptYet));
   useEffect(() => {
     if (lost) page.close();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `page` is made anew each time it's drawn
@@ -571,6 +578,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onPlace, onClose }: 
                       ? { label: `Reveal ${epName(show.words, r.next!, "long")}`, data: { "data-reveal-next": r.next! }, go: () => setNextAsk(true) }
                       : null
                 }
+                going={goesOn}
                 gif={show.readOnly ? null : <EpisodeGifButton target={gifTarget} />}
                 onShare={games && !quiet ? () => setSharing(true) : null}
                 // (A watcher's, between two of a run: Skip all, at the top, is the way out.)
@@ -700,7 +708,8 @@ function Beats({
   // The tap a swipe ends in is the swipe's, not a Next.
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
-  useEpisodeBingo(cards?.seasonId ?? null, cards?.couchId ?? null, r?.episode ?? null, !!cards?.leagues.size);
+  // (A reveal that carries its games' cards has your squares in them.)
+  useEpisodeBingo(cards?.seasonId ?? null, cards?.couchId ?? null, r?.episode ?? null, !!cards?.leagues.size && !r?.cards);
   const nights = (r?.nights ?? []).filter((a) => !stories?.all.includes(a.leagueId));
   const nightIds = new Set(nights.map((a) => a.leagueId));
   const open = stories?.open ?? [];
@@ -710,7 +719,7 @@ function Beats({
   // The picks it ends on, and the ones done with: picked, or left for later.
   const [came] = useState(() => Date.now());
   const [picked, setPicked] = useState<string[]>([]);
-  type Beat = { key: string; node: ReactNode; action?: ReactNode; pick?: PickToMake; duel?: boolean };
+  type Beat = { key: string; node: ReactNode; action?: ReactNode; pick?: PickToMake; duel?: boolean; /** One of the night's own pages (night/night.tsx): "list", "guesses", or a game's. */ page?: string };
   const finale = !!r?.out.some((o) => finishedAs(o));
   const night: Beat[] = r
     ? [
@@ -738,6 +747,8 @@ function Beats({
   // "Your night" before the games' own slides, with two of them or more (a sport's week has its own order). At a season's end each game's
   // winner slide says how it ended and the last one adds them up, so it's there only while some game goes on.
   const over = new Set(podiums.map((p) => p.leagueId));
+  // (With more than one of them, one nobody scored in is a row at the end and no page of its own.)
+  const winners = podiums.length > 1 ? podiums.filter((p) => !p.none) : podiums;
   const slides = !r || !hasSlides(r) ? [] : r.slides!.filter((s) => !nightIds.has(s.leagueId) && !open.includes(s.leagueId) && (s.table || s.lineup || s.game));
   const asked = (r?.slides ?? []).filter((s) => open.includes(s.leagueId) && saidOn(s).length > 0);
   const lines = league ? [] : nightLines(slides);
@@ -753,6 +764,20 @@ function Beats({
   const inAll = together && !league && !podiums.length ? runLines(together.nights) : [];
   // Where the lines are, and a tap on one.
   const linesAt = night.length + (r && gifs && !noGifs ? 1 : 0) + (nights.length ? 1 : 0);
+  // A show's: a list of your games, each one's card where something happened in it, and your guesses in one place (docs/design-round/reveal-and-bets-spec.md; the user's yes, 2027-01-01). A sport's keeps its slides.
+  const facts = league ? [] : (r?.cards ?? []).filter((c) => !nightIds.has(c.leagueId) && !open.includes(c.leagueId));
+  const duels = new Map(facts.length ? (r?.slides ?? []).flatMap((s) => (s.duel ? [[s.leagueId, duelSaid(s.duel)] as const] : [])) : []);
+  const tale = facts.length ? tellNight(facts, { n, episode, colour: (id, name) => gameMark(id, name).color, said: Object.fromEntries(duels), calls: r?.calls }) : null;
+  const games = tale && tale.cards.length > 1;
+  const turns: Beat[] = !tale
+    ? []
+    : [...(games ? ["list"] : []), ...tale.cards.filter((c) => c.news || !games || c.id === opened).map((c) => c.id)].map((page) => ({ key: page === "list" ? "list" : `card-${page}`, page, node: null }));
+  // (A game with a picture of its own: head to head's two sides.)
+  const own = Object.fromEntries(
+    (tale ? (r?.slides ?? []) : [])
+      .filter((s) => duels.has(s.leagueId))
+      .map((s) => [s.leagueId, <GameSlide key={s.leagueId} s={s} n={n} ends={over.has(s.leagueId)} />])
+  );
   const openLine = (id: string) => {
     if (swiped.current || secondTap()) return;
     setOpened(id);
@@ -760,6 +785,15 @@ function Beats({
   };
   const yours: Beat[] = !r
     ? []
+    : tale
+      ? [
+          ...(nights.length ? [{ key: "nights", node: <NightBeat r={{ ...r, nights }} episode={episodeName} /> }] : []),
+          ...turns,
+          ...winners.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
+          ...(inAll.length ? [{ key: "together", node: <YourNight run lines={inAll} title={`Episodes ${together!.from} to ${n}`} onOpen={null} /> }] : []),
+          ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} ended={podiums[0].ep(n)} all={allGames} /> }] : []),
+          ...asked.map((s) => ({ key: `asked-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} open /> })),
+        ]
     : hasSlides(r)
           ? [
               // Round 3: the night's one-episode games, ended tonight, one beat between them.
@@ -775,7 +809,7 @@ function Beats({
               }),
               ...onceEach(r.predictions).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // Games that end here: a winner's slide a game (every kind), then all of them in one when there's more than one.
-              ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
+              ...winners.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
               ...(inAll.length ? [{ key: "together", node: <YourNight run lines={inAll} title={`Episodes ${together!.from} to ${n}`} onOpen={null} /> }] : []),
               ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} ended={podiums[0].ep(n)} all={allGames} /> }] : []),
               ...asked.map((s) => ({ key: `asked-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} open /> })),
@@ -791,7 +825,11 @@ function Beats({
   const picks: Beat[] = !picking
     ? []
     : (r?.picks ?? []).map((p) => ({ key: `pick-${p.leagueId}`, pick: p, node: <PickBeat p={p} read={came} {...picking} tail={episode} done={atEnd || picked.includes(p.leagueId)} /> }));
-  const beats: Beat[] = [...night, ...(r && gifs && !noGifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []), ...yours, ...picks];
+  const before: Beat[] = [...night, ...(r && gifs && !noGifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []), ...yours, ...picks];
+  // It ends on your guesses; with none, on the list again, or on your one game's own card.
+  const beats: Beat[] = !tale ? before : tale.guesses.length && (games || tale.called) ? [...before, { key: "guesses", page: "guesses", node: null }] : before.at(-1)?.page && games ? [...before, { key: "list-end", page: "list", node: null }] : before;
+  const named = (b: Beat | undefined): string | null =>
+    !b ? null : b.page === "list" ? "All games" : b.page === "guesses" ? "Your guesses" : b.page ? (tale?.cards.find((c) => c.id === b.page)?.game ?? null) : b.pick ? "Somebody new" : b.key.startsWith("winner") ? "Who won" : b.key === "season" ? "Your season" : b.key === "together" ? `Episodes ${together!.from} to ${n}` : "What you said";
   const last = k >= beats.length - 1;
   const at = Math.min(k, beats.length - 1);
   if (going && r) {
@@ -809,8 +847,14 @@ function Beats({
   };
   const back = () => {
     if (going) return setGoing(null);
+    // From one of the night's pages, back to the list of them.
+    const list = beats.findIndex((b) => b.key === "list");
+    if (beats[at].page && beats[at].page !== "list" && list >= 0) {
+      setOpened(null);
+      setK(list);
+    }
     // From a slide its line opened, back to the lines.
-    if (opened && beats[at].key === `slide-${opened}`) {
+    else if (opened && beats[at].key === `slide-${opened}`) {
       setOpened(null);
       setK(linesAt);
     } else if (at > 0) setK(at - 1);
@@ -829,6 +873,8 @@ function Beats({
     // (Nothing to go on to until it's here: taps while it loaded used to skip the slides they never saw.)
     if (!r) return;
     if (pick) pickDone();
+    // (A quiet game opened from the list goes back there.)
+    else if (opened && beats[at].page === opened && !tale?.cards.find((c) => c.id === opened)?.news) back();
     else if (!last) setK(at + 1);
     else if (onNext) onNext();
     // The end's tap opens the rest of your games where the list was cut to the screen.
@@ -863,6 +909,16 @@ function Beats({
     if (cameOn) stage.current?.focus({ preventScroll: true });
   }, [cameOn]);
 
+  // One of the night's own pages: it has the whole screen, and its own way back and on.
+  const page = beats[at].page ?? null;
+  const openCard = (id: string) => {
+    if (secondTap()) return;
+    if (id === "guesses") return setK(beats.findIndex((b) => b.key === "guesses"));
+    const quiet = !tale?.cards.find((c) => c.id === id)?.news;
+    // (Its turn, or a place made for it among them: where they stand in the night is where they stand in `cards`.)
+    setOpened(quiet ? id : null);
+    setK(beats.findIndex((b) => b.key === "list") + 1 + (tale?.cards ?? []).filter((c) => c.news || c.id === id).findIndex((c) => c.id === id));
+  };
   const opening = beats[at].key === "open" && !going && !!art?.artUrl;
   // (A head to head's slide is longer than a screen and has its own to open, so it scrolls; a tap anywhere else on it still goes on.)
   const duel = !!beats[at].duel;
@@ -877,6 +933,34 @@ function Beats({
   useEffect(() => {
     if (stage.current) stage.current.scrollTop = 0;
   }, [at]);
+  if (page && tale)
+    return (
+      <div
+        data-beat={beats[at].key}
+        className="nd-beat min-h-0 flex-1"
+        onClickCapture={(e) => (e.target as Element).closest("[data-next], [data-back], [data-skip], [data-row-of], [data-end]") && secondTap() && (e.preventDefault(), e.stopPropagation())}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          if (e.key === "ArrowLeft") back();
+          else if (!last || onNext) on();
+        }}
+      >
+        <NightPages
+          // (Which episode this is, on every page, and which of how many in turn.)
+          night={run && run.of > 1 ? { ...tale, episode: `${tale.episode}, ${run.at} of ${run.of}` } : tale}
+          at={page}
+          own={own}
+          next={(p) => named(beats[beats.findIndex((b) => b.page === p) + 1])}
+          before={at > 0 || !!onPrev}
+          end={last ? <div data-end data-toast-floor className="flex flex-none flex-col gap-2.5 bg-background px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))] pt-3">{end}</div> : null}
+          onOpen={openCard}
+          onNext={on}
+          onBack={back}
+          onSkip={() => setK(beats.length - 1)}
+        />
+      </div>
+    );
   return (
     <>
       {art?.artUrl && (
@@ -1310,7 +1394,7 @@ function TribePlate({ name, colour, members, i }: { name: string; colour: string
   return (
     <div data-plate-tribe={name} className="nd-plate" style={{ ["--i" as string]: i }}>
       <div className="nd-strip relative flex h-[60px] items-center gap-3 overflow-hidden rounded-[3px] bg-plate pl-4 pr-9 text-plate-foreground shadow-plate">
-        <b className="type-caption min-w-0 flex-1 truncate text-[30px] leading-none">{name}</b>
+        <b className="type-caption min-w-0 flex-1 leading-none"><FitLine two sizes={[30, 26, 23, 20, 18]} least={14} leading={0.95}>{name}</FitLine></b>
         {shown.length > 0 && (
           <span className="flex flex-none items-center -space-x-2.5">
             {shown.map((m) => (
@@ -1719,6 +1803,8 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
                     return gone && !/(voted out|went home|eliminated|evacuated|quit)/i.test(why) ? `${gone.method ?? "Went home"} · ${why}` : why;
                   })()}
                 </small>
+                {/* Three people for $100: what was paid for them is theirs to spend again. */}
+                {s.back !== undefined && <BackToYou n={s.back} />}
               </span>
               <span className="flex flex-col items-end gap-1">
                 {/* Points lost are muted, never red: red is for leaving (round e3r check). */}

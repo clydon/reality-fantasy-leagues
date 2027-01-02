@@ -32,7 +32,8 @@ const replay = require("./espn-replay");
 
 const ROOT = path.join(__dirname, "..", "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src") } });
-const { football } = jiti("../../src/play/sports.ts");
+const { football, NFL, sportOf } = jiti("../../src/play/sports.ts");
+const { clockAt } = jiti("../../src/play/times.ts");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const PARTS = (args.find((a) => !a.startsWith("--")) ?? "lock,door,name,host,room,gif,who,taken,seat,trivia,tunnel,behind,clock,minute,away,sizes").split(",");
@@ -224,27 +225,29 @@ RUN.lock = async (T) => {
 
 const recorded = () => JSON.parse(fs.readFileSync(path.join(ROOT, "tests/fixtures/espn", fs.readdirSync(path.join(ROOT, "tests/fixtures/espn")).find((f) => /^nfl-\d+\.json$/.test(f) && ((x) => !!x.header.competitions[0].date && football.timeline(x).length > 120)(JSON.parse(fs.readFileSync(path.join(ROOT, "tests/fixtures/espn", f), "utf8"))))), "utf8"));
 /** A recorded game as if it were on now, `from` ms into it: every time in it moved to today. `toHalf`: this long before the first half ends instead;
- *  `half`: with a half-time this long, whatever the real one ran; `s`: a game of one's own; `teams`: what ESPN says of a team's players this season. */
-function liveGame(from, { toHalf = null, half = null, s = recorded(), teams = () => ({ results: [] }), lag = 0 } = {}) {
-  const plays = football.timeline(s).filter((p) => !p.final);
-  const [end, kick] = [plays.find((p) => p.kind === "end-of-half" && p.period === 2), plays.find((p) => p.period > 2)].map((p) => Date.parse(p.at));
+ *  `half`: with a half-time this long, whatever the real one ran; `s`: a game of one's own, `league`: and whose; `teams`: what ESPN says of a team's players this season. */
+function liveGame(from, { toHalf = null, half = null, s = recorded(), teams = () => ({ results: [] }), lag = 0, league = NFL } = {}) {
+  const sport = sportOf(league);
+  const plays = sport.timeline(s).filter((p) => !p.final);
+  const [end, kick] = [plays.find((p) => p.kind === "end-of-half" && p.period === 2), plays.find((p) => p.period > 2)].map((p) => Date.parse(p?.at ?? ""));
   const by = Date.now() - (toHalf == null ? Date.parse(plays[0].at) + from : end - toHalf);
   const less = half == null ? 0 : half - (kick - end);
   const moved = JSON.parse(JSON.stringify(s).replace(/"(\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z)"/g, (_, t) => `"${new Date(Date.parse(t) + by + (Date.parse(t) >= kick ? less : 0)).toISOString()}"`));
   const event = String(moved.header.id ?? moved.header.competitions[0].id);
   const c = moved.header.competitions[0];
   // `lag`: how much later than the day's scores the game's own page has a play, as ESPN's does.
-  const now = (late = 0) => replay.asOf(moved, Date.now() - 8_000 - late, { sport: football });
+  const now = (late = 0) => replay.asOf(moved, Date.now() - 8_000 - late, { sport });
   const answer = (u) => {
     if (/\/summary$/.test(u.pathname)) return now(lag);
     if (/\/scoreboard$/.test(u.pathname)) {
-      const n = football.timeline(now()).filter((p) => !p.final);
+      if (!u.pathname.includes(`/sports/${league}/`)) return { leagues: [{ calendar: [] }], events: [] };
+      const n = sport.timeline(now()).filter((p) => !p.final);
       const last = n[n.length - 1];
-      return { season: { year: 2026 }, leagues: [{ calendar: [] }], events: [{ id: event, date: c.date, competitions: [{ status: { period: last?.period ?? 1, clock: 600, displayClock: last?.clock ?? "10:00", type: { name: "STATUS_IN_PROGRESS", state: "in", completed: false } }, broadcasts: [{ names: ["CBS"] }], situation: { lastPlay: { id: last?.id } }, competitors: c.competitors.map((x) => ({ homeAway: x.homeAway, score: String(last?.score[String(x.team.id)] ?? 0), team: { id: x.team.id, name: x.team.name ?? x.team.displayName.split(" ").pop(), color: x.team.color, abbreviation: x.team.abbreviation } })) }] }] };
+      return { season: { year: 2026 }, leagues: [{ calendar: [] }], events: [{ id: event, date: c.date, competitions: [{ status: { period: last?.period ?? 1, clock: 600, displayClock: (last && clockAt(league, last)) ?? "10:00", type: { name: "STATUS_IN_PROGRESS", state: "in", completed: false } }, broadcasts: [{ names: ["CBS"] }], situation: { lastPlay: { id: last?.id } }, competitors: c.competitors.map((x) => ({ homeAway: x.homeAway, score: String(last?.score[String(x.team.id)] ?? 0), team: { id: x.team.id, name: x.team.name ?? x.team.displayName.split(" ").pop(), color: x.team.color, abbreviation: x.team.abbreviation } })) }] }] };
     }
     return teams(u);
   };
-  return { event, answer, moved, plays: football.timeline(moved).filter((p) => !p.final), sides: c.competitors.map((x) => ({ id: String(x.team.id), abbr: x.team.abbreviation, home: x.homeAway === "home" })) };
+  return { event, answer, moved, plays: sport.timeline(moved).filter((p) => !p.final), sides: c.competitors.map((x) => ({ id: String(x.team.id), abbr: x.team.abbreviation, home: x.homeAway === "home" })) };
 }
 
 RUN.door = async (T) => {

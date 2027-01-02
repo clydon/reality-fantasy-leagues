@@ -8,6 +8,7 @@ import { ArrowRight } from "lucide-react";
 import type { GameView } from "@/lib/game/game-view";
 import type { CapOne, CapTurn } from "@/lib/game/cap-view";
 import { cash, linesOf, list, num } from "@/lib/game/cap/page";
+import { teamWords } from "@/lib/game/replace-words";
 import { useAfterReplace, useCapTap, type CapMove } from "../../data";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
@@ -24,10 +25,9 @@ import type { ShowData } from "../use-show";
 import { useGoing } from "../watch-return";
 import { Plate, still, Tag, type Share, type Who } from "./parts";
 
-const COUNT = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 /** What there is to do, as its button and its page say it. */
 export function pickWords(turn: Pick<CapTurn, "first" | "need" | "places" | "team">): string {
-  if (turn.first) return turn.team.length && turn.need ? `Pick ${turn.need} more` : `Pick your ${COUNT[turn.places] ?? turn.places}`;
+  if (turn.first) return teamWords(turn.places, turn.need ? turn.team.length : 0);
   return turn.need > 1 ? `Pick ${turn.need} new people` : turn.need ? "Pick somebody new" : "Change one";
 }
 /** How long the page takes no second tap: in the same place, it isn't for whoever's just come under it. */
@@ -163,7 +163,7 @@ export function CapPick({ show, seasonId, g, turn, who, player, name, swap, bar,
   const scored = turn.market.some((m) => m.points !== 0);
   // The episode it's for, where it's the next one you've to watch: on to it from here.
   const going = useGoing(seasonId, turn.from), watch = !player && !bar && full && (g.through + 1 === turn.from) && (show.latestAired ?? 0) >= turn.from;
-  const title = player ? `Pick for ${name ?? "them"}` : turn.first ? `Pick your ${COUNT[turn.places] ?? turn.places}` : gone.length ? (gone.length > 1 ? `Pick ${gone.length} new people` : "Pick somebody new") : "Change one";
+  const title = player ? `Pick for ${name ?? "them"}` : turn.first ? teamWords(turn.places) : gone.length ? (gone.length > 1 ? `Pick ${gone.length} new people` : "Pick somebody new") : "Change one";
   return (
     <PushedPage
       open={open}

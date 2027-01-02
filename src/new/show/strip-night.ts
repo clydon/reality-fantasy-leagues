@@ -112,6 +112,8 @@ export interface NightGroup {
   ahead?: { words: string; must: boolean; verb: string; at: string | null };
   /** A team with nothing to set: "still in" says something of them (somebody in the game has gone home). */
   still?: boolean;
+  /** Somebody to pick where nobody left: a first team, or what's left of one. */
+  first?: boolean;
   /** A replacement's: whoever left, by first name (words only: the strip draws the empty place, never their face, which would
    *  read as a locked one). */
   left?: string;
@@ -133,7 +135,7 @@ export interface NightGroup {
 /** Your moves for episode `n`, game by game: a lineup's starters and its open slots, a pick or its empty place, then anyone owed a
  *  replacement (`replace`: the pickup moves due, from the home's list). `due`: the games with a move due (by league). A game with
  *  no move for that episode (an Outlast team) isn't drawn unless it owes you a replacement. */
-export function nightGroups(show: ShowData, n: number, due: Set<string>, replace: { leagueId: string; drop?: string }[] = []): NightGroup[] {
+export function nightGroups(show: ShowData, n: number, due: Set<string>, replace: { leagueId: string; drop?: string; drops?: string[]; first?: boolean }[] = []): NightGroup[] {
   const play = (show.play ?? []).filter((g) => !g.stageOf && !g.archived && !g.over);
   const out: NightGroup[] = [];
   for (const g of play) {
@@ -158,9 +160,12 @@ export function nightGroups(show: ShowData, n: number, due: Set<string>, replace
   for (const r of replace) {
     const g = play.find((x) => x.leagueId === r.leagueId);
     if (!g) continue;
-    const c = g.cast.find((x) => x.id === r.drop);
+    const left = (r.drops ?? (r.drop ? [r.drop] : [])).flatMap((id) => g.cast.find((x) => x.id === id) ?? []).map((c) => firstName(c.name));
     const name = g.name || (GAME_NAMES[g.gameName] ?? g.gameName);
-    out.push({ key: `replace-${g.leagueId}`, leagueId: g.leagueId, name, colour: gameMark(g.leagueId, name).color, tab: "outlast", kind: "replace", faces: [], left: c ? firstName(c.name) : undefined, open: 1, due: true, locked: false });
+    // Three people for $100 is its team whenever it's drawn: whoever's on it, and a place for each there's somebody to pick for.
+    const t = g.cap?.turn;
+    const team = (t?.team ?? []).flatMap((h) => g.cast.find((x) => x.id === h.id) ?? []).map((x) => ({ id: x.id, name: x.name, photo: x.photo ?? null }));
+    out.push({ key: `replace-${g.leagueId}`, leagueId: g.leagueId, name, colour: gameMark(g.leagueId, name).color, tab: "outlast", kind: "replace", faces: team, left: left.length ? names(left) : undefined, ...(r.first ? { first: true } : {}), open: Math.max(1, t?.owed ?? 1), due: true, locked: false });
   }
   return out;
 }
@@ -206,7 +211,7 @@ export function nightLabel(tag: string, sentence: string, groups: NightGroup[], 
   const parts = groups.map((g) => {
     const who = g.faces.map((f) => firstName(f.name)).filter(Boolean);
     if (g.kind === "ask") return `${g.name}: ${g.note}`;
-    if (g.kind === "replace") return `${g.name}: ${g.left ?? "someone"} left, a replacement to pick`;
+    if (g.kind === "replace") return g.first ? `${g.name}: ${g.verb ?? "a team to pick"}` : `${g.name}: ${g.left ?? "someone"} left, a replacement to pick`;
     const gaps = g.open ? `${g.open} ${g.kind === "lineup" ? (g.open === 1 ? "open slot" : "open slots") : "pick to make"}` : "";
     return `${g.name}${g.locked ? " (locked)" : ""}: ${[who.length ? `${names(who)}${g.guessed ? ", our guess" : ""}` : "", gaps].filter(Boolean).join(", ") || "nothing yet"}`;
   });

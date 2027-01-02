@@ -1,4 +1,4 @@
-// Dev-only check of a reveal's end in games at your own pace (src/new/show/reveal-end.tsx): one yellow (your move for the next episode, or Watch), Done for now is plain words, Back from that episode's page is the
+// Dev-only check of a reveal's end in games at your own pace (src/new/show/reveal-end.tsx): one yellow (your move for the next episode, with Back to the show in plain words; with none, Back is the yellow), Back from that episode's page is the
 // card you left, the page loaded again opens on the card it was on, Back on the first card is the page under it, and one that's been closed stays closed. On pace-night-fixture.js's casey.
 //
 //   BASE=http://localhost:3042 node scripts/dev-test/check-own-end.js [--width=412 --height=760] [--shots=<dir>] [--games=3] [--leave=back: out by Back, a card at a time] [--keep]
@@ -30,8 +30,11 @@ const check = (ok, what, saw) => {
   const p = s.page;
   const sheet = '[aria-label="The reveal"]:not([aria-hidden="true"])';
   const shot = async (name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, `${name}.png`) }); } };
-  const head = () => p.evaluate((q) => { const d = document.querySelector(q); return d ? { beat: d.querySelector("[data-beat]")?.dataset.beat ?? null, text: d.querySelector("[data-stage]")?.innerText.replace(/\s+/g, " ").trim().slice(0, 200) ?? "", back: !!d.querySelector("[data-reveal-back]") } : null; }, sheet);
+  const head = () => p.evaluate((q) => { const d = document.querySelector(q); return d ? { beat: d.querySelector("[data-beat]")?.dataset.beat ?? null, text: (d.querySelector("[data-stage]") ?? d).innerText.replace(/\s+/g, " ").trim().slice(0, 200) ?? "", back: !!d.querySelector("[data-reveal-back]") } : null; }, sheet);
   const tap = async () => {
+    // (A game's own page, and the list of them, go on by their button; every other card by a tap on it.)
+    const on = p.locator(`${sheet} [data-next]:visible`).first();
+    if (await on.count()) return void (await on.click(), await p.waitForTimeout(600));
     const b = await p.locator(`${sheet} [data-stage]`).first().boundingBox();
     await p.mouse.click(b.x + b.width * 0.7, b.y + 8);
     await p.waitForTimeout(600);
@@ -73,8 +76,9 @@ const check = (ok, what, saw) => {
       return { watch: at(d.querySelector("[data-watch-next]")), back: at(d.querySelector("[data-reveal-back]")), yellow: [...d.querySelectorAll("button")].filter((b) => { const [r, g, c] = getComputedStyle(b).backgroundColor.match(/[\d.]+/g).map(Number); return r > 230 && g > 170 && c < 90; }).map((b) => b.innerText.trim()), high: innerHeight };
     }, sheet);
     check(look.watch && look.watch.words.includes(`Episode ${next}`), `Watch Episode ${next} is there`, look);
-    // (What's yours to do for the next one comes first, where there's something.)
-    check(look.yellow.length === 1 && new RegExp(`Episode ${next}$`).test(look.yellow[0]) && look.back && /, 0\)$/.test(look.back.paint), "one yellow, the next thing to do, and Done for now is plain words", look);
+    // (What's yours to do for the next one comes first, where there's something; Watch never is the yellow.)
+    const isBack = /^Back to /.test(look.yellow[0] ?? "");
+    check(look.yellow.length === 1 && (isBack || new RegExp(`^(?!Watch).*Episode ${next}$`).test(look.yellow[0])) && look.back && /^Back to /.test(look.back.words) && /, 0\)$/.test(look.back.paint) === !isBack, "one yellow: what's yours to do, with Back in plain words, or Back itself", look);
     check(look.back && look.back.bottom <= look.high, "all of them on the screen", look);
     const end = await head();
     if (look.watch) {
@@ -94,7 +98,7 @@ const check = (ok, what, saw) => {
       } else {
         await p.locator(`${sheet} [data-reveal-back]`).click();
         await p.waitForTimeout(1200);
-        check(!(await head()), "Done for now leaves the reveal", await head());
+        check(!(await head()), "Back to the show leaves the reveal", await head());
       }
       await p.reload({ waitUntil: "load" });
       await p.waitForTimeout(4000);

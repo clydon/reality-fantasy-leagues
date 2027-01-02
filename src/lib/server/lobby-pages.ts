@@ -8,7 +8,7 @@ import type { OpenTile } from "@/lib/play-live-top";
 import { inOrder, realIn, roomFor, type FrontTile, type LobbyMatch, type LobbyTile, type MatchPage } from "@/lib/lobbies";
 import { COMPUTERS } from "@/play/computers";
 import { weekAt } from "@/lib/sports/league-now";
-import { hasLobbies } from "@/lib/sports/lobbies";
+import { hasLobbies, WITH_LOBBIES } from "@/lib/sports/lobbies";
 import { leagueName } from "@/lib/sports/matchup";
 import { easternDay } from "@/lib/game/tv-listings";
 import { SHOWN } from "./came-in";
@@ -40,8 +40,6 @@ export async function castOf(seasonId: string): Promise<{ name: string; photo: s
 
 // ---------- a sport's game ----------
 
-/** The leagues we've lobbies for, in the order they're put on the front page. */
-const LEAGUES = ["football/nfl"].filter(hasLobbies);
 const sideOf = (s: WeekSide) => ({ id: s.id, abbr: (s.abbreviation ?? s.short).slice(0, 4), name: s.short, color: s.color, alt: s.alt ?? null });
 const matchOf = (g: WeekGame): LobbyMatch => ({ league: g.league, event: g.id, at: g.tbd ? null : g.at, state: g.final ? "post" : g.state, away: sideOf(g.sides[0]), home: sideOf(g.sides[1]) });
 const DAY = 86_400_000;
@@ -59,6 +57,7 @@ async function crowds(): Promise<{ open: boolean; in: (event: string) => number 
 /** A room of the party's: never fewer than a table of you, a robot in each place nobody's come to (src/play/computers.ts), and a hundred at the most. */
 const liveCalls = (m: LobbyMatch, n: number): LobbyTile => ({ kind: "s-live", name: "Live calls", line: "Call what happens next", group: "episode", needs: "name", open: true, count: Math.max(n, COMPUTERS.length), playing: n, seats: { people: n, bots: Math.max(0, COMPUTERS.length - n), of: 100 }, who: [], you: null, watch: null, closes: null, yours: null, go: roomFor(m.event) });
 /** What's played beside the calls in that same room, picked before the kickoff (src/play/room/along.ts): each opens it with that one up. */
+/** Football's alone. */
 const BESIDE: [with_: string, kind: string, name: string, line: string][] = [["few", "sp-pick-a-few", "Fantasy Pick 3", "Most fantasy points wins"], ["winner", "sp-pickem-team", "Who wins", "Pick a side"], ["squares", "sp-squares", "Squares", "Pure luck"]];
 
 export async function matchPage(league: string, event: string): Promise<MatchPage> {
@@ -72,7 +71,7 @@ export async function matchPage(league: string, event: string): Promise<MatchPag
     match,
     lobbies: [
       ...(open ? [liveCalls(match, crowd.in(event))] : []),
-      ...(open && match.state === "pre" ? BESIDE.map(([with_, kind, name, line]) => ({ ...liveCalls(match, crowd.in(event)), kind, name, line, go: roomFor(event, with_) })) : []),
+      ...(open && match.state === "pre" && league.startsWith("football/") ? BESIDE.map(([with_, kind, name, line]) => ({ ...liveCalls(match, crowd.in(event)), kind, name, line, go: roomFor(event, with_) })) : []),
     ],
   };
 }
@@ -153,9 +152,11 @@ function together(shows: WallPoster[], games: WallPoster[]): WallPoster[] {
 }
 async function readWall(now: number): Promise<Wall> {
   const crowd = await crowds();
-  const [all, tiles, games] = await Promise.all([shows(now), frontLobbies(), crowd.open ? Promise.all(LEAGUES.map((l) => matches(l, 0).catch(() => []))).then((x) => x.flat()) : []]);
+  const [all, tiles, games] = await Promise.all([shows(now), frontLobbies(), crowd.open ? Promise.all(WITH_LOBBIES.map((l) => matches(l, 0).catch(() => []))) : []]);
   const today = easternDay(new Date(now));
-  const on = games.filter((m) => m.state === "in" || (m.state === "pre" && m.at && easternDay(new Date(m.at)) === today));
+  // Football's first, then the others by turns: ten of the NBA's would have hockey's under all of them.
+  const [first, ...others] = games.map((ms) => ms.filter((m) => m.state === "in" || (m.state === "pre" && m.at && easternDay(new Date(m.at)) === today)).sort((a, b) => Number(b.state === "in") - Number(a.state === "in")));
+  const on = [...(first ?? []), ...Array.from({ length: Math.max(0, ...others.map((x) => x.length)) }, (_, i) => others.flatMap((x) => x.slice(i, i + 1))).flat()];
   const casts = await Promise.all(tiles.map((t) => facesFor(t.season)));
   // (The league's own week, from its calendar, which is kept a day; without one it's only the league.)
   const weeks = new Map(await Promise.all([...new Set(on.map((m) => m.league))].map(async (l) => [l, await leagueNow(l).then((x) => x?.weeks ?? [], () => [])] as const)));
@@ -166,8 +167,8 @@ async function readWall(now: number): Promise<Wall> {
   const soon = (t: { show: { airs: string | null }; now: boolean }) => t.now || (!!t.show.airs && easternDay(new Date(t.show.airs)) === today);
   const most = (a: LobbyTile, b: LobbyTile) => realIn(b) - realIn(a);
   const series = [...ordered].sort((a, b) => Number(soon(b)) - Number(soon(a)) || most(a.show.lobby, b.show.lobby));
-  const football = on.map((match) => ({ match, lobby: liveCalls(match, crowd.in(match.event)) })).sort((a, b) => most(a.lobby, b.lobby)).slice(0, 3);
-  const laid: Wall["tiles"] = [...series.slice(0, 1), ...football, ...series.slice(1)];
+  const sports = on.map((match) => ({ match, lobby: liveCalls(match, crowd.in(match.event)) })).sort((a, b) => most(a.lobby, b.lobby)).slice(0, 3);
+  const laid: Wall["tiles"] = [...series.slice(0, 1), ...sports, ...series.slice(1)];
   const lobbyOf = (t: Wall["tiles"][number]) => ("match" in t ? t.lobby : t.show.lobby);
   const busy = laid.filter((t) => realIn(lobbyOf(t)) > 0 && ("match" in t || soon(t))).sort((a, b) => most(lobbyOf(a), lobbyOf(b)));
   const lobbies = [...busy, ...laid.filter((t) => !busy.includes(t))];

@@ -75,7 +75,7 @@ export function nightLine(s: RevealSlide): NightLine | null {
   // (A pick we guessed says so; the lives are on its own slide.)
   else if (g?.streak) what = [g.title, g.line && !/^\d+ (life|lives) left$/.test(g.line) ? (g.guessed ? g.line.replace(/ · \d+ (life|lives) left$/, "") : g.line) : null].filter(Boolean).join(" · ");
   else if (t.unit === "bank") what = both(points ? signed(points) : /^No bets/.test(g?.title ?? "") ? "No bets" : "No change", gap);
-  else if (none) what = nt && !PLACE.test(nt.head) ? cap(nt.head) : t.unit === "lines" ? "No lines yet" : "Nobody's scored yet";
+  else if (none) what = nt && !PLACE.test(nt.head) ? cap(nt.head) : t.unit === "lines" ? "No lines yet" : "Nobody’s scored yet";
   else if (nt && !PLACE.test(nt.head)) what = both(RANKED.test(nt.head) && points ? `${signed(points)} points` : cap(nt.head), gap);
   else what = both(scored ?? (points ? `${signed(points)} ${Math.abs(points) === 1 ? "point" : "points"}` : "No points"), gap);
   const cost = !!(nt?.cost ?? g?.cost) || (!!g?.streak && g.streak.to === 0 && g.streak.from > 0 && !g.saved);

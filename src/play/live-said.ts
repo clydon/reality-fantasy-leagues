@@ -9,8 +9,8 @@ export function liveSaid(list: { live: Card[]; next: Card[]; yet?: true } | null
   const of = (c: Card, line: string, live: boolean): LiveSaid => ({ teams: [c.teams[0], c.teams[1]], line, live });
   const on = playable(list.live)[0];
   if (on) return of(on, "On now", true);
-  if (list.yet) return { teams: null, line: "Football", live: false };
   const next = list.next.find((c) => c.starts > now) ?? null;
+  if (list.yet && !next) return { teams: null, line: "Football", live: false };
   const soon = next && soonLine(next.starts, now);
   return next && soon ? of(next, soon, false) : { teams: null, line: replaysLine(next?.starts ?? null), live: false };
 }

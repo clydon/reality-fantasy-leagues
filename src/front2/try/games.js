@@ -201,7 +201,7 @@ const REST = [
   ["Three lives", "Start or sit", "Double or nothing", "Play in teams", "The finale counts double"],
   ["Two of you are traitors", "Head to head", "First to 50 points", "Split the pot", "Never the same pick twice"],
   ["Bid for your team", "Lowest score is out", "A captain", "All of you against the show", "Both right pays triple"],
-  ["Rank who goes home", "Buy your way back in", "A team on a budget", "Names out of a hat", "Take turns asking"],
+  ["Rank who goes home", "Buy your way back in", "Three people for $100", "Names out of a hat", "Take turns asking"],
 ];
 
 /** The states, a swipe each: which game, and whether it's been changed. The last is the number. */

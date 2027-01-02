@@ -218,7 +218,7 @@ export interface KindRow {
   /** Everybody else's, in a hundred; null where nobody else has answered one. */
   them: number | null;
 }
-const KIND = (a: Asked) => ((w, quick = quickOf(w)) => (quick ? { score: "Who scores?", player: "Does he get there?", drive: "What do they do with it?" }[quick.sport.about(quick.a)] : w?.kind === "more" ? "Who has more?" : w?.kind === "total" ? (w.of ? "Does he get there?" : "How many points?") : !w || w.kind === "outscores" ? "Who scores?" : "Will they score?"))(a.q.make.part?.asks);
+const KIND = (a: Asked) => ((w, quick = quickOf(w)) => (quick ? { score: "Who scores?", player: "Does he get there?", drive: quick.sport.breaks ? "What happens next?" : "What do they do with it?" }[quick.sport.about(quick.a)] : w?.kind === "more" ? "Who has more?" : w?.kind === "total" ? (w.of ? "Does he get there?" : "How many points?") : !w || w.kind === "outscores" ? "Who scores?" : "Will they score?"))(a.q.make.part?.asks);
 /** Right so far, and by what was asked, beside everybody else. The computers aren't anybody. */
 export function byKind(calls: PointCall[], asked: Asked[]): { all: KindRow; kinds: KindRow[] } {
   const rows = new Map<string, { right: number; of: number; r: number; n: number }>();

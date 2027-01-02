@@ -8,7 +8,7 @@ import StateLogic from "./state-logic.js";
  * every slot they can fill is filled (late in a season someone may own fewer survivors than slots).
  */
 export function lineupStatus(state: LeagueState, ep: Episode, playerId: string) {
-  const activeSlots = StateLogic.ActiveRosterLogic.activeSlots(state);
+  const activeSlots = StateLogic.ActiveRosterLogic.activeSlots(state, ep.number);
   const lineupIds = StateLogic.activeRosterLineupFor(state, ep.id, playerId);
   const starters = lineupIds.map((id) => StateLogic.getCastaway(state, id)).filter((c): c is Castaway => !!c);
   // Everyone still in the game on the roster who isn't starting.

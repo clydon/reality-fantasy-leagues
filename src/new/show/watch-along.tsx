@@ -157,8 +157,6 @@ import { useOpenReveal, useRevealAsk } from "./reveal";
 import { movedIn, moveWordOf, paceReveal, TeamFirst, teamlessFor, usePaceReveal } from "./pace-plate";
 import { SeenAlready, useSeenAlready } from "./seen-already";
 import { buzz } from "./buzz";
-import { SipFoot } from "../sip/foot";
-import { SipEnd } from "../sip/end";
 import { SipRow } from "../sip/door";
 import { openSip } from "../sip/host";
 import { heardSip, type SipPlace } from "../sip/table";
@@ -392,7 +390,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // Take a sip (src/new/sip): the calls' read brings it.
   const sipPlace = useMemo<SipPlace>(() => ({ seasonId, n, couchId }), [seasonId, n, couchId]);
   useEffect(() => heardSip(sipPlace, callsRead?.sip), [sipPlace, callsRead]);
-  const [typing, setTyping] = useState(false);
   /** Reddit's panel is open over the talk. */
   const [talkPanel, setTalkPanel] = useState(false);
   const sayBox = useRef<HTMLInputElement>(null);
@@ -2177,17 +2174,13 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     else panels.cast = <CastPanel sc={sc} results={shown} n={n} onOpen={(name) => drill.open({ kind: "cast", name })} onStats={sc.story ? undefined : () => lookInto("stack", "cast")} />;
   }
   const stopText = typeof sp.stop === "number" ? "Overview open" : shelf.open ? "Overview" : "Chat largest";
-  const sipOn = { seasonId, art: header.show.backdropUrl || header.show.artUrl, name: showName };
   const openDeal = () => {
     setMakeOpen(false);
     openSip({
       place: sipPlace,
       name: showName,
       when: epTitle(show.words, n),
-      on: sipOn,
-      couch: (show.couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })),
-      at: () => placeNow(wallClock()),
-      onWatch: () => void loadCallsRef.current(),
+      on: { seasonId, art: header.show.backdropUrl || header.show.artUrl, name: showName },
     });
   };
 
@@ -2483,7 +2476,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       {/* The bar (W1): Score it at the thumb (the screen's one yellow), the chat's input with its emoji and GIFs, which give way to
           Send as you type, and the game button. A show with nothing to score has the chat's filter at its left, as on sports. The start and
           the end are panels of their own. */}
-      {phase === "on" && !preAir && !lobby && <SipFoot place={sipPlace} at={pos} hidden={typing || stagesOpen} onUp={() => !sp.looking && shelf.open && closeShelf()} />}
       {/* One you're past, said to friends who may not be: the same warning its page gives. (That nobody hears you is said on the talk's edge.) */}
       {phase === "on" && !toYourself && info?.scope === "couch" && show.seenThrough != null && show.seenThrough > n && <WhoItReaches show={show} n={n} mark={show.seenThrough} className="relative z-20 flex-none border-t border-border bg-background px-4 pt-2" />}
       {phase === "on" && !lobby && (
@@ -2494,7 +2486,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           e.preventDefault();
           void send();
         }}
-        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0 [[data-sip-foot]+&]:border-t-0"
+        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0"
       >
         {sc && !counted ? null : sc || preAir ? (
           <ScorePill
@@ -2521,8 +2513,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             maxLength={TEXT_MAX}
             onChange={(e) => setText(e.target.value)}
             disabled={phase !== "on"}
-            onFocus={() => setTyping(true)}
-            onBlur={() => setTyping(false)}
             placeholder={toYourself ? "Say something…" : "Tell your friends…"}
             aria-label="Chat at this moment"
             enterKeyHint="send"
@@ -2630,7 +2620,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         onStart={makeCall}
         solo={!couchId}
         undone={undone}
-        top={<SipRow place={sipPlace} onOpen={openDeal} />}
+        top={<SipRow onOpen={openDeal} />}
         onEvery={() => {
           setMakeOpen(false);
           openStartGame({ seasonId, couchId, length: "next" });
@@ -2658,7 +2648,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         />
       )}
 
-      <SipEnd place={sipPlace} over={phase === "end"} name={`${showName} · ${epTitle(show.words, n)}`} on={sipOn} />
       {drill.sheets}
       <GifSheet
         open={sheet === "gif"}
@@ -2800,6 +2789,12 @@ function StartPanel({ plain = false, show, episode: n, saved, runtimeMs, onStart
   // in on Tonight is right beside it.
   const paceOn = resume ? null : paceReveal(show);
   const unmade = paceOn?.n === n && (!locking || locks) ? paceOn.games.filter((g) => !movedIn(g) && !g.pace?.team && !g.pace?.draft && !shownLocks.some((l) => l.leagueId === g.leagueId)) : [];
+  // (Three people for $100, with a place empty: it's filled for you once you start, so this is the last it's yours to pick.)
+  const empty = resume ? [] : show.moves.flatMap((m) => {
+    const g = m.kind === "pickup" && m.episode === n ? show.play?.find((x) => x.leagueId === m.leagueId && x.cap && !x.archived) : undefined;
+    const left = g ? namesLine((m.drops ?? []).flatMap((id) => g.cast.find((x) => x.id === id) ?? []).map((c) => called(c.name))) : "";
+    return g ? [{ id: g.leagueId, name: g.name, what: m.first ? (g.cap?.turn?.team.length ? `${g.cap.turn.owed} still to pick` : "Nobody picked yet") : `Nobody in for ${left || "who left"}` }] : [];
+  });
   // No team yet in a game of yours: asked for as this opened (TeamFirst), so only a way back to it here, never the yellow over Start.
   const teamless = resume ? [] : teamlessFor(show, n);
   // Joining somebody is going to where they are on your own copy, which is another minute of it where theirs has the ads and yours hasn't.
@@ -2872,7 +2867,7 @@ function StartPanel({ plain = false, show, episode: n, saved, runtimeMs, onStart
   // Over the ways in: what locks, then the question about ads (your own clock only: the live airing has its ads), each once what goes above
   // it is in, so neither moves the other's buttons. Room's kept for them till they're in; with nothing to say after all, the art takes it.
   const asked = !soon && (resume ? resume.mode !== "live" : !live) && ads;
-  const over = (locking && (!locks || locks.length > 0)) || unmade.length > 0 || teamless.length > 0 || !!asked;
+  const over = (locking && (!locks || locks.length > 0)) || unmade.length + empty.length > 0 || teamless.length > 0 || !!asked;
   return (
     <StartFrame
       data-watch-start={resume ? "back" : "start"}
@@ -2905,7 +2900,7 @@ function StartPanel({ plain = false, show, episode: n, saved, runtimeMs, onStart
                 </Btn>
               )}
               {/* Each way in says its outcome (PFD R3), never one "Start" for three things. */}
-              <Btn tone={unmade.length ? "ink" : "must"} wide data-start={soon ? "soon" : live ? "join-live" : "stream"} onClick={go} disabled={noHour}>
+              <Btn tone={unmade.length + empty.length ? "ink" : "must"} wide data-start={soon ? "soon" : live ? "join-live" : "stream"} onClick={go} disabled={noHour}>
                 {noHour ? "Start once it’s out" : soon && airAt != null ? `Start with your TV at ${hourOf(airAt)}` : live ? `Join live · ${minIn(live.at)}` : "Start with your TV"}
               </Btn>
               {!soon && !live && !plain && <SeenAlready show={show} n={n} seen={seen} />}
@@ -2968,10 +2963,21 @@ function StartPanel({ plain = false, show, episode: n, saved, runtimeMs, onStart
           </ul>
         </section>
       )}
-      {unmade.length > 0 && (
-        <section data-start-unmade={unmade.length}>
+      {unmade.length + empty.length > 0 && (
+        <section data-start-unmade={unmade.length + empty.length}>
           <p className="type-label text-muted-foreground">Before you start</p>
           <ul className="mt-2 divide-y divide-border rounded-[4px] bg-card">
+            {empty.map((g) => (
+              <li key={g.id} className="flex min-h-[56px] items-center gap-3 py-2 pl-3 pr-2">
+                <span className="min-w-0 flex-1">
+                  <b className="block text-row font-semibold">{g.what}</b>
+                  <small className="block truncate text-body-small text-muted-foreground">{g.name}</small>
+                </span>
+                <a href={paths.gamePage(header.seasonId, g.id)} data-lock-change className="nd-press relative inline-flex h-10 flex-none items-center rounded-[3px] bg-chyron px-4 text-row font-bold text-chyron-foreground">
+                  Pick
+                </a>
+              </li>
+            ))}
             {unmade.slice(0, 3).map((g) => (
               <li key={g.leagueId} className="flex min-h-[56px] items-center gap-3 py-2 pl-3 pr-2">
                 <span className="min-w-0 flex-1">

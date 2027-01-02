@@ -142,6 +142,8 @@ export interface ProjectedPlayer {
   PYDS: number;
   RYDS: number;
   RECYDS: number;
+  /** What he makes a game this season and in how many, for a sport that asks by that and not by yards (pace-breaks.ts averagesOf). */
+  makes?: Stats;
 }
 
 /** The yards a most question asks about, each a projection's own number. */

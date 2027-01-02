@@ -11,7 +11,7 @@ import { hourOf } from "../board";
 import { useHere } from "../here";
 import { TABLE } from "../computers";
 import { Fields, Fit, Sheet, textScale } from "../parts";
-import { LEAGUE } from "../sports";
+import { useLeague } from "../league";
 import { moreOf } from "./trivia";
 import { CrownContext } from "../pet";
 import { Crowd } from "./crowd";
@@ -27,6 +27,7 @@ const MIN = 60_000;
 
 /** How long there is, as large as it's worth: minutes while they can be counted, the hour before that. */
 function Until({ starts, now, begun }: { starts: number; now: number; begun: boolean }) {
+  const league = useLeague();
   const left = Math.ceil((starts - now) / MIN);
   if (begun || left <= 0)
     return (
@@ -49,7 +50,7 @@ function Until({ starts, now, begun }: { starts: number; now: number; begun: boo
       <b className="type-caption gl-26 leading-none">
         {left === 1 ? "minute" : "minutes"}
         <br />
-        to {startWord(LEAGUE)}
+        to {startWord(league)}
       </b>
     </p>
   );
@@ -167,7 +168,6 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
                 z={z!}
                 small={short}
                 colours={teams.map((t) => t[1])}
-                bots={bots.length > 0}
                 onNext={() => link.send({ k: "next", n: z!.k })}
                 onPick={(a) => {
                   setMineQ({ n: z!.k, a });

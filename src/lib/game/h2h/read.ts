@@ -216,7 +216,7 @@ class Reader {
     const shows = this.lineups && !!ep && (you || phase === "locked");
     // (Last episode's can't be again where it's a new one each time; who it was shows once you've watched it.)
     const rests = times !== 1 && ep && g.n <= this.newest + 1 ? A.captainBefore(this.view, ep, id) : null;
-    if (!shows) return { ...head, team, starters: null, bench: [], total: null, paper: bestPaper(nightly, this.slots, times, rests), ...(you ? { nightly } : {}), ...(this.lineups && !you && this.o.set?.[id] === false ? { notSet: true as const } : {}) };
+    if (!shows) return { ...head, team, starters: null, bench: [], total: null, paper: bestPaper(nightly, this.lineups ? A.activeSlots(this.view, g.n) : this.slots, times, rests), ...(you ? { nightly } : {}), ...(this.lineups && !you && this.o.set?.[id] === false ? { notSet: true as const } : {}) };
     const starts = (StateLogic.activeRosterLineupFor(this.view, ep!.id, id) as string[]).filter((c) => team.includes(c));
     const one = (c: string): Line => ({ id: c, points: null, ...(c === captain ? { times } : {}) });
     return {

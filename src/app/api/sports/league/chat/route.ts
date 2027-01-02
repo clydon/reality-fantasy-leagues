@@ -16,7 +16,7 @@ import { roomOf } from "./scope";
 // `event` names one. What's said in a game waits for whoever's holding its score, and comes as a clock of their own (`clock`) reaches it.
 // With `on`, the couch hears the game's letters and who's come by them (`night`: letters.ts). Somebody who came by them asks with `&pass=` in place of the
 // couch's id, for that game alone: from when they came, with who everybody is (`people`), and a 403 with why (`out`) once they're not in it.
-// And take a sip on it (`sip`: server/sip.ts), as far as they've got; "same" while it's what the phone has already (`&sip=`: the last `sipAs`).
+// And take a sip on it (`sip`: server/sip.ts); "same" while it's what the phone has already (`&sip=`: the last `sipAs`).
 export const GET = apiRoute(async (req) => {
   const user = await requireAuth(req);
   const scope = await roomOf(req, user, { guests: true });
@@ -33,7 +33,7 @@ export const GET = apiRoute(async (req) => {
     readRoom(user, scope, { v: q.get("v"), since: q.get("since"), at, on: on && on.length <= 40 && clock !== null && Number.isFinite(clock) ? { event: on, clock } : null }),
     on && on.length <= 40 && scope.role !== "viewer" ? hereOn(user.id, { couchId: scope.couchId, league: scope.league, event: on }, { live: !Number.isFinite(clock ?? NaN), at: clock, running: q.get("still") !== "1", told: q.get("told") === "1" }, !!guest) : undefined,
     mine ? nightOn({ couchId: scope.couchId, league: scope.league, event: on }) : undefined,
-    mine ? sipRead(user, { sport: { league: scope.league, event: on }, couch: scope.couchId, aired: Date.now() }, clock !== null && Number.isFinite(clock) ? clock : Date.now()).then((x) => x.sip) : undefined,
+    mine ? sipRead(user, { sport: { league: scope.league, event: on }, couch: scope.couchId }) : undefined,
   ]);
   const people = guest ? await facesFor([...(here ?? []).map((x) => x.userId), ...("messages" in read ? read.messages.flatMap((m) => m.userId ?? []) : [])]) : null;
   return NextResponse.json({
@@ -45,8 +45,8 @@ export const GET = apiRoute(async (req) => {
   });
 });
 
-/** The table, or that it's the one the phone has. */
-function sipSaid(sip: Awaited<ReturnType<typeof sipRead>>["sip"], had: string | null) {
+/** The list, or that it's the one the phone has. */
+function sipSaid(sip: Awaited<ReturnType<typeof sipRead>>, had: string | null) {
   const as = sip && fnv1a(JSON.stringify(sip)).toString(36);
   return as && as === had ? { sip: "same" as const, sipAs: as } : { sip, ...(as ? { sipAs: as } : {}) };
 }

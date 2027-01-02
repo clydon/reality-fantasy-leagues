@@ -29,7 +29,7 @@ import { DRIP_MS } from "./fans";
 import type { RoomLink } from "./link";
 import { BEAT_MS, bodyOf, checked, clean, costsOf, firstOf, pacedOf, promptOf, questionsOf, reachedAt, RESULT_MS, timeOf } from "./questions";
 import { dealt, type Pool } from "./trivia";
-import { LEAGUE } from "../sports";
+import { extraTime } from "../times";
 
 /** Everyone's answers are up this long, once it's shut. */
 const CLOSED_MS = 3_200;
@@ -180,8 +180,9 @@ export class Together extends Alone {
     if (this.mode === "back") return this.facts.plays.slice(0, this.reached ?? 1);
     if (!this.mine?.behind) return this.facts.plays;
     const till = this.lookNow - this.behind * 1_000;
-    const i = this.facts.plays.findIndex((p) => (this.seenAt.get(p.id) ?? 0) > till);
-    return i < 0 ? this.facts.plays : this.facts.plays.slice(0, i);
+    const waits = (p: Play) => (this.seenAt.get(p.id) ?? 0) > till;
+    // (ESPN writes some in late, before ones it's given already: that one waits, and what's been on the screen since stays on it.)
+    return this.facts.plays.some(waits) ? this.facts.plays.filter((p) => !waits(p)) : this.facts.plays;
   }
   /** In a public lobby, the computers in the places nobody's come to. Somebody who's played and gone has theirs still: nobody's points turn into a
    *  computer's. */
@@ -326,7 +327,8 @@ export class Together extends Alone {
       if (s.asked.some((a) => a.q.id === c.id) || !this.real(c)) continue;
       // A touchdown can come twice, under another id with its extra point: the one the room had first stands.
       if (this.mode === "live" && s.asked.some((a) => Math.abs(a.q.at - c.body.at) < SAME_BREAK_MS && !this.callOf(a)?.off)) continue;
-      if ((whereAsked(promptOf(c.body), this.facts.plays) ?? -1) >= this.plays.length) continue;
+      const at0 = whereAsked(promptOf(c.body), this.facts.plays) ?? -1;
+      if (at0 >= 0 && !this.plays.includes(this.facts.plays[at0])) continue;
       const a: Asked = { q: promptOf(c.body), seen: false, gone: false, mine: null, told: false };
       s.asked.push(a);
       // Known before you came in, or told before the page was opened again.
@@ -445,7 +447,7 @@ export class Together extends Alone {
     let q: CallPrompt | null = due && !had(due) && this.named.get(due.id) !== -1 && (!this.paced || changesAt(due, this.facts.plays) == null) ? due : null;
     let first = false;
     // Started between breaks: the host's phone asks the best there is, never five minutes of nothing.
-    if (!q && last && !calls.length && this.link.leads(this.at(now) - start - 1_200) && this.at(now) - start > 1_200 && last.period <= 4 && this.averages.length && now >= this.noneTill) {
+    if (!q && last && !calls.length && this.link.leads(this.at(now) - start - 1_200) && this.at(now) - start > 1_200 && !extraTime(this.facts.league, last.period) && this.averages.length && now >= this.noneTill) {
       q = firstOf(this.facts, this.averages, this.facts.plays, live, this.paced);
       first = !!q;
       // Nothing near even just now: looked for again in a moment, not ten times a second.
@@ -490,7 +492,7 @@ export class Together extends Alone {
   /** Null where nobody can ask at all: played back, before it's begun and once it's over, in a room from before it, or with a friend's page from before there was anything at a break to give up. */
   asking(now: number): Asking | null {
     const { meta, wants: line, yours, me } = this.link.s;
-    const of = asksFor(LEAGUE);
+    const of = asksFor(this.facts.league);
     if (!of || this.mode !== "live" || !meta?.asks || this.started == null || this.at(now) < this.started || this.ended || this.stopped || !this.paced) return null;
     // By this television's plays, and not the game's: who's been thrown to most is news.
     const plays = this.plays;
@@ -909,9 +911,9 @@ export class Together extends Alone {
   }
   /** How far behind somebody is now, where the room didn't say what they were as they answered (one from before 2026-12-27). */
   private behindOf = (id: string) => Math.min(BEHIND_MAX, this.link.s.who.find((w) => w.id === id)?.behind ?? 0);
-  /** You've let every one go by: you're watching, on your own phone as on everybody else's. */
+  /** You've let every one go by, or only ever answered once the play had been run: you're watching, on your own phone as on everybody else's. */
   private get watching(): boolean {
-    return !this.saved.asked.some((a) => a.mine) && this.missedBy(this.link.s.me ?? "") >= 2;
+    return !this.saved.asked.some((a) => a.mine && !a.late) && this.missedBy(this.link.s.me ?? "") >= 2;
   }
   /** How many are playing. */
   playing(now: number): number {

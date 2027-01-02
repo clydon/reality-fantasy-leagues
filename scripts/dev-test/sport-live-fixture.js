@@ -27,6 +27,7 @@
 //                                                    // named: { name, short }, what the stand-in league goes by in a picture ("NFL")
 //                                                    // averages: what everybody's made this season, { <athlete>: { GP: 30, PTS: 812, ... } } by the sport's own
 //                                                    // stats: the stand-in's list of the league's players says it, as ESPN's does (check-sport-questions.js)
+//                                                    // tape: (ms) => what ESPN had answered by then (espn-tape.js's .at), for a game recorded while it was on
 //   Once it's on, each season's status is what production's hourly job makes it (matchup.ts seasonStatuses: airing once begun), so
 //   a one-game season reads as production reads it an hour after kickoff (it was left upcoming before 2026-12-03, which hid
 //   "The season's over" from Make a game on the game on now).
@@ -71,7 +72,7 @@ async function cleanup(pool) {
   }
   // (sports_plays: a check that keeps the final leaves the whole game's plays, and the next one's parts would have begun before it did.)
   for (const t of ["sports_events", "sports_plays", "team_follows", "league_follows", "sports_recordings", "league_chat_reads"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]);
-  for (const t of ["sports_watching", "sports_laps", "midgame_calls"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]).catch(() => {});
+  for (const t of ["sports_watching", "sports_laps", "midgame_asks", "midgame_calls"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]).catch(() => {});
   await pool.query("DELETE FROM chat_messages WHERE sports_league = ANY($1::text[])", [LEAGUES]);
   // The stand-in Reddit's threads, kept by the reader (migration 0461): ids start "zt".
   await pool.query("DELETE FROM reddit_threads WHERE id LIKE 'zt%'").catch(() => {});
@@ -154,7 +155,7 @@ function recording(LEAGUE, file, summary = null) {
 }
 
 /** `signedIn`: signs somebody in some other way than at the dev server (in-process.js: no server at all), as browser.js's api answers. */
-async function up(pool, { signedIn = signIn, into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [], from: fromAt = null, threads = null, summary = null, before = null, named = null, averages = null } = {}) {
+async function up(pool, { signedIn = signIn, into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [], from: fromAt = null, threads = null, summary = null, before = null, named = null, averages = null, tape = null } = {}) {
   let into = asked;
   const SP = SPORTS[which] && { ...SPORTS[which], ...(named ?? {}) };
   if (!SP) throw new Error(`no recording for ${which}: ${Object.keys(SPORTS).join(", ")}`);
@@ -241,6 +242,8 @@ async function up(pool, { signedIn = signIn, into: asked = 70, speed = 1, sport:
   const { rows: mine } = await pool.query("SELECT DISTINCT season_id FROM season_events WHERE league = $1", [LEAGUE]);
   await jiti("../../src/lib/server/sports/matchup.ts").seasonStatuses(new Date(), mine.map((x) => x.season_id));
   const r = espn.replay(s, { speed, from });
+  // tape: what ESPN had answered by the moment (espn-tape.js), on the stand-in league as the rest of it is, and not a finished game cut at it.
+  if (tape) r.tape = (at) => recording(LEAGUE, null, tape(at)).s;
   // The day's list of games has the score the recording's at, as ESPN's does: Home reads that one, the rest the game's own page. (Set by hand, once it's over, it stays.)
   if (!done) {
     const plays = sport.timeline(s);

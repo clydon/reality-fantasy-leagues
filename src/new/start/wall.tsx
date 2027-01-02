@@ -110,6 +110,39 @@ export function KindTile({ k, wide = false, onPick }: { k: WallKind & { cover?: 
   );
 }
 
+/** One the show leads with: across the whole width, its name and who it's for beside its cover. (The first of them is a wide one, with who it's for under its name.) */
+function LeadTile({ k, wide, onPick }: { k: WallKind; wide: boolean; onPick: () => void }) {
+  const words = (
+    <>
+      <b className="type-caption block w-full italic" style={{ lineHeight: 0.95 }}>
+        <FitLine two sizes={wide ? [27, 25, 23] : [25, 23, 21, 19]} leading={0.95} className="name-gap">
+          {k.name}
+        </FitLine>
+      </b>
+      <span data-lead-for className="mt-1.5 block text-row font-bold leading-tight text-pretty">{k.lead}</span>
+      <span className="mt-1 flex w-full flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+        <span data-line className="text-body-small font-semibold leading-tight text-muted-foreground">{k.line}</span>
+        {k.need && <Takes k={k} />}
+      </span>
+    </>
+  );
+  return (
+    <button
+      type="button"
+      data-kind={k.id}
+      data-lead={wide ? "first" : "next"}
+      aria-label={`${k.name}. ${k.lead}: ${k.line}.${k.need ? ` Needs ${k.need} of you${k.bots ? `, ${k.bots === 1 ? "a bot plays" : `${k.bots} bots play`}` : ""}.` : ""}`}
+      onClick={onPick}
+      className={`nd-press relative col-span-2 flex min-w-0 overflow-hidden rounded-[4px] bg-card text-left ${FOCUS} ${wide ? "flex-col justify-start" : "items-stretch"}`}
+    >
+      <span className={`relative block flex-none ${wide ? "w-full" : "w-[calc(50%-3px)]"}`} style={wide ? { height: COVER_H.wide } : { minHeight: COVER_H.tile + 8 }}>
+        <Cover kind={k.id} size={wide ? "wide" : "tile"} n={k.n ?? undefined} bots={k.bots} />
+      </span>
+      {wide ? <span className="block w-full px-3 pb-3 pt-2.5">{words}</span> : <span className="flex min-w-0 flex-1 flex-col justify-center px-3 py-2.5">{words}</span>}
+    </button>
+  );
+}
+
 /** What was typed, made into a game: under whatever it found, and on its own when it found nothing. */
 const MakeIt = ({ words, alone, onMake }: { words: string; alone: boolean; onMake: () => void }) => (
   <button type="button" data-make-it onClick={onMake} className={`nd-press col-span-2 flex items-center gap-3.5 rounded-[4px] bg-card p-3.5 text-left ${FOCUS} ${alone ? "min-h-[104px]" : "min-h-[72px]"}`}>
@@ -210,7 +243,9 @@ export function KindWall({ wall, beyond = [], bases, group, onGroup, q = "", onP
   const [why, setWhy] = useState(false);
   const page = !!useOnPage();
   // The first is wide; down a page of its own so is every seventh after it, between three rows of two.
-  const wide = (i: number) => (page ? i % 7 === 0 : i === 0);
+  // Where the show leads with some, they're first and larger, and what's after them counts from there.
+  const leads = list.filter((k) => k.lead).length;
+  const wide = (i: number) => (leads ? page && (i - leads) % 7 === 6 : page ? i % 7 === 0 : i === 0);
   // As it opens, what's in sight; everything under it once that's up, so the page comes in without a hitch.
   const [whole, setWhole] = useState(false);
   useEffect(() => {
@@ -257,9 +292,7 @@ export function KindWall({ wall, beyond = [], bases, group, onGroup, q = "", onP
       {!wall.kinds.length && !shelves.length && <p data-wall-none className="mt-2.5 rounded-[4px] bg-card px-3.5 py-4 text-row leading-snug">Nothing here plays on it yet. Say the game you want, below.</p>}
       {!shelf && (
         <div data-kinds={on} className={`grid grid-cols-2 gap-1.5 ${page ? "" : "mt-2.5"}`}>
-          {(whole ? list : list.slice(0, 9)).map((k, i) => (
-            <KindTile key={k.id} k={k} wide={wide(i)} onPick={() => onPick(k)} />
-          ))}
+          {(whole ? list : list.slice(0, 9)).map((k, i) => (k.lead ? <LeadTile key={k.id} k={k} wide={i === 0} onPick={() => onPick(k)} /> : <KindTile key={k.id} k={k} wide={wide(i)} onPick={() => onPick(k)} />))}
         </div>
       )}
       {(shelf ? [shelf] : on === "all" && whole ? shelves : []).map((s) => (

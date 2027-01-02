@@ -6,13 +6,13 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ChevronRight } from "lucide-react";
 import { ShirtsContext, shirtsOf } from "../new/sports/midgame/parts";
 import { startWord } from "../lib/sports/make-game";
-import { gameDay, gameOf, hourOf, nextOn, onNow, playable, playedBack, soonOf, tonightOf, weeksOf, type Board, type Card } from "./board";
+import { gameDay, gameOf, hourOf, nextOn, onNow, playable, playedBack, soonOf, together, tonightOf, weeksOf, type Board, type Card } from "./board";
 import { useCode } from "./code";
 import type { Offer } from "./door";
 import { DoorPage } from "./landing/landing";
 import { useLobbies } from "./open-door";
 import { End } from "./end";
-import { scoreboard } from "./espn";
+import { dayOf, scoreboard } from "./espn";
 import { Game, Landing } from "./game";
 import { KEPT, kept, keptCard } from "./kept";
 import { lastGame, lastRoom, lobbyFor, lobbyWith, newKey, wasInTonight, wasIn, played, readGame, readMe, writeMe, writeNamed, writeRoom, type Me } from "./keep";
@@ -21,12 +21,14 @@ import { BASE } from "./base";
 import "./came-from";
 import { isOver, readNight, sendWaiting } from "../lib/party";
 import type { Back } from "../lib/rejoin";
+import type { GameOn } from "../../rooms/src/protocol";
 import { useBacks } from "../new/ui/rejoin";
 import { useHere, useLastNight } from "./here";
 import { nobodyYet, WhoGoes, type Into } from "./who";
 import { Bar } from "./parts";
 import { MeContext } from "./pet";
-import { LEAGUE } from "./sports";
+import { LeagueContext } from "./league";
+import { LEAGUES, NFL } from "./sports";
 import { askAlong } from "./room/asked";
 import { faceOf, openRoom, tidy, type FoundOpen, type Lobbies } from "./room/link";
 import { useGame } from "./use-game";
@@ -61,7 +63,7 @@ export interface List {
   next: Card[];
   /** With nothing on, the one about to start. */
   soon: Card | null;
-  /** ESPN hasn't answered yet: that a game isn't here says nothing about it. */
+  /** ESPN hasn't answered yet, for all of them or for one sport: that a game isn't here says nothing about it. */
   yet?: true;
 }
 
@@ -72,8 +74,27 @@ const DOOR = BASE.replace(/\/$/, "");
 const ENOUGH = 3;
 const WEEKS_BACK = 3;
 
-/** What there is to play, and what's coming: this week's, and where that hasn't enough, the weeks before it a week at a time, and the one after. */
+/** Another sport's list has this long once it's asked for: football's own doesn't wait for it past that, and the next read has it. */
+const OTHERS_MS = 4_000;
+/** A night's games are that night's till here, in the East: the last of them end after one in the morning. */
+const NIGHT_MS = 5 * 3_600_000;
+
+/** What there is to play, and what's coming: football's week, and the other sports' day. */
 async function readList(now: number): Promise<List> {
+  const day = async (l: string) => {
+    const b = await Promise.race([scoreboard<Board>(`?dates=${dayOf(now - NIGHT_MS)}`, OTHERS_MS, l), new Promise<never>((_, no) => setTimeout(no, OTHERS_MS, new Error("slow")))]);
+    return { live: onNow(b, l), back: [] as Card[], next: nextOn(b, now, l) };
+  };
+  const got = await Promise.allSettled(LEAGUES.map((l) => (l === NFL ? readWeek(now) : day(l))));
+  const came = got.flatMap((g) => (g.status === "fulfilled" ? [g.value] : []));
+  if (!came.length) throw (got[0] as PromiseRejectedResult).reason;
+  // (Whether football's came or not, its place is the first: `together` leads with it.)
+  const all = together(got.map((g) => (g.status === "fulfilled" ? g.value : { live: [], next: [] })));
+  return { ...all, back: came.flatMap((l) => l.back), soon: playable(all.live).length ? null : soonOf(all.next, now), ...(came.length < got.length && { yet: true as const }) };
+}
+
+/** Football's: this week's, and where that hasn't enough, the weeks before it a week at a time, and the one after. */
+async function readWeek(now: number): Promise<Omit<List, "soon" | "yet">> {
   const b = await scoreboard<Board>();
   const list = { live: onNow(b), back: playedBack(b, now), next: nextOn(b, now) };
   const { back, next } = weeksOf(b, now);
@@ -92,7 +113,7 @@ async function readList(now: number): Promise<List> {
   };
   await Promise.all([before(), after()]);
   list.back.sort((x, y) => y.starts - x.starts);
-  return { ...list, soon: playable(list.live).length ? null : soonOf(list.next, now) };
+  return list;
 }
 
 function useList(on: boolean, /** Asked for again, by a tap. */ again: number): List | null {
@@ -131,7 +152,13 @@ function toPlay(list: List | null): Card[] {
   return left.length ? left : all;
 }
 
-const eventIn = () => /^#(\d{6,12})$/.exec(location.hash)?.[1] ?? null;
+/** A game's own address, and whose game it is where that isn't football's: #401873137, #nba-401809234. */
+const addressOf = (c: Pick<Card, "event" | "league">) => `#${c.league && c.league !== NFL ? `${c.league.split("/")[1]}-` : ""}${c.event}`;
+const eventIn = (): { event: string; league: string } | null => {
+  const [, sport, event] = /^#(?:([a-z]{3})-)?(\d{6,12})$/.exec(location.hash) ?? [];
+  const league = sport ? LEAGUES.find((l) => l.endsWith(`/${sport}`)) : NFL;
+  return event && league ? { event, league } : null;
+};
 /** The letters in the address: gameyourshow.com/KQRM is the door with them in (scripts/server/Caddyfile). */
 const lettersIn = () => /^\/([b-df-hj-np-rtwxz]{4})$/i.exec(location.pathname)?.[1].toUpperCase() ?? "";
 /** Past the door, for a link that's said what it's for (the front page's two): #bots is straight into the best game there is, #start is Start a room.
@@ -153,6 +180,8 @@ const backIn = () => ((code) => (code && wasIn(code) ? code : null))(/^#back-([A
 export function App({ rooms }: { /** Where the rooms are, once they're open: scripts/play/build.js. */ rooms: string | null }) {
   const [me, setMe] = useState<Me | null>(null);
   const [event, setEvent] = useState<string | null>(null);
+  /** Whose game that is. */
+  const [league, setLeague] = useState(NFL);
   /** Asked for again, after it couldn't be had. */
   const [tries, setTries] = useState(0);
   const [card, setCard] = useState<Card | null>(null);
@@ -169,7 +198,9 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
     if (way) history.replaceState(way === "start" && rooms ? { start: true } : null, "", location.pathname + location.search);
     if (way === "bots") setBots(true);
     const go = () => {
-      setEvent(eventIn());
+      const at = eventIn();
+      setEvent(at?.event ?? null);
+      setLeague(at?.league ?? NFL);
       if (!rooms) return;
       const back = backIn();
       if (back) history.replaceState({ room: back }, "", `/${back}`);
@@ -212,8 +243,9 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
     (c: Card, instead = false) => {
       if (me) writeMe(me);
       setCard(c);
-      history[instead ? "replaceState" : "pushState"]({ play: true }, "", `#${c.event}`);
+      history[instead ? "replaceState" : "pushState"]({ play: true }, "", addressOf(c));
       setEvent(c.event);
+      setLeague(c.league ?? NFL);
       setWhere({ at: "door" });
       scrollTo(0, 0);
     },
@@ -269,6 +301,11 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
     setWhere({ at: "door", left });
     setEvent(null);
   }, []);
+  /** On their own, out of a room that couldn't be had or was left. */
+  const alone = (g: Pick<GameOn, "event" | "league">, mode: "live" | "back" = "live") => {
+    toDoor();
+    play({ event: g.event, ...(g.league && g.league !== NFL && { league: g.league }), mode, teams: [], starts: 0, when: "" });
+  };
   const leave = useCallback(() => {
     // Back to the door that's behind it; one opened by its address has none.
     if (history.state?.play) history.back();
@@ -311,7 +348,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
     <MeContext value={me}>
       <div className="dark relative mx-auto min-h-[100svh] w-full max-w-[430px] bg-[#06080c]">
         {event ? (
-          <Playing key={`${event}:${tries}`} event={event} card={card?.event === event ? card : null} me={me} onPlay={play} onLeave={leave} onRetry={() => setTries(tries + 1)} />
+          <Playing key={`${event}:${tries}`} event={event} league={league} card={card?.event === event ? card : null} me={me} onPlay={play} onLeave={leave} onRetry={() => setTries(tries + 1)} />
         ) : bots ? (
           <div data-door="bots" className="relative h-[100dvh] min-h-[520px] overflow-hidden">
             <Landing card={{ teams: [{ name: "", color: null }, { name: "", color: null }] }} gone={false} late />
@@ -339,11 +376,11 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
         ) : (
           <Suspense fallback={<div className="min-h-[100svh]" />}>
             {where.at === "room" ? (
-              <RoomPage key={where.code} base={rooms} code={where.code} me={me} onMe={onMe} onDoor={toDoor} onAlone={(e, mode) => (toDoor(), play({ event: e, mode, teams: [], starts: 0, when: "" }))} />
+              <RoomPage key={where.code} base={rooms} code={where.code} me={me} onMe={onMe} onDoor={toDoor} onAlone={alone} />
             ) : where.at === "lobby" ? (
-              <JoinIn key={where.letters ?? where.event} letters={where.letters} found={where.found} base={rooms} event={where.event} game={cardGame(card, list, where.event)} none={!!list && !list.yet && !cardGame(card, list, where.event)} me={me} onMe={onMe} onDoor={toDoor} onParty={() => toStart(true)} onAlone={(e, mode) => (toDoor(), play({ event: e, mode, teams: [], starts: 0, when: "" }))} />
+              <JoinIn key={where.letters ?? where.event} letters={where.letters} found={where.found} base={rooms} event={where.event} game={cardGame(card, list, where.event)} none={!!list && !list.yet && !cardGame(card, list, where.event)} me={me} onMe={onMe} onDoor={toDoor} onParty={() => toStart(true)} onAlone={alone} />
             ) : where.at === "this" ? (
-              <StartThis key={where.event} base={rooms} event={where.event} game={cardGame(card, list, where.event)} none={!!list && !list.yet && !cardGame(card, list, where.event)} me={me} here={!!here} onMe={onMe} onAgain={askAgain} onRoom={(code) => enter(code, true)} onDoor={toDoor} onAnother={() => toStart(true)} onAlone={(e) => (toDoor(), play({ event: e, mode: "live", teams: [], starts: 0, when: "" }))} />
+              <StartThis key={where.event} base={rooms} event={where.event} game={cardGame(card, list, where.event)} none={!!list && !list.yet && !cardGame(card, list, where.event)} me={me} here={!!here} onMe={onMe} onAgain={askAgain} onRoom={(code) => enter(code, true)} onDoor={toDoor} onAnother={() => toStart(true)} onAlone={alone} />
             ) : where.at === "start" ? (
               <Starting base={rooms} me={me} list={list} onBack={() => history.back()} onRoom={(code) => enter(code, true)} />
             ) : (
@@ -512,10 +549,10 @@ function pointsOf(event: string, mode: "live" | "back"): number | null {
   return s?.bank ?? null;
 }
 
-function Playing({ event, card, me, onPlay, onLeave, onRetry }: { onRetry: () => void; event: string; card: Card | null; me: Me | null; onPlay: (c: Card, instead?: boolean) => void; onLeave: () => void }) {
+function Playing({ event, league, card, me, onPlay, onLeave, onRetry }: { onRetry: () => void; event: string; league: string; card: Card | null; me: Me | null; onPlay: (c: Card, instead?: boolean) => void; onLeave: () => void }) {
   // Opened by its address: as you left it, else live if it's on (use-game.ts finds out).
   const [wants] = useState<"live" | "back">(() => (card ? (card.mode === "back" ? "back" : "live") : readGame(event, "live") ? "live" : readGame(event, "back") || event === KEPT ? "back" : "live"));
-  const { game, now, failed, trouble } = useGame(event, wants);
+  const { game, now, failed, trouble } = useGame(event, wants, league);
   const [landed, setLanded] = useState(false);
   const [late, setLate] = useState(false);
   const [next, setNext] = useState<Card | null>(null);
@@ -538,8 +575,9 @@ function Playing({ event, card, me, onPlay, onLeave, onRetry }: { onRetry: () =>
     };
   }, [done, event]);
   const teams = card?.teams ?? game?.facts.sides.map((s) => ({ name: s.short, color: s.color, alt: s.alt })) ?? [{ name: "", color: null }, { name: "", color: null }];
-  if (failed) return <Missing early={failed === "early"} event={event} starts={card?.starts || null} own={event === KEPT} onOwn={() => onPlay(ours(), true)} onRetry={onRetry} onLeave={onLeave} />;
+  if (failed) return <Missing why={failed} league={league} event={event} starts={card?.starts || null} own={event === KEPT} onOwn={() => onPlay(ours(), true)} onRetry={onRetry} onLeave={onLeave} />;
   return (
+    <LeagueContext value={league}>
     <div ref={top} data-playing={event} className="relative h-[100dvh] min-h-[520px] overflow-hidden">
       {game && !done && (
         <ShirtsContext value={shirtsOf(game.facts.sides, game.facts.people)}>
@@ -549,13 +587,15 @@ function Playing({ event, card, me, onPlay, onLeave, onRetry }: { onRetry: () =>
       {game && done && <End game={game} now={now} me={me} next={next} onAgain={(c) => onPlay(c, true)} onDoor={onLeave} />}
       <Landing card={{ teams }} gone={landed && !!game} late={late && !game} />
     </div>
+    </LeagueContext>
   );
 }
 
 /** Nothing came for it, or it hasn't begun: what there is instead. One that's about to begin opens by itself, so whoever's kept the page up is there for
  *  its first question. */
-function Missing({ early, event, starts, own, onOwn, onRetry, onLeave }: { onRetry: () => void; early: boolean; event: string; starts: number | null; own: boolean; onOwn: () => void; onLeave: () => void }) {
+function Missing({ why, league, event, starts, own, onOwn, onRetry, onLeave }: { onRetry: () => void; /** `over`: it ended before they got here, and it's not a sport that's played back. */ why: "early" | "away" | "over"; league: string; event: string; starts: number | null; own: boolean; onOwn: () => void; onLeave: () => void }) {
   const c = ours();
+  const early = why === "early";
   const again = useRef(onRetry);
   useEffect(() => {
     again.current = onRetry;
@@ -573,12 +613,12 @@ function Missing({ early, event, starts, own, onOwn, onRetry, onLeave }: { onRet
     };
   }, [early, event]);
   return (
-    <main data-missing={early ? "early" : "away"} className="flex min-h-[100svh] flex-col justify-end px-4 pb-[calc(28px+env(safe-area-inset-bottom,0px))] text-white">
-      <h1 className="type-title gl-54 text-balance">{early ? (starts ? `It starts at ${hourOf(starts).replace(" ", "\u00a0")}` : "It hasn’t started") : "That one isn’t coming through"}</h1>
-      <p className="gl-20 mb-6 mt-3 font-semibold leading-snug">{early ? `Keep this open and it begins by itself, at ${startWord(LEAGUE)}. Or play this one till then.` : own ? "Try again once there’s a signal." : "Its plays come from ESPN, and ESPN isn’t answering. You can play this one instead."}</p>
+    <main data-missing={why} className="flex min-h-[100svh] flex-col justify-end px-4 pb-[calc(28px+env(safe-area-inset-bottom,0px))] text-white">
+      <h1 className="type-title gl-54 text-balance">{early ? (starts ? `It starts at ${hourOf(starts).replace(" ", "\u00a0")}` : "It hasn’t started") : why === "over" ? "That one’s over" : "That one isn’t coming through"}</h1>
+      <p className="gl-20 mb-6 mt-3 font-semibold leading-snug">{early ? `Keep this open and it begins by itself, at ${startWord(league)}. Or play this one till then.` : why === "over" ? "You can play this one instead." : own ? "Try again once there’s a signal." : "Its plays come from ESPN, and ESPN isn’t answering. You can play this one instead."}</p>
       {!own && <Bar data="own" title="Play" line={`${c.teams.map((t) => t.name).join(" at ")}, from the start`} onClick={onOwn} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />}
-      <div className={`mt-1.5 grid gap-1.5 ${early ? "" : "grid-cols-2"}`}>
-        {[...(early ? [] : [["Try it again", onRetry] as const]), ["Pick another game", onLeave] as const].map(([say, run]) => (
+      <div className={`mt-1.5 grid gap-1.5 ${why === "away" ? "grid-cols-2" : ""}`}>
+        {[...(why === "away" ? [["Try it again", onRetry] as const] : []), ["Pick another game", onLeave] as const].map(([say, run]) => (
           <button key={say} type="button" onClick={run} className="nd-press h-12 rounded-[3px] bg-white/[.14] text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
             {say}
           </button>
