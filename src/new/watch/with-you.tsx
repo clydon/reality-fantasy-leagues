@@ -2,7 +2,7 @@
 
 // Who's with you (docs/design-round/watch-along-one-spec.md, "Who's with you, at any size"): in the line under what's on, their faces and the one thing worth saying about them; and behind a tap on it, where each of them is, the way back to
 // whoever's behind, and whether anybody can come in. More than three, and everybody beside you is one row of faces that slides, so whoever's somewhere else is still in sight with twelve.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { runtimeText as clock } from "@/lib/game/watch-along";
 import { useMe } from "../session";
@@ -30,6 +30,8 @@ const FACE = (w: { id: string; name: string }, size: number) => <Avatar id={w.id
 const minutes = (w: Beside) => (Math.abs(w.ahead) < 60_000 ? 0 : Math.round(w.ahead / 60_000));
 const apart = (w: Beside) => `${Math.abs(minutes(w))} min ${minutes(w) > 0 ? "ahead" : "behind"}`;
 const HERE = "Right where you are";
+/** Nearest to you first, whoever's ahead or behind, and somebody who's stopped by where they stopped; whoever nobody can place, last. */
+export const nearest = (here: Beside[]): Beside[] => [...here].sort((a, b) => (a.at === null ? Infinity : Math.abs(a.ahead)) - (b.at === null ? Infinity : Math.abs(b.ahead)) || 0);
 /** Where somebody is, in their row. */
 const place = (w: Beside) => (w.state === "paused" ? "Paused" : w.state === "away" ? "Away" : w.state === "lost" ? "Dropped off" : minutes(w) ? apart(w)[0].toUpperCase() + apart(w).slice(1) : HERE);
 /** The one thing worth saying of them, the fullest way first: whoever's stopped, then whoever's furthest from you. */
@@ -56,7 +58,11 @@ export function WithLine({ here, door, coming, signal = null }: { here: Beside[]
 export function WithYou({ at, on, here, door, onGo, onClose, more }: { /** The number on your television. */ at: number | null; /** "Episode 9". */ on: string; here: Beside[]; /** Your friends, as who can join you (ui/couch-door.ts). */ door: CouchDoor | null; /** Back to where somebody is; null on one clock for everybody. */ onGo: ((w: Beside) => void) | null; onClose: () => void; /** Under everybody, over the switch. */ more?: ReactNode }) {
   const me = useMe();
   const many = here.length > 3;
-  const beside = many ? here.filter((w) => w.state === "on" && !minutes(w) && !w.guest) : [];
+  // (In the order they were in as it opened: everybody's moving, and a row doesn't change places under a thumb. Whoever comes in after goes under them.)
+  const [order] = useState(() => nearest(here).map((w) => w.id));
+  const place0 = (w: Beside) => ((i) => (i < 0 ? order.length : i))(order.indexOf(w.id));
+  const rows = [...here].sort((a, b) => place0(a) - place0(b));
+  const beside = many ? rows.filter((w) => w.state === "on" && !minutes(w) && !w.guest) : [];
   const row = (w: { id: string; name: string; guest?: Beside["guest"] }, line: string, n: number | null, go?: () => void) => (
     <div key={w.id} data-person={w.name} className={`flex ${many ? "min-h-[60px]" : "min-h-[64px]"} items-center gap-3 border-t border-border px-4 first:border-t-0`}>
       {FACE(w, 40)}
@@ -103,7 +109,7 @@ export function WithYou({ at, on, here, door, onGo, onClose, more }: { /** The n
             </span>
           </div>
         )}
-        {here.filter((w) => !beside.includes(w)).map((w) => row(w, place(w), w.state === "on" && !minutes(w) ? null : w.at, onGo && w.at !== null && minutes(w) < 0 && w.state !== "lost" ? () => onGo(w) : undefined))}
+        {rows.filter((w) => !beside.includes(w)).map((w) => row(w, place(w), w.state === "on" && !minutes(w) ? null : w.at, onGo && w.at !== null && minutes(w) < 0 && w.state !== "lost" ? () => onGo(w) : undefined))}
         {!many && foot}
       </div>
     </Sheet>

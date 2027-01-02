@@ -1,20 +1,20 @@
 "use client";
 
 // The ways into a public lobby from inside the app (docs/PLAN-guests.md; the user, 2026-12-25: "As a signed in user it should be easy to find these public
-// lobbies"): no page of its own. A football game that's on stands under Home's posters whichever show you're on, first on its league's page, and first on
+// lobbies"): no page of its own. A game that's on stands under Home's posters whichever show you're on (lib/sports/lobbies.ts bandOf), first on its league's page, and first on
 // Games; each says how many are in, and a tap asks who with, the nearest first: your couch, a private room for whoever you invite (the user, 2026-12-26), or
 // everybody. The lobby or room you were just in comes before any of it (./rejoin.ts): the band and the row say Rejoin and go straight in, and on the sheet it's the first thing and the yellow one.
 // Chosen once a game: next time it goes straight in, and the way to the others is in the watch along itself (ui/here.tsx) and under who's here in
 // a room (play/room/elsewhere.tsx). With the lobbies closed there's nothing of this anywhere, nor room for it.
 //
 // Which games, their order and what's said: lib/sports/lobbies.ts. How many are in: one small answer for every game, asked for only by a page that has a
-// football game on, or about to be. A face here is never anybody's in a lobby: they're dealt, by where they stand.
+// game with one on, or about to be. A face here is never anybody's in a lobby: they're dealt, by where they stand.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Plus } from "lucide-react";
 import { BOT_FACE, dealtFace } from "@/lib/faces";
 import { SPREAD } from "@/lib/people";
-import { askRoom, chooseWith, chosenWith, couchLine, gameLine, hasLobbies, keepCouch, keepOpen, keptOpen, onNow, roomHref, worthAsking, type LobbiesNow, type OnNow, type With } from "@/lib/sports/lobbies";
+import { alwaysUp, askRoom, bandOf, chooseWith, chosenWith, couchLine, gameLine, hasLobbies, keepCouch, keepOpen, keptOpen, onNow, roomHref, worthAsking, type LobbiesNow, type OnNow, type With } from "@/lib/sports/lobbies";
 import { ON_FOR } from "@/lib/game/your-row";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { useCurrentCouch, useHome, useSetWatching, type WeekGame } from "../data";
@@ -100,7 +100,10 @@ export function useOnNow(games: readonly OnGame[], now: number, watching: readon
   const ids = on.map((x) => x.game.id);
   if (ids.join() !== up.join()) setUp(ids);
   // (Room for one only where there's one to be on: the game may be only about to begin.)
-  return { on, room: room && games.some((g) => g.moment === "on" && hasLobbies(g.league)), closed };
+  const held = (of: (g: OnGame) => boolean) => room && games.some((g) => g.moment === "on" && hasLobbies(g.league) && of(g));
+  const x = bandOf(on, { mine, back });
+  // (Its place is kept from the first for football's, and for your own team's. Another of the NBA's or the NHL's has it once it's known there's somebody in it.)
+  return { on, room: held(() => true), closed, band: { x, room: !!x || held((g) => alwaysUp(g.league) || [g.away, g.home].some((t) => mine.has(`${g.league}|${t.id}`))) } };
 }
 
 // ---------- in, by whichever door ----------
@@ -252,7 +255,7 @@ function WhoWith({ x, couch, open, onOpenChange, onChoose, onBack }: { onBack: R
   );
   const rest = ways.filter((w) => !back.some((b) => (b.open ? "all" : "room") === w.id));
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Watch along" subtitle={gameLine(`${x.game.away.name} at ${x.game.home.name}`, x.game.clock)}>
+    <Sheet open={open} onOpenChange={onOpenChange} title="Watch along" subtitle={gameLine(`${x.game.away.name} at ${x.game.home.name}`, x.game.clock, x.game.league)}>
       {back.length > 0 && (
         <div className="grid gap-1.5 pb-4">
           {back.map((b, i) => (

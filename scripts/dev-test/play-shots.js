@@ -2,11 +2,12 @@
 // ours (play-stage.js), with ESPN's own pictures of the players.
 //
 //   node scripts/dev-test/play-shots.js [--only=door,ask,...] [--w=390] [--h=844] [--out=.ui-atlas/alone/shots] [--dir=.play] [--motion=reduce] [--bare: no player has a picture]
+//     --league=basketball/nba [--event=401810157]: another sport's game, live, and its own pictures (OTHERS, below)
 //   --list: what there is. Files: <out>/<name>[-<w>][-<h>].png (390 by 844 say neither).
 // Prints words cut short or run into each other, a page that scrolls sideways, targets under 44 px and errors. No database.
 const fs = require("fs");
 const path = require("path");
-const { stage, recorded } = require("./play-stage");
+const { stage, recorded, jiti } = require("./play-stage");
 const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const [W, H] = [Number(arg("w", "390")), Number(arg("h", "844"))];
 const OUT = path.resolve(arg("out", ".ui-atlas/alone/shots"));
@@ -104,6 +105,35 @@ const FRAMES = {
   "live-signal": { stage: () => live(), run: async (s) => (await enter(s), await tap(s, "[data-mid-answer]"), await s.run(20_000), await s.signal(false), await s.run(1000)) },
   missing: { stage: () => fresh({ hash: `#${RAMS}`, before: (e) => (e.down = true) }), run: async (s) => s.run(4000) },
 };
+// ---- another sport's, live: it asks at its own breaks, and everything on the page is that sport's ----
+const LEAGUE = arg("league", null);
+const other = LEAGUE && recorded(arg("event", LEAGUE === "hockey/nhl" ? "401803462" : "401810157"), LEAGUE);
+const NFL = "football/nfl";
+const { factsOf } = jiti("../../src/play/facts.ts");
+const plays = other ? factsOf(other.event, other.summary, LEAGUE).plays : [];
+const began = plays.length ? Date.parse(plays[0].at) : 0;
+/** From this many minutes after it began, with football and the other of them on too. */
+const into = (min, o = {}) => () => {
+  const now = began + min * 60_000;
+  const beside = (e, league = NFL) => ((g) => ({ ...g, state: "live", from: Date.parse(factsOf(e, g.summary, league).plays[120].at) }))(recorded(e, league));
+  return fresh({ now, games: [{ ...other, state: "live", from: now, channel: "" }, beside(RAMS), ...(LEAGUE === "basketball/nba" ? [beside("401803462", "hockey/nhl")] : [beside("401810157", "basketball/nba")])], ...o });
+};
+const half = (plays.findIndex((p) => p.kind === "period-end" && p.period === (LEAGUE === "hockey/nhl" ? 1 : 2)) + 1 || 1) - 1;
+const mins = (i) => (Date.parse(plays[i]?.at ?? 0) - began) / 60_000;
+const mine = async (s) => (await named(s), await tap(s, `[data-game="${other.event}"]`), await s.run(3600));
+const OTHERS = {
+  door: { stage: into(20), run: async (s) => named(s) },
+  "door-all": { stage: into(20), run: async (s) => (await named(s), (await s.page.locator("[data-more-games]").count()) && (await tap(s, "[data-more-games]")), await s.run(900)) },
+  ask: { stage: into(3), run: async (s) => (await mine(s), await asked(s), await s.run(3000)) },
+  mine: { stage: into(3), run: async (s) => (await mine(s), await asked(s), await bet(s, 1, ["20"])) },
+  player: { stage: into(3), run: async (s) => (await mine(s), await on(s, (x) => x.play === "ask" && x.face, { step: 1000 })) },
+  riding: { stage: into(3), run: async (s) => (await mine(s), await on(s, (x) => x.play === "watch" && x.riding >= 2, { step: 1000 })) },
+  won: { stage: into(3), run: async (s) => (await mine(s), await on(s, (x) => x.came === "won", { step: 1000 })) },
+  lost: { stage: into(3), run: async (s) => (await mine(s), await on(s, (x) => x.came === "lost", { step: 1000 })) },
+  points: { stage: into(3), run: async (s) => (await mine(s), await on(s, (x) => x.play === "watch" && x.asks >= 5, { step: 1000 }), await tap(s, "[data-you-bar]")) },
+  rest: { stage: into(Math.max(3, mins(half) - 12)), run: async (s) => (await mine(s), await on(s, () => s.now() > Date.parse(plays[half].at) + 90_000, { step: 1000 })) },
+  end: { stage: into(mins(plays.length - 1) - 22), run: async (s) => (await mine(s), await on(s, (x) => x.play === "end", { step: 1000 }), await s.draw(1200)) },
+};
 /** The end's a page: the whole of it, a screen at a time. */
 const LONG = { end: "[data-end]", points: "dialog[open] > div:last-child" };
 
@@ -134,9 +164,9 @@ const inspect = () => {
 };
 
 (async () => {
-  if (process.argv.includes("--list")) return console.log(Object.keys(FRAMES).join(" "));
+  if (process.argv.includes("--list")) return console.log(Object.keys(LEAGUE ? OTHERS : FRAMES).join(" "));
   fs.mkdirSync(OUT, { recursive: true });
-  for (const [name, f] of Object.entries(FRAMES)) {
+  for (const [name, f] of Object.entries(LEAGUE ? OTHERS : FRAMES)) {
     if (ONLY && !ONLY.includes(name)) continue;
     const s = await (f.stage ?? fresh)();
     try {

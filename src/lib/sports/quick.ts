@@ -79,6 +79,8 @@ export interface QuickSport {
   touch: string;
   /** A number that's climbing to where it has to get, for a sport that asks for one of those this way. */
   standing?: (a: QuickAsk, plays: Play[]) => { now: number; to: number; unit: string } | null;
+  /** A score's seldom enough that one by itself changes what's likely of anything it asks for longer than a few minutes. */
+  swings?: boolean;
   /** Whether a play's a break one's asked at; football's are call-prompt.ts's (breakAt). */
   breaks?: (plays: Play[], i: number) => boolean;
   /** The play that settled one, in a word or two: "Halftime", "4:32". Football's: new/sports/midgame/fact.ts. */

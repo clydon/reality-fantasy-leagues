@@ -133,6 +133,10 @@ async function main() {
       await look(p, `people-${n}`);
       await tap("[data-watch-head] [data-who]", 700);
       await look(p, `people-${n}-who`);
+      if (wants(`people-${n}-who`)) {
+        const far = (await p.locator("[role=dialog] [data-person-where]").allInnerTexts()).slice(1).map((t) => Number(/(\d+) min/.exec(t)?.[1] ?? NaN)).filter((x) => x);
+        ok(far.every((x, i) => !i || x >= far[i - 1]), `${n} with him: nearest first`, far);
+      }
       await p.keyboard.press("Escape");
       await p.waitForTimeout(600);
       await tap("[data-pause]", 900);

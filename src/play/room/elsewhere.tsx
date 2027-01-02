@@ -5,13 +5,13 @@
 import { ChevronRight, KeyRound, Sofa, Users, type LucideIcon } from "lucide-react";
 import { askRoom, chooseWith, keptCouch, keptOpen, roomHref, type With } from "../../lib/sports/lobbies";
 import { useHere } from "../here";
-import { LEAGUE } from "../sports";
+import { useLeague } from "../league";
 
 export function Elsewhere({ event, at, onGo }: { event: string; /** Which this one is. */ at: "room" | "all"; /** Out of this one, before the other's opened. */ onGo: () => void }) {
-  const here = useHere();
+  const [here, league] = [useHere(), useLeague()];
   if (!here) return null;
   const ways: [With, LucideIcon, string, string, string, boolean][] = [
-    ["couch", Sofa, "Your couch", "Your watch along together", `/league/${LEAGUE}/schedule?page=live&league=${encodeURIComponent(LEAGUE)}&event=${event}`, keptCouch()],
+    ["couch", Sofa, "Your couch", "Your watch along together", `/league/${league}/schedule?page=live&league=${encodeURIComponent(league)}&event=${event}`, keptCouch()],
     ["room", KeyRound, "Private room", "Only who you invite", roomHref(event), at !== "room"],
     ["all", Users, "Public", "Anybody can come in", `/play#join-${event}`, at !== "all" && keptOpen()],
   ];

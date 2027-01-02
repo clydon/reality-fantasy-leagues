@@ -33,7 +33,7 @@ const online = (fn: () => void) => {
   };
 };
 
-export function StartThis({ base, event, game, none, me, here, onMe, onAgain, onRoom, onDoor, onAnother, onAlone }: { base: string; event: string; /** The game, as ESPN has it; null while it's being asked. */ game: GameOn | null; /** ESPN's list is here and it isn't on it. */ none: boolean; me: Me | null; /** Signed in: who they are is known. */ here: boolean; onMe: (m: Me) => void; /** Ask ESPN again. */ onAgain: () => void; onRoom: (code: string) => void; onDoor: () => void; /** A room for another game. */ onAnother: () => void; onAlone: (event: string) => void }) {
+export function StartThis({ base, event, game, none, me, here, onMe, onAgain, onRoom, onDoor, onAnother, onAlone }: { base: string; event: string; /** The game, as ESPN has it; null while it's being asked. */ game: GameOn | null; /** ESPN's list is here and it isn't on it. */ none: boolean; me: Me | null; /** Signed in: who they are is known. */ here: boolean; onMe: (m: Me) => void; /** Ask ESPN again. */ onAgain: () => void; onRoom: (code: string) => void; onDoor: () => void; /** A room for another game. */ onAnother: () => void; onAlone: (game: GameOn) => void }) {
   /** Finding the one there is; waiting for their tap; or theirs is in, and it opens as soon as the game's known. */
   const [at, setAt] = useState<"finding" | "asking" | "opening">("finding");
   const [why, setWhy] = useState<Why | null>(null);
@@ -105,7 +105,7 @@ export function StartThis({ base, event, game, none, me, here, onMe, onAgain, on
   if (why) {
     const [title, line] = WHY[why];
     const again = why === "signal" || why === "wait";
-    return <Page teams={game?.teams} title={title} line={line} {...(again && { act: "Try again", onAct: () => (at === "finding" ? void find() : start()) })} more={!again && game && <Bar data="audience" title="Play on your own" line="The same questions, against four bots" onClick={() => onAlone(game.event)} end={end} />} onDoor={onDoor} />;
+    return <Page teams={game?.teams} title={title} line={line} {...(again && { act: "Try again", onAct: () => (at === "finding" ? void find() : start()) })} more={!again && game && <Bar data="audience" title="Play on your own" line="The same questions, against four bots" onClick={() => onAlone(game)} end={end} />} onDoor={onDoor} />;
   }
   if (!game && dark) return <Page title={WHY.signal[0]} line={WHY.signal[1]} act="Try again" onAct={onAgain} onDoor={onDoor} />;
   if (none && at !== "finding") return <Page title="That one isn’t on" line="It’s over, or it isn’t today’s." act="Pick another game" onAct={onAnother} onDoor={onDoor} />;

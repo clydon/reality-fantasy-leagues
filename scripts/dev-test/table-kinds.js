@@ -1,5 +1,7 @@
 // Dev-only: the table (src/new/sports/midgame/table.tsx) with every kind of question on it, side by side: no server, no database, no room (lab-static.js bundles src/new/dev/table-lab).
 //   node scripts/dev-test/table-kinds.js [--only=win,off,four] [--width=412] [--tight] [--out=.ui-atlas/table-lab/kinds.png]
+//   --sides="you,4,1;two,2,3;none,3,0;you,7,5;you,55,44" --only=players: one question with that many on each side of it, shut, a row a width (--widths=390,360), and what stands on a player's picture or runs
+//     past its own side. [--bots=3] [--bare] (src/new/dev/table-lab/lab.tsx says what each is)
 //   --slow=6: no pictures; the processor slowed that much, and what a frame took while each was being told
 // A row a kind: asked, answered, shut, then told at 0.7, 1.15, 1.95, 2.3 and 4 seconds. Says what's cut off or on top of what.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
@@ -37,6 +39,43 @@ const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.
       console.log(`${i}, being told, slowed ${slow} times: ${x.length} frames; 95 in 100 under ${x[Math.floor(x.length * 0.95)].toFixed(1)} ms, 99 under ${x[Math.floor(x.length * 0.99)].toFixed(1)}, longest ${x.at(-1).toFixed(0)} (ms, and when: ${(await page.evaluate(() => window.__long)).join(", ")})`);
     }
     process.exit(0);
+  }
+  const sides = arg("sides", "");
+  if (sides) {
+    const widths = arg("widths", "390,360").split(",").map(Number);
+    const more = `${arg("bots", "") && `&bots=${arg("bots", "")}`}${args.includes("--bare") ? "&bare=1" : ""}`;
+    let wrong = 0;
+    const tiles = [];
+    for (const [y, w] of widths.entries()) for (const [x, on] of sides.split(";").entries()) {
+      await page.setViewportSize({ width: w, height: 420 });
+      await page.goto(`${s.url}?i=${only[0]}&p=${arg("p", "closed")}&on=${on}${more}${w < 375 && !args.includes("--roomy") ? "&tight=1" : tight}`, { waitUntil: "networkidle" });
+      await page.waitForTimeout(700);
+      const bad = await page.evaluate(() => {
+        const out = [];
+        for (const side of document.querySelectorAll("[data-table-side]")) {
+          const photo = side.querySelector("button img, [data-shirt]")?.getBoundingClientRect();
+          const end = side.getBoundingClientRect();
+          const all = [...side.querySelectorAll("[data-chip-of], [data-chip-you], [data-side-count], [data-side-who]")].map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width);
+          for (const [e, r] of all) {
+            const what = `${side.dataset.tableSide}: ${e.dataset.chipOf ? `${e.dataset.chipOf}'s chip` : e.hasAttribute("data-chip-you") ? "yours" : `"${e.textContent}"`}`;
+            if (photo && r.right > photo.left + 0.5) out.push(`${what} is ${Math.round(r.right - photo.left)} px over the picture`);
+            if (r.right > end.right + 0.5 || r.left < end.left - 0.5) out.push(`${what} is past its side`);
+          }
+          const [who, mine] = [side.querySelector("[data-side-who]"), side.querySelector("[data-chip-you]")].map((e) => e?.getBoundingClientRect());
+          if (who && mine && who.bottom > mine.top && who.right > mine.left + 0.5) out.push(`${side.dataset.tableSide}: the words are ${Math.round(who.right - mine.left)} px under yours`);
+        }
+        return out;
+      });
+      wrong += bad.length;
+      console.log(`${w}, ${on}: ${bad.length ? bad.join("; ") : "nothing on the picture, nothing past its side"}`);
+      tiles.push({ input: await page.screenshot(), left: Math.round(x * (Math.max(...widths) + 8) * 1.5), top: Math.round(y * 428 * 1.5) });
+    }
+    const out = path.resolve(arg("out", path.join(lab.base, "sides.png")));
+    await sharp({ create: { width: Math.round(sides.split(";").length * (Math.max(...widths) + 8) * 1.5), height: Math.round(widths.length * 428 * 1.5), channels: 3, background: "#5a6478" } }).composite(tiles).png().toFile(out);
+    console.log(out);
+    await browser.close();
+    await s.close();
+    process.exit(wrong ? 1 : 0);
   }
   const rows = [];
   for (const i of only) {

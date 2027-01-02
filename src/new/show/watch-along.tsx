@@ -2147,7 +2147,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           <Head
             title={title}
             by={by}
-            time={preAir ? outWords : counting ? String(Math.ceil((clock.since! - now) / 1000)) : mode === "live" ? `${Math.floor(clockPos / 60_000)} min in` : runtimeText(clockPos)}
+            time={preAir ? (daysOff ? "" : outWords) : counting ? String(Math.ceil((clock.since! - now) / 1000)) : mode === "live" ? `${Math.floor(clockPos / 60_000)} min in` : runtimeText(clockPos)}
             over={mode === "live" && !counting ? <b data-live-plate className="wl-down bg-live">Live</b> : null}
             far={phase === "on" && !counting ? Math.min(1, clockPos / end) : null}
             marks={shown.filter((r) => !r.covered).map((r) => Math.min(1, r.at / end))}

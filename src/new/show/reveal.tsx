@@ -75,7 +75,7 @@ import { useSay } from "./say";
 // The design round's step 4 (docs/design-round/step4-episodes-spec.md, "The reveal, beat by beat"): it opens on the show's art,
 // "Last time on" the show, with every game it covers named before the first result; the couch's GIFs are a beat only once
 // someone has added one (else the end offers yours); each game is a beat of its own, a lineup drawn as signed bars on one scale;
-// the end has one yellow, the next thing to do (reveal-end.tsx). A game at your own pace plays the same screen (PaceRevealScreen), from its catch-up reveal.
+// the end has one yellow, back to the show, or the move that's due before it (reveal-end.tsx). A game at your own pace plays the same screen (PaceRevealScreen), from its catch-up reveal.
 //
 // Several in turn (the user, 2026-12-22, catching up on Below Deck: "it'd make more sense to tap thru instead of tapping the button to get
 // to the next episode"): one story a tap at a time. The tap after an episode's last slide opens the next one's title card, a tap at the
@@ -578,6 +578,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onPlace, onClose }: 
                       ? { label: `Reveal ${epName(show.words, r.next!, "long")}`, data: { "data-reveal-next": r.next! }, go: () => setNextAsk(true) }
                       : null
                 }
+                going={goesOn}
                 gif={show.readOnly ? null : <EpisodeGifButton target={gifTarget} />}
                 onShare={games && !quiet ? () => setSharing(true) : null}
                 // (A watcher's, between two of a run: Skip all, at the top, is the way out.)
@@ -746,6 +747,8 @@ function Beats({
   // "Your night" before the games' own slides, with two of them or more (a sport's week has its own order). At a season's end each game's
   // winner slide says how it ended and the last one adds them up, so it's there only while some game goes on.
   const over = new Set(podiums.map((p) => p.leagueId));
+  // (With more than one of them, one nobody scored in is a row at the end and no page of its own.)
+  const winners = podiums.length > 1 ? podiums.filter((p) => !p.none) : podiums;
   const slides = !r || !hasSlides(r) ? [] : r.slides!.filter((s) => !nightIds.has(s.leagueId) && !open.includes(s.leagueId) && (s.table || s.lineup || s.game));
   const asked = (r?.slides ?? []).filter((s) => open.includes(s.leagueId) && saidOn(s).length > 0);
   const lines = league ? [] : nightLines(slides);
@@ -786,7 +789,7 @@ function Beats({
       ? [
           ...(nights.length ? [{ key: "nights", node: <NightBeat r={{ ...r, nights }} episode={episodeName} /> }] : []),
           ...turns,
-          ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
+          ...winners.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
           ...(inAll.length ? [{ key: "together", node: <YourNight run lines={inAll} title={`Episodes ${together!.from} to ${n}`} onOpen={null} /> }] : []),
           ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} ended={podiums[0].ep(n)} all={allGames} /> }] : []),
           ...asked.map((s) => ({ key: `asked-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} open /> })),
@@ -806,7 +809,7 @@ function Beats({
               }),
               ...onceEach(r.predictions).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // Games that end here: a winner's slide a game (every kind), then all of them in one when there's more than one.
-              ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
+              ...winners.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
               ...(inAll.length ? [{ key: "together", node: <YourNight run lines={inAll} title={`Episodes ${together!.from} to ${n}`} onOpen={null} /> }] : []),
               ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} ended={podiums[0].ep(n)} all={allGames} /> }] : []),
               ...asked.map((s) => ({ key: `asked-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} open /> })),

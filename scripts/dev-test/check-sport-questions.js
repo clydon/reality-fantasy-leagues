@@ -10,11 +10,14 @@
 //           longest one of the second half, or one of a kind (--kind=race; football's own is --kind=pair)
 //   look    only pictures, live, at moments of the game (--at=01:18:46,02:10:11, the recording's own clock in UTC): a page from before there were questions, or a league that has none (--none: and that
 //           nothing asks, nothing's read for it and there's no switch)
+//   tape    a game recorded while it was on (--tape=<record-espn-live.js's folder>), every answer of ESPN's at the moment it was really given, a minute or three after each play: alex live, answering each as it
+//           comes up; riley, who opens the game just before the play that shuts one's really run, waits to see it and answers then, before ESPN's said so. His comes back to him and says so, nothing of his is
+//           ever won or lost, and how one came out never lands on top of the next one, however late it's heard, and is always told
 //   again   the page opened again with a question up: back with what's left of its time, and yours on it if you'd answered; one that was put away isn't (src/new/sports/midgame/still-up.ts)
 //   top     the two sides, their scores and the clock over the game, live and this far behind (--late=12,101, minutes), early on and at the end of it: nothing cut off, nothing touching
 //
 //   BASE=http://localhost:3086 node scripts/dev-test/check-sport-questions.js --game=<a kept summary, .json or .json.gz> --averages=<{ athlete: { GP, PTS, ... } }, the season's totals>
-//        [--sport=nba] [--only=whole,pick,sizes,again] [--out=<dir>] [--width=412,390,360] [--people=2,6,12] [--height=844] [--behind=20] [--calls=1,2: whole, only these] [--at=] [--none] [--late=12,101] [--bare: no player has a picture]
+//        [--sport=nba] [--only=whole,pick,sizes,again,tape] [--out=<dir>] [--width=412,390,360] [--people=2,6,12] [--height=844] [--behind=20] [--calls=1,2: whole, only these] [--at=] [--none] [--late=12,101] [--bare: no player has a picture]
 // Without --game: the fixture's own recording of the sport. Needs the dev server (BASE) running this checkout and the local database. Rows are the fixture's own, and zt-nd-many- people; removed after.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -50,7 +53,8 @@ const BARE = args.includes("--bare");
 const KIND = arg("kind", "");
 const BASE = process.env.BASE || "http://localhost:3000";
 const readJson = (f) => JSON.parse(/\.gz$/.test(f) ? zlib.gunzipSync(fs.readFileSync(f)) : fs.readFileSync(f, "utf8"));
-const GAME = arg("game", "") ? readJson(arg("game", "")) : null;
+const TAPE = arg("tape", "") ? require("./espn-tape").tapeOf(arg("tape", "")) : null;
+const GAME = arg("game", "") ? readJson(arg("game", "")) : TAPE ? structuredClone(TAPE.last()) : null;
 const AVERAGES = arg("averages", "") ? readJson(arg("averages", "")) : null;
 if (GAME) {
   GAME._recorded ??= { event: String(GAME.header.id) };
@@ -130,6 +134,8 @@ async function watch(b, w, at = null, said = false) {
   // (A picture, to have our address with none of our code. offline.html asks for itself again after a second, and on a slow moment that went over the page that was next.)
   await to(`${BASE}/icons/icon-192.png`);
   const clock = at == null ? null : { mode: "synced", at, wall: nowIn(w), running: true };
+  // (A phone that hasn't been anywhere yet had no address to keep the game's clock under: it'd open the game with the clock it was made with.)
+  if (w.skew != null) await p.evaluate((k) => localStorage.setItem("zt-skew", String(k)), w.skew);
   const known = clock && said && p.waitForResponse((r) => /\/api\/sports\/places$/.test(r.url()) && r.request().method() === "POST", { timeout: 60000 }).catch(() => null);
   await p.evaluate(([k, c]) => (c ? localStorage.setItem(k, JSON.stringify(c)) : localStorage.removeItem(k)), [`gys-sport-clock:${w.league}:${w.event}`, clock]);
   await to(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`);
@@ -194,7 +200,7 @@ async function planOf(w, reader) {
     const off = offIn(c, plays, input, w.league);
     return { ...x, view: viewOf(x.make, x.at, plays, sides, people, w.league), shuts: shutsAt(c, plays, w.league) ?? w.last, settled: off ? { at: off.at, answer: "off" } : { at: end.at ?? w.last, answer: end.answer } };
   });
-  return { plan, plays, sides, people };
+  return { plan, plays, sides, people, input };
 }
 
 /** (From before it begins: what our server's had of a game stays had, and a phone would open on plays from later.) */
@@ -615,6 +621,168 @@ const touching = (p) =>
     }
     return { wrong: [...new Set(wrong)], says: `${scores.map((x) => x.textContent).join("-")} ${small.textContent.trim()}` };
   });
+/** The same, as a phone that was live had it: what it could know at each answer of ESPN's, and when it was told (`heard`, `shutHeard`, `cameHeard`). */
+function tapePlan(w, input) {
+  const sport = sportOf(w.league);
+  const plan = new Map();
+  let had = "";
+  for (const at of TAPE.times) {
+    const s = TAPE.at(at);
+    const plays = sport.timeline(s).filter((x) => !x.final);
+    const now = plays.map((p) => `${p.id}${p.at}${p.text}`).join();
+    if (now === had) continue;
+    const then = { ...input, plays, people: Object.values(sport.readBox(s).people) };
+    for (const q of questionsOf(then)) if (!plan.has(q.id)) plan.set(q.id, { ...q, heard: at, first: !had, view: viewOf(q.make, q.at, plays, input.sides, Object.fromEntries(then.people.map((p) => [p.id, p])), w.league) });
+    for (const q of plan.values()) {
+      const c = { play: q.id, at: q.at, make: q.make };
+      const shuts = shutsAt(c, plays, w.league);
+      if (shuts != null && q.shutHeard == null) Object.assign(q, { shuts, shutHeard: at });
+      const off = offIn(c, plays, then, w.league);
+      const end = off ? { at: off.at, answer: "off" } : standingOf(q.make, plays, false);
+      if (end.answer != null && q.cameHeard == null) Object.assign(q, { settled: end, cameHeard: at });
+    }
+    had = now;
+  }
+  return [...plan.values()].filter((q) => !q.first).sort((a, b) => a.heard - b.heard);
+}
+async function taped() {
+  console.log(`\n== as it was told: ${TAPE.times.length} answers of ESPN's, ${t2(TAPE.from)} to ${t2(TAPE.to)}`);
+  await game({ from: TAPE.from, tape: TAPE.at }, async (w, { input }) => {
+    const plan = tapePlan(w, input).filter((_, n) => !CALLS.length || CALLS.includes(n + 1));
+    // (The others go from moment to moment with it stopped. Here what ESPN says next comes when it came.)
+    w.replay.resume();
+    // (Before a page is opened: it tells what came in while it was watched by when it was, and opened by the real clock that was never.)
+    await toMoment(w, TAPE.from);
+    const keyOf = (x) => `a:${x.id}`;
+    const s = (ms) => `${Math.round(ms / 1000)} s`;
+    const wrong = [];
+    const [alex, riley] = [await phone("alex", w), await phone("riley", w)];
+    // Everything that's ever up on alex's phone, in the order it was, by its own clock.
+    await alex.page.addInitScript(() => {
+      window.__up = [];
+      setInterval(() => {
+        const ask = document.querySelector("[data-mid-ask]");
+        const came = document.querySelector("[data-mid-result]");
+        const now = came ? { came: came.textContent.replace(/\s+/g, " ").trim() } : ask ? { key: ask.dataset.midAsk, phase: ask.dataset.midPhase } : null;
+        const last = window.__up.at(-1);
+        if (JSON.stringify(last?.what ?? null) !== JSON.stringify(now)) window.__up.push({ t: Date.now(), what: now });
+      }, 100);
+    });
+    const lastUp = async () => (await alex.page.evaluate(() => window.__up.slice(-5))).map((u) => `${t2(u.t)} ${u.what ? (u.what.came?.slice(0, 50) ?? `${u.what.key} ${u.what.phase}`) : "nothing"}`).join(" | ");
+    const away = (b) => b.page.goto(`${BASE}/icons/icon-192.png`).catch(() => {});
+    const bank = (b) => b.page.locator("[data-mid-bank]").first().getAttribute("data-mid-bank", { timeout: 15000 }).catch(() => null);
+    await watch(alex, w);
+    /** An answer given once the play had been run, and before anybody here had heard of it: back once it's heard of, and it says so. */
+    const ups = [];
+    const gaveBack = async (b, x, nn, tapped, was) => {
+      seen.late++;
+      await toMoment(w, x.shutHeard + 500);
+      await b.page.waitForTimeout(14_000);
+      // (Another's result may be up over the field's row: past it. The list says it of each.)
+      await goes(b.page, "[data-mid-result]", 15_000);
+      await b.page.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 4000 }).catch(() => {});
+      await b.page.locator('[data-wa-door="calls"]').first().click({ timeout: 4000 }).catch(() => {});
+      const own = `[data-call-here="${keyOf(x)}"]`;
+      await there(b.page, own, 5000);
+      const row = await text(b.page, own);
+      const now = await bank(b);
+      if (/Too late to count/.test(row) && / back\b/.test(row)) seen.back++;
+      else wrong.push(`${b.who} answered ${nn} ${s(tapped - x.shuts)} after the play was run: ${was} before, ${now} after, and it says "${row.slice(0, 160)}"`);
+      console.log(`     ${nn} ${b.who} answered ${s(tapped - x.shuts)} after the play was run; once it was heard: ${row.slice(0, 120)}  (${was} before, ${now} after)`);
+      await shot(b.page, `tape-${nn}-${b.who}-back`);
+      // (The list's over the questions till it's closed, and this is its page opened again.)
+      if (b === alex) ups.push(...(await alex.page.evaluate(() => window.__up)));
+      await watch(b, w);
+    };
+    const visits = plan
+      .flatMap((x, n) => {
+        const up = Math.max(x.heard, x.at + 8_000);
+        // (To be up on a phone that's just opened as the play's run, and the play not heard of yet: and it's a minute and a half after the whistle that whoever's just come is asked.)
+        const late = x.shuts != null && x.shuts > up + 20_000 && x.shutHeard > x.shuts + 15_000 && x.shuts - 40_000 < x.until - 10_000;
+        return [
+          { k: "ask", at: up, x, n },
+          ...(late ? [{ k: "late", at: Math.max(up + 6_000, x.shuts - 40_000), x, n }] : []),
+          ...(x.cameHeard != null ? [{ k: "told", at: x.cameHeard, x, n }] : []),
+        ];
+      })
+      .sort((a, b) => a.at - b.at);
+    const seen = { asked: 0, told: 0, late: 0, back: 0 };
+    const answered = new Set();
+    for (const { k, at, x, n } of visits) {
+      const nn = String(n + 1).padStart(2, "0");
+      // (A question's up for its minute by the page's own timers, which don't go on with the clock: a result heard after a jump over that minute would be as old as the jump by the time it's gone.)
+      await goes(alex.page, ASK, Math.max(1, Math.min(65_000, at - 2_000 - nowIn(w))));
+      if (k === "ask") {
+        await toMoment(w, at - 2_000);
+        // (How the one before came out goes first, a phone asks ESPN every five seconds, and the app gives a break eight. One at an intermission's end is timed from the period's last play as late as it came.)
+        if (!(await there(alex.page, `${ASK}[data-mid-ask="${keyOf(x)}"][data-mid-phase="ask"]`, x.at > x.heard ? 180_000 : 60_000).catch(() => false))) {
+          wrong.push(`alex wasn't asked ${nn} (${t2(nowIn(w))}, ${await alex.page.evaluate(() => document.querySelector("[data-sport-top]")?.innerText.replace(/\s+/g, " ").slice(0, 80))})`);
+          await shot(alex.page, `tape-${nn}-unasked`);
+          continue;
+        }
+        seen.asked++;
+        console.log(`  ${nn} ${t2(x.at)} ${x.view.lead}. ${x.view.ask}  heard ${s(x.heard - x.at)} after the whistle, up ${s(nowIn(w) - at)} after that; ${x.shuts ? `the play that shuts it was run ${s(x.shuts - at)} after it came up, and heard ${s(x.shutHeard - x.shuts)} after that` : "never shut"}`);
+        const was = await bank(alex);
+        const tapped = await alex.page.locator(`${ASK} [data-mid-answer]`).nth(n % 2).click({ timeout: 4000 }).then(() => nowIn(w), (e) => (wrong.push(`alex couldn't tap at ${nn}: ${e.message.split("\n")[0]}`), null));
+        if (tapped == null) console.log(`     ${nn} no tap landed by ${t2(nowIn(w))}; last up ${await lastUp()}`);
+        await alex.page.waitForTimeout(3600);
+        await shot(alex.page, `tape-${nn}-alex`);
+        // Up once the next play had been run already, ESPN being as late as it is.
+        if (tapped != null && x.shuts != null && tapped > x.shuts) await gaveBack(alex, x, nn, tapped, was);
+        else if (tapped != null) answered.add(x.id);
+      } else if (k === "late") {
+        await toMoment(w, at);
+        await watch(riley, w);
+        if (!(await there(riley.page, UP, 30000))) {
+          if (nowIn(w) < x.shutHeard) wrong.push(`riley, who'd opened it with ${nn} still open, wasn't asked it (${t2(nowIn(w))}, "${await text(riley.page, '[data-wa-chip="calls"]')}", open till ${t2(x.until)})`), await shot(riley.page, `tape-${nn}-riley-unasked`);
+          await away(riley);
+          continue;
+        }
+        const was = await bank(riley);
+        await toMoment(w, x.shuts + 500);
+        // (The page's own clock ticks once a second: a tap any sooner after a jump goes in as from before it. Our server, on today's clock here, can't put that right as it does live.)
+        await riley.page.waitForTimeout(2_000);
+        const can = nowIn(w) < x.shutHeard && (await riley.page.locator(UP).count());
+        if (can) {
+          await riley.page.locator(`${ASK} [data-mid-answer]`).first().click({ timeout: 4000 });
+          const tapped = nowIn(w);
+          await riley.page.waitForTimeout(3600);
+          await shot(riley.page, `tape-${nn}-riley-late`);
+          await gaveBack(riley, x, nn, tapped, was);
+        }
+        await away(riley);
+      } else if (answered.has(x.id)) {
+        // (There for a while before it's heard: a clock that jumps is a phone that's been put away, and somebody who's just back isn't told of a play that's old by then.)
+        await toMoment(w, at - 45_000);
+        // (With a question up it waits till that one's been answered or its minute's gone.)
+        if (await there(alex.page, "[data-mid-result]", 135_000)) {
+          seen.told++;
+          await alex.page.waitForTimeout(500);
+          console.log(`     ${nn} told ${s(nowIn(w) - x.settled.at)} after the play: ${await text(alex.page, "[data-mid-result]")}`);
+          await shot(alex.page, `tape-${nn}-told`);
+          await goes(alex.page, "[data-mid-result]", 9000);
+        } else {
+          wrong.push(`alex wasn't told how ${nn} came out`);
+          console.log(`     ${nn} never told: known at ${t2(x.settled.at)}, heard ${t2(x.cameHeard)}, looked for from ${t2(at - 45_000)}; last up ${await lastUp()}`);
+          await shot(alex.page, `tape-${nn}-untold`);
+        }
+      }
+    }
+    // A result that took the place of a question that could still be answered.
+    const up = [...ups, ...(await alex.page.evaluate(() => window.__up))];
+    for (const [i, u] of up.entries()) {
+      const from = up[i - 1];
+      if (!u.what?.came || from?.what?.phase !== "ask") continue;
+      const x = plan.find((q) => keyOf(q) === from.what.key);
+      const since = up.slice(0, i).find((y) => y.what?.key === from.what.key)?.t ?? from.t;
+      if (u.t - since < 58_000 && !(x?.shutHeard <= u.t)) wrong.push(`"${u.what.came.slice(0, 60)}" came up over ${x?.view.lead ?? from.what.key}, ${s(u.t - since)} after it was asked`);
+    }
+    ok(seen.asked >= 1, `${seen.asked} of ${plan.length} asked, ${seen.told} told`);
+    ok(seen.late === seen.back, `${seen.late} answered after the play was run and before anybody here had heard of it, ${seen.back} given back and told so`);
+    ok(!wrong.length, "asked when it was heard of, told when it was heard of, and nothing over a question", [...new Set(wrong)].join(" | "));
+  });
+}
+
 async function top() {
   console.log("\n== the top of it, live and behind");
   await game({}, async (w) => {
@@ -644,6 +812,7 @@ async function top() {
     if (ONLY.includes("whole")) await whole();
     if (ONLY.includes("pick")) await pick();
     if (ONLY.includes("again")) await again();
+    if (ONLY.includes("tape")) await taped();
     if (ONLY.includes("sizes")) await sizes();
   } catch (e) {
     failed++;

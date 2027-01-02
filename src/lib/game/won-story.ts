@@ -156,7 +156,7 @@ function stagedTotals(g: GameView, all: GameView[]): { totals: Record<string, nu
   return g.table.every((r) => near(totals[r.playerId].at(-1) ?? 0, r.total)) ? { totals, floor: 0, episodes } : null;
 }
 
-/** Who held the secret role and what it paid: "Riley was the Traitor · it paid 14 points". */
+/** Who held the secret role and what it paid: "Riley was the Traitor · it paid 14 points", "You and Ada were the Traitors · it paid 10 points each". */
 function secretOf(g: GameView): Turn | null {
   const held = (g.roles?.holders ?? []).flatMap((h) => {
     const r = g.table.find((x) => x.playerId === h.playerId);
@@ -164,7 +164,8 @@ function secretOf(g: GameView): Turn | null {
   });
   if (!g.roles || !held.length) return null;
   const many = held.length > 1;
-  const paid = held.every((h) => h.points === 0) ? "nothing" : `${and(held.map((h) => String(h.points)))} ${!many && held[0].points === 1 ? "point" : "points"}`;
+  const same = held.every((h) => h.points === held[0].points), one = held[0].points;
+  const paid = same && !one ? "nothing" : same ? `${one} ${one === 1 ? "point" : "points"}${many ? " each" : ""}` : `${and(held.map((h) => String(h.points)))} points`;
   return { words: `${and(held.map((h) => h.name))} ${many || held[0].you ? "were" : "was"} the ${g.roles.name}${many ? "s" : ""} · it paid ${paid}`, who: held.map((h) => h.id) };
 }
 

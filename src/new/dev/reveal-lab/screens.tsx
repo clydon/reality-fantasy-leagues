@@ -8,12 +8,11 @@ import { Btn } from "../../ui/parts";
 import { NightPages } from "../../show/night/night";
 import { RevealEnd } from "../../show/reveal-end";
 
-/** The end: what you can do from here. Watch is the one yellow button when there's an episode to watch; a move that's due comes first. Back is the quiet way
- *  out, in plain words, and a button only when there's nothing else to go on to. */
+/** The end: what you can do from here. Back to the show is the one yellow button; a move that's due comes first, and Back is plain words under it then. */
 export function End({ name, watch, move, onBack }: { name: string; watch: string | null; move?: string | null; onBack?: () => void }) {
   const none = () => {};
   return (
-    <div className={`flex flex-none flex-col gap-2.5 bg-background px-4 pt-3 ${watch || move ? "pb-2" : "pb-4"}`} data-end>
+    <div className={`flex flex-none flex-col gap-2.5 bg-background px-4 pt-3 ${move ? "pb-2" : "pb-4"}`} data-end>
       <RevealEnd
         move={move ? { label: move, go: none } : null}
         watch={watch ? { label: `Watch ${watch}`, go: none, data: { "data-watch": "" } } : null}

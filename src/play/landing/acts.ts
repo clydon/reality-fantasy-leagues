@@ -67,13 +67,13 @@ export const SHOWS: ShowAct[] = [
  *  nothing's scored: a show live has no scoring by itself. */
 export const SHOW_MOMENTS: Moment[] = [{ state: 0, ms: 900 }, { state: 1, ms: 1600 }, { state: 2, ms: 1200 }, { state: 3, ms: 1500 }, { state: 3, ms: 420, tap: true }, { state: 4, ms: 1500 }, { state: 5, ms: 1200 }, { state: 6, ms: 1500 }];
 
-/** Every sport there is, in the order people here care: what there is to do with it, said plainly, and where. The NFL's is on this page; the rest is the app's, with your couch.
+/** Every sport there is, in the order people here care: what there is to do with it, said plainly, and where. The NFL's is on this page, and so are the NBA's and the NHL's rooms; the rest is the app's, with your couch.
  *  Only what Start a game has for it today (src/lib/game/start-gallery/sports.json, nothing marked coming). */
 export const SPORTS: { key: string; surface: Surface; name: string; more?: string; has: string; colour: string; /** Its page in the app. */ to: string | null }[] = [
   { key: "nfl", surface: "football", name: "NFL", has: "Party rooms, live calls, pick’em, fantasy, squares", colour: "#2f7d3a", to: null },
-  { key: "nba", surface: "basketball", name: "NBA", has: "Pick’em, fantasy, watch along", colour: "#b5611f", to: "basketball/nba" },
+  { key: "nba", surface: "basketball", name: "NBA", has: "Party rooms, live calls, pick’em, fantasy", colour: "#b5611f", to: "basketball/nba" },
   { key: "mlb", surface: "baseball", name: "MLB", has: "Pick’em, fantasy, home run pool", colour: "#2b7a57", to: "baseball/mlb" },
-  { key: "nhl", surface: "hockey", name: "NHL", has: "Pick’em, fantasy, watch along", colour: "#2f7fb0", to: "hockey/nhl" },
+  { key: "nhl", surface: "hockey", name: "NHL", has: "Party rooms, live calls, pick’em, fantasy", colour: "#2f7fb0", to: "hockey/nhl" },
   { key: "cfb", surface: "football", name: "College football", has: "Pick’em, confidence pool", colour: "#7d2f45", to: "football/college-football" },
   { key: "cbb", surface: "basketball", name: "College hoops", has: "Pick’em, squares", colour: "#34519c", to: "basketball/mens-college-basketball" },
   { key: "soccer", surface: "soccer", name: "Soccer", more: "Premier League, MLS", has: "Pick’em, fantasy", colour: "#167a6b", to: "soccer/eng.1" },

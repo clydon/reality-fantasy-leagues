@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { ShirtsContext, shirtsOf } from "../../new/sports/midgame/parts";
-import { CROWD, type No, type Who } from "../../../rooms/src/protocol";
+import { CROWD, type GameOn, type No, type Who } from "../../../rooms/src/protocol";
 import { reachedAt } from "../../lib/sports/moment-read";
 import { forgetWith } from "../../lib/sports/lobbies";
 import { subredditOf } from "../../lib/sports/subreddits";
@@ -42,6 +42,8 @@ import { CouchLine, usePartyGames } from "./couch-line";
 import { BehindSheet, CameIn, Column, Goodnight, HostBar, NightSheet, type Tab } from "./night";
 import { scoredOf } from "./quiz";
 import { isBot } from "../computers";
+import { LeagueContext } from "../league";
+import { isFootball, NFL } from "../sports";
 import { saidBy } from "../record";
 import { AskerCard, Everyone, isIn, Person, seenOf, VoteCard, type NightOf, type Room } from "./people";
 import { useRoom } from "./use-room";
@@ -69,7 +71,7 @@ const WONT: Partial<Record<No, string>> = {
 };
 const NAMES: Partial<Record<No, string>> = { "name-taken": "Somebody has that name", "name-host": "That’s too close to the host’s name", "name-word": "Try another name" };
 
-export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onParty, onLetters, was: prior }: { /** A public lobby's own letters, once it's said them. */ onLetters?: (letters: string) => void; /** The other room of this game they were in till they opened this one's letters: its letters, and the way back. */ was?: { letters?: string; go: () => void; stay: () => void } | null; /** A public lobby that's over: another's found, and true if it is. */ onGone?: () => boolean; /** To a party of their own. */ onParty?: () => void; base: string; code: string; me: Me | null; onMe: (m: Me) => void; /** Back to the door. `left`: with these letters still in it, so a tap is back in. */ onDoor: (left?: string) => void; /** The room's game, played without it. */ onAlone: (event: string, mode: "live" | "back") => void }) {
+export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onParty, onLetters, was: prior }: { /** A public lobby's own letters, once it's said them. */ onLetters?: (letters: string) => void; /** The other room of this game they were in till they opened this one's letters: its letters, and the way back. */ was?: { letters?: string; go: () => void; stay: () => void } | null; /** A public lobby that's over: another's found, and true if it is. */ onGone?: () => boolean; /** To a party of their own. */ onParty?: () => void; base: string; code: string; me: Me | null; onMe: (m: Me) => void; /** Back to the door. `left`: with these letters still in it, so a tap is back in. */ onDoor: (left?: string) => void; /** The room's game, played without it. */ onAlone: (game: GameOn, mode: "live" | "back") => void }) {
   const r = useRoom(base, code, me);
   const { link, game: g, now } = r;
   const s = link.s;
@@ -93,9 +95,11 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const hear = (x: Fans) => (setFans(x), writeFans(x));
   useEffect(() => link.hearAll(onAll(fans)), [link, fans]);
   /** Reddit's in every room on a live game: the public ones, and a private one that says it can be told (one open since before it could has no button for it). */
-  const reddit = !!m?.public || !!m?.fans;
-  const [league, sides] = [m?.game.league, g?.facts.sides];
-  const subs = useMemo(() => (reddit && league && sides ? sides.flatMap((x): Sub[] => ((sub) => (sub ? [{ team: x.id, sub, color: x.color }] : []))(subredditOf(league, x.abbr))) : []), [reddit, league, sides]);
+  const [league, sides] = [m?.game.league ?? NFL, g?.facts.sides];
+  /** What's beside the calls is football's so far: what's played before it starts, trivia, the numbers, its fans. Another sport's room is the questions, the plays and the talk. */
+  const ball = isFootball(league);
+  const reddit = ball && (!!m?.public || !!m?.fans);
+  const subs = useMemo(() => (reddit && sides ? sides.flatMap((x): Sub[] => ((sub) => (sub ? [{ team: x.id, sub, color: x.color }] : []))(subredditOf(league, x.abbr))) : []), [reddit, league, sides]);
   const wanted = wantOf(fans, subs.map((x) => x.sub));
   useEffect(() => link.wantFans(wanted), [link, wanted]);
   // Numbers, for whoever wants them: the game's own file, and what's been tapped.
@@ -104,13 +108,13 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const [numbers, setNumbers] = useState<Numbers | null>(null);
   const [event, live] = [m?.game.event ?? null, m?.game.mode === "live"];
   useEffect(() => {
-    if (!event || !live) return;
+    if (!event || !live || !ball) return;
     let on = true;
     void numbersFor(event).then((n) => on && setNumbers(n));
     return () => {
       on = false;
     };
-  }, [event, live]);
+  }, [event, live, ball]);
   const setCharted = (on: boolean) => (setChart(on), writeChart(on, Date.now()));
   /** Whoever you've reported: their card says so. (What's been done is said on the card, which stays up: a note over the talk waits for a question to be out of its way, and Mute's Undo is
    *  the same button.) */
@@ -363,7 +367,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
 
   // Before it starts there's what to be in on, wherever nothing's been played yet; after, how yours are going.
   const playable: Playable = { facts: r.facts, men: r.men, picks: s.picks, me: s.me, onPick: (k, x) => link.send({ k: "pick", g: k, x }), numbers, chart: { on: chart, set: setCharted } };
-  const before = m.started == null && !m.ended && (m.game.mode === "back" || !r.begun);
+  const before = ball && m.started == null && !m.ended && (m.game.mode === "back" || !r.begun);
   const along = g && s.picks?.all ? <AlongRows came={g.along()} facts={g.facts} men={r.men} seed={s.picks.seed} squares={s.picks.squares} me={s.me} names={(id) => names.get(id)?.name ?? ""} /> : null;
   // Somebody's card. A computer has one too: how it's doing, and nothing to do about it.
   const row = one && g ? (g.table(now).find((x) => x.who === one.id) ?? null) : null;
@@ -424,6 +428,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const ended1 = !!g?.finished && (!where.is || results || closed);
 
   return (
+    <LeagueContext value={league}>
     <FacesContext value={faces}>
       <MeContext value={seenAs}>
       <CrownContext value={crowns}>
@@ -460,7 +465,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
               // One that couldn't wait has the place to itself, on a phone without the height for both.
               tile: half?.card && !(card && roomFor() < 710) ? { key: half.card.key, wide: half.card.phase !== "title" && half.card.phase !== "crown", body: <HalfTile key={half.card.key} z={half.card} g={g} now={now} names={names} /> } : null,
               row: half?.row && <HalfRowLine key={s.quiz?.rounds?.length} row={half.row} names={names} me={s.me} onAnother={() => g.another()} />,
-              column: <Column g={g} now={now} names={names} lines={lines} joined={joined} unsaid={link.unsaid} taps={link.held} crowned={half?.line ?? null} fans={reddit ? fans : null} onMan={(man) => setSheet2({ man })} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
+              column: <Column g={g} now={now} names={names} lines={lines} joined={joined} unsaid={link.unsaid} taps={link.held} crowned={half?.line ?? null} fans={reddit ? fans : null} onMan={ball ? (man) => setSheet2({ man }) : undefined} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
               foot: (
                 <div data-foot className="relative z-20 flex-none border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
                   <Say {...saying} roomy>
@@ -474,7 +479,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
               asking: asking && askClock(asking, names),
               card: <Over card={card} />,
               onTable: () => setTab("points"),
-              onScore: () => setSheet2("teams"),
+              onScore: ball ? () => setSheet2("teams") : undefined,
               onNight: () => setSheet2("night"),
               asks: numbers ? (a) => ({ button: <ChartButton on={chart} onClick={() => setCharted(!chart)} />, body: chart && <BehindRows a={a} n={numbers} g={g} /> }) : undefined,
               of: g.playing(now),
@@ -485,7 +490,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
         {!g && m.started != null && !r.ready && <Waiting away={r.away} teams={m.game.teams} onDoor={leave} />}
         {(!g || (m.started != null && at < m.started + 900)) && !g?.finished && (!m.started || at < m.started + 900) && (
           <div className={g ? "pointer-events-none absolute inset-0 z-40" : "absolute inset-0"}>
-            {open ? <OpenLobby letters={its} onLetters={() => setLetters(true)} onMe={() => setFacing(true)} read={read} r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} along={before && <AlongRow p={playable} />} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} /> : <Lobby onMe={() => setFacing(true)} read={read} elsewhere={elsewhere} along={before && <AlongLine p={playable} className="mb-2.5" />} r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} onEnd={end} onTv={m.game.mode === "live" && !asked ? (late) => (answered(), late && (writeRoom(code, { mine: { ...readRoom(code).mine, behind: LATE_S } }), link.send({ k: "behind", s: LATE_S }))) : null} />}
+            {open ? <OpenLobby letters={its} onLetters={() => setLetters(true)} onMe={() => setFacing(true)} read={read} r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} along={before && <AlongRow p={playable} />} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} /> : <Lobby onMe={() => setFacing(true)} read={read} elsewhere={elsewhere} along={before && <AlongLine p={playable} className="mb-2.5" />} r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} onEnd={end} onTv={m.game.mode === "live" && !asked ? (late) => (answered(), late && (g ? g.setBehind(LATE_S, Date.now()) : (writeRoom(code, { mine: { ...readRoom(code).mine, behind: LATE_S } }), link.send({ k: "behind", s: LATE_S })))) : null} />}
           </div>
         )}
         {link.way === "lost" && !g && (
@@ -522,6 +527,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
       </CrownContext>
       </MeContext>
     </FacesContext>
+    </LeagueContext>
   );
 }
 
@@ -581,9 +587,9 @@ export const Quiet = ({ children, onClick, data }: { children: ReactNode; onClic
   </button>
 );
 /** The same game without the room: whatever kept them out of it, there's a night to be had. */
-function Own({ code, onAlone }: { code: string; onAlone: (event: string, mode: "live" | "back") => void }) {
+function Own({ code, onAlone }: { code: string; onAlone: (game: GameOn, mode: "live" | "back") => void }) {
   const [game] = useState(() => readRoom(code).game ?? null);
-  return game && <Bar data="audience" title="Play it on your own" line="The same questions, against four bots" onClick={() => onAlone(game.event, game.mode)} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />;
+  return game && <Bar data="audience" title="Play it on your own" line="The same questions, against four bots" onClick={() => onAlone(game, game.mode)} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />;
 }
 export function Page({ title, line, act, onAct, onDoor, teams, more }: { title: string; line: string; act?: string; onAct?: () => void; onDoor: () => void; teams?: [string, string][]; more?: ReactNode }) {
   return (
@@ -600,7 +606,7 @@ export function Page({ title, line, act, onAct, onDoor, teams, more }: { title: 
 }
 
 /** Between the tap and the room: a moment, or the one thing it needs. */
-function GettingIn({ r, code, me, onMe, onDoor, onAlone, onParty }: { onParty?: () => void; r: ReturnType<typeof useRoom>; code: string; me: Me | null; onMe: (m: Me) => void; onDoor: () => void; onAlone: (event: string, mode: "live" | "back") => void }) {
+function GettingIn({ r, code, me, onMe, onDoor, onAlone, onParty }: { onParty?: () => void; r: ReturnType<typeof useRoom>; code: string; me: Me | null; onMe: (m: Me) => void; onDoor: () => void; onAlone: (game: GameOn, mode: "live" | "back") => void }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const id = window.setTimeout(() => setSlow(true), 6_000);
@@ -668,7 +674,7 @@ function GettingIn({ r, code, me, onMe, onDoor, onAlone, onParty }: { onParty?: 
 }
 
 /** Not in it: waiting for the host, turned away, or taken out. Said once, kindly, with one way to ask. */
-function Outside({ r, onDoor, onAlone }: { r: ReturnType<typeof useRoom>; onDoor: () => void; onAlone: (event: string, mode: "live" | "back") => void }) {
+function Outside({ r, onDoor, onAlone }: { r: ReturnType<typeof useRoom>; onDoor: () => void; onAlone: (game: GameOn, mode: "live" | "back") => void }) {
   const y = r.link.s.you!;
   const teams = readRoom(r.link.code).game?.teams;
   const host = y.host || "The host";

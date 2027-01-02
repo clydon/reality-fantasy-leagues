@@ -75,6 +75,17 @@ test("the next of something is whoever's it is", () => {
   assert.equal(answer(race, shot(shot(from(), A, birch), B, alderson)), `espn:${alderson}`);
 });
 
+// (ESPN took eleven plays back out of Florida at Nashville while it was on, two of them shots, and wrote eleven in over five minutes late: 2027-01-01.)
+test("a shot ESPN takes back out, or writes in late before the one it had: whoever's the next one really is", () => {
+  const t = shot(shot(from(), A, alder), B, alderson);
+  const [stop, first, second] = t.plays;
+  const now = (plays) => S.came({ of: "hockey-shot" }, plays, 0, false);
+  assert.equal(now([stop, first]).answer, A);
+  assert.equal(now([stop]).answer, null, "taken out with no other yet: it isn't known again");
+  assert.equal(now([stop, second]).answer, B);
+  assert.equal(now([stop, first, second]).answer, A, "and put in before the one that was there");
+});
+
 test("overtime: a goal there is the next goal, and it isn't one before the 3rd ends", () => {
   const t = tape("hockey").at({ period: 3, clock: "14:20" }).add("stoppage");
   t.add("period-end", { clock: "20:00" });

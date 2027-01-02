@@ -14,7 +14,7 @@ import { headshotOf } from "../../new/sports/midgame/parts";
 import { FitLine } from "../../new/ui/fit-line";
 import { Sheet } from "../parts";
 import { Face } from "../pet";
-import { LEAGUE } from "../sports";
+import { useLeague } from "../league";
 
 const EVERY_MS = 60_000;
 
@@ -113,6 +113,7 @@ export function CouchLine({ of: { games, asOf, now }, sides, late, still = false
 }
 
 function Game({ g, sides, late, head }: { g: PartyGame; sides: Side[]; late: boolean; head: boolean }) {
+  const league = useLeague();
   return (
     <section data-couch-game={g.id}>
       {head && (
@@ -126,7 +127,7 @@ function Game({ g, sides, late, head }: { g: PartyGame; sides: Side[]; late: boo
         <ul data-couch-people={g.people.length} className="mb-3">
           {g.people.map((p, i) => (
             <li key={i} className="flex min-h-13 items-center gap-3 border-b border-border last:border-0">
-              <Photo src={p.athlete && headshotOf(LEAGUE, p.athlete)} name={p.name} alt="" aria-hidden className="size-9 flex-none rounded-full" />
+              <Photo src={p.athlete && headshotOf(league, p.athlete)} name={p.name} alt="" aria-hidden className="size-9 flex-none rounded-full" />
               <span className={`type-row min-w-0 flex-1 truncate font-semibold ${p.bench ? "text-muted-foreground" : ""}`}>
                 {p.name}
                 {p.bench && <span className="type-small ml-2 font-normal">bench</span>}

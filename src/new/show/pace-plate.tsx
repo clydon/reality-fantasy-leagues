@@ -644,7 +644,7 @@ export function TeamSheet({ seasonId, g, open, onOpenChange, words, onPicked }: 
 }
 
 /** The reveal, full screen (reveal.tsx PaceRevealScreen: the same beats as the show's), and its end: where each game stands now,
- *  then the way on: the next episode's move, Done for now, or how you finished. */
+ *  then the next episode's move and back to the show, or how you finished. */
 function RevealedSheet({ show, done, from = null, onClose: shut }: { show: ShowData; done: PaceRevealed | null; /** Up before, on this card: the page loaded again, or come back to. */ from?: { card: Card | null } | null; onClose: () => void }) {
   const say = useSay();
   const nav = useNav();
@@ -658,6 +658,7 @@ function RevealedSheet({ show, done, from = null, onClose: shut }: { show: ShowD
   const now = (x: GameView) => (show.play ?? []).find((y) => y.leagueId === x.leagueId) ?? x;
   const games = done?.games.map(now) ?? [];
   const r = done?.reveals[0];
+  const back = `Back to ${(show.header?.show.name ?? "the show").replace(/^The /, "")}`;
   // The way on: the first game with a next episode (the strip lists the rest).
   const k = done ? Math.max(0, done.reveals.findIndex((x) => x.next != null)) : 0;
   const g = games[k] ?? null;
@@ -765,15 +766,15 @@ function RevealedSheet({ show, done, from = null, onClose: shut }: { show: ShowD
                 nav.push(paths.watch(show.header?.seasonId ?? "", next));
               },
             }}
-            back={{ label: "Done for now", data: { "data-pace-later": next }, go: onClose }}
+            back={{ label: back, data: { "data-pace-later": next }, go: onClose }}
           />
         ) : games.every((x) => x.over) ? (
-          <Btn wide data-pace-finished onClick={onClose}>
+          <Btn tone="must" wide data-pace-finished onClick={onClose}>
             See how you finished
           </Btn>
         ) : (
           // Caught up on a season still airing: you play the next one as it airs, like everyone there. A move due for it first
-          // (round e3f: the Tinkerer's eve ended on Done with two replacements owed), as Tonight's strip has it.
+          // (round e3f: the Tinkerer's eve ended with two replacements owed and no word of them), as Tonight's strip has it.
           <>
             <p data-pace-caught-up className="text-center text-detail text-muted-foreground">
               {games.some((x) => x.waitingOn)
@@ -794,7 +795,7 @@ function RevealedSheet({ show, done, from = null, onClose: shut }: { show: ShowD
                     }
                   : null
               }
-              back={{ label: dueMove ? "Done for now" : "Done", data: { "data-pace-done": "" }, go: onClose }}
+              back={{ label: back, data: { "data-pace-done": "" }, go: onClose }}
             />
           </>
         )}
