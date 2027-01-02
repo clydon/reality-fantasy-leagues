@@ -14,11 +14,11 @@ The product side, without code: the [User Manual & Product Guide](https://claude
 
 ---
 
-## Live (production = release 5.80, f277c49d7, January 1, 2027, 10:12 PM ET)
+## Live (production = release 5.81, 1437a7be3, January 2, 2027, 12:45 AM ET)
 
 Newest first. The plan or archive section named holds the detail.
-- **The watch along, where you are: live since 5.80, January 1, 2027** (`src/new/show/watch-along.tsx`, `src/new/watch/`, `src/lib/game/tv-clock.ts` the clock, `two-copies.ts` what two people are to each other, `watch-along.ts` where the crowd's talk falls; migrations 0590, 0593; `scripts/dev-test/watch-where-look.js`, `watch-evening.js`, `tv-clock-nights.js`, `check-two-copies.js`, `ads-hold.js`, `too-late-look.js`; docs/design-round/watch-along-one-spec.md; 1146, 1229, 1230, 1247, 1248).
-  - *Left:* scoring at the foot; your night and your games; a public room's game and a show's public lobby on the same page; then learning where a show's ads are.
+- **The watch along: live whole since 5.81, January 2, 2027; where you are since 5.80** (`src/new/show/watch-along.tsx`, `src/new/watch/`: `score.tsx` the faces at the foot, `night.tsx` your games; `src/lib/game/tv-clock.ts` the clock, `two-copies.ts` what two people are to each other, `watch-along.ts` where the crowd's talk falls; migrations 0590 to 0593; `scripts/dev-test/foot-score-walk.js`, `watch-where-look.js`, `watch-evening.js`, `tv-clock-nights.js`, `check-two-copies.js`, `ads-hold.js`, `too-late-look.js`; docs/design-round/watch-along-one-spec.md; 1146, 1229, 1230, 1247, 1248).
+  - *Left:* a public room's game on the same page (`public-watch`); football seen only on a recorded game, so the first real one is watched; a message over the faces hides a card opened in the page's first seconds; then learning where a show's ads are.
 - **The reveal, a list of your games and a card each: live since 5.78, January 1, 2027** (`src/new/show/night/`, `src/lib/game/reveal-cards.ts`, `src/lib/server/reveal-cards.ts`; `scripts/dev-test/check-night.js`, `reveal-kinds.js`, `reveal-copy.js`; docs/design-round/reveal-and-bets-spec.md; 1154, 1178, 1214, 1217).
   - *Left:* sports, head to head and a finale's winners keep their older slides; on a 640 px tall phone several bets slide under the numbers.
 - **Asking in a couch's football watch along: live since 5.78** (`src/new/sports/midgame/couch-ask.tsx`, `asks.ts`, migration 0580; `tests/couch-asks.test.js`; 1212, and what's left 1242).
@@ -109,13 +109,13 @@ The whole entries, with who asked for what in their words, are in the [archive](
 
 ## In flight
 
-As of January 1, 2027, 10:12 PM ET. A folder is a worktree beside this one (`C:/Users/conor/<folder>`). Each one's brief is in `C:/Users/conor/.gys/small/`, on this PC only.
+As of January 2, 2027, 12:45 AM ET. A folder is a worktree beside this one (`C:/Users/conor/<folder>`). Each one's brief is in `C:/Users/conor/.gys/small/`, on this PC only.
 
 **Being built (the user said yes to every drawing here January 1, 8:19 AM):**
-- **The watch along comes first** (the user, January 1: "I do feel like the watch along should be prioritized because it's such a big part of the public side of the site (and frankly the hook into the signed in couch)"). `watch-build` (rfl-hotfix): one watch along for the couch and the public. The first piece, where you are, is live (5.80). Scoring at the foot is built; your night and your games, and a show's public lobby on the same page (`watch-build-2`), are being checked.
-- `public-watch` (rfl-nights, off `watch-build`): **a public room's game on the same page,** football, basketball and hockey, built on `watch-build-2` and brought out by itself so it needn't wait: live after Sunday's football, never during. On the same branch **the way from a public watch along into a couch** is drawn (1249, https://claude.ai/artifact/CK6GJu3uQWMiGQSf8bjpu1) and waits for the user's yes. Today a visitor is offered "Keep this night" (`src/play/room/keep-line.tsx`) or "Keep my score" (`src/new/lobbies/went.tsx`), and a couch is never shown to them. Nothing of it is built before the user's yes.
+- **The watch along comes first** (the user, January 1: "I do feel like the watch along should be prioritized because it's such a big part of the public side of the site (and frankly the hook into the signed in couch)"). `watch-build` (rfl-hotfix): one watch along for the couch and the public. Live whole for the couch and for a show's public lobbies (5.81).
+- `public-watch` (rfl-nights, off `watch-build`): **a public room's game on the same page,** football, basketball and hockey, built on `watch-build-2` and brought out by itself so it needn't wait: tried on Saturday's two real games, and live Sunday morning before the first one if both go well; if not, after Sunday's football. Never during. On the same branch **the way from a public watch along into a couch** is drawn (1249, https://claude.ai/artifact/CK6GJu3uQWMiGQSf8bjpu1) and waits for the user's yes. Today a visitor is offered "Keep this night" (`src/play/room/keep-line.tsx`) or "Keep my score" (`src/new/lobbies/went.tsx`), and a couch is never shown to them. Nothing of it is built before the user's yes.
 
-**Paused by the user January 1, to pick up later:** what takes over from Reddit's comments when its access ends, January 12 at the soonest (1107, 1234 to 1239). Nothing is built, tested or sent till they bring it back. Where it stands is in `REDDIT-NOTES.md`, on this PC only.
+**Picked up again by the user January 2:** what takes over from Reddit's comments when its access ends, January 12 at the soonest (1107, 1234 to 1239). It's being tested; nothing is built yet. Where it stands is in `REDDIT-NOTES.md`, on this PC only.
 
 **Old branches not in what's live.** Don't merge one without reading it: the app has moved under all of them. Anything not listed here is live, or its content is.
 - *Waiting for a word:* `writer` (the local game writer, docs and dev scripts; BACKLOG 156); `guests` (drawings and plan); `agents-door` (a way in for people's own AI agents); `logo` (paused).
@@ -127,10 +127,10 @@ As of January 1, 2027, 10:12 PM ET. A folder is a worktree beside this one (`C:/
 
 ## Next
 
-1. **One watch along,** a piece at a time: the first is live (5.80); the public room's game straight after Sunday's football; then the rest. And the way from it into a couch, once it's drawn and the user's said yes.
+1. **One watch along:** the couch's is live whole (5.81). Next the public room's game, Sunday morning if Saturday's real games go well; then the way from it into a couch, once the user's said yes (1249).
 2. **The front page's and `/play`'s copied phone screens** made again with `scripts/front/screens.js`, once the new watch along is out: they're Home, a party and watch alongs.
 3. **Nobody's on:** one look for empty places and for what's chosen (1194), the front page's wall of posters (1185), and smaller things (1209, 1210, 1240 to 1244).
-4. **The big ones nobody's started, by what they'd do for an evening and not by date** (the user asked for that order January 1, and was told this one; the watch along would come before them all and is being built, and Reddit's comments are paused):
+4. **The big ones nobody's started, by what they'd do for an evening and not by date** (the user asked for that order January 1, and was told this one; the watch along comes before them all):
    1. Rechecking the library (1166, 1167, 1140): every score rests on it. Asked of the user January 1; it waits for their word.
    2. Answering in chat ([PLAN-talk.md](PLAN-talk.md) slice 5; 850): nobody can reply to a line, and everybody reads at their own pace.
    3. A show's night, steps 2 to 4 ([PLAN-show-nights.md](PLAN-show-nights.md)).
