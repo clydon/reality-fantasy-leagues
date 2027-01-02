@@ -133,6 +133,8 @@ async function watch(b, w, at = null, said = false) {
   // (A picture, to have our address with none of our code. offline.html asks for itself again after a second, and on a slow moment that went over the page that was next.)
   await to(`${BASE}/icons/icon-192.png`);
   const clock = at == null ? null : { mode: "synced", at, wall: nowIn(w), running: true };
+  // (A phone that hasn't been anywhere yet had no address to keep the game's clock under: it'd open the game with the clock it was made with.)
+  if (w.skew != null) await p.evaluate((k) => localStorage.setItem("zt-skew", String(k)), w.skew);
   const known = clock && said && p.waitForResponse((r) => /\/api\/sports\/places$/.test(r.url()) && r.request().method() === "POST", { timeout: 60000 }).catch(() => null);
   await p.evaluate(([k, c]) => (c ? localStorage.setItem(k, JSON.stringify(c)) : localStorage.removeItem(k)), [`gys-sport-clock:${w.league}:${w.event}`, clock]);
   await to(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`);
@@ -736,7 +738,9 @@ async function taped() {
           continue;
         }
         const was = await bank(riley);
-        await toMoment(w, x.shuts + 1_500);
+        await toMoment(w, x.shuts + 500);
+        // (The page's own clock ticks once a second: a tap any sooner after a jump goes in as from before it. Our server, on today's clock here, can't put that right as it does live.)
+        await riley.page.waitForTimeout(2_000);
         const can = nowIn(w) < x.shutHeard && (await riley.page.locator(UP).count());
         if (can) {
           await riley.page.locator(`${ASK} [data-mid-answer]`).first().click({ timeout: 4000 });
