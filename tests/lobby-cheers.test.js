@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { CHEERS, FIVE, isCheer, cheerLines, SLOT_MS } = jiti("../src/lib/game/lobby-cheers.ts");
-const { latestOf, placeFor } = jiti("../src/lib/game/two-copies.ts");
+const { joinAt, latestOf, placeFor } = jiti("../src/lib/game/two-copies.ts");
 
 test("five at the foot, all of them among the rest, and none that says who wins", () => {
   assert.equal(FIVE.length, 5);
@@ -41,4 +41,15 @@ test("one tapped by somebody without the ads never reaches anybody, on any copy,
           assert.ok(comes >= at(mine, ads(mine)), `${his / 60_000} to ${mine / 60_000} at ${aired / 60_000}: ${comes / 60_000} before ${at(mine, ads(mine)) / 60_000}`);
         }
       }
+});
+
+test("your own, kept as far on as you could have been, is back at the minute you tapped it", () => {
+  const slot = 90 * 60_000;
+  for (const copy of [null, slot, 66 * 60_000, 60 * 60_000])
+    for (const at of [0, 90_000, 20 * 60_000, 41 * 60_000, 58 * 60_000]) {
+      const kept = latestOf({ at, copy }, slot);
+      const back = joinAt({ at: kept, aired: kept }, { at, slot, copy });
+      assert.ok(Math.abs(back - at) < 2000 || kept >= slot, `${copy / 60_000} at ${at / 60_000}: ${back / 60_000}`);
+      assert.ok(back <= at + 1, "never later than it was, so it's there");
+    }
 });

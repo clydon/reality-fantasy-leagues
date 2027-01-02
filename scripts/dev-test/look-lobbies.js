@@ -55,11 +55,13 @@ const seen = (page) =>
   const season = async (said) => ((s) => pool.query("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = $1 AND ss.season_number = $2", s))(said.split(":")).then((r) => r.rows[0]?.id ?? (() => { throw new Error(`no ${said} here`); })());
   const [over, airing] = [await season(arg("season", "survivor:51")), await season(arg("airing", "below-deck:13"))];
 
+  // Reddit, stood in for, where its talk's looked at: the night's thread, and what people said in it.
+  const reddit = ONLY.includes("talk") ? await require("./fake-reddit").start({ threads: [], comments: {} }) : null;
   const kept = [];
   const t0 = (await pool.query("SELECT now() AS t")).rows[0].t;
   for (const [width, height] of SIZES) {
     const at = `${width}x${height}`;
-    const t = await open({ width, height, motion: "on", ...(ONLY.includes("talk") ? { headers: { "x-gys-reddit": "http://127.0.0.1:59999" } } : {}), ...(ONLY.includes("signed") ? { user: arg("user"), pass: arg("pass") } : {}) });
+    const t = await open({ width, height, motion: "on", ...(reddit ? { headers: { "x-gys-reddit": reddit.url } } : {}), ...(ONLY.includes("signed") ? { user: arg("user"), pass: arg("pass") } : {}) });
     const { page } = t;
     // What's asked for and refused while they're nobody: a page that asks who somebody is only of somebody. (Once they've joined one they have an account.)
     const refused = [];
@@ -356,19 +358,18 @@ const seen = (page) =>
       }
     });
     await part("talk", async () => {
-      // Nine more who've been through it, what they tapped at their moments, and Reddit's talk of the night, kept as the app keeps it.
+      // Nine more who've been through it, what they tapped at their moments, and Reddit's talk of the night.
       const N = 3, MIN = 60_000, was = Date.parse(await page.evaluate((u) => fetch(u).then((r) => r.json()).then((x) => x.episode.airAt), `/api/lobbies?season=${over}&episode=${N}`));
       const SAID = ["Oh this is going to be good", "I had that wrong all week", "Who let them near the fire", "Nobody's sleeping tonight", "He's so calm about it", "My dog just left the room", "That was quick", "I'd have said nothing", "They know. They all know", "Best episode so far, easily", "Wait, go back", "I need a snack for this"];
       const clear = async () => {
         await pool.query("DELETE FROM reddit_threads WHERE id = 'ztlook'");
-        await pool.query("DELETE FROM reddit_picks WHERE thread_id = 'ztlook'");
         await pool.query(`DELETE FROM "user" WHERE id LIKE 'zt-look-%'`);
       };
       await clear();
       try {
-        await pool.query("INSERT INTO reddit_threads (id, sub, title, more_ids, read_to, backfilled_at) VALUES ('ztlook', 'survivor', 'ZT', '{}', now(), now())");
-        await pool.query("INSERT INTO reddit_comments (thread_id, id, at, score, body, url) SELECT 'ztlook', 'ztl' || i, to_timestamp($1 / 1000.0 + i * 11), 3 + (i * 37) % 290, ($2::text[])[1 + (i * 5) % 12], '' FROM generate_series(1, 420) i", [was, SAID]);
-        await pool.query("INSERT INTO reddit_picks (key, sub, thread_id, title, url) VALUES ($1, 'survivor', 'ztlook', 'ZT', 'https://www.reddit.com/r/survivor/comments/ztlook/zt/')", [`ep:${over}:${N}`]);
+        const { rows: [{ sub, name, number }] } = await pool.query("SELECT coalesce(s.subreddit, 'survivor') AS sub, s.name, ss.season_number AS number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [over]);
+        reddit.threads.splice(0, Infinity, { sub, id: "ztlook", title: `${name} ${number} | E${N} | Eastern Time Discussion`, created: was - 15 * MIN });
+        reddit.comments.ztlook = Array.from({ length: 420 }, (_, k) => ({ at: was + (k + 1) * 11_000, score: 3 + (k * 37) % 290, body: SAID[(k * 5) % SAID.length] }));
         await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified") SELECT 'zt-look-' || i, 'ZT ' || i, 'zt-look-' || i || '@example.invalid', false FROM generate_series(1, 9) i`);
         await pool.query("INSERT INTO lobby_cheers (user_id, season_id, episode, at_ms, emoji) SELECT 'zt-look-' || i, $1, $2, ((3 + k * 2.4) * 60000 + i * 700)::int, (ARRAY['😂','😱','👏','🔥','😭'])[1 + (k + i / 4) % 5] FROM generate_series(1, 9) i, generate_series(0, 24) k WHERE (i + k) % 3 > 0", [over, N]);
         await joined("few", N);
@@ -385,11 +386,22 @@ const seen = (page) =>
         ok(lines > 3 && cheers > 0, `${at} talk: Reddit's lines and what the others tapped, at their moments`, { lines, cheers, told: await page.evaluate((u) => fetch(u).then((r) => r.text()).then((x) => x.slice(0, 300)), `/api/lobbies/cheers?season=${over}&episode=${N}&from=0&to=1200000`) });
         ok(!(await page.locator("[data-watch-bar], form[data-watch-bar]").count()), `${at} talk: nowhere to type`);
         // Two taps quickly are one.
+        const began = (await pool.query("SELECT now() AS t")).rows[0].t;
         await page.locator("[data-cheer]").first().dblclick();
         await page.waitForTimeout(1500);
-        const mine = async () => (await pool.query("SELECT emoji, at_ms FROM lobby_cheers WHERE season_id = $1 AND episode = $2 AND user_id NOT LIKE 'zt-look-%' AND said_at >= $3", [over, N, t0])).rows;
+        const mine = async () => (await pool.query("SELECT emoji, at_ms FROM lobby_cheers WHERE season_id = $1 AND episode = $2 AND user_id NOT LIKE 'zt-look-%' AND said_at >= $3", [over, N, began])).rows;
         ok((await page.locator("[data-cheer-mine]").count()) === 1 && (await mine()).length === 1, `${at} talk: an emoji tapped twice quickly is said once, with your face`, await mine());
         await shot("talk-mine");
+        // Gone and back: theirs is where they tapped it, and what the others did from the start.
+        const from = async () => page.evaluate(() => ({ cheers: [...document.querySelectorAll("[data-cheers]")].map((e) => Number(e.dataset.cheers)).slice(0, 2), mine: document.querySelectorAll("[data-cheer-mine]").length }));
+        const before = await from();
+        await page.reload({ waitUntil: "load" });
+        await page.waitForSelector("[data-watch-clock]", { timeout: 60_000 }).catch(() => {});
+        await page.locator("[data-cheer-mine]").first().waitFor({ timeout: 15_000 }).catch(() => {});
+        await page.waitForTimeout(2500);
+        const after = await from();
+        ok(after.mine === 1 && before.cheers.length > 1 && before.cheers[0] === after.cheers[0], `${at} talk: loaded again, theirs is still there, and the others' from the start`, { before, after });
+        await shot("talk-again");
         await page.locator("[data-cheer-more]").click();
         await page.waitForTimeout(500);
         await shot("talk-more");

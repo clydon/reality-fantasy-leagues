@@ -4,9 +4,9 @@
 // with your face; everybody else's are a line every twenty seconds of the airing, how many of each and never whose, each once it's surely gone by on your own copy (lib/game/two-copies.ts).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronUp, X } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { CHEERS, cheerLines, FIVE, type Cheered } from "@/lib/game/lobby-cheers";
-import { latestOf, placeFor, type Stamp, type Where } from "@/lib/game/two-copies";
+import { joinAt, latestOf, placeFor, type Stamp, type Where } from "@/lib/game/two-copies";
 import { Emojis, usePop } from "@/play/room/foot";
 import { useMe } from "../session";
 import { Avatar } from "../ui/bars";
@@ -14,24 +14,30 @@ import type { TalkLine } from "../ui/talk";
 import { RING } from "../watch/parts";
 import { cheersIn, sayCheer } from "./read";
 
-/** Read this much of the airing at a time: the ten minutes they're in, and the ten before. */
+/** Read this much of the airing at a time, and again this often while it's where anybody with them could be tapping. */
 const PART_MS = 10 * 60_000;
 const EVERY = 15_000;
 /** A second tap of the same one this soon is the same thumb. */
 const SAME_TAP_MS = 350;
 
+type Said = { all: Cheered[]; mine: { at: number; emoji: string }[] };
+const joined = (parts: { data?: Said }[]): Said => ({ all: parts.flatMap((x) => x.data?.all ?? []), mine: parts.flatMap((x) => x.data?.mine ?? []) });
+
 /** `where`: whoever's watching, their clock and what's known of their copy (two-copies.ts); `now` the same at a moment of the wall, for a tap. `upTo`: how far of it has reached them. */
 export function useCheers(o: { on: boolean; seasonId: string; episode: number; where: Where; now: () => Stamp; upTo: number }): { lines: TalkLine[]; say: (emoji: string) => void } {
   const { on, seasonId, episode, where, now, upTo } = o;
   const me = useMe();
-  const part = Math.floor(latestOf(where, where.slot) / PART_MS);
-  const { data } = useQuery({
-    queryKey: ["lobbies", "cheers", seasonId, episode, part],
-    queryFn: () => cheersIn(seasonId, episode, Math.max(0, part - 1) * PART_MS, (part + 1) * PART_MS),
-    enabled: on,
-    refetchInterval: EVERY,
-    placeholderData: (was: { all: Cheered[]; mine: { at: number; emoji: string }[] } | undefined) => was,
-    retry: 1,
+  // All of it from its start to as far on as they could be, a part at a time: what's been said stays in the talk. Nothing from before the least they could have got to is new to them, so that's read once.
+  const upToPart = Math.floor(latestOf(where, where.slot) / PART_MS), fromPart = Math.floor(Math.min(where.at, latestOf(where, where.slot)) / PART_MS) - 1;
+  const data = useQueries({
+    queries: Array.from({ length: on ? upToPart + 1 : 0 }, (_, k) => ({
+      queryKey: ["lobbies", "cheers", seasonId, episode, k],
+      queryFn: () => cheersIn(seasonId, episode, k * PART_MS, (k + 1) * PART_MS),
+      refetchInterval: k >= fromPart ? EVERY : (false as const),
+      staleTime: k >= fromPart ? 0 : Infinity,
+      retry: 1,
+    })),
+    combine: joined,
   });
   /** Theirs, by where they stood as they tapped: it stays there. */
   const [own, setOwn] = useState<{ key: string; place: number; at: number; emoji: string }[]>([]);
@@ -56,7 +62,7 @@ export function useCheers(o: { on: boolean; seasonId: string; episode: number; w
   );
   const lines = useMemo(() => {
     const placed = (at: number) => placeFor({ at, aired: at }, where);
-    const all = cheerLines(data?.all ?? []).map(({ at, said }): TalkLine => ({
+    const all = cheerLines(data.all).map(({ at, said }): TalkLine => ({
       key: `e:${at}`,
       place: placed(at),
       fresh: false,
@@ -72,7 +78,8 @@ export function useCheers(o: { on: boolean; seasonId: string; episode: number; w
       ),
     }));
     const said = new Set(own.map((x) => x.at));
-    const mine = [...own, ...(data?.mine ?? []).filter((x) => !said.has(x.at)).map((x) => ({ ...x, key: String(x.at), place: placed(x.at) }))].map(
+    // (Kept as far on as they could have been: so it's back at the minute of their own clock they tapped it at.)
+    const mine = [...own, ...data.mine.filter((x) => !said.has(x.at)).map((x) => ({ ...x, key: String(x.at), place: joinAt({ at: x.at, aired: x.at }, where) }))].map(
       (x): TalkLine => ({
         key: `em:${x.key}`,
         place: x.place,
