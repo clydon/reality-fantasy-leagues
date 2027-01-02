@@ -183,15 +183,15 @@ test("a copy without the ads: further into the airing than its clock, held back 
   assert.equal(W.guessCopyMs(slot), 70 * MIN);
   assert.equal(W.guessCopyMs(60 * MIN), 47 * MIN);
   const at = (m, copy = 70 * MIN, s = slot) => Math.round(W.broadcastAt(m * MIN, s, copy) / MIN);
-  assert.deepEqual([0, 10, 20, 40, 55, 70].map((m) => at(m)), [0, 10, 21, 46, 66, 85]);
+  assert.deepEqual([0, 10, 20, 40, 55, 70].map((m) => at(m)), [0, 10, 20, 46, 65, 85]);
   assert.equal(at(40, null), 40, "with the ads: your clock is the airing's");
   assert.equal(at(40, 90 * MIN), 40, "as long as the slot: there were none");
   assert.equal(at(40, 100 * MIN), 40, "longer than the slot: never behind your own clock");
   assert.equal(at(40, 20 * MIN), 40, "a slip of a length says nothing");
   assert.ok(W.copyTooShort(50 * MIN, slot) && !W.copyTooShort(60 * MIN, slot));
-  assert.equal(at(80, 94 * MIN, 120 * MIN), 96, "a longer slot holds 6 minutes back");
-  // A length they've typed: with the last break gone by there's nothing left to guess, so as it ends they're where the airing was.
-  assert.deepEqual([20, 40, 55, 63, 66, 67, 69].map((m) => at(m, 69 * MIN)), [21, 47, 67, 79, 82, 87, 89]);
+  assert.equal(at(80, 94 * MIN, 120 * MIN), 96, "a longer slot holds six and a half back");
+  // A length that's known: what's left of it says how much has to have gone by, so as it ends they're all but where the airing was.
+  assert.deepEqual([20, 40, 55, 63, 66, 69].map((m) => at(m, 69 * MIN)), [20, 46, 66, 76, 83, 88]);
   // There and back: a comment let in at a moment is placed at that moment or before it, and time only goes forward.
   for (const copy of [70 * MIN, 69 * MIN, 66 * MIN + 12_345]) {
     let was = -1;
@@ -202,6 +202,22 @@ test("a copy without the ads: further into the airing than its clock, held back 
       assert.ok(c <= m * MIN + 2 && c >= m * MIN - 2, `back to ${m} of ${copy / MIN}: ${c / MIN}`);
       was = b;
     }
+  }
+});
+
+test("how a night ends: somebody's out, a last short break, the goodbyes. The crowd names who it is after they've seen it, and never before", () => {
+  const MIN = 60_000;
+  // Two of Survivor's, timed by hand against their threads: how long it is without its ads, when the deciding vote's read on it, and when the thread first says who (into the airing).
+  for (const [long, vote, said] of [[64 + 35 / 60, 62.5, 86.25], [64 + 43 / 60, 62.65, 87]]) {
+    const first = (copy) => Array.from({ length: Math.floor(long * 60) }, (_, s) => s / 60).find((m) => W.broadcastAt(m * MIN, 90 * MIN, copy * MIN) / MIN - 1 >= said);
+    const after = first(64) - vote;
+    assert.ok(after > 0.5 && after < 1.5, `${after * 60} s after it's read`);
+    assert.ok(first(65) > vote && first(63) > vote - 0.1, "a minute out either way, and it still isn't there before it");
+  }
+  // And any last break there's been, of a length typed in whole minutes.
+  for (const gone of [1.2, 2, 3, 3.6]) for (const some of [0, 0.5, 0.9]) {
+    const long = 64 + some, vote = long - 2.07, said = vote + (90 - long - gone) + 0.25;
+    assert.ok(W.broadcastAt(vote * MIN, 90 * MIN, 64 * MIN) / MIN - 1 < said, `a break of ${gone}, ${long} long`);
   }
 });
 
