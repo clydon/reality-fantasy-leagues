@@ -156,6 +156,8 @@ test("Too late?: none in theirs, and what comes by the airing's clock a minute c
   assert.equal(far(four, 20 * MIN), far(C.spotAt(0), 20 * MIN), "wound back to before they said so, it isn't known");
   // There and back.
   for (let at = 0; at <= copy; at += 15 * SEC) assert.ok(W.copyAt(W.broadcastAt(at, slot, copy, four.by), slot, copy, four.by) <= at + 2, `back to ${at / MIN}`);
+  // And a minute of the airing is never all at one moment of theirs: what's held a minute longer is told from what isn't by it.
+  for (let m = 1; m < 80; m++) assert.ok(W.copyAt((m + 1) * MIN, slot, copy, four.by) - W.copyAt(m * MIN, slot, copy, four.by) > 20 * SEC, `a minute at ${m}`);
   // Something early: that minute goes back first, a minute at a time, and then there's none of it left.
   let b = four, times = 0;
   for (let next = C.laterAgain(b, n, slot, copy); next; next = C.laterAgain(b, n, slot, copy)) {

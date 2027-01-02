@@ -45,14 +45,16 @@ const ok = (cond, what, more = "") => (!cond && wrong++, console.log(`${cond ? "
     const line = () => see("[data-late]").innerText().then((t) => t.replace(/\s+/g, " ").trim());
     /** The newest minute of the airing that's on the page, and what the line over the talk says. */
     const newest = async () => Math.max(-1, ...(await p.locator("[data-watch-chat] [data-reddit-id]").allInnerTexts()).map((t) => { const x = /said at (\d+):(\d+)/.exec(t); return x ? Number(x[1]) + Number(x[2]) / 60 : -1; }));
-    let had = -1;
     const now = async (what) => {
-      // (It's read again for where they are now: as long as that takes, and then a second of nothing more.)
-      const began = Date.now();
-      while ((await newest()) === had && Date.now() - began < 9000) await p.waitForTimeout(100);
-      const took = Date.now() - began;
-      await p.waitForTimeout(1200);
-      const last = (had = await newest());
+      // (It's read again for where they are now: up to four seconds of it, how long till the newest is what it ends as, and whether the talk was ever empty on the way.)
+      const began = Date.now(), went = [];
+      while (Date.now() - began < 4000) {
+        const at = await newest();
+        if (went.at(-1)?.at !== at) went.push({ at, ms: Date.now() - began });
+        await p.waitForTimeout(60);
+      }
+      const last = went.at(-1).at, took = went.at(-1).ms;
+      ok(went.every((x) => x.at >= 0), `${what}: the talk's never gone while it's read`, went);
       const clock = Number(await p.locator("[data-watch-clock]").first().getAttribute("data-watch-clock")) / 60;
       console.log(`      ${what}: ${clock.toFixed(1)} on theirs, ${last.toFixed(1)} on the airing, ${(took / 1000).toFixed(1)} s later | ${await line()}`);
       return { last, clock };
@@ -84,6 +86,7 @@ const ok = (cond, what, more = "") => (!cond && wrong++, console.log(`${cond ? "
     }
     y = await now(`${taps} more, and it's gone`);
     await shot("most");
+    ok((await see("[data-late-undo]").count()) === 1 && (await see("[data-late-undo]").boundingBox()).x > W - 130, "and where it was there's nothing to hit: Undo is in Too soon?'s place");
     ok(taps > 1 && taps < 6, "it stops by itself", String(taps));
     ok(y.last + 1 <= even(y.clock) + 2.2, "no more than two minutes past the ads spread evenly", [y.last, even(y.clock)]);
     await p.waitForTimeout(15_500);
